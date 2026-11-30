@@ -53,6 +53,13 @@ export function viewOf(a: ChatAlert, previews: boolean): AlertView {
       url: a.link && /^\/[A-Za-z0-9]/.test(a.link) ? a.link : "/account/horses",
       badge: "🐎",
     };
+  if (a.kind === "member")
+    return {
+      title: a.title || "New member",
+      body: a.body || `${a.actorName || "Someone"} just joined Stayblz.`,
+      url: a.link && /^\/[A-Za-z0-9]/.test(a.link) ? a.link : "/community?tab=members&sort=new",
+      badge: "👋",
+    };
   if (isRacingAlert(a.kind))
     return { title: a.title || a.actorName || "Racing update", body: a.body, url: sameSitePath(a.link), badge: RACING_BADGE[a.kind] };
   const who = a.actorName || "Stayblz member";

@@ -15,7 +15,7 @@ const Paddock = lazy(() => import("./pages/Paddock"));
 const GuestPaddock = lazy(() => import("./pages/Paddock").then((m) => ({ default: m.GuestPaddock })));
 // Stayblz Data (Explore) is its own download too.
 const StayblzData = lazy(() => import("./pages/StayblzData"));
-const dataLoading = <p className="ws-loading" role="status" style={{ padding: 24 }}>Loading Stayblz Data…</p>;
+const dataLoading = <p className="ws-loading" role="status" style={{ padding: 24 }}>Loading entries & results…</p>;
 const paddockLoading = <p className="ws-loading" role="status" style={{ padding: 24 }}>Opening Stayblz Paddock…</p>;
 // Stayblz Billing (plans, bills, the stable's Barn office, admin) is its own download too.
 const Billing = lazy(() => import("./pages/Billing"));

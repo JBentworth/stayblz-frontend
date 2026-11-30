@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useConfirm } from "../ui/Confirm";
+import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
 import {
   STATUS_LABELS,
@@ -20,6 +22,7 @@ import {
   type Surface,
 } from "./api";
 import { HorseShareBlock } from "./HorseShare";
+import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
 
 /* ============================== Icons ============================== */
@@ -271,13 +274,20 @@ export function PersonCard({ person, onFollow }: { person: Person; onFollow?: (p
 
 /* ============================== Photo viewer ============================== */
 
+/**
+ * Full-screen photo viewer. Rendered on <body>: inside a post card (a glass card with backdrop-filter) a fixed
+ * overlay only covers the card, so on phones the close button could sit off screen while the page can't scroll —
+ * the "can't get out of the photo" report. Close: the × (below the iPhone status bar), the dark area, Escape, or Back.
+ */
 export function Lightbox({ urls, start, onClose }: { urls: string[]; start: number; onClose: () => void }) {
   const [index, setIndex] = useState(start);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const close = useBackToClose(onClose);
   useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") close();
       if (e.key === "ArrowRight") setIndex((i) => (i + 1) % urls.length);
       if (e.key === "ArrowLeft") setIndex((i) => (i - 1 + urls.length) % urls.length);
     };
@@ -287,13 +297,14 @@ export function Lightbox({ urls, start, onClose }: { urls: string[]; start: numb
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      previous?.focus();
     };
-  }, [onClose, urls.length]);
-  return (
-    <div className="cm-lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer">
-      <button type="button" className="cm-lightbox-scrim" tabIndex={-1} aria-label="Close" onClick={onClose} />
+  }, [close, urls.length]);
+  return createPortal(
+    <div className="cm-lightbox gx-layer" role="dialog" aria-modal="true" aria-label="Photo viewer">
+      <button type="button" className="cm-lightbox-scrim" tabIndex={-1} aria-label="Close" onClick={close} />
       <img src={urls[index]} alt="" />
-      <button ref={closeRef} type="button" className="cm-icon-btn cm-lightbox-close" onClick={onClose} aria-label="Close photo viewer"><Icon.Close /></button>
+      <button ref={closeRef} type="button" className="cm-icon-btn cm-lightbox-close" onClick={close} aria-label="Close photo viewer"><Icon.Close /></button>
       {urls.length > 1 && (
         <>
           <button type="button" className="cm-icon-btn cm-lightbox-prev" onClick={() => setIndex((i) => (i - 1 + urls.length) % urls.length)} aria-label="Previous photo"><Icon.Left /></button>
@@ -301,7 +312,8 @@ export function Lightbox({ urls, start, onClose }: { urls: string[]; start: numb
           <span className="cm-lightbox-count">{index + 1} / {urls.length}</span>
         </>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -431,7 +443,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           <span className="cm-result-text">
             <strong>{p.result.raceName || "Race"}</strong>
             <small>
-              {[p.result.track, new Date(`${p.result.raceDate}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }), p.result.distance, surfaceText(p.result.surface)]
+              {[p.result.track, new Date(`${p.result.raceDate}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }), usDistance(p.result.distance), surfaceText(p.result.surface)]
                 .filter(Boolean)
                 .join(" · ")}
               {p.result.fieldSize ? ` · ${p.result.fieldSize} runners` : ""}

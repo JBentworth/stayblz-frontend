@@ -20,6 +20,7 @@ import { getListing, mediaUrl, messageSeller, pictureUrl, posterUrl } from "./me
 import { createRequestId } from "../../requestId";
 import { PlayIcon } from "./ListingMedia";
 import FeatureListing from "../billing/FeatureListing";
+import MarketDisclaimer from "./MarketDisclaimer";
 import "./marketplace-media.css";
 
 const I = {
@@ -323,6 +324,8 @@ export function MessageSeller({ listing, autoFocus = false }: { listing: Listing
           {error}
         </p>
       )}
+      {/* Here (listing details and the card's Message box): the moment a buyer reaches out. New tab: the typing stays. */}
+      <MarketDisclaimer className="mkm-disclaimer" newTab />
     </form>
   );
 }

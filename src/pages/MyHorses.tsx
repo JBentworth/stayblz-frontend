@@ -202,7 +202,7 @@ export default function MyHorses() {
               <span className="cm-switch-track" aria-hidden="true" />
               <span>
                 <strong>List me in Members</strong>
-                <small>People can find you in the Feeds members directory.</small>
+                <small>People can find you in the Feeds members directory and the site search.</small>
               </span>
             </label>
             <HeadlineField value={settings?.headline ?? ""} disabled={!settings} onSave={(headline) => saveSettings({ headline })} />

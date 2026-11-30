@@ -20,6 +20,7 @@ import "./my-racing/my-racing.css";
 import "./account/account.css";
 import { canUse, roleLabel } from "./account/roles";
 import DevNotice from "./status/DevNotice";
+import InstallNudge from "../install/InstallNudge";
 import ErrorBoundary from "./status/ErrorBoundary";
 import UpdatesPopup from "./updates/UpdatesPopup";
 import { useUpdates } from "./updates/UpdatesContext";
@@ -36,7 +37,7 @@ import "./updates/updates.css";
 import BackButton from "./ui/BackButton";
 import { useConfirm } from "./ui/Confirm";
 import DialogHead from "./ui/DialogHead";
-import { SearchSuggestions, useQuickSearch, type Suggestion } from "./community/SearchSuggestions";
+import { DIRECT_KINDS, SearchSuggestions, useQuickSearch, type Suggestion } from "./community/SearchSuggestions";
 import AvatarFace from "./account/AvatarFace";
 // Shown on other pages while a Paddock call is going; loads only when there is one.
 const MiniCall = lazy(() => import("./paddock/MiniCall"));
@@ -259,7 +260,7 @@ const GROUPS = [
       { to: "/marketplace", label: "Marketplace", icon: <MarketIcon /> },
       { to: "/stallions", label: "Stallions", icon: <StallionIcon /> },
       { to: "/tv", label: TV_NAME, icon: <TvIcon /> },
-      { to: "/stayblz-data", label: "Stayblz Data", icon: <DataIcon /> },
+      { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
     ],
   },
   {
@@ -387,7 +388,7 @@ export default function Layout() {
     setSuggestOpen(false);
     setActiveSuggestion(-1);
     setSearchOpen(false);
-    if (item.kind === "person" || item.kind === "horse") setQuery("");
+    if (DIRECT_KINDS.includes(item.kind)) setQuery("");
     searchRef.current?.blur();
     navigate(item.to);
   }
@@ -653,8 +654,8 @@ export default function Layout() {
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
-            // A single member or horse match opens it straight away.
-            const direct = suggestions.items.filter((i) => i.kind === "person" || i.kind === "horse");
+            // A single member or horse match (anywhere it was found) opens it straight away.
+            const direct = suggestions.items.filter((i) => DIRECT_KINDS.includes(i.kind));
             if (activeSuggestion >= 0 && suggestions.items[activeSuggestion]) return pickSuggestion(suggestions.items[activeSuggestion]);
             if (direct.length === 1 && !suggestions.loading) return pickSuggestion(direct[0]);
             setSearchOpen(false);
@@ -874,6 +875,7 @@ export default function Layout() {
         tabIndex={-1}
       >
         {!isApp && <DevNotice />}
+        {!isApp && <InstallNudge />}
         {notice && (
           <p className="gx-alert gx-alert-info" role="status">
             {notice}

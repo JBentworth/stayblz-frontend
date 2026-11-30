@@ -222,13 +222,20 @@ export function linkify(text: string, highlight?: string, mentions?: RegExp | nu
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
+/**
+ * The reaction the chat list may show: yours, or someone's reaction to your message. Other people reacting to each
+ * other's messages isn't news for you (user, 2026-11-29), so it neither shows nor moves the chat up. Alerts already
+ * follow the same rule (only the message's sender is told).
+ */
+export const shownReaction = (r?: LastReaction | null): LastReaction | null => (r && (r.mine || r.toMe) ? r : null);
+
 /** When something last happened in a chat: its last message, or a newer reaction. Sorts the list and dates its row. */
 export function activityAt(c: { lastMessageAt: string; lastReaction?: LastReaction | null }): string {
-  const reacted = c.lastReaction?.at;
+  const reacted = shownReaction(c.lastReaction)?.at;
   return reacted && toMs(reacted) > toMs(c.lastMessageAt) ? reacted : c.lastMessageAt;
 }
 
-/** "You reacted ❤️ to “Gallops at six?”", "Ann reacted 👍 to your message", "Bo reacted 😂 to a photo". */
+/** "You reacted ❤️ to “Gallops at six?”", "Ann reacted 👍 to your message" (only these two: see shownReaction). */
 function reactionLine(r: LastReaction): string {
   const words = r.body ? plainText(r.body).replace(/\s+/g, " ").trim() : "";
   const type = r.attachment ?? "";
@@ -260,7 +267,8 @@ export function previewLine(c: {
   lastMessageAt?: string;
   lastReaction?: LastReaction | null;
 }): string {
-  if (c.lastReaction && (!c.lastMessageAt || toMs(c.lastReaction.at) > toMs(c.lastMessageAt))) return reactionLine(c.lastReaction);
+  const reaction = shownReaction(c.lastReaction);
+  if (reaction && (!c.lastMessageAt || toMs(reaction.at) > toMs(c.lastMessageAt))) return reactionLine(reaction);
   const text = plainText(c.lastMessage);
   if (!text) return "No messages yet";
   const who = c.lastMessageMine ? "You" : c.lastSenderName ? firstName(c.lastSenderName) : "";

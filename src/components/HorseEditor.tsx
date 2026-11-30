@@ -33,6 +33,9 @@ export default function HorseEditor({
         age: item?.age ?? 0,
         sex: item?.sex ?? "Not recorded",
         status: item?.status ?? "Active",
+        // Boss, 2026-11-29: label a horse in the stable as a client's horse.
+        ownership: item?.ownership ?? "stable",
+        clientName: item?.clientName ?? "",
         stable: item?.stable ?? active?.name ?? "",
         valueUsd: item?.valueUsd ?? 0,
         acquiredAt: item?.acquiredAt ?? new Date().toISOString().slice(0, 10),
@@ -46,10 +49,12 @@ export default function HorseEditor({
     if (busy) return;
     setBusy(true);
     setError("");
+    // A stable's own horse never keeps a client name.
+    const body = !tracking && values.ownership !== "client" ? { ...values, clientName: "" } : values;
     try {
-      if (tracking) await api.patch(`/api/horses/${tracking.id}`, values);
-      else if (item) await api.patch(`/api/inventory/${item.id}`, values);
-      else await api.post("/api/inventory", values);
+      if (tracking) await api.patch(`/api/horses/${tracking.id}`, body);
+      else if (item) await api.patch(`/api/inventory/${item.id}`, body);
+      else await api.post("/api/inventory", body);
       onSaved();
       onClose();
     } catch (reason) {
@@ -68,6 +73,8 @@ export default function HorseEditor({
     age: "Age",
     sex: "Sex",
     status: "Status",
+    ownership: "Whose horse",
+    clientName: "Client (owner) name",
     stable: "Barn / location label",
     valueUsd: "Estimated value (USD)",
     acquiredAt: "Acquired date",
@@ -93,10 +100,21 @@ export default function HorseEditor({
         </h2>
         <p>Saved to {active?.name}. Stable members can view these records.</p>
         <div className="horse-editor-fields">
-          {Object.entries(values).map(([key, value]) => (
+          {Object.entries(values)
+            .filter(([key]) => key !== "clientName" || values.ownership === "client")
+            .map(([key, value]) => (
             <label key={key}>
               {labels[key]}
-              {key === "status" ? (
+              {key === "ownership" ? (
+                <select
+                  disabled={busy}
+                  value={value}
+                  onChange={(e) => setValues((v) => ({ ...v, ownership: e.target.value }))}
+                >
+                  <option value="stable">The stable's own horse</option>
+                  <option value="client">A client's horse</option>
+                </select>
+              ) : key === "status" ? (
                 <select
                   disabled={busy}
                   value={value}

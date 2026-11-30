@@ -5,7 +5,13 @@ import HorsePhoto, { HORSE_PHOTOS } from "../components/HorsePhoto";
 import HorsePortrait from "../components/HorsePortrait";
 import Modal from "../components/Modal";
 import HorseEditor from "../components/HorseEditor";
+import { useConfirm } from "../components/ui/Confirm";
+import { removeStablePhoto, stablePhotoUrl, uploadStablePhoto } from "../components/stablePhoto";
 import "../components/stable-glass.css";
+
+type Whose = "all" | "stable" | "client";
+const isClient = (i: InventoryItem) => i.ownership === "client";
+const photoOf = (i: InventoryItem) => (i.photoVersion ? stablePhotoUrl(i.id, i.photoVersion) : null);
 
 function statusChip(status: string): string {
   switch (status) {
@@ -39,6 +45,51 @@ export default function Inventory() {
   const [tracker, setTracker] = useState<TrackedHorse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [whose, setWhose] = useState<Whose>("all");
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  // The open horse's photo address that failed to load: the drawing shows instead.
+  const [heroFailed, setHeroFailed] = useState<string | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const confirm = useConfirm();
+
+  /** A photo change: the list and the open details show it at once. */
+  function replaceItem(next: InventoryItem) {
+    setItems((list) => list.map((i) => (i.id === next.id ? next : i)));
+    setSelected((current) => (current && current.id === next.id ? next : current));
+  }
+  async function pickPhoto(file: File | undefined) {
+    if (!file || !selected || !stable || photoBusy) return;
+    setPhotoBusy(true);
+    setPhotoError("");
+    try {
+      replaceItem(await uploadStablePhoto(stable.id, selected.id, file));
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : "The photo couldn't be saved. Please try again.");
+    } finally {
+      setPhotoBusy(false);
+      if (photoInput.current) photoInput.current.value = "";
+    }
+  }
+  async function dropPhoto() {
+    if (!selected || !stable || photoBusy) return;
+    const ok = await confirm({
+      title: `Remove ${selected.horseName}'s photo?`,
+      message: "Members of this stable will see the horse's drawing instead. You can add a new photo at any time.",
+      confirmLabel: "Remove photo",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setPhotoBusy(true);
+    setPhotoError("");
+    try {
+      replaceItem(await removeStablePhoto(stable.id, selected.id));
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : "The photo couldn't be removed. Please try again.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,6 +114,7 @@ export default function Inventory() {
   function openHorse(item: InventoryItem) {
     const request = ++trackerRequest.current;
     setSelected(item);
+    setPhotoError("");
     setTracker(null);
     // Enrich with tracker data when this horse is being tracked.
     api
@@ -75,15 +127,17 @@ export default function Inventory() {
       });
   }
 
+  const clients = items.filter(isClient).length;
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((i) =>
-      [i.horseName, i.breed, i.status, i.stable, i.sex].some((v) =>
+    const shown = whose === "all" ? items : items.filter((i) => (whose === "client") === isClient(i));
+    if (!q) return shown;
+    return shown.filter((i) =>
+      [i.horseName, i.breed, i.status, i.stable, i.sex, i.clientName ?? ""].some((v) =>
         v.toLowerCase().includes(q),
       ),
     );
-  }, [items, query]);
+  }, [items, query, whose]);
 
   return (
     <div className="sg-page sg-inventory">
@@ -116,9 +170,14 @@ export default function Inventory() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name, breed, status…"
+          placeholder="Search by name, breed, status, client…"
           aria-label="Search inventory"
         />
+        <select value={whose} onChange={(e) => setWhose(e.target.value as Whose)} aria-label="Show which horses">
+          <option value="all">All horses</option>
+          <option value="stable">The stable's own</option>
+          <option value="client">Client horses{clients ? ` (${clients})` : ""}</option>
+        </select>
         <span className="count">
           {filtered.length} of {items.length} records
         </span>
@@ -159,6 +218,7 @@ export default function Inventory() {
                         coat={i.coatColor}
                         mane={i.maneColor}
                         blaze={i.blaze}
+                        photoUrl={photoOf(i)}
                       />
                       <span
                         className="saddlecloth sm"
@@ -167,8 +227,14 @@ export default function Inventory() {
                         {i.saddlecloth}
                       </span>
                       <span>
-                        <div className="n">{i.horseName}</div>
-                        <div className="b">{i.breed}</div>
+                        <div className="n">
+                          {i.horseName}
+                          {isClient(i) && <span className="chip grey inv-client-chip">Client</span>}
+                        </div>
+                        <div className="b">
+                          {i.breed}
+                          {isClient(i) && i.clientName ? ` · ${i.clientName}` : ""}
+                        </div>
                       </span>
                     </div>
                   </td>
@@ -192,7 +258,13 @@ export default function Inventory() {
                 <tr>
                   <td colSpan={7}>
                     <div className="empty">
-                      {items.length ? `No records match “${query}”. Clear the search to see everything.` : "No horses registered yet."}
+                      {!items.length
+                        ? "No horses registered yet."
+                        : query.trim()
+                          ? `No records match “${query}”. Clear the search to see everything.`
+                          : whose === "client"
+                            ? "No client horses yet. Edit a horse and choose “A client's horse”."
+                            : "Every horse here is a client's horse."}
                     </div>
                   </td>
                 </tr>
@@ -208,10 +280,11 @@ export default function Inventory() {
           label={`Details for ${selected.horseName}`}
         >
           <div className="modal-hero">
-            {HORSE_PHOTOS[selected.id] ? (
+            {(photoOf(selected) || HORSE_PHOTOS[selected.id]) && heroFailed !== (photoOf(selected) || HORSE_PHOTOS[selected.id]) ? (
               <img
-                src={HORSE_PHOTOS[selected.id]}
+                src={photoOf(selected) || HORSE_PHOTOS[selected.id]}
                 alt={`Photo of ${selected.horseName}`}
+                onError={() => setHeroFailed(photoOf(selected) || HORSE_PHOTOS[selected.id])}
               />
             ) : (
               <HorsePortrait
@@ -252,20 +325,44 @@ export default function Inventory() {
 
           <div className="modal-body">
             {canManage && (
-              <button
-                className="ws-button"
-                onClick={() => {
-                  setSelected(null);
-                  setEditing(selected);
-                }}
-              >
-                Edit horse
-              </button>
+              <div className="inv-actions">
+                <button
+                  className="ws-button"
+                  onClick={() => {
+                    setSelected(null);
+                    setEditing(selected);
+                  }}
+                >
+                  Edit horse
+                </button>
+                <button className="ws-button" type="button" disabled={photoBusy} onClick={() => photoInput.current?.click()}>
+                  {photoBusy ? "Saving photo…" : selected.photoVersion ? "Change photo" : "Add photo"}
+                </button>
+                {selected.photoVersion && (
+                  <button className="ws-button" type="button" disabled={photoBusy} onClick={() => void dropPhoto()}>
+                    Remove photo
+                  </button>
+                )}
+                <input
+                  ref={photoInput}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  aria-label={`Photo of ${selected.horseName}`}
+                  onChange={(e) => void pickPhoto(e.target.files?.[0])}
+                />
+              </div>
+            )}
+            {photoError && (
+              <p className="form-error" role="alert">
+                {photoError}
+              </p>
             )}
             <div className="modal-tags">
               <span className={statusChip(selected.status)}>
                 {selected.status}
               </span>
+              {isClient(selected) && <span className="chip grey">Client's horse</span>}
               <span className="chip grey">{selected.breed}</span>
               <span className="chip grey">
                 {selected.sex}, {selected.age} yo
@@ -273,6 +370,12 @@ export default function Inventory() {
             </div>
 
             <div className="detail-grid">
+              <div className="detail">
+                <div className="l">Owner</div>
+                <div className="v">
+                  {isClient(selected) ? selected.clientName || "A client (no name added)" : "This stable"}
+                </div>
+              </div>
               <div className="detail">
                 <div className="l">Stable</div>
                 <div className="v">{selected.stable}</div>

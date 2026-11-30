@@ -187,6 +187,36 @@
 .sg-inventory .toolbar input {
   min-width: 0;
 }
+/* "Show which horses" (all / the stable's own / client horses) */
+.sg-inventory .toolbar select {
+  /* Sits next to the search box; the record count stays on the right. */
+  margin-right: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--gx-radius-sm, 10px);
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field, var(--input-bg));
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 14px;
+}
+.inv-client-chip {
+  margin-left: 8px;
+  vertical-align: 2px;
+  font-size: 10.5px;
+}
+/* Edit horse / Add or Change photo / Remove photo, in the horse's details */
+.inv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+@media (hover: none) and (pointer: coarse) {
+  .sg-inventory .toolbar select {
+    font-size: 16px;
+  }
+}
 .sg-inventory .table-wrap {
   border: 1px solid var(--gx-border-strong);
   border-radius: var(--gx-radius-sm);

@@ -7,6 +7,7 @@ import { canUse } from "../components/account/roles";
 import ListingForm from "../components/marketplace/ListingForm";
 import ListingDetails from "../components/marketplace/ListingDetails";
 import MessageSellerDialog from "../components/marketplace/MessageSellerDialog";
+import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
 import { getListing, pictureUrl } from "../components/marketplace/media";
 import {
   AGE_FILTER,
@@ -728,6 +729,7 @@ export default function Marketplace() {
               {more && <p className="mp-footnote">Showing the first {listings.length} horses. Use the filters to narrow the list.</p>}
             </>
           )}
+          <MarketDisclaimer className="mp-footnote" />
         </section>
       </div>
 

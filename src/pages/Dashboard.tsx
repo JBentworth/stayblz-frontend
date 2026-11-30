@@ -11,6 +11,7 @@ import { clock, pct, regionName } from "../components/stayblz-data/formfavUi";
 import { dateLabel } from "../components/racing/format";
 import ProfileNudge from "../components/account/ProfileNudge";
 import { useAuth } from "../auth";
+import { usDistance } from "../components/stayblz-data/usDistance";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 
@@ -221,7 +222,7 @@ export default function Dashboard() {
                   {r.track ?? r.slug}
                   <small className="gd-cell-sub">{[codeName(r.code), regionName(r.country)].join(" · ")}</small>
                 </td>
-                <td>{r.distance ?? "—"}</td>
+                <td>{usDistance(r.distance) || "—"}</td>
                 <td>{r.runners || "—"}</td>
               </tr>
             ))}
@@ -426,7 +427,7 @@ export default function Dashboard() {
         <div className="gd-search-summary" role="status">
           <div>
             <strong>Search: “{params.get("q")}”</strong>
-            <span>Search covers what's shown here. Open Stayblz Data to search every horse and person.</span>
+            <span>Search covers what's shown here. Open Entries &amp; Results to search every horse and person.</span>
           </div>
           <button type="button" className="gd-btn gd-btn-ghost" onClick={() => setParams({})}>
             Clear search
@@ -469,14 +470,14 @@ export default function Dashboard() {
                 <h3>{featured?.raceName ?? (featured ? `Race ${featured.raceNumber}` : "Upcoming races")}</h3>
                 {featured ? (
                   <ul className="gd-meta">
-                    {[featured.track, when(featured), featured.distance, featured.raceClass, featured.runners ? `${featured.runners} runners` : null]
+                    {[featured.track, when(featured), usDistance(featured.distance), featured.raceClass, featured.runners ? `${featured.runners} runners` : null]
                       .filter(Boolean)
                       .map((m) => (
                         <li key={String(m)}>{m}</li>
                       ))}
                   </ul>
                 ) : (
-                  <p>{loading ? "Loading race data…" : "See today's meetings and race cards in Stayblz Data."}</p>
+                  <p>{loading ? "Loading race data…" : "See today's meetings and race cards in Entries & Results."}</p>
                 )}
                 {featured && featured.raceNumber !== null ? (
                   <button type="button" className="gd-btn gd-btn-primary" onClick={() => openRace(featured)}>

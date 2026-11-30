@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Public pages only (no sign-in needed). Each stallion page and Updates post isn't listed yet: that needs a sitemap
+     built by the API from the published rows. Keep in step with robots.txt. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://stayblz-app.com/</loc></url>
+  <url><loc>https://stayblz-app.com/stallions</loc></url>
+  <url><loc>https://stayblz-app.com/updates</loc></url>
+  <url><loc>https://stayblz-app.com/faq</loc></url>
+  <url><loc>https://stayblz-app.com/legal</loc></url>
+  <url><loc>https://stayblz-app.com/terms</loc></url>
+  <url><loc>https://stayblz-app.com/privacy</loc></url>
+  <url><loc>https://stayblz-app.com/status</loc></url>
+</urlset>

@@ -1,22 +1,37 @@
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "../../auth";
 import { community, horseImageUrl, STATUS_LABELS, type SearchResults } from "./api";
+import { raceSearchPath, searchMyVirtual, searchRaceHorses, type RaceHit, type VirtualHit } from "./quickSearchSources";
 import { Avatar, Icon } from "./ui";
 
 export type Suggestion =
   | { kind: "person"; id: string; to: string; label: string }
   | { kind: "horse"; id: string; to: string; label: string }
+  | { kind: "virtual"; id: string; to: string; label: string }
+  | { kind: "race-horse"; id: string; to: string; label: string }
   | { kind: "all-members"; id: string; to: string; label: string }
   | { kind: "records"; id: string; to: string; label: string };
 
+/** Opening one of these finds that exact horse or person (the rest are "see all" links). */
+export const DIRECT_KINDS: Suggestion["kind"][] = ["person", "horse", "virtual", "race-horse"];
+
+/** Members and their horses, plus where else a horse is found: your Virtual Stayblz list and US & Canada race data. */
+export type QuickResults = SearchResults & { virtual: VirtualHit[]; raceHorses: RaceHit[] };
+
+const raceId = (h: RaceHit) => `${h.code}|${h.name}`;
+
 /**
- * Live member and horse suggestions for the header search. Waits for a short pause in
- * typing, cancels stale requests, and returns a flat list for keyboard navigation.
+ * Live suggestions for the header search. Waits for a short pause in typing, cancels stale requests, and returns a
+ * flat list for keyboard navigation. Race data is asked only from 3 letters and after a longer pause: it shares each
+ * person's 60-a-minute race data allowance with the Entries & Results page.
  */
 export function useQuickSearch(query: string, enabled: boolean) {
-  const [results, setResults] = useState<SearchResults | null>(null);
+  const { user } = useAuth();
+  const [results, setResults] = useState<QuickResults | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const text = query.trim();
+  const userId = user?.id ?? "";
   useEffect(() => {
     if (!enabled || text.length < 2) {
       setResults(null);
@@ -26,31 +41,49 @@ export function useQuickSearch(query: string, enabled: boolean) {
     const c = new AbortController();
     setLoading(true);
     const t = window.setTimeout(() => {
-      community
-        .search(text, c.signal)
-        .then((r) => {
-          setResults(r);
+      // Each place shows as soon as it answers; "no results" / "unavailable" only once all have.
+      let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [] };
+      const parts = text.length >= 3 ? 3 : 2;
+      let settled = 0;
+      let answered = 0;
+      const finish = (patch?: Partial<QuickResults>) => {
+        if (c.signal.aborted) return;
+        settled++;
+        if (patch) {
+          answered++;
+          got = { ...got, ...patch };
+          setResults(got);
           setFailed(false);
-        })
-        .catch(() => {
-          if (!c.signal.aborted) setFailed(true);
-        })
-        .finally(() => {
-          if (!c.signal.aborted) setLoading(false);
-        });
+        }
+        if (settled === parts) {
+          setLoading(false);
+          if (!answered) {
+            setResults(null);
+            setFailed(true);
+          }
+        }
+      };
+      community.search(text, c.signal).then((r) => finish({ people: r.people, horses: r.horses }), () => finish());
+      (userId ? searchMyVirtual(text, userId, c.signal) : Promise.resolve([])).then((v) => finish({ virtual: v }), () => finish());
+      if (parts === 3) {
+        const wait = window.setTimeout(() => searchRaceHorses(text, c.signal).then((r) => finish({ raceHorses: r }), () => finish()), 220);
+        c.signal.addEventListener("abort", () => window.clearTimeout(wait));
+      }
     }, 180);
     return () => {
       window.clearTimeout(t);
       c.abort();
     };
-  }, [text, enabled]);
+  }, [text, enabled, userId]);
 
   const items: Suggestion[] = [];
   if (text.length >= 2) {
     for (const p of results?.people ?? []) items.push({ kind: "person", id: p.id, to: `/community/people/${p.id}`, label: p.name });
     for (const h of results?.horses ?? []) items.push({ kind: "horse", id: h.id, to: `/community/horses/${h.id}`, label: h.name });
+    for (const h of results?.virtual ?? []) items.push({ kind: "virtual", id: h.id, to: h.to, label: h.name });
+    for (const h of results?.raceHorses ?? []) items.push({ kind: "race-horse", id: raceId(h), to: h.to, label: h.name });
     items.push({ kind: "all-members", id: "all-members", to: `/community?tab=members&q=${encodeURIComponent(text)}`, label: "See all matching members" });
-    items.push({ kind: "records", id: "records", to: `/dashboard?q=${encodeURIComponent(text)}`, label: "Search racing records" });
+    items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
   }
   return { results, items, loading, failed };
 }
@@ -81,7 +114,7 @@ export function SearchSuggestions({
 }: {
   id: string;
   query: string;
-  results: SearchResults | null;
+  results: QuickResults | null;
   items: Suggestion[];
   loading: boolean;
   failed: boolean;
@@ -99,8 +132,11 @@ export function SearchSuggestions({
 
   const people = results?.people ?? [];
   const horses = results?.horses ?? [];
+  const virtual = results?.virtual ?? [];
+  const raceHorses = results?.raceHorses ?? [];
+  const total = people.length + horses.length + virtual.length + raceHorses.length;
   const indexOf = (kind: Suggestion["kind"], itemId: string) => items.findIndex((i) => i.kind === kind && i.id === itemId);
-  const empty = !loading && !failed && results && !people.length && !horses.length;
+  const empty = !loading && !failed && results && !total;
   const row = (index: number) => ({
     id: `${id}-opt-${index}`,
     role: "option" as const,
@@ -117,13 +153,13 @@ export function SearchSuggestions({
     <div className="gx-suggest gx-glass" id={id} role="listbox" aria-label="Search suggestions" ref={listRef}>
       <div className="gx-suggest-status" aria-live="polite">
         {loading ? (
-          <><span className="gx-suggest-spinner" aria-hidden="true" /> Searching members and horses…</>
+          <><span className="gx-suggest-spinner" aria-hidden="true" /> Searching members, horses and race data…</>
         ) : failed ? (
-          "Suggestions are unavailable. Press Enter to search racing records."
+          "Suggestions are unavailable. Press Enter to search the racing overview."
         ) : empty ? (
-          <>No members or horses match “{text}”.</>
+          <>No members, horses or race horses match “{text}”.</>
         ) : (
-          <>{people.length + horses.length} match{people.length + horses.length === 1 ? "" : "es"}</>
+          <>{total} match{total === 1 ? "" : "es"}</>
         )}
       </div>
 
@@ -147,8 +183,8 @@ export function SearchSuggestions({
       )}
 
       {horses.length > 0 && (
-        <div className="gx-suggest-group" role="group" aria-label="Horses">
-          <div className="gx-suggest-head"><Icon.Horse /> Horses</div>
+        <div className="gx-suggest-group" role="group" aria-label="Horses on Stayblz">
+          <div className="gx-suggest-head"><Icon.Horse /> Horses on Stayblz</div>
           {horses.map((h) => {
             const i = indexOf("horse", h.id);
             return (
@@ -165,6 +201,47 @@ export function SearchSuggestions({
                   </small>
                 </span>
                 <span className={`gx-suggest-status-chip is-${h.status}`}>{STATUS_LABELS[h.status]}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {virtual.length > 0 && (
+        <div className="gx-suggest-group" role="group" aria-label="Your Virtual Stayblz">
+          <div className="gx-suggest-head"><Icon.Horse /> Your Virtual Stayblz</div>
+          {virtual.map((h) => {
+            const i = indexOf("virtual", h.id);
+            return (
+              <div key={h.id} {...row(i)}>
+                <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Horse /></span>
+                <span className="gx-suggest-text">
+                  <strong><Highlight text={h.name} query={text} /></strong>
+                  <small>{[h.breed, "In your Virtual Stayblz list"].filter(Boolean).join(" · ")}</small>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {raceHorses.length > 0 && (
+        <div className="gx-suggest-group" role="group" aria-label="Race horses, US and Canada">
+          <div className="gx-suggest-head"><Icon.Flag /> Race horses · US &amp; Canada</div>
+          {raceHorses.map((h) => {
+            const i = indexOf("race-horse", `${h.code}|${h.name}`);
+            return (
+              <div key={`${h.code}|${h.name}`} {...row(i)}>
+                <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Flag /></span>
+                <span className="gx-suggest-text">
+                  <strong><Highlight text={h.name} query={text} /></strong>
+                  <small>
+                    {h.code === "harness" ? "Harness" : "Thoroughbred"} · In Entries &amp; Results
+                  </small>
+                </span>
+                <span className="gx-suggest-meta">
+                  {h.starts} start{h.starts === 1 ? "" : "s"} · {h.wins} win{h.wins === 1 ? "" : "s"}
+                </span>
               </div>
             );
           })}

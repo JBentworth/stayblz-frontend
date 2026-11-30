@@ -9,6 +9,7 @@ import { EarlierStarts, StartsTable, StatTiles, WorkoutTable } from "../../pages
 import EntryDialog from "./EntryDialog";
 import type { StatsTarget } from "../stayblz-data/formfavUi";
 import type { RaceWhere } from "../stayblz-data/formfavApi";
+import { usDistance } from "../stayblz-data/usDistance";
 import { ManualHorseForm, initials } from "./AddVirtualHorseDialog";
 import {
   KIND_LABELS,
@@ -462,7 +463,7 @@ function CommunityRecords({ horse }: { horse: HorseDetail }) {
                   <td>{dayLabel(r.raceDate)}</td>
                   <td>{r.track}</td>
                   <td>{r.raceName || "—"}</td>
-                  <td>{[r.distance, r.surface].filter(Boolean).join(" ") || "—"}</td>
+                  <td>{[usDistance(r.distance), r.surface].filter(Boolean).join(" ") || "—"}</td>
                   <td>{r.finish ? `${ordinal(r.finish)}${r.fieldSize ? `/${r.fieldSize}` : ""}` : "—"}</td>
                   <td>{money(r.earningsCents, true)}</td>
                 </tr>
@@ -480,7 +481,7 @@ function CommunityRecords({ horse }: { horse: HorseDetail }) {
 function summary(e: VirtualEntry) {
   if (e.kind === "race")
     return [e.title || "Race", e.track, e.finish ? `${ordinal(e.finish)}${e.fieldSize ? ` of ${e.fieldSize}` : ""}` : ""].filter(Boolean).join(" · ");
-  if (e.kind === "workout") return [e.track || "Workout", e.distance, e.timeText, e.result].filter(Boolean).join(" · ");
+  if (e.kind === "workout") return [e.track || "Workout", usDistance(e.distance), e.timeText, e.result].filter(Boolean).join(" · ");
   if (e.kind === "sale")
     return [e.title, e.hipNumber && `Hip ${e.hipNumber}`, SALE_LABELS[e.result as SaleResult] ?? e.result, e.amountCents != null ? dollars(e.amountCents) : ""]
       .filter(Boolean)
@@ -520,7 +521,7 @@ function EntryList({
                 <strong>{summary(e)}</strong>
                 {e.fromRaceData && <span className="vs-badge is-formfav">Race data</span>}
                 {kind === "race" && (e.distance || e.surface || e.amountCents != null) && (
-                  <small>{[e.distance, e.surface, e.amountCents != null ? `Earned ${dollars(e.amountCents)}` : ""].filter(Boolean).join(" · ")}</small>
+                  <small>{[usDistance(e.distance), e.surface, e.amountCents != null ? `Earned ${dollars(e.amountCents)}` : ""].filter(Boolean).join(" · ")}</small>
                 )}
                 {kind === "workout" && e.surface && <small>{e.surface}{e.title ? ` · ${e.title}` : ""}</small>}
                 {kind === "sale" && e.track && <small>{e.track}</small>}
