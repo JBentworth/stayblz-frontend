@@ -261,6 +261,19 @@ test("the chat list shows reactions: yours at once, and other people's from the 
   await expect(ann).toHaveText("You: See you there");
 });
 
+test("the chat list leaves out other people reacting to each other's messages", async ({ page }) => {
+  const server = await fakeServer(page);
+  // Bo reacted to someone else's message: not about you, so the row keeps its last message.
+  Object.assign(server.threads[GRP], {
+    lastReaction: { emoji: "😂", mine: false, byName: "Bo Burke", toMe: false, message: null, body: "Cal's joke", at: new Date().toISOString() },
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/messages/${ANN}`);
+  const group = page.locator(".mx-item", { hasText: "Saturday syndicate" }).locator(".mx-item-preview");
+  await expect(group).toBeVisible();
+  await expect(group).not.toContainText("reacted");
+});
+
 test("files waiting in the box stay with their chat when you switch chats and come back", async ({ page }) => {
   const server = await fakeServer(page);
   await page.setViewportSize({ width: 1280, height: 800 });

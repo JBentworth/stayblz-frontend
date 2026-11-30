@@ -25,6 +25,7 @@ import {
 } from "./api";
 import HorseOwners from "./HorseOwners";
 import { Icon, StatusBadge } from "./ui";
+import { usDistance } from "../stayblz-data/usDistance";
 
 type Tab = "details" | "photos" | "records" | "owners";
 
@@ -784,7 +785,7 @@ function RecordsPanel({ horse, onChange }: { horse: HorseDetail; onChange: (h: H
                 <span className="cm-record-text">
                   <strong>{r.raceName || r.track}</strong>
                   {r.fromRaceData && <em className="cm-race-data-tag">Race data</em>}
-                  <small>{[r.raceName ? r.track : "", r.distance, r.surface ? SURFACE_LABELS[r.surface] : "", r.fieldSize ? `${r.fieldSize} ran` : ""].filter(Boolean).join(" · ")}</small>
+                  <small>{[r.raceName ? r.track : "", usDistance(r.distance), r.surface ? SURFACE_LABELS[r.surface] : "", r.fieldSize ? `${r.fieldSize} ran` : ""].filter(Boolean).join(" · ")}</small>
                 </span>
                 <span className="cm-record-money">{r.earningsCents ? money(r.earningsCents) : ""}</span>
                 <span className="cm-ed-race-tools">

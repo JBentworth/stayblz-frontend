@@ -378,3 +378,113 @@ test("invitations addressed to the account show on the workspace overview and ca
     "accept:99999999-9999-4999-8999-999999999991",
   ]);
 });
+
+// Boss, 2026-11-29: "label a horse in the stable as a client's horse" and "we also need to be able to add pictures".
+test("owners mark client horses, filter by whose horse, and add, change and remove a horse photo", async ({ page }) => {
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const base = { silksColor: "#365b43", coatColor: "#704a32", maneColor: "#2f261e", blaze: false, breed: "Thoroughbred", age: 3, sex: "Colt", status: "Active", stable: "My stable", valueUsd: 0, acquiredAt: "2026-01-02", saddlecloth: 1 };
+  const own = { ...base, id: "aaaaaaaa-1111-4111-8111-111111111111", horseName: "Homebred", ownership: "stable", clientName: "", photoVersion: null };
+  let horses: any[] = [own];
+  const posted: any[] = [];
+  const uploads: { type: string; stable: string }[] = [];
+  let removed = 0;
+  const BOARDER = "aaaaaaaa-2222-4222-8222-222222222222";
+  const photoAddress = (n: number) => new RegExp(`/api/inventory-photos/${BOARDER}/00000000-0000-4000-8000-00000000000${n}$`);
+  await page.route("**/api/inventory**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    expect(request.headers()["x-stayblz-stable"]).toBe(stableId);
+    if (path === "/api/inventory" && request.method() === "POST") {
+      const body = request.postDataJSON();
+      posted.push(body);
+      const item = { ...base, ...body, id: BOARDER, photoVersion: null };
+      horses = [...horses, item];
+      return route.fulfill({ status: 201, json: { item } });
+    }
+    if (path === `/api/inventory/${BOARDER}/photo`) {
+      uploads.push({ type: request.headers()["content-type"], stable: request.headers()["x-stayblz-stable"] });
+      const item = { ...horses[1], photoVersion: `00000000-0000-4000-8000-00000000000${uploads.length}` };
+      horses[1] = item;
+      return route.fulfill({ status: 201, json: { item } });
+    }
+    if (path === `/api/inventory/${BOARDER}/photo/remove`) {
+      removed++;
+      horses[1] = { ...horses[1], photoVersion: null };
+      return route.fulfill({ json: { item: horses[1] } });
+    }
+    return route.fulfill({ json: { items: horses } });
+  });
+  await page.route("**/api/inventory-photos/**", (route) => route.fulfill({ contentType: "image/png", body: PNG }));
+  await page.route("**/api/horses/**", (route) => route.fulfill({ status: 404, json: { error: "Horse not found." } }));
+
+  await page.goto("/inventory");
+  await expect(page.getByRole("row", { name: "View details for Homebred" })).toBeVisible();
+
+  // Add a client's horse: the client name field only shows for client horses.
+  await page.getByRole("button", { name: "Add horse", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await expect(dialog.getByLabel("Client (owner) name")).toHaveCount(0);
+  await dialog.getByLabel("Horse name", { exact: true }).fill("Boarder");
+  await dialog.getByLabel("Whose horse").selectOption("client");
+  await dialog.getByLabel("Client (owner) name").fill("Dana Smith");
+  await dialog.getByRole("button", { name: "Save horse" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(posted[0]).toMatchObject({ horseName: "Boarder", ownership: "client", clientName: "Dana Smith" });
+
+  const boarderRow = page.getByRole("row", { name: "View details for Boarder" });
+  await expect(boarderRow).toContainText("Client");
+  await expect(boarderRow).toContainText("Dana Smith");
+  // Filter: client horses only, then the stable's own only; search finds the client's name.
+  const whose = page.getByLabel("Show which horses");
+  await whose.selectOption("client");
+  await expect(page.getByRole("row", { name: /View details for/ })).toHaveCount(1);
+  await expect(boarderRow).toBeVisible();
+  await whose.selectOption("stable");
+  await expect(page.getByRole("row", { name: /View details for/ })).toHaveCount(1);
+  await expect(page.getByRole("row", { name: "View details for Homebred" })).toBeVisible();
+  await whose.selectOption("all");
+  await page.getByLabel("Search inventory").fill("dana");
+  await expect(page.getByRole("row", { name: /View details for/ })).toHaveCount(1);
+  await page.getByLabel("Search inventory").fill("");
+
+  // Details: owner, then add a photo (prepared in the browser as a JPEG and sent with the stable).
+  await boarderRow.click();
+  const details = page.getByRole("dialog", { name: "Details for Boarder" });
+  await expect(details.getByText("Dana Smith")).toBeVisible();
+  await expect(details.getByText("Client's horse")).toBeVisible();
+  await details.getByLabel("Photo of Boarder").setInputFiles({ name: "boarder.png", mimeType: "image/png", buffer: PNG });
+  await expect(details.getByRole("button", { name: "Change photo" })).toBeVisible();
+  expect(uploads).toEqual([{ type: "image/jpeg", stable: stableId }]);
+  await expect(details.locator(".modal-hero img")).toHaveAttribute("src", photoAddress(1));
+  await expect(boarderRow.locator("img.horse-photo")).toHaveAttribute("src", photoAddress(1));
+
+  // Change it, then remove it (after a confirmation).
+  await details.getByLabel("Photo of Boarder").setInputFiles({ name: "again.png", mimeType: "image/png", buffer: PNG });
+  await expect(details.locator(".modal-hero img")).toHaveAttribute("src", photoAddress(2));
+  await details.getByRole("button", { name: "Remove photo" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Remove Boarder's photo?");
+  await ask.getByRole("button", { name: "Remove photo" }).click();
+  await expect(details.getByRole("button", { name: "Add photo" })).toBeVisible();
+  expect(removed).toBe(1);
+  await expect(details.locator(".modal-hero img")).toHaveCount(0);
+});
+
+test("a stable horse photo that can't be loaded shows the horse's drawing instead of a broken image", async ({ page }) => {
+  const horse = {
+    id: "aaaaaaaa-3333-4333-8333-333333333333", horseName: "Lost Photo", breed: "Thoroughbred", age: 4, sex: "Mare", status: "Active", stable: "My stable",
+    valueUsd: 0, acquiredAt: "2026-01-02", saddlecloth: 2, silksColor: "#365b43", coatColor: "#704a32", maneColor: "#2f261e", blaze: false,
+    ownership: "stable", clientName: "", photoVersion: "00000000-0000-4000-8000-000000000009",
+  };
+  await page.route("**/api/inventory", (route) => route.fulfill({ json: { items: [horse] } }));
+  await page.route("**/api/inventory-photos/**", (route) => route.fulfill({ status: 404, json: { error: "That photo isn't available." } }));
+  await page.route("**/api/horses/**", (route) => route.fulfill({ status: 404, json: { error: "Horse not found." } }));
+  await page.goto("/inventory");
+  const row = page.getByRole("row", { name: "View details for Lost Photo" });
+  await expect(row.locator(".horse-portrait")).toBeVisible();
+  await expect(row.locator("img.horse-photo")).toHaveCount(0);
+  await row.click();
+  const details = page.getByRole("dialog", { name: "Details for Lost Photo" });
+  await expect(details.locator(".modal-hero .horse-portrait")).toBeVisible();
+  await expect(details.locator(".modal-hero img")).toHaveCount(0);
+});

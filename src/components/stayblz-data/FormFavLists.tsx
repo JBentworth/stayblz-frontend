@@ -25,10 +25,10 @@ export const codeLabel = (c: string) => LIST_CODES.find((x) => x.value === c)?.l
 const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
 type Set_ = (values: Record<string, string>) => void;
 
-/** Search box text, applied after a short pause in typing. */
-function useSearch() {
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+/** Search box text, applied after a short pause in typing. `initial`: from a link (the header search's "?q="). */
+function useSearch(initial = "") {
+  const [q, setQ] = useState(initial);
+  const [query, setQuery] = useState(initial.trim());
   useEffect(() => {
     const id = window.setTimeout(() => setQuery(q.trim()), 300);
     return () => window.clearTimeout(id);
@@ -59,10 +59,27 @@ function Coverage({ meta, noun, onRefresh }: { meta: ListMeta | null; noun: stri
 export function HorsesView({ params, set, onStats }: { params: URLSearchParams; set: Set_; onStats: (t: StatsTarget) => void }) {
   const codes = listParam(params.get("hcodes"), LIST_CODES);
   const countries = listParam(params.get("hcountry"), COUNTRIES);
-  const { q, setQ, query } = useSearch();
+  // The header search links here with ?q= (fills the search) and ?horse=&hcode= (opens that horse).
+  const linkQ = params.get("q") ?? "";
+  const linkHorse = params.get("horse");
+  const linkCode: IndexCode = params.get("hcode") === "harness" ? "harness" : "gallops";
+  const { q, setQ, query } = useSearch(linkQ);
   const [meta, setMeta] = useState<ListMeta | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [open, setOpen] = useState<{ name: string; code: IndexCode } | null>(null);
+  const [open, setOpenState] = useState<{ name: string; code: IndexCode } | null>(linkHorse ? { name: linkHorse, code: linkCode } : null);
+  // A new link while this page is open (another header search) shows that horse too.
+  useEffect(() => {
+    if (linkQ) setQ(linkQ);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkQ]);
+  useEffect(() => {
+    if (linkHorse) setOpenState({ name: linkHorse, code: linkCode });
+  }, [linkHorse, linkCode]);
+  /** Closing the horse also drops it from the address, so Back or a reload doesn't open it again. */
+  const setOpen = (next: { name: string; code: IndexCode } | null) => {
+    setOpenState(next);
+    if (!next && (params.has("horse") || params.has("hcode"))) set({ horse: "", hcode: "" });
+  };
   const [olderOpen, setOlderOpen] = useState<OlderHorse | null>(null);
   const [race, setRace] = useState<RaceWhere | null>(null);
 

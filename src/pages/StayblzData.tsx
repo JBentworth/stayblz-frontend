@@ -34,14 +34,14 @@ export default function StayblzData() {
             <span className="cm-pulse" aria-hidden="true" /> Explore
           </span>
           <h1>
-            Stayblz Data<span>.</span>
+            Entries &amp; Results<span>.</span>
           </h1>
           <p>
             Racing in the United States and Canada: meetings, race form, results and model predictions, every horse A–Z, and jockey
             and trainer stats. Source: FormFav.
           </p>
         </div>
-        <nav className="cm-seg cm-hero-tabs" aria-label="Stayblz Data sections">
+        <nav className="cm-seg cm-hero-tabs" aria-label="Entries & Results sections">
           <button type="button" aria-pressed={tab === "meeting"} onClick={() => show("meeting")}>
             <Icon.Flag /> Meeting
           </button>

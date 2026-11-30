@@ -82,7 +82,7 @@ export default function Feeds() {
           </main>
           <aside className="cm-feed-side" aria-label="Your community">
             <MeCard me={me} />
-            <TopOwners title="Owners to follow" sort="horses" />
+            <TopOwners title="People to follow" sort="followers" />
             <TopOwners title="Top earners" sort="earnings" showEarnings />
           </aside>
         </div>
@@ -228,7 +228,8 @@ function TopOwners({ title, sort, showEarnings }: { title: string; sort: string;
     let live = true;
     community
       .people({ sort, page: 1 })
-      .then((r) => live && setPeople(r.people.filter((p) => !p.me && (showEarnings ? (p.earningsCents ?? 0) > 0 : p.horses > 0 && !p.isFollowing)).slice(0, 5)))
+      // "People to follow" = most followed (boss: people follow trainers, jockeys and top earners, not only big owners).
+      .then((r) => live && setPeople(r.people.filter((p) => !p.me && (showEarnings ? (p.earningsCents ?? 0) > 0 : !p.isFollowing)).slice(0, 5)))
       .catch(() => live && setPeople([]));
     return () => {
       live = false;
@@ -252,7 +253,7 @@ function TopOwners({ title, sort, showEarnings }: { title: string; sort: string;
                 <Avatar id={p.id} name={p.name} size={34} />
                 <span>
                   <strong>{p.name}</strong>
-                  <small>{showEarnings ? money(p.earningsCents, true) : `${p.horses} horse${p.horses === 1 ? "" : "s"}`}</small>
+                  <small>{showEarnings ? money(p.earningsCents, true) : sort === "followers" ? `${p.followers} follower${p.followers === 1 ? "" : "s"}` : `${p.horses} horse${p.horses === 1 ? "" : "s"}`}</small>
                 </span>
               </Link>
               <FollowButton personId={p.id} isFollowing={p.isFollowing} size="sm" />

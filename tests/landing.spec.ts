@@ -100,3 +100,19 @@ test("Get the app shows directions for this device, and for iPhone explains noti
     await context.close();
   }
 });
+
+// Boss, 2026-11-29: a Marketplace disclaimer. "Marketplace rules" links open the Terms at that section, below the header.
+test("Marketplace rules open the Terms at the Marketplace section, clear of the floating header", async ({ page }) => {
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/terms#marketplace");
+    const heading = page.getByRole("heading", { name: "Marketplace and Stallions" });
+    await expect(heading).toBeInViewport();
+    await expect(page.getByText("Stayblz is not part of any sale", { exact: false })).toBeVisible();
+    await expect.poll(async () => {
+      const top = (await heading.boundingBox())!.y;
+      const header = await page.locator("header").first().boundingBox();
+      return top >= (header ? header.y + header.height : 0);
+    }).toBe(true);
+  }
+});

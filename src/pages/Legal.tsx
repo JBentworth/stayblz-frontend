@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
 import usePublicMotion from "../components/usePublicMotion";
 import PublicHeader from "../components/PublicHeader";
@@ -22,6 +23,14 @@ export default function Legal({ kind }: { kind: LegalKind }) {
   const { user } = useAuth();
   const docs = legalDocs(kind);
   const title = titles[kind];
+  // In-app links like /terms#marketplace (Marketplace rules) open at that section, not the top of the page.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    const id = decodeURIComponent(hash.slice(1));
+    const frame = window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [hash]);
   return (
     <div className="landing gx-layer gx-public" id="top" ref={pageRef}>
       <a className="ld-skip" href="#legal-main">

@@ -6,6 +6,7 @@ import { errorText } from "./detail";
 import { formFav, type Meeting, type MeetingRace, type Meetings } from "./formfavApi";
 import { RaceDialog, StatsDialog } from "./formfavDialogs";
 import { HorsesView, PeopleView } from "./FormFavLists";
+import { usDistance } from "./usDistance";
 import {
   CODES,
   COUNTRIES,
@@ -295,7 +296,7 @@ function MeetingCard({ meeting, showDate, onRace }: { meeting: Meeting; showDate
                 <span className="sd-ff-rmain">
                   <span>{r.name ?? `Race ${r.number}`}</span>
                   <small>
-                    {[clock(r.startTime), r.distance, r.raceClass, r.runners !== null ? `${r.runners} runners` : null]
+                    {[clock(r.startTime), usDistance(r.distance), r.raceClass, r.runners !== null ? `${r.runners} runners` : null]
                       .filter(Boolean)
                       .join(" · ")}
                   </small>

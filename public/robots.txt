@@ -1,0 +1,21 @@
+# Stayblz: search engines may read the public pages (home, Stallions, Updates, Help, legal, status).
+# Signed-in areas and private links are left out; they need an account anyway.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /auth/
+Disallow: /welcome
+Disallow: /pay/
+Disallow: /messages
+Disallow: /team-messages
+Disallow: /paddock
+Disallow: /account
+Disallow: /billing
+Disallow: /workspace
+Disallow: /admin
+Disallow: /administration
+Disallow: /stallions/manage
+Disallow: /stallions/requests
+Disallow: /stallions/mares
+
+Sitemap: https://stayblz-app.com/sitemap.xml

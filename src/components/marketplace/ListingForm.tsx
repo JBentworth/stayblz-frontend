@@ -20,6 +20,7 @@ import {
 } from "./options";
 import { DocumentManager, MediaManager, savedDocument, savedMedia, type MediaItem } from "./ListingMedia";
 import { getListing, removeUpload } from "./media";
+import MarketDisclaimer from "./MarketDisclaimer";
 import "./marketplace-media.css";
 
 /** The listing's details; photos, videos and documents are added separately. */
@@ -179,6 +180,8 @@ export default function ListingForm({
     (editing ? setEdit : setDraft)((current) => ({ ...current, [key]: value }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // New listings only: the seller ticks the Marketplace rules (MarketDisclaimer) before publishing. Not saved on the server yet.
+  const [agreed, setAgreed] = useState(false);
 
   /* ----- Photos, videos and documents ----- */
   const [photos, setPhotos] = useState<MediaItem[]>([]);
@@ -228,6 +231,10 @@ export default function ListingForm({
     const input = check(fields);
     if (typeof input === "string") {
       setError(input);
+      return;
+    }
+    if (!editing && !agreed) {
+      setError("Tick the box to agree to the Marketplace rules before you publish.");
       return;
     }
     if (media.loading || media.error) {
@@ -396,6 +403,20 @@ export default function ListingForm({
           Your listing, photos, videos and documents are shown to signed-in Stayblz members with your display name. You can edit
           or remove them at any time.
         </p>
+        <MarketDisclaimer className="mk-form-note" newTab />
+        {!editing && (
+          <label className="mk-agree">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => {
+                setAgreed(e.target.checked);
+                setError("");
+              }}
+            />
+            <span>I agree to the Marketplace rules. I'm allowed to sell this horse, and my listing is accurate.</span>
+          </label>
+        )}
         <div className="dlg-actions">
           <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>
             Cancel

@@ -56,7 +56,7 @@ const post = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-async function mockApp(page: Page) {
+async function mockApp(page: Page, posts: unknown[] = [post()]) {
   const state = { shares: [] as unknown[] };
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
@@ -69,7 +69,7 @@ async function mockApp(page: Page) {
       return route.fulfill({ json: { settings: { headline: "", inventoryVisibility: "members", showEarnings: true, listed: true }, person } });
     if (path === `/api/community/people/${ME}/horses`) return route.fulfill({ json: { horses: [horse()], restricted: false } });
     if (path === "/api/community/people") return route.fulfill({ json: { people: [], page: 1, hasNext: false } });
-    if (path === "/api/community/feed") return route.fulfill({ json: { posts: [post()], next: null } });
+    if (path === "/api/community/feed") return route.fulfill({ json: { posts, next: null } });
     if (path === "/api/community/feed/new") return route.fulfill({ json: { count: 0 } });
     if (path === `/api/community/horses/${HORSE}/share` && method === "POST") {
       state.shares.push(request.postDataJSON());
@@ -86,7 +86,8 @@ async function mockApp(page: Page) {
           },
         },
       });
-    if (path.startsWith("/api/community/media/horse/")) return route.fulfill({ status: 200, contentType: "image/png", body: PNG });
+    if (path.startsWith("/api/community/media/horse/") || path.startsWith("/api/community/media/post/"))
+      return route.fulfill({ status: 200, contentType: "image/png", body: PNG });
     return route.fulfill({ status: 403, json: { error: "Not part of this test" } });
   });
   return state;
@@ -161,4 +162,50 @@ test("Feed and viewer fit a 375px phone without sideways scrolling", async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const box = await viewer.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
+});
+
+// Boss (iPhone): "once you click into a photo there's no way to get out of it without force closing the app". The post photo
+// viewer was drawn inside its glass post card (a backdrop-filter traps position: fixed), and on phones both viewers put the ×
+// under the iPhone status bar. Now both cover the screen from <body>, the × is on screen, and Back closes them.
+test("Phone: photo viewers cover the screen, the close button is on screen, and Back closes them without leaving the page", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 760 });
+  const photoPost = post({ id: "55555555-5555-4555-8555-555555555555", kind: "update", body: "Morning gallop", horse: null, images: [{ id: media(9).id, width: 800, height: 600 }] });
+  await mockApp(page, [photoPost, post()]);
+  await page.goto("/community");
+  const FEED_URL = new RegExp("/community$");
+  const onScreen = async (box: { x: number; y: number; width: number; height: number } | null) =>
+    expect(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 375 && box.y + box.height <= 760).toBe(true);
+
+  // Post photo: full screen (on <body>, not inside the post card).
+  await page.getByRole("button", { name: "Open photo 1 of 1" }).click();
+  const photo = page.getByRole("dialog", { name: "Photo viewer" });
+  await expect(photo).toBeVisible();
+  await expect(page.locator("body > .cm-lightbox")).toHaveCount(1);
+  expect(await photo.boundingBox()).toEqual({ x: 0, y: 0, width: 375, height: 760 });
+  const close = photo.getByRole("button", { name: "Close photo viewer" });
+  await onScreen(await close.boundingBox());
+  // Back closes it and stays on the Feed.
+  await page.goBack();
+  await expect(photo).toBeHidden();
+  await expect(page).toHaveURL(FEED_URL);
+  await expect(page.getByText("Morning gallop")).toBeVisible();
+  // The × works too, and leaves the page where it was.
+  await page.getByRole("button", { name: "Open photo 1 of 1" }).click();
+  await close.click();
+  await expect(photo).toBeHidden();
+  await expect(page).toHaveURL(FEED_URL);
+
+  // Horse viewer: the × sits at the top of the screen, over the photo, and Back closes it.
+  const share = page.getByRole("region", { name: "Shared horse: Midnight Runner" });
+  await share.getByRole("button", { name: "Midnight Runner", exact: true }).click();
+  const viewer = page.getByRole("dialog", { name: "Midnight Runner: photos and details" });
+  await expect(viewer.getByText("Into Mischief")).toBeVisible();
+  const x = viewer.getByRole("button", { name: "Close" });
+  // (After the sheet's slide-in: it starts lower down.)
+  await expect.poll(async () => (await x.boundingBox())?.y ?? 999).toBeLessThan(80);
+  await onScreen(await x.boundingBox());
+  await page.goBack();
+  await expect(viewer).toBeHidden();
+  await expect(page).toHaveURL(FEED_URL);
+  await expect(share).toBeVisible();
 });

@@ -268,6 +268,12 @@ test("members list a horse with dropdowns, then edit and remove it", async ({ pa
   expect((await description.boundingBox())!.y).toBeGreaterThan(documentsBox!.y);
   await description.fill("  Big, kind colt.\nBreezed well.  ");
   await expect(dialog.getByText("33 / 2,000")).toBeVisible();
+  // A new listing needs the Marketplace rules ticked first (the disclaimer links to them).
+  await expect(dialog.getByRole("link", { name: "Marketplace rules" })).toHaveAttribute("href", "/terms#marketplace");
+  await dialog.getByRole("button", { name: "Publish listing" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Tick the box to agree to the Marketplace rules before you publish.");
+  expect(state.posted).toHaveLength(0);
+  await dialog.getByLabel(/I agree to the Marketplace rules/).check();
   await dialog.getByRole("button", { name: "Publish listing" }).click();
   await expect(dialog).toHaveCount(0);
   expect(state.posted[0]).toEqual({
@@ -385,6 +391,7 @@ async function fillHorse(dialog: ReturnType<Page["getByRole"]>, name: string) {
   await dialog.getByLabel("Age (years)").fill("2");
   await dialog.getByLabel("Height (hands)").selectOption({ label: "15.2 hh" });
   await dialog.getByLabel("Location").fill("Ocala, Florida");
+  await dialog.getByLabel(/I agree to the Marketplace rules/).check();
 }
 const mediaInput = (dialog: ReturnType<Page["getByRole"]>) => dialog.locator('input[type="file"][accept*="video/mp4"]');
 

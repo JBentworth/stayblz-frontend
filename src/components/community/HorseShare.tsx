@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import Modal from "../Modal";
+import { useBackToClose } from "../ui/useBackToClose";
 import { PlayIcon } from "../marketplace/ListingMedia";
 import {
   SEX_LABELS,
@@ -17,6 +18,7 @@ import {
 } from "./api";
 import { Avatar, FollowButton, Icon, StatusBadge } from "./ui";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
+import { usDistance } from "../stayblz-data/usDistance";
 
 type SharedHorse = NonNullable<Post["horse"]>;
 
@@ -135,6 +137,8 @@ export function HorseViewer({
   const [horse, setHorse] = useState<HorseDetail | null>(null);
   const [error, setError] = useState("");
   const [currentId, setCurrentId] = useState(startId);
+  // Back (phones, installed app) closes the viewer too; the × and Escape step back over the same history entry.
+  const close = useBackToClose(onClose);
 
   useEffect(() => {
     const c = new AbortController();
@@ -167,7 +171,7 @@ export function HorseViewer({
 
   return (
     <TopLayer>
-    <Modal label={`${horse?.name ?? name}: photos and details`} className="gx-layer cm-hv" onClose={onClose}>
+    <Modal label={`${horse?.name ?? name}: photos and details`} className="gx-layer cm-hv" onClose={close}>
       <div className="cm-hv-stage">
         {item ? (
           item.kind === "video" ? (
@@ -223,7 +227,7 @@ export function HorseViewer({
       </div>
 
       <aside className="cm-hv-info">
-        <button type="button" className="cm-icon-btn cm-hv-close" onClick={onClose} aria-label="Close" title="Close" data-autofocus>
+        <button type="button" className="cm-icon-btn cm-hv-close" onClick={close} aria-label="Close" title="Close" data-autofocus>
           <Icon.Close />
         </button>
         {error ? (
@@ -313,7 +317,7 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
                 <span>
                   <strong>{r.raceName || r.track}</strong>
                   <small>
-                    {[r.raceName ? r.track : "", new Date(`${r.raceDate}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }), r.distance]
+                    {[r.raceName ? r.track : "", new Date(`${r.raceDate}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }), usDistance(r.distance)]
                       .filter(Boolean)
                       .join(" · ")}
                   </small>

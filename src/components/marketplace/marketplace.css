@@ -379,6 +379,29 @@
   color: var(--ink-soft);
   line-height: 1.5;
 }
+/* Marketplace rules: short disclaimer + the tick box a new listing needs (MarketDisclaimer.tsx). */
+.mk-disclaimer a {
+  color: var(--gx-accent, var(--gold));
+  font-weight: 650;
+}
+.mk-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 40px;
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--gx-text, var(--ink));
+  cursor: pointer;
+}
+.mk-agree input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--gx-accent, var(--gold));
+}
 
 /* ————— Narrow screens ————— */
 @media (max-width: 900px) {

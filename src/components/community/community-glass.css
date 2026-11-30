@@ -712,15 +712,16 @@
 .cm-photos-panel { display: flex; flex-direction: column; gap: 14px; }
 
 /* ---------- Lightbox ---------- */
-.cm-lightbox { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 56px 16px; }
+/* On <body> (ui.tsx Lightbox), above the header and tab bar; buttons stay clear of the iPhone status bar and home bar. */
+.cm-lightbox { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: calc(64px + var(--safe-top, 0px)) 16px calc(56px + var(--safe-bottom, 0px)); }
 .cm-lightbox-scrim { position: absolute; inset: 0; padding: 0; border: 0; background: rgba(0, 0, 0, 0.88); }
 .cm-lightbox img { position: relative; max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 30px 80px -20px #000; animation: cm-fade 0.25s ease both; }
 .cm-lightbox .cm-icon-btn { position: absolute; width: 42px; height: 42px; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.15); }
 .cm-lightbox .cm-icon-btn:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
-.cm-lightbox-close { top: 14px; right: 14px; }
+.cm-lightbox-close { top: calc(14px + var(--safe-top, 0px)); right: max(14px, var(--safe-right, 0px)); }
 .cm-lightbox-prev { left: 14px; top: 50%; margin-top: -21px; }
 .cm-lightbox-next { right: 14px; top: 50%; margin-top: -21px; }
-.cm-lightbox-count { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; font-family: var(--gx-mono); font-size: 0.78rem; color: #fff; background: rgba(255, 255, 255, 0.12); }
+.cm-lightbox-count { position: absolute; bottom: calc(18px + var(--safe-bottom, 0px)); left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; font-family: var(--gx-mono); font-size: 0.78rem; color: #fff; background: rgba(255, 255, 255, 0.12); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1200px) {
@@ -1167,6 +1168,7 @@
 /* ---------- Horse viewer (floating, darkened page) ---------- */
 .modal-overlay:has(> .cm-hv) { background: rgba(0, 0, 0, 0.82); padding: 24px; }
 .modal.cm-hv {
+  position: relative;
   display: grid; grid-template-columns: minmax(0, 1fr) 360px;
   width: min(1200px, 100%); max-width: none; height: min(780px, calc(100vh - 48px)); max-height: none;
   padding: 0; overflow: hidden; border-radius: 16px;
@@ -1227,11 +1229,14 @@
 /* The viewer is full-screen on phones, not a bottom sheet: no grab handle (it would become a grid row). */
 .modal.cm-hv::before { display: none; }
 @media (max-width: 760px) {
-  .modal-overlay:has(> .cm-hv) { padding: 0; place-items: stretch; }
-  .modal.cm-hv { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(240px, 52vh) minmax(0, 1fr); width: 100%; height: 100%; height: 100dvh; border-radius: 0; border: 0; }
-  .cm-hv-info { border-left: 0; border-top: 1px solid var(--gx-border); }
+  /* Starts below the iPhone status bar: in the Home Screen app the page runs under it (viewport-fit=cover), and a ×
+     drawn there can't be tapped — with no Back button, people had to force-close the app. */
+  .modal-overlay:has(> .cm-hv) { padding: var(--safe-top, 0px) 0 0; place-items: stretch; background: #000; }
+  .modal.cm-hv { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(240px, 52vh) minmax(0, 1fr); width: 100%; height: calc(100% - var(--safe-top, 0px)); height: calc(100dvh - var(--safe-top, 0px)); border-radius: 0; border: 0; }
+  .cm-hv-info { position: static; border-left: 0; border-top: 1px solid var(--gx-border); padding-bottom: var(--safe-bottom, 0px); }
   .cm-hv-body, .cm-hv-loading, .cm-hv-error { padding: 16px 16px 24px; }
-  .cm-hv-close { position: fixed; top: 10px; right: 10px; color: #fff; background: rgba(0, 0, 0, 0.55); border-color: rgba(255, 255, 255, 0.25); }
+  /* Pinned to the viewer's top-right corner (over the photo), whatever the info panel scrolls to. */
+  .cm-hv-close { position: absolute; top: 10px; right: 10px; z-index: 2; color: #fff; background: rgba(0, 0, 0, 0.55); border-color: rgba(255, 255, 255, 0.25); }
   .cm-hv-title, .cm-hv-loading h2, .cm-hv-error h2 { padding-right: 0; margin-right: 0; }
   .cm-hv-nav { top: calc(50% - 50px); width: 38px; height: 38px; }
 }

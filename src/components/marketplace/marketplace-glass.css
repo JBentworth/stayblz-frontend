@@ -384,6 +384,7 @@
 .mp-count { font-size: 0.84rem; color: var(--gx-muted); }
 .mp-count strong { font-family: var(--gx-mono); color: var(--gx-text); font-size: 0.95rem; }
 .mp-footnote { font-size: 0.78rem; color: var(--gx-muted); text-align: center; padding: 6px 0; }
+.mp-footnote.mk-disclaimer { max-width: 640px; margin: 8px auto 0; }
 
 .mp-grid { display: grid; gap: 14px; transition: opacity 0.2s ease; }
 .mp-grid.is-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }

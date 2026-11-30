@@ -214,11 +214,11 @@ const ALL = "race_codes=gallops%2Charness%2Cgreyhounds&timezones=America%2FNew_Y
 test("FormFav tab lists US and Canada meetings, filters them and opens a race with form, predictions and result", async ({ page }) => {
   const requests = await mockFormFav(page);
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Stayblz Data" }).first().click();
+  await page.getByRole("link", { name: "Entries & Results" }).first().click();
   await expect(page).toHaveURL(/\/stayblz-data$/);
   await expect(page.getByText("Racing in the United States and Canada")).toBeVisible();
   // Meeting is the first tab; the Equibase Races / Horses tabs are gone and never asked for.
-  const tabs = page.getByRole("navigation", { name: "Stayblz Data sections" }).getByRole("button");
+  const tabs = page.getByRole("navigation", { name: "Entries & Results sections" }).getByRole("button");
   await expect(tabs).toHaveText(["Meeting", "Horses", "Stats"]);
   await expect(page.getByRole("button", { name: "Meeting", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("status").filter({ hasText: "3 meetings" })).toBeVisible();
@@ -463,4 +463,42 @@ test("FormFav tab fits a phone screen", async ({ page }) => {
     overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, tab).toBeLessThanOrEqual(0);
   }
+});
+
+// Boss, 2026-11-29: "one search … it should pull up where the horse is in the data". The header search shows members'
+// horses, your Virtual Stayblz list and US & Canada race horses, each labelled; a race horse opens in Entries & Results.
+test("header search finds a horse wherever it is and opens a race horse in Entries & Results", async ({ page }) => {
+  const requests = await mockFormFav(page);
+  await page.route("**/api/community/search**", (route) =>
+    route.fulfill({ json: { people: [], horses: [{ id: "c1", name: "Zephyr Dream", breed: "Thoroughbred", status: "racing", coverImageId: null, owner: { id: "o1", name: "Sam Seller" }, mine: false }] } }),
+  );
+  await page.route("**/api/my-racing/virtual", (route) =>
+    route.fulfill({ json: { horses: [{ id: "v1", name: "Zephyr", breed: "Thoroughbred", formfav: { name: "Zephyr", code: "gallops" } }], limit: 100 } }),
+  );
+  await page.goto("/stayblz-data");
+  const search = page.getByRole("combobox", { name: "Search members, horses and racing records" });
+
+  // Two letters: members and your list only (race data waits for 3, to spare its lookup allowance).
+  await search.fill("Ze");
+  await expect(page.getByRole("group", { name: "Your Virtual Stayblz" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Race horses, US and Canada" })).toHaveCount(0);
+  expect(requests.some((r) => r.includes("/horses?offset=0&limit=4"))).toBe(false);
+
+  await search.fill("Zeph");
+  const race = page.getByRole("group", { name: "Race horses, US and Canada" });
+  await expect(race.getByRole("option", { name: /Zephyr/ })).toContainText("In Entries & Results");
+  await expect(page.getByRole("group", { name: "Horses on Stayblz" }).getByRole("option")).toContainText("Owned by Sam Seller");
+  await expect(page.getByRole("group", { name: "Your Virtual Stayblz" }).getByRole("option")).toContainText("In your Virtual Stayblz list");
+  expect(requests).toContain("/api/stayblz-data/formfav/horses?offset=0&limit=4&q=Zeph&codes=gallops%2Charness&countries=us%2Cca");
+
+  await race.getByRole("option", { name: /Zephyr/ }).click();
+  await expect(page).toHaveURL(/tab=horses&q=Zephyr&horse=Zephyr&hcode=gallops/);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Zephyr", level: 2 }).first()).toBeVisible();
+  await expect(page.getByLabel("Search horses")).toHaveValue("Zephyr");
+  // Closing the horse takes it out of the address (Back or a reload won't reopen it).
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page).not.toHaveURL(/horse=/);
+  await expect(page.getByRole("status").filter({ hasText: "Showing 1 of 1 horses" })).toBeVisible();
 });

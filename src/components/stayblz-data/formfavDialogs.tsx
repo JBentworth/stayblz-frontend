@@ -3,6 +3,7 @@ import { dateLabel } from "../racing/format";
 import { DetailShell, DetailState, useDetail } from "./detail";
 import { formFav, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
 import { Bar, Facts, Table, clock, label, n, pct, rateCols, text, type StatsTarget } from "./formfavUi";
+import { fromMetres, usDistance } from "./usDistance";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
 
@@ -36,7 +37,7 @@ export function RaceDialog({ where, onClose, onStats }: { where: RaceWhere; onCl
             <h2>{form.raceName ?? `Race ${form.raceNumber}`}</h2>
             <p className="sd-facts">
               {[
-                form.distance,
+                usDistance(form.distance),
                 form.raceClass,
                 form.condition,
                 form.weather,
@@ -318,7 +319,7 @@ export function RunnerStatsView({ id }: { id: number }) {
         head={["Distance", "Starts", "Wins", "Win", "Place"]}
         rows={(data.distances ?? []).map((d, i) => ({
           key: `${d.distanceMeters}-${i}`,
-          cells: [typeof d.distanceMeters === "number" ? `${d.distanceMeters}m` : "—", ...rateCols(d)],
+          cells: [typeof d.distanceMeters === "number" ? fromMetres(d.distanceMeters) || "—" : "—", ...rateCols(d)],
         }))}
         empty="Not enough data."
       />
@@ -400,7 +401,7 @@ export function TrackBiasView({ target }: { target: { slug: string; name: string
             rows={data.distances.map((d, i) => ({
               key: `${d.category}-${i}`,
               cells: [
-                `${text(d.category)}${d.minDistance !== null ? ` (${d.minDistance}–${d.maxDistance ?? ""}m)` : ""}`,
+                `${text(d.category)}${d.minDistance !== null ? ` (${fromMetres(d.minDistance)}–${d.maxDistance !== null ? fromMetres(d.maxDistance) : ""})` : ""}`,
                 n(d.totalRaces),
                 d.strongestBarrier ?? "—",
                 d.weakestBarrier ?? "—",

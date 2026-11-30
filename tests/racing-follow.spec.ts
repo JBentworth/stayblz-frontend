@@ -158,3 +158,26 @@ test("an empty Following list points to the racing pages, and the phone layout f
     expect(overflow2, `horse page fits in ${theme}`).toBeLessThanOrEqual(1);
   }
 });
+
+// Boss, 2026-11-29: admins hear when someone new joins (backend 202611300001_member_joined_alerts.sql).
+test("a new member alert shows in the bell with the server's words and opens their profile", async ({ page }) => {
+  await mock(page);
+  const NEW = "77777777-7777-4777-8777-777777777777";
+  const memberAlert = {
+    id: "m-alert-1", kind: "member", chatKind: null, chatId: null, messageId: NEW, stableId: null, actorId: NEW, actorName: "Nina New",
+    title: "New member", group: false, body: "Nina New just joined Stayblz.", emoji: null, attachment: null, count: 1,
+    link: `/community/people/${NEW}`, at: new Date().toISOString(), read: false,
+  };
+  await page.route("**/api/notifications/alerts**", (route) =>
+    new URL(route.request().url()).pathname === "/api/notifications/alerts"
+      ? route.fulfill({ json: { items: [memberAlert], unread: 1 } })
+      : route.fallback(),
+  );
+  await page.goto("/my-racing");
+  await page.getByRole("button", { name: /Notifications \(1 new\)/ }).click();
+  const panel = page.getByRole("dialog", { name: "Notifications" });
+  await expect(panel.getByText("New member", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Nina New just joined Stayblz.")).toBeVisible();
+  await panel.getByRole("button", { name: /New member/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/community/people/${NEW}$`));
+});

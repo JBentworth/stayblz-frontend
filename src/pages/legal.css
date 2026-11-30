@@ -147,3 +147,10 @@
     flex: 1 1 auto;
   }
 }
+
+/* Clear of the sticky public header (68–78px) when opened from a link such as /terms#marketplace or the "On this page"
+   list. More specific than landing.css's 24px for every section[id]. */
+.legal-body .legal-section,
+.legal-body .legal-doc-title {
+  scroll-margin-top: 96px;
+}

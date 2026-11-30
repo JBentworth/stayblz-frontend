@@ -260,6 +260,11 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await expect(desk.locator(".gd-feature")).toContainText("Next stakes race");
   await expect(desk.locator(".gd-feature")).toContainText("Autumn Mile");
   await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
+  // US distances (boss: furlongs and yards, not metres): 1207 m = 6 furlongs, 1609 m = 1 mile.
+  await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("6f");
+  await expect(desk.locator(".gd-feature")).toContainText("1m");
+  await expect(desk).not.toContainText("1207m");
+  await expect(desk).not.toContainText("1609m");
   // The track filter is sent to the server.
   await page.getByRole("combobox", { name: "Filter overview by track" }).selectOption("woodbine");
   await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toHaveCount(0);
