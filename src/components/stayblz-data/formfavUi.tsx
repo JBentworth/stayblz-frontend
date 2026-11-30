@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { Country, PersonRow, RaceCode, StatRow, Zone } from "./formfavApi";
+import { dateLabel } from "../racing/format";
+import type { Country, IndexCode, OlderHorse, PersonRow, RaceCode, StatRow, Zone } from "./formfavApi";
 
 /** Shared pieces of Stayblz Data → FormFav: filter options, formatting, on/off toggles and small tables. */
 
@@ -167,3 +168,20 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 
 
 export const rateCols = (r: StatRow) => [n(r.totalStarts), n(r.wins), pct(r.winRate as number | null), pct(r.placeRate as number | null)];
+
+const OLDER_CODE_LABEL: Record<IndexCode, string> = { gallops: "Thoroughbred", harness: "Harness" };
+const olderDay = (iso: string) => dateLabel(iso.slice(0, 10), "short");
+
+/** One line about an older horse: where its record comes from, last race, pedigree. */
+export function olderHorseFacts(h: OlderHorse) {
+  return [
+    h.source === "history" ? "Stayblz history" : "FormFav profile",
+    OLDER_CODE_LABEL[h.code],
+    h.country ? regionName(h.country.slice(0, 2)) : null,
+    h.lastDate ? `last raced ${olderDay(h.lastDate)}` : null,
+    h.source === "history" && h.starts !== null ? `${h.starts} ${h.starts === 1 ? "start" : "starts"} · ${h.wins ?? 0} ${h.wins === 1 ? "win" : "wins"}` : h.starts ? `${h.starts} career starts` : null,
+    h.sire || h.dam ? `${h.sire ?? "?"} – ${h.dam ?? "?"}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
