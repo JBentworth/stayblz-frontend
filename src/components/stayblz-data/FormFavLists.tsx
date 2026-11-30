@@ -59,28 +59,69 @@ function Coverage({ meta, noun, onRefresh }: { meta: ListMeta | null; noun: stri
 export function HorsesView({ params, set, onStats }: { params: URLSearchParams; set: Set_; onStats: (t: StatsTarget) => void }) {
   const codes = listParam(params.get("hcodes"), LIST_CODES);
   const countries = listParam(params.get("hcountry"), COUNTRIES);
-  // The header search links here with ?q= (fills the search) and ?horse=&hcode= (opens that horse).
+  // The header search links here with ?q= (fills the search) and ?horse=&hcode= (opens that horse). With ?older=<runner
+  // id> the horse is one only FormFav knows (not raced here since Oct 26): its FormFav profile opens instead.
   const linkQ = params.get("q") ?? "";
-  const linkHorse = params.get("horse");
+  const linkOlder = params.get("older");
+  const linkHorse = linkOlder === null ? params.get("horse") : null;
+  const linkOlderHorse = linkOlder === null ? null : params.get("horse");
   const linkCode: IndexCode = params.get("hcode") === "harness" ? "harness" : "gallops";
   const { q, setQ, query } = useSearch(linkQ);
   const [meta, setMeta] = useState<ListMeta | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [open, setOpenState] = useState<{ name: string; code: IndexCode } | null>(linkHorse ? { name: linkHorse, code: linkCode } : null);
+  const [olderOpen, setOlderOpenState] = useState<OlderHorse | null>(null);
   // A new link while this page is open (another header search) shows that horse too.
   useEffect(() => {
     if (linkQ) setQ(linkQ);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkQ]);
   useEffect(() => {
-    if (linkHorse) setOpenState({ name: linkHorse, code: linkCode });
+    if (!linkHorse) return;
+    setOlderOpenState(null);
+    setOpenState({ name: linkHorse, code: linkCode });
   }, [linkHorse, linkCode]);
   /** Closing the horse also drops it from the address, so Back or a reload doesn't open it again. */
   const setOpen = (next: { name: string; code: IndexCode } | null) => {
     setOpenState(next);
     if (!next && (params.has("horse") || params.has("hcode"))) set({ horse: "", hcode: "" });
   };
-  const [olderOpen, setOlderOpen] = useState<OlderHorse | null>(null);
+  useEffect(() => {
+    if (!linkOlderHorse) return;
+    const runnerId = Number(linkOlder) > 0 ? Number(linkOlder) : null;
+    // Opens straight away with what the link carries; FormFav's search then fills in last race date and pedigree.
+    const bare: OlderHorse = {
+      kind: "horse",
+      key: `${linkCode}|${linkOlderHorse.trim().replace(/\s+/g, " ").toLowerCase()}`,
+      name: linkOlderHorse,
+      code: linkCode,
+      lastDate: null,
+      starts: null,
+      runnerId,
+      source: "formfav",
+      countryConfirmed: true,
+    };
+    setOpenState(null);
+    setOlderOpenState(bare);
+    const c = new AbortController();
+    formFav
+      .olderHorses(linkOlderHorse, [linkCode], c.signal)
+      .then((r) => {
+        const rows = (Array.isArray(r.records) ? r.records : []).filter((h) => h.source === "formfav" && h.code === linkCode);
+        const found =
+          (runnerId && rows.find((h) => h.runnerId === runnerId)) || rows.find((h) => h.name.toLowerCase() === linkOlderHorse.toLowerCase());
+        if (found && !c.signal.aborted) setOlderOpenState((cur) => (cur && cur.name === bare.name && cur.code === bare.code ? found : cur));
+      })
+      .catch(() => {
+        // The bare profile already shows; FormFav's career stats load from the runner id on their own.
+      });
+    return () => c.abort();
+  }, [linkOlderHorse, linkOlder, linkCode]);
+  /** Like setOpen: closing drops the link from the address. */
+  const setOlderOpen = (next: OlderHorse | null) => {
+    setOlderOpenState(next);
+    if (!next && params.has("older")) set({ horse: "", hcode: "", older: "" });
+  };
   const [race, setRace] = useState<RaceWhere | null>(null);
 
   return (
