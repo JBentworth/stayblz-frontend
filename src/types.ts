@@ -47,8 +47,10 @@ export interface InventoryItem {
   acquiredAt: string;
   /** "client" = a client's horse in this stable (older records: the stable's own). */
   ownership?: "stable" | "client";
-  /** The client who owns it (only for client horses; may be empty). */
+  /** The client who owns it (only for client horses; may be empty). For a linked client: their name on the team. */
   clientName?: string;
+  /** Set when the client is someone on this stable's team (their account id). Null: a typed name, or they've left. */
+  clientUserId?: string | null;
   /** Set when the horse has a photo: read it from stablePhotoUrl(id, photoVersion). */
   photoVersion?: string | null;
 }
@@ -73,5 +75,6 @@ export interface TrackedHorse {
   location: string;
   ownership?: "stable" | "client";
   clientName?: string;
+  clientUserId?: string | null;
   photoVersion?: string | null;
 }

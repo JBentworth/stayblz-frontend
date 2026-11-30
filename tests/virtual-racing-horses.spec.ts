@@ -29,9 +29,14 @@ const history = [
 ];
 
 type Row = Record<string, any>;
-async function mockApp(page: Page) {
-  const calls = { racing: [] as string[], publicHorses: [] as string[], adds: [] as Row[], alerts: [] as Row[], links: [] as Row[], ownedLinks: [] as Row[], searches: [] as string[] };
+async function mockApp(page: Page, opts: { stables?: Row[] } = {}) {
+  const calls = {
+    racing: [] as string[], publicHorses: [] as string[], adds: [] as Row[], teamAdds: [] as Row[], alerts: [] as Row[], links: [] as Row[],
+    ownedLinks: [] as Row[], searches: [] as string[],
+  };
+  // My Virtual Stayblz, and the selected team's (when opts.stables has one).
   const horses: Row[] = [];
+  const teamHorses: Row[] = [];
   let n = 0;
   const id = () => `9${String(++n).padStart(7, "0")}-0000-4000-8000-000000000000`;
   const link = (name: string) => ({ name, code: "gallops", runnerId: null, linkedAt: new Date().toISOString(), syncedAt: new Date().toISOString() });
@@ -51,7 +56,7 @@ async function mockApp(page: Page) {
     const body = method === "GET" ? null : request.postDataJSON();
     if (path === "/api/auth/me") return route.fulfill({ json: { user: { id: ME, username: "rita", displayName: "Rita Racer", role: "member" } } });
     if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air", title: null, startsAt: null } });
-    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: opts.stables ?? [] } });
     if (path === "/api/community/public-horses/breeds") return route.fulfill({ json: { breeds: [] } });
     if (path === "/api/community/public-horses") {
       calls.publicHorses.push(url.search);
@@ -83,6 +88,8 @@ async function mockApp(page: Page) {
       calls.searches.push(url.searchParams.get("q") ?? "");
       return route.fulfill({ json: { ...meta, records: [row("Lucky Star", 3)].filter((r) => r.name.toLowerCase().includes((url.searchParams.get("q") ?? "").toLowerCase())), nextOffset: null, total: 1 } });
     }
+    if (path === "/api/stayblz-data/formfav/horse")
+      return route.fulfill({ json: { ...row(url.searchParams.get("name") ?? "", 0), history } });
     if (path.startsWith("/api/stayblz-data/formfav/")) return route.fulfill({ status: 503, json: { error: "FormFav data isn't available right now." } });
     // Racing pages: one horse from the (non-North-American) Racing API feed, one from the US.
     const racing = /^\/api\/public\/racing\/horses\/(gb|us)$/.exec(path);
@@ -97,13 +104,19 @@ async function mockApp(page: Page) {
       });
     if (path === "/api/my-racing/follows/state") return route.fulfill({ json: { state: { horse: false, family: false, person: false, total: 0 } } });
 
-    const m = /^\/api\/my-racing\/virtual(\/.*)?$/.exec(path);
+    const m = /^\/api\/(my-racing|workspace)\/virtual(\/.*)?$/.exec(path);
     if (m) {
-      const rest = m[1] ?? "";
+      const team = m[1] === "workspace";
+      const list = team ? teamHorses : horses;
+      const rest = m[2] ?? "";
+      if (rest === "/state") {
+        const h = list.find((x) => x.formfav?.name === url.searchParams.get("formfavName"));
+        return route.fulfill({ json: { added: !!h, id: h?.id ?? null } });
+      }
       if (rest === "" && method === "GET")
         return route.fulfill({
           json: {
-            horses: horses.map((h) => ({
+            horses: list.map((h) => ({
               ...h,
               counts: { workouts: 0, races: h.formfav ? 1 : 0, sales: 0, notes: 0 },
               lastEntry: null,
@@ -116,25 +129,26 @@ async function mockApp(page: Page) {
         });
       if (rest === "/racing-horses") {
         calls.racing.push(url.search);
-        const tracked = (name: string) => horses.find((h) => h.formfav?.name === name)?.id ?? null;
+        const tracked = (name: string) => list.find((h) => h.formfav?.name === name)?.id ?? null;
         const q = (url.searchParams.get("q") ?? "").toLowerCase();
         let records = [row("Lucky Star", 12), row("Other One", 4), row("Aardvark", 0)].filter((r) => r.name.toLowerCase().includes(q)).map((r) => ({ ...r, trackingId: tracked(r.name) }));
         if (url.searchParams.get("tracking") === "1") records = records.filter((r) => r.trackingId);
         return route.fulfill({ json: { ...meta, records, nextOffset: null, total: records.length } });
       }
       if (rest === "" && method === "POST") {
-        calls.adds.push(body);
+        if (team) calls.teamAdds.push({ body, stable: request.headers()["x-stayblz-stable"] });
+        else calls.adds.push(body);
         const h = {
           id: id(), source: body.source, communityHorseId: null, racingHorseId: null, name: body.formfavName ?? body.name, breed: body.source === "formfav" ? "Thoroughbred" : "",
           sex: "", foaledYear: null, color: "", sire: body.source === "formfav" ? "Into Mischief" : body.sire ?? "", dam: "", trainer: body.source === "formfav" ? "Bob Smith" : "",
           ownerName: "", location: "", notes: "", addedBy: ME, canRemove: true, formfav: body.source === "formfav" ? link(body.formfavName) : null,
           createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), alertsOn: true,
         };
-        horses.unshift(h);
+        list.unshift(h);
         return route.fulfill({ status: 201, json: { horse: h } });
       }
       const hr = /^\/([^/]+)(\/alerts|\/formfav)?$/.exec(rest);
-      const h = hr && horses.find((x) => x.id === hr[1]);
+      const h = hr && list.find((x) => x.id === hr[1]);
       if (!h) return route.fulfill({ status: 404, json: { error: "That horse isn't in this Virtual Stayblz." } });
       if (hr![2] === "/alerts") {
         calls.alerts.push(body);
@@ -156,7 +170,7 @@ async function mockApp(page: Page) {
     }
     return route.fulfill({ status: 403, json: { error: "Not part of this test" } });
   });
-  return { calls, horses };
+  return { calls, horses, teamHorses };
 }
 
 // User, 2026-12-01: two tabs. Public horses = members' horses + race horses (Show: All / Members' horses / Race horses),
@@ -187,8 +201,12 @@ test("Public horses: members' and race horses from one search; Show narrows it a
   expect(calls.racing.at(-1)).toContain("q=lucky");
   expect(calls.publicHorses.at(-1)).toContain("q=lucky");
 
-  await cards.nth(0).getByRole("button", { name: "Track Lucky Star" }).click();
-  await expect(cards.nth(0).getByText("Tracking")).toBeVisible();
+  // Track asks which list; with no team, only My Virtual Stayblz (user, 2026-12-01).
+  await cards.nth(0).getByRole("button", { name: "Track in Virtual Stayblz" }).click();
+  const choice = cards.nth(0).getByRole("group", { name: "Track Lucky Star in Virtual Stayblz" });
+  await expect(choice).toContainText("Join or create a stable to share horses with your team.");
+  await choice.getByRole("button", { name: "Add" }).click();
+  await expect(cards.nth(0).getByText("Tracking", { exact: true })).toBeVisible();
   expect(calls.adds[0]).toEqual({ source: "formfav", formfavName: "Lucky Star", formfavCode: "gallops" });
 
   // Race horses only: its own filters; the search stays.
@@ -227,6 +245,53 @@ test("Public horses: members' and race horses from one search; Show narrows it a
   await expect(page.getByRole("heading", { name: "Lucky Star" })).toBeVisible();
   await page.getByRole("button", { name: "← All tracked horses" }).click();
   await expect(card).toBeVisible();
+});
+
+// User, 2026-12-01: every Track asks which list: My Virtual Stayblz, or the team selected in Stable workspace.
+test("Track asks which list: My Virtual Stayblz or the selected team, from the list and from the horse's stats", async ({ page }) => {
+  const STABLE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const { calls } = await mockApp(page, { stables: [{ id: STABLE, name: "Sunrise Barn", role: "member" }] });
+  await page.goto("/my-racing?tab=virtual&vtab=public&vshow=race");
+  const first = page.locator(".vs-rcard").first();
+  await expect(first).toContainText("Lucky Star");
+  await first.getByRole("button", { name: "Track in Virtual Stayblz" }).click();
+  const choice = first.getByRole("group", { name: "Track Lucky Star in Virtual Stayblz" });
+  const mine = choice.locator(".vs-add-row", { hasText: "My Virtual Stayblz" });
+  const team = choice.locator(".vs-add-row", { hasText: "Team · Sunrise Barn" });
+  await expect(mine.getByRole("button", { name: "Add" })).toBeVisible();
+  await expect(team.getByRole("button", { name: "Add" })).toBeVisible();
+
+  // Team only: sent to the team's list with the stable. This is the personal page, so the row doesn't say Tracking.
+  await team.getByRole("button", { name: "Add" }).click();
+  await expect(team).toContainText("Added ✓");
+  await expect(team.getByRole("link", { name: "Open" })).toHaveAttribute("href", /^\/workspace\/virtual\?horse=/);
+  expect(calls.teamAdds).toEqual([{ body: { source: "formfav", formfavName: "Lucky Star", formfavCode: "gallops" }, stable: STABLE }]);
+  expect(calls.adds).toEqual([]);
+  await expect(first.getByText("Tracking", { exact: true })).toHaveCount(0);
+  await expect(first.getByRole("button", { name: "Open" })).toHaveCount(0);
+
+  // The horse's stats (its name opens them): the same choice, and the team already has it.
+  await page.locator(".vs-rcard").nth(1).getByRole("button", { name: "Other One" }).click();
+  const stats = page.getByRole("dialog", { name: "Other One" });
+  await expect(stats.getByText(/Last 30 days in the US/)).toBeVisible();
+  await stats.getByRole("button", { name: "Track in Virtual Stayblz" }).click();
+  const statsChoice = stats.getByRole("group", { name: "Track Other One in Virtual Stayblz" });
+  await expect(statsChoice).toContainText("Team · Sunrise Barn");
+  await statsChoice.locator(".vs-add-row", { hasText: "My Virtual Stayblz" }).getByRole("button", { name: "Add" }).click();
+  await expect(statsChoice.locator(".vs-add-row", { hasText: "My Virtual Stayblz" })).toContainText("Added ✓");
+  expect(calls.adds).toEqual([{ source: "formfav", formfavName: "Other One", formfavCode: "gallops" }]);
+  await stats.getByRole("button", { name: /close/i }).first().click();
+  // Added to this page's own list: its row now says Tracking and opens the tracked horse.
+  const second = page.locator(".vs-rcard").nth(1);
+  await expect(second.getByText("Tracking", { exact: true })).toBeVisible();
+  await expect(second.getByRole("button", { name: "Open" })).toBeVisible();
+
+  // Phones: the open choice fits the card.
+  await page.setViewportSize({ width: 360, height: 780 });
+  await first.getByRole("button", { name: "Track in Virtual Stayblz" }).click();
+  await first.getByRole("button", { name: "Track in Virtual Stayblz" }).click();
+  await expect(choice).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test("one tracked list mixes horses typed in by hand and race horses, newest first", async ({ page }) => {
@@ -272,8 +337,10 @@ test("old Racing horses links still land: on Race horses, or on the tracked hors
 test("a tracked racing horse: race data, followers, own alerts switch, race-data log rows can't be removed", async ({ page }) => {
   const { calls } = await mockApp(page);
   await page.goto("/my-racing?tab=virtual&vtab=public&vshow=race");
-  await page.locator(".vs-rcard").first().getByRole("button", { name: "Track Lucky Star" }).click();
-  await page.locator(".vs-rcard").first().getByRole("button", { name: "Open" }).click();
+  const first = page.locator(".vs-rcard").first();
+  await first.getByRole("button", { name: "Track in Virtual Stayblz" }).click();
+  await first.getByRole("button", { name: "Add" }).click();
+  await first.getByRole("button", { name: "Open" }).click();
   await expect(page.getByRole("heading", { name: "Lucky Star" })).toBeVisible();
   await expect(page.getByRole("button", { name: "← All tracked horses" })).toBeVisible();
   const panel = page.getByRole("region", { name: "Race data" });
