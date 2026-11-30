@@ -63,23 +63,23 @@ export async function searchPublishedHorses(text: string, signal: AbortSignal): 
 }
 
 // Your Virtual Stayblz list is small: read once a minute per account and matched here.
-let cached: { user: string; at: number; horses: { id: string; name: string; breed: string; racing: boolean }[] } | null = null;
+let cached: { user: string; at: number; horses: { id: string; name: string; breed: string }[] } | null = null;
 export function forgetVirtualSearch() {
   cached = null;
 }
 
 export async function searchMyVirtual(text: string, userId: string, signal: AbortSignal): Promise<VirtualHit[]> {
   if (!cached || cached.user !== userId || Date.now() - cached.at > 60_000) {
-    const r = await api.get<{ horses: { id: string; name: string; breed?: string; formfav?: unknown }[] }>("/api/my-racing/virtual", { signal });
+    const r = await api.get<{ horses: { id: string; name: string; breed?: string }[] }>("/api/my-racing/virtual", { signal });
     cached = {
       user: userId,
       at: Date.now(),
-      horses: (r.horses ?? []).map((h) => ({ id: h.id, name: h.name, breed: h.breed ?? "", racing: !!h.formfav })),
+      horses: (r.horses ?? []).map((h) => ({ id: h.id, name: h.name, breed: h.breed ?? "" })),
     };
   }
   const q = text.toLowerCase();
   return cached.horses
     .filter((h) => h.name.toLowerCase().includes(q))
     .slice(0, 4)
-    .map((h) => ({ id: h.id, name: h.name, breed: h.breed, to: virtualHorsePath("personal", h.id, h.racing) }));
+    .map((h) => ({ id: h.id, name: h.name, breed: h.breed, to: virtualHorsePath("personal", h.id) }));
 }

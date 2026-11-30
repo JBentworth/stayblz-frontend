@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Every API is mocked: these tests prove the page flow (Racing horses tab, linking, race data, alerts switch),
+// Every API is mocked: these tests prove the page flow (Public horses → race horses, one tracked list, linking, race
+// data, alerts switch),
 // not the real backend, FormFav or Vercel.
 const ME = "11111111-1111-4111-8111-111111111111";
 const OWNED = "66666666-6666-4666-8666-666666666666";
@@ -29,7 +30,7 @@ const history = [
 
 type Row = Record<string, any>;
 async function mockApp(page: Page) {
-  const calls = { racing: [] as string[], adds: [] as Row[], alerts: [] as Row[], links: [] as Row[], ownedLinks: [] as Row[], searches: [] as string[] };
+  const calls = { racing: [] as string[], publicHorses: [] as string[], adds: [] as Row[], alerts: [] as Row[], links: [] as Row[], ownedLinks: [] as Row[], searches: [] as string[] };
   const horses: Row[] = [];
   let n = 0;
   const id = () => `9${String(++n).padStart(7, "0")}-0000-4000-8000-000000000000`;
@@ -52,13 +53,18 @@ async function mockApp(page: Page) {
     if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air", title: null, startsAt: null } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/community/public-horses/breeds") return route.fulfill({ json: { breeds: [] } });
-    if (path === "/api/community/public-horses")
+    if (path === "/api/community/public-horses") {
+      calls.publicHorses.push(url.search);
+      const q = (url.searchParams.get("q") ?? "").toLowerCase();
       return route.fulfill({
         json: {
-          horses: [{ ...owned, id: "77777777-7777-4777-8777-777777777777", name: "Popular Pony", mine: false, raceData: null, owner: { id: "x", name: "Sam" }, followers: 7 }],
+          horses: [{ ...owned, id: "77777777-7777-4777-8777-777777777777", name: "Popular Pony", mine: false, raceData: null, owner: { id: "x", name: "Sam" }, followers: 7 }].filter((h) =>
+            h.name.toLowerCase().includes(q),
+          ),
           next: null,
         },
       });
+    }
     if (path === `/api/community/horses/${OWNED}`) return route.fulfill({ json: { horse: owned } });
     if (path === `/api/community/horses/${OWNED}/posts`) return route.fulfill({ json: { posts: [], next: null } });
     if (path === `/api/community/horses/${OWNED}/formfav`) {
@@ -111,7 +117,8 @@ async function mockApp(page: Page) {
       if (rest === "/racing-horses") {
         calls.racing.push(url.search);
         const tracked = (name: string) => horses.find((h) => h.formfav?.name === name)?.id ?? null;
-        let records = [row("Lucky Star", 12), row("Other One", 4), row("Aardvark", 0)].map((r) => ({ ...r, trackingId: tracked(r.name) }));
+        const q = (url.searchParams.get("q") ?? "").toLowerCase();
+        let records = [row("Lucky Star", 12), row("Other One", 4), row("Aardvark", 0)].filter((r) => r.name.toLowerCase().includes(q)).map((r) => ({ ...r, trackingId: tracked(r.name) }));
         if (url.searchParams.get("tracking") === "1") records = records.filter((r) => r.trackingId);
         return route.fulfill({ json: { ...meta, records, nextOffset: null, total: records.length } });
       }
@@ -152,46 +159,123 @@ async function mockApp(page: Page) {
   return { calls, horses };
 }
 
-test("Racing horses tab: most followed first with counts; Track keeps it out of the main list; Tracking only", async ({ page }) => {
+// User, 2026-12-01: two tabs. Public horses = members' horses + race horses (Show: All / Members' horses / Race horses),
+// and My tracked horses is one list (race horses included, no separate section).
+test("Public horses: members' and race horses from one search; Show narrows it and offers that source's filters", async ({ page }) => {
   const { calls } = await mockApp(page);
   await page.goto("/my-racing?tab=virtual");
-  await page.getByRole("tab", { name: "Racing horses" }).click();
-  await expect(page).toHaveURL(/vtab=racing/);
+  await expect(page.getByRole("tab")).toHaveText(["My tracked horses", "Public horses"]);
+  await page.getByRole("tab", { name: "Public horses" }).click();
+  await expect(page).toHaveURL(/vtab=public/);
+  await expect(page.getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("heading", { name: "Members' horses" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Race horses/ })).toBeVisible();
+  await expect(page.locator(".vs-prow[data-horse]")).toHaveCount(1);
   const cards = page.locator(".vs-rcard");
   await expect(cards).toHaveCount(3);
   await expect(cards.nth(0)).toContainText("Lucky Star");
   await expect(cards.nth(0)).toContainText("12 following");
   await expect(cards.nth(1)).toContainText("4 following");
-  await expect(page.getByText(/Most followed first/)).toBeVisible();
-  await expect(page.getByText("FormFav", { exact: true })).toHaveCount(0); // the tab isn't named after the data source
+  await expect(page.getByText("FormFav", { exact: true })).toHaveCount(0); // nothing is named after the data source
+  // All: one search box, no source filters.
+  await expect(page.getByLabel("Tracking only")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Breed" })).toHaveCount(0);
+
+  await page.getByPlaceholder("Search horses by name").fill("lucky");
+  await expect(cards).toHaveCount(1);
+  await expect(page.getByText("No members' horses match “lucky”")).toBeVisible();
+  expect(calls.racing.at(-1)).toContain("q=lucky");
+  expect(calls.publicHorses.at(-1)).toContain("q=lucky");
 
   await cards.nth(0).getByRole("button", { name: "Track Lucky Star" }).click();
   await expect(cards.nth(0).getByText("Tracking")).toBeVisible();
   expect(calls.adds[0]).toEqual({ source: "formfav", formfavName: "Lucky Star", formfavCode: "gallops" });
 
+  // Race horses only: its own filters; the search stays.
+  await page.getByRole("radio", { name: "Race horses" }).click();
+  await expect(page).toHaveURL(/vshow=race/);
+  await expect(page.locator(".vs-prow[data-horse]")).toHaveCount(0);
+  await page.getByPlaceholder("Search horses by name").fill("");
+  await expect(cards).toHaveCount(3);
   await page.getByLabel("Tracking only").check();
   await expect(cards).toHaveCount(1);
   expect(calls.racing.at(-1)).toContain("tracking=1");
 
-  // My tracked horses shows it too, in its own Racing horses section (apart from the list's own horses).
+  // Members' horses only (horses from members' inventories): no race data asked for.
+  const before = calls.racing.length;
+  await page.getByRole("radio", { name: "Members' horses" }).click();
+  await expect(page).toHaveURL(/vshow=members/);
+  await expect(page.locator(".vs-prow[data-horse]")).toHaveCount(1);
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Breed" })).toBeVisible();
+  expect(calls.racing.length).toBe(before);
+
+  // Back to All: a filter chosen under Race horses no longer narrows the list.
+  await page.getByRole("radio", { name: "All" }).click();
+  await expect(cards).toHaveCount(3);
+  expect(calls.racing.at(-1)).not.toContain("tracking=1");
+
+  // My tracked horses: one list, the race horse with the others, no sections.
   await page.getByRole("tab", { name: "My tracked horses" }).click();
-  const section = page.getByRole("region", { name: "Racing horses you track" });
-  await expect(section.getByRole("button", { name: /Lucky Star/ })).toBeVisible();
-  await expect(section.getByText("Last 30 days: 3 starts · 1 win · 2 top 3")).toBeVisible();
-  await expect(section.getByText(/Entered: Parx R4/)).toBeVisible();
-  await section.getByRole("button", { name: /Lucky Star/ }).click();
+  await expect(page).not.toHaveURL(/vshow=/);
+  await expect(page.getByRole("region", { name: "Racing horses you track" })).toHaveCount(0);
+  await expect(page.locator(".vs-list-head")).toHaveCount(0);
+  const card = page.locator(".vs-cards").getByRole("button", { name: /Lucky Star/ });
+  await expect(card).toContainText("Last 30 days: 3 starts · 1 win · 2 top 3");
+  await expect(card).toContainText("Entered: Parx R4");
+  await card.click();
   await expect(page.getByRole("heading", { name: "Lucky Star" })).toBeVisible();
   await page.getByRole("button", { name: "← All tracked horses" }).click();
-  await expect(section).toBeVisible();
+  await expect(card).toBeVisible();
+});
+
+test("one tracked list mixes horses typed in by hand and race horses, newest first", async ({ page }) => {
+  const { horses } = await mockApp(page);
+  const base = { communityHorseId: null, racingHorseId: null, breed: "", sex: "", foaledYear: null, color: "", sire: "", dam: "", trainer: "", ownerName: "", location: "", notes: "", addedBy: ME, canRemove: true, alertsOn: true, createdAt: "", updatedAt: "" };
+  horses.push(
+    { ...base, id: "80000000-0000-4000-8000-000000000003", source: "formfav", name: "Lucky Star", formfav: { name: "Lucky Star", code: "gallops", runnerId: null, linkedAt: "", syncedAt: "" } },
+    { ...base, id: "80000000-0000-4000-8000-000000000002", source: "manual", name: "Hand Typed", formfav: null },
+    { ...base, id: "80000000-0000-4000-8000-000000000001", source: "formfav", name: "Other One", formfav: { name: "Other One", code: "harness", runnerId: null, linkedAt: "", syncedAt: "" } },
+  );
+  await page.goto("/my-racing?tab=virtual");
+  const cards = page.locator(".vs-cards > li");
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0)).toContainText("Lucky Star");
+  await expect(cards.nth(1)).toContainText("Hand Typed");
+  await expect(cards.nth(1)).toContainText("Nothing logged yet");
+  await expect(cards.nth(2)).toContainText("Harness");
+  await expect(page.getByText("Your horses", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Only racing horses so far/)).toHaveCount(0);
+  await page.getByPlaceholder("Filter by name").fill("a");
+  await expect(cards).toHaveCount(2);
+});
+
+test("old Racing horses links still land: on Race horses, or on the tracked horse", async ({ page }) => {
+  const { horses } = await mockApp(page);
+  horses.push({
+    id: "80000000-0000-4000-8000-000000000009", source: "formfav", communityHorseId: null, racingHorseId: null, name: "Lucky Star", breed: "", sex: "", foaledYear: null, color: "", sire: "",
+    dam: "", trainer: "", ownerName: "", location: "", notes: "", addedBy: ME, canRemove: true, alertsOn: true, createdAt: "", updatedAt: "",
+    formfav: { name: "Lucky Star", code: "gallops", runnerId: null, linkedAt: "", syncedAt: "" },
+  });
+  await page.goto("/my-racing?tab=virtual&vtab=racing");
+  await expect(page).toHaveURL(/vtab=public&vshow=race/);
+  await expect(page.getByRole("radio", { name: "Race horses" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".vs-rcard")).toHaveCount(3);
+
+  await page.goto("/my-racing?tab=virtual&horse=80000000-0000-4000-8000-000000000009&vtab=racing");
+  await expect(page.getByRole("heading", { name: "Lucky Star" })).toBeVisible();
+  await expect(page).not.toHaveURL(/vtab=/);
+  await page.getByRole("button", { name: "← All tracked horses" }).click();
+  await expect(page.getByRole("tab", { name: "My tracked horses" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("a tracked racing horse: race data, followers, own alerts switch, race-data log rows can't be removed", async ({ page }) => {
   const { calls } = await mockApp(page);
-  await page.goto("/my-racing?tab=virtual&vtab=racing");
+  await page.goto("/my-racing?tab=virtual&vtab=public&vshow=race");
   await page.locator(".vs-rcard").first().getByRole("button", { name: "Track Lucky Star" }).click();
   await page.locator(".vs-rcard").first().getByRole("button", { name: "Open" }).click();
   await expect(page.getByRole("heading", { name: "Lucky Star" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "← Racing horses" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "← All tracked horses" })).toBeVisible();
   const panel = page.getByRole("region", { name: "Race data" });
   await expect(panel.getByText("12 following on Stayblz")).toBeVisible();
   await expect(panel.getByText("Parx R4", { exact: false })).toBeVisible();
@@ -208,8 +292,8 @@ test("a tracked racing horse: race data, followers, own alerts switch, race-data
   await expect(log.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
   await expect(log.getByRole("button", { name: /^Edit/ })).toBeVisible();
 
-  await page.getByRole("button", { name: "← Racing horses" }).click();
-  await expect(page.locator(".vs-rcard")).toHaveCount(3);
+  await page.getByRole("button", { name: "← All tracked horses" }).click();
+  await expect(page.locator(".vs-cards").getByRole("button", { name: /Lucky Star/ })).toBeVisible();
 });
 
 test("a horse typed in by hand links to a racing horse; linked details are locked in the editor", async ({ page }) => {
@@ -259,16 +343,19 @@ test("owned horse profile: link to race data, race-data records tagged, owner's 
   await expect(page.getByText("7 following")).toBeVisible();
 });
 
-test("Racing horses fits a 375 px phone without sideways scrolling", async ({ page }) => {
+test("Public horses fits a 360 px phone without sideways scrolling, in each Show choice", async ({ page }) => {
   await mockApp(page);
-  await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto("/my-racing?tab=virtual&vtab=racing");
-  await expect(page.locator(".vs-rcard")).toHaveCount(3);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const show of ["", "&vshow=race", "&vshow=members"]) {
+    await page.goto(`/my-racing?tab=virtual&vtab=public${show}`);
+    await expect(page.locator(show === "&vshow=members" ? ".vs-prow[data-horse]" : ".vs-rcard").first()).toBeVisible();
+    if (!show) await page.screenshot({ path: "test-results/virtual-public-all-360.png", fullPage: true });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, show || "all").toBeLessThanOrEqual(0);
+  }
 });
 
-test("+ Add horse: racing horses come from US and Canada race data only and go to Racing horses", async ({ page }) => {
+test("+ Add horse: racing horses come from US and Canada race data only and open in the tracked list", async ({ page }) => {
   const { calls } = await mockApp(page);
   await page.goto("/my-racing?tab=virtual");
   await page.getByRole("button", { name: "+ Add horse" }).click();
@@ -281,8 +368,8 @@ test("+ Add horse: racing horses come from US and Canada race data only and go t
   await dialog.getByRole("button", { name: "Add Lucky Star" }).click();
   await expect(dialog).toBeHidden();
   expect(calls.adds[0]).toEqual({ source: "formfav", formfavName: "Lucky Star", formfavCode: "gallops" });
-  await expect(page).toHaveURL(/vtab=racing/);
-  await expect(page.getByRole("button", { name: "← Racing horses" })).toBeVisible();
+  await expect(page).not.toHaveURL(/vtab=/);
+  await expect(page.getByRole("button", { name: "← All tracked horses" })).toBeVisible();
 });
 
 test("racing horse pages offer tracking only for US and Canada horses", async ({ page }) => {

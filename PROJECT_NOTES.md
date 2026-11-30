@@ -321,3 +321,28 @@ Final follow-up: all seven Harness checks passed after the sidebar visibility im
   - Checks: build OK; specs run: community-horse-share 4/4 (new phone viewer test), dashboard + chat-fixes + marketplace + stayblz-data 42/42, ux + landing + virtual + coowners + older 36/36, workspaces + regressions 14/14 (new Inventory test), stayblz-data + dashboard + experience + coowners 42/42 (new header search test), racing-follow + messenger-v3 15/15 (new member alert test). Not checked: real iPhone Home Screen app (safe areas can't be emulated), real uploads, real push, Vercel.
   - Later the same day: full Playwright **312 passed / 0 failed / 3 skipped** (14 min). After it: broken stable photos fall back to the drawing (`HorsePhoto` onError, Inventory hero) + test; Inventory filter sits next to the search; Terms sections clear the sticky public header (`.legal-body .legal-section { scroll-margin-top: 96px }` — landing.css's `section[id]` 24px won the tie) + test in landing.spec. Re-run: workspaces 9/9, landing 6/6, marketplace 13/14 (price "commas" test timed out once while CSS was hot-reloading; 4/4 with --repeat-each 4). Screenshots 1440 + 375, light + dark: Inventory, details, editor, header search, Terms, iPhone install card; no sideways overflow.
 - 2026-11-30 **RELEASE v0.27** (user: "safely scan everything, fix issues, push live on main, post Updates"): this release = the 2026-11-30 work above (photo viewers, US distances, Entries & Results, Marketplace disclaimer, chat list reactions, install card, People to follow, SEO files, client horses + stable photos, one search, member alerts in the bell). Version 0.27.0. Review: no secrets in the diff; backend fixes (blank client name, billing test vs real YouTube key) need no UI change. Updates post `client-horses-horse-photos-and-a-marketplace-disclaimer` (FormFav-based items — Entries & Results rename, US distances, race horses in search — deliberately left out of the post: licence hold). Checks: build OK, `npm audit --omit=dev` 0, full Playwright 314 passed / 0 failed / 3 skipped (18.6 min). Not checked: real iPhone Home Screen app, real uploads/push.
+- 2026-12-01 (LOCAL, not committed; needs the backend 2026-12-01 `/api/community/search` filter first, though the UI works without it).
+  - **Header search finds every horse** (user: "all the horses … public horses, formfav horses, even the old horse data"). Two new groups in `SearchSuggestions.tsx` / `quickSearchSources.ts`:
+    - "Older race horses" (`/formfav/older`, 3+ letters, 420 ms after typing stops): Stayblz history first, then FormFav profiles.
+    - "Racing records" (`/api/public/racing/search`, 2+ letters, the earlier published records, mostly GB/IRE): opens `/racing/horses/:id`.
+    - A history horse opens the usual horse dialog. A FormFav-only horse opens through the new `?older=<runnerId>` on Entries & Results → Horses (`HorsesView`). It opens at once, then FormFav's search fills in pedigree and last race; closing it clears the link.
+    - `olderHorseFacts` moved to `formfavUi.tsx`, so the header doesn't load the dialog code.
+    - Cost: a 3+ letter header search now spends 2 of the 60/min FormFav allowance (plus up to 2 cached FormFav searches).
+  - **Virtual Stayblz: two tabs, one tracked list** (user). Reverses the 2026-11-25 separate "Racing horses" section and tab.
+    - Tabs: My tracked horses | Public horses.
+    - Public horses (`PublicTab` in `VirtualStayblz.tsx`): one search box plus Show (All | Members' horses | Race horses; `vshow=members|race`, none = All).
+      - All shows members' horses first, then race horses below, with no source filters.
+      - Picking one source shows only it, with its own filters (breed/sex/status/foaled/has raced, or code/country/tracking only).
+      - Hidden filters reset, so they never narrow All.
+      - `PublicHorsesPanel` and `RacingHorsesPanel` now take `q` and `filters`.
+    - My tracked horses is one list in server order (newest first): race horses use `RaceCardBody`, others `CardBody`. The two 300-horse allowance notes are kept.
+    - Every tracked horse opens with "← All tracked horses". `virtualHorsePath` has no `racing` argument now. Dashboard "Find racing horses" / "Track a racing horse" go to `RACE_HORSES_PATH`.
+    - Old `vtab=racing` links still work: with `horse=` they open that tracked horse; without it they open Public horses → Race horses. The address is rewritten (replace).
+  - Checks:
+    - build OK.
+    - New tests: header search older/records (stayblz-data-older); merged Public horses, one tracked list, old links, 360 px (virtual-racing-horses).
+    - Existing virtual, dashboard and stayblz-data tests updated.
+    - Full Playwright 317 passed / 0 failed / 3 skipped (18.8 min).
+    - Screenshots 360 px: header search, Public horses All; no overflow.
+    - Mocked APIs only; not checked against the real backend, Vercel or phones.
+

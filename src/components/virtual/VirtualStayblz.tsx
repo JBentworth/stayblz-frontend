@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useWorkspace } from "../../workspace";
 import { horseImageUrl, money } from "../community/api";
 import PublicHorsesPanel from "./PublicHorsesPanel";
-// Race data (Stayblz Data's FormFav code) loads only when the tab is opened.
+// Race data (Stayblz Data's FormFav code) loads only when Public horses is opened.
 const RacingHorsesPanel = lazy(() => import("./RacingHorsesPanel"));
 import AddVirtualHorseDialog, { initials } from "./AddVirtualHorseDialog";
 import VirtualHorseDetail from "./VirtualHorseDetail";
@@ -11,19 +11,25 @@ import { SOURCE_LABELS, dayLabel, useVirtualApis, type VirtualApi, type VirtualL
 import "./virtual.css";
 
 /**
- * Virtual Stayblz: horses you (personal) or your stable (stable) track without owning them.
- * Search params: `vtab=public` for the Public horses tab, `vtab=racing` for Racing horses (race-data horses, kept
- * apart from the list), `horse=<id>` to open a tracked horse (in either the list or Racing horses).
- * Other params (like My racing's `tab`) are kept.
+ * Virtual Stayblz: horses you (personal) or your stable (stable) track without owning them. Two tabs (user,
+ * 2026-12-01): one tracked list (race-data horses included), and Public horses = members' horses + US & Canada race
+ * horses, narrowed with Show.
+ * Search params: `vtab=public` for Public horses, `vshow=members|race` (none = All), `horse=<id>` to open a tracked
+ * horse. Old links with `vtab=racing` (the former Racing horses tab) still land: with `horse=` on that tracked horse,
+ * without it on Public horses → Race horses. Other params (like My racing's `tab`) are kept.
  */
+type Show = "all" | "members" | "race";
 export default function VirtualStayblz({ mode }: { mode: VirtualMode }) {
   const apis = useVirtualApis();
   const client = apis[mode];
   const { active } = useWorkspace();
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("vtab");
-  const vtab = rawTab === "public" ? "public" : rawTab === "racing" ? "racing" : "tracked";
   const horseId = params.get("horse");
+  const legacyRacing = rawTab === "racing";
+  const vtab = rawTab === "public" || (legacyRacing && !horseId) ? "public" : "tracked";
+  const rawShow = params.get("vshow");
+  const show: Show = legacyRacing ? "race" : rawShow === "members" || rawShow === "race" ? rawShow : "all";
   const [listVersion, setListVersion] = useState(0);
 
   const update = (changes: Record<string, string | null>) =>
@@ -38,6 +44,23 @@ export default function VirtualStayblz({ mode }: { mode: VirtualMode }) {
       },
       { replace: false },
     );
+
+  // The address shows the new form for an old Racing horses link.
+  useEffect(() => {
+    if (!legacyRacing) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (next.get("horse")) next.delete("vtab");
+        else {
+          next.set("vtab", "public");
+          next.set("vshow", "race");
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  }, [legacyRacing]);
 
   // Switching stables closes a horse from the previous stable's list.
   const stableId = active?.id ?? null;
@@ -60,38 +83,23 @@ export default function VirtualStayblz({ mode }: { mode: VirtualMode }) {
       </div>
 
       <div className="vs-seg vs-tabs" role="tablist" aria-label="Virtual Stayblz">
-        <button type="button" role="tab" aria-selected={vtab === "tracked"} className="vs-seg-btn" onClick={() => update({ vtab: null, horse: null })}>
+        <button type="button" role="tab" aria-selected={vtab === "tracked"} className="vs-seg-btn" onClick={() => update({ vtab: null, vshow: null, horse: null })}>
           {mode === "personal" ? "My tracked horses" : "Team tracked horses"}
         </button>
         <button type="button" role="tab" aria-selected={vtab === "public"} className="vs-seg-btn" onClick={() => update({ vtab: "public", horse: null })}>
           Public horses
         </button>
-        <button type="button" role="tab" aria-selected={vtab === "racing"} className="vs-seg-btn" onClick={() => update({ vtab: "racing", horse: null })}>
-          Racing horses
-        </button>
       </div>
 
       {vtab === "public" ? (
-        <PublicHorsesPanel />
-      ) : vtab === "racing" && horseId ? (
-        <VirtualHorseDetail
-          key={`${stableId}:${horseId}`}
+        <PublicTab
+          key={mode === "stable" ? stableId ?? "none" : "me"}
           client={client}
           mode={mode}
-          id={horseId}
-          backLabel="← Racing horses"
-          onBack={() => update({ horse: null })}
-          onChanged={() => setListVersion((v) => v + 1)}
+          show={show}
+          onShow={(next) => update({ vshow: next === "all" ? null : next })}
+          onOpenTracked={(id) => update({ vtab: null, vshow: null, horse: id })}
         />
-      ) : vtab === "racing" ? (
-        <Suspense fallback={<p className="vs-muted" aria-busy="true">Loading racing horses…</p>}>
-          <RacingHorsesPanel
-            key={mode === "stable" ? stableId ?? "none" : "me"}
-            client={client}
-            mode={mode}
-            onOpenTracked={(id) => update({ horse: id })}
-          />
-        </Suspense>
       ) : horseId ? (
         <VirtualHorseDetail
           key={`${stableId}:${horseId}`}
@@ -108,10 +116,69 @@ export default function VirtualStayblz({ mode }: { mode: VirtualMode }) {
           mode={mode}
           listName={listName}
           version={listVersion}
-          onOpen={(id, racing) => update({ horse: id, vtab: racing ? "racing" : null })}
+          onOpen={(id) => update({ horse: id, vtab: null, vshow: null })}
         />
       )}
     </div>
+  );
+}
+
+const SHOWS: { value: Show; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "members", label: "Members' horses" },
+  { value: "race", label: "Race horses" },
+];
+
+/**
+ * Public horses: members' horses (their inventory, made visible to everyone) and US & Canada race horses, from one
+ * search. Show narrows it to one of them, and only then are that source's own filters offered (hidden filters never
+ * narrow the All view).
+ */
+function PublicTab({
+  client,
+  mode,
+  show,
+  onShow,
+  onOpenTracked,
+}: {
+  client: VirtualApi;
+  mode: VirtualMode;
+  show: Show;
+  onShow: (show: Show) => void;
+  onOpenTracked: (id: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const both = show === "all";
+  return (
+    <section className="vs-public-tab" aria-label="Public horses">
+      <div className="vs-psearch">
+        <label className="vs-field vs-grow">
+          <span className="vs-sr">Search public horses by name</span>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search horses by name" maxLength={60} />
+        </label>
+      </div>
+      <div className="vs-seg vs-show" role="radiogroup" aria-label="Show">
+        {SHOWS.map((s) => (
+          <button key={s.value} type="button" role="radio" aria-checked={show === s.value} className="vs-seg-btn" onClick={() => onShow(s.value)}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+      {show !== "race" && (
+        <div className="vs-source">
+          {both && <h3 className="vs-list-head">Members' horses</h3>}
+          <PublicHorsesPanel q={q} filters={show === "members"} />
+        </div>
+      )}
+      {show !== "members" && (
+        <div className="vs-source">
+          {both && <h3 className="vs-list-head">Race horses</h3>}
+          <Suspense fallback={<p className="vs-muted" aria-busy="true">Loading race horses…</p>}>
+            <RacingHorsesPanel client={client} mode={mode} q={q} filters={show === "race"} onOpenTracked={onOpenTracked} />
+          </Suspense>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -126,8 +193,7 @@ function VirtualHorseList({
   mode: VirtualMode;
   listName: string;
   version: number;
-  /** `racing`: a horse from race data, which opens under Racing horses. */
-  onOpen: (id: string, racing?: boolean) => void;
+  onOpen: (id: string) => void;
 }) {
   const [horses, setHorses] = useState<VirtualListHorse[] | null>(null);
   const [error, setError] = useState("");
@@ -149,15 +215,15 @@ function VirtualHorseList({
     return () => c.abort();
   }, [client, version, reload]);
 
-  // Racing horses (tracked from the Racing horses tab) get their own section under the list's own horses.
-  const own = useMemo(() => (horses ?? []).filter((h) => h.source !== "formfav"), [horses]);
-  const racing = useMemo(() => (horses ?? []).filter((h) => h.source === "formfav"), [horses]);
+  // One list (user, 2026-12-01): race-data horses sit with the rest, newest first as the server sends them.
   const match = (h: VirtualListHorse) => {
     const f = filter.trim().toLowerCase();
     return !f || h.name.toLowerCase().includes(f);
   };
-  const shown = own.filter(match);
-  const shownRacing = racing.filter(match);
+  const shown = (horses ?? []).filter(match);
+  // The server keeps two allowances: 300 race-data horses and 300 others.
+  const raceCount = (horses ?? []).filter((h) => h.source === "formfav").length;
+  const ownCount = (horses ?? []).length - raceCount;
 
   return (
     <section className="vs-list" aria-label={listName}>
@@ -182,93 +248,28 @@ function VirtualHorseList({
         <div className="vs-empty">
           <h3>No horses tracked yet</h3>
           <p>
-            Add a horse from the <strong>Public horses</strong> tab, from a horse shared in Feeds, from racing data, or type one in by hand.
-            Racehorses from US and Canada race cards are tracked from the <strong>Racing horses</strong> tab and show up here too.
+            Add a horse from <strong>Public horses</strong> (members' horses and US and Canada race horses), from a horse shared in Feeds,
+            or type one in by hand.
           </p>
         </div>
-      ) : shown.length === 0 && shownRacing.length === 0 ? (
+      ) : shown.length === 0 ? (
         <p className="vs-muted">No tracked horses match “{filter.trim()}”.</p>
       ) : (
-        <>
-        {shown.length > 0 && racing.length > 0 && <h3 className="vs-list-head">{mode === "personal" ? "Your horses" : "Team horses"}</h3>}
-        {shown.length === 0 && racing.length > 0 && !filter.trim() && (
-          <p className="vs-muted">Only racing horses so far. Use + Add horse to track other horses here.</p>
-        )}
-        {shown.length > 0 && <ul className="vs-cards">
-          {shown.map((h) => {
-            const total = h.counts.workouts + h.counts.races + h.counts.sales + h.counts.notes;
-            return (
-              <li key={h.id}>
-                <button type="button" className="vs-card" onClick={() => onOpen(h.id)}>
-                  <span className="vs-avatar" aria-hidden="true">
-                    {h.live?.coverImageId ? <img src={horseImageUrl(h.live.coverImageId)} alt="" loading="lazy" /> : initials(h.name)}
-                  </span>
-                  <span className="vs-card-body">
-                    <span className={`vs-badge is-${h.source}`}>{SOURCE_LABELS[h.source]}</span>
-                    <strong>{h.name}</strong>
-                    <small>{[h.breed, h.sire && h.dam ? `${h.sire} – ${h.dam}` : h.sire || h.dam].filter(Boolean).join(" · ") || "No details yet"}</small>
-                    {h.live && (
-                      <small className="vs-card-stats">
-                        {h.live.starts} starts · {h.live.wins}-{h.live.places}-{h.live.shows}
-                        {h.live.earningsCents != null ? ` · ${money(h.live.earningsCents, true)}` : ""}
-                      </small>
-                    )}
-                    <span className="vs-chips">
-                      {h.counts.workouts > 0 && <span>{h.counts.workouts} workout{h.counts.workouts === 1 ? "" : "s"}</span>}
-                      {h.counts.races > 0 && <span>{h.counts.races} race{h.counts.races === 1 ? "" : "s"}</span>}
-                      {h.counts.sales > 0 && <span>{h.counts.sales} sale{h.counts.sales === 1 ? "" : "s"}</span>}
-                      {h.counts.notes > 0 && <span>{h.counts.notes} note{h.counts.notes === 1 ? "" : "s"}</span>}
-                      {total === 0 && <span className="is-quiet">Nothing logged yet</span>}
-                    </span>
-                    {h.lastEntry && <small className="vs-muted">Last entry {dayLabel(h.lastEntry)}</small>}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>}
-        {shownRacing.length > 0 && (
-          <section className="vs-racing-section" aria-label="Racing horses you track">
-            <h3 className="vs-list-head">
-              Racing horses <small>US and Canada race data · also in the Racing horses tab</small>
-            </h3>
-            <ul className="vs-cards">
-              {shownRacing.map((h) => (
-                <li key={h.id}>
-                  <button type="button" className="vs-card" onClick={() => onOpen(h.id)}>
-                    <span className="vs-avatar" aria-hidden="true">{initials(h.name)}</span>
-                    <span className="vs-card-body">
-                      <span className="vs-badge is-formfav">{SOURCE_LABELS.formfav}</span>
-                      <strong>{h.name}</strong>
-                      <small>
-                        {[h.formfav?.code === "harness" ? "Harness" : "Thoroughbred", h.race?.trainer ?? h.trainer].filter(Boolean).join(" · ")}
-                      </small>
-                      {h.race ? (
-                        <small className="vs-card-stats">
-                          Last 30 days: {h.race.starts} start{h.race.starts === 1 ? "" : "s"} · {h.race.wins} win{h.race.wins === 1 ? "" : "s"} · {h.race.places} top 3
-                        </small>
-                      ) : (
-                        <small className="vs-muted">No runs in the last 30 days</small>
-                      )}
-                      {h.race?.nextEntry && (
-                        <span className="vs-chips">
-                          <span>
-                            Entered: {h.race.nextEntry.track ?? h.race.nextEntry.slug}
-                            {h.race.nextEntry.raceNumber ? ` R${h.race.nextEntry.raceNumber}` : ""} · {dayLabel(h.race.nextEntry.date)}
-                          </span>
-                        </span>
-                      )}
-                      {h.counts.races > 0 && <small className="vs-muted">{h.counts.races} race{h.counts.races === 1 ? "" : "s"} in the log</small>}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        </>
+        <ul className="vs-cards">
+          {shown.map((h) => (
+            <li key={h.id}>
+              <button type="button" className="vs-card" onClick={() => onOpen(h.id)}>
+                <span className="vs-avatar" aria-hidden="true">
+                  {h.live?.coverImageId ? <img src={horseImageUrl(h.live.coverImageId)} alt="" loading="lazy" /> : initials(h.name)}
+                </span>
+                {h.source === "formfav" ? <RaceCardBody h={h} /> : <CardBody h={h} />}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
-      {own.length >= 300 && <p className="vs-muted">This list is full (300 horses). Remove some to add more.</p>}
+      {ownCount >= 300 && <p className="vs-muted">This list is full (300 horses, not counting race horses). Remove some to add more.</p>}
+      {raceCount >= 300 && <p className="vs-muted">You're tracking the most race horses a list can hold (300). Remove some to track others.</p>}
 
       {adding && (
         <AddVirtualHorseDialog
@@ -278,7 +279,7 @@ function VirtualHorseList({
           onAdded={(h) => {
             setAdding(false);
             setReload((v) => v + 1);
-            onOpen(h.id, h.source === "formfav");
+            onOpen(h.id);
           }}
         />
       )}
@@ -288,5 +289,58 @@ function VirtualHorseList({
           : "Everyone in this stable can see this list and log entries. Owners of tracked horses aren't told."}
       </p>
     </section>
+  );
+}
+
+/** A horse added by hand, from Feeds/Public horses (members' horses) or the earlier racing records. */
+function CardBody({ h }: { h: VirtualListHorse }) {
+  const total = h.counts.workouts + h.counts.races + h.counts.sales + h.counts.notes;
+  return (
+    <span className="vs-card-body">
+      <span className={`vs-badge is-${h.source}`}>{SOURCE_LABELS[h.source]}</span>
+      <strong>{h.name}</strong>
+      <small>{[h.breed, h.sire && h.dam ? `${h.sire} – ${h.dam}` : h.sire || h.dam].filter(Boolean).join(" · ") || "No details yet"}</small>
+      {h.live && (
+        <small className="vs-card-stats">
+          {h.live.starts} starts · {h.live.wins}-{h.live.places}-{h.live.shows}
+          {h.live.earningsCents != null ? ` · ${money(h.live.earningsCents, true)}` : ""}
+        </small>
+      )}
+      <span className="vs-chips">
+        {h.counts.workouts > 0 && <span>{h.counts.workouts} workout{h.counts.workouts === 1 ? "" : "s"}</span>}
+        {h.counts.races > 0 && <span>{h.counts.races} race{h.counts.races === 1 ? "" : "s"}</span>}
+        {h.counts.sales > 0 && <span>{h.counts.sales} sale{h.counts.sales === 1 ? "" : "s"}</span>}
+        {h.counts.notes > 0 && <span>{h.counts.notes} note{h.counts.notes === 1 ? "" : "s"}</span>}
+        {total === 0 && <span className="is-quiet">Nothing logged yet</span>}
+      </span>
+      {h.lastEntry && <small className="vs-muted">Last entry {dayLabel(h.lastEntry)}</small>}
+    </span>
+  );
+}
+
+/** A US & Canada race horse: its last 30 days and next entry from race data. */
+function RaceCardBody({ h }: { h: VirtualListHorse }) {
+  return (
+    <span className="vs-card-body">
+      <span className="vs-badge is-formfav">{SOURCE_LABELS.formfav}</span>
+      <strong>{h.name}</strong>
+      <small>{[h.formfav?.code === "harness" ? "Harness" : "Thoroughbred", h.race?.trainer ?? h.trainer].filter(Boolean).join(" · ")}</small>
+      {h.race ? (
+        <small className="vs-card-stats">
+          Last 30 days: {h.race.starts} start{h.race.starts === 1 ? "" : "s"} · {h.race.wins} win{h.race.wins === 1 ? "" : "s"} · {h.race.places} top 3
+        </small>
+      ) : (
+        <small className="vs-muted">No runs in the last 30 days</small>
+      )}
+      {h.race?.nextEntry && (
+        <span className="vs-chips">
+          <span>
+            Entered: {h.race.nextEntry.track ?? h.race.nextEntry.slug}
+            {h.race.nextEntry.raceNumber ? ` R${h.race.nextEntry.raceNumber}` : ""} · {dayLabel(h.race.nextEntry.date)}
+          </span>
+        </span>
+      )}
+      {h.counts.races > 0 && <small className="vs-muted">{h.counts.races} race{h.counts.races === 1 ? "" : "s"} in the log</small>}
+    </span>
   );
 }

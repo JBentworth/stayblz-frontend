@@ -9,7 +9,7 @@ import "./virtual.css";
 type Target =
   | { communityHorseId: string; racingHorseId?: undefined; formfav?: undefined }
   | { racingHorseId: string; communityHorseId?: undefined; formfav?: undefined }
-  /** A race-data horse (Stayblz Data → Horses): added to the list's Racing horses tab. runnerId: an older horse found by
+  /** A race-data horse (Stayblz Data → Horses): added to the tracked list with the other horses. runnerId: an older horse found by
    * FormFav's search (picks the US/Canada one of that name). */
   | { formfav: { name: string; code: IndexCode; runnerId?: number | null }; communityHorseId?: undefined; racingHorseId?: undefined };
 type RowState = { status: "loading" | "ready" | "saving" | "error"; added: boolean; id: string | null; error: string };
@@ -118,7 +118,7 @@ export default function AddToVirtualButton({ target, name, compact = false }: { 
                 ) : s.added ? (
                   <span className="vs-add-done">
                     <span aria-live="polite">Added ✓</span>
-                    {s.id && <Link to={virtualHorsePath(row.mode, s.id, !!target.formfav)}>Open</Link>}
+                    {s.id && <Link to={virtualHorsePath(row.mode, s.id)}>Open</Link>}
                   </span>
                 ) : (
                   <button type="button" className="vs-btn vs-btn-primary" disabled={s.status === "saving"} onClick={() => void add(row.mode, row.client)}>

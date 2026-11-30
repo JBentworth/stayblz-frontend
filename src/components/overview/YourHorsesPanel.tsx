@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { clock } from "../stayblz-data/formfavUi";
 import type { RaceWhere } from "../stayblz-data/formfavApi";
 import { dateLabel } from "../racing/format";
-import { todayIso } from "../virtual/api";
+import { RACE_HORSES_PATH, todayIso } from "../virtual/api";
 import { finishOf, ordinal, shiftIso, useRaceWatch, watchHref, type WatchHorse, type WatchList } from "./raceWatch";
 
 type Filter = "all" | "entered" | "tracked" | "mine";
@@ -63,7 +63,7 @@ export default function YourHorsesPanel({
       <div className="gd-empty gd-yh-empty">
         <p>No horses to show yet. Track US &amp; Canada racing horses in Virtual Stayblz, or link your own horses to race data.</p>
         <div className="gd-yh-empty-links">
-          <Link className="gd-btn" to="/my-racing?tab=virtual&vtab=racing">
+          <Link className="gd-btn" to={RACE_HORSES_PATH}>
             Find racing horses
           </Link>
           <Link className="gd-btn gd-btn-ghost" to="/account/horses">
