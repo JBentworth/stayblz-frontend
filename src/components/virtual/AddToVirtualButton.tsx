@@ -21,7 +21,18 @@ const fresh: RowState = { status: "loading", added: false, id: null, error: "" }
  * stable's shared list. Each row shows whether the horse is already there (with a link to open it), and only
  * says "Added" once the server has saved it.
  */
-export default function AddToVirtualButton({ target, name, compact = false }: { target: Target; name: string; compact?: boolean }) {
+export default function AddToVirtualButton({
+  target,
+  name,
+  compact = false,
+  onAdded,
+}: {
+  target: Target;
+  name: string;
+  compact?: boolean;
+  /** Told once a list has the horse (a saved add, or it was there already): e.g. to show "Tracking" on a list row. */
+  onAdded?: (mode: VirtualMode, id: string) => void;
+}) {
   const apis = useVirtualApis();
   const { active } = useWorkspace();
   const [open, setOpen] = useState(false);
@@ -74,12 +85,16 @@ export default function AddToVirtualButton({ target, name, compact = false }: { 
               }
             : { source: "racing", racingHorseId: target.racingHorseId! },
       );
-      if (g === generation.current) setState((s) => ({ ...s, [mode]: { status: "ready", added: true, id: r.horse.id, error: "" } }));
+      if (g !== generation.current) return;
+      setState((s) => ({ ...s, [mode]: { status: "ready", added: true, id: r.horse.id, error: "" } }));
+      onAdded?.(mode, r.horse.id);
     } catch (e) {
       if (g !== generation.current) return;
       if (e instanceof ApiError && e.code === "already_added") {
         const r = await client.state(target).catch(() => null);
+        if (g !== generation.current) return;
         setState((s) => ({ ...s, [mode]: { status: "ready", added: true, id: r?.id ?? null, error: "" } }));
+        if (r?.id) onAdded?.(mode, r.id);
         return;
       }
       setState((s) => ({

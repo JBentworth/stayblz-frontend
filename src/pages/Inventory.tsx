@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem, TrackedHorse } from "../types";
 import HorsePhoto, { HORSE_PHOTOS } from "../components/HorsePhoto";
@@ -11,6 +12,8 @@ import "../components/stable-glass.css";
 
 type Whose = "all" | "stable" | "client";
 const isClient = (i: InventoryItem) => i.ownership === "client";
+/** Linked to someone on this stable's team (the server drops the link when they leave). */
+const isTeamClient = (i: InventoryItem) => isClient(i) && !!i.clientUserId;
 const photoOf = (i: InventoryItem) => (i.photoVersion ? stablePhotoUrl(i.id, i.photoVersion) : null);
 
 function statusChip(status: string): string {
@@ -191,6 +194,7 @@ export default function Inventory() {
             <thead>
               <tr>
                 <th>Horse</th>
+                <th>Owner</th>
                 <th>Sex</th>
                 <th className="num">Age</th>
                 <th>Status</th>
@@ -227,16 +231,23 @@ export default function Inventory() {
                         {i.saddlecloth}
                       </span>
                       <span>
-                        <div className="n">
-                          {i.horseName}
-                          {isClient(i) && <span className="chip grey inv-client-chip">Client</span>}
-                        </div>
-                        <div className="b">
-                          {i.breed}
-                          {isClient(i) && i.clientName ? ` · ${i.clientName}` : ""}
-                        </div>
+                        <div className="n">{i.horseName}</div>
+                        <div className="b">{i.breed}</div>
                       </span>
                     </div>
+                  </td>
+                  <td>
+                    {isClient(i) ? (
+                      <span className="inv-owner">
+                        <span className="chip grey inv-client-chip">Client</span>
+                        <span className={i.clientName ? "inv-owner-name" : "inv-owner-name is-missing"}>
+                          {i.clientName || "Name not added"}
+                        </span>
+                        {isTeamClient(i) && <span className="inv-team-tag">Team member</span>}
+                      </span>
+                    ) : (
+                      <span className="inv-owner is-stable">This stable</span>
+                    )}
                   </td>
                   <td>{i.sex}</td>
                   <td className="num">{i.age}</td>
@@ -256,7 +267,7 @@ export default function Inventory() {
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={8}>
                     <div className="empty">
                       {!items.length
                         ? "No horses registered yet."
@@ -375,6 +386,12 @@ export default function Inventory() {
                 <div className="v">
                   {isClient(selected) ? selected.clientName || "A client (no name added)" : "This stable"}
                 </div>
+                {isTeamClient(selected) && (
+                  <div className="inv-owner-team">
+                    On this team ·{" "}
+                    <Link to={`/community/people/${selected.clientUserId}`}>View profile</Link>
+                  </div>
+                )}
               </div>
               <div className="detail">
                 <div className="l">Stable</div>

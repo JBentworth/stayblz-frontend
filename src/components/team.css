@@ -125,6 +125,55 @@
   gap: 12px;
   margin-top: 18px;
 }
+/* Client of a client's horse: a typed name or someone on the team. Spans both columns. */
+.horse-editor-client {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 12px 14px 4px;
+  border: 1px solid var(--gx-border-strong, var(--ws-line));
+  border-radius: var(--gx-radius-sm, 10px);
+}
+.horse-editor-client legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.hec-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.horse-editor .hec-option {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+.horse-editor .hec-option input {
+  width: auto;
+  min-width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--gx-accent, var(--ws-ink));
+}
+.hec-note,
+.hec-hint {
+  margin: 12px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.hec-hint {
+  margin-top: 0;
+  color: var(--gx-muted, var(--ws-muted));
+  font-size: 12px;
+}
+.hec-note .ws-button {
+  margin-left: 6px;
+}
 .message-new {
   padding: 18px;
   border-bottom: 1px solid var(--ws-line);

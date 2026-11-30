@@ -18,9 +18,10 @@ import "../components/billing/billing.css";
 
 const SECTIONS = [
   { to: "/workspace/billing", label: "Overview" },
+  // Clients second (user, 2026-12-01): it's what Barn office users open most.
+  { to: "/workspace/billing/clients", label: "Clients" },
   { to: "/workspace/billing/invoices", label: "Invoices" },
   { to: "/workspace/billing/charges", label: "Charges" },
-  { to: "/workspace/billing/clients", label: "Clients" },
   { to: "/workspace/billing/payouts", label: "Payouts" },
   { to: "/workspace/billing/settings", label: "Settings" },
 ];

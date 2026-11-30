@@ -1,7 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import Modal from "./Modal";
-import { useStableApi, useWorkspace } from "../workspace";
+import { useStableApi, useWorkspace, type Teammate } from "../workspace";
 import type { InventoryItem, TrackedHorse } from "../types";
+
+type ClientMode = "name" | "member";
+type Members = { status: "idle" | "loading" | "ready" | "error"; list: Teammate[]; error: string };
+const roleNote = (m: Teammate) => (m.role === "owner" ? " (owner)" : m.role === "manager" ? " (manager)" : "");
 export default function HorseEditor({
   item,
   tracking,
@@ -36,6 +41,8 @@ export default function HorseEditor({
         // Boss, 2026-11-29: label a horse in the stable as a client's horse.
         ownership: item?.ownership ?? "stable",
         clientName: item?.clientName ?? "",
+        // User, 2026-12-01: the client can also be someone on the team ("" = a typed name).
+        clientUserId: item?.clientUserId ?? "",
         stable: item?.stable ?? active?.name ?? "",
         valueUsd: item?.valueUsd ?? 0,
         acquiredAt: item?.acquiredAt ?? new Date().toISOString().slice(0, 10),
@@ -44,13 +51,51 @@ export default function HorseEditor({
   const [values, setValues] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [clientMode, setClientMode] = useState<ClientMode>(item?.clientUserId ? "member" : "name");
+  const [clientError, setClientError] = useState("");
+  const [members, setMembers] = useState<Members>({ status: "idle", list: [], error: "" });
+  const [membersAttempt, setMembersAttempt] = useState(0);
+  const memberSelect = useRef<HTMLSelectElement>(null);
+  const wantsMembers = !mode && values.ownership === "client" && clientMode === "member";
+
+  // The team is only loaded once someone picks "Someone on this team" (or the horse is already linked).
+  useEffect(() => {
+    if (!wantsMembers) return;
+    const controller = new AbortController();
+    setMembers((m) => ({ ...m, status: "loading", error: "" }));
+    api
+      .get<{ members: Teammate[] }>("/api/workspaces/members", { signal: controller.signal })
+      .then((d) => {
+        if (!Array.isArray(d.members)) throw Error("The team list couldn't be read.");
+        if (!controller.signal.aborted) setMembers({ status: "ready", list: d.members, error: "" });
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted)
+          setMembers({ status: "error", list: [], error: e instanceof Error ? e.message : "The team list couldn't be loaded." });
+      });
+    return () => controller.abort();
+  }, [api, wantsMembers, membersAttempt]);
+
   async function save(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    setBusy(true);
     setError("");
-    // A stable's own horse never keeps a client name.
-    const body = !tracking && values.ownership !== "client" ? { ...values, clientName: "" } : values;
+    setClientError("");
+    // A stable's own horse never keeps a client; a typed name is never linked to anyone.
+    let body: Record<string, unknown> = values;
+    if (!tracking) {
+      if (values.ownership !== "client") body = { ...values, clientName: "", clientUserId: null };
+      else if (clientMode === "member") {
+        const picked = members.list.find((m) => m.id === values.clientUserId);
+        if (!values.clientUserId) {
+          setClientError("Choose someone on the team, or type the client's name.");
+          memberSelect.current?.focus();
+          return;
+        }
+        body = { ...values, clientName: picked?.displayName ?? values.clientName };
+      } else body = { ...values, clientUserId: null };
+    }
+    setBusy(true);
     try {
       if (tracking) await api.patch(`/api/horses/${tracking.id}`, body);
       else if (item) await api.patch(`/api/inventory/${item.id}`, body);
@@ -101,8 +146,86 @@ export default function HorseEditor({
         <p>Saved to {active?.name}. Stable members can view these records.</p>
         <div className="horse-editor-fields">
           {Object.entries(values)
-            .filter(([key]) => key !== "clientName" || values.ownership === "client")
-            .map(([key, value]) => (
+            .filter(([key]) => key !== "clientUserId" && (key !== "clientName" || values.ownership === "client"))
+            .map(([key, value]) => key === "clientName" ? (
+            <fieldset className="horse-editor-client" key={key} disabled={busy}>
+              <legend>Client</legend>
+              <div className="hec-choice">
+                {(
+                  [
+                    ["name", "Type a name"],
+                    ["member", "Someone on this team"],
+                  ] as const
+                ).map(([m, text]) => (
+                  <label key={m} className="hec-option">
+                    <input
+                      type="radio"
+                      name="client-mode"
+                      checked={clientMode === m}
+                      onChange={() => {
+                        setClientMode(m);
+                        setClientError("");
+                      }}
+                    />
+                    <span>{text}</span>
+                  </label>
+                ))}
+              </div>
+              {clientMode === "name" ? (
+                <label>
+                  {labels.clientName}
+                  <input
+                    value={value}
+                    maxLength={120}
+                    onChange={(e) => setValues((v) => ({ ...v, clientName: e.target.value }))}
+                  />
+                </label>
+              ) : members.status === "error" ? (
+                <p className="hec-note" role="alert">
+                  {members.error}{" "}
+                  <button type="button" className="ws-button" onClick={() => setMembersAttempt((a) => a + 1)}>
+                    Retry
+                  </button>
+                </p>
+              ) : members.status !== "ready" ? (
+                <p className="hec-note" role="status">Loading your team…</p>
+              ) : !members.list.length ? (
+                <p className="hec-note">
+                  No one else is on this team yet. Invite them from <Link to="/stables">My stables &amp; team</Link>.
+                </p>
+              ) : (
+                <label>
+                  Team member
+                  <select
+                    ref={memberSelect}
+                    value={values.clientUserId}
+                    aria-invalid={!!clientError}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setClientError("");
+                      setValues((v) => ({ ...v, clientUserId: id }));
+                    }}
+                  >
+                    <option value="">Choose someone</option>
+                    {members.list.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.displayName}
+                        {roleNote(m)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {clientMode === "member" && (
+                <p className="hec-hint">Only people on {active?.name ?? "this team"} can be picked. Their name updates if they change it.</p>
+              )}
+              {clientError && (
+                <p className="form-error" role="alert">
+                  {clientError}
+                </p>
+              )}
+            </fieldset>
+          ) : (
             <label key={key}>
               {labels[key]}
               {key === "ownership" ? (
