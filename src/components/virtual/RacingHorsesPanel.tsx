@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api";
-import { Icon } from "../community/ui";
 import { dateLabel, ordinal } from "../racing/format";
 import { HorseDialog, codeLabel } from "../stayblz-data/FormFavLists";
 import { RaceDialog, StatsDialog } from "../stayblz-data/formfavDialogs";
@@ -12,9 +11,10 @@ import { EyeIcon } from "./AddToVirtualButton";
 import "../stayblz-data/stayblz-data.css";
 
 /**
- * Virtual Stayblz → Racing horses: race-data horses (US and Canada race cards, about the last 30 days and the next
- * 1–2), most followed on Stayblz first, then A–Z. Tracking one adds it to this list's Racing horses (not the main
- * list), keeps its details and race log up to date, and sends alerts when it's entered, scratched or has run.
+ * Virtual Stayblz → Public horses → race horses: race-data horses (US and Canada race cards, about the last 30 days
+ * and the next 1–2), most followed on Stayblz first, then A–Z. Searched by `q` (Public horses' search box); with
+ * `filters`, also by code, country and "Tracking only". Tracking one adds it to the tracked list with the other
+ * horses, keeps its details and race log up to date, and sends alerts when it's entered, scratched or has run.
  */
 const PAGE_SIZE = 20;
 const CODES: { value: IndexCode; key: string; label: string }[] = [
@@ -27,14 +27,17 @@ const keyOf = (r: { name: string; code: string }) => `${r.code}|${r.name.toLower
 export default function RacingHorsesPanel({
   client,
   mode,
+  q,
+  filters,
   onOpenTracked,
 }: {
   client: VirtualApi;
   mode: VirtualMode;
+  q: string;
+  filters: boolean;
   onOpenTracked: (id: string) => void;
 }) {
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(q.trim());
   const [codes, setCodes] = useState<IndexCode[]>(["gallops", "harness"]);
   const [countries, setCountries] = useState<Country[]>(["us", "ca"]);
   const [tracking, setTracking] = useState(false);
@@ -47,6 +50,13 @@ export default function RacingHorsesPanel({
   const [open, setOpen] = useState<{ name: string; code: IndexCode } | null>(null);
   const [race, setRace] = useState<RaceWhere | null>(null);
   const [stats, setStats] = useState<StatsTarget | null>(null);
+  // Hidden filters never narrow the list.
+  useEffect(() => {
+    if (filters) return;
+    setCodes(["gallops", "harness"]);
+    setCountries(["us", "ca"]);
+    setTracking(false);
+  }, [filters]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setQuery(q.trim()), 300);
@@ -92,18 +102,14 @@ export default function RacingHorsesPanel({
 
   return (
     <section className="vs-racing" aria-label="Racing horses">
-      <div className="cm-toolbar gx-glass sd-ff-toolbar vs-rtoolbar">
-        <label className="cm-search">
-          <Icon.Search />
-          <input type="search" value={q} maxLength={60} placeholder="Search racing horses by name" aria-label="Search racing horses" onChange={(e) => setQ(e.target.value)} />
-        </label>
+      {filters && <div className="cm-toolbar gx-glass sd-ff-toolbar vs-rtoolbar">
         <Toggles label="Code" options={CODES} value={codes} onChange={setCodes} />
         <Toggles label="Country" options={COUNTRIES} value={countries} onChange={setCountries} />
         <label className="vs-check">
           <input type="checkbox" checked={tracking} onChange={(e) => setTracking(e.target.checked)} />
           <span>{mode === "personal" ? "Tracking only" : "Team tracking only"}</span>
         </label>
-      </div>
+      </div>}
       {meta && (
         <p className="sd-ff-coverage" role="note">
           {meta.building ? (
@@ -182,7 +188,7 @@ export default function RacingHorsesPanel({
         }}
       />
       <p className="vs-foot vs-muted">
-        Tracked racing horses stay here, apart from {mode === "personal" ? "your" : "the team's"} other horses. Their details and race log update
+        Tracked race horses show in {mode === "personal" ? "My" : "Team"} tracked horses with the other horses. Their details and race log update
         from race data, and you get alerts when they're entered, scratched or have run. Data: FormFav.
       </p>
       {open && (

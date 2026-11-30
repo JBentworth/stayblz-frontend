@@ -45,9 +45,8 @@ export function watchHref(h: WatchHorse) {
   const first = h.lists[0];
   if (!first) return "/my-racing?tab=virtual";
   if (first.kind === "owned") return `/community/horses/${first.id}`;
-  const racing = first.source === "formfav";
-  if (first.kind === "personal") return virtualHorsePath("personal", first.id, racing);
-  return `/workspace/virtual?stable=${encodeURIComponent(first.stableId)}&horse=${first.id}${racing ? "&vtab=racing" : ""}`;
+  if (first.kind === "personal") return virtualHorsePath("personal", first.id);
+  return `/workspace/virtual?stable=${encodeURIComponent(first.stableId)}&horse=${first.id}`;
 }
 
 export type Finish = "win" | "place" | "out";
