@@ -4,7 +4,9 @@ import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { DetailShell } from "./detail";
 import { formFav, type IndexCode, type OlderHorse, type OlderPerson } from "./formfavApi";
 import { RunnerStatsView } from "./formfavDialogs";
-import { regionName } from "./formfavUi";
+import { olderHorseFacts, regionName } from "./formfavUi";
+
+export { olderHorseFacts };
 
 /**
  * Horses and people not in the last 30 days of US/Canada race data: first the Stayblz race history (kept for a year,
@@ -34,20 +36,6 @@ function useOlder<T>(q: string, load: (signal: AbortSignal) => Promise<{ records
 }
 export function useOlderHorses(q: string, codes: IndexCode[] = ["gallops", "harness"]) {
   return useOlder<OlderHorse>(q, (signal) => formFav.olderHorses(q.trim(), codes, signal), [codes.join(",")]);
-}
-
-/** One line about an older horse: where its record comes from, last race, pedigree. */
-export function olderHorseFacts(h: OlderHorse) {
-  return [
-    h.source === "history" ? "Stayblz history" : "FormFav profile",
-    CODE_LABEL[h.code],
-    h.country ? regionName(h.country.slice(0, 2)) : null,
-    h.lastDate ? `last raced ${longDay(h.lastDate)}` : null,
-    h.source === "history" && h.starts !== null ? `${h.starts} ${h.starts === 1 ? "start" : "starts"} · ${h.wins ?? 0} ${h.wins === 1 ? "win" : "wins"}` : h.starts ? `${h.starts} career starts` : null,
-    h.sire || h.dam ? `${h.sire ?? "?"} – ${h.dam ?? "?"}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 }
 
 export function OlderHorses({ q, codes, onOpen }: { q: string; codes: IndexCode[]; onOpen: (h: OlderHorse) => void }) {

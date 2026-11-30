@@ -54,6 +54,8 @@ const noStats = (name: string, extra: Record<string, unknown>) => ({
   ...extra,
 });
 
+const PUBLISHED_ID = "a0000001-0000-4000-8000-000000000001";
+
 async function mock(page: Page) {
   const requests: string[] = [];
   const posted: unknown[] = [];
@@ -89,6 +91,11 @@ async function mock(page: Page) {
         : route.fulfill({ status: 404, json: { error: "Not found." } });
     if (path === `${ff}/jockey/Old%20Jockey`)
       return route.fulfill({ json: noStats("Old Jockey", { countryConfirmed: true, history: { name: "Old Jockey", rides: 1, wins: 1, places: 1, tracks: 1, firstRide: OLD, lastRide: OLD } }) });
+    if (path === "/api/public/racing/search") {
+      const q = (url.searchParams.get("q") ?? "").toLowerCase();
+      const horses = [{ id: PUBLISHED_ID, name: "Kissin Cousin", country: "gb", sire: "Frankel", dam: "Cousin Kate" }].filter((h) => h.name.toLowerCase().includes(q));
+      return route.fulfill({ json: { horses, people: [], tracks: [] } });
+    }
     if (path === "/api/my-racing/virtual/state") return route.fulfill({ json: { added: false, id: null } });
     if (path === "/api/my-racing/virtual" && route.request().method() === "POST") {
       posted.push(route.request().postDataJSON());
@@ -173,4 +180,58 @@ test("older results fit a phone and a desktop in both themes", async ({ page }) 
       if (width !== 320) await page.screenshot({ path: `test-results/stayblz-data-older-${width}-${theme}.png`, fullPage: true });
     }
   }
+});
+
+// Boss, 2026-11-30: "all the horses … even the old horse data". The header search also lists older US & Canada horses
+// (history and FormFav profiles) and the earlier published racing records; members' search failing leaves them showing.
+test("header search finds older horses and racing records, and opens each where it lives", async ({ page }) => {
+  const { requests } = await mock(page);
+  await page.goto("/stayblz-data");
+  const search = page.getByRole("combobox", { name: "Search members, horses and racing records" });
+
+  // Two letters: racing records (no race data allowance) but no older horses yet.
+  await search.fill("Ki");
+  await expect(page.getByRole("group", { name: "Racing records" }).getByRole("option", { name: /Kissin Cousin/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Older race horses" })).toHaveCount(0);
+  expect(requests.some((r) => r.startsWith("/api/stayblz-data/formfav/older"))).toBe(false);
+
+  await search.fill("kissin");
+  const older = page.getByRole("group", { name: "Older race horses" });
+  await expect(older.getByRole("option", { name: /Kissin Perfect/ })).toContainText("FormFav profile");
+  await expect(older.getByRole("option", { name: /Kissin Perfect/ })).toContainText("Kiss My Hocks – Perfect Practice");
+  await expect(page.getByRole("group", { name: "Racing records" }).getByRole("option", { name: /Kissin Cousin/ })).toContainText("GB · Frankel – Cousin Kate");
+  expect(requests).toContain("/api/stayblz-data/formfav/older?kind=horse&q=kissin&codes=gallops%2Charness");
+
+  // A horse only FormFav knows opens its FormFav profile from the link (runner id included).
+  await older.getByRole("option", { name: /Kissin Perfect/ }).click();
+  await expect(page).toHaveURL(/tab=horses&q=Kissin%20Perfect&horse=Kissin%20Perfect&hcode=gallops&older=315182/);
+  const dialog = page.getByRole("dialog", { name: "Kissin Perfect" });
+  await expect(dialog.getByRole("heading", { name: "Kissin Perfect", level: 2 })).toBeVisible();
+  await expect(dialog).toContainText("By Kiss My Hocks out of Perfect Practice");
+  await expect(dialog.getByText("9 starts", { exact: false })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page).not.toHaveURL(/older=|horse=/);
+
+  // A horse from the Stayblz history opens with its stored runs, like a race horse.
+  await search.fill("old t");
+  await page.getByRole("group", { name: "Older race horses" }).getByRole("option", { name: /Old Timer/ }).click();
+  await expect(page).toHaveURL(/horse=Old%20Timer&hcode=gallops$/);
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Old Timer", level: 2 }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A racing record opens its racing profile page.
+  await search.fill("kissin");
+  await page.getByRole("group", { name: "Racing records" }).getByRole("option", { name: /Kissin Cousin/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/racing/horses/${PUBLISHED_ID}$`));
+
+  // The longer suggestion list still fits a phone.
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.goto("/stayblz-data");
+  await page.getByRole("button", { name: "Open search" }).click();
+  await search.fill("kissin");
+  await expect(page.getByRole("group", { name: "Older race horses" }).getByRole("option", { name: /Kissin Perfect/ })).toBeVisible();
+  await page.screenshot({ path: "test-results/header-search-older-360.png" });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
