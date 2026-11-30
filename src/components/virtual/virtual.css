@@ -302,7 +302,8 @@ small.vs-followers { margin-top: 4px; width: fit-content; }
 .vs-rname { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .vs-rname:hover .sd-title, .vs-rname:focus-visible .sd-title { text-decoration: underline; }
 .vs-rpills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.vs-rcard-actions { margin-top: auto; padding-top: 4px; }
+.vs-rcard-actions { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; }
+.vs-rcard-actions .vs-add { flex: 1 1 180px; }
 .vs-rdialog-actions { margin-top: 10px; }
 .vs-racedata { display: grid; gap: 10px; min-width: 0; }
 .vs-racedata .vs-block-head { flex-wrap: wrap; gap: 8px; }

@@ -282,6 +282,15 @@ test("Barn office: members are told it's for owners and managers; a manager sees
   role = "manager";
   await page.reload();
   await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toBeVisible();
+  // Clients is the second tab, right after Overview (user, 2026-12-01).
+  await expect(page.getByRole("navigation", { name: "Billing sections" }).getByRole("link")).toHaveText([
+    "Overview",
+    "Clients",
+    "Invoices",
+    "Charges",
+    "Payouts",
+    "Settings",
+  ]);
   await expect(page.getByText("$1,105.43")).toBeVisible();
   await expect(page.getByText(/1 overdue \(\$593\.00\)/)).toBeVisible();
   await expect(page.getByText("2.99%")).toBeVisible();
