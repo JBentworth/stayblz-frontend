@@ -14,6 +14,7 @@ import { useAuth } from "../auth";
 import { usDistance } from "../components/stayblz-data/usDistance";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
+import { RACE_HORSES_PATH } from "../components/virtual/api";
 
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
 const codeName = (c: string) => (c === "harness" ? "Harness" : "Thoroughbred");
@@ -674,7 +675,7 @@ export default function Dashboard() {
                 ["/stayblz-data?tab=horses", "Horses A–Z"],
                 ["/stayblz-data?tab=stats", "Jockey statistics"],
                 ["/stayblz-data?tab=stats&kind=trainer", "Trainer statistics"],
-                ["/my-racing?tab=virtual&vtab=racing", "Track a racing horse"],
+                [RACE_HORSES_PATH, "Track a racing horse"],
                 ["/racing-records/notes", "Race day changes & notices"],
               ].map(([to, label]) => (
                 <Link key={to} to={to}>

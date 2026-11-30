@@ -315,14 +315,14 @@ test("Your horses: entered first, result colours, New tag, filters and the right
   await expect(joe.getByText("New", { exact: true })).toBeVisible();
   await expect(joe).toContainText("Team · Bishop Racing");
   await expect(joe).toContainText("2nd of 9");
-  await expect(joe.getByRole("link", { name: "Slow Joe" })).toHaveAttribute("href", "/workspace/virtual?stable=stable-1&horse=v-team-joe&vtab=racing");
+  await expect(joe.getByRole("link", { name: "Slow Joe" })).toHaveAttribute("href", "/workspace/virtual?stable=stable-1&horse=v-team-joe");
 
   const fox = rows.filter({ hasText: "Fast Fox" });
   await expect(fox).toHaveAttribute("data-finish", "win");
   await expect(fox).toHaveClass(/is-win/);
   await expect(fox).toContainText("Won · 1st of 9");
   await expect(fox.getByText("Entered", { exact: true })).toHaveCount(0);
-  await expect(fox.getByRole("link", { name: "Fast Fox" })).toHaveAttribute("href", "/my-racing?tab=virtual&horse=v-mine-fox&vtab=racing");
+  await expect(fox.getByRole("link", { name: "Fast Fox" })).toHaveAttribute("href", "/my-racing?tab=virtual&horse=v-mine-fox");
 
   const mine = rows.filter({ hasText: "Back Marker (mine)" });
   await expect(mine).toHaveAttribute("data-finish", "out");
@@ -378,7 +378,7 @@ test("Your horses shows an empty state with where to start, and its own error", 
   await page.route("**/api/my-racing/race-watch", (route) => route.fulfill({ json: { horses: [], building: false, updatedAt: null } }));
   await page.goto("/dashboard");
   const panel = page.locator("#your-horses");
-  await expect(panel.getByRole("link", { name: "Find racing horses" })).toHaveAttribute("href", "/my-racing?tab=virtual&vtab=racing");
+  await expect(panel.getByRole("link", { name: "Find racing horses" })).toHaveAttribute("href", "/my-racing?tab=virtual&vtab=public&vshow=race");
   await page.route("**/api/my-racing/race-watch", (route) => route.fulfill({ status: 503, json: { error: "Your racing notebook is temporarily unavailable. Please try again." } }));
   await page.reload();
   await expect(panel.getByRole("status").filter({ hasText: "temporarily unavailable" })).toBeVisible();

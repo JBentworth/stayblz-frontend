@@ -12,7 +12,7 @@ import type { Country, HorseDetail as RaceHorse, HorseRow, IndexCode, ListMeta, 
    ========================================================================== */
 
 export type VirtualMode = "personal" | "stable";
-/** formfav: added from the Racing horses tab (race data); it lives in that tab, not in the list. */
+/** formfav: a US or Canada race horse (race data), tracked in the same list as the others. */
 export type VirtualSource = "community" | "racing" | "manual" | "formfav";
 /** A link to a race-data horse (FormFav US/Canada race cards), on horses added from Racing horses or linked by hand. */
 export type RaceLink = { name: string; code: IndexCode; runnerId: number | null; linkedAt: string; syncedAt: string | null };
@@ -101,7 +101,7 @@ export type VirtualDetail = {
     | null;
 };
 
-/** One row of the Racing horses tab. */
+/** One race horse in Public horses → Race horses. */
 export type RacingHorseRow = HorseRow & { followers: number; trackingId: string | null; noRecentRuns?: boolean };
 export type RacingHorsesParams = { offset: number; limit?: number; q?: string; codes: IndexCode[]; countries: Country[]; tracking?: boolean };
 
@@ -199,9 +199,11 @@ export function useVirtualApis() {
   );
 }
 
-/** Where a tracked horse opens. */
-export const virtualHorsePath = (mode: VirtualMode, id: string, racing = false) =>
-  (mode === "personal" ? `/my-racing?tab=virtual&horse=${id}` : `/workspace/virtual?horse=${id}`) + (racing ? "&vtab=racing" : "");
+/** Where a tracked horse opens (race-data horses too: one tracked list). */
+export const virtualHorsePath = (mode: VirtualMode, id: string) =>
+  mode === "personal" ? `/my-racing?tab=virtual&horse=${id}` : `/workspace/virtual?horse=${id}`;
+/** Public horses → race horses, to find a US or Canada race horse to track. */
+export const RACE_HORSES_PATH = "/my-racing?tab=virtual&vtab=public&vshow=race";
 
 export const SOURCE_LABELS: Record<VirtualSource, string> = {
   community: "Stayblz member's horse",

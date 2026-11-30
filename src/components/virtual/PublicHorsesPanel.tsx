@@ -29,11 +29,12 @@ const STATUSES = Object.keys(STATUS_LABELS) as HorseStatus[];
 const validYear = (v: string) => v === "" || (/^\d{4}$/.test(v) && Number(v) >= 1980 && Number(v) <= 2100);
 
 /**
- * Community horses every Stayblz member can see, as a list: search by name, filter by breed, sex, status,
- * foaling year and "has raced". Each row opens the horse viewer and can be tracked in Virtual Stayblz.
+ * Members' horses every Stayblz member can see, as a list: searched by name (`q`, from Public horses' search box) and,
+ * with `filters`, by breed, sex, status, foaling year and "has raced". Each row opens the horse viewer and can be
+ * tracked in Virtual Stayblz.
  */
-export default function PublicHorsesPanel() {
-  const [filters, setFilters] = useState<Filters>(EMPTY);
+export default function PublicHorsesPanel({ q, filters: withFilters }: { q: string; filters: boolean }) {
+  const [filters, setFilters] = useState<Filters>({ ...EMPTY, q });
   const [applied, setApplied] = useState<Filters>(EMPTY);
   const [breeds, setBreeds] = useState<string[]>([]);
   const [horses, setHorses] = useState<PublicHorse[] | null>(null);
@@ -45,6 +46,12 @@ export default function PublicHorsesPanel() {
   const generation = useRef(0);
 
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setFilters((f) => ({ ...f, [k]: v }));
+  useEffect(() => set("q", q), [q]);
+  // Hidden filters never narrow the list.
+  useEffect(() => {
+    if (!withFilters) setFilters((f) => ({ ...EMPTY, q: f.q }));
+  }, [withFilters]);
+  const clear = () => setFilters((f) => ({ ...EMPTY, q: f.q }));
   const yearsOk = validYear(filters.foaledFrom) && validYear(filters.foaledTo);
 
   // Typing waits a moment; choices apply straight away. Bad years aren't sent.
@@ -102,13 +109,9 @@ export default function PublicHorsesPanel() {
   const anything = active > 0 || !!filters.q.trim();
 
   return (
-    <section className="vs-public" aria-label="Public horses">
-      <div className="vs-pfilters">
-        <div className="vs-psearch">
-          <label className="vs-field vs-grow">
-            <span className="vs-sr">Search public horses by name</span>
-            <input type="search" value={filters.q} onChange={(e) => set("q", e.target.value)} placeholder="Search horses by name" maxLength={60} />
-          </label>
+    <section className="vs-public" aria-label="Members' horses">
+      {withFilters && <div className="vs-pfilters">
+        <div className="vs-psearch vs-pfilter-bar">
           <button
             type="button"
             className="vs-btn vs-pfilter-toggle"
@@ -159,18 +162,18 @@ export default function PublicHorsesPanel() {
             <input type="checkbox" checked={filters.raced} onChange={(e) => set("raced", e.target.checked)} />
             <span>Has raced</span>
           </label>
-          {anything && (
-            <button type="button" className="vs-link vs-pclear" onClick={() => setFilters(EMPTY)}>
+          {active > 0 && (
+            <button type="button" className="vs-link vs-pclear" onClick={clear}>
               Clear all
             </button>
           )}
         </div>
         {!yearsOk && <p className="form-error" role="alert">Enter foaling years as 4 digits between 1980 and 2100.</p>}
-      </div>
+      </div>}
 
       <p className="vs-muted" aria-live="polite">
         {horses === null
-          ? "Horses Stayblz members have made visible to everyone, most followed first."
+          ? "Horses from Stayblz members' inventories, visible to everyone, most followed first."
           : `${horses.length}${next ? "+" : ""} horse${horses.length === 1 && !next ? "" : "s"}${anything ? " match" : ""}. Most followed first. Open one to see its photos and record.`}
       </p>
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -179,9 +182,9 @@ export default function PublicHorsesPanel() {
         <p className="vs-muted" aria-busy="true">Loading public horses…</p>
       ) : horses && horses.length === 0 ? (
         <div className="vs-empty">
-          <h3>{anything ? "No public horses match these filters" : "No public horses yet"}</h3>
-          {anything && (
-            <button type="button" className="vs-btn" onClick={() => setFilters(EMPTY)}>Clear filters</button>
+          <h3>{active > 0 ? "No public horses match these filters" : anything ? `No members' horses match “${filters.q.trim()}”` : "No public horses yet"}</h3>
+          {active > 0 && (
+            <button type="button" className="vs-btn" onClick={clear}>Clear filters</button>
           )}
         </div>
       ) : horses ? (

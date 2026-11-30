@@ -286,7 +286,7 @@
   .vs-detail-actions { width: 100%; }
   .vs-detail-actions .vs-btn { flex: 1 1 auto; }
   .vs-avatar.is-lg { width: 64px; height: 64px; }
-  .vs-seg.vs-tabs { width: 100%; }
+  .vs-seg.vs-tabs, .vs-seg.vs-show { width: 100%; }
 }
 
 /* ---------- Racing horses (race data) ---------- */
@@ -314,4 +314,14 @@ small.vs-followers { margin-top: 4px; width: fit-content; }
 .vs-entry-main .vs-badge.is-formfav { width: fit-content; }
 .vs-list-head { margin: 14px 0 8px; font-size: 1rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .vs-list-head small { font-size: 0.78rem; font-weight: 600; color: var(--gx-muted); }
-.vs-racing-section { margin-top: 6px; }
+
+/* ---------- Public horses: one search, Show, then members' horses and race horses ---------- */
+.vs-public-tab { display: grid; gap: 12px; min-width: 0; }
+.vs-source { display: grid; gap: 4px; min-width: 0; }
+.vs-source + .vs-source { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--gx-border); }
+.vs-source > .vs-list-head { margin-top: 4px; }
+/* The members' filter bar holds only the phone "Filters" button. */
+.vs-pfilter-bar { display: none; }
+@media (max-width: 720px) {
+  .vs-pfilter-bar { display: flex; }
+}
