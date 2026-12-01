@@ -3,7 +3,7 @@ import { dateLabel } from "../racing/format";
 import { DetailShell, DetailState, useDetail } from "./detail";
 import { formFav, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
 import { Bar, Facts, Table, clock, label, n, pct, rateCols, text, type StatsTarget } from "./formfavUi";
-import { fromMetres, usDistance } from "./usDistance";
+import { fromMetres, hasMetres, usDistance } from "./usDistance";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
 
@@ -358,7 +358,7 @@ export function RunnerStatsView({ id }: { id: number }) {
               ["Sire", text(data.sire.sireName)],
               ["Progeny", n(data.sire.totalProgeny)],
               ["Progeny win rate", pct(data.sire.winRate as number | null)],
-              ["Best distance", text(data.sire.bestDistanceCategory)],
+              ["Best distance", text(usDistance(data.sire.bestDistanceCategory as string | null))],
               ["Debut win rate", pct(data.sire.debutWinRate as number | null)],
             ]}
           />
@@ -401,7 +401,8 @@ export function TrackBiasView({ target }: { target: { slug: string; name: string
             rows={data.distances.map((d, i) => ({
               key: `${d.category}-${i}`,
               cells: [
-                `${text(d.category)}${d.minDistance !== null ? ` (${fromMetres(d.minDistance)}–${d.maxDistance !== null ? fromMetres(d.maxDistance) : ""})` : ""}`,
+                // FormFav's category can carry metres ("1000-1200m"): shown in furlongs, without repeating the range.
+                `${text(usDistance(d.category))}${d.minDistance !== null && !hasMetres(d.category) ? ` (${fromMetres(d.minDistance)}–${d.maxDistance !== null ? fromMetres(d.maxDistance) : ""})` : ""}`,
                 n(d.totalRaces),
                 d.strongestBarrier ?? "—",
                 d.weakestBarrier ?? "—",

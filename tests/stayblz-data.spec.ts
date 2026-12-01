@@ -201,7 +201,11 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
           weakestBarrier: 9,
           biasStrength: "none",
           barriers: [{ barrierNumber: 1, totalStarts: 341, wins: 52, winRate: 0.1525, placeRate: 0.4223, advantage: 0.0302 }],
-          distances: [],
+          // FormFav's category labels can carry metres.
+          distances: [
+            { category: "1000-1200m", minDistance: 1000, maxDistance: 1200, totalRaces: 120, strongestBarrier: 2, weakestBarrier: 8, biasStrength: "mild" },
+            { category: "Mile", minDistance: 1600, maxDistance: 1700, totalRaces: 80, strongestBarrier: 4, weakestBarrier: 10, biasStrength: "none" },
+          ],
         },
       });
     return route.fulfill({ status: 404, json: { error: "Not found." } });
@@ -332,6 +336,10 @@ test("FormFav race without a result yet says so; track bias opens", async ({ pag
   await dialog.getByRole("button", { name: "Track bias" }).click();
   await expect(page.getByRole("dialog").getByText("Strongest barrier 6", { exact: false })).toBeVisible();
   await expect(page.getByRole("dialog").getByText("+3.0 pts")).toBeVisible();
+  // Distances in yards and furlongs, never metres (user, 2026-12-01).
+  await expect(page.getByRole("dialog").getByRole("cell", { name: "5f–6f", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("cell", { name: "Mile (1m–1 1/16m)", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).not.toContainText(/\d{3,}\s*m\b/);
 });
 
 test("Horses and Stats tabs, and older links", async ({ page }) => {
