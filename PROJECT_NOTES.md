@@ -379,3 +379,9 @@ Final follow-up: all seven Harness checks passed after the sidebar visibility im
     - A tracked horse's race log: `VirtualHorseDetail` lazy-loads `HorseDialog`.
   - Checks: build OK; new tests in stayblz-data (Form/Result/Predictions runner → horse → race again) and dashboard (runner → horse with Track → race); stayblz-data + dashboard + virtual-racing-horses + virtual-stayblz + older 43/43. Screenshots of the race card at 375/1440, light + dark; no overflow.
   - Not checked: real FormFav names. A runner whose name FormFav spells differently from the horse index gets the horse dialog's own "not found" state.
+- 2026-12-02 (fa2c760): **Owners can hand over or delete a stable** (user request). My stables & team → "Leave or delete" opens `StableExitDialog`: hand over to a teammate and leave, or delete after typing the stable's name. The server refuses a delete while Barn office money is unsettled. Its migration is applied (see the backend notes).
+- 2026-12-02 later (LOCAL, not committed): **Managers and members get "Leave stable"** in the same place, with a confirmation. Needs the backend's `POST /api/workspaces/leave` first.
+  - The result message (`leftNotice`) is kept apart from `notice`, which is cleared whenever the active stable changes.
+  - Checks: build OK; workspaces.spec 16/16; screenshots at 375 px in both themes.
+  - Slow machine: auth.spec:626, messenger.spec:238, pp-products.spec:37 and :225 hit their 30/60 s limits here. The same four fail on 9b4bc19 (before this work) and pass on the current code with a 240 s limit.
+  - Not checked: the real backend, Vercel, phones.

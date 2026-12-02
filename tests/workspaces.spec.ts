@@ -667,12 +667,69 @@ test("a stable with money to settle can't be deleted, and one with no teammates 
   await expect(dialog.getByLabel(/to confirm/)).toHaveCount(0);
 });
 
-test("managers and members don't see Leave or delete", async ({ page }) => {
-  for (const role of ["manager", "member"]) {
-    await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: stableId, name: "My stable", role }] } }));
+test("managers and members can leave a stable; a cancel or a server error keeps them in it", async ({ page }) => {
+  const sent: (string | undefined)[] = [];
+  let role = "manager";
+  let left = false;
+  let failing = true;
+  await page.route("**/api/workspaces", (route) =>
+    route.fulfill({
+      json: { stables: [...(left ? [] : [{ id: stableId, name: "My stable", role }]), { id: otherStable, name: "Second stable", role: "owner" }] },
+    }),
+  );
+  await page.route("**/api/workspaces/leave", (route) => {
+    sent.push(route.request().headers()["x-stayblz-stable"]);
+    if (failing) return route.fulfill({ status: 409, json: { error: "Your place on this team just changed. Refresh and try again.", code: "membership_changed" } });
+    left = true;
+    return route.fulfill({ json: { ok: true } });
+  });
+  for (role of ["manager", "member"]) {
+    left = false;
+    failing = true;
+    sent.length = 0;
     await page.goto("/stables");
-    await expect(page.getByRole("heading", { name: "My stable · Team" })).toBeVisible();
+    await page.getByLabel("Active stable").selectOption(stableId);
     await expect(page.getByRole("button", { name: "Leave or delete", exact: true })).toHaveCount(0);
+    const open = page.getByRole("button", { name: "Leave stable", exact: true });
+    const dialog = page.getByRole("alertdialog", { name: "Leave My stable?" });
+    await open.click();
+    await expect(dialog.getByText(/Barn office/)).toHaveCount(role === "manager" ? 1 : 0);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    expect(sent).toEqual([]);
+    await open.click();
+    await dialog.getByRole("button", { name: "Leave stable" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Your place on this team just changed" })).toBeVisible();
+    await expect(page.getByLabel("Active stable")).toHaveValue(stableId);
+    failing = false;
+    await open.click();
+    await dialog.getByRole("button", { name: "Leave stable" }).click();
+    await expect(page.getByText("You have left My stable.")).toBeVisible();
+    await expect(page.getByLabel("Active stable")).toHaveValue(otherStable);
+    expect(sent).toEqual([stableId, stableId]);
+    // They own the next one: the owner's button, not this one.
+    await expect(page.getByRole("button", { name: "Leave or delete", exact: true })).toBeVisible();
+    await expect(open).toHaveCount(0);
+  }
+});
+
+test("Leave stable and its question fit phones in both themes", async ({ page }) => {
+  await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: stableId, name: "My stable", role: "manager" }] } }));
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/stables");
+    const open = page.getByRole("button", { name: "Leave stable", exact: true });
+    await open.scrollIntoViewIfNeeded();
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (width === 375) await page.screenshot({ path: `test-results/stable-leave-${theme}.png`, animations: "disabled" });
+      await open.click();
+      const dialog = page.getByRole("alertdialog", { name: "Leave My stable?" });
+      await expect(dialog).toBeVisible();
+      expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      if (width === 375) await page.screenshot({ path: `test-results/stable-leave-ask-${theme}.png`, animations: "disabled" });
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+    }
   }
 });
 
