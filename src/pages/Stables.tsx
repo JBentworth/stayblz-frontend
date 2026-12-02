@@ -6,6 +6,7 @@ import {
   type Stable,
   type Teammate,
 } from "../workspace";
+import StableExitDialog from "../components/StableExitDialog";
 import "../components/stable-glass.css";
 export default function Stables() {
   const {
@@ -34,6 +35,10 @@ export default function Stables() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [version, setVersion] = useState(0);
+  // The stable the "Leave or delete" dialog was opened for. Its result is kept apart from `notice`, which is cleared
+  // when the active stable changes: here that change is the result.
+  const [leaving, setLeaving] = useState<Stable | null>(null);
+  const [leftNotice, setLeftNotice] = useState("");
   const canManage = active?.role === "owner" || active?.role === "manager";
   useEffect(() => {
     if (location.hash.includes("invite="))
@@ -83,6 +88,7 @@ export default function Stables() {
     setBusy(true);
     setError("");
     setNotice("");
+    setLeftNotice("");
     try {
       await action();
     } catch (reason) {
@@ -166,9 +172,9 @@ export default function Stables() {
           {error}
         </p>
       )}
-      {notice && (
+      {(notice || leftNotice) && (
         <p className="ws-notice" role="status">
-          {notice}
+          {notice || leftNotice}
         </p>
       )}
       <div className="team-grid">
@@ -182,7 +188,10 @@ export default function Stables() {
               <select
                 aria-label="Active stable"
                 value={active?.id ?? ""}
-                onChange={(e) => select(e.target.value)}
+                onChange={(e) => {
+                  setLeftNotice("");
+                  select(e.target.value);
+                }}
               >
                 {stables.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -369,7 +378,37 @@ export default function Stables() {
               )}
             </>
           )}
+          {active.role === "owner" && (
+            <div className="sx-section">
+              <div>
+                <h3>Leave or delete this stable</h3>
+                <p>Hand it over to a teammate, or delete it permanently.</p>
+              </div>
+              <button
+                type="button"
+                className="ws-button sx-open"
+                disabled={busy || loading}
+                onClick={() => setLeaving(active)}
+              >
+                Leave or delete
+              </button>
+            </div>
+          )}
         </section>
+      )}
+      {leaving && (
+        <StableExitDialog
+          stable={leaving}
+          members={members}
+          onClose={() => setLeaving(null)}
+          onDone={(message) => {
+            setLeaving(null);
+            void run(async () => {
+              setLeftNotice(message);
+              await reload();
+            });
+          }}
+        />
       )}
     </div>
   );
