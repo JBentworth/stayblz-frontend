@@ -400,8 +400,8 @@ export default function ListingForm({
           </p>
         )}
         <p className="mk-form-note">
-          Your listing, photos, videos and documents are shown to signed-in Stayblz members with your display name. You can edit
-          or remove them at any time.
+          Anyone can see the horse's details and one photo, including on stayblz.com. Your display name, the description and all
+          photos, videos and documents are shown to signed-in Stayblz members. You can edit or remove them at any time.
         </p>
         <MarketDisclaimer className="mk-form-note" newTab />
         {!editing && (
