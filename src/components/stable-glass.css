@@ -287,6 +287,80 @@
   padding: 10px 14px;
 }
 
+/* ---------- Leave or delete a stable (StableExitDialog) ---------- */
+.sx-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--gx-border-strong);
+}
+.sx-section > div { flex: 1 1 220px; min-width: 0; }
+.sx-section h3 { margin: 0 0 4px; }
+.sx-section p { margin: 0; }
+.sg-page .ws-button.sx-open {
+  border-color: color-mix(in srgb, var(--gx-danger) 45%, transparent);
+  color: var(--gx-danger);
+}
+.sx-dialog { max-width: 540px; }
+.sx-form { display: flex; flex-direction: column; gap: 16px; line-height: 1.5; }
+.sx-form p { margin: 0; }
+.sx-ways { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.sx-way {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.sx-way input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--gx-accent); }
+.sx-way span { min-width: 0; }
+.sx-way strong, .sx-way small { display: block; }
+.sx-way small { margin-top: 2px; font-size: 13px; color: var(--ink-soft); }
+.sx-way:has(input:checked) { border-color: var(--gx-accent); background: var(--gx-accent-soft); }
+.sx-way:has(input:focus-visible) { outline: 2px solid var(--gx-accent); outline-offset: 2px; }
+.sx-way.is-danger input { accent-color: var(--gx-danger); }
+.sx-way.is-danger:has(input:checked) {
+  border-color: var(--gx-danger);
+  background: color-mix(in srgb, var(--gx-danger) 9%, transparent);
+}
+.sx-way.is-off { cursor: default; }
+.sx-way.is-off strong { color: var(--ink-soft); }
+.sx-detail { display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.sx-list { display: grid; gap: 6px; margin: 0; padding-left: 20px; color: var(--ink-soft); }
+.sx-field { display: grid; gap: 6px; }
+.sx-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 10px;
+  background: var(--gx-field-strong);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 16px; /* smaller makes iPhones zoom in */
+}
+.sx-field select option { background: var(--gx-bg-solid); color: var(--gx-text); }
+.sx-field :is(input, select):focus-visible { outline: 2px solid var(--gx-accent); outline-offset: 1px; }
+.sx-final { font-weight: 600; }
+.sx-dialog .btn-danger:disabled { opacity: 0.45; cursor: default; }
+.sx-blocked {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--gx-warn) 50%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-warn) 10%, transparent);
+}
+.sx-blocked .btn, .sx-detail .form-error .btn { width: auto; }
+
 /* ---------- Invitations for you (workspace overview) ---------- */
 .sg-invites {
   padding: 20px 22px;

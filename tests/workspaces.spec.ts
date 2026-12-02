@@ -578,3 +578,120 @@ test("a stable horse photo that can't be loaded shows the horse's drawing instea
   await expect(details.locator(".modal-hero .horse-portrait")).toBeVisible();
   await expect(details.locator(".modal-hero img")).toHaveCount(0);
 });
+
+const deletion = { name: "My stable", members: 2, horses: 3, virtualHorses: 1, posts: 4, chats: 2, unpaidInvoices: 1, balanceCents: 0, blocked: null, blockedReason: null };
+/** The stable list without "My stable" once `gone()` says so (the owner deleted it or handed it over). */
+async function stablesUntil(page: import("@playwright/test").Page, gone: () => boolean, rest = [{ id: otherStable, name: "Second stable", role: "member" }]) {
+  await page.route("**/api/workspaces", (route) =>
+    route.fulfill({ json: { stables: [...(gone() ? [] : [{ id: stableId, name: "My stable", role: "owner" }]), ...rest] } }),
+  );
+}
+
+test("an owner hands a stable over to a teammate and leaves it", async ({ page }) => {
+  let sent: { stable?: string; body: unknown } | null = null;
+  await stablesUntil(page, () => sent !== null);
+  await page.route("**/api/workspaces/transfer", (route) => {
+    sent = { stable: route.request().headers()["x-stayblz-stable"], body: route.request().postDataJSON() };
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/stables");
+  await page.getByRole("button", { name: "Leave or delete", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Leave or delete this stable" });
+  await expect(dialog.getByRole("button", { name: /Hand over and leave|Delete stable/ })).toHaveCount(0);
+  await dialog.getByRole("radio", { name: /Hand over and leave/ }).check();
+  const confirm = dialog.getByRole("button", { name: "Hand over and leave" });
+  await expect(confirm).toBeDisabled();
+  await expect(dialog.getByLabel("New owner").getByRole("option")).toHaveText(["Choose a teammate", "Teammate · member"]);
+  await dialog.getByLabel("New owner").selectOption({ label: "Teammate · member" });
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toEqual({ stable: stableId, body: { memberId: "22222222-2222-4222-8222-222222222222" } });
+  await expect(page.getByText("Teammate now owns My stable. You have left the stable.")).toBeVisible();
+  await expect(page.getByLabel("Active stable")).toHaveValue(otherStable);
+  await expect(page.getByRole("button", { name: "Leave or delete", exact: true })).toHaveCount(0); // a member there
+});
+
+test("deleting a stable needs its name typed; a server error keeps the dialog; the last stable leaves an empty list", async ({ page }) => {
+  let tries = 0;
+  await stablesUntil(page, () => tries > 1, []);
+  await page.route("**/api/workspaces/deletion", (route) => route.fulfill({ json: deletion }));
+  await page.route("**/api/workspaces/delete", (route) => {
+    expect(route.request().headers()["x-stayblz-stable"]).toBe(stableId);
+    expect(route.request().postDataJSON()).toEqual({ name: "My stable" });
+    return ++tries === 1
+      ? route.fulfill({ status: 409, json: { error: "A client's payment is still going through. Try again once it has finished.", code: "payment_in_progress" } })
+      : route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/stables");
+  await page.getByRole("button", { name: "Leave or delete", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Leave or delete this stable" });
+  await dialog.getByRole("radio", { name: /Delete permanently/ }).check();
+  await expect(dialog.getByText(/3 horses, with photos/)).toBeVisible();
+  await expect(dialog.getByText(/1 unpaid invoice will be cancelled/)).toBeVisible();
+  const confirm = dialog.getByRole("button", { name: "Delete stable" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(/to confirm/).fill("my stable");
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(/to confirm/).fill("My stable");
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText("payment is still going through");
+  await expect(dialog.getByLabel(/to confirm/)).toHaveValue("My stable");
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("My stable was deleted.")).toBeVisible();
+  await expect(page.getByText("No stables yet. Create one or accept an invitation.")).toBeVisible();
+});
+
+test("a stable with money to settle can't be deleted, and one with no teammates can't be handed over", async ({ page }) => {
+  let failing = true;
+  await page.route("**/api/workspaces/members", (route) =>
+    route.fulfill({ json: { members: [{ id: member.id, displayName: "Owner User", role: "owner" }] } }),
+  );
+  await page.route("**/api/workspaces/deletion", (route) =>
+    failing
+      ? route.fulfill({ status: 503, json: { error: "Service unavailable" } })
+      : route.fulfill({ json: { ...deletion, blocked: "balance_not_zero", blockedReason: "The Barn office balance isn't zero. Settle it before deleting the stable." } }),
+  );
+  await page.goto("/stables");
+  await page.getByRole("button", { name: "Leave or delete", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Leave or delete this stable" });
+  await expect(dialog.getByRole("radio", { name: /Hand over and leave/ })).toBeDisabled();
+  await expect(dialog.getByText(/Invite someone first/)).toBeVisible();
+  await dialog.getByRole("radio", { name: /Delete permanently/ }).check();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  failing = false;
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(dialog.getByText("This stable can't be deleted yet")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Open Barn office" })).toHaveAttribute("href", "/workspace/billing");
+  await expect(dialog.getByRole("button", { name: "Delete stable" })).toBeDisabled();
+  await expect(dialog.getByLabel(/to confirm/)).toHaveCount(0);
+});
+
+test("managers and members don't see Leave or delete", async ({ page }) => {
+  for (const role of ["manager", "member"]) {
+    await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: stableId, name: "My stable", role }] } }));
+    await page.goto("/stables");
+    await expect(page.getByRole("heading", { name: "My stable · Team" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Leave or delete", exact: true })).toHaveCount(0);
+  }
+});
+
+test("the Leave or delete dialog fits small and wide screens in both themes", async ({ page }) => {
+  await page.route("**/api/workspaces/deletion", (route) => route.fulfill({ json: deletion }));
+  for (const width of [320, 375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/stables");
+    await page.getByRole("button", { name: "Leave or delete", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Leave or delete this stable" });
+    for (const way of ["transfer", "delete"]) {
+      await dialog.getByRole("radio", { name: way === "delete" ? /Delete permanently/ : /Hand over and leave/ }).check();
+      await expect(way === "delete" ? dialog.getByLabel(/to confirm/) : dialog.getByLabel("New owner")).toBeVisible();
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        if (width !== 320) await page.screenshot({ path: `test-results/stable-exit-${way}-${width}-${theme}.png`, animations: "disabled" });
+      }
+    }
+  }
+});
