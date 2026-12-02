@@ -7,8 +7,9 @@ import { TopLayer } from "../community/HorseShare";
 import { STATUS_LABELS, horseImageUrl, money, ordinal, type HorseDetail, type HorseStatus } from "../community/api";
 import { EarlierStarts, StartsTable, StatTiles, WorkoutTable } from "../../pages/racing/ProfilePages";
 import EntryDialog from "./EntryDialog";
+import AddToVirtualButton from "./AddToVirtualButton";
 import type { StatsTarget } from "../stayblz-data/formfavUi";
-import type { RaceWhere } from "../stayblz-data/formfavApi";
+import type { IndexCode, RaceWhere } from "../stayblz-data/formfavApi";
 import { usDistance } from "../stayblz-data/usDistance";
 import { ManualHorseForm, initials } from "./AddVirtualHorseDialog";
 import {
@@ -33,6 +34,7 @@ const RaceDataPanel = lazy(() => import("./RaceDataPanel"));
 const LinkRacingHorseDialog = lazy(() => import("./LinkRacingHorseDialog"));
 const RaceDialog = lazy(() => import("../stayblz-data/formfavDialogs").then((m) => ({ default: m.RaceDialog })));
 const StatsDialog = lazy(() => import("../stayblz-data/formfavDialogs").then((m) => ({ default: m.StatsDialog })));
+const HorseDialog = lazy(() => import("../stayblz-data/FormFavLists").then((m) => ({ default: m.HorseDialog })));
 const loadingRaceData = <p className="vs-muted" aria-busy="true">Loading race data…</p>;
 
 const SECTIONS = [
@@ -74,6 +76,8 @@ export default function VirtualHorseDetail({
   const [alertsBusy, setAlertsBusy] = useState(false);
   const [race, setRace] = useState<RaceWhere | null>(null);
   const [stats, setStats] = useState<StatsTarget | null>(null);
+  // A runner opened from one of this horse's races (its own races open the race again).
+  const [runner, setRunner] = useState<{ name: string; code: IndexCode } | null>(null);
 
   useEffect(() => {
     const c = new AbortController();
@@ -362,6 +366,22 @@ export default function VirtualHorseDetail({
               setRace(null);
               setStats(t);
             }}
+            onHorse={(h) => {
+              setRace(null);
+              setRunner(h);
+            }}
+          />
+        )}
+        {runner && (
+          <HorseDialog
+            name={runner.name}
+            code={runner.code}
+            onClose={() => setRunner(null)}
+            onRace={(where) => {
+              setRunner(null);
+              setRace(where);
+            }}
+            extra={<AddToVirtualButton target={{ formfav: { name: runner.name, code: runner.code } }} name={runner.name} />}
           />
         )}
         {stats && <StatsDialog target={stats} onClose={() => setStats(null)} />}

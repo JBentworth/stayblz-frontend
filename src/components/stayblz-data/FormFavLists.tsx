@@ -177,6 +177,10 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
             setRace(null);
             onStats(t);
           }}
+          onHorse={(h) => {
+            setRace(null);
+            setOpen(h);
+          }}
         />
       )}
     </>

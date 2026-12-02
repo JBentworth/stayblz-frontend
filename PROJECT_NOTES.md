@@ -371,3 +371,11 @@ Final follow-up: all seven Harness checks passed after the sidebar visibility im
   - Backend `distanceLabel` (saved race rows) is unchanged: those rows only ever hold a single "1609m" figure.
   - Checks: tsc + build OK; 23 converter cases (node, scratchpad); stayblz-data + dashboard + older 25/25 (track-bias test now has a metres category and asserts no metre figure in the dialog).
   - Not checked: real FormFav labels. The exact format of its category/best-distance text was never seen locally, so the cover is a guess from the code paths.
+- 2026-12-01 later (LOCAL, not committed; frontend only): **A horse in a race's details opens that horse** (user: like the Horses tab's horse details).
+  - `RaceDialog` takes an optional `onHorse({ name, code })`. Runner names in Form, Predictions and Result (scratched ones too) are `cm-link sd-runner` buttons, bold in the link colour like the jockey/trainer links beside them. Greyhound races and unnamed runners stay plain text.
+  - Wired everywhere a race card opens; each opens `HorseDialog` with "Track in Virtual Stayblz". As with horse → race already, the race card closes and the horse opens in its place; the horse's race links open the race again.
+    - Entries & Results → Meeting: `MeetingsView` keeps a `RaceWhere` now, plus a horse state.
+    - Horses tab, Dashboard (`DashOpen` kind `horse`), Virtual Stayblz race horses.
+    - A tracked horse's race log: `VirtualHorseDetail` lazy-loads `HorseDialog`.
+  - Checks: build OK; new tests in stayblz-data (Form/Result/Predictions runner → horse → race again) and dashboard (runner → horse with Track → race); stayblz-data + dashboard + virtual-racing-horses + virtual-stayblz + older 43/43. Screenshots of the race card at 375/1440, light + dark; no overflow.
+  - Not checked: real FormFav names. A runner whose name FormFav spells differently from the horse index gets the horse dialog's own "not found" state.

@@ -15,7 +15,14 @@ export type DashOpen =
 export default function DashboardDialogs({ open, onOpen }: { open: DashOpen; onOpen: (next: DashOpen | null) => void }) {
   const close = () => onOpen(null);
   if (open.kind === "race")
-    return <RaceDialog where={open.where} onClose={close} onStats={(target) => onOpen({ kind: "stats", target })} />;
+    return (
+      <RaceDialog
+        where={open.where}
+        onClose={close}
+        onStats={(target) => onOpen({ kind: "stats", target })}
+        onHorse={(h) => onOpen({ kind: "horse", ...h })}
+      />
+    );
   if (open.kind === "horse")
     return (
       <HorseDialog
