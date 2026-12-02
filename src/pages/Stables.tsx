@@ -7,6 +7,7 @@ import {
   type Teammate,
 } from "../workspace";
 import StableExitDialog from "../components/StableExitDialog";
+import { useConfirm } from "../components/ui/Confirm";
 import "../components/stable-glass.css";
 export default function Stables() {
   const {
@@ -18,6 +19,7 @@ export default function Stables() {
     select,
   } = useWorkspace();
   const stableApi = useStableApi();
+  const confirm = useConfirm();
   const activeId = useRef(active?.id);
   activeId.current = active?.id;
   const [name, setName] = useState("");
@@ -138,6 +140,21 @@ export default function Stables() {
       setNotice(
         "Invitation created. Share the link with that teammate; no email was sent.",
       );
+    });
+  }
+  // Managers and members. The request names the stable they were asked about, whatever is selected by then.
+  async function leave(stable: Stable) {
+    const sure = await confirm({
+      title: `Leave ${stable.name}?`,
+      message: `You lose access to its horses, tracker, Virtual Stayblz list${stable.role === "manager" ? ", team chats and Barn office" : " and team chats"}. What you added stays with the stable. To come back, you need a new invitation.`,
+      confirmLabel: "Leave stable",
+      tone: "danger",
+    });
+    if (!sure) return;
+    await run(async () => {
+      await api.post("/api/workspaces/leave", {}, { headers: { "X-Stayblz-Stable": stable.id } });
+      setLeftNotice(`You have left ${stable.name}.`);
+      await reload();
     });
   }
   return (
@@ -378,22 +395,24 @@ export default function Stables() {
               )}
             </>
           )}
-          {active.role === "owner" && (
-            <div className="sx-section">
-              <div>
-                <h3>Leave or delete this stable</h3>
-                <p>Hand it over to a teammate, or delete it permanently.</p>
-              </div>
-              <button
-                type="button"
-                className="ws-button sx-open"
-                disabled={busy || loading}
-                onClick={() => setLeaving(active)}
-              >
-                Leave or delete
-              </button>
+          <div className="sx-section">
+            <div>
+              <h3>{active.role === "owner" ? "Leave or delete this stable" : "Leave this stable"}</h3>
+              <p>
+                {active.role === "owner"
+                  ? "Hand it over to a teammate, or delete it permanently."
+                  : "Your access ends right away. The stable and its records stay."}
+              </p>
             </div>
-          )}
+            <button
+              type="button"
+              className="ws-button sx-open"
+              disabled={busy || loading}
+              onClick={() => (active.role === "owner" ? setLeaving(active) : void leave(active))}
+            >
+              {active.role === "owner" ? "Leave or delete" : "Leave stable"}
+            </button>
+          </div>
         </section>
       )}
       {leaving && (

@@ -119,7 +119,7 @@ const topics = [
       {
         question: "How do I leave or delete my stable?",
         answer:
-          "The owner opens My stables & team and chooses Leave or delete. You can hand the stable over to a teammate and leave, or delete it permanently with its inventory, tracker, Virtual Stayblz list, team chats and Barn office. A stable can’t be deleted while a payment is still going through or its Barn office balance isn’t settled. Clients keep the bills and receipts they were already sent.",
+          "Managers and members open My stables & team and choose Leave stable; what they added stays with the stable. The owner chooses Leave or delete there instead. As the owner, you can hand the stable over to a teammate and leave, or delete it permanently with its inventory, tracker, Virtual Stayblz list, team chats and Barn office. A stable can’t be deleted while a payment is still going through or its Barn office balance isn’t settled. Clients keep the bills and receipts they were already sent.",
       },
       {
         question: "Who can read my messages?",
