@@ -94,6 +94,7 @@ const race = (date: string, withResult: boolean) => ({
     : null,
 });
 
+const RACE_RUNNERS = ["Jewels Statement", "Bellarata", "Gone Missing"];
 // A–Z lists (the server sorts; the fixtures are shuffled on purpose).
 const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 const HORSES = [
@@ -153,7 +154,11 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
         ),
       });
     if (path.endsWith("/horse")) {
-      const h = HORSES.find((x) => x.name === url.searchParams.get("name"));
+      const name = url.searchParams.get("name");
+      // Runners of the Del Mar race are horses too (not in the A–Z fixture, so its counts stay the same).
+      const h =
+        HORSES.find((x) => x.name === name) ??
+        (name && RACE_RUNNERS.includes(name) ? { ...HORSES.find((x) => x.name === "Zephyr")!, name, wins: 1, nextEntry: null } : undefined);
       if (!h) return route.fulfill({ status: 404, json: { error: "Not found." } });
       const start = (date: string, status: string, position: number | null) => ({ date, code: "gallops", timezone: "America/New_York", track: "Del Mar", slug: "del-mar", country: "us", raceNumber: 1, raceName: "Del Mar Allowance", startTime: `${date}T20:00:00Z`, status, position, scratched: false, jockey: "Joel Rosario", trainer: "Bob Baffert" });
       return route.fulfill({ json: { ...h, history: [start(today(), "pending", null), start(shift(today(), -2), "final", 1), { ...start(shift(today(), -9), "final", null), scratched: true }] } });
@@ -280,6 +285,40 @@ test("FormFav tab lists US and Canada meetings, filters them and opens a race wi
   await expect(page.getByRole("dialog").getByText("2,645 starts", { exact: false })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+// User, 2026-12-01: a horse in a race's details opens that horse, like the Horses tab does.
+test("a runner in a race's details opens the horse; the horse's race opens the race again", async ({ page }) => {
+  const requests = await mockFormFav(page);
+  await page.goto("/stayblz-data");
+  await page.getByRole("button", { name: /Del Mar/ }).click();
+  await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).click();
+  let dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Del Mar Allowance" })).toBeVisible();
+
+  // Form: the runner's name is a link to the horse.
+  await dialog.getByRole("button", { name: "Bellarata", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Bellarata", level: 2 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1); // the race card closed
+  expect(requests).toContain("/api/stayblz-data/formfav/horse?name=Bellarata&code=gallops");
+  await expect(dialog.getByText("Last 30 days in the US & Canada", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Track in Virtual Stayblz" })).toBeVisible();
+
+  // Its race opens the race card again; the Result view's runners open horses too (scratched ones included).
+  await dialog.getByRole("row").nth(2).getByRole("button").click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Del Mar Allowance" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Result" }).click();
+  await dialog.getByRole("row").last().getByRole("button", { name: "Gone Missing" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Gone Missing", level: 2 })).toBeVisible();
+
+  // Predictions too.
+  await page.getByRole("dialog").getByRole("row").nth(2).getByRole("button").click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Predictions" }).click();
+  await dialog.getByRole("button", { name: "Jewels Statement" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Jewels Statement", level: 2 })).toBeVisible();
 });
 
 test("FormFav codes and time zones: one, two or all", async ({ page }) => {

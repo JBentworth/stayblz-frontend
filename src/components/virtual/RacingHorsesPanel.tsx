@@ -183,6 +183,10 @@ export default function RacingHorsesPanel({
             setRace(null);
             setStats(t);
           }}
+          onHorse={(h) => {
+            setRace(null);
+            setOpen(h);
+          }}
         />
       )}
       {stats && <StatsDialog target={stats} onClose={() => setStats(null)} />}

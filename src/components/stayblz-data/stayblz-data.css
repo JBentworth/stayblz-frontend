@@ -60,6 +60,10 @@
 .sd-table td small { color: var(--gx-muted); }
 .sd-table tr.is-scratched td { color: var(--gx-muted); text-decoration: line-through; }
 .sd-table .cm-link { font-size: inherit; }
+/* A runner's name in a race's details: a link like the jockey and trainer beside it (bold, as the name was), opens the horse. */
+.sd-table .sd-runner { font-weight: 750; text-align: left; }
+.sd-table .sd-runner:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.sd-table tr.is-scratched .sd-runner { text-decoration: line-through; }
 
 .sd-payouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; align-items: start; }
 .sd-payouts > .sd-table { border: 1px solid var(--gx-border); border-radius: 12px; border-collapse: separate; border-spacing: 0; overflow: hidden; }

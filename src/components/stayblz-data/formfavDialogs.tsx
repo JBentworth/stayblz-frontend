@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { dateLabel } from "../racing/format";
 import { DetailShell, DetailState, useDetail } from "./detail";
-import { formFav, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
+import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
 import { Bar, Facts, Table, clock, label, n, pct, rateCols, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 
@@ -11,10 +11,31 @@ import { fromMetres, hasMetres, usDistance } from "./usDistance";
 
 type RaceView = "form" | "predictions" | "result";
 
-export function RaceDialog({ where, onClose, onStats }: { where: RaceWhere; onClose: () => void; onStats: (t: StatsTarget) => void }) {
+export function RaceDialog({
+  where,
+  onClose,
+  onStats,
+  onHorse,
+}: {
+  where: RaceWhere;
+  onClose: () => void;
+  onStats: (t: StatsTarget) => void;
+  /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
+  onHorse?: (horse: { name: string; code: IndexCode }) => void;
+}) {
   const { data, error, retry } = useDetail(() => formFav.race(where));
   const [view, setView] = useState<RaceView>("form");
   const form = data?.form;
+  const horseCode: IndexCode | null = where.code === "gallops" || where.code === "harness" ? where.code : null;
+  // User, 2026-12-01: the horse in a race's details opens its details, like jockeys and trainers open their stats.
+  const runner = (name: string | null) =>
+    name && onHorse && horseCode ? (
+      <button type="button" className="cm-link sd-runner" onClick={() => onHorse({ name, code: horseCode })}>
+        {name}
+      </button>
+    ) : (
+      <strong>{name ?? "—"}</strong>
+    );
   const person = (kind: "jockey" | "trainer", name: string | null) =>
     name ? (
       <button type="button" className="cm-link" onClick={() => onStats({ kind, name, code: where.code })}>
@@ -84,7 +105,7 @@ export function RaceDialog({ where, onClose, onStats }: { where: RaceWhere; onCl
                 cells: [
                   r.number ?? "—",
                   <>
-                    <strong>{r.name ?? "—"}</strong>
+                    {runner(r.name)}
                     {(r.age || r.sex) && <small> {[r.age ? `${r.age}yo` : null, r.sex].filter(Boolean).join(" ")}</small>}
                     {r.badges.length > 0 && (
                       <span className="sd-ff-badges">
@@ -126,7 +147,7 @@ export function RaceDialog({ where, onClose, onStats }: { where: RaceWhere; onCl
                       cells: [
                         p.rank ?? "—",
                         p.number ?? "—",
-                        <strong>{p.name ?? "—"}</strong>,
+                        runner(p.name),
                         <Bar value={p.winProb} />,
                         <Bar value={p.placeProb} />,
                       ],
@@ -153,7 +174,7 @@ export function RaceDialog({ where, onClose, onStats }: { where: RaceWhere; onCl
                       cells: [
                         p.scratched ? "SCR" : (p.position ?? "—"),
                         p.number ?? "—",
-                        <strong>{p.name ?? "—"}</strong>,
+                        runner(p.name),
                         p.margin ?? "—",
                         p.startingPrice !== null ? `$${p.startingPrice.toFixed(2)}` : "—",
                         person("jockey", p.jockey),
