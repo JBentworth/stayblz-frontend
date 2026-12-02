@@ -270,3 +270,12 @@ test("removing a friend asks first", async ({ page }) => {
   await ask.getByRole("button", { name: "Remove friend" }).click();
   await expect.poll(() => server.posts.some((p) => p.path.endsWith("/friends/a0000000-0000-4000-8000-00000000000a/remove"))).toBe(true);
 });
+
+test("a message with a card number is refused with a plain warning (scam protection)", async ({ page }) => {
+  await fakeServer(page);
+  await page.goto(`/messages/${ANN}`);
+  await page.getByLabel("Write a message").fill("Pay with my card 4242 4242 4242 4242");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/looks like a card number, so it wasn't sent/)).toBeVisible();
+  await expect(page.getByText(/Stayblz only takes payments in Billing/)).toBeVisible();
+});

@@ -1,9 +1,9 @@
 // Plain-language Terms of Use and Privacy Notice for the development preview.
 // When these change in a way people must agree to again, bump TERMS_VERSION here AND in
 // stayblz-backend/src/lib/profileInput.ts, and post an Update.
-export const TERMS_VERSION = "2026-11-10";
-// 30 November 2026: added "Marketplace and Stallions". TERMS_VERSION not bumped yet (see PROJECT_NOTES 2026-11-30).
-export const TERMS_UPDATED = "30 November 2026";
+export const TERMS_VERSION = "2026-12-03";
+// 3 December 2026: "Marketplace and Stallions" (boss's disclaimer, added 30 Nov) now also says listings come as they are.
+export const TERMS_UPDATED = "3 December 2026";
 
 export interface LegalSection {
   id: string;
@@ -54,6 +54,7 @@ export const terms: LegalSection[] = [
       "The Marketplace and Stallions only give buyers, sellers and stallion owners a place to meet. Stayblz is not part of any sale, lease, breeding or other deal made through a listing or a message, and we don't own, inspect, value or guarantee any horse, stallion or listing.",
       "We don't check who members are, whether a listing is accurate, or whether someone can pay or deliver. Before you agree to anything, do your own checks: see the horse, get a vet exam, and confirm the registration papers, ownership and price yourself.",
       "Any deal is between you and the other member, and you take it on at your own risk. Marketplace sales aren't paid through Stayblz: we don't hold money for either side, arrange transport or settle disputes.",
+      "Listings, stallion pages and everything shown with them come as they are. We make no promise that a horse, a stallion or a listing is safe, legal, accurate or right for what you want it for.",
       "As far as the law allows, Stayblz, its owners and its team aren't responsible for losses, injuries or damage that come from a deal or a dispute between members, including a horse that isn't as described or a payment that never arrives.",
       "If someone makes a claim against Stayblz because of your listing, your deal or your breaking these terms, you agree to cover the costs that claim causes us, including reasonable legal fees.",
     ],
