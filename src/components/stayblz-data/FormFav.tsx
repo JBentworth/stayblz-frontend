@@ -3,9 +3,10 @@ import { useSearchParams } from "react-router-dom";
 import { Empty, Icon, Skeletons } from "../community/ui";
 import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
 import { errorText } from "./detail";
-import { formFav, type Meeting, type MeetingRace, type Meetings } from "./formfavApi";
+import { formFav, type IndexCode, type Meeting, type MeetingRace, type Meetings, type RaceWhere } from "./formfavApi";
 import { RaceDialog, StatsDialog } from "./formfavDialogs";
-import { HorsesView, PeopleView } from "./FormFavLists";
+import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
+import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { usDistance } from "./usDistance";
 import {
   CODES,
@@ -121,7 +122,21 @@ function MeetingsView({
   const [data, setData] = useState<Meetings | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [open, setOpen] = useState<{ meeting: Meeting; race: MeetingRace } | null>(null);
+  // A race card, or a horse opened from one (its own races open the race again).
+  const [race, setRace] = useState<RaceWhere | null>(null);
+  const [horse, setHorse] = useState<{ name: string; code: IndexCode } | null>(null);
+  const openRace = (meeting: Meeting, r: MeetingRace) => {
+    if (!meeting.slug || r.number === null) return;
+    setHorse(null);
+    setRace({
+      date: meeting.date,
+      code: meeting.raceCode,
+      tz: meeting.timezone,
+      track: meeting.slug,
+      race: r.number,
+      country: meeting.country ?? "us",
+    });
+  };
   const multiDay = from !== to;
   const query = `${from}|${to}|${codes}|${zones}|${countries}`;
 
@@ -221,7 +236,7 @@ function MeetingsView({
               <div className="cm-grid sd-grid sd-ff-grid">
                 {shown.map((m) => (
                   <div key={`${m.date}-${m.raceCode}-${m.country}-${m.slug}`}>
-                    <MeetingCard meeting={m} showDate={multiDay} onRace={(race) => setOpen({ meeting: m, race })} />
+                    <MeetingCard meeting={m} showDate={multiDay} onRace={(r) => openRace(m, r)} />
                   </div>
                 ))}
               </div>
@@ -230,21 +245,30 @@ function MeetingsView({
         </>
       )}
 
-      {open && open.meeting.slug && open.race.number !== null && (
+      {race && (
         <RaceDialog
-          where={{
-            date: open.meeting.date,
-            code: open.meeting.raceCode,
-            tz: open.meeting.timezone,
-            track: open.meeting.slug,
-            race: open.race.number,
-            country: open.meeting.country ?? "us",
-          }}
-          onClose={() => setOpen(null)}
+          where={race}
+          onClose={() => setRace(null)}
           onStats={(t) => {
-            setOpen(null);
+            setRace(null);
             onStats(t);
           }}
+          onHorse={(h) => {
+            setRace(null);
+            setHorse(h);
+          }}
+        />
+      )}
+      {horse && (
+        <HorseDialog
+          name={horse.name}
+          code={horse.code}
+          onClose={() => setHorse(null)}
+          onRace={(where) => {
+            setHorse(null);
+            setRace(where);
+          }}
+          extra={<AddToVirtualButton target={{ formfav: { name: horse.name, code: horse.code } }} name={horse.name} />}
         />
       )}
     </>

@@ -185,7 +185,9 @@ const raceWatch = {
   ],
 };
 const raceDetail = {
-  form: { date: TODAY, track: "Woodbine", raceNumber: 5, raceName: "Autumn Mile", distance: "1609m", condition: null, weather: null, raceClass: "Stakes", abandoned: false, startTime: autumnMile.startTime, timezone: "America/New_York", prizeMoney: null, numberOfRunners: 2, runners: [] },
+  form: { date: TODAY, track: "Woodbine", raceNumber: 5, raceName: "Autumn Mile", distance: "1609m", condition: null, weather: null, raceClass: "Stakes", abandoned: false, startTime: autumnMile.startTime, timezone: "America/New_York", prizeMoney: null, numberOfRunners: 2, runners: [
+    { number: 1, name: "Maple Leaf", jockey: "J. Ortiz", trainer: "M. Casse", weight: 122, claim: null, barrier: 1, age: 4, sex: "Colt", sire: null, dam: null, careerPrizeMoney: null, form: "121", last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
+  ] },
   predictions: null,
   results: null,
 };
@@ -301,6 +303,32 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await expect.poll(() => privateRequests.length).toBeGreaterThan(0);
   for (const url of privateRequests)
     expect(new URL(url).pathname).not.toBe("/api/dashboard");
+});
+
+// User, 2026-12-01: a horse in a race's details opens that horse, like Entries & Results → Horses.
+test("a runner in the dashboard's race card opens the horse, with Track in Virtual Stayblz", async ({ page }) => {
+  const horseRequests: string[] = [];
+  await page.route("**/api/stayblz-data/formfav/horse**", (route) => {
+    horseRequests.push(new URL(route.request().url()).search);
+    return route.fulfill({
+      json: {
+        name: "Maple Leaf", code: "gallops", countries: ["ca"], starts: 2, wins: 1, places: 2, lastStart: null, nextEntry: null, jockey: "J. Ortiz", trainer: "M. Casse",
+        history: [{ date: TODAY, code: "gallops", timezone: "America/New_York", track: "Woodbine", slug: "woodbine", country: "ca", raceNumber: 5, raceName: "Autumn Mile", startTime: autumnMile.startTime, status: "pending", position: null, scratched: false, jockey: "J. Ortiz", trainer: "M. Casse" }],
+      },
+    });
+  });
+  await page.goto("/dashboard");
+  await page.locator("#racing-desk").getByRole("button", { name: /Autumn Mile/ }).click();
+  const race = page.getByRole("dialog", { name: "Woodbine race 5" });
+  await race.getByRole("button", { name: "Maple Leaf", exact: true }).click();
+  const horse = page.getByRole("dialog", { name: "Maple Leaf" });
+  await expect(horse.getByRole("heading", { name: "Maple Leaf", level: 2 })).toBeVisible();
+  await expect(race).toHaveCount(0);
+  expect(horseRequests).toContain("?name=Maple+Leaf&code=gallops"); // twice in dev (StrictMode)
+  await expect(horse.getByRole("button", { name: "Track in Virtual Stayblz" })).toBeVisible();
+  // Its race opens the race card again.
+  await horse.getByRole("row").nth(1).getByRole("button").click();
+  await expect(page.getByRole("dialog", { name: "Woodbine race 5" })).toBeVisible();
 });
 
 test("Your horses: entered first, result colours, New tag, filters and the right links", async ({ page }) => {
