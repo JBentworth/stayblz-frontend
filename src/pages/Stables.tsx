@@ -6,6 +6,8 @@ import {
   type Stable,
   type Teammate,
 } from "../workspace";
+import StableExitDialog from "../components/StableExitDialog";
+import { useConfirm } from "../components/ui/Confirm";
 import "../components/stable-glass.css";
 export default function Stables() {
   const {
@@ -17,6 +19,7 @@ export default function Stables() {
     select,
   } = useWorkspace();
   const stableApi = useStableApi();
+  const confirm = useConfirm();
   const activeId = useRef(active?.id);
   activeId.current = active?.id;
   const [name, setName] = useState("");
@@ -34,6 +37,10 @@ export default function Stables() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [version, setVersion] = useState(0);
+  // The stable the "Leave or delete" dialog was opened for. Its result is kept apart from `notice`, which is cleared
+  // when the active stable changes: here that change is the result.
+  const [leaving, setLeaving] = useState<Stable | null>(null);
+  const [leftNotice, setLeftNotice] = useState("");
   const canManage = active?.role === "owner" || active?.role === "manager";
   useEffect(() => {
     if (location.hash.includes("invite="))
@@ -83,6 +90,7 @@ export default function Stables() {
     setBusy(true);
     setError("");
     setNotice("");
+    setLeftNotice("");
     try {
       await action();
     } catch (reason) {
@@ -134,6 +142,21 @@ export default function Stables() {
       );
     });
   }
+  // Managers and members. The request names the stable they were asked about, whatever is selected by then.
+  async function leave(stable: Stable) {
+    const sure = await confirm({
+      title: `Leave ${stable.name}?`,
+      message: `You lose access to its horses, tracker, Virtual Stayblz list${stable.role === "manager" ? ", team chats and Barn office" : " and team chats"}. What you added stays with the stable. To come back, you need a new invitation.`,
+      confirmLabel: "Leave stable",
+      tone: "danger",
+    });
+    if (!sure) return;
+    await run(async () => {
+      await api.post("/api/workspaces/leave", {}, { headers: { "X-Stayblz-Stable": stable.id } });
+      setLeftNotice(`You have left ${stable.name}.`);
+      await reload();
+    });
+  }
   return (
     <div className="sg-page sg-team">
       <header className="page-head">
@@ -166,9 +189,9 @@ export default function Stables() {
           {error}
         </p>
       )}
-      {notice && (
+      {(notice || leftNotice) && (
         <p className="ws-notice" role="status">
-          {notice}
+          {notice || leftNotice}
         </p>
       )}
       <div className="team-grid">
@@ -182,7 +205,10 @@ export default function Stables() {
               <select
                 aria-label="Active stable"
                 value={active?.id ?? ""}
-                onChange={(e) => select(e.target.value)}
+                onChange={(e) => {
+                  setLeftNotice("");
+                  select(e.target.value);
+                }}
               >
                 {stables.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -369,7 +395,39 @@ export default function Stables() {
               )}
             </>
           )}
+          <div className="sx-section">
+            <div>
+              <h3>{active.role === "owner" ? "Leave or delete this stable" : "Leave this stable"}</h3>
+              <p>
+                {active.role === "owner"
+                  ? "Hand it over to a teammate, or delete it permanently."
+                  : "Your access ends right away. The stable and its records stay."}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="ws-button sx-open"
+              disabled={busy || loading}
+              onClick={() => (active.role === "owner" ? setLeaving(active) : void leave(active))}
+            >
+              {active.role === "owner" ? "Leave or delete" : "Leave stable"}
+            </button>
+          </div>
         </section>
+      )}
+      {leaving && (
+        <StableExitDialog
+          stable={leaving}
+          members={members}
+          onClose={() => setLeaving(null)}
+          onDone={(message) => {
+            setLeaving(null);
+            void run(async () => {
+              setLeftNotice(message);
+              await reload();
+            });
+          }}
+        />
       )}
     </div>
   );

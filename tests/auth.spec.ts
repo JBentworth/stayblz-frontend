@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from "../src/content/legal";
 import { mockWorkspace } from "./workspace-fixture";
 import { test, expect } from "@playwright/test";
 const user = {
@@ -71,7 +72,7 @@ test("sign-up asks only for name, email, password and one agreement, then says t
   expect(saved).toMatchObject({ firstName: "Member", lastName: "User", email: "member@example.test" });
   expect(saved).not.toHaveProperty("country");
   expect(saved).not.toHaveProperty("role");
-  expect(saved).toMatchObject({ acceptTerms: true, ageConfirmed: true, termsVersion: "2026-11-10" });
+  expect(saved).toMatchObject({ acceptTerms: true, ageConfirmed: true, termsVersion: TERMS_VERSION });
   expect(await page.evaluate(() => localStorage.getItem("stayblz.token"))).toBe(null);
 });
 test("password mismatch stays in the form without a signup request", async ({ page }) => {

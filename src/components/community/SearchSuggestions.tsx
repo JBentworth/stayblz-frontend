@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth";
 import { community, horseImageUrl, STATUS_LABELS, type SearchResults } from "./api";
-import { raceSearchPath, searchMyVirtual, searchRaceHorses, type RaceHit, type VirtualHit } from "./quickSearchSources";
+import {
+  raceSearchPath,
+  searchMyVirtual,
+  searchOlderHorses,
+  searchPublishedHorses,
+  searchRaceHorses,
+  type OlderHit,
+  type PublishedHit,
+  type RaceHit,
+  type VirtualHit,
+} from "./quickSearchSources";
 import { Avatar, Icon } from "./ui";
 
 export type Suggestion =
@@ -9,21 +19,26 @@ export type Suggestion =
   | { kind: "horse"; id: string; to: string; label: string }
   | { kind: "virtual"; id: string; to: string; label: string }
   | { kind: "race-horse"; id: string; to: string; label: string }
+  | { kind: "older-horse"; id: string; to: string; label: string }
+  | { kind: "published-horse"; id: string; to: string; label: string }
   | { kind: "all-members"; id: string; to: string; label: string }
   | { kind: "records"; id: string; to: string; label: string };
 
 /** Opening one of these finds that exact horse or person (the rest are "see all" links). */
-export const DIRECT_KINDS: Suggestion["kind"][] = ["person", "horse", "virtual", "race-horse"];
+export const DIRECT_KINDS: Suggestion["kind"][] = ["person", "horse", "virtual", "race-horse", "older-horse", "published-horse"];
 
-/** Members and their horses, plus where else a horse is found: your Virtual Stayblz list and US & Canada race data. */
-export type QuickResults = SearchResults & { virtual: VirtualHit[]; raceHorses: RaceHit[] };
+/**
+ * Members and their horses, plus everywhere else a horse is found: your Virtual Stayblz list, US & Canada race data
+ * (last 30 days), older US & Canada horses (race history and FormFav profiles) and the earlier published racing records.
+ */
+export type QuickResults = SearchResults & { virtual: VirtualHit[]; raceHorses: RaceHit[]; older: OlderHit[]; published: PublishedHit[] };
 
 const raceId = (h: RaceHit) => `${h.code}|${h.name}`;
 
 /**
  * Live suggestions for the header search. Waits for a short pause in typing, cancels stale requests, and returns a
- * flat list for keyboard navigation. Race data is asked only from 3 letters and after a longer pause: it shares each
- * person's 60-a-minute race data allowance with the Entries & Results page.
+ * flat list for keyboard navigation. Race data (last 30 days, then older horses) is asked only from 3 letters and after
+ * longer pauses: it shares each person's 60-a-minute race data allowance with the Entries & Results page.
  */
 export function useQuickSearch(query: string, enabled: boolean) {
   const { user } = useAuth();
@@ -42,8 +57,8 @@ export function useQuickSearch(query: string, enabled: boolean) {
     setLoading(true);
     const t = window.setTimeout(() => {
       // Each place shows as soon as it answers; "no results" / "unavailable" only once all have.
-      let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [] };
-      const parts = text.length >= 3 ? 3 : 2;
+      let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [], older: [], published: [] };
+      const parts = text.length >= 3 ? 5 : 3;
       let settled = 0;
       let answered = 0;
       const finish = (patch?: Partial<QuickResults>) => {
@@ -65,9 +80,15 @@ export function useQuickSearch(query: string, enabled: boolean) {
       };
       community.search(text, c.signal).then((r) => finish({ people: r.people, horses: r.horses }), () => finish());
       (userId ? searchMyVirtual(text, userId, c.signal) : Promise.resolve([])).then((v) => finish({ virtual: v }), () => finish());
-      if (parts === 3) {
-        const wait = window.setTimeout(() => searchRaceHorses(text, c.signal).then((r) => finish({ raceHorses: r }), () => finish()), 220);
-        c.signal.addEventListener("abort", () => window.clearTimeout(wait));
+      searchPublishedHorses(text, c.signal).then((r) => finish({ published: r }), () => finish());
+      if (parts === 5) {
+        const race = window.setTimeout(() => searchRaceHorses(text, c.signal).then((r) => finish({ raceHorses: r }), () => finish()), 220);
+        // Older horses also ask FormFav's own search: wait a little longer so fast typing doesn't spend the allowance.
+        const older = window.setTimeout(() => searchOlderHorses(text, c.signal).then((r) => finish({ older: r }), () => finish()), 420);
+        c.signal.addEventListener("abort", () => {
+          window.clearTimeout(race);
+          window.clearTimeout(older);
+        });
       }
     }, 180);
     return () => {
@@ -82,6 +103,8 @@ export function useQuickSearch(query: string, enabled: boolean) {
     for (const h of results?.horses ?? []) items.push({ kind: "horse", id: h.id, to: `/community/horses/${h.id}`, label: h.name });
     for (const h of results?.virtual ?? []) items.push({ kind: "virtual", id: h.id, to: h.to, label: h.name });
     for (const h of results?.raceHorses ?? []) items.push({ kind: "race-horse", id: raceId(h), to: h.to, label: h.name });
+    for (const h of results?.older ?? []) items.push({ kind: "older-horse", id: h.key, to: h.to, label: h.name });
+    for (const h of results?.published ?? []) items.push({ kind: "published-horse", id: h.id, to: h.to, label: h.name });
     items.push({ kind: "all-members", id: "all-members", to: `/community?tab=members&q=${encodeURIComponent(text)}`, label: "See all matching members" });
     items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
   }
@@ -134,7 +157,9 @@ export function SearchSuggestions({
   const horses = results?.horses ?? [];
   const virtual = results?.virtual ?? [];
   const raceHorses = results?.raceHorses ?? [];
-  const total = people.length + horses.length + virtual.length + raceHorses.length;
+  const older = results?.older ?? [];
+  const published = results?.published ?? [];
+  const total = people.length + horses.length + virtual.length + raceHorses.length + older.length + published.length;
   const indexOf = (kind: Suggestion["kind"], itemId: string) => items.findIndex((i) => i.kind === kind && i.id === itemId);
   const empty = !loading && !failed && results && !total;
   const row = (index: number) => ({
@@ -157,7 +182,7 @@ export function SearchSuggestions({
         ) : failed ? (
           "Suggestions are unavailable. Press Enter to search the racing overview."
         ) : empty ? (
-          <>No members, horses or race horses match “{text}”.</>
+          <>No members or horses match “{text}”.</>
         ) : (
           <>{total} match{total === 1 ? "" : "es"}</>
         )}
@@ -241,6 +266,42 @@ export function SearchSuggestions({
                 </span>
                 <span className="gx-suggest-meta">
                   {h.starts} start{h.starts === 1 ? "" : "s"} · {h.wins} win{h.wins === 1 ? "" : "s"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {older.length > 0 && (
+        <div className="gx-suggest-group" role="group" aria-label="Older race horses">
+          <div className="gx-suggest-head"><Icon.Flag /> Older race horses</div>
+          {older.map((h) => {
+            const i = indexOf("older-horse", h.key);
+            return (
+              <div key={h.key} {...row(i)}>
+                <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Flag /></span>
+                <span className="gx-suggest-text">
+                  <strong><Highlight text={h.name} query={text} /></strong>
+                  <small>{h.facts}</small>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {published.length > 0 && (
+        <div className="gx-suggest-group" role="group" aria-label="Racing records">
+          <div className="gx-suggest-head"><Icon.Trophy /> Racing records</div>
+          {published.map((h) => {
+            const i = indexOf("published-horse", h.id);
+            return (
+              <div key={h.id} {...row(i)}>
+                <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Trophy /></span>
+                <span className="gx-suggest-text">
+                  <strong><Highlight text={h.name} query={text} /></strong>
+                  <small>{h.facts}</small>
                 </span>
               </div>
             );

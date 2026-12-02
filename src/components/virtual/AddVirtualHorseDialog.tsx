@@ -12,7 +12,7 @@ type Mode = "stayblz" | "racing" | "manual";
 
 /**
  * Add a horse to a Virtual Stayblz list: search Stayblz members' public horses, search US and Canada race data
- * (those go to the Racing horses tab), or type one in by hand. `onAdded` gets the saved horse (or the existing one
+ * (tracked in the same list), or type one in by hand. `onAdded` gets the saved horse (or the existing one
  * when it was already there), with its source when known.
  */
 export default function AddVirtualHorseDialog({
@@ -156,8 +156,8 @@ const COUNTRY_LABEL: Record<string, string> = { us: "United States", ca: "Canada
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 /**
- * US and Canada race data (FormFav race cards, about the last 30 days and the next 1–2), the same horses as the
- * Racing horses tab. Only these racing horses can be tracked; added ones live in Racing horses.
+ * US and Canada race data (FormFav race cards, about the last 30 days and the next 1–2), the same race horses as
+ * Public horses → Race horses. Only these racing horses can be tracked; added ones join the tracked list.
  */
 function RaceDataSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: HorseRow | OlderHorse) => void }) {
   const [text, setText] = useState("");
@@ -188,7 +188,7 @@ function RaceDataSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: Horse
       {error ? (
         <p className="form-error" role="alert">{error}</p>
       ) : q.length < 2 ? (
-        <p className="vs-muted">Type a horse's name. Added racing horses go to the Racing horses tab, with alerts when they're entered or have run.</p>
+        <p className="vs-muted">Type a horse's name. Added racing horses join your tracked horses, with alerts when they're entered or have run.</p>
       ) : horses === null ? (
         <p className="vs-muted" aria-busy="true">Searching…</p>
       ) : horses.length === 0 ? (

@@ -1,0 +1,26 @@
+# Runs on every push and pull request: the production build, the website security rules
+# (tests/security-headers.spec.ts) and a check for known-vulnerable packages.
+name: Build and security
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Known-vulnerable packages (production)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build
+        run: npm run build
+      - name: Website security rules
+        run: npx playwright test tests/security-headers.spec.ts

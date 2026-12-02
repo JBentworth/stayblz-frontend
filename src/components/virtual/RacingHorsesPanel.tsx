@@ -1,6 +1,4 @@
 import { useEffect, useState } from "react";
-import { ApiError } from "../../api";
-import { Icon } from "../community/ui";
 import { dateLabel, ordinal } from "../racing/format";
 import { HorseDialog, codeLabel } from "../stayblz-data/FormFavLists";
 import { RaceDialog, StatsDialog } from "../stayblz-data/formfavDialogs";
@@ -8,13 +6,15 @@ import { COUNTRIES, Toggles, regionName, type StatsTarget } from "../stayblz-dat
 import type { Country, IndexCode, ListMeta, ListPage, RaceWhere } from "../stayblz-data/formfavApi";
 import PagedList from "../stayblz-data/PagedList";
 import type { RacingHorseRow, VirtualApi, VirtualMode } from "./api";
-import { EyeIcon } from "./AddToVirtualButton";
+import AddToVirtualButton from "./AddToVirtualButton";
 import "../stayblz-data/stayblz-data.css";
 
 /**
- * Virtual Stayblz → Racing horses: race-data horses (US and Canada race cards, about the last 30 days and the next
- * 1–2), most followed on Stayblz first, then A–Z. Tracking one adds it to this list's Racing horses (not the main
- * list), keeps its details and race log up to date, and sends alerts when it's entered, scratched or has run.
+ * Virtual Stayblz → Public horses → race horses: race-data horses (US and Canada race cards, about the last 30 days
+ * and the next 1–2), most followed on Stayblz first, then A–Z. Searched by `q` (Public horses' search box); with
+ * `filters`, also by code, country and "Tracking only". Track asks which list (My Virtual Stayblz or Team · the selected
+ * stable; user, 2026-12-01). Tracking adds it to that list with the other horses, keeps its details and race log up to
+ * date, and sends alerts when it's entered, scratched or has run.
  */
 const PAGE_SIZE = 20;
 const CODES: { value: IndexCode; key: string; label: string }[] = [
@@ -27,26 +27,34 @@ const keyOf = (r: { name: string; code: string }) => `${r.code}|${r.name.toLower
 export default function RacingHorsesPanel({
   client,
   mode,
+  q,
+  filters,
   onOpenTracked,
 }: {
   client: VirtualApi;
   mode: VirtualMode;
+  q: string;
+  filters: boolean;
   onOpenTracked: (id: string) => void;
 }) {
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(q.trim());
   const [codes, setCodes] = useState<IndexCode[]>(["gallops", "harness"]);
   const [countries, setCountries] = useState<Country[]>(["us", "ca"]);
   const [tracking, setTracking] = useState(false);
   const [meta, setMeta] = useState<ListMeta | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // Tracked from here since the list loaded (the list itself isn't reloaded for that).
+  // Tracked in this page's own list from here since the list loaded (the list itself isn't reloaded for that).
   const [added, setAdded] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState("");
   const [open, setOpen] = useState<{ name: string; code: IndexCode } | null>(null);
   const [race, setRace] = useState<RaceWhere | null>(null);
   const [stats, setStats] = useState<StatsTarget | null>(null);
+  // Hidden filters never narrow the list.
+  useEffect(() => {
+    if (filters) return;
+    setCodes(["gallops", "harness"]);
+    setCountries(["us", "ca"]);
+    setTracking(false);
+  }, [filters]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setQuery(q.trim()), 300);
@@ -55,55 +63,21 @@ export default function RacingHorsesPanel({
 
   const trackedId = (r: { name: string; code: string; trackingId?: string | null }) => r.trackingId ?? added[keyOf(r)] ?? null;
 
-  async function track(name: string, code: IndexCode) {
-    const k = keyOf({ name, code });
-    setBusy(k);
-    setError("");
-    try {
-      const r = await client.add({ source: "formfav", formfavName: name, formfavCode: code });
-      setAdded((a) => ({ ...a, [k]: r.horse.id }));
-    } catch (e) {
-      if (e instanceof ApiError && e.code === "already_added") {
-        const s = await client.state({ formfav: { name, code } }).catch(() => null);
-        if (s?.id) setAdded((a) => ({ ...a, [k]: s.id! }));
-        else setError(e.message);
-      } else setError(e instanceof Error ? e.message : `${name} couldn't be tracked.`);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const TrackButton = ({ name, code, id }: { name: string; code: IndexCode; id: string | null }) =>
-    id ? (
-      <button type="button" className="vs-btn" onClick={() => onOpenTracked(id)}>
-        Open
-      </button>
-    ) : (
-      <button
-        type="button"
-        className="vs-btn vs-btn-primary"
-        disabled={busy === keyOf({ name, code })}
-        onClick={() => void track(name, code)}
-        aria-label={`Track ${name}`}
-      >
-        <EyeIcon /> {busy === keyOf({ name, code }) ? "Tracking…" : "Track"}
-      </button>
-    );
+  // Only an add to this page's own list (personal or team) marks the row "Tracking".
+  const onAdded = (name: string, code: IndexCode) => (list: VirtualMode, id: string) => {
+    if (list === mode) setAdded((a) => ({ ...a, [keyOf({ name, code })]: id }));
+  };
 
   return (
     <section className="vs-racing" aria-label="Racing horses">
-      <div className="cm-toolbar gx-glass sd-ff-toolbar vs-rtoolbar">
-        <label className="cm-search">
-          <Icon.Search />
-          <input type="search" value={q} maxLength={60} placeholder="Search racing horses by name" aria-label="Search racing horses" onChange={(e) => setQ(e.target.value)} />
-        </label>
+      {filters && <div className="cm-toolbar gx-glass sd-ff-toolbar vs-rtoolbar">
         <Toggles label="Code" options={CODES} value={codes} onChange={setCodes} />
         <Toggles label="Country" options={COUNTRIES} value={countries} onChange={setCountries} />
         <label className="vs-check">
           <input type="checkbox" checked={tracking} onChange={(e) => setTracking(e.target.checked)} />
           <span>{mode === "personal" ? "Tracking only" : "Team tracking only"}</span>
         </label>
-      </div>
+      </div>}
       {meta && (
         <p className="sd-ff-coverage" role="note">
           {meta.building ? (
@@ -116,11 +90,6 @@ export default function RacingHorsesPanel({
           ) : (
             `US and Canada race cards, ${shortDay(meta.coverage.from)} – ${shortDay(meta.coverage.to)}. Most followed first. Updates about every 30 minutes.`
           )}
-        </p>
-      )}
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
         </p>
       )}
       <PagedList<RacingHorseRow, ListPage<RacingHorseRow>>
@@ -175,14 +144,19 @@ export default function RacingHorsesPanel({
                 </>
               )}
               <span className="vs-rcard-actions">
-                <TrackButton name={h.name} code={h.code} id={id} />
+                {id && (
+                  <button type="button" className="vs-btn" onClick={() => onOpenTracked(id)}>
+                    Open
+                  </button>
+                )}
+                <AddToVirtualButton compact target={{ formfav: { name: h.name, code: h.code } }} name={h.name} onAdded={onAdded(h.name, h.code)} />
               </span>
             </article>
           );
         }}
       />
       <p className="vs-foot vs-muted">
-        Tracked racing horses stay here, apart from {mode === "personal" ? "your" : "the team's"} other horses. Their details and race log update
+        Tracked race horses show in {mode === "personal" ? "My" : "Team"} tracked horses with the other horses. Their details and race log update
         from race data, and you get alerts when they're entered, scratched or have run. Data: FormFav.
       </p>
       {open && (
@@ -196,7 +170,7 @@ export default function RacingHorsesPanel({
           }}
           extra={
             <div className="vs-rdialog-actions">
-              <TrackButton name={open.name} code={open.code} id={added[keyOf(open)] ?? null} />
+              <AddToVirtualButton target={{ formfav: { name: open.name, code: open.code } }} name={open.name} onAdded={onAdded(open.name, open.code)} />
             </div>
           }
         />
@@ -208,6 +182,10 @@ export default function RacingHorsesPanel({
           onStats={(t) => {
             setRace(null);
             setStats(t);
+          }}
+          onHorse={(h) => {
+            setRace(null);
+            setOpen(h);
           }}
         />
       )}

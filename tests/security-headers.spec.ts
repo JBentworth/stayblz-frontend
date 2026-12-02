@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 // vercel.json allows exactly one inline script by hash. Editing the theme script in
 // index.html without updating the hash would blank the theme in production.
@@ -18,4 +19,73 @@ test("the production CSP allows the inline theme script and stays strict", () =>
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain("object-src 'none'");
   expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
+});
+
+// Site-wide security rules (stayblz-backend/docs/security.md). These read the files, no browser needed.
+const config = () => JSON.parse(readFileSync("vercel.json", "utf8"));
+const siteHeaders = (): Record<string, string> =>
+  Object.fromEntries(config().headers[0].headers.map((h: { key: string; value: string }) => [h.key.toLowerCase(), h.value]));
+
+test("every page is sent with the protective headers", () => {
+  const h = siteHeaders();
+  expect(config().headers[0].source).toBe("/(.*)");
+  expect(h["strict-transport-security"]).toMatch(/max-age=\d{8,}/);
+  expect(h["x-content-type-options"]).toBe("nosniff");
+  expect(h["x-frame-options"]).toBe("DENY");
+  expect(h["referrer-policy"]).toBe("no-referrer");
+  expect(h["cross-origin-opener-policy"]).toBe("same-origin");
+  // Calls need camera/mic/screen for Stayblz itself only; card details never go through the browser Payment API.
+  expect(h["permissions-policy"]).toContain("camera=(self)");
+  expect(h["permissions-policy"]).toContain("payment=()");
+  // The page may only talk to its own /api: injected code couldn't send data anywhere else.
+  expect(h["content-security-policy"]).toMatch(/connect-src 'self'(;|$)/);
+  expect(h["content-security-policy"]).toContain("form-action 'self'");
+});
+
+test("the API is reached only through the same-origin /api proxy", () => {
+  const rewrite = config().rewrites.find((r: { source: string }) => r.source === "/api/:path*");
+  // HTTPS to our own API host only (AWS since 2026-12-02; Render before).
+  expect(rewrite?.destination).toMatch(/^https:\/\/(api\.stayblz-app\.com|[a-z0-9-]+\.onrender\.com)\/api\/:path\*$/);
+});
+
+function sourceFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...sourceFiles(full));
+    else if (/\.(tsx?|js)$/.test(entry.name)) out.push(full);
+  }
+  return out;
+}
+const lines = () =>
+  [...sourceFiles("src"), "public/sw.js"].flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((text, i) => ({ where: `${file}:${i + 1}`, text })),
+  );
+
+test("no code turns text into live HTML or script", () => {
+  // Messages, posts, names and listings are shown as text. Formatting goes through our own safe renderers
+  // (chatMarkdown.tsx, RichText.tsx), never through raw HTML.
+  const risky = /dangerouslySetInnerHTML|\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML|document\.write\(|\beval\(|new Function\(|setTimeout\(\s*["'`]|javascript:/;
+  expect(lines().filter((l) => risky.test(l.text)).map((l) => l.where)).toEqual([]);
+});
+
+test("links that open a new tab can't control Stayblz's tab", () => {
+  const bad = lines().filter((l) => /target=["{]?["']?_blank/.test(l.text) && !/noopener|noreferrer/.test(l.text));
+  expect(bad.map((l) => l.where)).toEqual([]);
+});
+
+test("the browser bundle holds no secrets", () => {
+  // Anything in a VITE_* variable is downloaded by every visitor.
+  const names = new Set(lines().flatMap((l) => [...l.text.matchAll(/import\.meta\.env\.(VITE_[A-Z0-9_]+)/g)].map((m) => m[1])));
+  for (const name of names) expect(name).not.toMatch(/SECRET|PRIVATE|PASSWORD|SERVICE|TOKEN|_KEY$/);
+  const secret = /sk_live_|sb_secret_|eyJhbGciOi[\w-]{20,}\.[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|sk-ant-/;
+  expect(lines().filter((l) => secret.test(l.text)).map((l) => l.where)).toEqual([]);
+  // No session tokens in storage that page scripts can read: sessions live in HttpOnly cookies only
+  // (api.ts keeps the local-development demo token, on lines gated by import.meta.env.DEV).
+  const stored = lines().filter(
+    (l) => /(localStorage|sessionStorage)\.setItem\([^)]*(token|session|password)/i.test(l.text) && !/import\.meta\.env\.DEV/.test(l.text),
+  );
+  expect(stored.map((l) => l.where)).toEqual([]);
 });

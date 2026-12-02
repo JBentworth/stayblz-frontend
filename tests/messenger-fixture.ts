@@ -212,6 +212,15 @@ export async function fakeServer(page: Page, unread = { personal: 0, requests: 0
         return json({ conversation: { ...thread, typing: state.typing, messages: changed }, before: null, now: now() });
       }
       if (rest === "messages") {
+        // Same answer as the API's card-number guard (backend lib/sensitiveText.ts).
+        if (/4242 4242 4242 4242/.test(body.body))
+          return json(
+            {
+              code: "card_number_blocked",
+              error: "That looks like a card number, so it wasn't sent. Never share card details in messages — Stayblz only takes payments in Billing.",
+            },
+            422,
+          );
         const quoted = thread.messages.find((m) => m.id === body.replyTo);
         const sent = msg("", body.body, true, 0, {
           replyTo: quoted ? { id: quoted.id, from: quoted.from, body: quoted.body, removed: false } : null,

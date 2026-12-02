@@ -280,12 +280,15 @@ test("Feeds: a shared horse's viewer adds it to my list and to the team list", a
   ]);
 });
 
-test("Public horses tab: a list searched by name and filtered; track without a stable offers only the private list", async ({ page }) => {
+test("Public horses → Members' horses: a list searched by name and filtered; track without a stable offers only the private list", async ({ page }) => {
   const { calls } = await mockApp(page, { stable: false });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/my-racing?tab=virtual");
   await page.getByRole("tab", { name: "Public horses" }).click();
   await expect(page).toHaveURL(/vtab=public/);
+  // Members' horses only (their inventories): its own filters show.
+  await page.getByRole("radio", { name: "Members' horses" }).click();
+  await expect(page).toHaveURL(/vshow=members/);
   const list = page.getByRole("table", { name: "Public horses" });
   await expect(list.getByRole("row")).toHaveCount(3); // header + 2 horses
   await expect(list.getByRole("columnheader", { name: "Breed" })).toBeVisible();
@@ -308,7 +311,7 @@ test("Public horses tab: a list searched by name and filtered; track without a s
   // Search by name.
   await page.getByLabel("Has raced").uncheck();
   await page.getByPlaceholder("Search horses by name").fill("nothing");
-  await expect(page.getByText("No public horses match these filters")).toBeVisible();
+  await expect(page.getByText("No members' horses match “nothing”")).toBeVisible();
   await page.getByPlaceholder("Search horses by name").fill("midnight");
   const row = list.locator('[data-horse="Midnight Runner"]');
   await expect(row.getByText("Sam Seller")).toBeVisible();
@@ -338,6 +341,8 @@ for (const theme of ["light", "dark"] as const)
     expect(overflow).toBeLessThanOrEqual(0);
     await page.getByRole("tab", { name: "Public horses" }).click();
     await expect(page.locator(".vs-prow[data-horse]")).toHaveCount(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.getByRole("radio", { name: "Members' horses" }).click();
     await page.getByRole("button", { name: "Filters" }).click();
     await expect(page.getByRole("combobox", { name: "Breed" })).toBeVisible();
     await page.locator('.vs-prow[data-horse="Midnight Runner"]').getByRole("button", { name: "Track in Virtual Stayblz" }).click();

@@ -185,7 +185,9 @@ const raceWatch = {
   ],
 };
 const raceDetail = {
-  form: { date: TODAY, track: "Woodbine", raceNumber: 5, raceName: "Autumn Mile", distance: "1609m", condition: null, weather: null, raceClass: "Stakes", abandoned: false, startTime: autumnMile.startTime, timezone: "America/New_York", prizeMoney: null, numberOfRunners: 2, runners: [] },
+  form: { date: TODAY, track: "Woodbine", raceNumber: 5, raceName: "Autumn Mile", distance: "1609m", condition: null, weather: null, raceClass: "Stakes", abandoned: false, startTime: autumnMile.startTime, timezone: "America/New_York", prizeMoney: null, numberOfRunners: 2, runners: [
+    { number: 1, name: "Maple Leaf", jockey: "J. Ortiz", trainer: "M. Casse", weight: 122, claim: null, barrier: 1, age: 4, sex: "Colt", sire: null, dam: null, careerPrizeMoney: null, form: "121", last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
+  ] },
   predictions: null,
   results: null,
 };
@@ -303,6 +305,32 @@ test("members get race data, Your horses, filtered tracks and race cards", async
     expect(new URL(url).pathname).not.toBe("/api/dashboard");
 });
 
+// User, 2026-12-01: a horse in a race's details opens that horse, like Entries & Results → Horses.
+test("a runner in the dashboard's race card opens the horse, with Track in Virtual Stayblz", async ({ page }) => {
+  const horseRequests: string[] = [];
+  await page.route("**/api/stayblz-data/formfav/horse**", (route) => {
+    horseRequests.push(new URL(route.request().url()).search);
+    return route.fulfill({
+      json: {
+        name: "Maple Leaf", code: "gallops", countries: ["ca"], starts: 2, wins: 1, places: 2, lastStart: null, nextEntry: null, jockey: "J. Ortiz", trainer: "M. Casse",
+        history: [{ date: TODAY, code: "gallops", timezone: "America/New_York", track: "Woodbine", slug: "woodbine", country: "ca", raceNumber: 5, raceName: "Autumn Mile", startTime: autumnMile.startTime, status: "pending", position: null, scratched: false, jockey: "J. Ortiz", trainer: "M. Casse" }],
+      },
+    });
+  });
+  await page.goto("/dashboard");
+  await page.locator("#racing-desk").getByRole("button", { name: /Autumn Mile/ }).click();
+  const race = page.getByRole("dialog", { name: "Woodbine race 5" });
+  await race.getByRole("button", { name: "Maple Leaf", exact: true }).click();
+  const horse = page.getByRole("dialog", { name: "Maple Leaf" });
+  await expect(horse.getByRole("heading", { name: "Maple Leaf", level: 2 })).toBeVisible();
+  await expect(race).toHaveCount(0);
+  expect(horseRequests).toContain("?name=Maple+Leaf&code=gallops"); // twice in dev (StrictMode)
+  await expect(horse.getByRole("button", { name: "Track in Virtual Stayblz" })).toBeVisible();
+  // Its race opens the race card again.
+  await horse.getByRole("row").nth(1).getByRole("button").click();
+  await expect(page.getByRole("dialog", { name: "Woodbine race 5" })).toBeVisible();
+});
+
 test("Your horses: entered first, result colours, New tag, filters and the right links", async ({ page }) => {
   await page.goto("/dashboard");
   const panel = page.locator("#your-horses");
@@ -315,14 +343,14 @@ test("Your horses: entered first, result colours, New tag, filters and the right
   await expect(joe.getByText("New", { exact: true })).toBeVisible();
   await expect(joe).toContainText("Team · Bishop Racing");
   await expect(joe).toContainText("2nd of 9");
-  await expect(joe.getByRole("link", { name: "Slow Joe" })).toHaveAttribute("href", "/workspace/virtual?stable=stable-1&horse=v-team-joe&vtab=racing");
+  await expect(joe.getByRole("link", { name: "Slow Joe" })).toHaveAttribute("href", "/workspace/virtual?stable=stable-1&horse=v-team-joe");
 
   const fox = rows.filter({ hasText: "Fast Fox" });
   await expect(fox).toHaveAttribute("data-finish", "win");
   await expect(fox).toHaveClass(/is-win/);
   await expect(fox).toContainText("Won · 1st of 9");
   await expect(fox.getByText("Entered", { exact: true })).toHaveCount(0);
-  await expect(fox.getByRole("link", { name: "Fast Fox" })).toHaveAttribute("href", "/my-racing?tab=virtual&horse=v-mine-fox&vtab=racing");
+  await expect(fox.getByRole("link", { name: "Fast Fox" })).toHaveAttribute("href", "/my-racing?tab=virtual&horse=v-mine-fox");
 
   const mine = rows.filter({ hasText: "Back Marker (mine)" });
   await expect(mine).toHaveAttribute("data-finish", "out");
@@ -378,7 +406,7 @@ test("Your horses shows an empty state with where to start, and its own error", 
   await page.route("**/api/my-racing/race-watch", (route) => route.fulfill({ json: { horses: [], building: false, updatedAt: null } }));
   await page.goto("/dashboard");
   const panel = page.locator("#your-horses");
-  await expect(panel.getByRole("link", { name: "Find racing horses" })).toHaveAttribute("href", "/my-racing?tab=virtual&vtab=racing");
+  await expect(panel.getByRole("link", { name: "Find racing horses" })).toHaveAttribute("href", "/my-racing?tab=virtual&vtab=public&vshow=race");
   await page.route("**/api/my-racing/race-watch", (route) => route.fulfill({ status: 503, json: { error: "Your racing notebook is temporarily unavailable. Please try again." } }));
   await page.reload();
   await expect(panel.getByRole("status").filter({ hasText: "temporarily unavailable" })).toBeVisible();

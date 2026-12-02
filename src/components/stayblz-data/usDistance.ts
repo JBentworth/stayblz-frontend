@@ -43,10 +43,29 @@ export function fromMetres(metres: number): string {
   return `${miles(below)} ${Math.round((yards - below * 110) / 10) * 10}y`;
 }
 
-/** "1609m", "1,609 m", or an older saved "8f (1,609 m)" → "1m". Anything else (furlongs already, typed text) as it is. */
+/** A metre figure: "1609", "1,609" or "1609.3"; 100 and up, so "1m" (a mile) or "16m" in "1 1/16m" are never metres. */
+const FIGURE = String.raw`(\d[\d,]{2,6}(?:\.\d+)?)`;
+const UNIT = String.raw`\s*m(?:etres?|eters?|trs?)?(?![a-z])`;
+const RANGE = new RegExp(`${FIGURE}(?:${UNIT})?\\s*(?:-|–|—|to)\\s*${FIGURE}${UNIT}`, "gi");
+const SINGLE = new RegExp(`${FIGURE}${UNIT}`, "gi");
+const metres = (figure: string) => Number(figure.replace(/,/g, ""));
+
+/**
+ * "1609m", "1,609 m", "1609.3 metres", or an older saved "8f (1,609 m)" → "1m". Metres inside longer text are changed
+ * too: "1000-1200m" → "5f–6f", "Sprint (<1200m)" → "Sprint (<6f)". Anything else (furlongs already, typed text) as it is.
+ */
 export function usDistance(text: string | null | undefined): string {
   const t = (text ?? "").trim();
-  const m = /^(?:\d+½?f\s*\()?\s*(\d[\d,]{2,6})\s*m(?:etres|eters)?\s*\)?$/i.exec(t);
-  if (!m) return t;
-  return fromMetres(Number(m[1].replace(/,/g, ""))) || t;
+  const whole = new RegExp(`^(?:\\d+½?f\\s*\\()?\\s*${FIGURE}${UNIT}\\s*\\)?$`, "i").exec(t);
+  if (whole) return fromMetres(metres(whole[1])) || t;
+  return t
+    .replace(RANGE, (all, a: string, b: string) => {
+      const from = fromMetres(metres(a));
+      const to = fromMetres(metres(b));
+      return from && to ? `${from}–${to}` : all;
+    })
+    .replace(SINGLE, (all, a: string) => fromMetres(metres(a)) || all);
 }
+
+/** True when the text has a metre figure in it (usDistance would change it). */
+export const hasMetres = (text: string | null | undefined) => new RegExp(`${FIGURE}${UNIT}`, "i").test(text ?? "");

@@ -117,6 +117,11 @@ const topics = [
           "No. In My stables & team, create your own stable or accept an invitation addressed to your account email. Stable owners and managers maintain horse records and invite teammates. Members can view horses, post stable updates, and use conversations they participate in. Superadmin is a separate platform administration role.",
       },
       {
+        question: "How do I leave or delete my stable?",
+        answer:
+          "Managers and members open My stables & team and choose Leave stable; what they added stays with the stable. The owner chooses Leave or delete there instead. As the owner, you can hand the stable over to a teammate and leave, or delete it permanently with its inventory, tracker, Virtual Stayblz list, team chats and Barn office. A stable can’t be deleted while a payment is still going through or its Barn office balance isn’t settled. Clients keep the bills and receipts they were already sent.",
+      },
+      {
         question: "Who can read my messages?",
         answer:
           "Personal messages are private to their conversation participants and do not require stable membership. Team conversations also require current membership of that stable. Superadmins cannot automatically read unrelated conversations. Messages are saved after the server confirms them. Live updates and notifications are not connected yet; use Refresh conversation to check for replies.",
