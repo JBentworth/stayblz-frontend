@@ -385,4 +385,7 @@ Final follow-up: all seven Harness checks passed after the sidebar visibility im
   - Checks: build OK; workspaces.spec 16/16; screenshots at 375 px in both themes.
   - Slow machine: auth.spec:626, messenger.spec:238, pp-products.spec:37 and :225 hit their 30/60 s limits here. The same four fail on 9b4bc19 (before this work) and pass on the current code with a 240 s limit.
   - Not checked: the real backend, Vercel, phones.
+<<<<<<< HEAD
 - 2026-12-03 (LOCAL, not committed): Marketplace listing form note now says anyone can see the horse's details and one photo (backend `GET /api/public/marketplace`, used by stayblz.com); name, description, other files stay signed-in only. Ship with that backend change.
+=======
+>>>>>>> 747741a6686b303f8dfda68d4737cf5eb07a8677
