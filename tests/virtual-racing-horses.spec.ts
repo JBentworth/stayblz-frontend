@@ -10,6 +10,8 @@ const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().sli
 const row = (name: string, followers: number, extra: Record<string, unknown> = {}) => ({
   name,
   code: "gallops",
+  breed: "thoroughbred",
+  breedSure: true,
   countries: ["us"],
   starts: 3,
   wins: 1,
@@ -399,7 +401,7 @@ test("owned horse profile: link to race data, race-data records tagged, owner's 
   await dialog.getByRole("button", { name: "Link to Lucky Star" }).click();
   await expect(dialog).toBeHidden();
   expect(calls.ownedLinks[0]).toEqual({ name: "Lucky Star", code: "gallops" });
-  await expect(card.locator("p", { hasText: /^Linked to Lucky Star · Thoroughbreds$/ })).toBeVisible();
+  await expect(card.locator("p", { hasText: /^Linked to Lucky Star · Thoroughbred$/ })).toBeVisible();
   await expect(page.locator("table").getByText("Race data")).toBeVisible();
   await card.getByLabel(/Alert me when it's entered/).click();
   await expect(card.getByText("Race alerts off.")).toBeVisible();

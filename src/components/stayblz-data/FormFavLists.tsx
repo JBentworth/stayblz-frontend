@@ -2,9 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "../community/ui";
 import { dateLabel, ordinal } from "../racing/format";
 import { DetailShell, DetailState, useDetail } from "./detail";
-import { formFav, type HorseRow, type HorseStart, type IndexCode, type ListMeta, type ListPage, type PersonRow, type RaceWhere } from "./formfavApi";
+import { breedLabel } from "./breed";
+import { formFav, type HorseProfile, type HorseRow, type HorseStart, type IndexCode, type ListMeta, type ListPage, type PersonRow, type RaceWhere } from "./formfavApi";
 import { RaceDialog, RunnerStatsView } from "./formfavDialogs";
-import { COUNTRIES, Table, Toggles, clock, listParam, listValue, n, pct, regionName, type StatsTarget } from "./formfavUi";
+import { COUNTRIES, LIST_CODES, PARTIAL_RECORD, Price, Table, Toggles, clock, label, listParam, listValue, money, monthDay, n, pct, recordText, regionName, shortDay, type StatsTarget } from "./formfavUi";
+import { usDistance } from "./usDistance";
 import PagedList from "./PagedList";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { OlderHorseDialog, OlderHorses, OlderPeople } from "./OlderResults";
@@ -16,13 +18,6 @@ import type { OlderHorse } from "./formfavApi";
  */
 
 const PAGE_SIZE = 20;
-/** FormFav has no North American greyhound racing, so the lists cover these two. */
-const LIST_CODES: { value: IndexCode; key: string; label: string }[] = [
-  { value: "gallops", key: "gallops", label: "Thoroughbreds" },
-  { value: "harness", key: "harness", label: "Harness" },
-];
-export const codeLabel = (c: string) => LIST_CODES.find((x) => x.value === c)?.label ?? c;
-const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
 type Set_ = (values: Record<string, string>) => void;
 
 /** Search box text, applied after a short pause in typing. `initial`: from a link (the header search's "?q="). */
@@ -193,7 +188,7 @@ function HorseCard({ horse, onOpen }: { horse: HorseRow; onOpen: () => void }) {
   return (
     <button type="button" className="sd-card gx-glass sd-ff-row" onClick={onOpen}>
       <span className="sd-track">
-        {horse.countries.map(regionName).join(" · ")} · {codeLabel(horse.code)}
+        {[...horse.countries.map(regionName), breedLabel(horse)].filter(Boolean).join(" · ")}
       </span>
       <strong className="sd-title">{horse.name}</strong>
       <span className="sd-facts">
@@ -232,6 +227,10 @@ export function HorseDialog({
   extra?: ReactNode;
 }) {
   const { data: horse, error, retry } = useDetail(() => formFav.horse(name, code));
+  const profile = horse?.profile ?? null;
+  const has = (pick: (s: HorseStart) => unknown) => !!horse?.history.some(pick);
+  // Older servers don't send these; a price is listed for some races only.
+  const [types, prices, distances] = [has((s) => s.raceType), has((s) => s.claim), has((s) => s.distance)];
   return (
     <DetailShell label={horse?.name ?? name} onClose={onClose}>
       {!horse ? (
@@ -240,14 +239,26 @@ export function HorseDialog({
         <>
           <header className="sd-detail-head">
             <span className="sd-track">
-              {horse.countries.map(regionName).join(" · ")} · {codeLabel(horse.code)}
+              {[...horse.countries.map(regionName), breedLabel(horse)].filter(Boolean).join(" · ")}
             </span>
             <h2>{horse.name}</h2>
+            {profile && (
+              <p className="sd-facts">
+                {[
+                  profile.age ? `${profile.age} years old` : null,
+                  profile.sex && label(profile.sex),
+                  profile.sire || profile.dam ? `${profile.sire ?? "?"} – ${profile.dam ?? "?"}` : null,
+                  profile.earnings ? `${money(profile.earnings)} earned before ${monthDay(profile.date)}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
             {horse.inWindow === false ? (
               <p className="sd-facts">Not raced in the US or Canada in the last 30 days{horse.lastStart ? ` · last raced ${shortDay(horse.lastStart.date)}` : ""}</p>
             ) : (
               <p className="sd-facts">
-                Last 30 days in the US &amp; Canada: {horse.starts} starts · {horse.wins} wins · {horse.places} top 3
+                Last 30 days in the US &amp; Canada: {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"} · {horse.places} top 3
               </p>
             )}
             {horse.archive && (
@@ -263,7 +274,7 @@ export function HorseDialog({
           </header>
           <h3>Starts and entries</h3>
           <Table
-            head={["Date", "Track", "Race", "Fin", "Jockey", "Trainer"]}
+            head={["Date", "Track", "Race", ...(types ? ["Type"] : []), ...(prices ? ["Claiming price"] : []), ...(distances ? ["Distance"] : []), "Fin", "Jockey", "Trainer"]}
             rows={horse.history.map((s, i) => {
               const where = whereOf(s);
               return {
@@ -280,6 +291,9 @@ export function HorseDialog({
                   ) : (
                     "—"
                   ),
+                  ...(types ? [s.raceType ?? "—"] : []),
+                  ...(prices ? [s.claim ? <Price claim={s.claim} /> : "—"] : []),
+                  ...(distances ? [usDistance(s.distance) || "—"] : []),
                   s.scratched ? "SCR" : s.status === "final" ? (s.position ? ordinal(s.position) : "—") : s.status === "abandoned" ? "Off" : "Entered",
                   s.jockey ?? "—",
                   s.trainer ?? "—",
@@ -287,8 +301,14 @@ export function HorseDialog({
               };
             })}
           />
-          <h3>FormFav career</h3>
-          <Career name={horse.name} code={horse.code} />
+          <h3>FormFav record</h3>
+          {profile?.incomplete && (
+            <p className="sd-ff-incomplete" role="note">
+              <strong>Record incomplete.</strong> FormFav is missing earlier starts for {horse.name}
+              {profile.earnings ? `: it had already earned ${money(profile.earnings)} before ${monthDay(profile.date)}` : ""}.
+            </p>
+          )}
+          <Career name={horse.name} code={horse.code} profile={profile} />
         </>
       )}
     </DetailShell>
@@ -296,7 +316,7 @@ export function HorseDialog({
 }
 
 /** FormFav's career stats for a horse found by name (FormFav's search needs 3+ letters; US and Canada horses only). */
-export function Career({ name, code }: { name: string; code: IndexCode }) {
+export function Career({ name, code, profile }: { name: string; code: IndexCode; /** Its race card's record, shown when the search has none. */ profile?: HorseProfile | null }) {
   const [state, setState] = useState<{ id: number | null; done: boolean; error: string }>({ id: null, done: false, error: "" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -328,10 +348,17 @@ export function Career({ name, code }: { name: string; code: IndexCode }) {
         </button>
       </p>
     );
-  if (state.id === null) return <p className="sd-muted">FormFav has no US or Canada career record under this name.</p>;
+  if (state.id === null)
+    return profile?.record ? (
+      <p className="sd-muted">
+        On the {monthDay(profile.date)} race card: {recordText(profile.record)} (starts and 1st-2nd-3rd before that race). {code !== "harness" && PARTIAL_RECORD}
+      </p>
+    ) : (
+      <p className="sd-muted">FormFav has no US or Canada record under this name.</p>
+    );
   return (
     <div className="sd-ff-career">
-      <RunnerStatsView id={state.id} />
+      <RunnerStatsView id={state.id} code={code} />
     </div>
   );
 }

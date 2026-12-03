@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { dateLabel } from "../racing/format";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
+import { breedLabel } from "./breed";
 import { DetailShell } from "./detail";
 import { formFav, type IndexCode, type OlderHorse, type OlderPerson } from "./formfavApi";
 import { RunnerStatsView } from "./formfavDialogs";
@@ -17,7 +18,6 @@ export { olderHorseFacts };
 export const OLDER_MIN = 3;
 export const HISTORY_NOTE = "Stayblz keeps race-by-race results from Oct 26, 2026 for a year; FormFav itself keeps about 30 days.";
 const longDay = (iso: string | null | undefined) => (iso ? dateLabel(iso.slice(0, 10), "short") : null);
-const CODE_LABEL: Record<IndexCode, string> = { gallops: "Thoroughbred", harness: "Harness" };
 
 type Older<T> = { rows: T[] | null; error: string };
 /** Older matches for `q` (3+ letters; the caller debounces). Late answers for an earlier search are dropped. */
@@ -116,10 +116,10 @@ export function OlderHorseDialog({ horse, onClose }: { horse: OlderHorse; onClos
   return (
     <DetailShell label={horse.name} onClose={onClose}>
       <header className="sd-detail-head">
-        <span className="sd-track">FormFav profile · {CODE_LABEL[horse.code]}{horse.country ? ` · ${regionName(horse.country.slice(0, 2))}` : ""}</span>
+        <span className="sd-track">{["FormFav profile", breedLabel(horse), horse.country && regionName(horse.country.slice(0, 2))].filter(Boolean).join(" · ")}</span>
         <h2>{horse.name}</h2>
         <p className="sd-facts">
-          {[horse.lastDate ? `Last raced ${longDay(horse.lastDate)}` : "No recent race date", horse.starts ? `${horse.starts} career starts` : null].filter(Boolean).join(" · ")}
+          {[horse.lastDate ? `Last raced ${longDay(horse.lastDate)}` : "No recent race date", horse.starts ? `${horse.starts} ${horse.starts === 1 ? "start" : "starts"} on FormFav` : null].filter(Boolean).join(" · ")}
         </p>
         {(horse.sire || horse.dam) && (
           <p className="sd-facts">
@@ -132,13 +132,13 @@ export function OlderHorseDialog({ horse, onClose }: { horse: OlderHorse; onClos
         </p>
         <AddToVirtualButton target={{ formfav: { name: horse.name, code: horse.code, runnerId: horse.runnerId ?? null } }} name={horse.name} />
       </header>
-      <h3>FormFav career</h3>
+      <h3>FormFav record</h3>
       {horse.runnerId ? (
         <div className="sd-ff-career">
-          <RunnerStatsView id={horse.runnerId} />
+          <RunnerStatsView id={horse.runnerId} code={horse.code} />
         </div>
       ) : (
-        <p className="sd-muted">FormFav has no career record for this horse.</p>
+        <p className="sd-muted">FormFav has no record for this horse.</p>
       )}
     </DetailShell>
   );

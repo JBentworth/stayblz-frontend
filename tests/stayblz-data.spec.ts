@@ -119,7 +119,68 @@ const JOCKEY_ROWS = SURNAMES.map((s, i) => ({ kind: "jockey", name: `${String.fr
 const bySurname = (a: { name: string }, b: { name: string }) => collator.compare(a.name.split(" ").at(-1)!, b.name.split(" ").at(-1)!);
 const listMeta = { building: false, updatedAt: new Date().toISOString(), coverage: { from: shift(today(), -29), to: shift(today(), 2) } };
 
-async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus?: number; withResult?: boolean; partial?: boolean } = {}) {
+// A claiming race on a newer server (boss, 2026-12-03): price, who it's for, what runners last ran for, incomplete records.
+const claimingRace = (date: string, priced: boolean) => {
+  const base = race(date, false);
+  const runner = (number: number, name: string, more: object) => ({ ...base.form.runners[1], number, name, age: 3, sex: "Filly", stats: null, badges: [], earnings: null, missingStarts: false, lastClaim: null, drop: { price: false, class: null }, ...more });
+  const last = { min: 8000, max: 10000, kind: "claiming", date: "2026-11-18", track: "Del Mar" };
+  return {
+    ...base,
+    breed: "quarter_horse",
+    conditions: {
+      type: "Maiden claiming",
+      claiming: "all",
+      claim: priced ? { min: 5000, max: 5000, kind: "claiming" } : null,
+      priceFrom: priced ? "formfav" : null,
+      purse: null,
+      starterLimit: null,
+      ages: { label: "3-year-olds entered", from: "entries" },
+      sex: { label: "Fillies & mares", from: "entries" },
+    },
+    form: {
+      ...base.form,
+      raceName: "Maiden Claiming",
+      raceClass: priced ? "MAIDEN CLAIMING $5,000" : "MAIDEN CLAIMING",
+      distance: "274m",
+      runners: [
+        runner(1, "Xs Nme", { earnings: 709, missingStarts: true }),
+        runner(2, "Dropper", { earnings: 24500, stats: { overall: { starts: 12, wins: 2, places: 6, seconds: 1, thirds: 3 } }, lastClaim: last, drop: { price: priced, class: null } }),
+        runner(3, "Rated Higher", { stats: { overall: { starts: 4, wins: 1, places: 1, seconds: 0, thirds: 0 } }, drop: { price: false, class: { big: true, from: 55, to: 42 } } }),
+        runner(4, "Scratched Drop", { scratched: true, drop: { price: false, class: { big: false, from: 50, to: 42 } } }),
+      ],
+    },
+  };
+};
+// From a Canadian track's entry sheet: each horse's own price and the purse, in US dollars with the Canadian amount kept.
+const cad = (usd: number, original: number) => ({ min: usd, max: usd, kind: "claiming", original: { min: original, max: original } });
+const sheetRace = (date: string) => {
+  const base = claimingRace(date, true);
+  const [xs, dropper, rated] = base.form.runners;
+  return {
+    ...base,
+    conditions: { ...base.conditions, type: "Claiming", claim: { min: 3161, max: 3513, kind: "claiming", original: { min: 4500, max: 5000 } }, priceFrom: "track", purse: { min: 14050, max: 14050, original: { min: 20000, max: 20000 } } },
+    form: {
+      ...base.form,
+      runners: [
+        { ...xs, claimPrice: cad(3513, 5000), claimWaived: false },
+        { ...dropper, claimPrice: cad(3161, 4500), claimWaived: false, lastClaim: { ...cad(7025, 10000), date: "2026-11-18", track: "Woodbine" } },
+        // No exchange rate that day: still Canadian dollars, and it says so.
+        { ...rated, claimPrice: null, claimWaived: true, lastClaim: { min: 8000, max: 10000, kind: "optional", currency: "CAD", date: "2026-11-10", track: "Woodbine" } },
+      ],
+    },
+  };
+};
+const XS_NME = {
+  name: "Xs Nme", code: "gallops", breed: "quarter_horse", breedSure: true, countries: ["us"], starts: 1, wins: 1, places: 1,
+  lastStart: { date: "2026-12-02", track: "Turf Paradise", slug: "turf-paradise", position: 1 }, nextEntry: null, jockey: "J. Rider", trainer: "T. Trainer", inWindow: true, archive: null,
+  profile: { date: "2026-12-02", track: "Turf Paradise", sex: "Filly", age: 3, sire: "Apollitical Jess", dam: "Bh Inxs", earnings: 709, record: null, incomplete: true },
+  history: [
+    { date: "2026-12-02", code: "gallops", timezone: "America/New_York", track: "Turf Paradise", slug: "turf-paradise", country: "us", raceNumber: 1, raceName: null, raceType: "Maiden claiming", claim: null, distance: "274m", startTime: null, status: "final", position: 1, scratched: false, jockey: "J. Rider", trainer: "T. Trainer" },
+    { date: "2026-11-18", code: "gallops", timezone: "America/New_York", track: "Turf Paradise", slug: "turf-paradise", country: "us", raceNumber: 2, raceName: null, raceType: "Maiden claiming", claim: { min: 8000, max: 10000, kind: "claiming" }, distance: "320m", startTime: null, status: "final", position: 4, scratched: false, jockey: "J. Rider", trainer: "T. Trainer" },
+  ],
+};
+
+async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus?: number; withResult?: boolean; partial?: boolean; claiming?: "priced" | "unpriced" | "sheet" } = {}) {
   const requests: string[] = [];
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
@@ -138,6 +199,8 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
       return opts.meetingsStatus
         ? route.fulfill({ status: opts.meetingsStatus, json: { error: "FormFav data isn't available right now." } })
         : route.fulfill({ json: { ...meetings(url), partial: opts.partial ?? false } });
+    if (path.endsWith("/race") && opts.claiming === "sheet") return route.fulfill({ json: sheetRace(date) });
+    if (path.endsWith("/race") && opts.claiming) return route.fulfill({ json: claimingRace(date, opts.claiming === "priced") });
     if (path.endsWith("/race")) return route.fulfill({ json: race(date, opts.withResult ?? true) });
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 20);
@@ -155,6 +218,7 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
       });
     if (path.endsWith("/horse")) {
       const name = url.searchParams.get("name");
+      if (name === "Xs Nme") return route.fulfill({ json: XS_NME });
       // Runners of the Del Mar race are horses too (not in the A–Z fixture, so its counts stay the same).
       const h =
         HORSES.find((x) => x.name === name) ??
@@ -233,7 +297,7 @@ test("FormFav tab lists US and Canada meetings, filters them and opens a race wi
   await expect(page.getByRole("status").filter({ hasText: "3 meetings" })).toBeVisible();
   // Default: today only, every code, both zones, both countries.
   expect(requests).toContain(`/api/stayblz-data/formfav/meetings?from=${today()}&to=${today()}&${ALL}`);
-  for (const name of ["Thoroughbreds", "Harness", "Greyhounds", "New York", "Los Angeles", "United States", "Canada"])
+  for (const name of ["Thoroughbred & Quarter Horse", "Harness", "Greyhounds", "New York", "Los Angeles", "United States", "Canada"])
     await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("group", { name: "Country" }).getByRole("button")).toHaveCount(2);
   await expect(page.getByRole("group", { name: "Day by" }).getByRole("button")).toHaveCount(2);
@@ -321,6 +385,83 @@ test("a runner in a race's details opens the horse; the horse's race opens the r
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Jewels Statement", level: 2 })).toBeVisible();
 });
 
+const openRace = async (page: Page) => {
+  await page.goto("/stayblz-data");
+  await page.getByRole("button", { name: /Del Mar/ }).click();
+  await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).click();
+  return page.getByRole("dialog");
+};
+const fact = (dialog: ReturnType<Page["getByRole"]>, name: string) => dialog.locator(".sd-ff-facts > div", { has: dialog.page().getByText(name, { exact: true }) }).locator("dd");
+
+test("a claiming race: price, who it's for, breed, each runner's last price and who is dropping in class", async ({ page }) => {
+  await mockFormFav(page, { claiming: "priced" });
+  const dialog = await openRace(page);
+  await expect(fact(dialog, "Race type")).toHaveText("Maiden claiming");
+  await expect(fact(dialog, "Claiming price")).toHaveText("$5,000Any horse in the race can be claimed");
+  await expect(fact(dialog, "Purse")).toHaveCount(0);
+  await expect(dialog.getByRole("columnheader", { name: "Claim price", exact: true })).toHaveCount(0);
+  await expect(fact(dialog, "Sex")).toContainText("Fillies & mares");
+  await expect(fact(dialog, "Sex")).toContainText("Going by the horses entered");
+  await expect(fact(dialog, "Ages")).toHaveText("3-year-olds entered");
+  await expect(fact(dialog, "Distance")).toHaveText("300y");
+  await expect(fact(dialog, "Breed")).toHaveText("Quarter Horse");
+
+  const drops = dialog.getByRole("region", { name: "Dropping in class" }).getByRole("listitem");
+  await expect(drops).toHaveText(["Dropper ran for $8,000–$10,000 on Nov 18, now $5,000", "Rated Higher FormFav class rating 55, this race 42"]);
+  await expect(dialog).not.toContainText(/undervalued/i);
+
+  await expect(dialog.getByRole("row", { name: /Dropper/ })).toContainText("$8,000–$10,000 Nov 18");
+  await expect(dialog.getByRole("row", { name: /Dropper/ })).toContainText("12: 2-1-3");
+  await expect(dialog.getByRole("row", { name: /Dropper/ })).toContainText("$24,500");
+  await expect(dialog.getByRole("row", { name: /Xs Nme/ })).toContainText("Missing");
+  await expect(dialog.getByText("FormFav doesn't have every US start", { exact: false })).toBeVisible();
+});
+
+test("a claiming race from the track's entry sheet: each horse's price, the purse, and Canadian prices in US dollars", async ({ page }) => {
+  await mockFormFav(page, { claiming: "sheet" });
+  const dialog = await openRace(page);
+  const price = fact(dialog, "Claiming price");
+  await expect(price).toContainText("$3,161–$3,513");
+  await expect(price).toContainText("Converted from CA$4,500–CA$5,000");
+  await expect(price).toContainText("Any horse in the race can be claimed, except where it says otherwise below");
+  await expect(price.getByRole("link", { name: "From the track's entry sheet" })).toHaveAttribute("href", "https://www.dmtc.com/racing/entries");
+  await expect(fact(dialog, "Purse")).toHaveText("$14,050Converted from CA$20,000");
+
+  await expect(dialog.getByRole("columnheader", { name: "Claim price", exact: true })).toBeVisible();
+  const cells = (name: RegExp) => dialog.getByRole("row", { name }).getByRole("cell");
+  await expect(cells(/Xs Nme/).nth(2)).toHaveText("$3,513");
+  await expect(cells(/Xs Nme/).nth(2).getByTitle("Converted from CA$5,000")).toBeVisible();
+  await expect(cells(/Dropper/).nth(3)).toHaveText("$7,025 Nov 18");
+  await expect(cells(/Rated Higher/).nth(2)).toHaveText("Can't be claimed");
+  await expect(cells(/Rated Higher/).nth(3)).toHaveText("CA$8,000–CA$10,000 (optional) Nov 10");
+  // The horse's own price, not the race's range.
+  await expect(dialog.getByRole("region", { name: "Dropping in class" }).getByRole("listitem").first()).toHaveText("Dropper ran for $7,025 on Nov 18, now $3,161");
+});
+
+test("a claiming race without a listed price says so; a runner's profile shows its breed, prices and incomplete record", async ({ page }) => {
+  await mockFormFav(page, { claiming: "unpriced" });
+  let dialog = await openRace(page);
+  await expect(fact(dialog, "Claiming price")).toContainText("Not listed");
+  const track = fact(dialog, "Claiming price").getByRole("link", { name: "See the track's entries" });
+  await expect(track).toHaveAttribute("href", "https://www.dmtc.com/racing/entries");
+  await expect(track).toHaveAttribute("target", "_blank");
+  // Without a price today only FormFav's class rating can tell; what a horse last ran for still shows.
+  await expect(dialog.getByRole("region", { name: "Dropping in class" }).getByRole("listitem")).toHaveText([/^Rated Higher/]);
+  await expect(dialog.getByRole("row", { name: /Dropper/ })).toContainText("$8,000–$10,000 Nov 18");
+
+  await dialog.getByRole("button", { name: "Xs Nme", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Xs Nme", level: 2 })).toBeVisible();
+  await expect(dialog.getByText("United States · Quarter Horse", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("3 years old · Filly · Apollitical Jess – Bh Inxs · $709 earned before Dec 2")).toBeVisible();
+  await expect(dialog.getByRole("note")).toHaveText("Record incomplete. FormFav is missing earlier starts for Xs Nme: it had already earned $709 before Dec 2.");
+  await expect(dialog.getByRole("row").nth(1)).toContainText("Maiden claiming");
+  await expect(dialog.getByRole("row").nth(1)).toContainText("300y");
+  await expect(dialog.getByRole("row").nth(2)).toContainText("$8,000–$10,000");
+  await expect(dialog.getByText("FormFav has no US or Canada record under this name.")).toBeVisible();
+  await expect(dialog).not.toContainText("Thoroughbred");
+});
+
 test("FormFav codes and time zones: one, two or all", async ({ page }) => {
   const requests = await mockFormFav(page);
   await page.goto("/stayblz-data");
@@ -328,7 +469,7 @@ test("FormFav codes and time zones: one, two or all", async ({ page }) => {
   await page.getByRole("button", { name: "Greyhounds", exact: true }).click();
   await expect(page).toHaveURL(/codes=gallops%2Charness|codes=gallops,harness/);
   await expect.poll(() => requests.at(-1)).toContain("race_codes=gallops%2Charness&");
-  await page.getByRole("button", { name: "Thoroughbreds", exact: true }).click();
+  await page.getByRole("button", { name: "Thoroughbred & Quarter Horse", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "1 meeting" })).toBeVisible();
   await expect(page.getByText("Mohawk", { exact: true })).toBeVisible();
   await expect(page.getByText("1 race · Harness")).toBeVisible();
@@ -491,7 +632,7 @@ test("FormFav errors and a missing key show friendly messages", async ({ page })
 });
 
 test("FormFav tab fits a phone screen", async ({ page }) => {
-  await mockFormFav(page);
+  await mockFormFav(page, { claiming: "sheet" });
   await page.setViewportSize({ width: 360, height: 760 });
   await page.goto("/stayblz-data");
   await page.getByRole("button", { name: /Del Mar/ }).click();
@@ -501,7 +642,8 @@ test("FormFav tab fits a phone screen", async ({ page }) => {
     console.log(await page.evaluate(() => [...document.querySelectorAll(".sd *")].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 8).map((e) => e.className + " " + Math.round(e.getBoundingClientRect().right))));
   expect(overflow).toBeLessThanOrEqual(0);
   await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).click();
-  await expect(page.getByRole("dialog").getByText("Jewels Statement")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Dropper" }).first()).toBeVisible();
+  expect(await page.locator(".sd-modal-body").evaluate((e) => e.scrollWidth - e.clientWidth), "only the tables scroll sideways").toBeLessThanOrEqual(0);
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   for (const tab of ["horses", "stats"]) {

@@ -1,4 +1,5 @@
 import { api } from "../../api";
+import type { Breed, BreedInfo } from "./breed";
 
 /** Stayblz Data → FormFav: form, results, predictions and stats served by /api/stayblz-data/formfav (signed in). */
 
@@ -13,6 +14,8 @@ export interface MeetingRace {
   startTime: string | null;
   timezone: string | null;
   runners: number | null;
+  /** Newer servers. "mixed": Thoroughbreds and Quarter Horses. */
+  breed?: Breed | "mixed" | null;
 }
 export interface Meeting {
   /** The day, code and time zone FormFav lists this meeting under (needed to open its races). */
@@ -38,8 +41,37 @@ export interface StatLine {
   starts?: number | null;
   wins?: number | null;
   places?: number | null;
+  seconds?: number | null;
+  thirds?: number | null;
   winPercent?: number | null;
   placePercent?: number | null;
+}
+/** An amount (min = max) or a range, in US dollars. */
+export interface Money {
+  min: number;
+  max: number;
+  /** A Canadian track's amount in Canadian dollars, which is what is actually paid there. */
+  original?: { min: number; max: number };
+  /** The server had no exchange rate: min and max are Canadian dollars. */
+  currency?: "CAD";
+}
+/** What a horse can be bought (claimed) for out of a race. */
+export interface ClaimPrice extends Money {
+  /** optional: only horses entered for the price can be claimed. */
+  kind: "claiming" | "optional";
+}
+/** A race's conditions, read by our server from the track's entry sheet, FormFav's class text and the horses entered. */
+export interface RaceConditions {
+  type: string | null;
+  claiming: "all" | "optional" | null;
+  claim: ClaimPrice | null;
+  /** Who gave the price: FormFav, or the track's own entry sheet. */
+  priceFrom: "formfav" | "track" | null;
+  purse: Money | null;
+  starterLimit: Money | null;
+  /** `from`: listed by FormFav, worked out from the entries, or (field) only describing who is entered. */
+  ages: { label: string; from: "listed" | "entries" } | null;
+  sex: { label: string; from: "listed" | "entries" | "field" } | null;
 }
 export interface Runner {
   number: number | null;
@@ -61,6 +93,18 @@ export interface Runner {
   speedMap: { runningStyle?: string | null; earlySpeedIndex?: number | null; settlingPosition?: number | null } | null;
   classProfile: { currentRating?: number | null; peakRating?: number | null; trend?: string | null } | null;
   badges: { label: string | null; sentiment: string | null; detail: string | null }[];
+  // Newer servers:
+  earnings?: number | null;
+  /** It has raced before, but FormFav has none of those starts. */
+  missingStarts?: boolean;
+  /** What this horse can be claimed for in this race, from the track's entry sheet. */
+  claimPrice?: ClaimPrice | null;
+  /** In a claiming race, but it can't be claimed this time. */
+  claimWaived?: boolean;
+  /** The last claiming price known for it before this race. */
+  lastClaim?: (ClaimPrice & { date: string; track: string | null }) | null;
+  /** price: today's claiming price is under `lastClaim`. class: FormFav rates this race under the horse's level. */
+  drop?: { price: boolean; class: { big: boolean; from: number | null; to: number | null } | null };
 }
 export interface RaceForm {
   date: string | null;
@@ -104,6 +148,9 @@ export interface RaceDetail {
   form: RaceForm;
   predictions: Predictions | null;
   results: Results | null;
+  /** Newer servers. */
+  conditions?: RaceConditions;
+  breed?: Breed | "mixed" | null;
 }
 
 export interface RunnerHit {
@@ -215,7 +262,7 @@ export interface ListParams {
   codes: IndexCode[];
   countries: Country[];
 }
-export interface HorseRow {
+export interface HorseRow extends BreedInfo {
   name: string;
   code: IndexCode;
   countries: string[];
@@ -257,6 +304,9 @@ export interface HorseStart {
   country: string;
   raceNumber: number | null;
   raceName: string | null;
+  /** Newer servers: "Maiden claiming" …, and the claiming price when FormFav lists one. */
+  raceType?: string | null;
+  claim?: ClaimPrice | null;
   /** As FormFav writes it, e.g. "1308m" (newer servers). */
   distance?: string | null;
   startTime: string | null;
@@ -268,8 +318,23 @@ export interface HorseStart {
   jockey: string | null;
   trainer: string | null;
 }
+/** From the card of a horse's latest race: its record and earnings are from before that race. */
+export interface HorseProfile {
+  date: string;
+  track: string | null;
+  sex: string | null;
+  age: number | null;
+  sire: string | null;
+  dam: string | null;
+  earnings: number | null;
+  record: { starts: number; wins: number; seconds: number | null; thirds: number | null } | null;
+  /** It has raced before, but FormFav has none of those starts. */
+  incomplete: boolean;
+}
 export interface HorseDetail extends HorseRow {
   history: HorseStart[];
+  /** Newer servers; null when FormFav has no card for it now. */
+  profile?: HorseProfile | null;
   /** Newer servers: false when the horse is only in the Stayblz race history (not raced in the last 30 days). */
   inWindow?: boolean;
   /** Its Stayblz race-history record (window + older runs), null without older runs. */
@@ -291,6 +356,7 @@ export interface OlderHorse {
   country?: string | null;
   sire?: string | null;
   dam?: string | null;
+  breed?: Breed | null;
   /** history = in the Stayblz race history (with its runs); formfav = FormFav's profile only. */
   source: "history" | "formfav";
   countryConfirmed: boolean;
@@ -329,6 +395,7 @@ export interface OverviewRace {
   raceName: string | null;
   raceClass: string | null;
   distance: string | null;
+  breed?: Breed | "mixed" | null;
   startTime: string | null;
   /** Runners not scratched. */
   runners: number;

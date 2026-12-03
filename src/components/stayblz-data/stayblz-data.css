@@ -129,6 +129,13 @@
 .sd-ff-facts > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--gx-surface-solid, var(--surface)); min-width: 0; }
 .sd-ff-facts dt { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gx-muted); }
 .sd-ff-facts dd { margin: 0; font-size: 0.9rem; font-weight: 650; overflow-wrap: anywhere; }
+.sd-ff-facts dd small { display: block; margin-top: 2px; font-size: 0.74rem; font-weight: 500; color: var(--gx-muted); }
+.sd-ff-facts dd small .cm-link { font-size: inherit; color: var(--gx-accent); text-decoration: underline; text-underline-offset: 2px; }
+.sd-ff-drops { display: flex; flex-direction: column; gap: 6px; }
+.sd-ff-drops ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.86rem; }
+.sd-ff-drops li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.sd-ff-drops li span { color: var(--gx-muted); overflow-wrap: anywhere; }
+.sd-ff-incomplete { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--gx-warn, var(--gold)) 45%, transparent); border-radius: 12px; font-size: 0.86rem; background: color-mix(in srgb, var(--gx-warn, var(--gold)) 10%, transparent); }
 
 @media (max-width: 560px) {
   .sd-modal-body { padding: 18px 14px; }

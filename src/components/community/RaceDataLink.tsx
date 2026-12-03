@@ -5,8 +5,6 @@ import { useConfirm } from "../ui/Confirm";
 const LinkRacingHorseDialog = lazy(() => import("../virtual/LinkRacingHorseDialog"));
 import { community, type HorseDetail } from "./api";
 
-const CODE_LABEL = { gallops: "Thoroughbreds", harness: "Harness" } as const;
-
 /**
  * A horse profile's race-data card. Owner: link the horse to the racing horse it is (US/Canada race cards; one owner
  * per racing horse), turn its alerts on/off, unlink. Others: who linked it, so it reads as the owner's claim, not a
@@ -77,7 +75,9 @@ export default function RaceDataLink({ horse, onChange }: { horse: HorseDetail; 
         <>
           <p>
             {lead ? "Linked to " : horse.mine ? "Race data linked by the lead owner: " : "Race data linked by the owner: "}
-            <strong>{link.name}</strong> · {CODE_LABEL[link.code] ?? link.code}
+            <strong>{link.name}</strong>
+            {/* Race data keeps the horse's own breed up to date while it's linked. */}
+            {horse.breed && ` · ${horse.breed}`}
           </p>
           {lead && (
             <>

@@ -7,6 +7,7 @@ import YourHorsesPanel from "../components/overview/YourHorsesPanel";
 import { useFormFavOverview } from "../components/overview/raceWatch";
 import type { DashOpen } from "../components/overview/DashboardDialogs";
 import type { OverviewRace, OverviewResult, RaceWhere } from "../components/stayblz-data/formfavApi";
+import { breedLabel, raceBreedLabel } from "../components/stayblz-data/breed";
 import { clock, pct, regionName } from "../components/stayblz-data/formfavUi";
 import { dateLabel } from "../components/racing/format";
 import ProfileNudge from "../components/account/ProfileNudge";
@@ -17,7 +18,6 @@ import "../components/overview/overview-glass.css";
 import { RACE_HORSES_PATH } from "../components/virtual/api";
 
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
-const codeName = (c: string) => (c === "harness" ? "Harness" : "Thoroughbred");
 
 const Arrow = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -221,7 +221,7 @@ export default function Dashboard() {
                 <th scope="row">{raceName(r)}</th>
                 <td>
                   {r.track ?? r.slug}
-                  <small className="gd-cell-sub">{[codeName(r.code), regionName(r.country)].join(" · ")}</small>
+                  <small className="gd-cell-sub">{[raceBreedLabel(r.breed), regionName(r.country)].filter(Boolean).join(" · ")}</small>
                 </td>
                 <td>{usDistance(r.distance) || "—"}</td>
                 <td>{r.runners || "—"}</td>
@@ -303,7 +303,7 @@ export default function Dashboard() {
                       <th scope="row">
                         <button type="button" className="ov-record-name" onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}>
                           {h.name}
-                          <span>{[codeName(h.code), h.trainer].filter(Boolean).join(" · ")}</span>
+                          <span>{[breedLabel(h), h.trainer].filter(Boolean).join(" · ")}</span>
                         </button>
                       </th>
                       <td>{h.starts}</td>

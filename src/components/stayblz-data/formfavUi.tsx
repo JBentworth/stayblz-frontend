@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
 import { dateLabel } from "../racing/format";
-import type { Country, IndexCode, OlderHorse, PersonRow, RaceCode, StatRow, Zone } from "./formfavApi";
+import { FLAT_LABEL, breedLabel } from "./breed";
+import type { ClaimPrice, Country, IndexCode, Money, OlderHorse, PersonRow, RaceCode, StatRow, Zone } from "./formfavApi";
 
 /** Shared pieces of Stayblz Data → FormFav: filter options, formatting, on/off toggles and small tables. */
 
 export const CODES: { value: RaceCode; key: string; label: string }[] = [
-  { value: "gallops", key: "gallops", label: "Thoroughbreds" },
+  { value: "gallops", key: "gallops", label: FLAT_LABEL },
   { value: "harness", key: "harness", label: "Harness" },
   { value: "greyhounds", key: "greyhounds", label: "Greyhounds" },
 ];
+/** FormFav has no North American greyhound racing, so the A–Z lists cover these two. */
+export const LIST_CODES = CODES.filter((c): c is { value: IndexCode; key: string; label: string } => c.value !== "greyhounds");
 /** FormFav decides which racing falls on a date by the time zone; Stayblz covers North America. */
 export const ZONES: { value: Zone; key: string; label: string }[] = [
   { value: "America/New_York", key: "ny", label: "New York" },
@@ -38,6 +41,26 @@ export const label = (v: string | null | undefined) =>
         .toLowerCase()
         .replace(/^./, (c) => c.toUpperCase())
     : "—";
+/** "Nov 22". */
+export const monthDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+/** "Sun, Nov 22". */
+export const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
+export const money = (v: number) => `$${v.toLocaleString("en-US")}`;
+const range = (m: { min: number; max: number }, sign = "") =>
+  m.min === m.max ? `${sign}${money(m.max)}` : `${sign}${money(m.min)}–${sign}${money(m.max)}`;
+/** "$5,000" or "$8,000–$10,000" in US dollars; "CA$5,000" when the server couldn't convert it. */
+export const moneyText = (m: Money) => range(m, m.currency === "CAD" ? "CA" : "");
+/** "Converted from CA$5,000" for a Canadian track (User, 2026-12-04: prices in US dollars). */
+export const convertedFrom = (m: Money) => (m.original ? `Converted from ${range(m.original, "CA")}` : undefined);
+/** As moneyText, with "(optional)": then the horse may not have been entered for the price. */
+export const claimText = (c: ClaimPrice) => `${moneyText(c)}${c.kind === "optional" ? " (optional)" : ""}`;
+/** A claiming price in a table: the Canadian amount shows when you point at it. */
+export const Price = ({ claim }: { claim: ClaimPrice }) => <span title={convertedFrom(claim)}>{claimText(claim)}</span>;
+/** "12: 2-1-3" (starts: firsts-seconds-thirds). */
+export const recordText = (r: { starts: number; wins: number; seconds: number | null; thirds: number | null }) =>
+  `${r.starts}: ${r.seconds === null || r.thirds === null ? `${r.wins} won` : `${r.wins}-${r.seconds}-${r.thirds}`}`;
+/** FormFav is missing most earlier starts of US horses (checked 2026-12-03: fewer than Equibase for 390 of 423). */
+export const PARTIAL_RECORD = "FormFav doesn't have every US start, so a horse's full career is usually longer than this.";
 export function clock(iso: string | null) {
   if (!iso) return null;
   const d = new Date(iso);
@@ -169,17 +192,16 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 
 export const rateCols = (r: StatRow) => [n(r.totalStarts), n(r.wins), pct(r.winRate as number | null), pct(r.placeRate as number | null)];
 
-const OLDER_CODE_LABEL: Record<IndexCode, string> = { gallops: "Thoroughbred", harness: "Harness" };
 const olderDay = (iso: string) => dateLabel(iso.slice(0, 10), "short");
 
 /** One line about an older horse: where its record comes from, last race, pedigree. */
 export function olderHorseFacts(h: OlderHorse) {
   return [
     h.source === "history" ? "Stayblz history" : "FormFav profile",
-    OLDER_CODE_LABEL[h.code],
+    breedLabel(h),
     h.country ? regionName(h.country.slice(0, 2)) : null,
     h.lastDate ? `last raced ${olderDay(h.lastDate)}` : null,
-    h.source === "history" && h.starts !== null ? `${h.starts} ${h.starts === 1 ? "start" : "starts"} · ${h.wins ?? 0} ${h.wins === 1 ? "win" : "wins"}` : h.starts ? `${h.starts} career starts` : null,
+    h.source === "history" && h.starts !== null ? `${h.starts} ${h.starts === 1 ? "start" : "starts"} · ${h.wins ?? 0} ${h.wins === 1 ? "win" : "wins"}` : h.starts ? `${h.starts} ${h.starts === 1 ? "start" : "starts"} on FormFav` : null,
     h.sire || h.dam ? `${h.sire ?? "?"} – ${h.dam ?? "?"}` : null,
   ]
     .filter(Boolean)

@@ -56,7 +56,7 @@ export type VirtualListHorse = VirtualHorse & {
     earningsCents: number | null;
   } | null;
   /** Linked to race data: its numbers in the US/Canada window (null when it has no runs there now). */
-  race?: Pick<HorseRow, "starts" | "wins" | "places" | "lastStart" | "nextEntry" | "trainer"> | null;
+  race?: Pick<HorseRow, "breed" | "breedSure" | "starts" | "wins" | "places" | "lastStart" | "nextEntry" | "trainer"> | null;
 };
 
 export type VirtualEntry = {

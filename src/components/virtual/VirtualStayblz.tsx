@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useWorkspace } from "../../workspace";
 import { horseImageUrl, money } from "../community/api";
+import { breedLabel } from "../stayblz-data/breed";
 import PublicHorsesPanel from "./PublicHorsesPanel";
 // Race data (Stayblz Data's FormFav code) loads only when Public horses is opened.
 const RacingHorsesPanel = lazy(() => import("./RacingHorsesPanel"));
@@ -324,7 +325,7 @@ function RaceCardBody({ h }: { h: VirtualListHorse }) {
     <span className="vs-card-body">
       <span className="vs-badge is-formfav">{SOURCE_LABELS.formfav}</span>
       <strong>{h.name}</strong>
-      <small>{[h.formfav?.code === "harness" ? "Harness" : "Thoroughbred", h.race?.trainer ?? h.trainer].filter(Boolean).join(" · ")}</small>
+      <small>{[breedLabel({ code: h.formfav?.code, ...h.race }) || h.breed, h.race?.trainer ?? h.trainer].filter(Boolean).join(" · ")}</small>
       {h.race ? (
         <small className="vs-card-stats">
           Last 30 days: {h.race.starts} start{h.race.starts === 1 ? "" : "s"} · {h.race.wins} win{h.race.wins === 1 ? "" : "s"} · {h.race.places} top 3

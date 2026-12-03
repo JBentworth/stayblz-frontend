@@ -1,4 +1,5 @@
 import { api } from "../../api";
+import type { BreedInfo } from "../stayblz-data/breed";
 import { formFav, type IndexCode } from "../stayblz-data/formfavApi";
 import { olderHorseFacts } from "../stayblz-data/formfavUi";
 import { virtualHorsePath } from "../virtual/api";
@@ -10,7 +11,7 @@ import { virtualHorsePath } from "../virtual/api";
  * Older horses too (boss, 2026-11-30: "all the horses … even the old horse data"): US/Canada horses out of the 30-day
  * window (Stayblz race history, then FormFav's profiles) and the earlier published racing records (/racing/horses/:id).
  */
-export type RaceHit = { name: string; code: IndexCode; countries: string[]; starts: number; wins: number; to: string };
+export type RaceHit = BreedInfo & { name: string; code: IndexCode; countries: string[]; starts: number; wins: number; to: string };
 export type VirtualHit = { id: string; name: string; breed: string; to: string };
 export type OlderHit = { key: string; name: string; code: IndexCode; source: "history" | "formfav"; facts: string; to: string };
 export type PublishedHit = { id: string; name: string; facts: string; to: string };
@@ -27,6 +28,8 @@ export async function searchRaceHorses(text: string, signal: AbortSignal): Promi
   return page.records.slice(0, 4).map((h) => ({
     name: h.name,
     code: h.code,
+    breed: h.breed,
+    breedSure: h.breedSure,
     countries: h.countries,
     starts: h.starts,
     wins: h.wins,

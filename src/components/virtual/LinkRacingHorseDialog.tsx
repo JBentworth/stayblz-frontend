@@ -4,7 +4,7 @@ import DialogHead from "../ui/DialogHead";
 import { TopLayer } from "../community/HorseShare";
 import { dateLabel, ordinal } from "../racing/format";
 import { formFav, type HorseRow, type IndexCode } from "../stayblz-data/formfavApi";
-import { codeLabel } from "../stayblz-data/FormFavLists";
+import { breedLabel } from "../stayblz-data/breed";
 import { regionName } from "../stayblz-data/formfavUi";
 import { olderHorseFacts, useOlderHorses } from "../stayblz-data/OlderResults";
 import type { OlderHorse } from "../stayblz-data/formfavApi";
@@ -111,7 +111,7 @@ export default function LinkRacingHorseDialog({
                     <span className="vs-result-text">
                       <strong>{h.name}</strong>
                       <small>
-                        {[codeLabel(h.code), h.countries.map(regionName).join(" · "), h.trainer && `Trainer ${h.trainer}`].filter(Boolean).join(" · ")}
+                        {[breedLabel(h), h.countries.map(regionName).join(" · "), h.trainer && `Trainer ${h.trainer}`].filter(Boolean).join(" · ")}
                       </small>
                       <small>
                         {[

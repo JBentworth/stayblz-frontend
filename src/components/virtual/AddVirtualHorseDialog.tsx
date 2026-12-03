@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../../api";
-import { formFav, type HorseRow, type IndexCode, type OlderHorse } from "../stayblz-data/formfavApi";
+import { formFav, type HorseRow, type OlderHorse } from "../stayblz-data/formfavApi";
+import { breedLabel } from "../stayblz-data/breed";
 import { olderHorseFacts, useOlderHorses } from "../stayblz-data/OlderResults";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
@@ -151,7 +152,6 @@ function StayblzSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: Public
   );
 }
 
-const CODE_LABEL: Record<IndexCode, string> = { gallops: "Thoroughbred", harness: "Harness" };
 const COUNTRY_LABEL: Record<string, string> = { us: "United States", ca: "Canada" };
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
@@ -206,7 +206,7 @@ function RaceDataSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: Horse
                 <span className="vs-result-text">
                   <strong>{h.name}</strong>
                   <small>
-                    {[CODE_LABEL[h.code] ?? h.code, h.countries.map((c) => COUNTRY_LABEL[c] ?? c.toUpperCase()).join(" · "), h.trainer && `Trainer ${h.trainer}`]
+                    {[breedLabel(h), h.countries.map((c) => COUNTRY_LABEL[c] ?? c.toUpperCase()).join(" · "), h.trainer && `Trainer ${h.trainer}`]
                       .filter(Boolean)
                       .join(" · ")}
                   </small>

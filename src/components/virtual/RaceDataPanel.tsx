@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { dateLabel, ordinal } from "../racing/format";
-import { Career, codeLabel, whereOf } from "../stayblz-data/FormFavLists";
+import { Career, whereOf } from "../stayblz-data/FormFavLists";
+import { breedLabel } from "../stayblz-data/breed";
 import { RunnerStatsView } from "../stayblz-data/formfavDialogs";
 import { Table, clock } from "../stayblz-data/formfavUi";
 import type { RaceWhere } from "../stayblz-data/formfavApi";
@@ -38,7 +39,7 @@ export default function RaceDataPanel({
     <section className="vs-live vs-racedata" aria-label="Race data">
       <div className="vs-block-head">
         <h3>
-          Race data <small>{codeLabel(data.code)} · US and Canada race cards</small>
+          Race data <small>{[breedLabel({ code: data.code, ...h }), "US and Canada race cards"].filter(Boolean).join(" · ")}</small>
         </h3>
         <span className="vs-followers">{data.followers} following on Stayblz</span>
       </div>
@@ -136,10 +137,10 @@ export default function RaceDataPanel({
       )}
       {data.available &&
         (career ? (
-          <div className="sd-ff-career">{data.runnerId ? <RunnerStatsView id={data.runnerId} /> : <Career name={data.name} code={data.code} />}</div>
+          <div className="sd-ff-career">{data.runnerId ? <RunnerStatsView id={data.runnerId} code={data.code} /> : <Career name={data.name} code={data.code} />}</div>
         ) : (
           <button type="button" className="vs-btn" onClick={() => setCareer(true)}>
-            Show career stats
+            Show FormFav record
           </button>
         ))}
       <p className="vs-muted vs-credit">

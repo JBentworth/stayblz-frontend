@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Empty, Icon, Skeletons } from "../community/ui";
 import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
+import { raceBreedLabel } from "./breed";
 import { errorText } from "./detail";
 import { formFav, type IndexCode, type Meeting, type MeetingRace, type Meetings, type RaceWhere } from "./formfavApi";
 import { RaceDialog, StatsDialog } from "./formfavDialogs";
@@ -279,7 +280,9 @@ function MeetingCard({ meeting, showDate, onRace }: { meeting: Meeting; showDate
   const [expanded, setExpanded] = useState(false);
   const first = clock(meeting.races.find((r) => r.startTime)?.startTime ?? null);
   const listId = `ff-${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
-  const code = CODES.find((c) => c.value === meeting.raceCode)?.label;
+  // One breed for the whole meeting, or each race's own next to it.
+  const breeds = [...new Set(meeting.races.map((r) => raceBreedLabel(r.breed)).filter(Boolean))];
+  const code = breeds.length === 1 ? breeds[0] : CODES.find((c) => c.value === meeting.raceCode)?.label;
   return (
     <div className="sd-card sd-ff-meeting gx-glass">
       <button
@@ -320,7 +323,7 @@ function MeetingCard({ meeting, showDate, onRace }: { meeting: Meeting; showDate
                 <span className="sd-ff-rmain">
                   <span>{r.name ?? `Race ${r.number}`}</span>
                   <small>
-                    {[clock(r.startTime), usDistance(r.distance), r.raceClass, r.runners !== null ? `${r.runners} runners` : null]
+                    {[clock(r.startTime), usDistance(r.distance), r.raceClass, breeds.length > 1 && raceBreedLabel(r.breed), r.runners !== null ? `${r.runners} runners` : null]
                       .filter(Boolean)
                       .join(" · ")}
                   </small>

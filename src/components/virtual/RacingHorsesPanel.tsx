@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { dateLabel, ordinal } from "../racing/format";
-import { HorseDialog, codeLabel } from "../stayblz-data/FormFavLists";
+import { HorseDialog } from "../stayblz-data/FormFavLists";
+import { breedLabel } from "../stayblz-data/breed";
 import { RaceDialog, StatsDialog } from "../stayblz-data/formfavDialogs";
-import { COUNTRIES, Toggles, regionName, type StatsTarget } from "../stayblz-data/formfavUi";
+import { COUNTRIES, LIST_CODES, Toggles, regionName, type StatsTarget } from "../stayblz-data/formfavUi";
 import type { Country, IndexCode, ListMeta, ListPage, RaceWhere } from "../stayblz-data/formfavApi";
 import PagedList from "../stayblz-data/PagedList";
 import type { RacingHorseRow, VirtualApi, VirtualMode } from "./api";
@@ -17,10 +18,6 @@ import "../stayblz-data/stayblz-data.css";
  * date, and sends alerts when it's entered, scratched or has run.
  */
 const PAGE_SIZE = 20;
-const CODES: { value: IndexCode; key: string; label: string }[] = [
-  { value: "gallops", key: "gallops", label: "Thoroughbreds" },
-  { value: "harness", key: "harness", label: "Harness" },
-];
 const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
 const keyOf = (r: { name: string; code: string }) => `${r.code}|${r.name.toLowerCase()}`;
 
@@ -71,7 +68,7 @@ export default function RacingHorsesPanel({
   return (
     <section className="vs-racing" aria-label="Racing horses">
       {filters && <div className="cm-toolbar gx-glass sd-ff-toolbar vs-rtoolbar">
-        <Toggles label="Code" options={CODES} value={codes} onChange={setCodes} />
+        <Toggles label="Code" options={LIST_CODES} value={codes} onChange={setCodes} />
         <Toggles label="Country" options={COUNTRIES} value={countries} onChange={setCountries} />
         <label className="vs-check">
           <input type="checkbox" checked={tracking} onChange={(e) => setTracking(e.target.checked)} />
@@ -111,8 +108,7 @@ export default function RacingHorsesPanel({
           return (
             <article className="sd-card gx-glass sd-ff-row vs-rcard" data-horse={h.name}>
               <span className="sd-track">
-                {h.countries.length ? `${h.countries.map(regionName).join(" · ")} · ` : ""}
-                {codeLabel(h.code)}
+                {[...h.countries.map(regionName), breedLabel(h)].filter(Boolean).join(" · ")}
               </span>
               <button type="button" className="vs-rname" onClick={() => (id ? onOpenTracked(id) : setOpen({ name: h.name, code: h.code }))}>
                 <strong className="sd-title">{h.name}</strong>

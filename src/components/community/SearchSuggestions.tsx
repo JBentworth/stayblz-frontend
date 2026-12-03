@@ -12,6 +12,7 @@ import {
   type RaceHit,
   type VirtualHit,
 } from "./quickSearchSources";
+import { breedLabel } from "../stayblz-data/breed";
 import { Avatar, Icon } from "./ui";
 
 export type Suggestion =
@@ -261,7 +262,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
                   <small>
-                    {h.code === "harness" ? "Harness" : "Thoroughbred"} · In Entries &amp; Results
+                    {[breedLabel(h), "In Entries & Results"].filter(Boolean).join(" · ")}
                   </small>
                 </span>
                 <span className="gx-suggest-meta">

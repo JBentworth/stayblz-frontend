@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { dateLabel } from "../racing/format";
 import { DetailShell, DetailState, useDetail } from "./detail";
-import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
-import { Bar, Facts, Table, clock, label, n, pct, rateCols, text, type StatsTarget } from "./formfavUi";
+import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceConditions, type RaceDetail, type RaceWhere, type Runner } from "./formfavApi";
+import { raceBreedLabel } from "./breed";
+import { Bar, Facts, PARTIAL_RECORD, Price, Table, claimText, clock, convertedFrom, label, money, moneyText, monthDay, n, pct, rateCols, recordText, text, type StatsTarget } from "./formfavUi";
+import { trackEntriesUrl } from "./trackLinks";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
@@ -10,6 +12,111 @@ import { fromMetres, hasMetres, usDistance } from "./usDistance";
 // ── Race ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 type RaceView = "form" | "predictions" | "result";
+
+/** Boss, 2026-12-03: the claiming price, and whether it's a fillies & mares race, colts & geldings, etc. */
+function Conditions({ c, data, track }: { c: RaceConditions; data: RaceDetail; track: string }) {
+  const entries = trackEntriesUrl(track);
+  const atTrack = (words: string) =>
+    entries && (
+      <a className="cm-link" href={entries} target="_blank" rel="noopener noreferrer">
+        {words}
+      </a>
+    );
+  const limit = c.starterLimit;
+  return (
+    <Facts
+      items={[
+        ["Race type", c.type],
+        [
+          "Claiming price",
+          c.claiming && (
+            <>
+              {c.claim ? claimText(c.claim) : "Not listed"}
+              {c.claim?.original && <small>{convertedFrom(c.claim)}</small>}
+              <small>
+                {c.claiming === "optional"
+                  ? "Only horses entered for a price can be claimed"
+                  : c.claim
+                    ? `Any horse in the race can be claimed${data.form.runners.some((r) => r.claimWaived) ? ", except where it says otherwise below" : ""}`
+                    : "FormFav hasn't sent a price for this race"}
+              </small>
+              {c.claim
+                ? c.priceFrom === "track" && <small>{atTrack("From the track's entry sheet") ?? "From the track's entry sheet"}</small>
+                : entries && <small>{atTrack("See the track's entries")}</small>}
+            </>
+          ),
+        ],
+        [
+          "Purse",
+          c.purse && (
+            <>
+              {moneyText(c.purse)}
+              {c.purse.original && <small>{convertedFrom(c.purse)}</small>}
+            </>
+          ),
+        ],
+        [
+          "Has started for",
+          limit && (
+            <>
+              {moneyText(limit)} or less
+              {limit.original && <small>{convertedFrom(limit)}</small>}
+            </>
+          ),
+        ],
+        [
+          "Sex",
+          c.sex && (
+            <>
+              {c.sex.label}
+              {c.sex.from === "entries" && <small>Going by the horses entered</small>}
+            </>
+          ),
+        ],
+        ["Ages", c.ages?.label],
+        ["Distance", usDistance(data.form.distance) || null],
+        ["Breed", raceBreedLabel(data.breed) || null],
+      ]}
+    />
+  );
+}
+
+/** Why a horse counts as dropping in class, or null. The data can't say whether that makes it a bargain. */
+function dropReason(r: Runner, c: RaceConditions) {
+  const { price, class: level } = r.drop ?? { price: false, class: null };
+  const now = r.claimPrice ?? c.claim;
+  const reasons = [
+    price && r.lastClaim && now && `ran for ${claimText(r.lastClaim)} on ${monthDay(r.lastClaim.date)}, now ${claimText(now)}`,
+    level && (level.from !== null && level.to !== null ? `FormFav class rating ${level.from}, this race ${level.to}` : "FormFav rates this race below its level"),
+  ].filter(Boolean);
+  return reasons.length ? reasons.join(" · ") : null;
+}
+function Drops({ c, runners, name }: { c: RaceConditions; runners: Runner[]; name: (n: string | null) => ReactNode }) {
+  const rows = runners.flatMap((r) => {
+    const why = r.scratched ? null : dropReason(r, c);
+    return why ? [{ r, why }] : [];
+  });
+  if (!c.claiming || !rows.length) return null;
+  return (
+    <section className="sd-ff-drops" aria-label="Dropping in class">
+      <h3>Dropping in class</h3>
+      <ul>
+        {rows.map(({ r, why }) => (
+          <li key={`${r.number}-${r.name}`}>
+            {name(r.name)} <span>{why}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** FormFav's record before this race. It has only some US starts, so counts are shown rather than win and place rates. */
+function RunnerRecord({ r }: { r: Runner }) {
+  const o = r.stats?.overall;
+  if (o?.starts) return <>{recordText({ starts: o.starts, wins: o.wins ?? 0, seconds: o.seconds ?? null, thirds: o.thirds ?? null })}</>;
+  return r.missingStarts ? <small title="It has raced before, but FormFav has none of those starts">Missing</small> : <>—</>;
+}
 
 export function RaceDialog({
   where,
@@ -26,6 +133,8 @@ export function RaceDialog({
   const { data, error, retry } = useDetail(() => formFav.race(where));
   const [view, setView] = useState<RaceView>("form");
   const form = data?.form;
+  const prices = !!form?.runners.some((r) => r.claimPrice || r.claimWaived);
+  const priced = !!form?.runners.some((r) => r.lastClaim);
   const horseCode: IndexCode | null = where.code === "gallops" || where.code === "harness" ? where.code : null;
   // User, 2026-12-01: the horse in a race's details opens its details, like jockeys and trainers open their stats.
   const runner = (name: string | null) =>
@@ -58,11 +167,10 @@ export function RaceDialog({
             <h2>{form.raceName ?? `Race ${form.raceNumber}`}</h2>
             <p className="sd-facts">
               {[
-                usDistance(form.distance),
-                form.raceClass,
+                ...(data.conditions ? [] : [usDistance(form.distance), form.raceClass]),
                 form.condition,
                 form.weather,
-                form.prizeMoney && /^\d+$/.test(form.prizeMoney)
+                data.conditions?.purse ? null : form.prizeMoney && /^\d+$/.test(form.prizeMoney)
                   ? `${Number(form.prizeMoney).toLocaleString()} prize money`
                   : form.prizeMoney,
                 form.numberOfRunners !== null ? `${form.numberOfRunners} runners` : null,
@@ -84,6 +192,9 @@ export function RaceDialog({
             </p>
           </header>
 
+          {data.conditions && <Conditions c={data.conditions} data={data} track={where.track} />}
+          {data.conditions && <Drops c={data.conditions} runners={form.runners} name={runner} />}
+
           <nav className="cm-seg" aria-label="Race views">
             <button type="button" aria-pressed={view === "form"} onClick={() => setView("form")}>
               Form
@@ -96,9 +207,10 @@ export function RaceDialog({
             </button>
           </nav>
 
+          {view === "form" && where.code === "gallops" && <p className="sd-muted">Record: starts and 1st-2nd-3rd before this race. {PARTIAL_RECORD}</p>}
           {view === "form" && (
             <Table
-              head={["#", "Runner", "Bar", "Jockey", "Trainer", "Wt", "Form", "Win", "Place"]}
+              head={["#", "Runner", ...(prices ? ["Claim price"] : []), ...(priced ? ["Last claim price"] : []), "Record", "Earnings", "Form", "Jockey", "Trainer", "Bar", "Wt"]}
               rows={form.runners.map((r) => ({
                 key: `${r.number}-${r.name}`,
                 scratched: r.scratched,
@@ -117,13 +229,25 @@ export function RaceDialog({
                       </span>
                     )}
                   </>,
-                  r.barrier ?? "—",
+                  ...(prices ? [r.claimWaived ? <small>Can't be claimed</small> : r.claimPrice ? <Price claim={r.claimPrice} /> : "—"] : []),
+                  ...(priced
+                    ? [
+                        r.lastClaim ? (
+                          <>
+                            <Price claim={r.lastClaim} /> <small>{monthDay(r.lastClaim.date)}</small>
+                          </>
+                        ) : (
+                          "—"
+                        ),
+                      ]
+                    : []),
+                  <RunnerRecord r={r} />,
+                  r.earnings ? money(r.earnings) : "—",
+                  <code>{r.form ?? "—"}</code>,
                   person("jockey", r.jockey),
                   person("trainer", r.trainer),
+                  r.barrier ?? "—",
                   r.weight ?? "—",
-                  <code>{r.form ?? "—"}</code>,
-                  pct(r.stats?.overall?.winPercent),
-                  pct(r.stats?.overall?.placePercent),
                 ],
               }))}
               empty="No runners listed yet."
@@ -299,7 +423,8 @@ export function PersonStatsView({
   );
 }
 
-export function RunnerStatsView({ id }: { id: number }) {
+/** `code` "harness" leaves out the note on missing starts (checked for flat racing only). */
+export function RunnerStatsView({ id, code }: { id: number; code?: string }) {
   const { data, error, retry } = useDetail(() => formFav.runner(id));
   if (!data) return <DetailState error={error} retry={retry} />;
   const r = data.runner ?? {};
@@ -319,10 +444,11 @@ export function RunnerStatsView({ id }: { id: number }) {
             .join(" · ")}
         </p>
         <p className="sd-facts">
-          {n(c.totalStarts)} starts · {n(c.wins)}-{n(c.seconds)}-{n(c.thirds)} · {pct(c.winRate as number | null)} win ·{" "}
+          {n(c.totalStarts)} {c.totalStarts === 1 ? "start" : "starts"} · {n(c.wins)}-{n(c.seconds)}-{n(c.thirds)} · {pct(c.winRate as number | null)} win ·{" "}
           {pct(c.placeRate as number | null)} place
           {typeof r.lastRaceDate === "string" && ` · last start ${dateLabel(r.lastRaceDate, "short")}`}
         </p>
+        {code !== "harness" && <p className="sd-muted">{PARTIAL_RECORD}</p>}
       </header>
       <Facts
         items={[
