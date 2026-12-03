@@ -438,3 +438,86 @@ test("Barn office customers: the client list opens each customer's page with wha
   await expect(page.getByText("Van to Keeneland")).toBeVisible();
   await expect(page.getByRole("link", { name: "New invoice" }).last()).toHaveAttribute("href", `/workspace/billing/invoices/new?clientId=${client.id}`);
 });
+
+test("pay link: a card whose bank wants a check (3-D Secure) is confirmed, then paid; nothing is sent twice", async ({ page }) => {
+  const token = "c".repeat(64);
+  let pays = 0;
+  const checks: unknown[] = [];
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === `/api/pay/${token}`) return route.fulfill({ json: { invoice: invoice(), signedIn: false, canPayOnline: true } });
+    if (path === `/api/pay/${token}/pay`) {
+      pays++;
+      return route.fulfill({
+        status: 202,
+        json: { payment: { id: "p9", status: "pending", needsAction: true, amount: 143250, channel: "card", method: {}, refunded: 0, createdAt: "2026-12-03T12:00:00Z" }, invoice: invoice(), paid: false, action: { type: "confirm", paymentId: "p9", clientSecret: "tpc_x_3ds_secret_test" } },
+      });
+    }
+    if (path === `/api/pay/${token}/payments/p9/check`) {
+      checks.push(route.request().postDataJSON());
+      return route.fulfill({ json: { payment: { id: "p9", status: "succeeded", amount: 143250, channel: "card", method: {}, refunded: 0, createdAt: "2026-12-03T12:00:00Z" }, invoice: invoice({ status: "paid", paid: 143250, due: 0 }), paid: true } });
+    }
+    return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+  });
+  await page.goto(`/pay/${token}`);
+  const box = page.getByRole("complementary", { name: "Payment" });
+  await box.getByLabel("Card number").fill("4242 4242 4242 4242");
+  await box.getByLabel("Expiry").fill("12/34");
+  await box.getByLabel("Security code").fill("123");
+  await box.getByLabel("Name on the card").fill("Joe Jones");
+  await box.getByRole("button", { name: "Pay $1,432.50" }).click();
+  const bank = page.getByRole("alertdialog", { name: "Your bank wants you to confirm this payment" });
+  await expect(bank).toContainText("Test mode");
+  await bank.getByRole("button", { name: "Approve the payment" }).click();
+  await expect(box.getByText("Paid. Thank you.")).toBeVisible();
+  expect(pays).toBe(1);
+  expect(checks).toEqual([{ testAction: "approve" }]);
+});
+
+test("pay link: a stable that can't take cards right now says so instead of showing card fields", async ({ page }) => {
+  const token = "d".repeat(64);
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === `/api/pay/${token}`) return route.fulfill({ json: { invoice: invoice(), signedIn: false, canPayOnline: false } });
+    return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+  });
+  await page.goto(`/pay/${token}`);
+  const box = page.getByRole("complementary", { name: "Payment" });
+  await expect(box.getByText("can't take card or bank payments through Stayblz right now")).toBeVisible();
+  await expect(box.getByLabel("Card number")).toHaveCount(0);
+});
+
+test("live processor this app version has no fields for: no 'test mode' claim, an honest refresh message, nothing sent", async ({ page }) => {
+  const token = "e".repeat(64);
+  let pays = 0;
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === `/api/pay/${token}`)
+      return route.fulfill({
+        json: { invoice: invoice(), signedIn: false, canPayOnline: true, processor: { provider: "newpay", live: true, label: "Newpay", publishableKey: "pk_live_x", payoutBankInStayblz: false } },
+      });
+    if (path === `/api/pay/${token}/pay`) pays++;
+    return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+  });
+  await page.goto(`/pay/${token}`);
+  const box = page.getByRole("complementary", { name: "Payment" });
+  await expect(box.getByText("Card payments through Newpay need the latest version of Stayblz. Refresh the page.")).toBeVisible();
+  await expect(page.getByText("Test mode", { exact: true })).toHaveCount(0);
+  await box.getByRole("button", { name: "Pay $1,432.50" }).click();
+  await expect(box.getByRole("alert").filter({ hasText: "Refresh the page to pay" })).toBeVisible();
+  expect(pays).toBe(0);
+});
+
+test("the test-mode notice shows once the server says it's the test processor, and never on a live one", async ({ page }) => {
+  const token = "f".repeat(64);
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === `/api/pay/${token}`)
+      return route.fulfill({ json: { invoice: invoice(), signedIn: false, canPayOnline: true, processor: { provider: "test", live: false, label: "Stayblz test processor", publishableKey: null, payoutBankInStayblz: true } } });
+    if (path === "/api/pay/processor") return route.fulfill({ json: { processor: { provider: "test", live: false, label: "Stayblz test processor", publishableKey: null, payoutBankInStayblz: true } } });
+    return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+  });
+  await page.goto(`/pay/${token}`);
+  await expect(page.getByText("Test mode", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Payment" }).getByLabel("Card number")).toBeVisible();
+});

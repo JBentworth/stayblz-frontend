@@ -4,11 +4,13 @@ import { useConfirm } from "../../ui/Confirm";
 import { dateText, money, newKey, unknownOutcome } from "../billingApi";
 import { useLoad } from "../useLoad";
 import { useStableBilling } from "./stableBillingApi";
+import { testTag, useProcessor } from "../processor/processor";
 
 /** The stable's Stayblz balance and payouts to its bank account (owner only). */
 export default function StablePayouts({ role, hasPayoutBank }: { role: string; hasPayoutBank: boolean }) {
   const billing = useStableBilling();
   const confirm = useConfirm();
+  const processor = useProcessor();
   const data = useLoad(() => billing.payouts(), [billing]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -25,7 +27,7 @@ export default function StablePayouts({ role, hasPayoutBank }: { role: string; h
     try {
       const r = await billing.payout({ key: key.current });
       key.current = newKey();
-      setNotice(r.payout.status === "paid" ? `${money(r.payout.amount_cents)} is on its way${r.payout.arrives_on ? `, arriving about ${dateText(r.payout.arrives_on)}` : ""} (test mode).` : "The bank refused the payout. The money is back in your balance.");
+      setNotice(r.payout.status === "paid" ? `${money(r.payout.amount_cents)} is on its way${r.payout.arrives_on ? `, arriving about ${dateText(r.payout.arrives_on)}` : ""}${testTag(processor)}.` : "The bank refused the payout. The money is back in your balance.");
       void data.reload();
     } catch (e) {
       if (!unknownOutcome(e)) key.current = newKey();

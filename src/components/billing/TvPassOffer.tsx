@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import CheckoutDialog from "./CheckoutDialog";
 import { billingApi, money, per, type CatalogItem } from "./billingApi";
+import { useProcessor } from "./processor/processor";
 
 /** Shown on STAYBLZ TV when live races need the TV Pass and this person doesn't have it. */
 export default function TvPassOffer({ heading, onUnlocked }: { heading: string; onUnlocked: () => void }) {
   const [plan, setPlan] = useState<CatalogItem | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const processor = useProcessor();
   useEffect(() => {
     billingApi
       .overview()
@@ -29,7 +31,7 @@ export default function TvPassOffer({ heading, onUnlocked }: { heading: string; 
           See plans
         </Link>
       </div>
-      <p className="tvg-pass-note">Replays below stay free. Billing is in test mode: no real money is charged.</p>
+      <p className="tvg-pass-note">Replays below stay free.{processor.live ? "" : " Billing is in test mode: no real money is charged."}</p>
       {open && plan && (
         <CheckoutDialog
           item={plan}

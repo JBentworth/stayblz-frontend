@@ -17,7 +17,17 @@ const EVENT_WORDS: Record<string, string> = {
   "payment.processing": "Bank payment started",
   "payment.refunded": "Refunded",
   "invoice.collect_failed": "Autopay try failed",
+  "payment.needs_action": "Waiting for the client's bank check",
+  "refund.returned": "Refund came back",
 };
+const DISPUTE_WORDS: Record<string, string> = {
+  needs_response: "Disputed: waiting for a reply",
+  under_review: "Disputed: under review",
+  won: "Dispute won",
+  lost: "Dispute lost",
+  closed: "Dispute closed",
+};
+const disputeOpen = (p: Payment) => p.dispute?.status === "needs_response" || p.dispute?.status === "under_review" || p.dispute?.status === "lost";
 
 /** One invoice for the stable: send it, share its pay link, take payments, refund, cancel. */
 export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: Record<string, Rate> }) {
@@ -177,10 +187,19 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
                     {dateText(p.createdAt)} · {money(p.amount)}
                     {p.refunded ? ` · ${money(p.refunded)} refunded` : ""}
                   </small>
+                  {p.dispute && (
+                    <span className={`bl-pill ${p.dispute.status === "won" ? "is-ok" : "is-danger"}`}>
+                      {DISPUTE_WORDS[p.dispute.status] ?? "Disputed"}
+                      {p.dispute.respondBy && (p.dispute.status === "needs_response" || p.dispute.status === "under_review") ? ` · reply by ${dateText(p.dispute.respondBy)}` : ""}
+                    </span>
+                  )}
                 </span>
-                <button type="button" className="btn btn-quiet" onClick={() => setRefunding(p)}>
-                  Refund
-                </button>
+                {/* A chargeback already takes the money back: a refund too would pay the client twice. */}
+                {!disputeOpen(p) && (
+                  <button type="button" className="btn btn-quiet" onClick={() => setRefunding(p)}>
+                    Refund
+                  </button>
+                )}
               </li>
             ))}
           </ul>

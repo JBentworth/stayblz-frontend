@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
-import MethodPicker, { initialChoice, methodIdFor, type MethodChoice } from "./MethodPicker";
+import MethodPicker, { FieldsError, initialChoice, methodIdFor, type MethodChoice } from "./MethodPicker";
 import TestModeNotice from "./TestModeNotice";
-import { cardPayload } from "./CardFields";
+import type { FieldsHandle } from "./CardFields";
+import { useBankCheck } from "./processor/bankCheck";
+import { testTag, useProcessor } from "./processor/processor";
 import { billingApi, money, newKey, unknownOutcome, type Invoice, type Overview } from "./billingApi";
 import "./billing.css";
 
@@ -26,6 +28,9 @@ export default function PayDialog({
   const [error, setError] = useState("");
   const [errorField, setErrorField] = useState<string>();
   const key = useRef(newKey());
+  const fields = useRef<FieldsHandle>(null);
+  const bankCheck = useBankCheck();
+  const processor = useProcessor();
   const allow = { card: invoice.allowCard, bank: invoice.allowBank };
 
   useEffect(() => {
@@ -42,27 +47,25 @@ export default function PayDialog({
     if (!choice || busy) return;
     setError("");
     setErrorField(undefined);
-    if (choice.mode === "new") {
-      const check = cardPayload(choice.value);
-      if (!check.payload) {
-        setError(check.error ?? "Check the card.");
-        setErrorField(check.field);
-        return;
-      }
-    }
     setBusy(true);
     try {
-      const methodId = await methodIdFor(choice);
+      const methodId = await methodIdFor(choice, fields);
       if (choice.mode === "new") setChoice({ mode: "saved", id: methodId });
       const r = subscriptionId
         ? await billingApi.paySubscription(subscriptionId, { methodId, key: key.current })
         : await billingApi.payInvoice(invoice.id, { methodId, key: key.current });
+      // The bank wants a check first (3-D Secure): finish it, then see how the payment ended.
+      const after = r.action ? await bankCheck(r.action, (t) => billingApi.checkPayment(r.action!.paymentId, t)) : null;
+      const payment = after?.payment ?? r.payment;
       onPaid(
-        r.payment.status === "processing"
-          ? `Your bank payment of ${money(r.payment.amount)} is on its way. We'll mark the bill paid when it clears.`
-          : `Paid ${money(r.payment.amount)}${invoice.number ? ` for ${invoice.number}` : ""} (test mode).`,
+        after?.action
+          ? "We're waiting for your bank to confirm the payment. The bill is marked paid as soon as it does."
+          : payment.status === "processing"
+            ? `Your bank payment of ${money(payment.amount)} is on its way. We'll mark the bill paid when it clears.`
+            : `Paid ${money(payment.amount)}${invoice.number ? ` for ${invoice.number}` : ""}${testTag(processor)}.`,
       );
     } catch (e) {
+      if (e instanceof FieldsError) setErrorField(e.field);
       if (!unknownOutcome(e)) key.current = newKey();
       setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Please don't pay again: check back in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
     } finally {
@@ -84,7 +87,7 @@ export default function PayDialog({
         {!overview || !choice ? (
           error ? null : <p role="status" className="bl-muted">Loading your cards…</p>
         ) : (
-          <MethodPicker methods={overview.methods} defaultId={overview.profile?.defaultMethodId} choice={choice} onChange={setChoice} allowCard={allow.card} allowBank={allow.bank} disabled={busy} errorField={errorField} />
+          <MethodPicker methods={overview.methods} defaultId={overview.profile?.defaultMethodId} choice={choice} onChange={setChoice} allowCard={allow.card} allowBank={allow.bank} disabled={busy} errorField={errorField} fieldsRef={fields} />
         )}
         {error && <p className="bl-error" role="alert">{error}</p>}
         <div className="dlg-actions">

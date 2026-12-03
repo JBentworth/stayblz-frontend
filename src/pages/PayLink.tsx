@@ -4,8 +4,10 @@ import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import PublicHeader from "../components/PublicHeader";
 import InvoiceView from "../components/billing/InvoiceView";
-import CardFields, { cardPayload, emptyCard, type CardValue } from "../components/billing/CardFields";
-import MethodPicker, { initialChoice, methodIdFor, type MethodChoice } from "../components/billing/MethodPicker";
+import CardFields, { emptyCard, type CardValue, type FieldsHandle } from "../components/billing/CardFields";
+import MethodPicker, { FieldsError, initialChoice, methodIdFor, type MethodChoice } from "../components/billing/MethodPicker";
+import { useBankCheck, type PaymentAction } from "../components/billing/processor/bankCheck";
+import { rememberProcessor, testTag, useProcessor } from "../components/billing/processor/processor";
 import TestModeNotice from "../components/billing/TestModeNotice";
 import { billingApi, dateText, money, newKey, unknownOutcome, type Invoice, type Overview, type Payment } from "../components/billing/billingApi";
 import "./landing.css";
@@ -28,11 +30,18 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   const [error, setError] = useState("");
   const [field, setField] = useState<string>();
   const [result, setResult] = useState<Payment | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [online, setOnline] = useState(true);
   const key = useRef(newKey());
+  const fields = useRef<FieldsHandle>(null);
+  const bankCheck = useBankCheck();
+  const processor = useProcessor();
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ invoice: Invoice }>(`/api/pay/${encodeURIComponent(token)}`);
+      const r = await api.get<{ invoice: Invoice; canPayOnline?: boolean; processor?: unknown }>(`/api/pay/${encodeURIComponent(token)}`);
+      rememberProcessor(r.processor);
+      setOnline(r.canPayOnline !== false);
       setInvoice(r.invoice);
       setLoadError("");
       setCard((c) => (r.invoice.allowCard ? c : { ...c, kind: "bank" }));
@@ -60,33 +69,33 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     if (busy || !invoice) return;
     setError("");
     setField(undefined);
+    setWaiting(false);
     let body: Record<string, unknown>;
+    setBusy(true);
     try {
       if (user && choice) {
-        if (choice.mode === "new") {
-          const check = cardPayload(choice.value);
-          if (!check.payload) {
-            setField(check.field);
-            throw new Error(check.error);
-          }
-        }
-        setBusy(true);
-        const methodId = await methodIdFor(choice);
+        const methodId = await methodIdFor(choice, fields);
         if (choice.mode === "new") setChoice({ mode: "saved", id: methodId });
         body = { methodId, key: key.current };
       } else {
-        const check = cardPayload(card);
-        if (!check.payload) {
-          setField(check.field);
-          throw new Error(check.error);
-        }
-        body = { type: check.payload.type, token: check.payload.token, key: key.current };
-        setBusy(true);
+        // Used once for this bill, not saved (no account needed).
+        const r = fields.current ? await fields.current.collect({ purpose: "pay" }) : { error: "The card form isn't ready yet. Try again in a moment." };
+        if (!r.payload) throw new FieldsError(r.error ?? "Check the details.", r.field);
+        body = { type: r.payload.type, token: r.payload.token, key: key.current };
       }
-      const r = await api.post<{ payment: Payment; invoice: Invoice | null; paid: boolean }>(`/api/pay/${encodeURIComponent(token)}/pay`, body);
+      type Answer = { payment: Payment; invoice: Invoice | null; paid: boolean; action?: PaymentAction };
+      const base = `/api/pay/${encodeURIComponent(token)}`;
+      let r = await api.post<Answer>(`${base}/pay`, body);
+      // The bank wants a check first (3-D Secure): finish it, then see how the payment ended (this link's payment only).
+      if (r.action) {
+        const action = r.action;
+        r = await bankCheck(action, (testAction) => api.post<Answer>(`${base}/payments/${action.paymentId}/check`, testAction ? { testAction } : {}));
+        if (r.action) setWaiting(true);
+      }
       setResult(r.payment);
       if (r.invoice) setInvoice(r.invoice);
     } catch (e) {
+      if (e instanceof FieldsError) setField(e.field);
       if (!unknownOutcome(e)) key.current = newKey();
       setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Please don't pay again: reload this page in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
       if (e instanceof ApiError && e.status === 402) void load();
@@ -131,14 +140,28 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                 <p>
                   <strong>Paid. Thank you.</strong>
                   <br />
-                  {result ? `${money(result.amount)} was paid (test mode).` : "This bill is paid."} Keep this page as your receipt, or print it.
+                  {result ? `${money(result.amount)} was paid${testTag(processor)}.` : "This bill is paid."} Keep this page as your receipt, or print it.
                 </p>
                 {user ? <Link className="btn btn-quiet" to="/billing">Go to Billing</Link> : <Link className="btn btn-quiet" to="/signup">Create a free Stayblz account</Link>}
+              </div>
+            ) : waiting || (result?.status === "pending" && result.needsAction) ? (
+              <div className="bl-done" role="status">
+                <span className="bl-done-mark" aria-hidden="true">…</span>
+                <p>We're waiting for your bank to confirm the payment. Reload this page in a few minutes to see it marked paid. Please don't pay again in the meantime.</p>
               </div>
             ) : result?.status === "processing" || invoice.inFlight ? (
               <div className="bl-done" role="status">
                 <span className="bl-done-mark" aria-hidden="true">…</span>
-                <p>Your bank payment is on its way. The bill is marked paid when it clears (a few days; minutes in test mode).</p>
+                <p>Your bank payment is on its way. The bill is marked paid when it clears (a few days{processor.live ? "" : "; minutes in test mode"}).</p>
+              </div>
+            ) : !online ? (
+              <div className="bl-done" role="status">
+                <span className="bl-done-mark" aria-hidden="true">!</span>
+                <p>
+                  <strong>{invoice.from?.name ?? invoice.stableName ?? "This stable"} can't take card or bank payments through Stayblz right now.</strong>
+                  <br />
+                  Pay them another way (cash or cheque), or try this link again later.
+                </p>
               </div>
             ) : (
               <form
@@ -158,9 +181,9 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                   </div>
                 </div>
                 {user && overview && choice ? (
-                  <MethodPicker methods={overview.methods} defaultId={overview.profile?.defaultMethodId} choice={choice} onChange={setChoice} allowCard={invoice.allowCard} allowBank={invoice.allowBank} disabled={busy} errorField={field} />
+                  <MethodPicker methods={overview.methods} defaultId={overview.profile?.defaultMethodId} choice={choice} onChange={setChoice} allowCard={invoice.allowCard} allowBank={invoice.allowBank} disabled={busy} errorField={field} fieldsRef={fields} />
                 ) : (
-                  <CardFields value={card} onChange={setCard} allowCard={invoice.allowCard} allowBank={invoice.allowBank} errorField={field} disabled={busy} />
+                  <CardFields ref={fields} value={card} onChange={setCard} allowCard={invoice.allowCard} allowBank={invoice.allowBank} errorField={field} disabled={busy} />
                 )}
                 {error && <p className="bl-error" role="alert">{error}</p>}
                 <button type="submit" className="btn btn-primary" disabled={busy}>

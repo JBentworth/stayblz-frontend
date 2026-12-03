@@ -1,29 +1,30 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
-import CardFields, { cardPayload, emptyCard } from "./CardFields";
+import CardFields, { emptyCard, type FieldsHandle } from "./CardFields";
+import { FieldsError, saveNewMethod } from "./MethodPicker";
 import TestModeNotice from "./TestModeNotice";
-import { billingApi } from "./billingApi";
 import "./billing.css";
 
-/** Add a card or bank account to your account (test mode: Stayblz test numbers only). */
+/** Add a card or bank account to your account (the processor's own fields; test mode: Stayblz test numbers only). */
 export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: () => void; onAdded: () => void; first: boolean }) {
   const [value, setValue] = useState(emptyCard());
   const [makeDefault, setMakeDefault] = useState(first);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [field, setField] = useState<string>();
+  const fields = useRef<FieldsHandle>(null);
 
   async function save() {
-    const check = cardPayload(value);
-    setField(check.field);
-    if (!check.payload) return setError(check.error ?? "Check the details.");
+    if (busy) return;
     setBusy(true);
     setError("");
+    setField(undefined);
     try {
-      await billingApi.addMethod({ ...check.payload, makeDefault });
+      await saveNewMethod(fields.current, { makeDefault });
       onAdded();
     } catch (e) {
+      if (e instanceof FieldsError) setField(e.field);
       setError(e instanceof Error ? e.message : "It couldn't be added.");
     } finally {
       setBusy(false);
@@ -41,7 +42,7 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
         }}
       >
         <TestModeNotice compact />
-        <CardFields value={value} onChange={setValue} errorField={field} disabled={busy} />
+        <CardFields ref={fields} value={value} onChange={setValue} errorField={field} disabled={busy} />
         <label className="bl-check">
           <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} disabled={busy || first} />
           <span>Use it for my plans and bills by default</span>

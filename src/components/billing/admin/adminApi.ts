@@ -69,10 +69,34 @@ export interface Grant {
 export type AdminPayment = Payment & { stableId: string | null; payer: { id: string; email: string; name: string } | null };
 export type AdminSubscription = Subscription & { account: { id: string; email: string; name: string } };
 
+/** Is the payment processor connected and talking to Stayblz? (GET /api/admin/billing/processor) */
+export interface ProcessorHealth {
+  processor: { provider: string; live: boolean; label: string; publishableKey: string | null; payoutBankInStayblz: boolean };
+  mode: "test" | "live";
+  /** Payments only run when billing's mode and the processor's keys agree. */
+  modeMatches: boolean;
+  webhookPath: string;
+  events: { type: string; status: string; note: string; receivedAt: string; processedAt: string | null; test: boolean }[];
+  failedEvents: number;
+  openDisputes: number;
+  paymentsInFlight: number;
+}
+/** What going live changed (SQL billing_set_mode). */
+export interface ModeSwitch {
+  mode: "test" | "live";
+  changed: boolean;
+  plansEnded?: number;
+  cardsRemoved?: number;
+  invoicesVoided?: number;
+  autopayStopped?: number;
+  stablesToSetUp?: number;
+}
+
 const B = "/api/admin/billing";
 export const adminApi = {
-  summary: () => api.get<{ summary: Summary; settings: AdminSettings; provider: { name: string; live: boolean; liveAvailable: boolean } }>(`${B}/summary`),
-  saveSettings: (s: Partial<AdminSettings>) => api.put<{ ok: true }>(`${B}/settings`, s),
+  summary: () => api.get<{ summary: Summary; settings: AdminSettings; provider: { name: string; label?: string; live: boolean; liveAvailable: boolean } }>(`${B}/summary`),
+  saveSettings: (s: Partial<AdminSettings>) => api.put<{ ok: true; mode?: ModeSwitch }>(`${B}/settings`, s),
+  processor: () => api.get<ProcessorHealth>(`${B}/processor`),
   run: () => api.post<{ report: Record<string, number> }>(`${B}/run`, {}),
   payments: (status = "") => api.get<{ payments: AdminPayment[] }>(`${B}/payments${status ? `?status=${status}` : ""}`),
   refund: (id: string, body: Record<string, unknown>) => api.post<unknown>(`${B}/payments/${id}/refund`, body),

@@ -1,4 +1,6 @@
 import { api, apiRaw, ApiError } from "../../api";
+import { rememberProcessor, type ProcessorConfig } from "./processor/processor";
+import type { PaymentAction } from "./processor/bankCheck";
 
 /**
  * Stayblz Billing on the page: shapes from the API (backend routes/billing.ts, stableBilling.ts, pay.ts,
@@ -88,6 +90,10 @@ export interface Payment {
   auto?: boolean;
   createdAt: string;
   settlesAt?: string | null;
+  /** Waiting for the payer's bank check (3-D Secure). */
+  needsAction?: boolean;
+  /** A chargeback on this payment (the card holder asked their bank for the money back). */
+  dispute?: { status: "needs_response" | "under_review" | "won" | "lost" | "closed"; amount: number; fee: number; reason: string; respondBy: string | null } | null;
   invoiceNumber?: string;
   stableName?: string | null;
   client?: string;
@@ -146,6 +152,7 @@ export interface Invoice {
 export interface Overview {
   settings: { mode: "test" | "live"; enforcePaywalls: boolean };
   provider: { name: string; live: boolean };
+  processor?: ProcessorConfig;
   profile: { name: string; email: string; line1: string; line2: string; city: string; region: string; postal: string; country: string; defaultMethodId: string | null } | null;
   methods: Method[];
   subscriptions: Subscription[];
@@ -254,23 +261,35 @@ export const subStatusLabel = (s: Subscription) => {
 
 /* ---------- Calls ---------- */
 
+/** A payment answer: `action` = the payer's bank wants a check first (HTTP 202; see processor/bankCheck.ts). */
+type Paid<T> = T & { action?: PaymentAction };
+
 export const billingApi = {
-  overview: (signal?: AbortSignal) => api.get<Overview>("/api/billing/overview", { signal }),
+  overview: (signal?: AbortSignal) =>
+    api.get<Overview>("/api/billing/overview", { signal }).then((o) => {
+      rememberProcessor(o.processor);
+      return o;
+    }),
+  /** Saving a card with a real processor, step 1: its setup secret for the hosted fields (null for the test processor). */
+  startSetup: (type: "card" | "bank") => api.post<{ clientSecret: string | null }>("/api/billing/methods/setup", { type }),
+  /** After the bank check: how your payment ended (202 again = the bank hasn't answered yet). */
+  checkPayment: (id: string, testAction?: "approve" | "fail") =>
+    api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>(`/api/billing/payments/${id}/check`, testAction ? { testAction } : {}),
   saveProfile: (body: Record<string, string>) => api.put<{ ok: true }>("/api/billing/profile", body),
   addMethod: (body: Record<string, unknown>) => api.post<{ method: Method }>("/api/billing/methods", body),
   setDefault: (id: string) => api.post<{ ok: true }>(`/api/billing/methods/${id}/default`, {}),
   removeMethod: (id: string) => api.post<{ ok: true }>(`/api/billing/methods/${id}/remove`, {}),
   subscribe: (body: { planId: string; methodId: string; coupon?: string; key: string }) =>
-    api.post<{ subscription: Subscription; payment: Payment | null }>("/api/billing/subscriptions", body),
+    api.post<Paid<{ subscription: Subscription; payment: Payment | null }>>("/api/billing/subscriptions", body),
   cancel: (id: string) => api.post<{ subscription: Subscription }>(`/api/billing/subscriptions/${id}/cancel`, {}),
   resume: (id: string) => api.post<{ subscription: Subscription }>(`/api/billing/subscriptions/${id}/resume`, {}),
   change: (id: string, body: { planId?: string; methodId?: string }) => api.post<{ subscription: Subscription }>(`/api/billing/subscriptions/${id}/change`, body),
-  paySubscription: (id: string, body: { methodId: string; key: string }) => api.post<{ subscription: Subscription; payment: Payment }>(`/api/billing/subscriptions/${id}/pay`, body),
+  paySubscription: (id: string, body: { methodId: string; key: string }) => api.post<Paid<{ subscription: Subscription; payment: Payment }>>(`/api/billing/subscriptions/${id}/pay`, body),
   checkCoupon: (code: string, planId: string) => api.post<{ code: string; discount: number; firstTotal: number; duration: string; durationMonths: number | null; percentOff: number | null; amountOff: number | null }>("/api/billing/coupons/check", { code, planId }),
-  purchase: (body: { productId: string; listingId?: string; stallionId?: string; methodId: string; key: string }) => api.post<{ payment: Payment; invoice: Invoice; paid: boolean }>("/api/billing/purchases", body),
+  purchase: (body: { productId: string; listingId?: string; stallionId?: string; methodId: string; key: string }) => api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>("/api/billing/purchases", body),
   invoices: (before?: string) => api.get<{ invoices: Invoice[] }>(`/api/billing/invoices${before ? `?before=${encodeURIComponent(before)}` : ""}`),
-  invoice: (id: string, signal?: AbortSignal) => api.get<{ invoice: Invoice }>(`/api/billing/invoices/${id}`, { signal }),
-  payInvoice: (id: string, body: { methodId: string; key: string }) => api.post<{ payment: Payment; invoice: Invoice; paid: boolean }>(`/api/billing/invoices/${id}/pay`, body),
+  invoice: (id: string, signal?: AbortSignal) => api.get<{ invoice: Invoice; canPayOnline?: boolean }>(`/api/billing/invoices/${id}`, { signal }),
+  payInvoice: (id: string, body: { methodId: string; key: string }) => api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>(`/api/billing/invoices/${id}/pay`, body),
   setAutopay: (stableId: string, methodId: string) => api.put<{ ok: true }>("/api/billing/autopay", { stableId, methodId }),
   removeAutopay: (stableId: string) => api.post<{ ok: true }>("/api/billing/autopay/remove", { stableId }),
 };

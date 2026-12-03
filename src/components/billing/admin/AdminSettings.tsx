@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useConfirm } from "../../ui/Confirm";
 import { money, percent } from "../billingApi";
 import { adminApi, feeFor, type AdminSettings as Settings, type Rate, type Rates } from "./adminApi";
+import AdminProcessor from "./AdminProcessor";
 
 const CHANNELS = [
   { id: "card", label: "Card (online, pay link)" },
@@ -28,7 +29,17 @@ const rateText = (r: Rate) => `${percent(r.bps)}${r.fixed ? ` + ${money(r.fixed)
  * Fees Stayblz takes on stable payments, what the processor is expected to cost, and the margin on typical
  * amounts (red = Stayblz loses money). Also the paid-access switch. Changing them needs a superadmin.
  */
-export default function AdminSettings({ settings, superadmin, provider, onSaved }: { settings: Settings; superadmin: boolean; provider: { live: boolean; liveAvailable: boolean }; onSaved: () => void }) {
+export default function AdminSettings({
+  settings,
+  superadmin,
+  provider,
+  onSaved,
+}: {
+  settings: Settings;
+  superadmin: boolean;
+  provider: { label?: string; live: boolean; liveAvailable: boolean };
+  onSaved: () => void;
+}) {
   const confirm = useConfirm();
   const [fees, setFees] = useState(toDraft(settings.fees));
   const [costs, setCosts] = useState(toDraft(settings.costs));
@@ -44,7 +55,7 @@ export default function AdminSettings({ settings, superadmin, provider, onSaved 
     setBusy(true);
     setError("");
     try {
-      await adminApi.saveSettings({
+      const r = await adminApi.saveSettings({
         enforcePaywalls: settings.enforcePaywalls,
         fees: feeRates,
         costs: costRates,
@@ -52,6 +63,15 @@ export default function AdminSettings({ settings, superadmin, provider, onSaved 
         bankSettleMinutes: Number(settle),
         ...extra,
       });
+      const switched = r.mode;
+      // This panel reloads after a save, so what going live changed is shown in a dialog first.
+      if (switched?.changed && switched.mode === "live")
+        await confirm({
+          title: "Billing is live",
+          message: `Test plans ended: ${switched.plansEnded ?? 0}. Test cards removed: ${switched.cardsRemoved ?? 0}. Stayblz test bills cancelled: ${switched.invoicesVoided ?? 0}. Stables asked to finish the processor's setup: ${switched.stablesToSetUp ?? 0}.`,
+          confirmLabel: "OK",
+          cancelLabel: "Close",
+        });
       setNotice("Saved.");
       onSaved();
     } catch (e) {
@@ -91,14 +111,32 @@ export default function AdminSettings({ settings, superadmin, provider, onSaved 
             <span className="bl-list-main">
               <strong>Payments: {settings.mode === "test" ? "Test mode" : "Live"}</strong>
               <small>
-                {provider.liveAvailable
-                  ? "A live processor is connected."
-                  : "No live payment processor is connected yet, so only Stayblz test cards work and no real money moves. Going live needs a processor account (docs/billing.md)."}
+                {settings.mode === "live"
+                  ? "Real money moves. Billing can't go back to test mode once real payments have been taken."
+                  : provider.liveAvailable
+                    ? `${provider.label ?? "A live processor"} is connected with live keys. Going live is the last step, after a full run with its test keys.`
+                    : "No live payment processor is connected yet, so only test cards work and no real money moves (docs/billing-processor-handoff.md)."}
               </small>
             </span>
-            <button type="button" className="btn btn-quiet" disabled>
-              Go live
-            </button>
+            {settings.mode === "test" && (
+              <button
+                type="button"
+                className={provider.liveAvailable && superadmin ? "btn btn-primary" : "btn btn-quiet"}
+                disabled={busy || !superadmin || !provider.liveAvailable}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: "Go live with real money?",
+                    message:
+                      "From now on cards and banks are charged for real. Everything made in test mode stops counting: test plans end (no alert is sent), saved test cards are removed, Stayblz's unpaid test bills are cancelled, test balances can't be paid out, and every stable must finish the processor's setup before taking card or bank payments (their invoices, clients and numbers stay). This can't be undone once real payments are taken.",
+                    confirmLabel: "Go live",
+                    tone: "danger",
+                  });
+                  if (ok) await save({ mode: "live", enforcePaywalls: settings.enforcePaywalls, fees: settings.fees, costs: settings.costs, payoutDelayDays: settings.payoutDelayDays, bankSettleMinutes: settings.bankSettleMinutes });
+                }}
+              >
+                Go live
+              </button>
+            )}
           </li>
           <li>
             <span className="bl-list-main">
@@ -134,6 +172,8 @@ export default function AdminSettings({ settings, superadmin, provider, onSaved 
           </li>
         </ul>
       </section>
+
+      <AdminProcessor />
 
       <section className="bl-card gx-glass" aria-labelledby="ab-fees-h">
         <h2 id="ab-fees-h">Stayblz fees on stable payments</h2>

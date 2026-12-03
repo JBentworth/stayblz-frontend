@@ -146,6 +146,29 @@
   padding: 7px 10px;
   font-size: 12.5px;
 }
+/* A stable's payments waiting on the processor's setup (Barn office → Settings). */
+.bl-card-note {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--gx-warn) 55%, transparent);
+  border-radius: var(--gx-radius-sm, 12px);
+  background: color-mix(in srgb, var(--gx-warn) 8%, transparent);
+  color: var(--gx-text-2);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.bl-card-note > strong {
+  color: var(--gx-text);
+}
+.bl-card-note p,
+.bl-card-note ul {
+  margin: 0;
+}
+.bl-card-note ul {
+  padding-left: 18px;
+}
 .bl-testmode-tag {
   padding: 2px 8px;
   border-radius: 999px;

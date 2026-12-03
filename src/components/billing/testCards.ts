@@ -17,6 +17,7 @@ export const TEST_CARDS: TestCard[] = [
   { number: "6011 1111 1111 1117", token: "tok_discover", brand: "Discover", result: "Pays" },
   { number: "4000 0566 5566 5556", token: "tok_visa_debit", brand: "Visa debit", result: "Pays" },
   { number: "4000 0000 0000 0341", token: "tok_fail_later", brand: "Visa", result: "Saves, then every charge is declined" },
+  { number: "4000 0025 0000 3155", token: "tok_3ds", brand: "Visa", result: "Your bank asks you to confirm" },
   { number: "4000 0000 0000 9995", token: "tok_insufficient", brand: "Visa", result: "Declined: not enough money" },
   { number: "4000 0000 0000 0002", token: "tok_declined", brand: "Visa", result: "Declined" },
   { number: "4000 0000 0000 0069", token: "tok_expired", brand: "Visa", result: "Declined: expired" },

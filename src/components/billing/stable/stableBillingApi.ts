@@ -1,3 +1,4 @@
+import type { ProcessorConfig } from "../processor/processor";
 import { useMemo } from "react";
 import { api } from "../../../api";
 import { useWorkspace } from "../../../workspace";
@@ -6,7 +7,13 @@ import { downloadCsv, type Invoice, type Payment } from "../billingApi";
 /** Calls to /api/workspace/billing for the stable picked in the sidebar (owners and managers only). */
 export interface Merchant {
   stable_id: string;
-  status: "active" | "restricted";
+  /** pending = the processor's setup isn't finished; restricted = the processor paused card/bank payments. */
+  status: "active" | "restricted" | "pending";
+  /** Card/bank payments and payouts switched on by the processor. */
+  charges_enabled?: boolean;
+  payouts_enabled?: boolean;
+  /** What the processor still needs from the owner, in plain words. */
+  requirements?: string[];
   legal_name: string;
   business_type: "individual" | "company";
   email: string;
@@ -110,8 +117,13 @@ export function useStableBilling() {
     return {
       stableId,
       overview: (signal?: AbortSignal) => get<StableOverviewData>("/overview", signal),
-      setup: () => get<{ merchant: Merchant | null; suggested: { legalName: string; statementName: string; invoicePrefix: string } }>("/setup"),
+      setup: () =>
+        get<{ merchant: Merchant | null; suggested: { legalName: string; statementName: string; invoicePrefix: string }; processor?: ProcessorConfig; needsNewSetup?: boolean }>("/setup"),
       saveSetup: (body: Record<string, unknown>) => put<{ ok: true }>("/setup", body),
+      /** The processor's own onboarding page for the owner (null = nothing to do, e.g. the test processor). */
+      onboarding: () => post<{ url: string | null }>("/setup/onboarding", {}),
+      /** Ask the processor whether payments are switched on now. */
+      refreshSetup: () => post<{ chargesEnabled?: boolean; payoutsEnabled?: boolean; status?: string }>("/setup/refresh", {}),
       clients: (archived = false) => get<{ clients: Client[] }>(`/clients${archived ? "?archived=1" : ""}`),
       client: (id: string, signal?: AbortSignal) => get<ClientPage>(`/clients/${id}`, signal),
       addClient: (body: Partial<Client>) => post<{ client: Client }>("/clients", body),

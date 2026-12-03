@@ -1,4 +1,5 @@
-import CardFields, { cardPayload, emptyCard, type CardValue } from "./CardFields";
+import type { RefObject } from "react";
+import CardFields, { emptyCard, type CardValue, type FieldsHandle } from "./CardFields";
 import { billingApi, methodLabel, type Method } from "./billingApi";
 
 /** Pick a saved card / bank account, or add a new one (saved to the account, so renewals can use it). */
@@ -10,13 +11,29 @@ export const initialChoice = (methods: Method[], defaultId: string | null | unde
   return preferred ? { mode: "saved", id: preferred.id } : { mode: "new", value: emptyCard(allow.card ? "card" : "bank") };
 };
 
-/** Turns the choice into a saved method id (adding the new card first). Throws with plain words. */
-export async function methodIdFor(choice: MethodChoice): Promise<string> {
-  if (choice.mode === "saved") return choice.id;
-  const { payload, error } = cardPayload(choice.value);
-  if (!payload) throw new Error(error);
-  const { method } = await billingApi.addMethod(payload);
+/** Plain words about what to fix in the card form; `field` = which field to mark. */
+export class FieldsError extends Error {
+  constructor(
+    message: string,
+    readonly field?: string,
+  ) {
+    super(message);
+  }
+}
+
+/** A new card/bank from the form, saved to the account (processor setup step included). Returns its id. */
+export async function saveNewMethod(fields: FieldsHandle | null, extra: Record<string, unknown> = {}): Promise<string> {
+  if (!fields) throw new FieldsError("The card form isn't ready yet. Try again in a moment.");
+  const r = await fields.collect({ purpose: "save", startSetup: (type) => billingApi.startSetup(type) });
+  if (!r.payload) throw new FieldsError(r.error, r.field);
+  const { method } = await billingApi.addMethod({ ...r.payload, ...extra });
   return method.id;
+}
+
+/** Turns the choice into a saved method id (saving the new card first). Throws FieldsError / ApiError with plain words. */
+export async function methodIdFor(choice: MethodChoice, fields: RefObject<FieldsHandle>): Promise<string> {
+  if (choice.mode === "saved") return choice.id;
+  return saveNewMethod(fields.current);
 }
 
 const expired = (m: Method) => {
@@ -34,6 +51,7 @@ export default function MethodPicker({
   disabled = false,
   errorField,
   defaultId,
+  fieldsRef,
 }: {
   methods: Method[];
   choice: MethodChoice;
@@ -43,6 +61,8 @@ export default function MethodPicker({
   disabled?: boolean;
   errorField?: string;
   defaultId?: string | null;
+  /** Read the new card's form through this (methodIdFor). */
+  fieldsRef: RefObject<FieldsHandle>;
 }) {
   const usable = methods.filter((m) => (m.type === "card" ? allowCard : allowBank));
   return (
@@ -74,7 +94,7 @@ export default function MethodPicker({
       </label>
       {choice.mode === "new" && (
         <div className="bl-pick-new">
-          <CardFields value={choice.value} onChange={(value) => onChange({ mode: "new", value })} allowBank={allowBank} allowCard={allowCard} errorField={errorField} disabled={disabled} />
+          <CardFields ref={fieldsRef} value={choice.value} onChange={(value) => onChange({ mode: "new", value })} allowBank={allowBank} allowCard={allowCard} errorField={errorField} disabled={disabled} />
         </div>
       )}
     </fieldset>

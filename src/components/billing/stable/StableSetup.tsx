@@ -1,11 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import CardFields, { cardPayload, emptyCard } from "../CardFields";
+import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
 import TestModeNotice from "../TestModeNotice";
+import { rememberProcessor, useProcessor } from "../processor/processor";
 import { useLoad } from "../useLoad";
 import { useStableBilling } from "./stableBillingApi";
 
-/** Payments setup for the stable (owner only): who the money goes to, how invoices look, the payout bank. */
+/**
+ * Payments setup for the stable (owner only): who the money goes to, how invoices look, the payout bank.
+ * With a real processor the owner also finishes the processor's own setup (identity, payout bank) on its pages:
+ * "Finish setup" → the processor → back here; the processor then switches card/bank payments on.
+ */
 export default function StableSetup({ role, onSaved }: { role: string; onSaved: () => void }) {
   const billing = useStableBilling();
   const setup = useLoad(() => billing.setup(), [billing]);
@@ -17,7 +22,38 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
   const [error, setError] = useState("");
   const [bankField, setBankField] = useState<string>();
   const [notice, setNotice] = useState("");
+  const [linking, setLinking] = useState(false);
+  const bankFields = useRef<FieldsHandle>(null);
+  const processor = useProcessor();
   const owner = role === "owner";
+
+  useEffect(() => rememberProcessor(setup.data?.processor), [setup.data]);
+  // Back from the processor's onboarding: ask straight away whether payments are on (its webhook also tells us).
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current || !setup.data?.merchant || !new URLSearchParams(window.location.search).has("onboarding")) return;
+    asked.current = true;
+    void billing
+      .refreshSetup()
+      .then(() => setup.reload())
+      .catch(() => undefined);
+  }, [setup.data, billing]);
+
+  async function finishSetup() {
+    setError("");
+    setLinking(true);
+    try {
+      const { url } = await billing.onboarding();
+      // Only ever leave Stayblz for the processor's own https page.
+      if (url && /^https:\/\//.test(url)) return window.location.assign(url);
+      await billing.refreshSetup().catch(() => undefined);
+      await setup.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The payment processor couldn't be reached. Try again in a minute.");
+    } finally {
+      setLinking(false);
+    }
+  }
 
   useEffect(() => {
     if (!setup.data || form) return;
@@ -48,6 +84,37 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
       <h2 id="sb-setup-h">{merchant ? "Payments settings" : "Set up payments"}</h2>
       {!owner && <p className="bl-muted">Only the stable's owner can change these.</p>}
       <TestModeNotice />
+      {merchant && (merchant.status !== "active" || merchant.charges_enabled === false) && (
+        <div className="bl-card-note" role="status">
+          <strong>{merchant.status === "pending" ? "Card and bank payments aren't switched on yet" : "Card and bank payments are paused"}</strong>
+          <p className="bl-muted">
+            {processor.label} needs {merchant.requirements?.length ? "a few more details" : "you to finish its setup"} before clients can pay by card or bank.
+            You can still send invoices and record cash and cheques.
+          </p>
+          {!!merchant.requirements?.length && (
+            <ul>
+              {merchant.requirements.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          )}
+          <div className="bl-actions">
+            {owner && (
+              <button type="button" className="btn btn-primary" onClick={() => void finishSetup()} disabled={linking}>
+                {linking ? "Opening…" : `Finish setup with ${processor.label}`}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-quiet"
+              disabled={linking}
+              onClick={() => void billing.refreshSetup().then(() => setup.reload(), (err: unknown) => setError(err instanceof Error ? err.message : "Couldn't check right now."))}
+            >
+              Check again
+            </button>
+          </div>
+        </div>
+      )}
       {notice && <p className="bl-ok" role="status">{notice}</p>}
       <form
         className="bl-form"
@@ -57,8 +124,9 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           setBankField(undefined);
           let payoutToken: string | undefined;
           let payoutHolder: string | undefined;
-          if (changeBank && (bank.routing || bank.account || !merchant?.payout?.last4)) {
-            const check = cardPayload(bank);
+          // A real processor collects the payout bank in its own setup; only the test processor takes it here.
+          if (processor.payoutBankInStayblz && changeBank && (bank.routing || bank.account || !merchant?.payout?.last4)) {
+            const check = bankFields.current ? await bankFields.current.collect({ purpose: "pay" }) : { error: "Check the payout bank account." };
             if (!check.payload) {
               setBankField(check.field);
               return setError(check.error ?? "Check the payout bank account.");
@@ -156,8 +224,10 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
                 Change
               </button>
             </div>
+          ) : processor.payoutBankInStayblz ? (
+            <CardFields ref={bankFields} value={bank} onChange={setBank} allowCard={false} errorField={bankField} disabled={!owner || busy} />
           ) : (
-            <CardFields value={bank} onChange={setBank} allowCard={false} errorField={bankField} disabled={!owner || busy} />
+            <p className="bl-muted">The payout bank is added in {processor.label}'s own setup (Finish setup above), so Stayblz never sees the account number.</p>
           )}
         </fieldset>
         {!merchant && owner && (
@@ -168,7 +238,11 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             </span>
           </label>
         )}
-        <p className="bl-hint">When live payments are connected, the payment processor will also ask the owner to confirm identity and business details before money can be paid out.</p>
+        <p className="bl-hint">
+          {processor.payoutBankInStayblz
+            ? "When live payments are connected, the payment processor will also ask the owner to confirm identity and business details before money can be paid out."
+            : `${processor.label} asks the owner to confirm identity and business details before clients can pay by card or bank. A new owner always does this again.`}
+        </p>
         {error && <p className="bl-error" role="alert">{error}</p>}
         {owner && (
           <div className="bl-actions">

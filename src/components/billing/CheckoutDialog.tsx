@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
-import MethodPicker, { initialChoice, methodIdFor, type MethodChoice } from "./MethodPicker";
+import MethodPicker, { FieldsError, initialChoice, methodIdFor, type MethodChoice } from "./MethodPicker";
 import TestModeNotice from "./TestModeNotice";
-import { cardPayload } from "./CardFields";
+import type { FieldsHandle } from "./CardFields";
+import { useBankCheck } from "./processor/bankCheck";
+import { testTag, useProcessor } from "./processor/processor";
 import { billingApi, dateText, money, newKey, per, unknownOutcome, type CatalogItem, type Overview } from "./billingApi";
 import { ApiError } from "../../api";
 import "./billing.css";
@@ -39,6 +41,9 @@ export default function CheckoutDialog({
   const [errorField, setErrorField] = useState<string>();
   const [done, setDone] = useState<Done | null>(null);
   const key = useRef(newKey());
+  const fields = useRef<FieldsHandle>(null);
+  const bankCheck = useBankCheck();
+  const processor = useProcessor();
   const plan = item.kind === "plan";
 
   const load = () => {
@@ -74,40 +79,45 @@ export default function CheckoutDialog({
     if (!choice || busy) return;
     setError("");
     setErrorField(undefined);
-    if (choice.mode === "new") {
-      const check = cardPayload(choice.value);
-      if (!check.payload) {
-        setError(check.error ?? "Check the card.");
-        setErrorField(check.field);
-        return;
-      }
-    }
     setBusy(true);
     try {
-      const methodId = await methodIdFor(choice);
+      const methodId = await methodIdFor(choice, fields);
       // The new card is saved now: if paying fails, the next try uses it as a saved card.
       if (choice.mode === "new") setChoice({ mode: "saved", id: methodId });
+      const waiting = "We're waiting for your bank to confirm the payment. It starts as soon as it does: check Billing in a few minutes.";
       if (plan) {
         const r = await billingApi.subscribe({ planId: item.id, methodId, coupon: applied?.code, key: key.current });
+        // The bank wants a check first (3-D Secure): finish it, then see how the payment ended.
+        const after = r.action ? await bankCheck(r.action, (t) => billingApi.checkPayment(r.action!.paymentId, t)) : null;
+        const payment = after?.payment ?? r.payment;
         setDone({
           kind: "plan",
           message:
             r.subscription.status === "trialing"
               ? `Your free trial has started. Nothing is charged until ${dateText(r.subscription.trialEnd)}.`
-              : r.payment?.status === "processing"
-                ? "Your bank payment is on its way. The plan starts as soon as it clears."
-                : `You're subscribed. ${money(r.payment?.amount ?? 0)} was charged (test mode).`,
+              : after?.action
+                ? waiting
+                : payment?.status === "processing"
+                  ? "Your bank payment is on its way. The plan starts as soon as it clears."
+                  : `You're subscribed. ${money(payment?.amount ?? 0)} was charged${testTag(processor)}.`,
         });
       } else {
         const r = await billingApi.purchase({ productId: item.id, listingId: target?.listingId, stallionId: target?.stallionId, methodId, key: key.current });
+        const after = r.action ? await bankCheck(r.action, (t) => billingApi.checkPayment(r.action!.paymentId, t)) : null;
+        const payment = after?.payment ?? r.payment;
         setDone({
           kind: "product",
-          message: r.payment.status === "processing" ? "Your bank payment is on its way. It starts as soon as it clears." : `Paid ${money(r.payment.amount)} (test mode).`,
+          message: after?.action
+            ? waiting
+            : payment.status === "processing"
+              ? "Your bank payment is on its way. It starts as soon as it clears."
+              : `Paid ${money(payment.amount)}${testTag(processor)}.`,
           receiptId: r.invoice?.id,
         });
       }
       onDone?.();
     } catch (e) {
+      if (e instanceof FieldsError) setErrorField(e.field);
       if (!unknownOutcome(e)) key.current = newKey();
       setError(
         unknownOutcome(e)
@@ -197,7 +207,7 @@ export default function CheckoutDialog({
               Loading your cards…
             </p>
           ) : (
-            <MethodPicker methods={overview.methods} defaultId={overview.profile?.defaultMethodId} choice={choice} onChange={setChoice} disabled={busy} errorField={errorField} />
+            <MethodPicker methods={overview.methods} defaultId={overview.profile?.defaultMethodId} choice={choice} onChange={setChoice} disabled={busy} errorField={errorField} fieldsRef={fields} />
           )}
           <p className="bl-terms">
             {plan

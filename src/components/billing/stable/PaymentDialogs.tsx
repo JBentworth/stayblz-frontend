@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import Modal from "../../Modal";
 import DialogHead from "../../ui/DialogHead";
-import CardFields, { cardPayload, emptyCard } from "../CardFields";
+import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
+import { testTag, useProcessor } from "../processor/processor";
 import TestModeNotice from "../TestModeNotice";
 import { centsToInput, methodLabel, money, newKey, offlineLabel, parseDollars, percent, unknownOutcome, type Invoice, type Payment } from "../billingApi";
 import { useStableBilling, type Rate } from "./stableBillingApi";
@@ -26,6 +27,10 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const key = useRef(newKey());
+  const fields = useRef<FieldsHandle>(null);
+  const processor = useProcessor();
+  // The simulated reader is the test processor's; a real reader pairs through the processor's own kit (not built yet).
+  const readerAvailable = processor.provider === "test";
   const fee = how === "offline" ? 0 : feeOf(fees?.[how], invoice.due);
 
   async function take() {
@@ -41,7 +46,8 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
       // Test mode: the reader is simulated (a real one connects through the payment processor).
       body = { channel: "reader", token: reader === "approve" ? "tok_visa" : "tok_declined", key: key.current };
     } else {
-      const check = cardPayload(card);
+      // Used once for this bill, never saved.
+      const check = fields.current ? await fields.current.collect({ purpose: "pay" }) : { error: "The card form isn't ready yet. Try again in a moment." };
       if (!check.payload) {
         setField(check.field);
         return setError(check.error ?? "Check the card.");
@@ -51,7 +57,9 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
     setBusy(true);
     try {
       const r = await billing.takePayment(invoice.id, body);
-      onDone(how === "offline" ? `${money(r.payment.amount)} recorded.` : `${money(r.payment.amount)} paid by card (test mode).`);
+      if ((r as { action?: unknown }).action)
+        return setError("The card's bank wants the card holder to confirm this payment. Send them the pay link instead.");
+      onDone(how === "offline" ? `${money(r.payment.amount)} recorded.` : `${money(r.payment.amount)} paid by card${testTag(processor)}.`);
     } catch (e) {
       if (!unknownOutcome(e)) key.current = newKey();
       setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Don't charge again: check this invoice in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
@@ -76,9 +84,11 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
               <button type="button" role="radio" aria-checked={how === "keyed"} className={how === "keyed" ? "is-on" : ""} onClick={() => setHow("keyed")}>
                 Card by phone
               </button>
-              <button type="button" role="radio" aria-checked={how === "reader"} className={how === "reader" ? "is-on" : ""} onClick={() => setHow("reader")}>
-                Card reader
-              </button>
+              {readerAvailable && (
+                <button type="button" role="radio" aria-checked={how === "reader"} className={how === "reader" ? "is-on" : ""} onClick={() => setHow("reader")}>
+                  Card reader
+                </button>
+              )}
             </>
           )}
           <button type="button" role="radio" aria-checked={how === "offline"} className={how === "offline" ? "is-on" : ""} onClick={() => setHow("offline")}>
@@ -86,7 +96,7 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
           </button>
         </div>
         {how !== "offline" && <TestModeNotice compact />}
-        {how === "keyed" && <CardFields value={card} onChange={setCard} allowBank={false} errorField={field} disabled={busy} />}
+        {how === "keyed" && <CardFields ref={fields} value={card} onChange={setCard} allowBank={false} errorField={field} disabled={busy} />}
         {how === "reader" && (
           <div className="bl-form">
             <p className="bl-muted">Test mode has a simulated reader. A real reader is paired once a payment processor is connected.</p>
@@ -172,6 +182,7 @@ export function RefundDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const key = useRef(newKey());
+  const processor = useProcessor();
   return (
     <Modal label="Refund" onClose={busy ? () => undefined : onClose} className="gx-layer bl-dialog" role="alertdialog">
       <DialogHead kicker={payment.channel === "offline" ? "RECORDED PAYMENT" : methodLabel(payment.method) || "PAYMENT"} title={`Refund up to ${money(left)}`} onClose={busy ? undefined : onClose} />
@@ -185,8 +196,14 @@ export function RefundDialog({
           setBusy(true);
           setError("");
           try {
-            await refund({ amountCents: cents, reason, note, key: key.current });
-            onDone(payment.channel === "offline" ? `${money(cents)} refund recorded.` : `${money(cents)} refunded to the client (test mode).`);
+            const r = (await refund({ amountCents: cents, reason, note, key: key.current })) as { refund?: { status?: string } } | undefined;
+            onDone(
+              payment.channel === "offline"
+                ? `${money(cents)} refund recorded.`
+                : r?.refund?.status === "pending"
+                  ? `${money(cents)} refund sent. It reaches the client in a few days.`
+                  : `${money(cents)} refunded to the client${testTag(processor)}.`,
+            );
           } catch (err) {
             if (!unknownOutcome(err)) key.current = newKey();
             setError(err instanceof Error ? err.message : "The refund didn't go through.");
