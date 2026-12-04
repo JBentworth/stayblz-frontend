@@ -206,7 +206,7 @@ test("notification settings page: account switch, chat choices, honest push stat
   server.notify = { enabled: true, chatMessages: true, chatRequests: true, previews: true, sound: true, promptedAt: new Date().toISOString(), devices: 0 };
   await page.goto("/account/notifications");
   await expect(page.getByRole("heading", { name: "Notifications", exact: true, level: 1 })).toBeVisible();
-  await expect(page.getByText("Not switched on for Stayblz yet", { exact: false })).toBeVisible();
+  await expect(page.getByText("Paused on Stayblz's side right now", { exact: false })).toBeVisible();
   await expect(page.getByLabel(/Mentions and replies/)).toBeChecked();
   await expect(page.getByLabel(/Reactions/)).toBeChecked();
   await page.getByLabel(/Show message text/).uncheck();

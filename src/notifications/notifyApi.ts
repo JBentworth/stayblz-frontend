@@ -16,6 +16,20 @@ export interface NotificationSettings {
   promptedAt: string | null;
   devices: number;
 }
+/** "all" = device + bell, "bell" = bell only, "off" = nothing. */
+export type AlertLevel = "all" | "bell" | "off";
+/** A kind of thing Stayblz tells you about (backend registry notification_categories). */
+export interface NotificationCategory {
+  key: string;
+  label: string;
+  description: string;
+  level: AlertLevel;
+  default: AlertLevel;
+  /** The lowest level you may pick ("all" = always on). */
+  min: AlertLevel;
+  /** Chat and calls: set with their own switches instead of a level. */
+  ownSwitches: boolean;
+}
 export interface PushInfo {
   available: boolean;
   publicKey: string | null;
@@ -24,6 +38,7 @@ export type SettingsChange = Partial<
   Pick<NotificationSettings, "enabled" | "chatMessages" | "chatRequests" | "chatMentions" | "chatReactions" | "paddockCalls" | "previews" | "sound">
 > & {
   prompted?: boolean;
+  categories?: Record<string, AlertLevel>;
 };
 
 export type ChatAlertKind =
@@ -44,12 +59,34 @@ export type ChatAlertKind =
   // My horses: co-owner invites, an owner's edits, changes waiting for approval (words written by the server).
   | "horse"
   // Admins and superadmins: someone new just joined Stayblz (words written by the server).
-  | "member";
+  | "member"
+  // Everything else (backend lib/notify.ts): stables, Community, Stallions, Marketplace, account security, Paddock missed
+  // calls and invitations, Stayblz news. Words, link and category come from the server, so new kinds need no app change.
+  | "call"
+  | "security"
+  | "stable"
+  | "community"
+  | "stallion"
+  | "marketplace"
+  | "news"
+  | (string & {});
 export type RacingAlertKind = "race_entry" | "race_scratch" | "race_result" | "workout" | "race_change";
 export const RACING_ALERT_KINDS: readonly string[] = ["race_entry", "race_scratch", "race_result", "workout", "race_change"];
 export const isRacingAlert = (kind: string): kind is RacingAlertKind => RACING_ALERT_KINDS.includes(kind);
-/** Alerts whose title and words come from the server (racing and billing), with a link to open. */
-export const isServerWordedAlert = (kind: string) => isRacingAlert(kind) || kind === "billing" || kind === "horse" || kind === "member";
+/** Stayblz Chat's own kinds: worded by the app from the message. Every other kind is worded by the server. */
+export const CHAT_ALERT_KINDS: readonly string[] = [
+  "message",
+  "request",
+  "mention",
+  "reply",
+  "reaction",
+  "group_added",
+  "friend_request",
+  "friend_accepted",
+  "request_accepted",
+];
+/** Alerts whose title and words come from the server (racing, billing, stables, security…), with a link to open. */
+export const isServerWordedAlert = (kind: string) => !CHAT_ALERT_KINDS.includes(kind);
 
 /** One saved Stayblz Chat alert (backend chat_alerts; the bell list and on-screen alerts). */
 export interface ChatAlert {
@@ -69,6 +106,8 @@ export interface ChatAlert {
   count: number;
   /** Racing alerts: where tapping goes (always a path on this site). */
   link?: string | null;
+  /** Which setting it follows (chat, calls, security, stables, community…); newer servers only. */
+  category?: string;
   at: string;
   read: boolean;
 }
@@ -100,12 +139,14 @@ export interface UnreadAnswer {
 }
 
 export const notifyApi = {
-  settings: (signal?: AbortSignal) => api.get<{ settings: NotificationSettings; push: PushInfo }>("/api/notifications/settings", { signal }),
-  save: (changes: SettingsChange) => api.post<{ settings: NotificationSettings; push: PushInfo }>("/api/notifications/settings", changes),
+  settings: (signal?: AbortSignal) =>
+    api.get<{ settings: NotificationSettings; categories?: NotificationCategory[]; push: PushInfo }>("/api/notifications/settings", { signal }),
+  save: (changes: SettingsChange) =>
+    api.post<{ settings: NotificationSettings; categories?: NotificationCategory[]; push: PushInfo }>("/api/notifications/settings", changes),
   subscribe: (subscription: PushSubscriptionJSON) => api.post<{ ok: true; devices: number }>("/api/notifications/push/subscribe", subscription),
   unsubscribe: (endpoint: string) => api.post<{ ok: true }>("/api/notifications/push/unsubscribe", { endpoint }),
   test: () => api.post<{ available: boolean; sent: number; devices: number }>("/api/notifications/push/test", {}),
-  alerts: (signal?: AbortSignal) => api.get<{ items: ChatAlert[]; unread: number }>("/api/notifications/alerts?racing=1", { signal }),
+  alerts: (signal?: AbortSignal) => api.get<{ items: ChatAlert[]; unread: number }>("/api/notifications/alerts?racing=1&all=1", { signal }),
   markRead: (ids: string[] | "all") =>
     api.post<{ unread: number }>("/api/notifications/alerts/read", ids === "all" ? { all: true } : { ids }),
 };

@@ -1,6 +1,6 @@
 import { firstName } from "../components/messenger/format";
 import { plainText } from "../components/messenger/chatFormat";
-import { isRacingAlert, isServerWordedAlert, type ChatAlert, type ChatAlertKind, type IncomingChat, type NotificationSettings } from "./notifyApi";
+import { isRacingAlert, isServerWordedAlert, type ChatAlert, type ChatAlertKind, type IncomingChat, type NotificationCategory, type NotificationSettings } from "./notifyApi";
 
 /**
  * How a Stayblz Chat alert reads on screen (corner card, bell list, system notification). Same words as the
@@ -62,6 +62,9 @@ export function viewOf(a: ChatAlert, previews: boolean): AlertView {
     };
   if (isRacingAlert(a.kind))
     return { title: a.title || a.actorName || "Racing update", body: a.body, url: sameSitePath(a.link), badge: RACING_BADGE[a.kind] };
+  // Every other server-worded alert (stables, Community, security, calls, news… and kinds added later): the server
+  // wrote the words and the link, so any new kind shows properly without an app update.
+  if (isServerWordedAlert(a.kind)) return serverWorded(a);
   const who = a.actorName || "Stayblz member";
   const where = a.group && a.title ? ` in ${clip(a.title, 60)}` : "";
   const said = summaryOf(a.body, a.attachment);
@@ -99,12 +102,59 @@ export function viewOf(a: ChatAlert, previews: boolean): AlertView {
     case "request_accepted":
       return { title: `${who} accepted your message request`, body: "Your messages now go straight to their chats.", url, badge: "✓" };
   }
+  return serverWorded(a);
 }
 
-/** Which notification switch an alert kind follows (matches SQL chat_alert_allowed). */
-export function allowedBy(settings: NotificationSettings, kind: ChatAlertKind) {
+/** The small mark on an alert's face, by category (backend notification_categories). */
+const CATEGORY_BADGE: Record<string, string> = {
+  calls: "📞",
+  security: "🔒",
+  billing: "$",
+  stables: "🏠",
+  horses: "🐎",
+  racing: "🏇",
+  community: "♥",
+  stallions: "🐴",
+  marketplace: "🏷",
+  news: "📣",
+  admin: "👋",
+};
+/** Where a category's alerts go when one has no link of its own. */
+const CATEGORY_HOME: Record<string, string> = {
+  calls: "/paddock",
+  security: "/account/security",
+  billing: "/billing",
+  stables: "/workspace",
+  horses: "/account/horses",
+  racing: "/my-racing",
+  community: "/community",
+  stallions: "/stallions/requests",
+  marketplace: "/marketplace",
+  news: "/updates",
+};
+const sitePath = (link: string | null | undefined) => (link && /^\/[A-Za-z0-9]/.test(link) && !link.startsWith("//") ? link : null);
+
+function serverWorded(a: ChatAlert): AlertView {
+  const category = a.category ?? "";
+  return {
+    title: a.title || a.actorName || "Stayblz",
+    body: a.body || "Tap to see it.",
+    url: sitePath(a.link) ?? CATEGORY_HOME[category] ?? "/dashboard",
+    badge: CATEGORY_BADGE[category] ?? "•",
+  };
+}
+
+/**
+ * Whether an alert should show as a device notification / corner card here (matches SQL chat_alert_allowed): Chat and
+ * calls follow their own switches; everything else its category's level ("all" = yes, "bell" = only in the bell).
+ */
+export function allowedBy(settings: NotificationSettings, kind: ChatAlertKind, category?: string, categories?: NotificationCategory[] | null) {
   if (!settings.enabled) return false;
-  if (isServerWordedAlert(kind)) return true; // racing: My racing → Alert settings; billing: always (money matters)
+  if (kind === "call") return settings.paddockCalls !== false;
+  if (isServerWordedAlert(kind)) {
+    const level = categories?.find((c) => c.key === category)?.level;
+    return level ? level === "all" : true; // older servers: racing and billing always, as before
+  }
   if (kind === "message" || kind === "group_added") return settings.chatMessages;
   if (kind === "mention" || kind === "reply") return settings.chatMentions !== false;
   if (kind === "reaction") return settings.chatReactions !== false;

@@ -1,8 +1,9 @@
 /* Stayblz service worker: app shell + built assets only. Never caches /api/ (private or live data).
    Also shows Web Push alerts (Stayblz Chat: messages, mentions, replies, reactions, requests, friends, groups;
-   Stayblz Paddock: calls and meetings), opens the exact chat/message when one is tapped, and keeps this device
+   Stayblz Paddock: calls and meetings; "alert": every other feature — stables, Community, security, news… — worded by
+   the server, so new kinds need no change here), opens the exact chat/message when one is tapped, and keeps this device
    registered when the browser renews its push address. A ringing call stays until answered (Join / Decline). */
-const VERSION = "stayblz-v3";
+const VERSION = "stayblz-v4";
 const MAX_ASSETS = 80;
 const SHELL = ["/", "/startup.css", "/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-96.png"];
 const PICTURE_MAX_BYTES = 1_500_000;
@@ -61,15 +62,17 @@ self.addEventListener("push", (event) => {
         isApplePush(),
       ]);
       const front = windows.filter((w) => w.visibilityState === "visible" && w.focused);
-      // Stayblz Chat, racing and billing alerts: a device notification every time, unless you're looking at that very chat.
-      // Calls and meetings: an open Stayblz shows its own ringing card instead. Apple: always (see isApplePush).
+      // Every alert: a device notification every time, unless you're looking at that very chat. Ringing calls and
+      // meeting starts: an open Stayblz shows its own ringing card instead. Apple: always (see isApplePush).
+      const live = data.kind === "call" || data.kind === "meeting";
       let skip = false;
       if (front.length && !apple && data.kind !== "test") {
-        if (data.kind === "chat" || data.kind === "racing" || data.kind === "billing") {
+        if (live) skip = true;
+        else {
           const target = new URL(data.url || "/messages", self.location.origin).pathname;
-          const inChat = ["message", "request", "mention", "reply"].includes(data.alert);
+          const inChat = data.kind === "chat" && ["message", "request", "mention", "reply"].includes(data.alert);
           skip = inChat && front.some((w) => new URL(w.url).pathname === target);
-        } else skip = true;
+        }
       }
       if (skip) {
         front.forEach((w) => w.postMessage({ type: "stayblz:push", alertId: data.alertId || null, shown: false }));
@@ -93,7 +96,7 @@ self.addEventListener("push", (event) => {
       });
       windows.forEach((w) => w.postMessage({ type: "stayblz:push", alertId: data.alertId || null, shown: true }));
       // A dot on the installed app's icon until Stayblz is opened (the page then shows the real count).
-      if ((data.kind === "chat" || data.kind === "racing" || data.kind === "billing") && !front.length && self.navigator.setAppBadge) await self.navigator.setAppBadge().catch(() => undefined);
+      if (!live && data.kind !== "test" && !front.length && self.navigator.setAppBadge) await self.navigator.setAppBadge().catch(() => undefined);
     })().catch(() =>
       // Whatever went wrong, still show something: a push must never pass silently.
       self.registration.showNotification(data.title || "Stayblz", {

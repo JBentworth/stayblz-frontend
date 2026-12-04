@@ -19,6 +19,8 @@ interface Check {
   database: "ok" | "slow" | "down" | null;
   uptimeSeconds: number | null;
   notice: string | null;
+  /** Phone and computer alerts while Stayblz is closed (Web Push); null = older server. */
+  pushAlerts: "on" | "off" | null;
   at: number;
 }
 
@@ -33,7 +35,7 @@ async function checkStatus(): Promise<Check> {
     const res = await fetch(`${API_BASE}/api/status`, { cache: "no-store", credentials: "omit", signal: stop.signal });
     const ms = Math.round(performance.now() - started);
     const data = res.ok ? await res.json().catch(() => null) : null;
-    if (!data?.ok) return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, at: Date.now() };
+    if (!data?.ok) return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, at: Date.now() };
     netStatus.reachable();
     return {
       server: ms > SLOW_MS ? "slow" : "up",
@@ -41,10 +43,11 @@ async function checkStatus(): Promise<Check> {
       database: ["ok", "slow", "down"].includes(data.database) ? data.database : null,
       uptimeSeconds: typeof data.uptimeSeconds === "number" ? data.uptimeSeconds : null,
       notice: typeof data.notice === "string" && data.notice.trim() ? data.notice.trim() : null,
+      pushAlerts: data.pushAlerts === "on" || data.pushAlerts === "off" ? data.pushAlerts : null,
       at: Date.now(),
     };
   } catch {
-    return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, at: Date.now() };
+    return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, at: Date.now() };
   } finally {
     window.clearTimeout(timer);
   }
@@ -78,7 +81,7 @@ export default function ServiceStatus() {
   const pageRef = usePublicMotion();
   const { user } = useAuth();
   const [online, setOnline] = useState(() => navigator.onLine !== false);
-  const [check, setCheck] = useState<Check>({ server: "checking", ms: null, database: null, uptimeSeconds: null, notice: null, at: 0 });
+  const [check, setCheck] = useState<Check>({ server: "checking", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, at: 0 });
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(0);
@@ -181,6 +184,14 @@ export default function ServiceStatus() {
                 {databaseText}
               </dd>
             </div>
+            {check.pushAlerts && check.server !== "down" && (
+              <div>
+                <dt>Alerts while Stayblz is closed</dt>
+                <dd className={check.pushAlerts === "on" ? "is-good" : "is-warn"}>
+                  {check.pushAlerts === "on" ? "Working" : "Paused: alerts still show in the bell and while Stayblz is open"}
+                </dd>
+              </div>
+            )}
           </dl>
           <div className="svc-foot">
             <span>

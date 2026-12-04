@@ -19,7 +19,14 @@ const ago = (at: number) => {
   const h = Math.floor(m / 60);
   return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
 };
-const KIND_LABEL: Record<AppAlert["kind"], string> = { chat: "Stayblz Chat", call: "Stayblz Paddock", meeting: "Stayblz Paddock", racing: "Racing", billing: "Billing" };
+const KIND_LABEL: Record<AppAlert["kind"], string> = {
+  chat: "Stayblz Chat",
+  call: "Stayblz Paddock",
+  meeting: "Stayblz Paddock",
+  racing: "Racing",
+  billing: "Billing",
+  alert: "Stayblz",
+};
 
 /** The face of who it's from, with a small badge for what happened (🎉, @, ↩…). */
 function AlertFace({ alert, size }: { alert: AppAlert; size: "sm" | "md" }) {
@@ -76,7 +83,7 @@ function ToastCard({ alert, onOpen, onClose }: { alert: AppAlert; onOpen: () => 
         <AlertFace alert={alert} size="md" />
         <span className="nt-toast-text">
           <small className="nt-toast-kind">
-            {KIND_LABEL[alert.kind]} · now
+            {alert.label ?? KIND_LABEL[alert.kind]} · now
           </small>
           <strong>{alert.title}</strong>
           <span>{alert.body}</span>
@@ -191,7 +198,7 @@ export function NotificationBell() {
             <div className="nt-panel-off">
               <p>
                 {off
-                  ? "Notifications are off, so you won't hear about new messages, mentions, calls or racing you follow."
+                  ? "Notifications are off, so you won't hear about messages, calls, your stables, account security or anything else."
                   : pushState === "needs-install"
                     ? "On iPhone, notifications need the Stayblz app on your Home Screen."
                     : "This device isn't set up for notifications yet."}
@@ -238,7 +245,7 @@ export function NotificationBell() {
               ))}
             </ul>
           ) : (
-            !chats && <p className="nt-panel-empty">You're all caught up. Messages, mentions, reactions, requests, calls, meetings and racing you follow show here.</p>
+            !chats && <p className="nt-panel-empty">You're all caught up. Messages, calls, your stables and horses, racing you follow, billing and account alerts show here.</p>
           )}
         </div>
       )}

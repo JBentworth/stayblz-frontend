@@ -7,13 +7,26 @@ import { isInstalledApp } from "../pwa";
 import { isIOS } from "../install/installState";
 import { chime } from "./chime";
 import { allowedBy, fromIncoming, viewOf } from "./chatAlertView";
-import { isRacingAlert, notifyApi, type ChatAlert, type ChatAlertKind, type NotificationSettings, type PushInfo, type SettingsChange, type UnreadAnswer } from "./notifyApi";
+import {
+  isRacingAlert,
+  isServerWordedAlert,
+  notifyApi,
+  type ChatAlert,
+  type ChatAlertKind,
+  type NotificationCategory,
+  type NotificationSettings,
+  type PushInfo,
+  type SettingsChange,
+  type UnreadAnswer,
+} from "./notifyApi";
 import { viewingChat } from "./viewing";
 import { onPresenceChange, presenceState } from "./presence";
 
 /**
- * Notifications for the whole site: Stayblz Chat (messages, mentions, replies, reactions, requests, friends, groups)
- * and Stayblz Paddock calls and meetings (PaddockAlerts.tsx adds those through `addAlert`). Behind the account's
+ * Notifications for the whole site: Stayblz Chat (messages, mentions, replies, reactions, requests, friends, groups),
+ * Stayblz Paddock calls and meetings (PaddockAlerts.tsx adds the ringing ones through `addAlert`), and every other
+ * feature's saved alerts (racing, billing, stables, horses, Community, Stallions, Marketplace, security, news), which
+ * the server words and files under a category with its own setting (device + bell / bell only / off). Behind the account's
  * "Notifications" switch, an alert reaches you as the device's own notification (computer or phone), open or closed:
  *  1. Push on for this device: Web Push (backend lib/chatAlerts.ts), shown by the service worker (public/sw.js),
  *     unless you're looking at that very chat.
@@ -24,7 +37,9 @@ import { onPresenceChange, presenceState } from "./presence";
  */
 export interface AppAlert {
   id: string;
-  kind: "chat" | "call" | "meeting" | "racing" | "billing";
+  kind: "chat" | "call" | "meeting" | "racing" | "billing" | "alert";
+  /** What it's about, for the corner card ("Your stables", "Account security"…). */
+  label?: string;
   title: string;
   body: string;
   url: string;
@@ -54,6 +69,8 @@ export interface UnreadCounts {
 interface Ctx {
   counts: UnreadCounts;
   settings: NotificationSettings | null;
+  /** What you can set per category (newer servers; empty before that). */
+  categories: NotificationCategory[];
   push: PushInfo | null;
   loadError: string;
   permission: Permission;
@@ -132,13 +149,20 @@ function openOptions(url: string) {
   return { replace: true, state: (window.history.state as { usr?: unknown } | null)?.usr ?? null };
 }
 
-function chatAppAlert(a: ChatAlert, previews: boolean): AppAlert {
+function appKind(a: ChatAlert): AppAlert["kind"] {
+  if (a.kind === "billing") return "billing";
+  if (isRacingAlert(a.kind) || a.kind === "horse" || a.kind === "member") return "racing";
+  return isServerWordedAlert(a.kind) ? "alert" : "chat";
+}
+
+function chatAppAlert(a: ChatAlert, previews: boolean, categories?: NotificationCategory[]): AppAlert {
   const view = viewOf(a, previews);
   return {
     id: `${a.id}:${a.at}`,
     chatAlertId: a.id,
     alertKind: a.kind,
-    kind: a.kind === "billing" ? "billing" : isRacingAlert(a.kind) || a.kind === "horse" || a.kind === "member" ? "racing" : "chat",
+    kind: appKind(a),
+    label: categories?.find((c) => c.key === a.category)?.label,
     title: view.title,
     body: view.body,
     url: view.url,
@@ -158,6 +182,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const signedIn = !!user && !user.passwordSetupRequired;
   const [counts, setCounts] = useState<UnreadCounts>(EMPTY);
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
+  const [categories, setCategories] = useState<NotificationCategory[]>([]);
   const [push, setPushInfo] = useState<PushInfo | null>(null);
   const [loadError, setLoadError] = useState("");
   const [permission, setPermission] = useState<Permission>(readPermission);
@@ -178,6 +203,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [reloadKey, setReloadKey] = useState(0);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const categoriesRef = useRef(categories);
+  categoriesRef.current = categories;
   const pushOnRef = useRef(pushOn);
   pushOnRef.current = pushOn;
   const navigateRef = useRef(navigate);
@@ -192,6 +219,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!signedIn) {
       setSettings(null);
+      setCategories([]);
       setPushInfo(null);
       setChatAlerts([]);
       setAlertsUnread(0);
@@ -204,6 +232,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       .then((d) => {
         if (c.signal.aborted) return;
         setSettings(d.settings);
+        setCategories(Array.isArray(d.categories) ? d.categories : []);
         setPushInfo(d.push);
       })
       .catch((e) => !c.signal.aborted && setLoadError(e instanceof Error ? e.message : "Notification settings couldn't be loaded."));
@@ -319,13 +348,13 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       const s = settingsRef.current;
       if (!s?.enabled) return;
       for (const item of [...items].reverse()) {
-        if (item.read || !allowedBy(s, item.kind)) continue;
+        if (item.read || !allowedBy(s, item.kind, item.category, categoriesRef.current)) continue;
         const front = document.visibilityState === "visible" && document.hasFocus();
         // Looking at that chat already: its messages are right there.
         const inChat = item.kind === "message" || item.kind === "request" || item.kind === "mention" || item.kind === "reply";
         if (front && inChat && item.chatId && viewingChat() === `${item.chatKind}:${item.chatId}`) continue;
         if (shownBySystem.current.has(item.id)) continue;
-        const alert = chatAppAlert(item, s.previews);
+        const alert = chatAppAlert(item, s.previews, categoriesRef.current);
         // Device notifications first (the computer's or phone's own), even while Stayblz is open: with push on, the
         // service worker shows them (sw.js); without it, this page does. A card inside Stayblz only where the browser
         // can't or won't show them.
@@ -376,7 +405,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       answerNow = false;
       try {
         const query =
-          `since=${encodeURIComponent(since ?? new Date().toISOString())}&racing=1&presence=${presenceState()}` +
+          `since=${encodeURIComponent(since ?? new Date().toISOString())}&racing=1&all=1&presence=${presenceState()}` +
           (longPoll ? `&uv=${uv}&wait=15` : "");
         const data = await api.get<UnreadAnswer>(`/api/messages/unread?${query}`, { signal: controller.signal, longPoll });
         if (stopped || controller.signal.aborted) return;
@@ -490,9 +519,13 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     return () => sw.removeEventListener("message", onMessage);
   }, []);
 
+  // Unread alerts that aren't chat messages (a stable invitation, a missed call, a new sign-in…): they count on the
+  // app icon too, so an iPhone Home Screen badge doesn't hide them. Chat alerts are already in the chat counts.
+  const otherUnread = useMemo(() => chatAlerts.filter((a) => !a.read && isServerWordedAlert(a.kind)).length, [chatAlerts]);
+
   // "(3) Stayblz" in the browser tab, and the number on the installed app's icon.
   useEffect(() => {
-    const total = counts.personal + counts.requests + counts.team;
+    const total = counts.personal + counts.requests + counts.team + otherUnread;
     const base = document.title.replace(/^\(\d+\+?\) /, "");
     document.title = total ? `(${total > 99 ? "99+" : total}) ${base}` : base;
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
@@ -502,17 +535,24 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     } catch {
       /* Not supported here. */
     }
-  }, [counts]);
+  }, [counts, otherUnread]);
 
   const save = useCallback(async (changes: SettingsChange) => {
     const before = settingsRef.current;
-    if (before) setSettings({ ...before, ...changes } as NotificationSettings);
+    const beforeCategories = categoriesRef.current;
+    const { categories: levels, ...switches } = changes;
+    if (before) setSettings({ ...before, ...switches } as NotificationSettings);
+    if (levels) setCategories((old) => old.map((c) => (levels[c.key] ? { ...c, level: levels[c.key] } : c)));
     try {
       const d = await notifyApi.save(changes);
       setSettings(d.settings);
+      if (Array.isArray(d.categories)) setCategories(d.categories);
       setPushInfo(d.push);
+      // A category turned off leaves the bell (the server stops listing it).
+      if (levels) setReloadKey((k) => k + 1);
     } catch (reason) {
       if (before) setSettings(before);
+      setCategories(beforeCategories);
       throw reason;
     }
   }, []);
@@ -557,7 +597,13 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     } catch {
       /* Shown again next visit. */
     }
-    void notifyApi.save({ prompted: true }).then((d) => setSettings(d.settings), () => undefined);
+    void notifyApi.save({ prompted: true }).then(
+      (d) => {
+        setSettings(d.settings);
+        if (Array.isArray(d.categories)) setCategories(d.categories);
+      },
+      () => undefined,
+    );
   }, []);
 
   const test = useCallback(async () => {
@@ -571,7 +617,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       id: `test:${Date.now()}`,
       kind: "chat",
       title: "Stayblz notifications are on",
-      body: "This is how Stayblz Chat messages, mentions and calls will look.",
+      body: "This is how messages, calls and other Stayblz alerts will look.",
       url: "/account/notifications",
       fromId: null,
       group: false,
@@ -606,13 +652,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const deviceReady = permission === "granted" && (pushState === "on" || pushState === "unavailable");
   const bell = useMemo(() => {
     const previews = settings?.previews !== false;
-    return [...chatAlerts.map((a) => chatAppAlert(a, previews)), ...recent].sort((a, b) => b.at - a.at).slice(0, 40);
-  }, [chatAlerts, recent, settings?.previews]);
+    return [...chatAlerts.map((a) => chatAppAlert(a, previews, categories)), ...recent].sort((a, b) => b.at - a.at).slice(0, 40);
+  }, [chatAlerts, recent, settings?.previews, categories]);
 
   const value = useMemo<Ctx>(
     () => ({
       counts,
       settings,
+      categories,
       push,
       loadError,
       permission,
@@ -655,7 +702,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       openSetup: () => setSetupOpen(true),
       closeSetup: () => setSetupOpen(false),
     }),
-    [counts, settings, push, loadError, permission, pushState, deviceReady, promptHidden, save, enable, dismissPrompt, setPush, test, toasts, bell, alertsUnread, recent, markRead, navigate, setupOpen],
+    [counts, settings, categories, push, loadError, permission, pushState, deviceReady, promptHidden, save, enable, dismissPrompt, setPush, test, toasts, bell, alertsUnread, recent, markRead, navigate, setupOpen],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

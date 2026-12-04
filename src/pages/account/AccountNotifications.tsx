@@ -4,12 +4,16 @@ import { isInstalledApp } from "../../pwa";
 import { InstallButton } from "../../install/InstallGuide";
 import { useNotifications } from "../../notifications/NotificationsContext";
 import type { SettingsChange } from "../../notifications/notifyApi";
+import CategorySettings from "../../notifications/CategorySettings";
 import "../../notifications/notifications.css";
 import AccountHeader from "./AccountNav";
 
 const message = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
 
-/** Notification settings: the account switch, this device (browser permission + alerts when closed), and what Stayblz Chat sends. */
+/**
+ * Notification settings: the account switch, this device (browser permission + alerts when closed), Stayblz Chat and
+ * Paddock switches, and one choice per category for everything else (listed by the server, so new features appear here).
+ */
 export default function AccountNotifications() {
   const n = useNotifications();
   const { settings, permission, pushState } = n;
@@ -49,7 +53,7 @@ export default function AccountNotifications() {
     pushState === "on"
       ? "On for this device. You'll get alerts even when Stayblz is closed."
       : pushState === "unavailable"
-        ? "Not switched on for Stayblz yet. Until then you get alerts while Stayblz is open in a tab."
+        ? "Paused on Stayblz's side right now. Until it's back, alerts show while Stayblz is open and always in the bell."
         : pushState === "needs-install"
           ? "Add Stayblz to your Home Screen, open it from there, and turn this on."
           : pushState === "unsupported"
@@ -58,7 +62,7 @@ export default function AccountNotifications() {
 
   return (
     <>
-      <AccountHeader title="Notifications" intro="What Stayblz tells you about, and how: Stayblz Chat and Stayblz Paddock today; more will join here." />
+      <AccountHeader title="Notifications" intro="What Stayblz tells you about, and how. Only things that are yours or that you're part of." />
       <div className="acct-sections nt-settings">
         {n.loadError && (
           <p className="form-error" role="alert">
@@ -199,13 +203,20 @@ export default function AccountNotifications() {
                   <span>
                     Calls and meetings
                     <small>
-                      Ring me when someone calls me, and tell me when I'm invited to a meeting or one I'm invited to starts. While
-                      Stayblz is open, calls ring on screen even with notifications off; in the background they need notifications on.
+                      Ring me when someone calls me, and tell me about missed calls, invitations and meetings I'm invited to starting.
+                      While Stayblz is open, calls ring on screen even with notifications off; in the background they need
+                      notifications on. Missed calls and invitations always stay in the bell.
                     </small>
                   </span>
                 </label>
               </fieldset>
             </section>
+
+            <CategorySettings
+              categories={n.categories}
+              disabled={busy}
+              onChange={(key, level) => void save({ categories: { [key]: level } })}
+            />
 
             {!isInstalledApp() && (
               <section className="panel account-profile acct-section" aria-labelledby="nt-app">
@@ -220,13 +231,6 @@ export default function AccountNotifications() {
               </section>
             )}
 
-            <section className="panel account-profile acct-section" aria-labelledby="nt-later">
-              <h2 id="nt-later">Coming later</h2>
-              <p className="nt-small">
-                Alerts for new Updates posts, and for horses and races you follow, aren't sent yet. When they arrive, their
-                switches will appear here.
-              </p>
-            </section>
           </>
         )}
         {error && (

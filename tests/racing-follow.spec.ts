@@ -137,7 +137,7 @@ test("racing alerts show in the bell and open the race", async ({ page }) => {
   const panel = page.getByRole("dialog", { name: "Notifications" });
   await expect(panel.getByText("Alpha Fixture is entered")).toBeVisible();
   await expect(panel.getByText("Race 3 · Fixture Downs · Mon, Jun 8 · post 13:00")).toBeVisible();
-  expect(alertQueries).toContain("?racing=1");
+  expect(alertQueries).toContain("?racing=1&all=1");
   await panel.getByRole("button", { name: /Alpha Fixture is entered/ }).click();
   await expect(page).toHaveURL(new RegExp(`/racing/races/${RACE}$`));
 });
