@@ -1,4 +1,5 @@
 import { api, API_BASE, ApiError, friendly } from "../../api";
+import type { Repeat } from "./repeat";
 
 export type Access = "open" | "ask";
 export type MeetingRole = "host" | "cohost" | "invited" | "team" | "none" | "guest";
@@ -30,6 +31,14 @@ export interface Meeting {
   lastJoinedAt: string | null;
   /** Host only: who is invited. */
   invitees: { id: string; name: string }[] | null;
+  /** Repeating meetings: `scheduledFor` is the current or next date, `firstStart` the first one. */
+  repeat?: Repeat | null;
+  repeatUntil?: string | null;
+  timeZone?: string | null;
+  firstStart?: string | null;
+  seriesEnded?: boolean;
+  /** Minutes before the start that everyone gets a reminder (0 = none). */
+  remindMinutes?: number;
   live: LiveSummary;
 }
 export interface GuestMeeting {
@@ -48,6 +57,10 @@ export interface MeetingForm {
   guestsAllowed?: boolean;
   stableId?: string | null;
   inviteeIds?: string[];
+  repeat?: Repeat | null;
+  repeatUntil?: string | null;
+  timeZone?: string | null;
+  remindMinutes?: number;
 }
 export interface JoinAnswer {
   seat: string;

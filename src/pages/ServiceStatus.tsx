@@ -21,6 +21,8 @@ interface Check {
   notice: string | null;
   /** Phone and computer alerts while Stayblz is closed (Web Push); null = older server. */
   pushAlerts: "on" | "off" | null;
+  /** Stayblz Paddock's call relay (calls between phone/office networks); null = older server. */
+  callRelay?: "on" | "off" | null;
   at: number;
 }
 
@@ -44,6 +46,7 @@ async function checkStatus(): Promise<Check> {
       uptimeSeconds: typeof data.uptimeSeconds === "number" ? data.uptimeSeconds : null,
       notice: typeof data.notice === "string" && data.notice.trim() ? data.notice.trim() : null,
       pushAlerts: data.pushAlerts === "on" || data.pushAlerts === "off" ? data.pushAlerts : null,
+      callRelay: data.callRelay === "on" || data.callRelay === "off" ? data.callRelay : null,
       at: Date.now(),
     };
   } catch {
@@ -189,6 +192,14 @@ export default function ServiceStatus() {
                 <dt>Alerts while Stayblz is closed</dt>
                 <dd className={check.pushAlerts === "on" ? "is-good" : "is-warn"}>
                   {check.pushAlerts === "on" ? "Working" : "Paused: alerts still show in the bell and while Stayblz is open"}
+                </dd>
+              </div>
+            )}
+            {check.callRelay && check.server !== "down" && (
+              <div>
+                <dt>Paddock calls on any network</dt>
+                <dd className={check.callRelay === "on" ? "is-good" : "is-warn"}>
+                  {check.callRelay === "on" ? "Working" : "Limited: calls between some phone or office networks may not connect"}
                 </dd>
               </div>
             )}

@@ -94,6 +94,10 @@ export interface FakeMeeting {
   createdAt: string;
   removed: string[];
   attended: string[];
+  repeat?: string | null;
+  repeatUntil?: string | null;
+  timeZone?: string | null;
+  remindMinutes?: number;
 }
 
 const LETTERS = "abcdefghjkmnpqrstuvwxyz";
@@ -193,6 +197,11 @@ export function paddockServer() {
     removed: !!id && m.removed.includes(id),
     lastJoinedAt: id && m.attended.includes(id) ? m.createdAt : null,
     invitees: m.hostId === id ? m.invitees.map((i) => ({ id: i, name: NAMES.get(i) ?? i })) : null,
+    repeat: m.repeat ?? null,
+    repeatUntil: m.repeatUntil ?? null,
+    timeZone: m.timeZone ?? null,
+    remindMinutes: m.remindMinutes ?? 10,
+    firstStart: m.scheduledFor,
     live: summary(m.code),
   });
   const direct = (m: FakeMeeting, id: string) =>
@@ -515,6 +524,10 @@ export function paddockServer() {
         access: body.access ?? "ask",
         guestsAllowed: body.guestsAllowed ?? true,
         invitees: body.inviteeIds ?? [],
+        repeat: body.repeat ?? null,
+        repeatUntil: body.repeatUntil ?? null,
+        timeZone: body.timeZone ?? null,
+        remindMinutes: body.remindMinutes ?? 10,
       });
       return json({ meeting: out(m, me.id) }, 201);
     }
@@ -533,6 +546,9 @@ export function paddockServer() {
             ...(body.title !== undefined ? { title: body.title } : {}),
             ...(body.access ? { access: body.access } : {}),
             ...(body.guestsAllowed !== undefined ? { guestsAllowed: body.guestsAllowed } : {}),
+            ...(body.scheduledFor !== undefined ? { scheduledFor: body.scheduledFor } : {}),
+            ...(body.repeat !== undefined ? { repeat: body.repeat, repeatUntil: body.repeatUntil ?? null } : {}),
+            ...(body.remindMinutes !== undefined ? { remindMinutes: body.remindMinutes } : {}),
           });
           return json({ meeting: out(m, me.id) });
         }

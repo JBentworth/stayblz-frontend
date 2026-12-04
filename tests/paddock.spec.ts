@@ -210,6 +210,63 @@ test("schedule a meeting with a calendar file; wrong codes are explained", async
   await page.context().close();
 });
 
+test("repeating meetings: quick start time, every week, on the mini calendar, and a repeating calendar file", async ({ browser }) => {
+  const server = paddockServer();
+  const page = await open(browser, server, HANA, "/paddock");
+  const calendar = page.locator(".pd-cal");
+  await expect(calendar.getByRole("heading", { level: 2 })).toHaveText(new Date().toLocaleDateString([], { month: "long", year: "numeric" }));
+
+  // Pick a day ahead on the mini calendar, then schedule on it: the date is already filled in.
+  const ahead = new Date();
+  ahead.setDate(ahead.getDate() + 2);
+  if (ahead.getMonth() !== new Date().getMonth()) await calendar.getByRole("button", { name: "Next month" }).click();
+  await calendar.getByRole("button", { name: new RegExp(`^${ahead.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}`) }).click();
+  await calendar.getByRole("button", { name: /^Schedule on / }).click();
+  const dialog = page.getByRole("dialog", { name: "Schedule a meeting" });
+  const pad = (n: number) => String(n).padStart(2, "0");
+  await expect(dialog.getByLabel("Date")).toHaveValue(`${ahead.getFullYear()}-${pad(ahead.getMonth() + 1)}-${pad(ahead.getDate())}`);
+
+  // One tap for a usual time; repeat every week with a reminder.
+  await dialog.getByLabel("Meeting name").fill("Weekly yard meeting");
+  await dialog.getByRole("button", { name: /^Tomorrow at/ }).click();
+  await expect(dialog.getByLabel("Start time")).toHaveValue("09:00");
+  const weekday = new Date(Date.now() + 86_400_000).toLocaleDateString([], { weekday: "long" });
+  await dialog.getByLabel("Repeats").selectOption({ label: `Every ${weekday}` });
+  await expect(dialog.getByText(/same link every time/)).toBeVisible();
+  await dialog.getByLabel("Reminder").selectOption({ label: "15 minutes before" });
+  await dialog.getByRole("button", { name: "Schedule meeting" }).click();
+  await page.getByRole("dialog", { name: "Your Paddock is ready" }).locator(".dlg-actions").getByRole("button", { name: "Close" }).click();
+  const sent = server.posts.find((p) => p.path === "/api/paddock")!.body;
+  expect(sent).toMatchObject({ title: "Weekly yard meeting", repeat: "weekly", repeatUntil: null, remindMinutes: 15 });
+  expect(sent.timeZone).toBeTruthy();
+
+  // It shows on that day, and the next weeks on the calendar have meetings too.
+  const card = page.locator(".pd-agenda > .pd-cards .pd-meeting", { hasText: "Weekly yard meeting" });
+  await expect(card).toContainText(`Every ${weekday}`);
+  const nextWeek = new Date(Date.now() + 8 * 86_400_000);
+  if (nextWeek.getMonth() !== new Date(Date.now() + 86_400_000).getMonth()) await calendar.getByRole("button", { name: "Next month" }).click();
+  const nextDay = calendar.getByRole("button", { name: new RegExp(`^${nextWeek.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}.*1 meeting`) });
+  await nextDay.click();
+  await expect(card).toBeVisible();
+  // Arrow keys move along the calendar.
+  await nextDay.press("ArrowRight");
+  await expect(calendar.locator(".pd-cal-day.is-selected")).toBeFocused();
+  await expect(card).toHaveCount(0);
+
+  // The calendar file repeats too.
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("button", { name: "More for Weekly yard meeting" }).first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: "More for Weekly yard meeting" }).first().click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Add all dates to calendar (.ics)" }).click();
+  const text = await (await (await download).createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString("utf8"));
+  expect(text).toContain("RRULE:FREQ=WEEKLY");
+  expect(text).toMatch(/DTSTART;TZID=[A-Za-z_]+(\/[A-Za-z_]+)*:\d{8}T090000/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.context().close();
+});
+
 test("phones: compact controls, panels open as a sheet, nothing scrolls sideways", async ({ browser }) => {
   const server = paddockServer();
   const meeting = server.addMeeting({ hostId: HANA.id, hostName: HANA.displayName, title: "Barn huddle" });

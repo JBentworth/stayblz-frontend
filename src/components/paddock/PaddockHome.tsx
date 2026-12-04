@@ -11,12 +11,21 @@ import { CopyLink } from "./InfoTab";
 import MeetingRow from "./MeetingRow";
 import { paddockApi, type Meeting } from "./paddockApi";
 import ScheduleDialog from "./ScheduleDialog";
-import { addDays, dayStart, isUpcoming, longDay, sameDay, weekStart } from "./time";
+import MiniCalendar from "./MiniCalendar";
+import { addDays, addMonths, dayStart, isUpcoming, longDay, meetingStarts, monthStart, sameDay, weekStart } from "./time";
 import { useNow } from "./useCall";
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; meetings: Meeting[] };
 const startOf = (m: Meeting) => Date.parse(m.scheduledFor ?? m.createdAt);
 const endOf = (m: Meeting) => startOf(m) + m.durationMinutes * 60_000;
+/** One date of a meeting (a repeating meeting has many): the meeting as it looks on that date. */
+interface Occurrence {
+  key: string;
+  at: number;
+  meeting: Meeting;
+  /** The meeting as the API sent it (edit the whole series, not one date). */
+  source: Meeting;
+}
 
 /** /paddock — like a meeting app's home: start or join, a week of scheduled meetings, live calls and recent ones. */
 export default function PaddockHome() {
@@ -30,11 +39,12 @@ export default function PaddockHome() {
   const [codeError, setCodeError] = useState("");
   const [busy, setBusy] = useState<"" | "now" | "link">("");
   const [actionError, setActionError] = useState("");
-  const [schedule, setSchedule] = useState<{ meeting?: Meeting } | null>(null);
+  const [schedule, setSchedule] = useState<{ meeting?: Meeting; day?: number } | null>(null);
   const [made, setMade] = useState<Meeting | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [day, setDay] = useState(() => dayStart(Date.now()));
   const [week, setWeek] = useState(() => weekStart(Date.now()));
+  const [month, setMonth] = useState(() => monthStart(Date.now()));
   const firstName = (user?.displayName ?? "").trim().split(/\s+/)[0];
   const instantTitle = firstName ? `${firstName}'s meeting` : "My meeting";
 
@@ -84,26 +94,48 @@ export default function PaddockHome() {
 
   const meetings = useMemo(() => (load.status === "ready" ? load.meetings : []), [load]);
   const live = meetings.filter((m) => m.live.count > 0).sort((a, b) => b.live.count - a.live.count);
-  const scheduled = meetings.filter((m) => m.scheduledFor && m.live.count === 0);
-  const busyDays = new Set(meetings.filter((m) => m.scheduledFor).map((m) => dayStart(Date.parse(m.scheduledFor!))));
-  const onDay = scheduled.filter((m) => sameDay(startOf(m), day)).sort((a, b) => startOf(a) - startOf(b));
-  const dayUpcoming = onDay.filter((m) => isUpcoming(m.scheduledFor, m.durationMinutes, now));
-  const dayPast = onDay.filter((m) => !dayUpcoming.includes(m));
-  const next = scheduled.filter((m) => startOf(m) > now && !sameDay(startOf(m), day)).sort((a, b) => startOf(a) - startOf(b)).slice(0, 3);
+  // Every date in view (the week strip and the month), repeating meetings on each of their dates.
+  const rangeFrom = Math.min(week, weekStart(month), dayStart(day));
+  const rangeTo = Math.max(addDays(week, 7), addDays(weekStart(addMonths(month, 1)), 7), addDays(day, 1));
+  const occurrences = useMemo(() => {
+    const out: Occurrence[] = [];
+    for (const m of meetings) {
+      if (!m.scheduledFor) continue;
+      for (const at of meetingStarts(m, rangeFrom, rangeTo)) {
+        // The date that's live right now shows under "Live now" instead.
+        if (m.live.count > 0 && at === startOf(m)) continue;
+        const iso = new Date(at).toISOString();
+        out.push({ key: `${m.id}:${at}`, at, source: m, meeting: at === startOf(m) ? m : { ...m, scheduledFor: iso } });
+      }
+    }
+    return out.sort((a, b) => a.at - b.at);
+  }, [meetings, rangeFrom, rangeTo]);
+  const counts = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const o of occurrences) map.set(dayStart(o.at), (map.get(dayStart(o.at)) ?? 0) + 1);
+    return map;
+  }, [occurrences]);
+  const onDay = occurrences.filter((o) => sameDay(o.at, day));
+  const dayUpcoming = onDay.filter((o) => isUpcoming(o.meeting.scheduledFor, o.meeting.durationMinutes, now));
+  const dayPast = onDay.filter((o) => !dayUpcoming.includes(o));
+  const next = meetings
+    .filter((m) => m.scheduledFor && m.live.count === 0 && startOf(m) > now && !sameDay(startOf(m), day))
+    .sort((a, b) => startOf(a) - startOf(b))
+    .slice(0, 3);
   const recent = meetings
     .filter((m) => !m.scheduledFor && m.live.count === 0)
     .sort((a, b) => Date.parse(b.lastJoinedAt ?? b.createdAt) - Date.parse(a.lastJoinedAt ?? a.createdAt))
     .slice(0, 8);
   const today = dayStart(now);
 
-  const row = (m: Meeting, compact = false) => (
+  const row = (m: Meeting, compact = false, source: Meeting = m, key: string = m.id) => (
     <MeetingRow
-      key={m.id}
+      key={key}
       meeting={m}
       compact={compact}
       past={!!m.scheduledFor && endOf(m) < now && m.live.count === 0}
       inCall={liveCall?.code === m.code}
-      onEdit={() => setSchedule({ meeting: m })}
+      onEdit={() => setSchedule({ meeting: source })}
       onDelete={async () => {
         try {
           await paddockApi.remove(m.code);
@@ -117,6 +149,7 @@ export default function PaddockHome() {
   const pick = (at: number) => {
     setDay(dayStart(at));
     setWeek(weekStart(at));
+    setMonth(monthStart(at));
   };
 
   return (
@@ -241,7 +274,12 @@ export default function PaddockHome() {
                 {sameDay(day, today) ? "Today" : longDay(day)}
                 <small>{sameDay(day, today) ? longDay(day) : ""}</small>
               </h2>
-              <button type="button" className="pd-btn is-quiet is-small" onClick={() => pick(Date.now())} disabled={sameDay(day, today) && week === weekStart(today)}>
+              <button
+                type="button"
+                className="pd-btn is-quiet is-small"
+                onClick={() => pick(Date.now())}
+                disabled={sameDay(day, today) && week === weekStart(today) && month === monthStart(today)}
+              >
                 Today
               </button>
             </header>
@@ -259,12 +297,12 @@ export default function PaddockHome() {
                         type="button"
                         className={`pd-day${selected ? " is-selected" : ""}${sameDay(d, today) ? " is-today" : ""}`}
                         aria-pressed={selected}
-                        aria-label={`${date.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}${busyDays.has(d) ? ", has meetings" : ""}`}
-                        onClick={() => setDay(d)}
+                        aria-label={`${date.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}${counts.has(d) ? ", has meetings" : ""}`}
+                        onClick={() => pick(d)}
                       >
                         <small>{date.toLocaleDateString([], { weekday: "short" }).toUpperCase()}</small>
                         <strong>{date.getDate()}</strong>
-                        {busyDays.has(d) && <i aria-hidden="true" />}
+                        {counts.has(d) && <i aria-hidden="true" />}
                       </button>
                     </li>
                   );
@@ -286,17 +324,19 @@ export default function PaddockHome() {
             ) : onDay.length === 0 ? (
               <div className="pd-empty is-small">
                 <p>Nothing scheduled for {sameDay(day, today) ? "today" : longDay(day)}.</p>
-                <button type="button" className="pd-btn is-quiet is-small" onClick={() => setSchedule({})}>
-                  <CalendarIcon /> Schedule a meeting
-                </button>
+                {dayStart(day) >= today && (
+                  <button type="button" className="pd-btn is-quiet is-small" onClick={() => setSchedule({ day: dayStart(day) + 9 * 3600_000 })}>
+                    <CalendarIcon /> Schedule a meeting
+                  </button>
+                )}
               </div>
             ) : (
               <>
-                {dayUpcoming.length > 0 && <ul className="pd-cards">{dayUpcoming.map((m) => row(m))}</ul>}
+                {dayUpcoming.length > 0 && <ul className="pd-cards">{dayUpcoming.map((o) => row(o.meeting, false, o.source, o.key))}</ul>}
                 {dayPast.length > 0 && (
                   <>
                     <h3 className="pd-subhead">Past</h3>
-                    <ul className="pd-cards">{dayPast.map((m) => row(m))}</ul>
+                    <ul className="pd-cards">{dayPast.map((o) => row(o.meeting, false, o.source, o.key))}</ul>
                   </>
                 )}
               </>
@@ -309,20 +349,32 @@ export default function PaddockHome() {
             )}
           </section>
 
-          <section className="pd-section-card gx-glass pd-recent" aria-labelledby="pd-recent">
-            <h2 id="pd-recent">Recent</h2>
-            {recent.length ? (
-              <ul className="pd-cards is-compact">{recent.map((m) => row(m, true))}</ul>
-            ) : (
-              <p className="pd-small">Meetings you start or join (that aren't scheduled) show here, so you can open them again.</p>
-            )}
-          </section>
+          <div className="pd-home-side">
+            <MiniCalendar
+              month={month}
+              selected={day}
+              today={today}
+              counts={counts}
+              onMonth={(m) => setMonth(m)}
+              onPick={pick}
+              onSchedule={(d) => setSchedule({ day: sameDay(d, today) ? undefined : d + 9 * 3600_000 })}
+            />
+            <section className="pd-section-card gx-glass pd-recent" aria-labelledby="pd-recent">
+              <h2 id="pd-recent">Recent</h2>
+              {recent.length ? (
+                <ul className="pd-cards is-compact">{recent.map((m) => row(m, true))}</ul>
+              ) : (
+                <p className="pd-small">Meetings you start or join (that aren't scheduled) show here, so you can open them again.</p>
+              )}
+            </section>
+          </div>
         </div>
       )}
 
       {schedule && (
         <ScheduleDialog
           meeting={schedule.meeting}
+          day={schedule.day}
           onClose={() => setSchedule(null)}
           onSaved={(meeting) => {
             setSchedule(null);

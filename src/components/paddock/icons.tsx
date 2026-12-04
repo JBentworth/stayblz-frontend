@@ -50,6 +50,8 @@ export const SignalIcon = ({ level }: { level: "good" | "fair" | "poor" }) => (
 export const CloseIcon = ({ size = 18 }: P) => <Svg size={size}><path d="M18 6 6 18M6 6l12 12" /></Svg>;
 export const PlusIcon = ({ size = 18 }: P) => <Svg size={size}><path d="M12 5v14M5 12h14" /></Svg>;
 export const LinkIcon = ({ size = 18 }: P) => <Svg size={size}><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></Svg>;
+export const RepeatIcon = ({ size = 14 }: P) => <Svg size={size}><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></Svg>;
+export const BellIcon = ({ size = 14 }: P) => <Svg size={size}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></Svg>;
 export const ClockIcon = ({ size = 16 }: P) => <Svg size={size}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>;
 
 export const ShieldIcon = ({ size = 20 }: P) => <Svg size={size}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6Z" /><path d="m9 12 2 2 4-4" /></Svg>;

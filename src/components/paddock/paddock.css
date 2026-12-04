@@ -1820,3 +1820,165 @@ html:not([data-theme="dark"]) .pd-preview-level {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ————— Mini month calendar, quick start times, repeating meetings (2026-12-04) ————— */
+.pd-home-side {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+.pd-cal {
+  gap: 10px;
+}
+.pd-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pd-cal-head h2 {
+  font-size: 16px;
+}
+.pd-cal-nav {
+  display: flex;
+  gap: 2px;
+}
+.pd-cal-grid {
+  display: grid;
+  gap: 2px;
+}
+.pd-cal-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.pd-cal-row > [role="gridcell"] {
+  display: grid;
+}
+.pd-cal-wd {
+  padding: 2px 0 4px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--gx-muted);
+}
+.pd-cal-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--pd-fast) ease, color var(--pd-fast) ease;
+}
+.pd-cal-day:hover {
+  background: var(--gx-hover);
+}
+.pd-cal-day:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 1px;
+}
+.pd-cal-day.is-out {
+  color: var(--gx-muted);
+  font-weight: 600;
+}
+.pd-cal-day.is-past:not(.is-selected) {
+  opacity: 0.62;
+}
+.pd-cal-day.is-today {
+  color: var(--gx-accent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gx-accent) 55%, transparent);
+}
+.pd-cal-day.is-selected {
+  background: var(--pd-grad);
+  color: var(--gx-accent-ink);
+  box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--gx-accent) 80%, transparent);
+}
+.pd-cal-dots {
+  position: absolute;
+  bottom: 5px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.pd-cal-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--gx-accent);
+}
+.pd-cal-day.is-selected .pd-cal-dots i {
+  background: var(--gx-accent-ink);
+}
+.pd-cal-add {
+  justify-self: stretch;
+  justify-content: center;
+}
+.pd-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -4px;
+}
+.pd-pick {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-surface);
+  color: var(--gx-text-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--pd-fast) ease, border-color var(--pd-fast) ease, transform var(--pd-fast) var(--pd-ease);
+}
+.pd-pick:hover {
+  border-color: color-mix(in srgb, var(--gx-accent) 45%, var(--gx-border));
+}
+.pd-pick:active {
+  transform: scale(0.97);
+}
+.pd-pick.is-on {
+  border-color: var(--gx-accent);
+  background: color-mix(in srgb, var(--gx-accent) 14%, var(--gx-surface));
+  color: var(--gx-text);
+}
+.pd-row2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 460px) {
+  .pd-row2 {
+    grid-template-columns: 1fr;
+  }
+}
+.pd-tag.is-repeat {
+  gap: 4px;
+  color: var(--gx-text-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-cal-day,
+  .pd-pick {
+    transition: none;
+  }
+  .pd-pick:active {
+    transform: none;
+  }
+}

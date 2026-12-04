@@ -31,7 +31,7 @@ const categories = [
   { key: "news", label: "Stayblz news", description: "New posts on the Updates page.", level: "bell", default: "bell", min: "off", ownSwitches: false },
 ];
 
-async function mock(page: Page, items: unknown[], { pushAlerts = "on" }: { pushAlerts?: string } = {}) {
+async function mock(page: Page, items: unknown[], { pushAlerts = "on", callRelay }: { pushAlerts?: string; callRelay?: string } = {}) {
   const saved: unknown[] = [];
   const queries: string[] = [];
   const state = categories.map((c) => ({ ...c }));
@@ -43,7 +43,7 @@ async function mock(page: Page, items: unknown[], { pushAlerts = "on" }: { pushA
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [{ id: STABLE, name: "Fixture Stable", role: "owner" }] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false } });
     if (path === "/api/status")
-      return route.fulfill({ json: { ok: true, server: "up", database: "ok", databaseMs: 30, uptimeSeconds: 9999, notice: null, pushAlerts, time: new Date().toISOString() } });
+      return route.fulfill({ json: { ok: true, server: "up", database: "ok", databaseMs: 30, uptimeSeconds: 9999, notice: null, pushAlerts, callRelay, time: new Date().toISOString() } });
     if (path === "/api/health") return route.fulfill({ json: { ok: true } });
     if (path === "/api/notifications/settings") {
       if (req.method() === "POST") {
@@ -126,4 +126,15 @@ test("/status says when alerts while Stayblz is closed are paused", async ({ pag
   await page.goto("/status");
   await expect(page.getByText("Alerts while Stayblz is closed")).toBeVisible();
   await expect(page.getByText(/Paused: alerts still show in the bell/)).toBeVisible();
+});
+
+test("/status shows whether Paddock calls work on any network (the call relay)", async ({ page }) => {
+  await mock(page, [], { callRelay: "off" });
+  await page.goto("/status");
+  await expect(page.getByText("Paddock calls on any network")).toBeVisible();
+  await expect(page.getByText(/Limited: calls between some phone or office networks/)).toBeVisible();
+  await mock(page, [], { callRelay: "on" });
+  await page.reload();
+  const relayRow = page.locator("dl > div", { has: page.getByText("Paddock calls on any network", { exact: true }) });
+  await expect(relayRow.locator("dd")).toHaveText("Working");
 });

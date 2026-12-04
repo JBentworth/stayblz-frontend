@@ -4,9 +4,9 @@ import Menu, { type MenuEntry } from "../messenger/Menu";
 import { useConfirm } from "../ui/Confirm";
 import { meetingLink } from "./brand";
 import { downloadIcs } from "./ics";
-import { CalendarIcon, CopyIcon, LinkIcon, MoreIcon, PeopleIcon } from "./icons";
+import { CalendarIcon, CopyIcon, LinkIcon, MoreIcon, PeopleIcon, RepeatIcon } from "./icons";
 import type { Meeting } from "./paddockApi";
-import { ago, dateBadge, meetingTime, timeRange } from "./time";
+import { ago, dateBadge, meetingTime, repeatLabel, timeRange } from "./time";
 
 const roleText: Record<Meeting["role"], string> = {
   host: "You're the host",
@@ -57,12 +57,12 @@ export default function MeetingRow({
   ];
   if (meeting.scheduledFor)
     items.push({
-      label: "Add to calendar (.ics)",
+      label: meeting.repeat ? "Add all dates to calendar (.ics)" : "Add to calendar (.ics)",
       icon: <CalendarIcon />,
       onSelect: () => downloadIcs({ ...meeting, scheduledFor: meeting.scheduledFor! }),
     });
   if (meeting.role === "host") {
-    items.push({ label: meeting.scheduledFor ? "Edit meeting" : "Schedule or edit", onSelect: onEdit });
+    items.push({ label: meeting.repeat ? "Edit repeating meeting" : meeting.scheduledFor ? "Edit meeting" : "Schedule or edit", onSelect: onEdit });
     items.push({
       label: "Delete meeting",
       danger: true,
@@ -71,7 +71,9 @@ export default function MeetingRow({
           title: `Delete “${meeting.title}”?`,
           message: live
             ? "The call ends for everyone now, and the link stops working."
-            : "The link stops working and the meeting disappears from everyone's list.",
+            : meeting.repeat
+              ? "Every date of this repeating meeting is removed, the link stops working, and it disappears from everyone's list."
+              : "The link stops working and the meeting disappears from everyone's list.",
           confirmLabel: "Delete meeting",
           tone: "danger",
         });
@@ -116,6 +118,11 @@ export default function MeetingRow({
         <span className="pd-meeting-meta">
           {meeting.role === "host" ? "You host" : `Host: ${meeting.hostName}`}
           {meeting.stableName && <> · {meeting.stableName}</>}
+          {meeting.repeat && meeting.scheduledFor && (
+            <span className="pd-tag is-repeat">
+              <RepeatIcon size={12} /> {repeatLabel(meeting.repeat, Date.parse(meeting.scheduledFor))}
+            </span>
+          )}
           {roleText[meeting.role] && meeting.role !== "host" && <span className="pd-tag">{roleText[meeting.role]}</span>}
           {live && (
             <span className="pd-tag is-live">
