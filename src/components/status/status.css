@@ -1,21 +1,27 @@
-/* Status pages (404, errors, offline, unavailable), connection notices and the preview notice. */
+/* Status pages (404, errors, offline, not answering, unavailable) on the glass look, and connection notices. */
 .status-shell {
+  position: relative;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--gx-bg-gradient, var(--gx-bg, var(--bg)));
+  color: var(--gx-text, var(--ink));
+  font-family: Archivo, system-ui, -apple-system, sans-serif;
+  isolation: isolate;
+}
+.status-shell > .gx-ambient {
+  z-index: -1;
 }
 .status-head {
-  padding: 18px 16px;
-  border-bottom: 1px solid var(--line);
+  padding: calc(16px + var(--safe-top, env(safe-area-inset-top, 0px))) 18px 0;
 }
 .status-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: var(--ink);
+  min-height: 44px;
+  color: inherit;
   text-decoration: none;
 }
 .status-brand svg,
@@ -35,33 +41,79 @@
   flex: 1;
   display: grid;
   place-items: center;
-  padding: 32px 16px;
+  padding: 24px 16px calc(32px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
 }
 .status-inline {
   display: grid;
   place-items: center;
-  padding: clamp(24px, 6vw, 72px) 0;
+  padding: clamp(16px, 5vw, 56px) 0;
 }
 .status-card {
-  width: min(100%, 560px);
+  width: min(100%, 540px);
+  padding: clamp(24px, 5vw, 40px) clamp(18px, 4.5vw, 36px);
+  border-radius: var(--gx-radius, 20px);
   text-align: center;
+  animation: status-in 260ms var(--ease-out, ease-out) backwards;
+}
+/* Outside the glass theme's own containers the card still needs a surface. */
+.status-card:not(.gx-glass) {
+  border: 1px solid var(--gx-border, var(--line));
+  background: var(--gx-surface, var(--surface));
+}
+.status-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 14px;
+  border-radius: 20px;
+  background: var(--gx-accent-soft, rgba(13, 159, 116, 0.12));
+  color: var(--gx-accent, #0d9f74);
+}
+.status-offline .status-badge,
+.status-server .status-badge,
+.status-error .status-badge {
+  background: color-mix(in srgb, var(--gx-warn, #c77a12) 15%, transparent);
+  color: var(--gx-warn, #c77a12);
 }
 .status-code {
   display: block;
-  font: italic clamp(56px, 12vw, 104px) / 1 Georgia, serif;
-  color: var(--gold);
-  opacity: 0.55;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
+  color: var(--gx-muted, inherit);
+  font: 700 11px/1 var(--gx-mono, "JetBrains Mono", ui-monospace, monospace);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
 }
 .status-card h1 {
-  font: 400 clamp(26px, 4vw, 38px) / 1.2 Georgia, serif;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
+  font: 750 clamp(22px, 4.2vw, 30px) / 1.2 Archivo, system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 .status-card p {
-  line-height: 1.7;
-  margin: 0 auto 24px;
+  margin: 0 auto 20px;
   max-width: 46ch;
-  opacity: 0.85;
+  color: var(--gx-text-2, inherit);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.status-card .status-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--gx-surface-2, rgba(15, 23, 42, 0.05));
+  font-size: 13px;
+  font-weight: 600;
+}
+.status-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gx-warn, #c77a12);
+  animation: status-pulse 1.2s ease-in-out infinite;
 }
 .status-actions {
   display: flex;
@@ -75,6 +127,41 @@
 }
 .status-actions .status-primary {
   width: auto;
+}
+.status-card .status-ref {
+  margin: 18px auto 0;
+  color: var(--gx-muted, inherit);
+  font-size: 12px;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
+@keyframes status-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes status-pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+@media (max-width: 480px) {
+  .status-actions {
+    flex-direction: column;
+  }
+  .status-actions .btn,
+  .status-actions .status-primary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-card,
+  .status-live-dot {
+    animation: none;
+  }
 }
 
 /* Connection notice: bottom toast, never covers the whole page (glass tokens, old ones as fallback). */

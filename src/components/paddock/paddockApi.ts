@@ -70,6 +70,8 @@ export interface JoinAnswer {
   iceServers: RTCIceServer[];
   relay: boolean;
   maxPeople: number;
+  /** How much call-setup text one request may carry (newer servers). */
+  signalBatch?: number;
 }
 
 // ————— In-call wire format (backend lib/paddockRooms.ts) —————

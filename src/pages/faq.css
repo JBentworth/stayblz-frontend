@@ -1,178 +1,308 @@
+/* Help & FAQ and the legal pages, on the glass look (they share this layout: intro card, a section list, content cards).
+   Tokens come from .gx-public (components/public-glass.css). Plain surfaces, no backdrop blur: long reading pages
+   scroll smoothly on phones that way. */
 .faq-main {
-  padding: 0 var(--ld-gutter);
+  width: min(100%, 1180px);
+  margin: 0 auto;
+  padding: 10px var(--pg-gutter, 16px) 8px;
 }
 .faq-intro {
+  position: relative;
+  overflow: hidden;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 24px;
-  padding: clamp(40px, 5vw, 88px) 0;
-  border-bottom: 1px solid var(--ld-line);
+  padding: clamp(22px, 3.4vw, 40px);
+  border: 1px solid var(--gx-border);
+  border-radius: calc(var(--gx-radius) + 4px);
+  background:
+    radial-gradient(120% 140% at 100% 0%, var(--gx-accent-soft), transparent 60%),
+    var(--gx-surface);
+  box-shadow: var(--gx-shadow);
 }
 .faq-intro h1 {
-  font:
-    clamp(44px, 5.5vw, 84px) / 1.06 Georgia,
-    serif;
+  margin: 10px 0 10px;
+  font: 800 clamp(30px, 4.6vw, 54px) / 1.04 "Archivo", system-ui, sans-serif;
   letter-spacing: -0.035em;
-  margin: 20px 0 24px;
+  color: var(--gx-text);
+  text-wrap: balance;
 }
 .faq-intro h1 em {
-  color: var(--ld-gold);
-  font-weight: 400;
+  font-style: normal;
+  background: linear-gradient(120deg, var(--gx-accent), var(--gx-accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .faq-intro p {
-  color: var(--ld-muted);
-  font-size: 14px;
+  margin: 0;
+  max-width: 60ch;
+  color: var(--gx-text-2);
+  font-size: 15px;
+  line-height: 1.55;
 }
 .faq-monogram {
-  font:
-    italic clamp(120px, 17vw, 240px) / 1 Georgia,
-    serif;
-  color: var(--ld-gold);
-  opacity: 0.4;
-  padding-right: 6vw;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(72px, 9vw, 112px);
+  aspect-ratio: 1;
+  border-radius: 28%;
+  background: linear-gradient(140deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink);
+  font: 800 clamp(40px, 5vw, 64px) / 1 "Archivo", system-ui, sans-serif;
+  box-shadow: var(--gx-shadow);
 }
 .faq-layout {
   display: grid;
-  grid-template-columns: minmax(230px, 0.7fr) minmax(0, 2fr);
-  gap: clamp(32px, 6vw, 120px);
-  padding: 48px 0;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 14px 0 6px;
 }
 .faq-index {
-  align-self: start;
   position: sticky;
-  top: 28px;
+  top: 96px;
+  max-height: calc(100dvh - 112px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 12px 12px;
+  border: 1px solid var(--gx-border);
+  border-radius: var(--gx-radius);
+  background: var(--gx-surface);
+  box-shadow: var(--gx-shadow);
 }
-.faq-index > a {
+.faq-index .ld-kicker {
+  display: block;
+  padding: 0 8px 8px;
+}
+.faq-index > a,
+.legal-index-group > a {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 20px 0;
-  border-bottom: 1px solid var(--ld-line);
-  font-size: 13px;
+  gap: 12px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  color: var(--gx-text-2);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background 0.14s ease-out,
+    color 0.14s ease-out;
 }
-.faq-index > a span:first-child {
-  color: var(--ld-gold);
-  font:
-    10px "JetBrains Mono",
-    monospace;
+.faq-index > a span:first-child,
+.legal-index-group > a span:first-child {
+  flex: none;
+  min-width: 18px;
+  color: var(--gx-accent);
+  font: 600 10.5px var(--gx-mono, monospace);
 }
-.faq-index > a span:last-child {
+.faq-index > a span:last-child:not(:first-child) {
   margin-left: auto;
-  transition: transform 0.2s;
+  color: var(--gx-muted);
+  transition: transform 0.16s ease-out;
 }
-.faq-index > a:hover {
-  color: var(--ld-gold);
+.faq-index > a:hover,
+.legal-index-group > a:hover {
+  background: var(--gx-hover, var(--gx-accent-soft));
+  color: var(--gx-text);
 }
-.faq-index > a:hover span:last-child {
+.faq-index > a:active,
+.legal-index-group > a:active {
+  background: var(--gx-accent-soft);
+}
+.faq-index > a:hover span:last-child:not(:first-child) {
   transform: translate(2px, -2px);
 }
 .faq-account {
-  border-left: 2px solid var(--ld-gold);
-  padding: 4px 0 4px 20px;
-  margin-top: 36px;
+  margin: 12px 0 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--gx-accent-soft);
 }
 .faq-account h2 {
-  font:
-    23px/1.3 Georgia,
-    serif;
+  margin: 0;
+  font: 800 16px/1.25 "Archivo", system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  color: var(--gx-text);
 }
 .faq-account p {
-  color: var(--ld-muted);
-  font-size: 12px;
-  margin: 12px 0 18px;
+  margin: 6px 0 10px;
+  color: var(--gx-text-2);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .faq-account a {
-  color: var(--ld-gold);
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--gx-accent);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.faq-answers {
+  min-width: 0;
 }
 .faq-search {
   display: grid;
-  gap: 12px;
-  font-size: 11px;
-  letter-spacing: 0.05em;
+  gap: 8px;
+  padding: 16px 16px 6px;
+  border: 1px solid var(--gx-border);
+  border-bottom: 0;
+  border-radius: var(--gx-radius) var(--gx-radius) 0 0;
+  background: var(--gx-surface);
+  color: var(--gx-text-2);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 .faq-search input {
   width: 100%;
-  min-height: 56px;
-  border: 1px solid var(--ld-line);
-  border-radius: 3px;
-  background: var(--ld-forest);
-  color: var(--ld-paper);
-  padding: 16px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 14px;
+  background: var(--gx-field-strong, var(--gx-surface-solid));
+  color: var(--gx-text);
+  font: inherit;
   font-size: 16px;
+  font-weight: 500;
+  transition:
+    border-color 0.14s,
+    box-shadow 0.14s;
 }
 .faq-search input::placeholder {
-  color: var(--ld-muted);
+  color: var(--gx-muted);
+}
+.faq-search input:focus {
+  border-color: var(--gx-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--gx-accent-soft);
 }
 .faq-count {
-  color: var(--ld-muted);
-  font-size: 11px;
-  margin: 14px 0 36px !important;
+  margin: 0 0 14px !important;
+  padding: 6px 16px 14px;
+  border: 1px solid var(--gx-border);
+  border-top: 0;
+  border-radius: 0 0 var(--gx-radius) var(--gx-radius);
+  background: var(--gx-surface);
+  box-shadow: var(--gx-shadow);
+  color: var(--gx-muted);
+  font-size: 12.5px;
 }
 .faq-topic {
-  margin-bottom: 44px;
-  scroll-margin-top: 28px;
+  margin-bottom: 14px;
+  padding: 18px clamp(14px, 2vw, 22px) 6px;
+  border: 1px solid var(--gx-border);
+  border-radius: var(--gx-radius);
+  background: var(--gx-surface);
+  box-shadow: var(--gx-shadow);
+}
+/* Clear of the floating header when opened from the topic list or a link like /faq#your-account.
+   ".faq-answers …" on purpose: it must beat landing.css's 24px for every section[id] whatever order the files load in. */
+.faq-answers .faq-topic {
+  scroll-margin-top: 92px;
 }
 .faq-topic h2 {
-  color: var(--ld-gold);
-  font:
-    28px/1.3 Georgia,
-    serif;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--ld-line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--gx-border);
+  color: var(--gx-text);
+  font: 800 clamp(18px, 2vw, 22px) / 1.25 "Archivo", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+.faq-topic h2::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 18px;
+  border-radius: 4px;
+  background: linear-gradient(var(--gx-accent), var(--gx-accent-2));
 }
 .faq-topic details {
-  border-bottom: 1px solid var(--ld-line);
+  border-bottom: 1px solid var(--gx-border);
+}
+.faq-topic details:last-child {
+  border-bottom: 0;
 }
 .faq-topic summary {
   display: flex;
   justify-content: space-between;
-  gap: 24px;
   align-items: center;
-  padding: 22px 0;
-  font-size: 15px;
+  gap: 16px;
+  min-height: 56px;
+  padding: 12px 0;
+  color: var(--gx-text);
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 1.35;
   cursor: pointer;
   list-style: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .faq-topic summary::-webkit-details-marker {
   display: none;
 }
 .faq-topic summary:hover {
-  color: var(--ld-gold);
+  color: var(--gx-accent);
 }
 .faq-topic summary:focus-visible {
-  outline: 2px solid var(--ld-gold);
-  outline-offset: 4px;
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 2px;
+  border-radius: 10px;
 }
 .faq-topic summary > span {
-  color: var(--ld-gold);
-  font-size: 24px;
-  font-weight: 400;
-  transition: transform 0.2s;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--gx-accent-soft);
+  color: var(--gx-accent);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    transform 0.18s ease-out,
+    background 0.14s;
 }
 .faq-topic details[open] summary > span {
   transform: rotate(45deg);
 }
 .faq-answer {
-  padding: 0 44px 24px 0;
-  color: var(--ld-muted);
-  font-size: 14px;
-  line-height: 1.9;
-  max-width: 82ch;
-  animation: faq-reveal 0.25s ease-out;
+  max-width: 78ch;
+  padding: 0 44px 16px 0;
+  color: var(--gx-text-2);
+  font-size: 15px;
+  line-height: 1.7;
+  animation: faq-reveal 0.18s ease-out;
+}
+.faq-answer p {
+  margin: 0;
 }
 .faq-empty {
-  padding: 36px 0;
+  padding: 28px clamp(16px, 2vw, 24px);
+  border: 1px dashed var(--gx-border-strong);
+  border-radius: var(--gx-radius);
+  background: var(--gx-surface);
+  text-align: center;
 }
 .faq-empty h2 {
-  font:
-    28px Georgia,
-    serif;
+  margin: 0;
+  font: 800 20px/1.25 "Archivo", system-ui, sans-serif;
+  color: var(--gx-text);
 }
 .faq-empty p {
-  color: var(--ld-muted);
-  margin: 16px 0 24px;
+  margin: 8px 0 16px;
+  color: var(--gx-muted);
 }
 @keyframes faq-reveal {
   from {
@@ -185,22 +315,64 @@
   }
 }
 @media (max-width: 800px) {
+  .faq-main {
+    padding-top: 6px;
+  }
   .faq-monogram {
     display: none;
   }
   .faq-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-    padding-top: 28px;
+    gap: 12px;
+    padding-top: 12px;
   }
+  /* Phones: the section list becomes one row of chips you swipe sideways, pinned under the header. */
   .faq-index {
-    position: static;
+    position: sticky;
+    top: 84px;
+    z-index: 5;
+    max-height: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    background: var(--gx-surface-strong, var(--gx-surface-solid));
+    -webkit-backdrop-filter: var(--gx-blur);
+    backdrop-filter: var(--gx-blur);
   }
+  .faq-index::-webkit-scrollbar {
+    display: none;
+  }
+  .faq-index .ld-kicker,
   .faq-account {
     display: none;
   }
-  .faq-index > a {
-    padding: 14px 0;
+  .legal-index-group {
+    display: contents;
+  }
+  .faq-index > a,
+  .legal-index-group > a {
+    flex: none;
+    min-height: 40px;
+    padding: 6px 14px;
+    border: 1px solid var(--gx-border);
+    border-radius: 999px;
+    font-size: 13.5px;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+  .faq-index > a span:last-child:not(:first-child) {
+    display: none;
+  }
+  .faq-answers .faq-topic {
+    scroll-margin-top: 150px;
+  }
+  .faq-answer {
+    padding-right: 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -208,6 +380,7 @@
     animation: none;
   }
   .faq-topic summary > span,
+  .faq-index > a,
   .faq-index > a span:last-child {
     transition: none;
   }

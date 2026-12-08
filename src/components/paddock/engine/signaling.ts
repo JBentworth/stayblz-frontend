@@ -20,6 +20,36 @@ interface Events {
 
 const WAIT_MS = 15_000;
 const REQUEST_TIMEOUT_MS = 30_000;
+/**
+ * The most call-setup text in one request. A connection offer is about 11,000 characters and there is one per
+ * person in the call, so a request is filled by size, not only by count: a request over the server's body limit
+ * is refused whole (that once left 4-person calls on "Connecting…" for ever). 24,000 fits every server; the
+ * server says when it takes more (`signalBatch` with the seat).
+ */
+export const SAFE_BATCH_CHARS = 24_000;
+const MAX_BATCH_SIGNALS = 50;
+export interface OutSignal {
+  to: string;
+  type: string;
+  gen: number;
+  data: unknown;
+}
+interface Queued {
+  signal: OutSignal;
+  chars: number;
+}
+/** The next signals to send: in order, at most `limit` characters (always at least one, so nothing is stuck). */
+export function takeBatch(outbox: Queued[], limit: number): Queued[] {
+  const batch: Queued[] = [];
+  let chars = 0;
+  while (outbox.length && batch.length < MAX_BATCH_SIGNALS) {
+    if (batch.length && chars + outbox[0].chars > limit) break;
+    const next = outbox.shift()!;
+    batch.push(next);
+    chars += next.chars;
+  }
+  return batch;
+}
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
 export class LiveChannel {
@@ -31,7 +61,8 @@ export class LiveChannel {
   private first = true;
   private abort: AbortController | null = null;
   private failures = 0;
-  private outbox: { to: string; type: string; gen: number; data: unknown }[] = [];
+  private outbox: Queued[] = [];
+  private batchChars = SAFE_BATCH_CHARS;
   private pendingState: OutState | null = null;
   private flushing = false;
   private flushTimer = 0;
@@ -57,6 +88,11 @@ export class LiveChannel {
   }
   get currentSeat() {
     return this.seat;
+  }
+
+  /** The server said how much call-setup text one request may carry. */
+  setBatchChars(chars: unknown) {
+    this.batchChars = typeof chars === "number" && Number.isFinite(chars) ? Math.max(SAFE_BATCH_CHARS, Math.min(1_000_000, Math.floor(chars))) : SAFE_BATCH_CHARS;
   }
 
   /** After a quiet re-join: carry on with the new seat (and send everything again). */
@@ -135,7 +171,8 @@ export class LiveChannel {
   }
 
   signal(to: string, type: string, gen: number, data: unknown) {
-    this.outbox.push({ to, type, gen, data });
+    const signal = { to, type, gen, data };
+    this.outbox.push({ signal, chars: JSON.stringify(signal).length });
     this.schedule();
   }
   state(next: OutState) {
@@ -157,7 +194,8 @@ export class LiveChannel {
     this.flushing = true;
     try {
       while (this.running && !this.seatLost && (this.outbox.length || this.pendingState)) {
-        const signals = this.outbox.splice(0, 50);
+        const batch = takeBatch(this.outbox, this.batchChars);
+        const signals = batch.map((queued) => queued.signal);
         const state = this.pendingState;
         this.pendingState = null;
         const answer = await live("/send", { ...(state ? { state } : {}), ...(signals.length ? { signals } : {}) }, { seat: this.seat });
@@ -166,8 +204,17 @@ export class LiveChannel {
           this.sendFailures = 0;
           continue;
         }
+        if (answer.status === 413 && batch.length) {
+          // Too big for this server: the same request would be refused every time, so never repeat it.
+          // Send less at once (down to one signal a request); a signal refused on its own is dropped
+          // (the link's own retry makes a new one).
+          if (state) this.pendingState = { ...state, ...(this.pendingState ?? {}) };
+          if (batch.length > 1) this.outbox.unshift(...batch);
+          this.batchChars = this.batchChars > SAFE_BATCH_CHARS ? SAFE_BATCH_CHARS : 0;
+          continue;
+        }
         // Keep it for later, in order.
-        this.outbox.unshift(...signals);
+        this.outbox.unshift(...batch);
         if (state) this.pendingState = { ...state, ...(this.pendingState ?? {}) };
         if (answer.status === 410) break; // the seat is being renewed; setSeat() sends again
         this.sendFailures++;

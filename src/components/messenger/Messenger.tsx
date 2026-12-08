@@ -19,7 +19,7 @@ import ChatThread from "./ChatThread";
 import { notifyChatsChanged, peopleApi, useChatApi } from "./chatApi";
 import { setChatLimits, type StagedFile } from "./files";
 import ForwardDialog from "./ForwardDialog";
-import { FreePlanBanner, FreePlanDialog } from "./FreePlanNotice";
+import { ChatLimitsDialog } from "./ChatLimits";
 import InviteAccept from "./InviteAccept";
 import NewChatDialog from "./NewChatDialog";
 import PeoplePanel from "./PeoplePanel";
@@ -563,12 +563,7 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
           onAction={onAction}
           openPeople={peopleSignal}
           people={team ? undefined : <PeoplePanel onOpen={(data) => opened(data, { invite: false })} />}
-          notice={
-            <>
-              {!team && <InviteAccept onJoined={(id) => open(id)} />}
-              <FreePlanBanner onMore={() => setDialog({ kind: "about" })} />
-            </>
-          }
+          notice={!team ? <InviteAccept onJoined={(id) => open(id)} /> : null}
         />
 
         <div className="mx-thread-pane">
@@ -733,7 +728,7 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
             }}
           />
         )}
-        {dialog?.kind === "about" && <FreePlanDialog onClose={() => setDialog(null)} />}
+        {dialog?.kind === "about" && <ChatLimitsDialog onClose={() => setDialog(null)} />}
         {dialog?.kind === "schedule" && (
           <Suspense fallback={null}>
             <ScheduledUpdates

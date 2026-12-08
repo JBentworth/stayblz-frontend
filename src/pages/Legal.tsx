@@ -44,7 +44,7 @@ export default function Legal({ kind }: { kind: LegalKind }) {
             <span className="ld-kicker">STAYBLZ / {kind === "all" ? "TERMS & PRIVACY" : kind === "terms" ? "TERMS" : "PRIVACY"}</span>
             <h1>{title}</h1>
             <p>
-              Last updated {TERMS_UPDATED}. Written in plain English for the Stayblz development preview.
+              Last updated {TERMS_UPDATED}. Written in plain English.
             </p>
           </div>
         </div>

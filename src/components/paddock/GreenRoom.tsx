@@ -5,7 +5,7 @@ import { useAuth } from "../../auth";
 import Brand from "../Brand";
 import BackButton from "../ui/BackButton";
 import { useDraft } from "../ui/useDraft";
-import { MAX_PEOPLE, meetingLink, PADDOCK_NAME } from "./brand";
+import { meetingLink, PADDOCK_NAME } from "./brand";
 import { PaddockCall, passKey, peerKey } from "./engine/call";
 import { canShareScreen, LocalMedia, problemText } from "./engine/media";
 import { callStore, useActiveCall } from "./engine/store";
@@ -395,7 +395,7 @@ export default function GreenRoom({ code }: { code: string }) {
                 : names.length
                   ? `${listNames(names, live.count)} ${live.count === 1 ? "is" : "are"} in the call.`
                   : `${live.count} ${live.count === 1 ? "person is" : "people are"} in the call.`}
-              {live.full && <strong> It's full ({MAX_PEOPLE} people).</strong>}
+              {live.full && <strong> The room is full right now.</strong>}
             </span>
           </p>
 
@@ -495,7 +495,7 @@ export default function GreenRoom({ code }: { code: string }) {
           <details className="pd-about">
             <summary>How {PADDOCK_NAME} calls work</summary>
             <ul>
-              <li>Free video calls for up to {MAX_PEOPLE} people, right in your browser.</li>
+              <li>Free video calls, right in your browser. Nothing to install.</li>
               <li>Video and sound go directly between the people in the call, not through Stayblz. Because of that, others in the call can see your internet (IP) address.</li>
               <li>Nothing is recorded. In-call chat disappears when the call ends.</li>
               <li>Very strict work or school networks can block direct calls.</li>

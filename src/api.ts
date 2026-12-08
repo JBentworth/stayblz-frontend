@@ -275,7 +275,7 @@ export const api = {
   /** `longPoll`: the server holds this request until something changes (not counted as a slow request). */
   get: <T>(
     path: string,
-    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean },
+    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number },
   ) => request<T>(path, options),
   /** `timeoutMs`: for the rare request that may run longer than REQUEST_TIMEOUT_MS (big admin imports). */
   post: <T>(

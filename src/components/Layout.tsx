@@ -19,7 +19,7 @@ import "./workspace.css";
 import "./my-racing/my-racing.css";
 import "./account/account.css";
 import { canUse, roleLabel } from "./account/roles";
-import DevNotice from "./status/DevNotice";
+import PageLoading from "./ui/PageLoading";
 import InstallNudge from "../install/InstallNudge";
 import ErrorBoundary from "./status/ErrorBoundary";
 import UpdatesPopup from "./updates/UpdatesPopup";
@@ -874,7 +874,6 @@ export default function Layout() {
         className={`gx-main${isApp ? " is-app" : ""}`}
         tabIndex={-1}
       >
-        {!isApp && <DevNotice />}
         {!isApp && <InstallNudge />}
         {notice && (
           <p className="gx-alert gx-alert-info" role="status">
@@ -914,7 +913,10 @@ export default function Layout() {
               </div>
             )}
             <div className="ws-page gx-page">
-              <Outlet />
+              {/* A page whose file is still arriving: the menu stays, a quiet placeholder holds its place. */}
+              <Suspense fallback={<PageLoading />}>
+                <Outlet />
+              </Suspense>
             </div>
           </ErrorBoundary>
         </div>
@@ -923,7 +925,6 @@ export default function Layout() {
             <span className="gx-footer-brand">
               <b>STAYBLZ</b>
               <span>Know the horse. Read the race.</span>
-              <em>Development preview</em>
             </span>
             <span className="gx-footer-links">
               <Link to="/updates">Updates</Link>

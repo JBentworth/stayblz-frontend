@@ -23,8 +23,9 @@ import {
   type WirePeer,
 } from "../paddockApi";
 import { canPickSpeaker, problemText, type DeviceChoice, type LocalMedia } from "./media";
-import { PeerLink, type LinkStatus, type Quality } from "./peer";
+import { camQualityFor, PeerLink, type LinkStatus, type Quality } from "./peer";
 import { LiveChannel } from "./signaling";
+import { MAX_PEOPLE } from "../brand";
 import { play } from "./sounds";
 import { callStore, type ActiveCall } from "./store";
 
@@ -38,7 +39,7 @@ export interface Person {
   /** Stayblz members (profile picture); null for guests. */
   accountId: string | null;
   me: boolean;
-  /** Saddlecloth number by arrival, 1–8. */
+  /** Saddlecloth number by arrival, from 1. */
   number: number;
   state: PeerState;
   joinedAt: number;
@@ -127,7 +128,6 @@ interface Remote {
   speakingUntil: number;
 }
 
-const camBitrateFor = (people: number) => (people <= 2 ? 1_000_000 : people <= 4 ? 600_000 : people <= 6 ? 400_000 : 280_000);
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const SPEAKING_LEVEL = 0.05;
 const manages = (p: { role: PeerRole }) => p.role === "host" || p.role === "cohost";
@@ -241,6 +241,7 @@ export class PaddockCall implements ActiveCall {
         this.emit();
       },
     });
+    this.channel.setBatchChars(answer.signalBatch);
     this.media.onScreenEnded = () => this.sendState();
     this.unsubscribeMedia = media.subscribe(() => {
       for (const r of this.remotes.values()) r.link.updateTracks();
@@ -411,6 +412,7 @@ export class PaddockCall implements ActiveCall {
         this.relayAvailable = answer.relay;
         this.rejoining = false;
         this.lastSent = "";
+        this.channel.setBatchChars(answer.signalBatch);
         this.channel.setSeat(answer.seat);
         this.sendState();
         this.emit();
@@ -453,7 +455,7 @@ export class PaddockCall implements ActiveCall {
           this.attachAudio(remote);
           this.emit();
         },
-        camBitrate: () => camBitrateFor(this.roomSize),
+        camQuality: () => camQualityFor(this.roomSize),
       }),
     };
     this.remotes.set(wire.id, remote);
@@ -924,7 +926,7 @@ export class PaddockCall implements ActiveCall {
       ringing: s?.room.ringing ?? [],
       startedAt: this.startedAt || this.joinedAt,
       joinedAt: this.joinedAt,
-      maxPeople: s?.room.maxPeople ?? 8,
+      maxPeople: s?.room.maxPeople ?? MAX_PEOPLE,
       me,
       people,
       knocks: role === "host" || role === "cohost" ? (s?.knocks ?? []) : [],

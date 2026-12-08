@@ -1,0 +1,63 @@
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import { isStaleBuildError, reloadForUpdate } from "./staleBuild";
+
+/**
+ * Each page is its own small download, so the first screen doesn't wait for every page of Stayblz.
+ * To keep moving between pages instant, the other pages are fetched quietly a moment after the first
+ * screen is up (and saved by the service worker for the next visit).
+ */
+type Loader = () => Promise<unknown>;
+const loaders: Loader[] = [];
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type LazyPage<T extends ComponentType<any>> = LazyExoticComponent<T> & {
+  /** Start downloading this page now (when we already know it's coming). */
+  preload: () => void;
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function page<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): LazyPage<T> {
+  // One download per page however many times it is asked for; a failed one may be tried again.
+  let pending: Promise<{ default: T }> | null = null;
+  const once = () =>
+    (pending ??= load().catch((error) => {
+      pending = null;
+      throw error;
+    }));
+  loaders.push(once);
+  const component = lazy(() =>
+    once().catch((error) => {
+      // After a release an open tab asks for page files that are gone: reload once for the new version.
+      if (isStaleBuildError(error) && reloadForUpdate()) return new Promise<{ default: T }>(() => undefined);
+      throw error;
+    }),
+  );
+  return Object.assign(component, { preload: () => void once().catch(() => undefined) });
+}
+
+let started = false;
+/** Fetch the remaining pages one at a time while the device is idle. Skipped on data-saver and very slow connections. */
+export function preloadPages(delayMs = 2500) {
+  if (started || typeof window === "undefined") return;
+  started = true;
+  // The development server sends every page as hundreds of separate files; fetching them all in the background
+  // would only slow down the page being worked on (and the tests). The built site sends one small file per page.
+  if (import.meta.env.DEV) return;
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? "")) return;
+  const idle: (run: () => void) => void =
+    "requestIdleCallback" in window ? (run) => window.requestIdleCallback(run, { timeout: 4000 }) : (run) => window.setTimeout(run, 200);
+  let next = 0;
+  const step = () => {
+    if (next >= loaders.length) return;
+    if (document.visibilityState === "hidden") {
+      // Nobody is looking: carry on when they are.
+      document.addEventListener("visibilitychange", () => idle(step), { once: true });
+      return;
+    }
+    void loaders[next++]()
+      .catch(() => undefined)
+      .then(() => window.setTimeout(() => idle(step), 120));
+  };
+  window.setTimeout(() => idle(step), delayMs);
+}

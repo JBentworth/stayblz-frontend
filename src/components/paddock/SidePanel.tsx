@@ -263,9 +263,7 @@ function PeopleTab({
       <section className="pd-section" aria-label="In the call">
         <h3>
           In the call{" "}
-          <span>
-            {view.people.length} of {view.maxPeople}
-          </span>
+          <span>{view.people.length}</span>
           {view.canManage && anyMic && (
             <button
               type="button"

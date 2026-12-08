@@ -21,7 +21,7 @@ const markShown = (key: string) => {
 
 /**
  * A small heads-up that slides in at the bottom corner for a few seconds and goes away by itself — for things
- * people should know once in a while (the development preview, chat on the free plan), not a banner that sits on
+ * people should know once in a while (such as "Get the Stayblz app" on phones), not a banner that sits on
  * every page. Shown at most once every `everyDays` days on this device; hovering or focusing it keeps it open;
  * the × closes it now. Rendered on <body> with the glass tokens (`gx-layer`).
  */

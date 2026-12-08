@@ -9,32 +9,28 @@ async function more(page: Page, text: string, item: string) {
   await page.getByRole("menu", { name: "Message options" }).getByRole("menuitem", { name: item }).click();
 }
 
-test("Stayblz Chat: brief free-plan notice, unread badge and settings", async ({ page }) => {
+test("Stayblz Chat: no free-plan notice, unread badge, settings and file limits", async ({ page }) => {
   const server = await fakeServer(page, { personal: 2, requests: 1, team: 0 });
   await page.goto("/messages");
   await expect(page.getByRole("heading", { name: "Stayblz Chat", exact: true })).toBeVisible();
   await expect(page.locator(".gx-version")).toHaveText(/^v\d+\.\d+/);
   await expect(page.getByRole("link", { name: "Stayblz Chat (3 unread)" })).toBeVisible();
-  // A small notice for a few seconds (at most once a week), not a banner that stays.
-  const notice = page.locator(".brief-notice");
-  await expect(notice.getByText("Free plan.")).toBeVisible();
-  await notice.getByRole("button", { name: "What this means" }).click();
-  const about = page.getByRole("dialog", { name: "About chat storage" });
-  await expect(about.getByText("Messages can go missing.")).toBeVisible();
-  await expect(about.getByText("File limits.")).toBeVisible();
-  await about.getByRole("button", { name: "Got it" }).click();
-  await notice.getByRole("button", { name: "Dismiss" }).click();
-  await expect(notice).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Stayblz Chat", exact: true })).toBeVisible();
-  await page.waitForTimeout(400);
-  await expect(page.getByText("Free plan.")).toHaveCount(0);
+  // Chat opens without any "free plan" card or warning.
+  await page.waitForTimeout(500);
+  await expect(page.getByText(/free plan/i)).toHaveCount(0);
+  await expect(page.locator(".brief-notice", { hasText: /free plan/i })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Chat settings" }).click();
   const settings = page.getByRole("dialog", { name: "Stayblz Chat settings" });
   await expect(settings.getByText(/1\.1 MB of 50 MB used/)).toBeVisible();
   await settings.getByRole("switch", { name: /Show when I'm active/ }).click();
   await expect.poll(() => server.posts.find((p) => p.path === "/api/messages/people/profile")?.body).toEqual({ showActive: false });
+  // The limits are still one tap away, as plain facts.
+  await settings.getByRole("button", { name: "Files and storage limits" }).click();
+  const about = page.getByRole("dialog", { name: "Files and storage in chat" });
+  await expect(about.getByText("What you can send.")).toBeVisible();
+  await expect(about.getByText(/go missing|asleep|free plan/i)).toHaveCount(0);
+  await about.getByRole("button", { name: "Got it" }).click();
 });
 
 test("start a chat by email; an unknown email gets a clear answer", async ({ page }) => {

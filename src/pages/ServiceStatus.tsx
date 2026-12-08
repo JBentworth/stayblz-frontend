@@ -5,6 +5,8 @@ import PublicFooter from "../components/PublicFooter";
 import BackButton from "../components/ui/BackButton";
 import usePublicMotion from "../components/usePublicMotion";
 import { ERROR_GUIDE } from "../components/status/errorGuide";
+import SpeedCheck from "../components/status/SpeedCheck";
+import type { ServerSide } from "../components/status/speedMeasure";
 import { API_BASE } from "../api";
 import { netStatus } from "../netStatus";
 import { VERSION_TITLE } from "../version";
@@ -22,9 +24,13 @@ interface Check {
   /** Phone and computer alerts while Stayblz is closed (Web Push); null = older server. */
   pushAlerts: "on" | "off" | null;
   /** Stayblz Paddock's call relay (calls between phone/office networks); null = older server. */
-  callRelay?: "on" | "off" | null;
+  callRelay?: "on" | "off" | "failing" | null;
+  /** The server's own timings, for the speed check. */
+  side: ServerSide;
   at: number;
 }
+const NO_SIDE: ServerSide = { database: null, databaseMs: null, typicalMs: null, slowMs: null, busyMs: null, errorPercent: null };
+const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
 const SLOW_MS = 3000;
 
@@ -37,20 +43,31 @@ async function checkStatus(): Promise<Check> {
     const res = await fetch(`${API_BASE}/api/status`, { cache: "no-store", credentials: "omit", signal: stop.signal });
     const ms = Math.round(performance.now() - started);
     const data = res.ok ? await res.json().catch(() => null) : null;
-    if (!data?.ok) return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, at: Date.now() };
+    if (!data?.ok) return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: Date.now() };
     netStatus.reachable();
+    const database = ["ok", "slow", "down"].includes(data.database) ? data.database : null;
+    // A handful of requests (a quiet hour, or the minute after a restart) says nothing about the server's speed.
+    const enough = (num(data.speed?.requests) ?? 0) >= 8;
     return {
       server: ms > SLOW_MS ? "slow" : "up",
       ms,
-      database: ["ok", "slow", "down"].includes(data.database) ? data.database : null,
+      database,
       uptimeSeconds: typeof data.uptimeSeconds === "number" ? data.uptimeSeconds : null,
       notice: typeof data.notice === "string" && data.notice.trim() ? data.notice.trim() : null,
       pushAlerts: data.pushAlerts === "on" || data.pushAlerts === "off" ? data.pushAlerts : null,
-      callRelay: data.callRelay === "on" || data.callRelay === "off" ? data.callRelay : null,
+      callRelay: ["on", "off", "failing"].includes(data.callRelay) ? data.callRelay : null,
+      side: {
+        database,
+        databaseMs: num(data.databaseMs),
+        typicalMs: enough ? num(data.speed?.typicalMs) : null,
+        slowMs: enough ? num(data.speed?.slowMs) : null,
+        busyMs: num(data.speed?.busyMs),
+        errorPercent: num(data.speed?.errorPercent),
+      },
       at: Date.now(),
     };
   } catch {
-    return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, at: Date.now() };
+    return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: Date.now() };
   } finally {
     window.clearTimeout(timer);
   }
@@ -84,7 +101,7 @@ export default function ServiceStatus() {
   const pageRef = usePublicMotion();
   const { user } = useAuth();
   const [online, setOnline] = useState(() => navigator.onLine !== false);
-  const [check, setCheck] = useState<Check>({ server: "checking", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, at: 0 });
+  const [check, setCheck] = useState<Check>({ server: "checking", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: 0 });
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(0);
@@ -154,7 +171,7 @@ export default function ServiceStatus() {
         <header className="svc-intro">
           <span className="ld-kicker">SERVICE STATUS / STAYBLZ</span>
           <h1>Is Stayblz working?</h1>
-          <p>A live check between you and Stayblz, and what each message on the site means.</p>
+          <p>A live check between you and Stayblz, a speed check that tells whether it's your internet or us, and what each message on the site means.</p>
         </header>
 
         <section className={`svc-card svc-live is-${overall.tone}`} aria-labelledby="svc-now">
@@ -214,6 +231,8 @@ export default function ServiceStatus() {
             </button>
           </div>
         </section>
+
+        <SpeedCheck online={online} server={check.side} serverKnown={check.server === "up" || check.server === "slow"} />
 
         <section className="svc-card" aria-labelledby="svc-guide">
           <h2 id="svc-guide">What the messages mean</h2>

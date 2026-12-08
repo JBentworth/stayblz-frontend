@@ -30,8 +30,28 @@ export interface LinkOptions {
   send: (type: string, gen: number, data: unknown) => void;
   local: () => LocalTracks;
   onChange: () => void;
-  /** Camera bitrate cap for the current room size. */
-  camBitrate: () => number;
+  /** Camera quality for the current room size. */
+  camQuality: () => CamQuality;
+}
+
+/** What one camera stream may use. Every person sends one to every other person, so it shrinks as the room fills. */
+export interface CamQuality {
+  bitrate: number;
+  /** Send the picture this many times smaller than the camera's (1 = as captured, 960×540). */
+  scale: number;
+  fps: number;
+}
+/**
+ * Tiles get smaller as people join, so the picture each person sends can too. That is what lets a phone
+ * keep up in a full room: it encodes one stream per other person.
+ */
+export function camQualityFor(people: number): CamQuality {
+  if (people <= 2) return { bitrate: 1_000_000, scale: 1, fps: 24 };
+  if (people <= 4) return { bitrate: 600_000, scale: 1, fps: 24 };
+  if (people <= 6) return { bitrate: 400_000, scale: 1.5, fps: 20 };
+  if (people <= 8) return { bitrate: 280_000, scale: 2, fps: 15 };
+  if (people <= 12) return { bitrate: 170_000, scale: 3, fps: 15 };
+  return { bitrate: 120_000, scale: 3, fps: 12 };
 }
 
 const CONNECT_TIMEOUT_MS = 20_000;
@@ -241,8 +261,9 @@ export class PeerLink {
   async applyBitrates() {
     if (this.closed) return;
     const transceivers = this.pc.getTransceivers();
+    const cam = this.o.camQuality();
     const targets: [RTCRtpSender | undefined, number, RTCDegradationPreference][] = [
-      [transceivers[1]?.sender, this.o.camBitrate(), "balanced"],
+      [transceivers[1]?.sender, cam.bitrate, "balanced"],
       [transceivers[2]?.sender, SCREEN_BITRATE, "maintain-resolution"],
     ];
     for (const [sender, maxBitrate, preference] of targets) {
@@ -253,6 +274,10 @@ export class PeerLink {
         if (params.encodings[0].maxBitrate === maxBitrate) continue;
         params.encodings[0].maxBitrate = maxBitrate;
         if (sender === transceivers[2]?.sender) params.encodings[0].maxFramerate = 15;
+        else {
+          params.encodings[0].scaleResolutionDownBy = cam.scale;
+          params.encodings[0].maxFramerate = cam.fps;
+        }
         (params as RTCRtpSendParameters & { degradationPreference?: RTCDegradationPreference }).degradationPreference = preference;
         await sender.setParameters(params);
       } catch {

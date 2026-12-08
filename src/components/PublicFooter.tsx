@@ -34,7 +34,9 @@ export default function PublicFooter() {
         </div>
         <div className="ld-public-footer-bottom">
           <small>© {new Date().getFullYear()} Stayblz</small>
-          <span className="pg-preview-pill">DEVELOPMENT PREVIEW</span>
+          <Link className="pg-preview-pill pg-status-pill" to="/status">
+            Status &amp; speed
+          </Link>
           <a href="#top">Back to top ↑</a>
         </div>
       </div>

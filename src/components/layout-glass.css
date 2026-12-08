@@ -138,13 +138,12 @@ html[data-theme="dark"] .gx-layer {
   width: 46vmax;
   height: 46vmax;
   border-radius: 50%;
-  filter: blur(80px);
-  opacity: 1;
-  animation: gx-drift 28s ease-in-out infinite alternate;
+  /* Still, and soft from the gradient itself. These used to drift under a heavy blur filter: every frame of that
+     made each glass card above re-blur its backdrop, which is what made scrolling and typing feel heavy on phones. */
 }
-.gx-orb-a { background: radial-gradient(circle, var(--gx-orb-a), transparent 65%); top: -18vmax; left: -10vmax; }
-.gx-orb-b { background: radial-gradient(circle, var(--gx-orb-b), transparent 65%); top: 10vmax; right: -16vmax; animation-delay: -9s; }
-.gx-orb-c { background: radial-gradient(circle, var(--gx-orb-c), transparent 65%); bottom: -22vmax; left: 25vw; animation-delay: -17s; }
+.gx-orb-a { background: radial-gradient(circle closest-side, var(--gx-orb-a), transparent 82%); top: -18vmax; left: -10vmax; }
+.gx-orb-b { background: radial-gradient(circle closest-side, var(--gx-orb-b), transparent 82%); top: 10vmax; right: -16vmax; }
+.gx-orb-c { background: radial-gradient(circle closest-side, var(--gx-orb-c), transparent 82%); bottom: -22vmax; left: 25vw; }
 .gx-grid {
   position: absolute;
   inset: 0;
@@ -155,9 +154,11 @@ html[data-theme="dark"] .gx-layer {
   -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);
   mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);
 }
-@keyframes gx-drift {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(4vmax, 3vmax, 0) scale(1.08); }
+/* Phones and tablets: a lighter blur costs far less to draw and looks the same on a small screen. */
+@media (hover: none) and (pointer: coarse) {
+  .gx-shell,
+  .gx-drawer,
+  .gx-layer { --gx-blur: blur(12px) saturate(150%); }
 }
 
 /* ---------- Skip link & route progress ---------- */
@@ -186,7 +187,7 @@ html[data-theme="dark"] .gx-layer {
   background: linear-gradient(90deg, var(--gx-accent), var(--gx-accent-2), var(--gx-accent-3));
   box-shadow: 0 0 12px var(--gx-accent);
   transform-origin: left;
-  animation: gx-progress 0.7s var(--gx-ease) forwards;
+  animation: gx-progress 0.45s var(--gx-ease) forwards;
   pointer-events: none;
 }
 @keyframes gx-progress {
@@ -743,7 +744,7 @@ html[data-theme="dark"] .gx-layer {
 .gx-pagebar { margin-bottom: 12px; }
 /* "backwards" (not "both") so no transform is left on the page after the entrance:
    a lingering transform would trap position:fixed children such as bottom sheets. */
-.gx-page { min-width: 0; animation: gx-enter 0.45s var(--gx-ease) backwards; }
+.gx-page { min-width: 0; animation: gx-enter 0.24s var(--gx-ease) backwards; }
 @keyframes gx-enter {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
@@ -1003,6 +1004,8 @@ html[data-theme="dark"] .gx-layer {
 
 @media (max-width: 480px) {
   .gx-brand-text small { display: none; }
+  /* Phones: the crest alone. Beside the menu and Back buttons the word was cut off mid-letter ("STAYE"). */
+  .gx-header .gx-brand-text { display: none; }
 }
 
 @media (max-width: 380px) {
@@ -1026,7 +1029,6 @@ html[data-theme="dark"] .gx-layer {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .gx-orb { animation: none; }
 }
 
 /* Print: drop the chrome */

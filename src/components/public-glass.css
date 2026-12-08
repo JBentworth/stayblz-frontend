@@ -245,8 +245,8 @@
   text-transform: uppercase;
 }
 
-/* ---------- Older public content (FAQ, legal, public Updates) on glass ---------- */
-:root .gx-public :is(.ld-paper, .faq-topic, .legal-doc) {
+/* ---------- Older public content on glass (FAQ and legal have their own glass styles in pages/faq.css) ---------- */
+:root .gx-public .ld-paper {
   background: var(--gx-surface);
   border-color: var(--gx-border);
   color: var(--gx-text);
@@ -434,10 +434,5 @@
   }
   :root .gx-public .ld-public-footer-top .gx-brand-text {
     display: flex;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  :root .gx-public .gx-orb {
-    animation: none;
   }
 }

@@ -67,7 +67,8 @@ export default function usePublicMotion() {
             }
           });
         },
-        { threshold: 0.06 },
+        // Shown a little before it scrolls into view, so a quick scroll never meets an empty space.
+        { threshold: 0, rootMargin: "0px 0px 30% 0px" },
       );
       targets.forEach((target) => {
         target.classList.add("ld-await-reveal");

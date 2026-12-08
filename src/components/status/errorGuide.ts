@@ -25,8 +25,8 @@ export const ERROR_GUIDE: GuideEntry[] = [
   {
     id: "slow",
     title: "Still working…",
-    meaning: "Something has been loading for more than 8 seconds. The server is busy or just waking up.",
-    todo: "Give it up to a minute. If it happens all the time, check the live status at the top of this page.",
+    meaning: "Something has been loading for more than 8 seconds. Either your connection or Stayblz is slow at this moment.",
+    todo: "Give it a few more seconds. The speed check at the top of this page shows which of the two it is.",
   },
   {
     id: "timeout",

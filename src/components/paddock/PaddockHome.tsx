@@ -4,7 +4,7 @@ import { useAuth } from "../../auth";
 import Brand from "../Brand";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
-import { codeFrom, MAX_PEOPLE, PADDOCK_NAME } from "./brand";
+import { codeFrom, PADDOCK_NAME } from "./brand";
 import { useActiveCall } from "./engine/store";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, KeyboardIcon, LinkIcon, PlusIcon } from "./icons";
 import { CopyLink } from "./InfoTab";
@@ -170,7 +170,7 @@ export default function PaddockHome() {
           </span>
           <div>
             <h1 id="pd-home-title">{PADDOCK_NAME}</h1>
-            <p>Video meetings for owners, trainers and their teams. Free, right in your browser, for up to {MAX_PEOPLE} people.</p>
+            <p>Video meetings for owners, trainers and their teams. Free, right in your browser.</p>
           </div>
         </div>
         {/* Two plain choices: open a Paddock yourself, or go to one with its code. */}

@@ -14,7 +14,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="referrer" content="no-referrer" />
+    <!-- The fonts are Stayblz's own files (public/fonts): no wait for another company's server before the first paint. -->
+    <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/startup.css" />
+    <!-- Asks "am I signed in?" while the app is still downloading (public/boot.js). -->
+    <script async src="/boot.js"></script>
     <script>
       (function () {
         var theme = "light";
@@ -45,12 +49,6 @@
     <meta property="og:image:height" content="512" />
     <meta property="og:image:alt" content="The Stayblz horse crest" />
     <meta name="twitter:card" content="summary" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400..800;1,400..800&family=JetBrains+Mono:wght@400..700&display=swap"
-      rel="stylesheet"
-    />
   </head>
   <body>
     <div id="root">
@@ -72,7 +70,7 @@
           <strong class="sb-startup-name">STAYBLZ<span>.</span></strong>
           <span class="sb-startup-ledger">THE RACING LEDGER</span>
           <div class="sb-startup-line" aria-hidden="true"></div>
-          <p class="sb-startup-message">Getting things ready…</p>
+          <p class="sb-startup-message">Opening Stayblz…</p>
           <noscript>Enable JavaScript to open Stayblz.</noscript>
         </div>
       </div>

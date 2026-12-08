@@ -110,37 +110,110 @@ test.describe("pages that can't be shown", () => {
     await context.setOffline(false);
   });
 
-  test("a slow first load explains the sleeping server and the development preview", async ({ page }) => {
+  test("a slow first load says so plainly and offers the speed check, with no free-server or preview wording", async ({ page }) => {
     await page.route("**/api/auth/me", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 6500));
+      await new Promise((resolve) => setTimeout(resolve, 7500));
       await route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
     });
     await page.route("**/api/auth/refresh", (route) => route.fulfill({ status: 401, json: { error: "Sign in" } }));
     await page.goto("/login");
-    await expect(page.getByText(/Starting the server/)).toBeVisible({ timeout: 9000 });
-    await expect(page.getByText(/development preview running on a free server/)).toBeVisible();
+    await expect(page.getByText("Opening Stayblz…")).toBeVisible();
+    await expect(page.getByText(/Still connecting\. This is taking longer than usual/)).toBeVisible({ timeout: 9000 });
+    await expect(page.getByRole("link", { name: "Is it my internet or Stayblz?" })).toHaveAttribute("href", "/status");
+    await expect(page.getByText(/free server|development preview|sleeps/i)).toHaveCount(0);
+  });
+
+  test("a device that was signed out last time gets the log in page at once, without the loading screen", async ({ page }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/auth/me", async (route) => {
+      await held;
+      await route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+    });
+    await page.route("**/api/auth/refresh", (route) => route.fulfill({ status: 401, json: { error: "Sign in" } }));
+    await page.addInitScript(() => localStorage.setItem("stayblz.session", "0"));
+    await page.goto("/login");
+    // The sign-in check hasn't answered yet, and the form is already there.
+    await expect(page.getByRole("button", { name: "Log in", exact: true }).last()).toBeVisible();
+    await expect(page.getByRole("status", { name: "Loading Stayblz" })).toHaveCount(0);
+    release();
+  });
+
+  test("a device that was signed in last time asks about the sign-in before the app has loaded", async ({ page }) => {
+    const asked: number[] = [];
+    await page.route("**/api/auth/me", (route) => {
+      asked.push(Date.now());
+      return route.fulfill({ json: { user: member } });
+    });
+    await page.route("**/api/**", (route) => (route.request().url().includes("/api/auth/me") ? route.fallback() : route.fulfill({ json: {} })));
+    await page.addInitScript(() => localStorage.setItem("stayblz.session", "1"));
+    await page.goto("/account/preferences");
+    await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible();
+    // public/boot.js asked once; the app used that answer instead of asking again.
+    expect(asked).toHaveLength(1);
+    expect(await page.evaluate(() => localStorage.getItem("stayblz.session"))).toBe("1");
   });
 });
 
-test.describe("development preview notice", () => {
-  test("a brief corner notice (not a banner): shows once a day, goes by itself or with ×", async ({ page }) => {
+test("an expired sign-in pass is renewed before the app has loaded, with no extra questions", async ({ page }) => {
+  const asked: string[] = [];
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me") {
+      asked.push("me");
+      return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+    }
+    if (path === "/api/auth/refresh") {
+      asked.push("refresh");
+      return route.fulfill({ json: { user: member } });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.addInitScript(() => localStorage.setItem("stayblz.session", "1"));
+  await page.goto("/account/preferences");
+  await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible();
+  expect(asked).toEqual(["me", "refresh"]);
+});
+
+test("a device whose sign-in really ended gets the log in page after one try, and remembers it", async ({ page }) => {
+  const asked: string[] = [];
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") {
+      asked.push(path.slice(10));
+      return route.fulfill({ status: 401, json: { error: "Your session expired. Please log in again." } });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded")) localStorage.setItem("stayblz.session", "1");
+    sessionStorage.setItem("seeded", "1");
+  });
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Log in", exact: true }).last()).toBeVisible();
+  expect(asked).toEqual(["me", "refresh"]);
+  expect(await page.evaluate(() => localStorage.getItem("stayblz.session"))).toBe("0");
+});
+
+test.describe("no preview or free-plan notices", () => {
+  test("public pages carry no 'development preview' card or label; the footer links to Status & speed instead", async ({ page }) => {
     await api(page, null);
+    for (const path of ["/faq", "/updates", "/login"]) {
+      await page.goto(path);
+      await page.waitForTimeout(500);
+      await expect(page.getByText(/development preview/i)).toHaveCount(0);
+      await expect(page.locator(".brief-notice")).toHaveCount(0);
+    }
     await page.goto("/faq");
-    const notice = page.locator(".brief-notice");
-    await expect(notice).toContainText("Development preview.");
-    await expect(notice).toContainText("expect bugs");
-    await notice.getByRole("button", { name: "Dismiss" }).click();
-    await expect(notice).toHaveCount(0);
-    // Already shown today: not again on the next page or visit.
-    await page.reload();
-    await page.waitForTimeout(400);
-    await expect(page.locator(".brief-notice")).toHaveCount(0);
-    await expect(page.getByText(/DEVELOPMENT PREVIEW/)).toBeVisible();
-    // A day later it shows again, then leaves on its own after a few seconds.
-    await page.evaluate(() => localStorage.setItem("stayblz.devNotice.shownAt", String(Date.now() - 2 * 86_400_000)));
-    await page.reload();
-    await expect(page.locator(".brief-notice")).toBeVisible();
-    await expect(page.locator(".brief-notice")).toHaveCount(0, { timeout: 12_000 });
+    await expect(page.getByRole("link", { name: "Status & speed" })).toHaveAttribute("href", "/status");
+  });
+
+  test("signed in: no preview card, and the footer has no preview label", async ({ page }) => {
+    await api(page, member);
+    await page.goto("/account/preferences");
+    await page.waitForTimeout(600);
+    await expect(page.getByText(/development preview/i)).toHaveCount(0);
+    await expect(page.locator(".brief-notice", { hasText: /preview|free plan/i })).toHaveCount(0);
   });
 });
 

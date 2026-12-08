@@ -347,7 +347,7 @@ export default function ChatInfo({
           <LeaveIcon size={18} /> {thread.request ? "Delete request" : direct ? "Delete chat" : "Leave group"}
         </button>
         <button type="button" className="mx-action-row" onClick={onAbout}>
-          <DatabaseIcon /> How chat works on our free plan
+          <DatabaseIcon /> Files and storage limits
         </button>
       </Section>
     </aside>

@@ -8,8 +8,8 @@ const PHONES = new Set(["ios-safari", "ios-other", "android"]);
 /**
  * Phones still using Stayblz in the browser get a short "Get the Stayblz app" card at most every 3 days (boss,
  * 2026-11-29: people struggle to install the app). On phones the header's install button lives in the menu, so this
- * is the one place it's offered on its own. It waits a few seconds so it never lands on top of the daily
- * "Development preview" card. One tap opens the browser's own install box, or the step-by-step directions.
+ * is the one place it's offered on its own. It waits a few seconds so it never lands on top of another notice.
+ * One tap opens the browser's own install box, or the step-by-step directions.
  */
 export default function InstallNudge() {
   const { installed, canPrompt, prompt } = useInstall();

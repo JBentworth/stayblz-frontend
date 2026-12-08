@@ -4,7 +4,6 @@ import { useTheme } from "../theme";
 import Brand from "./Brand";
 import ThemeSwitch from "./ThemeSwitch";
 import { VERSION_LABEL, VERSION_TITLE } from "../version";
-import DevNotice from "./status/DevNotice";
 import "./public-glass.css";
 
 /** The ambient glass background (soft orbs + faint grid) shared with the signed-in app. */
@@ -46,7 +45,6 @@ export default function PublicHeader({
   return (
     <>
       <PublicAmbient />
-      <DevNotice variant="public" />
       <header className="ld-header pg-header">
         <div className="ld-header-inner gx-glass">
           <button

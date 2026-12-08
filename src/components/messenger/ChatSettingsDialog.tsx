@@ -9,7 +9,7 @@ import { fileSize } from "./format";
 import { Avatar, DatabaseIcon, FolderIcon } from "./icons";
 import type { ChatFolder, ChatProfile, Person } from "./types";
 
-/** Chat settings: privacy, folders, blocked people, storage, and how the free plan affects chat. */
+/** Chat settings: privacy, folders, blocked people, storage and file limits. */
 export default function ChatSettingsDialog({
   name,
   folders,
@@ -172,7 +172,7 @@ export default function ChatSettingsDialog({
           </div>
         )}
         <button type="button" className="mx-link mx-about-link" onClick={onAbout}>
-          <DatabaseIcon /> How chat works on our free plan
+          <DatabaseIcon /> Files and storage limits
         </button>
         <div className="dlg-actions">
           <button type="button" className="btn btn-primary" onClick={onClose}>

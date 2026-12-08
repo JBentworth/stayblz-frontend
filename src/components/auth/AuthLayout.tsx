@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import Brand from "../Brand";
 import ThemeSwitch from "../ThemeSwitch";
 import { PublicAmbient } from "../PublicHeader";
-import DevNotice from "../status/DevNotice";
 import { InstallButton } from "../../install/InstallGuide";
 import { VERSION_LABEL, VERSION_TITLE } from "../../version";
 import "./auth.css";
@@ -19,7 +18,6 @@ export default function AuthLayout({ children, className = "" }: { children: Rea
         Skip to main content
       </a>
       <PublicAmbient />
-      <DevNotice variant="public" />
       <header className="au-top">
         <Link className="au-brand" to="/" aria-label="Stayblz home">
           <span className="au-brand-mark">

@@ -436,7 +436,7 @@ function MessageRow({ m, first, last, group, meId, canAct, canEdit, pickerOpen, 
             </button>
           </div>
         )}
-        {/* Said in words too: on the free plan a send can take a few seconds. */}
+        {/* Said in words too, for the moment a send takes. */}
         {m.status === "sending" && <div className="mx-status">{m.attachment ? "Uploading…" : "Sending…"}</div>}
         {!m.status && m.mine && delivery && !seenBy?.length && last && (
           <div className="mx-status mx-status-text" aria-hidden="true">

@@ -13,6 +13,7 @@ import type { User } from "./types";
 import { clearAccountDrafts } from "./components/ui/useDraft";
 import { endActiveCall } from "./components/paddock/engine/store";
 import { runLogoutHooks } from "./logoutHooks";
+import { primedSession, rememberSession, sessionHint, usedPrimedSession } from "./sessionHint";
 
 interface AuthState {
   user: User | null;
@@ -26,15 +27,16 @@ interface AuthState {
 const AuthContext = createContext<AuthState | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Signed out the last time this device knew: show the log in page at once and check quietly behind it.
+  const [loading, setLoading] = useState(() => sessionHint() !== "out");
   const [restoreError, setRestoreError] = useState("");
   const epoch = useRef(0);
   useEffect(() => {
     const controller = new AbortController();
     const start = epoch.current;
-    // A sleeping server gives no answer, or a proxy error page instead of our JSON, for up
-    // to a minute. Keep waiting (the startup screen explains why) instead of logging people
-    // out. A real answer from our API, even an error, is final.
+    // A server that is restarting (a release takes a few seconds) gives no answer, or a proxy error page
+    // instead of our JSON. Keep trying for a short while instead of logging people out. A real answer
+    // from our API, even an error, is final.
     const waking = (error: unknown) =>
       error instanceof ApiError &&
       (error.status === 0 || error.code === "server_unavailable");
@@ -46,10 +48,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           resolve();
         });
       });
+    // public/boot.js may have asked already, while the app was downloading.
     async function check(): Promise<{ user: User }> {
+      const asked = primedSession<{ user?: User; signedOut?: boolean }>();
+      if (asked) {
+        const early = await asked;
+        usedPrimedSession();
+        if (early?.user) return { user: early.user };
+        // It already tried to renew the session and the server said no: that answer is final.
+        if (early?.signedOut) throw new ApiError(401, "Sign in to continue.");
+      }
       try {
         return await api.get<{ user: User }>("/api/auth/me", {
           signal: controller.signal,
+          timeoutMs: 15_000,
         });
       } catch (error) {
         if (controller.signal.aborted) throw error;
@@ -60,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function restore() {
       try {
         let response: { user: User } | undefined;
-        const waits = [2000, 3000, 5000, 8000, 10000, 10000, 10000];
+        const waits = [1000, 2000, 3000, 5000, 8000, 10000];
         for (let attempt = 0; ; attempt++) {
           try {
             response = await check();
@@ -72,13 +84,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (controller.signal.aborted) return;
           }
         }
-        if (!controller.signal.aborted && epoch.current === start)
+        if (!controller.signal.aborted && epoch.current === start) {
+          rememberSession(true);
           setUser(response.user);
+        }
       } catch (error) {
+        const signedOut = error instanceof ApiError && error.status === 401;
+        // Only a real "not signed in" answer is remembered; a server we couldn't reach says nothing.
+        if (signedOut && !controller.signal.aborted && epoch.current === start) rememberSession(false);
         if (
           !controller.signal.aborted &&
           epoch.current === start &&
-          (!(error instanceof ApiError) || error.status !== 401)
+          !signedOut
         )
           setRestoreError(
             "We couldn't reach Stayblz to check your sign-in. Wait a moment and reload, or log in again.",
@@ -93,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const acceptUser = useCallback((next: User | null) => {
     ++epoch.current;
     setToken(null);
+    rememberSession(!!next);
     setUser(next);
     setRestoreError("");
   }, []);
@@ -110,6 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (epoch.current !== start)
           throw new Error("The sign-in request was cancelled.");
         setToken(response.token ?? null);
+        rememberSession(true);
         setUser(response.user);
         setRestoreError("");
         return response.user;
@@ -124,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Unsent drafts belong to this account; don't leave them for the next person on this device.
         clearAccountDrafts(user?.id);
         setToken(null);
+        rememberSession(false);
         setUser(null);
       },
       acceptUser,

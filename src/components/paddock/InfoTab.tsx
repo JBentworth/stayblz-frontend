@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MAX_PEOPLE, meetingLink, PADDOCK_NAME } from "./brand";
+import { meetingLink, PADDOCK_NAME } from "./brand";
 import type { CallView, PaddockCall } from "./engine/call";
 import { CopyIcon, ShareIcon } from "./icons";
 
@@ -78,7 +78,7 @@ export default function InfoTab({ view, call }: { view: CallView; call: PaddockC
       <section className="pd-section">
         <h3>Good to know</h3>
         <ul className="pd-facts">
-          <li>Up to {MAX_PEOPLE} people, free.</li>
+          <li>Free. A room holds {view.maxPeople} people; video gets lighter as it fills so everyone keeps up.</li>
           <li>Nothing is recorded. Chat disappears when the call ends.</li>
           <li>Presenting a browser tab can share its sound too: handy for watching a race replay together.</li>
           <li>People in the call can see each other's internet (IP) address, because the call is direct.</li>

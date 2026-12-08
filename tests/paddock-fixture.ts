@@ -13,6 +13,7 @@ const user = (id: string, displayName: string): FakeUser => ({ id, username: `${
 export const HANA = user("a1111111-1111-4111-8111-111111111111", "Hana Host");
 export const IVY = user("b2222222-2222-4222-8222-222222222222", "Ivy Invitee");
 export const SAM = user("c3333333-3333-4333-8333-333333333333", "Sam Stranger");
+export const TOM = user("d4444444-4444-4444-8444-444444444444", "Tom Teammate");
 
 /** Chromium with a fake camera/mic (a moving test pattern and a beep) and no permission prompts. */
 export const FAKE_MEDIA = {
@@ -106,6 +107,8 @@ const randomCode = () =>
 const randomHex = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join("");
 
 export function paddockServer() {
+  /** Call-setup requests: how many, the largest body, how many were over `limit` and refused. */
+  const sends = { requests: 0, largest: 0, refused: 0, limit: 32 * 1024, delayMs: 0 };
   const meetings = new Map<string, FakeMeeting>();
   const rooms = new Map<string, Room>();
   const seats = new Map<string, { code: string; peerId: string }>();
@@ -397,6 +400,15 @@ export function paddockServer() {
       if (!found) return goneAnswer();
       const { r, p } = found;
       if (rest === "send") {
+        // Like the real API: a request body over the limit is refused whole (32 KB on servers before 2026-12-08).
+        sends.requests++;
+        sends.largest = Math.max(sends.largest, (req.postData() ?? "").length);
+        // Production answers in about half a second (browser → website → API): signals queue up behind each request.
+        if (sends.delayMs) await new Promise((resolve) => setTimeout(resolve, sends.delayMs));
+        if ((req.postData() ?? "").length > sends.limit) {
+          sends.refused++;
+          return json({ error: "That's too much to send at once.", code: "too_large" }, 413);
+        }
         if (body.state) {
           const s = body.state;
           p.state = { mic: s.mic ?? p.state.mic, cam: s.cam ?? p.state.cam, screen: s.screen ?? p.state.screen, hand: s.hand === undefined ? p.state.hand : s.hand ? (p.state.hand ?? Date.now()) : null };
@@ -590,5 +602,5 @@ export function paddockServer() {
     if (me) await page.addInitScript((id) => localStorage.setItem("stayblz.token", `token-${id}`), me.id);
     await page.route("**/api/**", (route) => handle(route, me));
   }
-  return { meetings, rooms, posts, attach, addMeeting };
+  return { meetings, rooms, posts, attach, addMeeting, sends };
 }

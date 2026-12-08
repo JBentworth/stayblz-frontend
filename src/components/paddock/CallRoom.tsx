@@ -188,8 +188,8 @@ export default function CallRoom({ call, view, canMinimize }: { call: PaddockCal
               <LockIcon size={14} /> Locked
             </span>
           )}
-          <button type="button" className="pd-chip is-button" onClick={() => togglePanel("people")} aria-label={`People in the call: ${view.people.length} of ${view.maxPeople}`}>
-            <PeopleIcon size={15} /> {view.people.length}/{view.maxPeople}
+          <button type="button" className="pd-chip is-button" onClick={() => togglePanel("people")} aria-label={`People in the call: ${view.people.length}`}>
+            <PeopleIcon size={15} /> {view.people.length}
           </button>
           {canMinimize && (
             <button type="button" className="pd-top-btn" onClick={minimize} title="Keep the call going in a small window while you use Stayblz">

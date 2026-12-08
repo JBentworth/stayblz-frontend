@@ -1,80 +1,81 @@
-import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Suspense, useEffect } from "react";
+import { Navigate, Route, Routes, useLocation, useParams, Link } from "react-router-dom";
 import { canonicalPPPath } from "./components/pps/legacyRoutes";
 import { isPPDestination } from "./components/pps/catalog";
 import { useAuth } from "./auth";
 import { CartProvider } from "./components/pps/CartContext";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
-// Stayblz Chat is its own download, so the rest of the site stays light.
-const Messages = lazy(() => import("./pages/Messages"));
-const chatLoading = <p className="ws-loading" role="status" style={{ padding: 24 }}>Opening chat…</p>;
-// Stayblz Paddock (video meetings) is its own download too.
-const Paddock = lazy(() => import("./pages/Paddock"));
-const GuestPaddock = lazy(() => import("./pages/Paddock").then((m) => ({ default: m.GuestPaddock })));
-// Stayblz Data (Explore) is its own download too.
-const StayblzData = lazy(() => import("./pages/StayblzData"));
-const dataLoading = <p className="ws-loading" role="status" style={{ padding: 24 }}>Loading entries & results…</p>;
-const paddockLoading = <p className="ws-loading" role="status" style={{ padding: 24 }}>Opening Stayblz Paddock…</p>;
-// Stayblz Billing (plans, bills, the stable's Barn office, admin) is its own download too.
-const Billing = lazy(() => import("./pages/Billing"));
-const BillingInvoice = lazy(() => import("./pages/BillingInvoice"));
-const PayLink = lazy(() => import("./pages/PayLink"));
-const StableBilling = lazy(() => import("./pages/StableBilling"));
-const BillingAdmin = lazy(() => import("./pages/admin/BillingAdmin"));
-const billingLoading = <p className="ws-loading" role="status" style={{ padding: 24 }}>Opening Billing…</p>;
-// Stayblz Stallions (directory, stallion pages, mating check, listing) is its own download.
-const Stallions = lazy(() => import("./pages/Stallions"));
-const stallionsLoading = <p className="ws-loading" role="status" style={{ padding: 24 }}>Opening Stayblz Stallions…</p>;
-import Inventory from "./pages/Inventory";
-import HorseTracker from "./pages/HorseTracker";
-import MyRacing from "./pages/MyRacing";
-import StableWorkspace from "./pages/StableWorkspace";
-import StableVirtualStayblz from "./pages/StableVirtualStayblz";
-import InvitationEntry from "./pages/InvitationEntry";
-import AuthConfirm from "./pages/AuthConfirm";
-import Profile from "./pages/Profile";
-import PublishedRacing from "./pages/PublishedRacing";
-import PastPerformances from "./pages/PastPerformances";
 import StartupLoader from "./components/StartupLoader";
-import FAQ from "./pages/FAQ";
-import ServiceStatus from "./pages/ServiceStatus";
-import Stables from "./pages/Stables";
-import Administration from "./pages/Administration";
-import Marketplace from "./pages/Marketplace";
-import StayblzTV from "./pages/StayblzTV";
+import PageLoading from "./components/ui/PageLoading";
 import { WorkspaceProvider, StableGate } from "./workspace";
 import MfaChallenge from "./components/account/MfaChallenge";
 import { canUse } from "./components/account/roles";
 import StatusPage from "./components/status/StatusPage";
-import Legal from "./pages/Legal";
-import NotMe from "./pages/NotMe";
-import Welcome from "./pages/Welcome";
-import Updates from "./pages/Updates";
-import UpdatePost from "./pages/UpdatePost";
-import UpdatesAdmin from "./pages/admin/UpdatesAdmin";
 import { UpdatesProvider } from "./components/updates/UpdatesContext";
-import RaceDays from "./pages/racing/RaceDays";
-import RaceDayPage from "./pages/racing/RaceDayPage";
-import RacePage from "./pages/racing/RacePage";
-import { HorsePage, PersonPage } from "./pages/racing/ProfilePages";
-import { LeadersPage, StakesPage, WorkoutsPage } from "./pages/racing/ListPages";
-import RacingAdmin from "./pages/admin/RacingAdmin";
-import RaceDayEditor from "./pages/admin/RaceDayEditor";
-import AccountSecurity from "./pages/account/AccountSecurity";
-import AccountPreferences from "./pages/account/AccountPreferences";
-import AccountNotifications from "./pages/account/AccountNotifications";
 import { NotificationsProvider } from "./notifications/NotificationsContext";
-// Stayblz Community: Feeds, member profiles, horse profiles, and the member's own horses.
-import Feeds from "./pages/Feeds";
-import MemberProfile from "./pages/MemberProfile";
-import HorseProfile from "./pages/HorseProfile";
-import CommunityPost from "./pages/CommunityPost";
-import MyHorses from "./pages/MyHorses";
 import { isAppPath } from "./appPaths";
 import { signedInDestination } from "./authDestination";
-import { Link } from "react-router-dom";
+import { page, preloadPages } from "./lazyPages";
+import { sessionHint } from "./sessionHint";
+
+// Only the frame of the app (the layout, the log in card, error pages) is in the first download. Every page
+// below is its own small file: the one being opened is fetched first, the rest quietly a moment later
+// (lazyPages.ts), so moving between pages doesn't wait either.
+const Dashboard = page(() => import("./pages/Dashboard"));
+const Messages = page(() => import("./pages/Messages"));
+const Feeds = page(() => import("./pages/Feeds"));
+const Updates = page(() => import("./pages/Updates"));
+const UpdatePost = page(() => import("./pages/UpdatePost"));
+const MyRacing = page(() => import("./pages/MyRacing"));
+const Profile = page(() => import("./pages/Profile"));
+const MyHorses = page(() => import("./pages/MyHorses"));
+const Marketplace = page(() => import("./pages/Marketplace"));
+const StableWorkspace = page(() => import("./pages/StableWorkspace"));
+const Stables = page(() => import("./pages/Stables"));
+const Inventory = page(() => import("./pages/Inventory"));
+const HorseTracker = page(() => import("./pages/HorseTracker"));
+const StableVirtualStayblz = page(() => import("./pages/StableVirtualStayblz"));
+const RaceDays = page(() => import("./pages/racing/RaceDays"));
+const RaceDayPage = page(() => import("./pages/racing/RaceDayPage"));
+const RacePage = page(() => import("./pages/racing/RacePage"));
+const HorsePage = page(() => import("./pages/racing/ProfilePages").then((m) => ({ default: m.HorsePage })));
+const PersonPage = page(() => import("./pages/racing/ProfilePages").then((m) => ({ default: m.PersonPage })));
+const LeadersPage = page(() => import("./pages/racing/ListPages").then((m) => ({ default: m.LeadersPage })));
+const StakesPage = page(() => import("./pages/racing/ListPages").then((m) => ({ default: m.StakesPage })));
+const WorkoutsPage = page(() => import("./pages/racing/ListPages").then((m) => ({ default: m.WorkoutsPage })));
+const StayblzData = page(() => import("./pages/StayblzData"));
+const MemberProfile = page(() => import("./pages/MemberProfile"));
+const HorseProfile = page(() => import("./pages/HorseProfile"));
+const CommunityPost = page(() => import("./pages/CommunityPost"));
+const AccountSecurity = page(() => import("./pages/account/AccountSecurity"));
+const AccountPreferences = page(() => import("./pages/account/AccountPreferences"));
+const AccountNotifications = page(() => import("./pages/account/AccountNotifications"));
+const Paddock = page(() => import("./pages/Paddock"));
+const GuestPaddock = page(() => import("./pages/Paddock").then((m) => ({ default: m.GuestPaddock })));
+const Stallions = page(() => import("./pages/Stallions"));
+const StayblzTV = page(() => import("./pages/StayblzTV"));
+const Billing = page(() => import("./pages/Billing"));
+const BillingInvoice = page(() => import("./pages/BillingInvoice"));
+const PayLink = page(() => import("./pages/PayLink"));
+const StableBilling = page(() => import("./pages/StableBilling"));
+const PastPerformances = page(() => import("./pages/PastPerformances"));
+const PublishedRacing = page(() => import("./pages/PublishedRacing"));
+const FAQ = page(() => import("./pages/FAQ"));
+const ServiceStatus = page(() => import("./pages/ServiceStatus"));
+const Legal = page(() => import("./pages/Legal"));
+const InvitationEntry = page(() => import("./pages/InvitationEntry"));
+const AuthConfirm = page(() => import("./pages/AuthConfirm"));
+const NotMe = page(() => import("./pages/NotMe"));
+const Welcome = page(() => import("./pages/Welcome"));
+const Administration = page(() => import("./pages/Administration"));
+const UpdatesAdmin = page(() => import("./pages/admin/UpdatesAdmin"));
+const RacingAdmin = page(() => import("./pages/admin/RacingAdmin"));
+const RaceDayEditor = page(() => import("./pages/admin/RaceDayEditor"));
+const BillingAdmin = page(() => import("./pages/admin/BillingAdmin"));
+
+// Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
+if (sessionHint() === "in") Dashboard.preload();
 
 function PPLoginRedirect() {
   const { pathname: oldPathname, search } = useLocation();
@@ -119,14 +120,25 @@ export default function App() {
   const { user, loading } = useAuth();
   const { pathname } = useLocation();
 
+  // Once the first screen is up, fetch the other pages quietly so moving around doesn't wait.
+  useEffect(() => {
+    if (!loading) preloadPages();
+  }, [loading]);
+
   // The status page must open even while sign-in is still waiting for a server that doesn't answer.
-  if (loading && pathname === "/status") return <ServiceStatus />;
+  if (loading && pathname === "/status")
+    return (
+      <Suspense fallback={<StartupLoader />}>
+        <ServiceStatus />
+      </Suspense>
+    );
   if (loading) {
     return <StartupLoader />;
   }
 
   if (!user) {
     return (
+      <Suspense fallback={<PageLoading standalone />}>
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
@@ -151,9 +163,7 @@ export default function App() {
         <Route
           path="/pay/:token"
           element={
-            <Suspense fallback={billingLoading}>
-              <PayLink standalone />
-            </Suspense>
+            <PayLink standalone />
           }
         />
         <Route path="/pps/*" element={<PPLoginRedirect />} />
@@ -161,22 +171,19 @@ export default function App() {
         <Route
           path="/stallions/*"
           element={
-            <Suspense fallback={stallionsLoading}>
-              <Stallions standalone />
-            </Suspense>
+            <Stallions standalone />
           }
         />
         {/* Meeting links work for guests: they ask to join with a name. */}
         <Route
           path="/paddock/:code"
           element={
-            <Suspense fallback={paddockLoading}>
-              <GuestPaddock />
-            </Suspense>
+            <GuestPaddock />
           }
         />
         <Route path="*" element={<SignedOutFallback />} />
       </Routes>
+      </Suspense>
     );
   }
 
@@ -184,6 +191,7 @@ export default function App() {
   if (user.mfaPending) return <MfaChallenge />;
 
   return (
+    <Suspense fallback={<PageLoading standalone />}>
     <Routes>
       {/* Already signed in: the home, log in and sign up addresses go straight into Stayblz. */}
       <Route path="/" element={<SignedInHome />} />
@@ -225,7 +233,7 @@ export default function App() {
         <Route path="/account/notifications" element={<AccountNotifications />} />
         <Route path="/account/horses" element={<MyHorses />} />
         <Route path="/community" element={<Feeds />} />
-        <Route path="/stayblz-data" element={<Suspense fallback={dataLoading}><StayblzData /></Suspense>} />
+        <Route path="/stayblz-data" element={<StayblzData />} />
         <Route path="/community/people/:id" element={<MemberProfile />} />
         <Route path="/community/horses/:id" element={<HorseProfile />} />
         <Route path="/community/posts/:id" element={<CommunityPost />} />
@@ -276,45 +284,37 @@ export default function App() {
         <Route
           path="/messages/:chatId?"
           element={
-            <Suspense fallback={chatLoading}>
-              <Messages />
-            </Suspense>
+            <Messages />
           }
         />
         <Route
           path="/team-messages/:chatId?"
           element={
             <StableGate>
-              <Suspense fallback={chatLoading}>
-                <Messages mode="team" />
-              </Suspense>
+              <Messages mode="team" />
             </StableGate>
           }
         />
         <Route
           path="/paddock/:code?"
           element={
-            <Suspense fallback={paddockLoading}>
-              <Paddock />
-            </Suspense>
+            <Paddock />
           }
         />
         <Route path="/my-racing" element={<MyRacing />} />
         <Route path="/marketplace" element={<Marketplace />} />
-        <Route path="/stallions/*" element={<Suspense fallback={stallionsLoading}><Stallions /></Suspense>} />
+        <Route path="/stallions/*" element={<Stallions />} />
         <Route path="/tv" element={<StayblzTV />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}
         <Route path="/subscription" element={<Navigate to="/billing/plans" replace />} />
-        <Route path="/billing/invoices/:id" element={<Suspense fallback={billingLoading}><BillingInvoice /></Suspense>} />
-        <Route path="/billing/:section?" element={<Suspense fallback={billingLoading}><Billing /></Suspense>} />
-        <Route path="/pay/:token" element={<Suspense fallback={billingLoading}><PayLink /></Suspense>} />
+        <Route path="/billing/invoices/:id" element={<BillingInvoice />} />
+        <Route path="/billing/:section?" element={<Billing />} />
+        <Route path="/pay/:token" element={<PayLink />} />
         <Route
           path="/workspace/billing/*"
           element={
             <StableGate>
-              <Suspense fallback={billingLoading}>
-                <StableBilling />
-              </Suspense>
+              <StableBilling />
             </StableGate>
           }
         />
@@ -378,7 +378,7 @@ export default function App() {
             <Route path="/admin/updates/:id" element={<OldUpdatesAdminLink />} />
             <Route path="/admin/racing" element={<RacingAdmin />} />
             <Route path="/admin/racing/days/:id" element={<RaceDayEditor />} />
-            <Route path="/admin/billing/:section?" element={<Suspense fallback={billingLoading}><BillingAdmin /></Suspense>} />
+            <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
           </>
         )}
         <Route
@@ -409,5 +409,6 @@ export default function App() {
         <Route path="*" element={<StatusPage kind="not-found" />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }

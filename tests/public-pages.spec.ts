@@ -36,7 +36,7 @@ test("branded startup stays visible during session restore and respects reduced 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const loader = page.getByRole("status", { name: "Loading Stayblz" });
   await expect(loader).toBeVisible();
-  await expect(loader.getByText("STAYBLZ", { exact: false })).toBeVisible();
+  await expect(loader.locator(".sb-startup-name")).toContainText("STAYBLZ");
   await expect(page.locator(".sb-startup-mark svg")).toHaveCSS(
     "animation-name",
     "sb-stride",
@@ -224,9 +224,11 @@ test("FAQ topic fragments work after session restore and after clearing filtered
   await page.goto("/faq#your-account");
   const account = page.locator("#your-account");
   await expect(account).toBeVisible();
+  // Just under the floating header (not hidden behind it).
   await expect
     .poll(async () => (await account.boundingBox())!.y)
-    .toBeLessThan(80);
+    .toBeLessThan(160);
+  expect((await account.boundingBox())!.y).toBeGreaterThan(60);
   await page
     .getByRole("searchbox", { name: "Find a question" })
     .fill("no-such-question");
@@ -241,5 +243,6 @@ test("FAQ topic fragments work after session restore and after clearing filtered
   await expect(page).toHaveURL(/#racing-records$/);
   await expect
     .poll(async () => (await page.locator("#racing-records").boundingBox())!.y)
-    .toBeLessThan(80);
+    .toBeLessThan(160);
+  expect((await page.locator("#racing-records").boundingBox())!.y).toBeGreaterThan(60);
 });

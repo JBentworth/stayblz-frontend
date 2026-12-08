@@ -1,14 +1,20 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { FAKE_MEDIA, HANA, IVY, paddockServer, type FakeUser } from "./paddock-fixture";
+import { FAKE_MEDIA, HANA, IVY, SAM, TOM, paddockServer, type FakeUser } from "./paddock-fixture";
 
 // Real calls between pages: Chromium's fake camera/mic, a fake Paddock API shared by every page.
 test.use({ launchOptions: FAKE_MEDIA.launchOptions, permissions: FAKE_MEDIA.permissions });
 test.describe.configure({ timeout: 90_000 });
 
 type Server = ReturnType<typeof paddockServer>;
-async function open(browser: Browser, server: Server, who: FakeUser | null, path: string, viewport = { width: 1280, height: 820 }) {
+async function open(browser: Browser, server: Server, who: FakeUser | null, path: string, viewport = { width: 1280, height: 820 }, idStart = "") {
   const context = await browser.newContext({ baseURL: "http://127.0.0.1:5178", permissions: FAKE_MEDIA.permissions, viewport });
   const page = await context.newPage();
+  // The person with the smaller id starts each connection. Tests that need a known order choose how ids begin.
+  if (idStart)
+    await page.addInitScript((start) => {
+      const real = crypto.randomUUID.bind(crypto);
+      crypto.randomUUID = () => (start + real().slice(start.length)) as ReturnType<typeof real>;
+    }, idStart);
   await server.attach(page, who);
   await page.goto(path);
   return page;
@@ -128,6 +134,57 @@ test("two people: video both ways, mute, chat, hands, reactions and host tools",
   await expect(hana.getByRole("region", { name: "Your Paddock is open" })).toBeVisible();
   await ivy.context().close();
   await hana.context().close();
+});
+
+test("four people all connect: call-setup requests stay under the server's size limit", async ({ browser }) => {
+  // One connection offer is about 11 KB and a browser sends one per person. Three in one request went over the
+  // API's 32 KB limit, were refused, and were sent again for ever: everyone saw "Connecting…". It needs
+  // production's slower answers to show: signals pile up behind the request that is on its way.
+  const server = paddockServer();
+  server.sends.delayMs = 600;
+  const meeting = server.addMeeting({ hostId: HANA.id, hostName: HANA.displayName, title: "Yard meeting", access: "open" });
+  const pages: Page[] = [];
+  // Each newcomer has the smallest id so far, so it starts every connection itself: the 4th sends 3 offers at once.
+  for (const [who, idStart] of [[HANA, "d"], [IVY, "c"], [SAM, "b"], [TOM, "a"]] as const) {
+    const page = await open(browser, server, who, `/paddock/${meeting.code}`, { width: 900, height: 640 }, idStart);
+    await joinNow(page);
+    pages.push(page);
+  }
+  const names = [/^Hana Host/, /^Ivy Invitee/, /^Sam Stranger/, /^Tom Teammate/];
+  for (const [i, page] of pages.entries()) {
+    for (const [j, name] of names.entries()) if (i !== j) await expectVideo(page, name);
+    await expect(page.getByText("Connecting…")).toHaveCount(0, { timeout: 20_000 });
+    // The room shows how many are here, not a ceiling.
+    await expect(page.getByRole("button", { name: "People in the call: 4" })).toBeVisible();
+  }
+  expect(server.sends.refused).toBe(0);
+  expect(server.sends.largest).toBeLessThan(32 * 1024);
+  for (const page of pages) await page.context().close();
+});
+
+test("a refused call-setup request is never sent again as it was", async ({ browser }) => {
+  // A server (or something in front of it) with a much smaller limit than expected: the browser sends less at
+  // once instead of repeating the same request, and the call still connects.
+  const server = paddockServer();
+  server.sends.limit = 13_000; // room for one offer, not two
+  server.sends.delayMs = 500; // a slow answer, so Sam's offers to Hana and Ivy wait and go out together
+  const meeting = server.addMeeting({ hostId: HANA.id, hostName: HANA.displayName, title: "Small limit", access: "open" });
+  const pages: Page[] = [];
+  for (const [who, idStart] of [[HANA, "d"], [IVY, "c"], [SAM, "b"]] as const) {
+    const page = await open(browser, server, who, `/paddock/${meeting.code}`, { width: 900, height: 640 }, idStart);
+    await joinNow(page);
+    pages.push(page);
+  }
+  // Sam's two offers together are refused once...
+  await expect.poll(() => server.sends.refused, { timeout: 15_000 }).toBeGreaterThan(0);
+  // ...and then go one at a time: everyone still connects.
+  await expectVideo(pages[0], /^Ivy Invitee/);
+  await expectVideo(pages[0], /^Sam Stranger/);
+  await expectVideo(pages[2], /^Hana Host/);
+  await expectVideo(pages[2], /^Ivy Invitee/);
+  await expectVideo(pages[1], /^Sam Stranger/);
+  expect(server.sends.refused).toBeLessThan(4); // not the same request over and over
+  for (const page of pages) await page.context().close();
 });
 
 test("guests ask to join with a name; the host lets them in, and can remove them", async ({ browser }) => {

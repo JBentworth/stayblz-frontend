@@ -16,17 +16,17 @@ const topics = [
       {
         question: "What can I find on Stayblz?",
         answer:
-          "The racing overview brings together published racecards, results, workouts, standings, stakes, and news. Open a section to browse its available records.",
+          "Racing information (entries, results, workouts, stakes, leaders, and horse, jockey and trainer pages), a personal racing account for the horses and people you follow, Stallions, the Marketplace, Stayblz Chat, Stayblz Paddock video calls, and an optional stable workspace for owners and teams.",
       },
       {
         question: "Do I need an account to browse?",
         answer:
-          "You can browse the public overview without logging in. To open a full section, log in or create an account. Having an account does not grant access to a private stable.",
+          "Stallion pages, Updates, this help page and the status page open without an account, and a guest can join a Paddock call from its link. Everything else needs a free account. Having an account does not grant access to anyone’s private stable.",
       },
       {
-        question: "How do I open the full records?",
+        question: "A link asked me to log in. Will I get back to it?",
         answer:
-          "Choose View all in the section you want to explore. If you are logged out, Stayblz takes you to the account form and remembers that section for after login.",
+          "Yes. When a link needs an account, Stayblz takes you to the log in page and opens that page for you right after you log in.",
       },
     ],
   },
@@ -42,7 +42,7 @@ const topics = [
       {
         question: "Why hasn’t my confirmation email arrived?",
         answer:
-          "Check your spam folder and the address you entered. You can request another email from the login form. Email delivery is currently limited to authorized test addresses. If a sending limit is reached, wait before trying again.",
+          "Check your spam or junk folder and the address you entered. You can ask for another email from the log in form, up to three times in 15 minutes for one address; after that, wait a little before trying again.",
       },
       {
         question: "What if my email link has expired?",
@@ -104,7 +104,7 @@ const topics = [
       {
         question: "How do I change the theme?",
         answer:
-          "Click or tap the Stayblz logo in the public header to switch between themes. Your choice is saved in this browser.",
+          "Use the sun and moon switch at the top of any page to change between the light and dark looks. Your choice is saved in this browser.",
       },
       {
         question: "Why can’t I open a private stable?",
@@ -122,14 +122,24 @@ const topics = [
           "Managers and members open My stables & team and choose Leave stable; what they added stays with the stable. The owner chooses Leave or delete there instead. As the owner, you can hand the stable over to a teammate and leave, or delete it permanently with its inventory, tracker, Virtual Stayblz list, team chats and Barn office. A stable can’t be deleted while a payment is still going through or its Barn office balance isn’t settled. Clients keep the bills and receipts they were already sent.",
       },
       {
+        question: "How do Stayblz Paddock video calls work?",
+        answer:
+          "Open Stayblz Paddock, start a call and share its link or code, or ring people from a chat. Calls run in the browser with nothing to install, and guests without an account can ask to join from the link. A room holds up to 12 people; the picture gets lighter as the room fills so everyone keeps up. Allow the camera and microphone when your browser asks.",
+      },
+      {
+        question: "A page is slow. Is it my internet or Stayblz?",
+        answer:
+          "Open “Status & speed” at the bottom of any page. It measures your connection and Stayblz’s servers side by side and tells you which one is slow right now, with what to do about it.",
+      },
+      {
         question: "Who can read my messages?",
         answer:
-          "Personal messages are private to their conversation participants and do not require stable membership. Team conversations also require current membership of that stable. Superadmins cannot automatically read unrelated conversations. Messages are saved after the server confirms them. Live updates and notifications are not connected yet; use Refresh conversation to check for replies.",
+          "Personal messages are private to their conversation participants and do not require stable membership. Team conversations also require current membership of that stable. Stayblz staff accounts cannot open conversations they are not part of. New messages show up by themselves within a moment, and you can get a notification for them on your device.",
       },
       {
         question: "Do I have to own a stable to use My racing?",
         answer:
-          "No. Your account holds follows for horses, jockeys and trainers, a private race notebook, alert preferences and personal messages. The virtual stable is a list of racing favorites. Inventory, training records and team updates are in the separate optional stable workspace. Alert preferences can be saved, but automatic delivery is not active yet.",
+          "No. Your account holds follows for horses, jockeys and trainers, a private race notebook, alert preferences and personal messages. The virtual stable is a list of racing favorites. Inventory, training records and team updates are in the separate optional stable workspace. Racing alerts for what you follow arrive in the bell and as notifications on your device; alerts by email are not available.",
       },
     ],
   },
@@ -164,11 +174,9 @@ export default function FAQ() {
           <div>
             <span className="ld-kicker">THE HELP DESK / STAYBLZ</span>
             <h1>
-              Frequently asked
-              <br />
-              <em>questions.</em>
+              Frequently asked <em>questions.</em>
             </h1>
-            <p>Accounts, racing records, and finding your way around.</p>
+            <p>Short answers about accounts, racing records, calls, chat and finding your way around.</p>
           </div>
           <span className="faq-monogram" aria-hidden="true">
             ?
@@ -190,7 +198,7 @@ export default function FAQ() {
             ))}
             <div className="faq-account">
               <h2>Ready to get started?</h2>
-              <p>Return to the racing overview or open your account.</p>
+              <p>Log in, or create a free account in a minute.</p>
               <Link to="/login">
                 Go to Stayblz <span aria-hidden="true">↗</span>
               </Link>

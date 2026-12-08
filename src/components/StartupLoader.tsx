@@ -2,15 +2,16 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 /**
- * First-load screen. The API runs on a free server that sleeps when idle, so the first
- * visit can take up to a minute. After 5 seconds we explain that, instead of looking stuck.
+ * First-load screen, shown only while Stayblz checks the sign-in on this device. It normally lasts well under
+ * a second, so it says almost nothing. If the answer is late it says so plainly and offers the status page,
+ * which tells whether it's this device's internet or Stayblz.
  */
 export default function StartupLoader() {
   const [stage, setStage] = useState(0);
   useEffect(() => {
     const timers = [
-      window.setTimeout(() => setStage(1), 5000),
-      window.setTimeout(() => setStage(2), 25000),
+      window.setTimeout(() => setStage(1), 6000),
+      window.setTimeout(() => setStage(2), 20000),
     ];
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, []);
@@ -33,20 +34,14 @@ export default function StartupLoader() {
         <div className="sb-startup-line" aria-hidden="true" />
         <p className="sb-startup-message">
           {stage === 0
-            ? "Getting things ready…"
+            ? "Opening Stayblz…"
             : stage === 1
-              ? "Starting the server… this can take up to a minute on the first visit."
-              : "Still starting. Thanks for waiting. It's almost ready."}
+              ? "Still connecting. This is taking longer than usual."
+              : "We're having trouble reaching Stayblz. Check your internet connection; we'll keep trying."}
         </p>
         {stage > 0 && (
-          <p className="sb-startup-note">
-            Stayblz is a development preview running on a free server that sleeps when nobody is using it.
-            Expect some bugs and missing features while we build.
-          </p>
-        )}
-        {stage > 0 && (
           <Link className="sb-startup-status" to="/status">
-            Check Stayblz status
+            Is it my internet or Stayblz?
           </Link>
         )}
       </div>

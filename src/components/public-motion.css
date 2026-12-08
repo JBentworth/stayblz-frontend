@@ -49,15 +49,7 @@
   animation: sb-form-in 0.2s ease-out;
 }
 .landing .faq-topic summary {
-  transition:
-    color 0.14s,
-    padding-left 0.14s;
-}
-.landing .faq-topic summary:hover {
-  padding-left: 5px;
-}
-.landing .faq-answer {
-  animation-duration: 0.18s;
+  transition: color 0.14s;
 }
 .landing .ld-hero-copy {
   animation-duration: 0.3s;
@@ -113,8 +105,5 @@
       .faq-answer
     ) {
     animation: none;
-  }
-  .landing .faq-topic summary:hover {
-    padding-left: 0;
   }
 }
