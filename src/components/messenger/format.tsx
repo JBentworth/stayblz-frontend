@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { plainText } from "./chatFormat";
 import type { ChatMessage, LastReaction, Presence } from "./types";
+import { fmt, fmtDateTime, fmtTime, zoneDay, zoneParts } from "../../appTime";
 
 /** Postgres sends microseconds; trim to milliseconds so every browser parses it. */
 export function toMs(iso: string | null | undefined): number {
@@ -9,10 +10,9 @@ export function toMs(iso: string | null | undefined): number {
   return Date.parse(iso.replace(/(\.\d{3})\d+/, "$1"));
 }
 
-const time = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+// Every time here is Utah time (appTime.ts), whatever the device's own zone.
+const time = (d: Date) => fmtTime(d);
+const sameDay = (a: Date, b: Date) => zoneDay(a) === zoneDay(b);
 
 /** Chat list: "now", "5m", "3h", "Tue", "Nov 3". */
 export function shortTime(iso: string, now = Date.now()): string {
@@ -23,8 +23,8 @@ export function shortTime(iso: string, now = Date.now()): string {
   if (minutes < 60) return `${minutes}m`;
   if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
   const d = new Date(ms);
-  if (minutes < 7 * 24 * 60) return d.toLocaleDateString([], { weekday: "short" });
-  return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  if (minutes < 7 * 24 * 60) return fmt(d, { weekday: "short" });
+  return fmt(d, { month: "short", day: "numeric" });
 }
 
 /** Day line between messages: "Today", "Yesterday", "Monday", "Tue, Nov 3", "Nov 3, 2025". */
@@ -32,15 +32,16 @@ export function dayLabel(iso: string, now = new Date()): string {
   const ms = toMs(iso);
   if (!Number.isFinite(ms)) return "";
   const d = new Date(ms);
-  const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
+  const days = zoneDay(now) - zoneDay(d);
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
-  if (days > 1 && days < 7) return d.toLocaleDateString([], { weekday: "long" });
-  return d.toLocaleDateString([], {
-    weekday: d.getFullYear() === now.getFullYear() ? "short" : undefined,
+  if (days > 1 && days < 7) return fmt(d, { weekday: "long" });
+  const thisYear = zoneParts(d).year === zoneParts(now).year;
+  return fmt(d, {
+    weekday: thisYear ? "short" : undefined,
     month: "short",
     day: "numeric",
-    ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+    ...(thisYear ? {} : { year: "numeric" }),
   });
 }
 
@@ -50,7 +51,7 @@ export const clock = (iso: string) => {
 };
 export const fullTime = (iso: string) => {
   const ms = toMs(iso);
-  return Number.isFinite(ms) ? new Date(ms).toLocaleString() : "";
+  return Number.isFinite(ms) ? fmtDateTime(ms, { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : "";
 };
 
 /** "Active now", "Active 5m ago", "Active 2h ago". */
@@ -288,7 +289,7 @@ export function muteLabel(mutedUntil?: string | null, now = Date.now()): string 
   if (!Number.isFinite(ms) || ms <= now) return "Muted";
   const d = new Date(ms);
   const sameDayAsNow = sameDay(d, new Date(now));
-  return `Muted until ${sameDayAsNow ? "" : d.toLocaleDateString([], { weekday: "short" }) + " "}${time(d)}`;
+  return `Muted until ${sameDayAsNow ? "" : fmt(d, { weekday: "short" }) + " "}${time(d)}`;
 }
 
 /** 0:07, 1:42 */

@@ -7,8 +7,9 @@ import { CHARGE_CATEGORIES, categoryLabel, centsToInput, dateText, money, parseD
 import { useLoad } from "../useLoad";
 import { lineAmount } from "./InvoiceEditor";
 import { useStableBilling, type Charge, type Client, type HorseOwners } from "./stableBillingApi";
+import { zoneDateInput } from "../../../appTime";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => zoneDateInput();
 
 /**
  * Charges: work done for a horse (billed to its owners by their shares) or for one client, waiting to be billed.

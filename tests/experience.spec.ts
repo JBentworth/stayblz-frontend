@@ -230,16 +230,18 @@ test.describe("Updates", () => {
     // Signed in, the home address goes straight to the dashboard, where the pop-up shows once.
     await page.goto("/");
     await expect(page).toHaveURL(/\/dashboard$/);
-    const dialog = page.getByRole("dialog", { name: "Stayblz Updates" });
-    await expect(dialog.getByRole("heading", { name: "Faster racecards" })).toBeVisible();
-    await expect(dialog.getByText("1 more new post")).toBeVisible();
+    // A small note in the corner (2026-12-09), never a dialog over the page.
+    const note = page.getByRole("note", { name: "New on Stayblz" });
+    await expect(note).toContainText("Faster racecards");
+    await expect(note.getByRole("link", { name: "Read" })).toHaveAttribute("href", /\/updates\/faster-racecards$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Updates (2 new posts)" })).toBeVisible();
-    await dialog.getByRole("button", { name: "Got it" }).click();
-    await expect(dialog).toHaveCount(0);
+    await note.getByRole("button", { name: "Dismiss" }).click();
+    await expect(note).toHaveCount(0);
     expect(saved).toEqual({ updatesSeen: true });
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Updates", exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("note", { name: "New on Stayblz" })).toHaveCount(0);
   });
 
   test("'Don't show pop-ups again' turns them off; the Updates page keeps every post", async ({ page }) => {
@@ -252,10 +254,10 @@ test.describe("Updates", () => {
       });
     });
     await page.goto("/dashboard");
-    const dialog = page.getByRole("dialog", { name: "Stayblz Updates" });
-    await expect(dialog.getByText(/Every post stays on/)).toBeVisible();
-    await dialog.getByRole("button", { name: "Don't show pop-ups again" }).click();
-    await expect(dialog).toHaveCount(0);
+    const note = page.getByRole("note", { name: "New on Stayblz" });
+    await expect(note).toContainText("Faster racecards");
+    await note.getByRole("button", { name: "Don't show these" }).click();
+    await expect(note).toHaveCount(0);
     expect(saved).toEqual({ updatesPopup: false, updatesSeen: true });
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Updates/ }).click();
     await expect(page.getByRole("heading", { name: "Updates", exact: true, level: 1 })).toBeVisible();

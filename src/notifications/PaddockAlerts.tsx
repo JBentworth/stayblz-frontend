@@ -6,6 +6,7 @@ import { Avatar } from "../components/messenger/icons";
 import type { AlertsAnswer, PaddockAlert } from "../components/paddock/paddockApi";
 import { useNotifications, type AppAlert } from "./NotificationsContext";
 import { closeSystemAlert, systemAlert } from "./systemAlert";
+import { fmt } from "../appTime";
 
 /**
  * Stayblz Paddock in the site-wide notifications. One quiet long-poll (GET /api/paddock/alerts) brings:
@@ -207,7 +208,7 @@ export default function PaddockAlerts() {
         const body =
           a.kind === "started"
             ? `${a.fromName} is in the meeting. Tap to join.`
-            : `${a.title}${a.scheduledFor ? ` · ${new Date(a.scheduledFor).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}`;
+            : `${a.title}${a.scheduledFor ? ` · ${fmt(a.scheduledFor, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}` : ""}`;
         const alert = toAppAlert(a, title, body);
         addRef.current(alert, true);
         if (!front() && hiddenOk) void systemAlert({ title, body, url: alert.url, tag: `meeting-${a.code}` });

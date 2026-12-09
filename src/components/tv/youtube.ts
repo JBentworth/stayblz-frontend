@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api";
+import { fmt } from "../../appTime";
 
 /* ==========================================================================
    STAYBLZ TV — broadcasts and replays from the racetracks' own YouTube
@@ -67,7 +68,7 @@ export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 export function broadcastDate(v: YouTubeVideo) {
   const opts: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", year: "numeric" };
   if (v.raceDay) return new Intl.DateTimeFormat(undefined, { ...opts, timeZone: "UTC" }).format(new Date(`${v.raceDay}T12:00:00Z`));
-  return new Intl.DateTimeFormat(undefined, opts).format(new Date(v.publishedAt));
+  return fmt(v.publishedAt, opts);
 }
 
 export const viewCount = (n: number | null) =>

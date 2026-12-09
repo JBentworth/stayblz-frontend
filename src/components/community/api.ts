@@ -1,5 +1,6 @@
 import { api, apiRaw } from "../../api";
 import { inspectVideo, videoType } from "../marketplace/media";
+import { fmt } from "../../appTime";
 
 /* ==========================================================================
    Stayblz Community — types and calls for /api/community.
@@ -482,7 +483,7 @@ export function timeAgo(iso: string) {
   if (diff < 3600) return `${Math.round(diff / 60)}m`;
   if (diff < 86400) return `${Math.round(diff / 3600)}h`;
   if (diff < 7 * 86400) return `${Math.round(diff / 86400)}d`;
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: diff > 300 * 86400 ? "numeric" : undefined });
+  return fmt(iso, { month: "short", day: "numeric", year: diff > 300 * 86400 ? "numeric" : undefined });
 }
 
 export const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);

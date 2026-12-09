@@ -4,6 +4,7 @@ import { API_BASE } from "../api";
 import { Avatar } from "../components/messenger/icons";
 import { useNotifications, type AppAlert } from "./NotificationsContext";
 import NotificationSetup from "./NotificationSetup";
+import BriefNotice from "../components/ui/BriefNotice";
 import "./notifications.css";
 
 const BellIcon = ({ size = 18 }: { size?: number }) => (
@@ -99,34 +100,52 @@ function ToastCard({ alert, onOpen, onClose }: { alert: AppAlert; onOpen: () => 
 }
 
 /**
- * The set-up guide: opens by itself a few seconds after you arrive when this device isn't set up yet (first time,
- * a new phone, an iPhone in the browser), never during a call; "Not now" waits a week. Also opens from the bell,
- * Notification settings and "Finish your profile".
+ * When this device isn't set up yet (first time, a new phone, an iPhone in the browser), a small "Turn on
+ * notifications" note waits in the corner a few seconds after you arrive — never a dialog that opens by itself
+ * (user, 2026-12-09: pop-ups were too distracting), never during a call. "Set up" opens the guide; × waits a week.
+ * The guide also opens from the bell, Notification settings and "Finish your profile".
  */
 export function NotificationPrompt() {
   const { shouldPrompt, dismissPrompt, setupOpen, openSetup, closeSetup } = useNotifications();
   const { pathname } = useLocation();
-  const [auto, setAuto] = useState(false);
+  const [ready, setReady] = useState(false);
+  // Opened from the note: "Not now" in the guide also quiets the note for a week.
+  const [fromNote, setFromNote] = useState(false);
   const inCall = /^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname);
-  const quiet = inCall || pathname === "/welcome";
+  const quiet = inCall || pathname === "/welcome" || /^\/(team-)?messages\/./.test(pathname);
   useEffect(() => {
     if (!shouldPrompt || quiet || setupOpen) return;
-    const t = window.setTimeout(() => {
-      setAuto(true);
-      openSetup();
-    }, 3500);
+    const t = window.setTimeout(() => setReady(true), 3500);
     return () => window.clearTimeout(t);
-  }, [shouldPrompt, quiet, setupOpen, openSetup]);
-  if (!setupOpen) return null;
+  }, [shouldPrompt, quiet, setupOpen]);
   return (
-    <NotificationSetup
-      auto={auto}
-      onClose={(later) => {
-        if (later) dismissPrompt();
-        setAuto(false);
-        closeSetup();
-      }}
-    />
+    <>
+      {ready && shouldPrompt && !quiet && !setupOpen && (
+        <BriefNotice seconds={0} title="Turn on notifications." icon={<BellIcon size={13} />} onClose={dismissPrompt}>
+          Hear about messages, calls and your horses.{" "}
+          <button
+            type="button"
+            className="brief-notice-link"
+            onClick={() => {
+              setFromNote(true);
+              openSetup();
+            }}
+          >
+            Set up
+          </button>
+        </BriefNotice>
+      )}
+      {setupOpen && (
+        <NotificationSetup
+          auto={fromNote}
+          onClose={(later) => {
+            if (later) dismissPrompt();
+            setFromNote(false);
+            closeSetup();
+          }}
+        />
+      )}
+    </>
   );
 }
 

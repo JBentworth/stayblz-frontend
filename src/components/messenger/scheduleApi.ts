@@ -1,4 +1,5 @@
 import { api } from "../../api";
+import { fmt, zoneParts, zoneTimeInput, zonedTime } from "../../appTime";
 
 /** Scheduled updates (backend routes/chatSchedule.ts). Only a few accounts can use it; the rest get "not found". */
 export type ScheduleChatKind = "personal" | "team";
@@ -62,32 +63,33 @@ export const sameTarget = (a: ScheduleTarget | null | undefined, b: ScheduleTarg
   !!a && !!b && a.kind === b.kind && a.id === b.id && (a.kind === "personal" || a.stableId === b.stableId);
 export const targetKey = (t: ScheduleTarget) => `${t.kind}:${t.stableId ?? ""}:${t.id}`;
 
-/** "21:00" → "9:00 PM". */
+/** "21:00" → "9:00 PM" (no zone change). */
 export function clockLabel(hhmm: string) {
   const [h, m] = hhmm.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
-const PH = "Asia/Manila";
-export const inPh = (iso: string, withDay = true) =>
-  new Date(iso).toLocaleString([], {
-    timeZone: PH,
-    ...(withDay ? { weekday: "short", month: "short", day: "numeric" } : {}),
-    hour: "numeric",
-    minute: "2-digit",
-  });
-export const localTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-/** The viewer isn't on Philippine time (show their own time too). */
-export function awayFromPh() {
-  try {
-    const offset = (zone?: string) => {
-      const parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", hourCycle: "h23", minute: "numeric", day: "numeric" }).formatToParts(new Date());
-      return parts.map((p) => p.value).join("");
-    };
-    return offset(PH) !== offset(undefined);
-  } catch {
-    return false;
-  }
+/**
+ * The server keeps each note's time as a Philippine clock time (UTC+8 all year, lib/chatSchedule.ts). Like every
+ * Stayblz page, this screen shows and edits it in Utah time (Mountain Time); these two convert, for today's date.
+ */
+const PH_OFFSET_MS = 8 * 3_600_000;
+const pad = (n: number) => String(n).padStart(2, "0");
+/** "21:00" (Philippine clock) → the Utah clock at that moment today, "06:00". */
+export function phToUtah(hhmm: string, now = Date.now()) {
+  const [h, m] = hhmm.split(":").map(Number);
+  const ph = new Date(now + PH_OFFSET_MS);
+  return zoneTimeInput(Date.UTC(ph.getUTCFullYear(), ph.getUTCMonth(), ph.getUTCDate(), h, m) - PH_OFFSET_MS);
 }
+/** "06:00" (Utah clock) → the Philippine clock at that moment today, "21:00". */
+export function utahToPh(hhmm: string, now = Date.now()) {
+  const [h, m] = hhmm.split(":").map(Number);
+  const today = zoneParts(now);
+  const ph = new Date(zonedTime(today.year, today.month, today.day, h, m) + PH_OFFSET_MS);
+  return `${pad(ph.getUTCHours())}:${pad(ph.getUTCMinutes())}`;
+}
+/** "Wed, Dec 9, 6:00 AM MST". */
+export const inUtah = (iso: string, withDay = true) =>
+  fmt(iso, { ...(withDay ? { weekday: "short", month: "short", day: "numeric" } : {}), hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 /** "in 3 h 12 min", "in 4 min", "now". */
 export function untilText(iso: string, now = Date.now()) {
   const mins = Math.round((Date.parse(iso) - now) / 60_000);

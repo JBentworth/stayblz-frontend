@@ -20,42 +20,66 @@ const markShown = (key: string) => {
 };
 
 /**
- * A small heads-up that slides in at the bottom corner for a few seconds and goes away by itself — for things
- * people should know once in a while (such as "Get the Stayblz app" on phones), not a banner that sits on
- * every page. Shown at most once every `everyDays` days on this device; hovering or focusing it keeps it open;
- * the × closes it now. Rendered on <body> with the glass tokens (`gx-layer`).
+ * The one corner where small notes live (bottom left, above the phone tab bar). Every BriefNotice and the
+ * connection pill go in here, so they stack instead of covering each other or the page (user, 2026-12-09: pop-ups
+ * were too big and distracting).
+ */
+export function cornerHost(): HTMLElement {
+  let host = document.getElementById("corner-notes");
+  if (!host) {
+    host = document.createElement("div");
+    host.id = "corner-notes";
+    host.className = "corner-notes gx-layer";
+    document.body.appendChild(host);
+  }
+  return host;
+}
+
+/**
+ * A small note in the bottom corner — for things people should know once in a while ("Get the Stayblz app",
+ * "Turn on notifications", "New on Stayblz"), never a banner or a dialog. Compact: one line of title plus a short
+ * line, an action link, and ×.
+ *
+ * - `storageKey` + `everyDays`: shown at most once every N days on this device (leave out for notes whose owner
+ *   decides when they show).
+ * - `seconds`: goes away by itself after that long (hover/focus keeps it); 0 = stays until closed.
+ * - `onClose`: called when the person closes it (× or Escape inside it).
  */
 export default function BriefNotice({
   storageKey,
-  everyDays,
+  everyDays = 0,
   seconds = 9,
   icon,
   title,
   children,
+  onClose,
 }: {
-  storageKey: string;
-  everyDays: number;
+  storageKey?: string;
+  everyDays?: number;
   seconds?: number;
   icon?: ReactNode;
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
+  onClose?: () => void;
 }) {
-  const [open, setOpen] = useState(() => Date.now() - readAt(storageKey) > everyDays * 86_400_000);
+  const [open, setOpen] = useState(() => !storageKey || Date.now() - readAt(storageKey) > everyDays * 86_400_000);
   const [leaving, setLeaving] = useState(false);
   const held = useRef(false);
   const timer = useRef(0);
 
-  const close = () => {
+  const close = (byPerson: boolean) => {
     setLeaving(true);
-    window.setTimeout(() => setOpen(false), 220);
+    window.clearTimeout(timer.current);
+    window.setTimeout(() => setOpen(false), 200);
+    if (byPerson) onClose?.();
   };
   const start = (ms: number) => {
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => !held.current && close(), ms);
+    if (seconds > 0) timer.current = window.setTimeout(() => !held.current && close(false), ms);
   };
   useEffect(() => {
     if (!open) return;
-    markShown(storageKey);
+    if (storageKey) markShown(storageKey);
     start(seconds * 1000);
     return () => window.clearTimeout(timer.current);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,26 +95,29 @@ export default function BriefNotice({
   };
   return createPortal(
     <div
-      className={`brief-notice gx-layer${leaving ? " is-leaving" : ""}`}
+      className={`brief-notice${leaving ? " is-leaving" : ""}`}
       // A note, not a live "status": it must never compete with a page's own status messages ("Profile saved.").
       role="note"
-      aria-label={title.replace(/\.$/, "")}
+      aria-label={title.replace(/[.:]$/, "")}
       onPointerEnter={hold}
       onPointerLeave={release}
       onFocus={hold}
       onBlur={release}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close(true);
+      }}
     >
       {icon && <span className="brief-notice-icon" aria-hidden="true">{icon}</span>}
       <p>
         <strong>{title}</strong> {children}
       </p>
-      <button type="button" className="brief-notice-close" aria-label="Dismiss" onClick={close}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+      <button type="button" className="brief-notice-close" aria-label="Dismiss" onClick={() => close(true)}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
           <path d="M6 6l12 12M18 6 6 18" />
         </svg>
       </button>
-      <span className="brief-notice-timer" style={{ animationDuration: `${seconds}s` }} aria-hidden="true" />
+      {seconds > 0 && <span className="brief-notice-timer" style={{ animationDuration: `${seconds}s` }} aria-hidden="true" />}
     </div>,
-    document.body,
+    cornerHost(),
   );
 }

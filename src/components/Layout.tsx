@@ -573,6 +573,16 @@ export default function Layout() {
           </NavLink>
           <NavLink
             className={itemClass}
+            to="/tasks"
+            aria-label="Team tasks"
+            title="Team tasks"
+            onClick={closeMenu}
+          >
+            <span className="gx-nav-icon"><TasksIcon /></span>
+            <span className="gx-label">Team tasks</span>
+          </NavLink>
+          <NavLink
+            className={itemClass}
             to="/administration"
             aria-label="Administration"
             title="Administration"
@@ -989,5 +999,15 @@ export default function Layout() {
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Team tasks (admins + QA): a checklist. */
+function TasksIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="3.5" width="16" height="17" rx="3" />
+      <path d="m8 9 1.6 1.6L12.5 7.6M8 15l1.6 1.6 2.9-3M14.5 9h2M14.5 15h2" />
+    </svg>
   );
 }

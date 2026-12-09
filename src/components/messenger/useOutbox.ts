@@ -39,6 +39,19 @@ export function useOutbox(
   const [files, setFiles] = useState<FileItem[]>([]);
   const flying = useRef(new Set<string>());
   const [inFlight, setInFlight] = useState<string[]>([]);
+  /** Upload progress per outbox file (whole percents, so the list redraws at most 100 times per file). */
+  const [progress, setProgress] = useState<Record<string, number>>({});
+  const track = (clientId: string, fraction: number | null) =>
+    setProgress((old) => {
+      if (fraction === null) {
+        if (!(clientId in old)) return old;
+        const next = { ...old };
+        delete next[clientId];
+        return next;
+      }
+      const percent = Math.floor(fraction * 100);
+      return old[clientId] === percent ? old : { ...old, [clientId]: percent };
+    });
   const fly = (clientId: string, on: boolean) => {
     if (on) flying.current.add(clientId);
     else flying.current.delete(clientId);
@@ -73,6 +86,9 @@ export function useOutbox(
       fly(item.clientId, true);
       try {
         const ready = await prepareFile(item.file, { duration: item.duration });
+        // Bigger files show their bar at once (0%), before the browser's first progress report arrives; small ones
+        // finish too fast for a bar to help.
+        if (ready.blob.size > 256 * 1024) track(item.clientId, 0);
         const data = await chatApi.upload(item.chatId, ready.blob, {
           name: ready.name,
           type: ready.type,
@@ -81,7 +97,7 @@ export function useOutbox(
           width: ready.width,
           height: ready.height,
           duration: ready.duration,
-        });
+        }, (fraction) => track(item.clientId, fraction));
         setFiles((old) => old.filter((f) => f.clientId !== item.clientId));
         if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
         callbacks.current.onSent(item.chatId, data.message);
@@ -89,6 +105,7 @@ export function useOutbox(
         callbacks.current.onError(item.chatId, message(reason, "File not sent. Tap Retry."));
       } finally {
         fly(item.clientId, false);
+        track(item.clientId, null);
       }
     },
     [chatApi],
@@ -176,9 +193,10 @@ export function useOutbox(
         previewUrl: f.previewUrl,
         replyTo: f.replyTo,
         status: inFlight.includes(f.clientId) ? "sending" : "failed",
+        progress: inFlight.includes(f.clientId) && f.clientId in progress ? progress[f.clientId] / 100 : undefined,
       }));
     return [...fromText, ...fromFiles].sort((a, b) => a.sentAt.localeCompare(b.sentAt));
-  }, [id, pendingText, files, inFlight, userId, displayName]);
+  }, [id, pendingText, files, inFlight, progress, userId, displayName]);
 
   return { sendText, sendFiles, retry, discard, local };
 }

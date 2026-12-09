@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { kindLabels, relativeDate, tagLabels, tagOrder, type UpdateKind, type UpdatePost, type UpdateTag } from "./types";
 import { ReactionCounts } from "./ReactionBar";
 import type { ReactionSummary } from "./reactions";
+import { fmtDateTime } from "../../appTime";
 
 const glyph = (children: ReactNode) => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -74,7 +75,7 @@ export function PostMeta({ post }: { post: UpdatePost }) {
     <div className="up-meta">
       <KindBadge kind={post.kind} />
       {post.version && <span className="up-version">v{post.version.replace(/^v/i, "")}</span>}
-      <time dateTime={post.publishedAt ?? undefined} title={post.publishedAt ? new Date(post.publishedAt).toLocaleString() : undefined}>
+      <time dateTime={post.publishedAt ?? undefined} title={post.publishedAt ? fmtDateTime(post.publishedAt, { dateStyle: "medium", timeStyle: "short" }) : undefined}>
         {relativeDate(post.publishedAt)}
       </time>
       <span aria-hidden="true">·</span>

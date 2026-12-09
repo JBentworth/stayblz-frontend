@@ -29,6 +29,7 @@ import {
 import "../components/overview/overview.css";
 import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
+import { fmt, fmtDate, fmtDay } from "../appTime";
 
 /** A track that is live on its YouTube channel right now. */
 type LiveTrack = {
@@ -70,16 +71,8 @@ const PAGE = 24;
 const watchers = (n: number | null) => (n === null ? null : `${new Intl.NumberFormat(undefined, { notation: n >= 10_000 ? "compact" : "standard" }).format(n)} watching`);
 
 const startTime = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  }).format(new Date(iso));
-const raceDate = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(iso));
+  fmt(iso, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+const raceDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? fmtDay(iso) : fmtDate(iso));
 
 /* ---------- Icons ---------- */
 const I = {

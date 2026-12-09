@@ -15,7 +15,7 @@ export function ChatLimitsDialog({ onClose }: { onClose: () => void }) {
           <ul>
             <li>
               <strong>What you can send.</strong> Photos (made smaller before sending), videos, voice clips up to 2 minutes,
-              and PDF, Word, Excel or text files.
+              and PDF, Word, Excel, PowerPoint, text or Markdown files.
             </li>
             <li>
               <strong>How much.</strong> Up to {fileSize(limits.fileBytes)} for each file and {fileSize(limits.quotaBytes)} in

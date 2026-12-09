@@ -14,14 +14,15 @@ import "../components/updates/updates.css";
 import "./landing.css";
 import "./faq.css";
 import "../components/updates/updates-glass.css";
+import { fmt } from "../appTime";
 
 /** "November 2026" groups for the timeline, newest first, keeping the feed's order. */
 function byMonth(posts: UpdatePost[]) {
   const groups: { key: string; label: string; posts: UpdatePost[] }[] = [];
   for (const post of posts) {
     const date = post.publishedAt ? new Date(post.publishedAt) : null;
-    const key = date ? `${date.getFullYear()}-${date.getMonth()}` : "draft";
-    const label = date ? date.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "Not dated";
+    const key = date ? fmt(date, { year: "numeric", month: "2-digit" }) : "draft";
+    const label = date ? fmt(date, { month: "long", year: "numeric" }) : "Not dated";
     const last = groups[groups.length - 1];
     if (last?.key === key) last.posts.push(post);
     else groups.push({ key, label, posts: [post] });

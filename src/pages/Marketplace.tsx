@@ -31,6 +31,7 @@ import { useConfirm } from "../components/ui/Confirm";
 import "../components/overview/overview.css";
 import "../components/marketplace/marketplace.css";
 import "../components/marketplace/marketplace-glass.css";
+import { fmtDate } from "../appTime";
 
 /** Every filter lives in the address, so Back, refresh and shared links keep it. */
 const CHOICE_FILTERS: { key: string; label: string; options: Option[] }[] = [
@@ -882,11 +883,7 @@ function ListingCard({
             {validDate && (
               <small>
                 <time dateTime={l.createdAt}>
-                  {listed.toLocaleDateString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
+                  {fmtDate(listed)}
                 </time>
               </small>
             )}

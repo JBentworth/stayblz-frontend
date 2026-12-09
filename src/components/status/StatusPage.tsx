@@ -5,6 +5,7 @@ import { PublicAmbient } from "../PublicHeader";
 import { netStatus } from "../../netStatus";
 import { VERSION_LABEL } from "../../version";
 import "./status.css";
+import { fmtTime } from "../../appTime";
 
 export type StatusKind =
   | "not-found"
@@ -218,7 +219,7 @@ export default function StatusPage({ kind, title, message, standalone, actions, 
       {kind === "error" && (
         <p className="status-ref">
           If you tell us about this, mention: {window.location.pathname} ·{" "}
-          {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {VERSION_LABEL}
+          {fmtTime(Date.now(), { hour: "numeric", minute: "2-digit", timeZoneName: "short" })} · {VERSION_LABEL}
         </p>
       )}
     </section>

@@ -26,6 +26,7 @@ import {
 import HorseOwners from "./HorseOwners";
 import { Icon, StatusBadge } from "./ui";
 import { usDistance } from "../stayblz-data/usDistance";
+import { zoneDateInput } from "../../appTime";
 
 type Tab = "details" | "photos" | "records" | "owners";
 
@@ -688,7 +689,7 @@ function PhotosPanel({ horse, onChange }: { horse: HorseDetail; onChange: (h: Ho
 /* ============================== 03 Race records ============================== */
 
 const blankRecord = (): RecordInput => ({
-  raceDate: new Date().toISOString().slice(0, 10),
+  raceDate: zoneDateInput(),
   track: "",
   raceName: "",
   distance: "",
@@ -864,7 +865,7 @@ function RecordForm({
         <div className="cm-ed-grid">
           <label className="cm-field">
             <span>Date <em>*</em></span>
-            <input type="date" required value={f.raceDate} max={new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10)} onChange={(e) => set("raceDate", e.target.value)} />
+            <input type="date" required value={f.raceDate} max={zoneDateInput(Date.now() + 365 * 864e5)} onChange={(e) => set("raceDate", e.target.value)} />
           </label>
           <label className="cm-field">
             <span>Track <em>*</em></span>

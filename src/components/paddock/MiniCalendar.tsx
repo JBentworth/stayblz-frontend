@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./icons";
 import { addDays, addMonths, dayStart, longDay, monthName, monthStart, sameDay, weekStart } from "./time";
+import { fmt, zoneParts } from "../../appTime";
 
 /**
  * The month at a glance on the Paddock home: a dot under each day with meetings (repeating ones on every
@@ -32,8 +33,8 @@ export default function MiniCalendar({
   const weeks = Math.round((weekStart(last) - first) / (7 * 86_400_000)) + 1;
   const days = Array.from({ length: weeks * 7 }, (_, i) => addDays(first, i));
   const heads = days.slice(0, 7).map((d) => ({
-    short: new Date(d).toLocaleDateString([], { weekday: "narrow" }),
-    long: new Date(d).toLocaleDateString([], { weekday: "long" }),
+    short: fmt(d, { weekday: "narrow" }),
+    long: fmt(d, { weekday: "long" }),
   }));
 
   // After an arrow key, keep the keyboard on the newly picked day.
@@ -78,20 +79,19 @@ export default function MiniCalendar({
         {Array.from({ length: days.length / 7 }, (_, w) => (
           <div className="pd-cal-row" role="row" key={w}>
             {days.slice(w * 7, w * 7 + 7).map((d) => {
-              const date = new Date(d);
               const n = counts.get(d) ?? 0;
               const isSelected = sameDay(d, selected);
-              const outside = date.getMonth() !== new Date(month).getMonth();
+              const outside = zoneParts(d).month !== zoneParts(month).month;
               return (
                 <span role="gridcell" key={d} aria-selected={isSelected}>
                   <button
                     type="button"
                     tabIndex={isSelected ? 0 : -1}
                     className={`pd-cal-day${isSelected ? " is-selected" : ""}${sameDay(d, today) ? " is-today" : ""}${outside ? " is-out" : ""}${dayStart(d) < dayStart(today) ? " is-past" : ""}`}
-                    aria-label={`${date.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}${sameDay(d, today) ? ", today" : ""}${n ? `, ${n} meeting${n === 1 ? "" : "s"}` : ""}`}
+                    aria-label={`${fmt(d, { weekday: "long", month: "long", day: "numeric" })}${sameDay(d, today) ? ", today" : ""}${n ? `, ${n} meeting${n === 1 ? "" : "s"}` : ""}`}
                     onClick={() => onPick(d)}
                   >
-                    {date.getDate()}
+                    {zoneParts(d).day}
                     {n > 0 && (
                       <span className="pd-cal-dots" aria-hidden="true">
                         {Array.from({ length: Math.min(3, n) }, (_, i) => (

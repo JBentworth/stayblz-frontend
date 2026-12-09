@@ -3,6 +3,7 @@ import { useAuth } from "../../auth";
 import { accountDraftKey, useDraft } from "../ui/useDraft";
 import type { CallView, PaddockCall } from "./engine/call";
 import { SendIcon } from "./icons";
+import { fmtTime } from "../../appTime";
 
 const URL_PATTERN = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g;
 /** Plain text with web links made clickable (opened in a new tab). */
@@ -23,7 +24,7 @@ export function Linkified({ text }: { text: string }) {
   return <>{parts}</>;
 }
 
-const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const clock = (at: number) => fmtTime(at);
 
 export default function ChatTab({ view, call }: { view: CallView; call: PaddockCall }) {
   const { user } = useAuth();

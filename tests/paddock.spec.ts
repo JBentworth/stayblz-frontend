@@ -7,7 +7,7 @@ test.describe.configure({ timeout: 90_000 });
 
 type Server = ReturnType<typeof paddockServer>;
 async function open(browser: Browser, server: Server, who: FakeUser | null, path: string, viewport = { width: 1280, height: 820 }, idStart = "") {
-  const context = await browser.newContext({ baseURL: "http://127.0.0.1:5178", permissions: FAKE_MEDIA.permissions, viewport });
+  const context = await browser.newContext({ baseURL: "http://127.0.0.1:5178", permissions: FAKE_MEDIA.permissions, viewport, timezoneId: "America/Denver" });
   const page = await context.newPage();
   // The person with the smaller id starts each connection. Tests that need a known order choose how ids begin.
   if (idStart)

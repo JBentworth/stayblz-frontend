@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "../ui/Confirm";
+import { zoneAbbr } from "../../appTime";
 import {
-  awayFromPh,
   clockLabel,
-  inPh,
-  localTime,
+  inUtah,
+  phToUtah,
   sameTarget,
   scheduleApi,
   targetKey,
   untilText,
+  utahToPh,
   type NoteChange,
   type ScheduleChat,
   type ScheduledNote,
@@ -19,7 +20,7 @@ import {
 const SAVE_AFTER_MS = 700;
 
 /**
- * One scheduled note: its Philippine time, on/off, the chat it goes to, the words (saved as you type), keep-or-empty,
+ * One scheduled note: its time (shown in Utah time; the server keeps the Philippine clock time), on/off, the chat it goes to, the words (saved as you type), keep-or-empty,
  * and Send now / Skip next / Clear.
  */
 export default function ScheduledNoteCard({
@@ -131,17 +132,18 @@ export default function ScheduledNoteCard({
     await save({ body: "" });
   }
 
-  const phTime = clockLabel(note.sendAt);
-  const showLocal = awayFromPh();
+  const utahClock = phToUtah(note.sendAt);
+  const shownTime = clockLabel(utahClock);
+  const zone = zoneAbbr(note.nextAt || Date.now());
   const status = !note.enabled
     ? "Off. Nothing is sent at this time."
     : !target
       ? "Pick a chat to send it to."
       : !text.trim()
-        ? `Empty. Nothing will go out at ${phTime}.`
+        ? `Empty. Nothing will go out at ${shownTime} ${zone}.`
         : note.skippingAt
-          ? `Skipping ${inPh(note.skippingAt)}. Then ${inPh(note.nextAt)}.`
-          : `Sends ${inPh(note.nextAt)} PH (${untilText(note.nextAt)}).`;
+          ? `Skipping ${inUtah(note.skippingAt)}. Then ${inUtah(note.nextAt)}.`
+          : `Sends ${inUtah(note.nextAt)} (${untilText(note.nextAt)}).`;
   const groups: [string, ScheduleChat[]][] = (
     [
       ["Groups", chats.filter((c) => c.kind === "personal" && c.group)],
@@ -159,9 +161,8 @@ export default function ScheduledNoteCard({
       <header className="sched-note-head">
         <div>
           <h3 id={`${id}-title`}>
-            {phTime} <small>PH time</small>
+            {shownTime} <small>{zone}</small>
           </h3>
-          {showLocal && <span className="sched-local">{localTime(note.nextAt)} your time</span>}
         </div>
         <label className="sched-switch">
           <input
@@ -169,7 +170,7 @@ export default function ScheduledNoteCard({
             role="switch"
             checked={note.enabled}
             onChange={(e) => void save({ enabled: e.target.checked })}
-            aria-label={`Send the ${phTime} note`}
+            aria-label={`Send the ${shownTime} note`}
           />
           <span aria-hidden="true" />
           {note.enabled ? "On" : "Off"}
@@ -202,8 +203,8 @@ export default function ScheduledNoteCard({
           </select>
         </label>
         <label className="sched-field sched-time">
-          <span>Time (PH)</span>
-          <input type="time" value={note.sendAt} step={60} onChange={(e) => e.target.value && void save({ sendAt: e.target.value })} />
+          <span>Time ({zone})</span>
+          <input type="time" value={utahClock} step={60} onChange={(e) => e.target.value && void save({ sendAt: utahToPh(e.target.value) })} />
         </label>
       </div>
       {(openChat && !sameTarget(openChat, target)) || target ? (

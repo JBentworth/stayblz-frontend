@@ -14,6 +14,7 @@ import {
   type Rating,
   type ServerSide,
 } from "./speedMeasure";
+import { fmtTime } from "../../appTime";
 
 const ms = (value: number | null) => (value === null ? "No answer" : value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(1)} s`);
 const WORD: Record<Rating, string> = { good: "Fast", ok: "OK", slow: "Slow", none: "" };
@@ -148,7 +149,7 @@ export default function SpeedCheck({ online, server, serverKnown }: { online: bo
         </p>
       )}
       <div className="svc-foot">
-        <span>{at ? `Measured at ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}` : "Not measured yet"}</span>
+        <span>{at ? `Measured at ${fmtTime(at, { hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" })}` : "Not measured yet"}</span>
         <button type="button" className="btn btn-quiet" onClick={() => void run()} disabled={!!step}>
           {step ? STEP[step] : "Run again"}
         </button>

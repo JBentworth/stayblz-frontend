@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { LocalMedia } from "./engine/media";
 import { CamIcon, CamOffIcon, ExitIcon, MicIcon, MicOffIcon } from "./icons";
 import { SelfPreview } from "./Preview";
@@ -36,7 +37,21 @@ export function PaddockArt() {
   );
 }
 
-/** After knocking: wait for a host, with your own camera in the corner and quick controls. */
+/** "0:42", "3:05" since `from`. */
+function useWaited(from: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.floor((now - from) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * After knocking: wait for a host. The steps say where you are (knocked → host lets you in → in the call), a timer
+ * shows how long you've waited, and your own camera sits beside it with quick controls, so you can get ready.
+ */
 export default function WaitingRoom({
   title,
   scheduledFor,
@@ -58,9 +73,12 @@ export default function WaitingRoom({
 }) {
   useMedia(media);
   const when = meetingTime(scheduledFor, durationMinutes);
+  const [since] = useState(() => Date.now());
+  const waited = useWaited(since);
   return (
     <section className="pd-waitroom" aria-labelledby="pd-wait-title">
       <div className="pd-waitroom-text">
+        <PaddockArt />
         {when && <span className="pd-chip">{when}</span>}
         <span className="pd-kicker">You knocked</span>
         <h1 id="pd-wait-title">{title}</h1>
@@ -73,34 +91,48 @@ export default function WaitingRoom({
               : "The host isn't in the call yet. You'll be let in once they join and say yes. Keep this page open."}
           </span>
         </p>
+        <ol className="pd-steps" aria-label="Where you are">
+          <li className="is-done">
+            <span aria-hidden="true">✓</span> You knocked
+          </li>
+          <li className="is-now">
+            <span aria-hidden="true">2</span> {hostPresent ? "The host lets you in" : "The host joins and lets you in"}
+            <small>waiting {waited}</small>
+          </li>
+          <li>
+            <span aria-hidden="true">3</span> You're in the call
+          </li>
+        </ol>
       </div>
-      <PaddockArt />
-      <div className="pd-waitroom-self">
-        <SelfPreview media={media} name={name} accountId={accountId} compact />
-      </div>
-      <div className="pd-waitroom-dock gx-glass" role="group" aria-label="While you wait">
-        <button
-          type="button"
-          className={`pd-dock-round${media.micOn ? "" : " is-off"}`}
-          aria-pressed={media.micOn}
-          aria-label={media.micOn ? "Turn off microphone" : "Turn on microphone"}
-          onClick={() => void media.setMic(!media.micOn)}
-        >
-          {media.micOn ? <MicIcon /> : <MicOffIcon />}
-        </button>
-        <button
-          type="button"
-          className={`pd-dock-round${media.camOn ? "" : " is-off"}`}
-          aria-pressed={media.camOn}
-          aria-label={media.camOn ? "Turn off camera" : "Turn on camera"}
-          onClick={() => void media.setCam(!media.camOn)}
-        >
-          {media.camOn ? <CamIcon /> : <CamOffIcon />}
-        </button>
-        <button type="button" className="pd-leave" onClick={onCancel}>
-          <ExitIcon />
-          <span>Cancel</span>
-        </button>
+      <div className="pd-waitroom-side">
+        <div className="pd-waitroom-self">
+          <SelfPreview media={media} name={name} accountId={accountId} compact />
+        </div>
+        <p className="pd-small pd-waitroom-tip">This is how you'll look and sound when you go in.</p>
+        <div className="pd-waitroom-dock gx-glass" role="group" aria-label="While you wait">
+          <button
+            type="button"
+            className={`pd-dock-round${media.micOn ? "" : " is-off"}`}
+            aria-pressed={media.micOn}
+            aria-label={media.micOn ? "Turn off microphone" : "Turn on microphone"}
+            onClick={() => void media.setMic(!media.micOn)}
+          >
+            {media.micOn ? <MicIcon /> : <MicOffIcon />}
+          </button>
+          <button
+            type="button"
+            className={`pd-dock-round${media.camOn ? "" : " is-off"}`}
+            aria-pressed={media.camOn}
+            aria-label={media.camOn ? "Turn off camera" : "Turn on camera"}
+            onClick={() => void media.setCam(!media.camOn)}
+          >
+            {media.camOn ? <CamIcon /> : <CamOffIcon />}
+          </button>
+          <button type="button" className="pd-leave" onClick={onCancel}>
+            <ExitIcon />
+            <span>Cancel</span>
+          </button>
+        </div>
       </div>
     </section>
   );

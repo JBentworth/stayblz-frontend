@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../api";
 import { useAuth } from "../../auth";
 import { accountDraftKey, useDraft } from "../ui/useDraft";
+import { fmtDate } from "../../appTime";
 interface Note {
   id: string;
   title: string;
@@ -185,7 +186,7 @@ export default function NotesPanel() {
           ) : (
             notes.map((n) => (
               <article className="ov-paper mr-note" key={n.id}>
-                <time>{new Date(n.updated_at).toLocaleDateString()}</time>
+                <time>{fmtDate(n.updated_at)}</time>
                 <h3>{n.title}</h3>
                 <p>{n.body}</p>
                 <div className="mr-actions">

@@ -14,6 +14,8 @@ import ScheduleDialog from "./ScheduleDialog";
 import MiniCalendar from "./MiniCalendar";
 import { addDays, addMonths, dayStart, isUpcoming, longDay, meetingStarts, monthStart, sameDay, weekStart } from "./time";
 import { useNow } from "./useCall";
+import { fmt, zoneParts } from "../../appTime";
+import AiNotes from "./AiNotes";
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; meetings: Meeting[] };
 const startOf = (m: Meeting) => Date.parse(m.scheduledFor ?? m.createdAt);
@@ -289,7 +291,6 @@ export default function PaddockHome() {
               </button>
               <ol>
                 {Array.from({ length: 7 }, (_, i) => addDays(week, i)).map((d) => {
-                  const date = new Date(d);
                   const selected = sameDay(d, day);
                   return (
                     <li key={d}>
@@ -297,11 +298,11 @@ export default function PaddockHome() {
                         type="button"
                         className={`pd-day${selected ? " is-selected" : ""}${sameDay(d, today) ? " is-today" : ""}`}
                         aria-pressed={selected}
-                        aria-label={`${date.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}${counts.has(d) ? ", has meetings" : ""}`}
+                        aria-label={`${fmt(d, { weekday: "long", month: "long", day: "numeric" })}${counts.has(d) ? ", has meetings" : ""}`}
                         onClick={() => pick(d)}
                       >
-                        <small>{date.toLocaleDateString([], { weekday: "short" }).toUpperCase()}</small>
-                        <strong>{date.getDate()}</strong>
+                        <small>{fmt(d, { weekday: "short" }).toUpperCase()}</small>
+                        <strong>{zoneParts(d).day}</strong>
                         {counts.has(d) && <i aria-hidden="true" />}
                       </button>
                     </li>
@@ -367,6 +368,7 @@ export default function PaddockHome() {
                 <p className="pd-small">Meetings you start or join (that aren't scheduled) show here, so you can open them again.</p>
               )}
             </section>
+            <AiNotes />
           </div>
         </div>
       )}

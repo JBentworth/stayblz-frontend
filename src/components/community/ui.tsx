@@ -24,6 +24,7 @@ import {
 import { HorseShareBlock } from "./HorseShare";
 import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
+import { fmtDateTime } from "../../appTime";
 
 /* ============================== Icons ============================== */
 const I = {
@@ -405,7 +406,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
             <strong>{p.author.name}</strong>
             <small>
               {p.author.headline && <>{p.author.headline} · </>}
-              <time dateTime={p.createdAt} title={new Date(p.createdAt).toLocaleString()}>{timeAgo(p.createdAt)}</time>
+              <time dateTime={p.createdAt} title={fmtDateTime(p.createdAt, { dateStyle: "medium", timeStyle: "short" })}>{timeAgo(p.createdAt)}</time>
               {p.editedAt && " · edited"}
               {p.visibility === "followers" && <> · <Icon.Lock /> Followers</>}
             </small>

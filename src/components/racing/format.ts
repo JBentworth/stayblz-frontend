@@ -1,4 +1,5 @@
 import type { Race, Surface } from "./types";
+import { zoneDateInput } from "../../appTime";
 
 export const surfaceLabels: Record<Surface, string> = {
   dirt: "Dirt",
@@ -38,10 +39,9 @@ export const conditionLabels: Record<string, string> = {
   standard: "Standard",
 };
 
-/** Today in the visitor's own time zone, as YYYY-MM-DD. */
+/** Today in Utah (the time Stayblz shows everyone), as YYYY-MM-DD. */
 export function todayISO(now = new Date()) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return zoneDateInput(now);
 }
 export function shiftDate(iso: string, days: number) {
   const date = new Date(iso + "T12:00:00Z");

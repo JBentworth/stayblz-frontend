@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import ScheduledNoteCard from "./ScheduledNoteCard";
-import { inPh, sameTarget, scheduleApi, type ScheduleLogEntry, type ScheduleState, type ScheduleTarget } from "./scheduleApi";
+import { inUtah, sameTarget, scheduleApi, type ScheduleLogEntry, type ScheduleState, type ScheduleTarget } from "./scheduleApi";
 import "./scheduled.css";
 
 const STATUS_WORDS: Record<ScheduleLogEntry["status"], string> = {
@@ -70,7 +70,7 @@ export default function ScheduledUpdates({ openChat, onClose }: { openChat: Sche
       <DialogHead kicker="Only you can see this" title="Scheduled updates" onClose={onClose} />
       <div className="dlg sched-body">
         <p className="mx-hint">
-          Paste an update into a note. Each note is sent once a day at its Philippine time to the chat you pick, as a normal
+          Paste an update into a note. Each note is sent once a day at its time (Mountain Time) to the chat you pick, as a normal
           message from you. A note empties after it's sent, unless you keep it.
           {state ? ` If Stayblz's server is off at that time, it still sends up to ${state.lateMinutes} minutes late; after that the time is marked missed.` : ""}
         </p>
@@ -122,7 +122,7 @@ export default function ScheduledUpdates({ openChat, onClose }: { openChat: Sche
                         <span className="sched-chip">{STATUS_WORDS[entry.status]}</span>
                         <span className="sched-history-text">
                           <strong>
-                            {entry.dueAt ? `${inPh(entry.dueAt)} PH` : `Send now · ${inPh(entry.at)} PH`}
+                            {entry.dueAt ? inUtah(entry.dueAt) : `Send now · ${inUtah(entry.at)}`}
                           </strong>
                           {entry.status === "sent" && <> to {chatTitle(entry.chat)}</>}
                           {entry.preview && <span className="sched-preview">“{entry.preview}”</span>}

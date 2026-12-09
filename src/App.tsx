@@ -69,6 +69,7 @@ const AuthConfirm = page(() => import("./pages/AuthConfirm"));
 const NotMe = page(() => import("./pages/NotMe"));
 const Welcome = page(() => import("./pages/Welcome"));
 const Administration = page(() => import("./pages/Administration"));
+const TeamTasks = page(() => import("./pages/TeamTasks"));
 const UpdatesAdmin = page(() => import("./pages/admin/UpdatesAdmin"));
 const RacingAdmin = page(() => import("./pages/admin/RacingAdmin"));
 const RaceDayEditor = page(() => import("./pages/admin/RaceDayEditor"));
@@ -381,6 +382,10 @@ export default function App() {
             <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
           </>
         )}
+        <Route
+          path="/tasks"
+          element={canUse(user, "admin") ? <TeamTasks /> : <StatusPage kind="not-found" />}
+        />
         <Route
           path="/administration"
           element={

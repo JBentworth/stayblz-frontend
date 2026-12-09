@@ -95,7 +95,7 @@ test("the connection notice links to the status page and says Back online by its
   const notice = page.getByRole("status", { name: "Connection status" });
   await expect(notice).toContainText("Can't reach Stayblz");
   await expect(page.getByRole("alert")).toContainText("isn't answering right now");
-  await expect(notice.getByRole("link", { name: "What's going on?" })).toHaveAttribute("href", "/status");
+  await expect(notice.getByRole("link", { name: "Details" })).toHaveAttribute("href", "/status");
   await notice.getByRole("button", { name: "Try now" }).click();
   await expect(notice).toContainText("Can't reach Stayblz");
   // "Back online" is only for outages people could notice (4 s or more), not one-request blips.

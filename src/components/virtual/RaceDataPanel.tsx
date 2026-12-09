@@ -6,6 +6,7 @@ import { Table, clock } from "../stayblz-data/formfavUi";
 import type { RaceWhere } from "../stayblz-data/formfavApi";
 import type { VirtualDetail } from "./api";
 import "../stayblz-data/stayblz-data.css";
+import { fmt } from "../../appTime";
 
 type RaceData = NonNullable<VirtualDetail["raceData"]>;
 const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
@@ -143,7 +144,7 @@ export default function RaceDataPanel({
           </button>
         ))}
       <p className="vs-muted vs-credit">
-        Updates about every 30 minutes{data.syncedAt ? ` · last synced ${new Date(data.syncedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}` : ""} · Data: FormFav
+        Updates about every 30 minutes{data.syncedAt ? ` · last synced ${fmt(data.syncedAt, { dateStyle: "medium", timeStyle: "short" })}` : ""} · Data: FormFav
       </p>
     </section>
   );

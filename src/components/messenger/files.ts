@@ -20,9 +20,12 @@ export const ACCEPT_TYPES: Record<string, string> = {
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word document",
   "application/vnd.ms-excel": "Excel sheet",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel sheet",
+  "application/vnd.ms-powerpoint": "PowerPoint deck",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint deck",
+  "text/markdown": "Markdown file",
 };
 export const ACCEPT_ATTR =
-  Object.keys(ACCEPT_TYPES).filter((t) => !t.startsWith("audio/")).join(",") + ",.csv,.txt,.doc,.docx,.xls,.xlsx,.pdf,.mov,.mp4";
+  Object.keys(ACCEPT_TYPES).filter((t) => !t.startsWith("audio/")).join(",") + ",.csv,.txt,.md,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.pdf,.mov,.mp4";
 export const MEDIA_ATTR = "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,.mov";
 
 const BY_EXTENSION: Record<string, string> = {
@@ -33,6 +36,10 @@ const BY_EXTENSION: Record<string, string> = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xls: "application/vnd.ms-excel",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  md: "text/markdown",
+  markdown: "text/markdown",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   png: "image/png",
@@ -76,7 +83,7 @@ const mb = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
 export function fileProblem(file: File): string | null {
   const type = fileType(file);
   const max = limits.fileBytes;
-  if (!ACCEPT_TYPES[type]) return `“${file.name}” can't be sent. Send photos, videos, voice clips, or PDF, Word, Excel and text files.`;
+  if (!ACCEPT_TYPES[type]) return `“${file.name}” can't be sent. Send photos, videos, voice clips, or PDF, Word, Excel, PowerPoint, text and Markdown files.`;
   if (type.startsWith("image/") && type !== "image/gif") return null;
   if (file.size > max) return type.startsWith("video/") ? `“${file.name}” is over ${mb(max)}. Videos can be up to ${mb(max)}.` : `“${file.name}” is over ${mb(max)}.`;
   return null;
@@ -155,7 +162,7 @@ function videoInfo(file: Blob): Promise<{ width?: number; height?: number; durat
 export async function prepareFile(file: File, extra: { duration?: number } = {}): Promise<PreparedFile> {
   const type = fileType(file);
   const max = limits.fileBytes;
-  if (!ACCEPT_TYPES[type]) throw new Error("Send photos, videos, voice clips, or PDF, Word, Excel and text files.");
+  if (!ACCEPT_TYPES[type]) throw new Error("Send photos, videos, voice clips, or PDF, Word, Excel, PowerPoint, text and Markdown files.");
   if (type.startsWith("video/")) {
     if (file.size > max) throw new Error(`“${file.name}” is over ${mb(max)}. Videos can be up to ${mb(max)}.`);
     const info = await videoInfo(file);

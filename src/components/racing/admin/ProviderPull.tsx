@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../../../api";
 import { useConfirm } from "../../ui/Confirm";
 import { dateLabel, shiftDate } from "../format";
+import { fmtDateTime } from "../../../appTime";
 
 /**
  * Publishing tool → Data feed → The Racing API (backend POST /api/admin/racing/feed/pull, docs/racing-data-feed.md):
@@ -42,7 +43,7 @@ export interface ProviderStatus {
 }
 
 function JobLine({ job }: { job: PullJob }) {
-  const when = new Date(job.startedAt).toLocaleString();
+  const when = fmtDateTime(job.startedAt);
   return (
     <li className={job.error ? "is-error" : job.finishedAt ? "is-ok" : ""}>
       <strong>

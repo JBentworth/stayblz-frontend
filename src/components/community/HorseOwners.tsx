@@ -16,6 +16,7 @@ import {
   type RaceRecord,
 } from "./api";
 import { Avatar, Icon } from "./ui";
+import { fmt } from "../../appTime";
 
 /**
  * Owners of a horse (horse editor → Owners). The lead owner (who added the horse) invites members to co-own it,
@@ -231,7 +232,7 @@ export default function HorseOwners({
                 <div className="cm-change-head">
                   <strong>{KIND_LABEL[c.kind]}</strong>
                   <small>
-                    {c.mine ? "You" : c.proposedBy.name} · {new Date(c.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                    {c.mine ? "You" : c.proposedBy.name} · {fmt(c.createdAt, { dateStyle: "medium", timeStyle: "short" })}
                   </small>
                 </div>
                 <ChangeBody change={c} />

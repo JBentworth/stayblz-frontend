@@ -15,6 +15,7 @@ import { usDistance } from "../components/stayblz-data/usDistance";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import { RACE_HORSES_PATH } from "../components/virtual/api";
+import { fmt, fmtTime, zoneAbbr, zoneDateInput } from "../appTime";
 
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
 const codeName = (c: string) => (c === "harness" ? "Harness" : "Thoroughbred");
@@ -98,10 +99,8 @@ const placeName = (r: OverviewResult, n: number) => r.placings.find((p) => p.pos
 /** Entries & results show this many rows; "See all" opens Stayblz Data's meetings for the matching days. */
 const DESK_LIMIT = 10;
 const shiftDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const localToday = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+/** Today in Utah, YYYY-MM-DD. */
+const localToday = () => zoneDateInput();
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -338,7 +337,7 @@ export default function Dashboard() {
     );
   };
 
-  const updated = data?.updatedAt ? new Date(data.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
+  const updated = data?.updatedAt ? fmtTime(data.updatedAt, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : null;
   const statusError = !!race.error || disabled;
   const statusText = disabled
     ? "Race data isn't available right now."
@@ -366,16 +365,12 @@ export default function Dashboard() {
           <p>US &amp; Canada racing. Your horses. A clearer view of what’s next.</p>
         </div>
         <div className="gd-clock">
-          <span>{new Intl.DateTimeFormat("en", { weekday: "long" }).format(now)}</span>
+          <span>{fmt(now, { weekday: "long" })}</span>
           <strong>
-            {new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit" }).format(now)}
+            {fmtTime(now)}
           </strong>
           <small>
-            {new Intl.DateTimeFormat("en", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            }).format(now)}
+            {fmt(now, { day: "numeric", month: "long", year: "numeric" })} · {zoneAbbr(now)}
           </small>
         </div>
         <dl className={`gd-stats${loading ? " is-loading" : ""}`}>

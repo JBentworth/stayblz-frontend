@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { dateLabel } from "../racing/format";
 import type { Country, IndexCode, OlderHorse, PersonRow, RaceCode, StatRow, Zone } from "./formfavApi";
+import { fmtTime } from "../../appTime";
 
 /** Shared pieces of Stayblz Data → FormFav: filter options, formatting, on/off toggles and small tables. */
 
@@ -40,8 +41,7 @@ export const label = (v: string | null | undefined) =>
     : "—";
 export function clock(iso: string | null) {
   if (!iso) return null;
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return fmtTime(iso, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }) || null;
 }
 export function regionName(code: string | null) {
   if (!code) return "";

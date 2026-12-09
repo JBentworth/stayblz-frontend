@@ -72,6 +72,8 @@ export interface ChatMessage {
   /** Browser-only: a file waiting in the outbox (kept in memory, not on the device). */
   file?: File;
   previewUrl?: string;
+  /** Browser-only: how much of an outbox file has gone up (0–1), while it's sending. */
+  progress?: number;
 }
 export type DeliveryStatus = "sent" | "delivered" | "seen";
 export interface ChatPreview {

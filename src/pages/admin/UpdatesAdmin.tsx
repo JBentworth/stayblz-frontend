@@ -19,6 +19,7 @@ import {
 } from "../../components/updates/types";
 import "../../components/updates/updates.css";
 import "../../components/updates/updates-glass.css";
+import { fromZoneDateTimeInput, zoneDateTimeInput } from "../../appTime";
 
 type Draft = {
   kind: UpdateKind;
@@ -60,12 +61,10 @@ const slugify = (value: string) =>
     .slice(0, 60)
     .replace(/-+$/g, "");
 
-const toLocalInput = (iso: string | null) => {
-  if (!iso) return "";
-  const date = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};
+/** The publish time as a datetime-local value, in Utah time (the time Stayblz shows everyone). */
+const toLocalInput = (iso: string | null) => (iso ? zoneDateTimeInput(iso) : "");
+/** A datetime-local value (Utah time) → ISO instant. */
+const fromLocalInput = (value: string) => fromZoneDateTimeInput(value) ?? new Date().toISOString();
 
 const fromPost = (post: UpdatePost): Draft => ({
   kind: post.kind,
@@ -296,7 +295,7 @@ function Editor({ id }: { id: string | null }) {
       popup: draft.popup,
       authorLabel: draft.authorLabel,
       status,
-      ...(draft.publishAt ? { publishedAt: new Date(draft.publishAt).toISOString() } : {}),
+      ...(draft.publishAt ? { publishedAt: fromLocalInput(draft.publishAt) } : {}),
     };
     try {
       const result = id
@@ -371,7 +370,7 @@ function Editor({ id }: { id: string | null }) {
     pinned: draft.pinned,
     popup: draft.popup,
     status: existing?.status ?? "draft",
-    publishedAt: draft.publishAt ? new Date(draft.publishAt).toISOString() : (existing?.publishedAt ?? new Date().toISOString()),
+    publishedAt: draft.publishAt ? fromLocalInput(draft.publishAt) : (existing?.publishedAt ?? new Date().toISOString()),
     authorLabel: draft.authorLabel || "Stayblz team",
     updatedAt: new Date().toISOString(),
     readMinutes: Math.max(1, Math.ceil((draft.body.length + JSON.stringify(draft.items).length) / 1100)),
@@ -587,7 +586,7 @@ function Editor({ id }: { id: string | null }) {
           )}
           <div className="up-form-actions">
             <button className="btn btn-primary" disabled={busy}>
-              {busy ? "Saving…" : published ? "Save and keep published" : draft.publishAt && Date.parse(draft.publishAt) > Date.now() ? "Schedule" : "Publish"}
+              {busy ? "Saving…" : published ? "Save and keep published" : draft.publishAt && Date.parse(fromLocalInput(draft.publishAt)) > Date.now() ? "Schedule" : "Publish"}
             </button>
             <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void save("draft")}>
               {published ? "Unpublish to draft" : "Save draft"}

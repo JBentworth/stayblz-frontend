@@ -5,6 +5,7 @@ import { useConfirm } from "../../ui/Confirm";
 import { dateLabel } from "../format";
 import { sourceLabels } from "../types";
 import ProviderPull, { type ProviderStatus, type PullJob } from "./ProviderPull";
+import { fmtDateTime } from "../../../appTime";
 
 /**
  * Publishing tool → Data feed (backend /api/admin/racing/feed, docs/racing-data-feed.md).
@@ -237,7 +238,7 @@ export default function FeedPanel() {
               <tbody>
                 {status.recent.map((run) => (
                   <tr key={run.id}>
-                    <td>{new Date(run.at).toLocaleString()}</td>
+                    <td>{fmtDateTime(run.at)}</td>
                     <td>{run.dayId ? <Link to={`/admin/racing/days/${run.dayId}`}>{`${run.track} · ${dateLabel(run.date, "short")}`}</Link> : `${run.track} · ${run.date}`}</td>
                     <td>{sourceLabel(run.source)}</td>
                     <td>{run.summary.races ?? "—"}</td>

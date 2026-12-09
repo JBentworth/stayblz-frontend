@@ -1,6 +1,7 @@
 import { api, apiRaw, ApiError } from "../../api";
 import { rememberProcessor, type ProcessorConfig } from "./processor/processor";
 import type { PaymentAction } from "./processor/bankCheck";
+import { fmt, fmtDay, zoneDateInput } from "../../appTime";
 
 /**
  * Stayblz Billing on the page: shapes from the API (backend routes/billing.ts, stableBilling.ts, pay.ts,
@@ -173,7 +174,7 @@ export const percent = (bps: number) => `${(bps / 100).toFixed(2).replace(/\.?0+
 export const per = (interval: Interval | null | undefined) => (interval === "year" ? "/year" : interval === "month" ? "/month" : "");
 export const dateText = (iso: string | null | undefined, withYear = true) =>
   iso
-    ? new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(undefined, {
+    ? (iso.length === 10 ? fmtDay : fmt)(iso, {
         month: "short",
         day: "numeric",
         ...(withYear ? { year: "numeric" } : {}),
@@ -232,7 +233,7 @@ export const CHARGE_CATEGORIES = ["training", "board", "vet", "farrier", "transp
 
 export const invoiceStatusLabel = (i: Pick<Invoice, "status" | "dueOn" | "inFlight" | "paid" | "refunded" | "total">) => {
   if (i.status === "open" && i.inFlight) return { text: "Payment processing", tone: "info" };
-  if (i.status === "open" && i.dueOn && i.dueOn < new Date().toISOString().slice(0, 10)) return { text: "Overdue", tone: "danger" };
+  if (i.status === "open" && i.dueOn && i.dueOn < zoneDateInput()) return { text: "Overdue", tone: "danger" };
   if (i.status === "open" && i.paid > 0) return { text: "Part paid", tone: "warn" };
   if (i.status === "paid" && i.refunded > 0) return { text: i.refunded >= i.paid ? "Refunded" : "Part refunded", tone: "muted" };
   return (

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { api, apiRaw } from "../../api";
+import { api, apiRaw, apiUpload } from "../../api";
 import { useStableApi, useWorkspace } from "../../workspace";
 import { presenceState } from "../../notifications/presence";
 import type { ChatLimits } from "./files";
@@ -64,6 +64,7 @@ export function useChatApi(mode: ChatMode) {
         id: string,
         file: Blob,
         meta: { name: string; type: string; clientId: string; replyTo: string | null; width?: number; height?: number; duration?: number },
+        onProgress?: (fraction: number) => void,
       ) => {
         const q = new URLSearchParams({ name: meta.name, clientId: meta.clientId });
         if (meta.replyTo) q.set("replyTo", meta.replyTo);
@@ -72,12 +73,12 @@ export function useChatApi(mode: ChatMode) {
           q.set("height", String(meta.height));
         }
         if (meta.duration) q.set("duration", String(Math.max(1, Math.round(meta.duration))));
-        const res = await apiRaw(`${at(id)}/attachments?${q}`, {
-          method: "POST",
-          body: file,
-          headers: { "Content-Type": meta.type || file.type || "application/octet-stream", ...headers },
-        });
-        return (await res.json()) as { message: ChatMessage };
+        return apiUpload<{ message: ChatMessage }>(
+          `${at(id)}/attachments?${q}`,
+          file,
+          { "Content-Type": meta.type || file.type || "application/octet-stream", ...headers },
+          onProgress,
+        );
       },
       /** The stored file as a Blob (members only). */
       file: async (id: string, messageId: string, signal?: AbortSignal) =>

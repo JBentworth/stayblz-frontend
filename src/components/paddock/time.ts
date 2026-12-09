@@ -1,14 +1,29 @@
-/** Dates and times for meetings, in the viewer's own time zone. */
+/** Dates and times for meetings, always in Utah time (Mountain Time, appTime.ts), whatever the device's zone. */
+import {
+  APP_ZONE,
+  ZONE_LABEL,
+  addZoneDays,
+  fmt,
+  fmtTime,
+  fromZoneInputs,
+  sameZoneDay,
+  zoneAbbr,
+  zoneDateInput,
+  zoneDay,
+  zoneParts,
+  zoneStartOfDay,
+  zoneTimeInput,
+  zonedTime,
+} from "../../appTime";
 import { startsBetween, type Repeat } from "./repeat";
-const time = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+const time = (d: Date) => fmtTime(d);
 
 export function dayWord(d: Date, now = new Date()) {
-  const days = Math.round((startOfDay(d) - startOfDay(now)) / 86_400_000);
+  const days = zoneDay(d) - zoneDay(now);
   if (days === 0) return "Today";
   if (days === 1) return "Tomorrow";
   if (days === -1) return "Yesterday";
-  return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  return fmt(d, { weekday: "short", month: "short", day: "numeric", year: zoneParts(d).year === zoneParts(now).year ? undefined : "numeric" });
 }
 
 /** "Today at 3:00 PM – 3:45 PM", "Starts in 10 minutes", or "" for a start-now meeting. */
@@ -22,13 +37,13 @@ export function meetingTime(scheduledFor: string | null, minutes: number, liveNo
     const m = Math.max(1, Math.round(untilStart / 60_000));
     return `Starts in ${m} minute${m === 1 ? "" : "s"} (${time(start)})`;
   }
-  return `${dayWord(start)} at ${time(start)} – ${time(end)}`;
+  return `${dayWord(start)} at ${time(start)} – ${time(end)} ${zoneAbbr(start)}`;
 }
 
 /** Badge parts for a list row: "NOV" / "18". */
 export function dateBadge(iso: string) {
   const d = new Date(iso);
-  return { month: d.toLocaleDateString([], { month: "short" }).toUpperCase(), day: String(d.getDate()) };
+  return { month: fmt(d, { month: "short" }).toUpperCase(), day: String(zoneParts(d).day) };
 }
 
 /** Upcoming = scheduled and not yet over (with a little grace). */
@@ -49,83 +64,62 @@ export function ago(iso: string | null, now = Date.now()) {
   return `${dayWord(d)} at ${time(d)}`;
 }
 
-/** Local date + time inputs → an ISO instant. */
-export function fromInputs(date: string, clock: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(clock)) return null;
-  const [y, m, d] = date.split("-").map(Number);
-  const [h, min] = clock.split(":").map(Number);
-  const at = new Date(y, m - 1, d, h, min);
-  return Number.isFinite(at.getTime()) ? at.toISOString() : null;
-}
+/** Date + time inputs (Utah time) → an ISO instant. */
+export const fromInputs = (date: string, clock: string) => fromZoneInputs(date, clock);
+/** A meeting's start as Utah date + time inputs; a new one starts at the next half hour, an hour from now. */
 export function toInputs(iso: string | null) {
-  const d = iso ? new Date(iso) : new Date(Date.now() + 60 * 60_000);
-  if (!iso) d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, clock: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
-}
-export const timeZoneName = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, " ");
-  } catch {
-    return "your time zone";
+  let at = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(at)) {
+    const p = zoneParts(Date.now() + 60 * 60_000);
+    at = zonedTime(p.year, p.month, p.day, p.hour, p.minute < 30 ? 30 : 60);
   }
-};
+  return { date: zoneDateInput(at), clock: zoneTimeInput(at) };
+}
+/** "Mountain Time (Utah, MST)". */
+export const timeZoneName = (at = Date.now()) => ZONE_LABEL.replace(")", `, ${zoneAbbr(at)})`);
 
 // ————— The week strip on the Paddock home —————
-export const dayStart = (at: number | Date) => startOfDay(new Date(at));
+export const dayStart = (at: number | Date) => zoneStartOfDay(at);
+/** The Sunday that starts this Utah week. */
 export const weekStart = (at: number | Date) => {
-  const d = new Date(dayStart(at));
-  d.setDate(d.getDate() - d.getDay());
-  return d.getTime();
+  const p = zoneParts(at);
+  return zonedTime(p.year, p.month, p.day - p.weekday);
 };
-export const addDays = (at: number, days: number) => {
-  const d = new Date(at);
-  d.setDate(d.getDate() + days);
-  return d.getTime();
-};
-export const sameDay = (a: number | Date, b: number | Date) => dayStart(a) === dayStart(b);
+export const addDays = (at: number, days: number) => addZoneDays(at, days);
+export const sameDay = (a: number | Date, b: number | Date) => sameZoneDay(a, b);
 /** "2:00 PM – 3:00 PM" */
 export function timeRange(scheduledFor: string, minutes: number) {
   const start = new Date(scheduledFor);
   return `${time(start)} – ${time(new Date(start.getTime() + minutes * 60_000))}`;
 }
 /** "Tue, Nov 17" */
-export const longDay = (at: number) => new Date(at).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+export const longDay = (at: number) => fmt(at, { weekday: "short", month: "short", day: "numeric" });
 /** The current time, "7:54 PM". */
 export const clockTime = (at: number) => time(new Date(at));
 
 // ————— Repeating meetings and the mini calendar —————
 export const monthStart = (at: number) => {
-  const d = new Date(at);
-  return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  const p = zoneParts(at);
+  return zonedTime(p.year, p.month, 1);
 };
 export const addMonths = (at: number, months: number) => {
-  const d = new Date(at);
-  return new Date(d.getFullYear(), d.getMonth() + months, 1).getTime();
+  const p = zoneParts(at);
+  return zonedTime(p.year, p.month + months, 1);
 };
 /** "December 2026" */
-export const monthName = (at: number) => new Date(at).toLocaleDateString([], { month: "long", year: "numeric" });
-/** A day as the value of a date input, "2026-12-04". */
-export const dayInput = (at: number) => {
-  const d = new Date(at);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+export const monthName = (at: number) => fmt(at, { month: "long", year: "numeric" });
+/** A day as the value of a date input, "2026-12-04" (Utah date). */
+export const dayInput = (at: number) => zoneDateInput(at);
 /** The end of a day typed in a date input (the last day a meeting repeats), as an ISO instant. */
-export function dayEndIso(date: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  const [y, m, d] = date.split("-").map(Number);
-  const at = new Date(y, m - 1, d, 23, 59, 0);
-  return Number.isFinite(at.getTime()) ? at.toISOString() : null;
-}
+export const dayEndIso = (date: string) => fromZoneInputs(date, "23:59");
 const ordinal = (n: number) => {
   const tail = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
   return `${n}${tail}`;
 };
 /** "Every Tuesday", "Every weekday", "Monthly on the 4th"… for a meeting that starts at `start`. */
 export function repeatLabel(repeat: Repeat, start: number) {
-  const d = new Date(start);
-  const weekday = d.toLocaleDateString([], { weekday: "long" });
+  const weekday = fmt(start, { weekday: "long" });
+  const date = zoneParts(start).day;
   switch (repeat) {
     case "daily":
       return "Every day";
@@ -136,7 +130,7 @@ export function repeatLabel(repeat: Repeat, start: number) {
     case "biweekly":
       return `Every other ${weekday}`;
     case "monthly":
-      return d.getDate() > 28 ? `Monthly on the ${ordinal(d.getDate())} (or the month's last day)` : `Monthly on the ${ordinal(d.getDate())}`;
+      return date > 28 ? `Monthly on the ${ordinal(date)} (or the month's last day)` : `Monthly on the ${ordinal(date)}`;
   }
 }
 /** Each date a meeting happens between `from` and `to` (ms). One-off meetings give their one date. */
@@ -161,10 +155,5 @@ export function meetingStarts(
 export const remindLabel = (minutes: number) =>
   minutes === 0 ? "No reminder" : minutes >= 1440 ? "1 day before" : minutes >= 60 ? `${minutes / 60} hour before` : `${minutes} minutes before`;
 export const REMIND_CHOICES = [0, 5, 10, 15, 30, 60, 1440];
-export const deviceTimeZone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-  } catch {
-    return null;
-  }
-};
+/** New meetings repeat on Utah's calendar (the zone every Stayblz page shows). */
+export const meetingTimeZone = () => APP_ZONE;

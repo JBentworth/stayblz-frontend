@@ -9,6 +9,7 @@ import type {
 import { OverviewSection } from "./RacingSections";
 import { useAuth } from "../../auth";
 import { accountDraftKey, useDraft } from "../ui/useDraft";
+import { fmtDate } from "../../appTime";
 
 interface Post {
   id: string;
@@ -191,7 +192,7 @@ export default function StableActivity() {
                   <p>{p.body}</p>
                   <time>
                     {Number.isFinite(Date.parse(p.createdAt))
-                      ? new Date(p.createdAt).toLocaleDateString()
+                      ? fmtDate(p.createdAt)
                       : ""}
                   </time>
                 </article>

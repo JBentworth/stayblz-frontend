@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import Modal from "./Modal";
 import { useStableApi, useWorkspace, type Teammate } from "../workspace";
 import type { InventoryItem, TrackedHorse } from "../types";
+import { zoneDateInput } from "../appTime";
 
 type ClientMode = "name" | "member";
 type Members = { status: "idle" | "loading" | "ready" | "error"; list: Teammate[]; error: string };
@@ -45,7 +46,7 @@ export default function HorseEditor({
         clientUserId: item?.clientUserId ?? "",
         stable: item?.stable ?? active?.name ?? "",
         valueUsd: item?.valueUsd ?? 0,
-        acquiredAt: item?.acquiredAt ?? new Date().toISOString().slice(0, 10),
+        acquiredAt: item?.acquiredAt ?? zoneDateInput(),
         saddlecloth: item?.saddlecloth ?? 0,
       };
   const [values, setValues] = useState(initial);

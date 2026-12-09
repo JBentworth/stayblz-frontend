@@ -4,6 +4,7 @@ import { DetailShell, DetailState, useDetail } from "./detail";
 import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
 import { Bar, Facts, Table, clock, label, n, pct, rateCols, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
+import { fmt } from "../../appTime";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
 
@@ -136,7 +137,7 @@ export function RaceDialog({
                 <p className="sd-muted">
                   FormFav model
                   {data.predictions.confidence && ` · ${label(data.predictions.confidence)} confidence`}
-                  {data.predictions.predictedAt && ` · predicted ${new Date(data.predictions.predictedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`}
+                  {data.predictions.predictedAt && ` · predicted ${fmt(data.predictions.predictedAt, { dateStyle: "medium", timeStyle: "short" })}`}
                 </p>
                 <Table
                   head={["Rank", "#", "Runner", "Win", "Place"]}

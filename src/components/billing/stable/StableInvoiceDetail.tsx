@@ -8,6 +8,7 @@ import { useLoad } from "../useLoad";
 import InvoiceEditor from "./InvoiceEditor";
 import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
 import { payLink, useStableBilling, type Rate } from "./stableBillingApi";
+import { fmtDateTime } from "../../../appTime";
 
 const EVENT_WORDS: Record<string, string> = {
   "invoice.sent": "Sent",
@@ -213,7 +214,7 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
               <li key={i}>
                 <span className="bl-list-main">
                   <strong>{EVENT_WORDS[e.event] ?? e.event}</strong>
-                  <small>{new Date(e.at).toLocaleString()}</small>
+                  <small>{fmtDateTime(e.at)}</small>
                 </span>
               </li>
             ))}

@@ -1,4 +1,5 @@
 // Stayblz Updates: release notes, announcements, news, maintenance and events.
+import { fmt } from "../../appTime";
 // Posts come from the API (`/api/updates`); admins write them at /admin/updates.
 
 export type UpdateKind = "update" | "announcement" | "news" | "maintenance" | "event";
@@ -59,11 +60,11 @@ export const tagOrder: UpdateTag[] = ["new", "improved", "fixed", "security", "n
 
 export const formatDate = (iso: string | null, withTime = false) =>
   iso
-    ? new Date(iso).toLocaleDateString(undefined, {
+    ? fmt(iso, {
         day: "numeric",
         month: "long",
         year: "numeric",
-        ...(withTime ? { hour: "numeric", minute: "2-digit" } : {}),
+        ...(withTime ? { hour: "numeric", minute: "2-digit", timeZoneName: "short" } : {}),
       })
     : "Not published";
 

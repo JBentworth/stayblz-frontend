@@ -1572,8 +1572,8 @@ html:not([data-theme="dark"]) .pd-preview-level {
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(16px, 4vw, 56px);
-  min-height: min(640px, calc(100dvh - 160px));
-  padding: clamp(18px, 4vw, 48px) clamp(18px, 4vw, 48px) 120px;
+  min-height: min(600px, calc(100dvh - 160px));
+  padding: clamp(18px, 4vw, 48px);
   border-radius: var(--gx-radius);
   background: var(--gx-surface);
   border: 1px solid var(--gx-border);
@@ -1587,7 +1587,6 @@ html:not([data-theme="dark"]) .pd-preview-level {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     text-align: center;
-    padding-bottom: 150px;
   }
 }
 .pd-waitroom-text {
@@ -1629,6 +1628,18 @@ html:not([data-theme="dark"]) .pd-preview-level {
   height: auto;
   justify-self: center;
 }
+/* In the waiting room the horse is a small mark above the words, not a second column. */
+.pd-waitroom .pd-art {
+  width: 150px;
+  justify-self: start;
+  margin-bottom: -6px;
+}
+@media (max-width: 760px) {
+  .pd-waitroom .pd-art {
+    justify-self: center;
+    width: 120px;
+  }
+}
 .pd-art-sun {
   transform-origin: 226px 70px;
   animation: pd-breathe 4s ease-in-out infinite;
@@ -1667,10 +1678,7 @@ html:not([data-theme="dark"]) .pd-preview-level {
   }
 }
 .pd-waitroom-self {
-  position: absolute;
-  right: 20px;
-  bottom: 20px;
-  width: clamp(150px, 22%, 260px);
+  width: 100%;
 }
 .pd-waitroom-self .pd-preview {
   box-shadow: var(--gx-shadow);
@@ -1680,25 +1688,12 @@ html:not([data-theme="dark"]) .pd-preview-level {
   font-size: 20px;
 }
 .pd-waitroom-dock {
-  position: absolute;
-  left: 50%;
-  bottom: 20px;
   display: flex;
   align-items: center;
+  justify-self: center;
   gap: 10px;
   padding: 8px 10px;
   border-radius: 999px;
-  transform: translateX(-50%);
-}
-@media (max-width: 760px) {
-  .pd-waitroom-self {
-    right: 12px;
-    bottom: 84px;
-    width: 120px;
-  }
-  .pd-waitroom-dock {
-    bottom: 14px;
-  }
 }
 .pd-dock-round {
   display: grid;
@@ -1980,5 +1975,250 @@ html:not([data-theme="dark"]) .pd-preview-level {
   }
   .pd-pick:active {
     transform: none;
+  }
+}
+
+/* ————— 2026-12-09: Paddock pages outside the call (home, before you go in, waiting, after) ————— */
+
+/* "Coming soon" pill and the AI meeting notes card/row (AiNotes.tsx). */
+.pd-soon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px dashed color-mix(in srgb, var(--gx-accent) 55%, transparent);
+  color: var(--gx-accent);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.pd-ai-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--gx-accent-soft);
+  color: var(--gx-accent);
+}
+.pd-ai-icon.is-large {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.pd-ai-card header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pd-ai-card header h2 {
+  flex: 1;
+}
+.pd-ai-card p {
+  margin: 0;
+  color: var(--gx-text-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.pd-ai-card ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--gx-text-2);
+  font-size: 13px;
+}
+.pd-ai-card li::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--pd-grad);
+  vertical-align: 2px;
+}
+.pd-ai-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-text-2);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+}
+.pd-ai-row > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.pd-ai-row strong {
+  color: var(--gx-text);
+}
+
+/* Before you go in: the join side is a glass card; meeting facts in a row. */
+.pd-green-join.gx-glass {
+  padding: clamp(18px, 2.6vw, 30px);
+  border-radius: var(--gx-radius);
+}
+.pd-green-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 2px 0 0;
+}
+.pd-green-facts div,
+.pd-left-facts div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  text-align: left;
+}
+.pd-green-facts dt,
+.pd-left-facts dt {
+  color: var(--gx-muted);
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pd-green-facts dd,
+.pd-left-facts dd {
+  margin: 0;
+  overflow: hidden;
+  color: var(--gx-text);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 920px) {
+  /* Phones: a shorter preview so the meeting name and the Go in button are close by. */
+  .pd-green-media .pd-preview {
+    aspect-ratio: auto;
+    height: min(38vh, 300px);
+  }
+  .pd-green-media .pd-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pd-green-media .pd-chips > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .pd-green-media .pd-chip-btn {
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+/* Waiting room: words and steps on one side, your camera and the controls on the other (no empty card). */
+.pd-waitroom-side {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.pd-waitroom-tip {
+  text-align: center;
+}
+.pd-steps {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.pd-steps li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--gx-muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+.pd-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--gx-border-strong);
+  font-size: 12px;
+  font-weight: 800;
+}
+.pd-steps li.is-done {
+  color: var(--gx-text-2);
+}
+.pd-steps li.is-done > span {
+  border-color: transparent;
+  background: var(--gx-accent-soft);
+  color: var(--gx-accent);
+}
+.pd-steps li.is-now {
+  color: var(--gx-text);
+}
+.pd-steps li.is-now > span {
+  border-color: transparent;
+  background: var(--pd-grad);
+  color: #fff;
+}
+.pd-steps small {
+  color: var(--gx-muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .pd-waitroom-side {
+    max-width: 420px;
+  }
+}
+
+/* After the call: facts in a 2 × 2 grid, then the actions. */
+.pd-left-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0 0;
+}
+.pd-left-card {
+  width: min(100%, 560px);
+}
+
+/* Home on phones: the four promises scroll sideways in one row instead of taking half the screen. */
+@media (max-width: 600px) {
+  .pd-hero-facts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -4px;
+    padding: 2px 4px 6px;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .pd-hero-facts::-webkit-scrollbar {
+    display: none;
+  }
+  .pd-hero-facts li {
+    flex: none;
+    white-space: nowrap;
   }
 }

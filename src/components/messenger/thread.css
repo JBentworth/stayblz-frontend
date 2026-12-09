@@ -988,6 +988,30 @@
   font-size: 11.5px;
   color: var(--mx-muted);
 }
+.mx-upload {
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.mx-upload-bar {
+  position: relative;
+  width: 96px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--mx-muted) 25%, transparent);
+}
+.mx-upload-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--mx-accent);
+  transition: width 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mx-upload-bar > span {
+    transition: none;
+  }
+}
 .mx-status.is-failed {
   color: var(--mx-danger);
   font-weight: 650;

@@ -271,6 +271,71 @@ export async function apiRaw(path: string, init: RequestInit = {}, renewed = fal
   return res;
 }
 
+/**
+ * POST a file and report how much has gone up (fetch can't): chat files up to 100 MB. Same session handling
+ * (one silent renewal on 401) and the same friendly `ApiError`s as `apiRaw`. No time limit: a big file on a slow
+ * connection may take minutes, and the bar shows it moving.
+ */
+export async function apiUpload<T>(
+  path: string,
+  body: Blob,
+  headers: Record<string, string>,
+  onProgress?: (fraction: number) => void,
+  renewed = false,
+): Promise<T> {
+  const token = getToken();
+  const answer = await new Promise<{ status: number; text: string; retryAfter: string | null }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_BASE}${path}`);
+    xhr.withCredentials = true;
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    if (onProgress)
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) onProgress(Math.min(1, event.loaded / event.total));
+      };
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText, retryAfter: xhr.getResponseHeader("Retry-After") });
+    xhr.onerror = () => {
+      netStatus.unreachable();
+      reject(new ApiError(0, friendly.network, "network"));
+    };
+    xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
+    xhr.send(body);
+  });
+  if (answer.status === 401 && !renewed) {
+    if (!refreshPending)
+      refreshPending = fetch(`${API_BASE}/api/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+      })
+        .then((response) => response.ok)
+        .catch(() => false)
+        .finally(() => {
+          refreshPending = null;
+        });
+    if (await refreshPending) return apiUpload<T>(path, body, headers, onProgress, true);
+  }
+  if ([502, 503, 504].includes(answer.status)) netStatus.unreachable();
+  else netStatus.reachable();
+  let details: Record<string, unknown> = {};
+  try {
+    details = JSON.parse(answer.text) as Record<string, unknown>;
+  } catch {
+    /* Not JSON: a proxy page. */
+  }
+  if (answer.status < 200 || answer.status >= 300) {
+    const retry = Math.max(0, Number(answer.retryAfter) || 0, typeof details.retryAfterSeconds === "number" ? details.retryAfterSeconds : 0);
+    throw new ApiError(
+      answer.status,
+      typeof details.error === "string" && details.error.trim() ? details.error : wordsFor(answer.status, Math.ceil(retry)),
+      typeof details.code === "string" ? details.code : undefined,
+      Math.ceil(retry),
+    );
+  }
+  return details as T;
+}
+
 export const api = {
   /** `longPoll`: the server holds this request until something changes (not counted as a slow request). */
   get: <T>(

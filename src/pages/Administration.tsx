@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { canUse, roleLabel } from "../components/account/roles";
 import "../components/account/account.css";
+import { fmtDate, fmtDateTime } from "../appTime";
 
 type Load<T> = { data: T | null; loading: boolean; error: string };
 type StableRow = { id: string; name: string; created_at: string };
@@ -191,7 +192,7 @@ export default function Administration() {
                         </span>
                         {account.statusReason && <div className="acct-muted">{account.statusReason}</div>}
                       </td>
-                      <td>{new Date(account.createdAt).toLocaleDateString()}</td>
+                      <td>{fmtDate(account.createdAt)}</td>
                       <td>
                         {account.role !== "superadmin" && account.id !== user?.id && (
                           <button
@@ -243,7 +244,7 @@ export default function Administration() {
                 <tbody>
                   {events.data.map((event) => (
                     <tr key={event.id}>
-                      <td>{new Date(event.createdAt).toLocaleString()}</td>
+                      <td>{fmtDateTime(event.createdAt)}</td>
                       <td>{eventLabels[event.event] ?? event.event}</td>
                       <td>{nameFor(event.accountId)}</td>
                       <td>{event.actorId === event.accountId ? "Themselves" : nameFor(event.actorId)}</td>
@@ -269,7 +270,7 @@ export default function Administration() {
             {stables.data.map((s) => (
               <li key={s.id}>
                 <strong>{s.name}</strong>
-                <span>{new Date(s.created_at).toLocaleDateString()}</span>
+                <span>{fmtDate(s.created_at)}</span>
               </li>
             ))}
           </ul>

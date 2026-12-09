@@ -13,6 +13,7 @@ import { VERSION_TITLE } from "../version";
 import { useAuth } from "../auth";
 import "./landing.css";
 import "./service-status.css";
+import { fmtTime } from "../appTime";
 
 type Server = "checking" | "up" | "slow" | "down";
 interface Check {
@@ -223,7 +224,7 @@ export default function ServiceStatus() {
           </dl>
           <div className="svc-foot">
             <span>
-              {check.at ? `Checked at ${new Date(check.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}` : "Not checked yet"}
+              {check.at ? `Checked at ${fmtTime(check.at, { hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" })}` : "Not checked yet"}
               {restartedRecently && check.server !== "down" && ` · The server restarted ${ago(check.uptimeSeconds ?? 0)}`}
             </span>
             <button type="button" className="btn btn-quiet" onClick={() => void run()} disabled={busy}>

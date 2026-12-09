@@ -437,7 +437,17 @@ function MessageRow({ m, first, last, group, meId, canAct, canEdit, pickerOpen, 
           </div>
         )}
         {/* Said in words too, for the moment a send takes. */}
-        {m.status === "sending" && <div className="mx-status">{m.attachment ? "Uploading…" : "Sending…"}</div>}
+        {m.status === "sending" &&
+          (m.attachment && m.progress !== undefined ? (
+            <div className="mx-status mx-upload" role="progressbar" aria-label={`Uploading ${m.attachment.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(m.progress * 100)}>
+              <span className="mx-upload-bar" aria-hidden="true">
+                <span style={{ width: `${Math.max(3, Math.round(m.progress * 100))}%` }} />
+              </span>
+              {m.progress >= 1 ? "Saving…" : `Uploading… ${Math.round(m.progress * 100)}%`}
+            </div>
+          ) : (
+            <div className="mx-status">{m.attachment ? "Uploading…" : "Sending…"}</div>
+          ))}
         {!m.status && m.mine && delivery && !seenBy?.length && last && (
           <div className="mx-status mx-status-text" aria-hidden="true">
             {delivery === "seen" ? "Seen" : delivery === "delivered" ? "Delivered" : "Sent"}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { useWorkspace } from "../../workspace";
 import { useConfirm } from "../ui/Confirm";
+import { fmtDate } from "../../appTime";
 
 /** A stable invitation addressed to the signed-in account's email. */
 interface Invitation {
@@ -201,7 +202,7 @@ export default function MyStableInvitations() {
                       {i.invitedBy ? `${i.invitedBy} invited you` : "Invited"}{" "}
                       as {i.role === "manager" ? "a manager" : "a member"}
                       {Number.isFinite(expires) &&
-                        ` · expires ${new Date(expires).toLocaleDateString()}`}
+                        ` · expires ${fmtDate(expires)}`}
                     </small>
                   </div>
                   <div className="sg-invite-actions">

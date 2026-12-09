@@ -9,6 +9,7 @@ import HorseEditor from "../components/HorseEditor";
 import { useConfirm } from "../components/ui/Confirm";
 import { removeStablePhoto, stablePhotoUrl, uploadStablePhoto } from "../components/stablePhoto";
 import "../components/stable-glass.css";
+import { fmtDay } from "../appTime";
 
 type Whose = "all" | "stable" | "client";
 const isClient = (i: InventoryItem) => i.ownership === "client";
@@ -257,11 +258,7 @@ export default function Inventory() {
                   <td>{i.stable}</td>
                   <td className="num gold">{usd.format(i.valueUsd)}</td>
                   <td>
-                    {new Date(i.acquiredAt).toLocaleDateString([], {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
+                    {fmtDay(i.acquiredAt)}
                   </td>
                 </tr>
               ))}
@@ -404,11 +401,7 @@ export default function Inventory() {
               <div className="detail wide">
                 <div className="l">Acquired</div>
                 <div className="v">
-                  {new Date(selected.acquiredAt).toLocaleDateString([], {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                  })}
+                  {fmtDay(selected.acquiredAt, { year: "numeric", month: "long", day: "numeric" })}
                 </div>
               </div>
             </div>

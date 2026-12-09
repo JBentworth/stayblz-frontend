@@ -113,8 +113,14 @@ test("notifications: the guide turns them on, then new messages show as device n
     Object.defineProperty(window, "Notification", { value: FakeNotification, configurable: true });
   });
   await page.goto("/dashboard");
+  // Since 2026-12-09 the guide never opens by itself: a small corner note offers it.
+  const note = page.getByRole("note", { name: "Turn on notifications" });
+  await expect(note).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await note.getByRole("button", { name: "Set up" }).click();
   const ask = page.getByRole("dialog", { name: "Set up notifications" });
-  await expect(ask).toBeVisible({ timeout: 8000 });
+  await expect(ask).toBeVisible();
+  await expect(note).toHaveCount(0);
   await expect(ask.getByText("Mentions and replies to you")).toBeVisible();
   await ask.getByRole("button", { name: "Turn on" }).click();
   await expect(ask.getByRole("heading", { name: "You're all set" })).toBeVisible();

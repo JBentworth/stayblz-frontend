@@ -9,6 +9,7 @@ import {
 import StableExitDialog from "../components/StableExitDialog";
 import { useConfirm } from "../components/ui/Confirm";
 import "../components/stable-glass.css";
+import { fmtDate } from "../appTime";
 export default function Stables() {
   const {
     active,
@@ -368,7 +369,7 @@ export default function Stables() {
                         {i.email}
                         <small>
                           {i.role} · expires{" "}
-                          {new Date(i.expires_at).toLocaleDateString()}
+                          {fmtDate(i.expires_at)}
                         </small>
                       </div>
                       {(active.role === "owner" || i.role === "member") && (

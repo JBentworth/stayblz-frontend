@@ -9,7 +9,8 @@ import { accountDraftKey, useDraft } from "../ui/useDraft";
 import { PADDOCK_NAME } from "./brand";
 import { paddockApi, type Access, type Meeting } from "./paddockApi";
 import { REPEATS, type Repeat } from "./repeat";
-import { dayEndIso, dayInput, deviceTimeZone, fromInputs, REMIND_CHOICES, remindLabel, repeatLabel, timeZoneName, toInputs } from "./time";
+import { dayEndIso, dayInput, fromInputs, meetingTimeZone, REMIND_CHOICES, remindLabel, repeatLabel, timeZoneName, toInputs } from "./time";
+import { fmtTime, zoneDateInput, zoneParts, zoneTimeInput, zonedTime } from "../../appTime";
 import "../messenger/messenger.css";
 import "../messenger/panels.css";
 
@@ -32,18 +33,18 @@ interface Form {
   remindMinutes: number;
 }
 
-/** One-tap start times: in an hour, tomorrow morning, next Monday morning. */
-function quickPicks(now = new Date()) {
-  const clock = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  const hour = new Date(now.getTime() + 60 * 60_000);
-  hour.setMinutes(hour.getMinutes() < 30 ? 30 : 60, 0, 0);
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0);
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (((8 - now.getDay()) % 7) || 7), 9, 0);
-  const at = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+/** One-tap start times (Utah time): in an hour, tomorrow morning, next Monday morning. */
+function quickPicks(now = Date.now()) {
+  const later = zoneParts(now + 60 * 60_000);
+  const hour = zonedTime(later.year, later.month, later.day, later.hour, later.minute < 30 ? 30 : 60);
+  const today = zoneParts(now);
+  const tomorrow = zonedTime(today.year, today.month, today.day + 1, 9, 0);
+  const monday = zonedTime(today.year, today.month, today.day + (((8 - today.weekday) % 7) || 7), 9, 0);
+  const at = (ms: number) => fmtTime(ms);
   return [
-    { label: `In about an hour (${at(hour)})`, short: "In an hour", date: dayInput(hour.getTime()), clock: clock(hour) },
-    { label: `Tomorrow at ${at(tomorrow)}`, short: `Tomorrow ${at(tomorrow)}`, date: dayInput(tomorrow.getTime()), clock: clock(tomorrow) },
-    { label: `Monday at ${at(monday)}`, short: `Monday ${at(monday)}`, date: dayInput(monday.getTime()), clock: clock(monday) },
+    { label: `In about an hour (${at(hour)})`, short: "In an hour", date: zoneDateInput(hour), clock: zoneTimeInput(hour) },
+    { label: `Tomorrow at ${at(tomorrow)}`, short: `Tomorrow ${at(tomorrow)}`, date: zoneDateInput(tomorrow), clock: zoneTimeInput(tomorrow) },
+    { label: `Monday at ${at(monday)}`, short: `Monday ${at(monday)}`, date: zoneDateInput(monday), clock: zoneTimeInput(monday) },
   ];
 }
 
@@ -111,7 +112,7 @@ export default function ScheduleDialog({
       inviteeIds: form.invitees.map((p) => p.id),
       repeat: form.repeat || null,
       repeatUntil,
-      timeZone: deviceTimeZone(),
+      timeZone: meetingTimeZone(),
       remindMinutes: form.remindMinutes,
     };
     try {
@@ -181,7 +182,7 @@ export default function ScheduleDialog({
             </button>
           ))}
         </div>
-        <p className="pd-small">Times are in {timeZoneName()}. Everyone sees the time in their own time zone.</p>
+        <p className="pd-small">Times are in {timeZoneName()}, the time Stayblz shows everyone.</p>
 
         <div className="pd-row2">
           <label className="pd-field">

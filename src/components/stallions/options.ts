@@ -1,6 +1,7 @@
 // Stayblz Stallions: choice lists and formatting. Keys match the backend (src/lib/stallionInput.ts,
 // src/lib/stallionGenetics.ts).
 import type { Pedigree, RaceRecord, StallionCard, StallionProfile } from "./types";
+import { fmtDate, fmtDay } from "../../appTime";
 
 export type Option = { value: string; label: string };
 
@@ -150,7 +151,7 @@ export function recordText(r: RaceRecord | null | undefined) {
 }
 export const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "–");
 export const dateText = (iso: string | null | undefined) =>
-  iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+  iso ? (iso.length === 10 ? fmtDay(iso) : fmtDate(iso)) : "";
 export const surfaceLabel = (s: string) =>
   ({ dirt: "Dirt", turf: "Turf", synthetic: "Synthetic", all_weather: "All-weather", unknown: "Not given" })[s] ?? s;
 export const furlongs = (f: number) => (f >= 8 && Math.abs(f % 1) < 0.01 && f % 8 === 0 ? `${f / 8} mi` : `${f} f`);

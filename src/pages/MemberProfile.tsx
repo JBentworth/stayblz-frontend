@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { community, errorText, money, type Horse, type Person, type PersonLite, type Post } from "../components/community/api";
 import { Avatar, Composer, Empty, FollowButton, HorseCard, Icon, PostCard, Skeletons } from "../components/community/ui";
 import { canUse } from "../components/account/roles";
+import { fmt } from "../appTime";
 
 type Tab = "horses" | "posts" | "followers" | "following";
 
@@ -80,7 +81,7 @@ export default function MemberProfile() {
             <p>{person.headline || "Stayblz member"}</p>
             <div className="cm-member-tags">
               {person.followsYou && <span className="cm-tag">Follows you</span>}
-              {person.joinedAt && <span className="cm-tag is-muted">Joined {new Date(person.joinedAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span>}
+              {person.joinedAt && <span className="cm-tag is-muted">Joined {fmt(person.joinedAt, { month: "short", year: "numeric" })}</span>}
             </div>
           </div>
           <div className="cm-member-actions">

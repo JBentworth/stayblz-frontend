@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { GRP, fakeServer } from "./messenger-fixture";
 
 // Scheduled updates in Stayblz Chat (2026-11-25): hidden unless the server says this account may use it; three notes
-// (9 PM, 1 AM, 5 AM Philippine time), pick a chat (or the open one), words save as you type, on/off, Send now.
+// (9 PM, 1 AM, 5 AM Philippine time on the server, shown in Utah time since 2026-12-09: 6/10 AM, 2 PM MST; an hour
+// later in daylight time), pick a chat (or the open one), words save as you type, on/off, Send now.
 
 const choices = [
   { kind: "personal", id: GRP, stableId: null, stableName: null, title: "Saturday syndicate", group: true },
@@ -68,9 +69,9 @@ test("three notes: pick the open chat, words save as you type, turn one off, sen
   await page.goto(`/messages/${GRP}`);
   await page.getByRole("button", { name: "Scheduled updates" }).click();
   const dialog = page.getByRole("dialog", { name: "Scheduled updates" });
-  await expect(dialog.getByRole("heading", { name: /9:00 PM/ })).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: /1:00 AM/ })).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: /5:00 AM/ })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: /^(6|7):00 AM M[SD]T$/ })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: /^(10|11):00 AM M[SD]T$/ })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: /^(2|3):00 PM M[SD]T$/ })).toBeVisible();
   const nine = dialog.locator(".sched-note").first();
   await expect(nine).toContainText("Pick a chat to send it to.");
 
@@ -79,7 +80,7 @@ test("three notes: pick the open chat, words save as you type, turn one off, sen
   await nine.getByLabel(/Update/).fill("Progress: chat fixes done, QA can test the composer.");
   await expect.poll(() => server.saves.some((s) => s.slot === 1 && s.body.body === "Progress: chat fixes done, QA can test the composer.")).toBe(true);
   await expect(nine.getByText("Saved")).toBeVisible();
-  await expect(nine).toContainText(/Sends .* PH \(in \d h/);
+  await expect(nine).toContainText(/Sends .* M[SD]T \(in \d h/);
 
   // Same chat for all three.
   await nine.getByRole("button", { name: "Use this chat for all three" }).click();
@@ -87,7 +88,7 @@ test("three notes: pick the open chat, words save as you type, turn one off, sen
 
   // 1 AM off.
   const one = dialog.locator(".sched-note").nth(1);
-  await one.getByRole("switch", { name: "Send the 1:00 AM note" }).uncheck({ force: true });
+  await one.getByRole("switch", { name: /^Send the (10|11):00 AM note$/ }).uncheck({ force: true });
   await expect(one).toContainText("Off. Nothing is sent at this time.");
   expect(server.saves.some((s) => s.slot === 2 && s.body.enabled === false)).toBe(true);
 
@@ -107,7 +108,7 @@ test("fits a phone screen", async ({ page }) => {
   await page.goto("/messages");
   await page.getByRole("button", { name: "Scheduled updates" }).click();
   const dialog = page.getByRole("dialog", { name: "Scheduled updates" });
-  await expect(dialog.getByRole("heading", { name: /5:00 AM/ })).toBeAttached();
+  await expect(dialog.getByRole("heading", { name: /^(2|3):00 PM M[SD]T$/ })).toBeAttached();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   const box = await dialog.boundingBox();

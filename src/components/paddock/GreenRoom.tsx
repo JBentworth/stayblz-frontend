@@ -16,6 +16,7 @@ import { SettingsDialog } from "./SettingsDialog";
 import { meetingTime } from "./time";
 import { newPeerId, useMedia } from "./useCall";
 import WaitingRoom from "./WaitingRoom";
+import AiNotes from "./AiNotes";
 
 type Info =
   | { kind: "loading" }
@@ -362,7 +363,7 @@ export default function GreenRoom({ code }: { code: string }) {
           )}
         </section>
 
-        <section className="pd-green-join" aria-labelledby="pd-green-title">
+        <section className="pd-green-join gx-glass" aria-labelledby="pd-green-title">
           <span className="pd-kicker">Before you go in</span>
           <h1 id="pd-green-title" className="pd-green-title">
             {meeting.title}
@@ -491,6 +492,24 @@ export default function GreenRoom({ code }: { code: string }) {
           >
             <CopyIcon /> {copied ? "Link copied" : "Copy Paddock link"}
           </button>
+
+          <dl className="pd-green-facts">
+            <div>
+              <dt>Code</dt>
+              <dd className="pd-code">{code}</dd>
+            </div>
+            {meeting.durationMinutes ? (
+              <div>
+                <dt>Length</dt>
+                <dd>{meeting.durationMinutes >= 60 ? `${Math.round((meeting.durationMinutes / 60) * 10) / 10} h` : `${meeting.durationMinutes} min`}</dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>Recording</dt>
+              <dd>Never</dd>
+            </div>
+          </dl>
+          <AiNotes variant="row" />
 
           <details className="pd-about">
             <summary>How {PADDOCK_NAME} calls work</summary>
