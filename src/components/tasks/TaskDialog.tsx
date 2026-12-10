@@ -89,6 +89,7 @@ export function TaskDialog({
   const [newCheck, setNewCheck] = useState("");
   const [copying, setCopying] = useState(false);
   const live = useRef(true);
+  const saveSeq = useRef(0);
 
   const accept = (next: Task, extra?: Partial<Task>) => {
     const merged = { ...next, comments: comments.length, files: files.length, unseen: false, ...extra };
@@ -97,10 +98,12 @@ export function TaskDialog({
   };
   const load = (quiet = false) => {
     if (!quiet) setLoadError("");
+    const seq = saveSeq.current;
     tasksApi
       .get(taskId)
       .then((data) => {
-        if (!live.current) return;
+        // A change made while this was loading wins over the older copy.
+        if (!live.current || seq !== saveSeq.current) return;
         setTask(data.task);
         setTitle(data.task.title);
         setArea(data.task.area);
@@ -123,20 +126,26 @@ export function TaskDialog({
   /** true = saved. */
   async function save(patch: TaskInput, word = "Saved"): Promise<boolean> {
     if (!task) return false;
+    // Two quick changes can come back in the wrong order: only the newest one decides what's shown.
+    const mine = ++saveSeq.current;
     const before = task;
     setError("");
     setTask({ ...task, ...patch } as Task);
     try {
       const { task: next } = await tasksApi.update(task.id, patch);
-      accept(next);
+      if (!live.current) return true;
+      if (mine === saveSeq.current) accept(next);
       setSaved(word);
       window.setTimeout(() => live.current && setSaved(""), 1800);
       // History lines come from the server.
       tasksApi.get(task.id).then((d) => live.current && setEvents(d.events)).catch(() => undefined);
       return true;
     } catch (reason) {
-      setTask(before);
+      if (!live.current) return false;
+      if (mine === saveSeq.current) setTask(before);
       setError(say(reason, "That change couldn't be saved. Try again."));
+      // Show what the server really has (another change may have gone through meanwhile).
+      load(true);
       return false;
     }
   }

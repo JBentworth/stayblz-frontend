@@ -38,7 +38,8 @@ export function NewTaskDialog({
   /** From the page: the group and list you're looking at. */
   defaults?: Partial<Draft>;
   onClose: () => void;
-  onCreated: (task: Task) => void;
+  /** `problem` = something to tell the person after the dialog closes (files that didn't upload). */
+  onCreated: (task: Task, problem?: string) => void;
 }) {
   const blank: Draft = {
     title: "",
@@ -94,9 +95,12 @@ export function NewTaskDialog({
       const { task } = await tasksApi.create({ ...value, listId, details });
       const { failed } = await uploadAll(task.id, files, undefined, setProgress);
       clearDraft();
-      onCreated({ ...task, files: files.length - failed });
-      if (failed)
-        window.alert(`The task was made, but ${failed} file${failed > 1 ? "s" : ""} didn't upload. Open the task to add ${failed > 1 ? "them" : "it"} again.`);
+      onCreated(
+        { ...task, files: files.length - failed },
+        failed
+          ? `Task #${task.number} was made, but ${failed} file${failed > 1 ? "s" : ""} didn't upload. Open the task to add ${failed > 1 ? "them" : "it"} again.`
+          : undefined,
+      );
     } catch (reason) {
       setError(say(reason, "The task couldn't be saved. Try again."));
       setBusy(false);

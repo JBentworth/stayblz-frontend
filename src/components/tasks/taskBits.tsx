@@ -123,9 +123,14 @@ export function PeoplePicker({
             autoComplete="off"
             onChange={(e) => {
               const typed = e.target.value;
-              // Picking from the list fills the box with the exact name: add that person.
+              // Picking from the list fills the box with the exact name: add that person. While typing, an exact name
+              // only counts when no longer name starts with it ("Ann" waits while "Anna" is still possible).
+              const picked = (e.nativeEvent as InputEvent).inputType;
+              const fromList = !picked || picked === "insertReplacementText";
+              const lower = typed.toLowerCase();
               const hit = people.find((p) => p.name === typed && !value.includes(p.id));
-              if (hit) {
+              const longer = people.some((p) => p.name !== typed && !value.includes(p.id) && p.name.toLowerCase().startsWith(lower));
+              if (hit && (fromList || !longer)) {
                 onChange([...value, hit.id]);
                 setQuery("");
               } else setQuery(typed);
@@ -133,7 +138,8 @@ export function PeoplePicker({
             onKeyDown={(e) => {
               if (e.key === "Enter" && options.length) {
                 e.preventDefault();
-                onChange([...value, options[0].id]);
+                const q = query.trim().toLowerCase();
+                onChange([...value, (options.find((p) => p.name.toLowerCase() === q) ?? options[0]).id]);
                 setQuery("");
               }
             }}

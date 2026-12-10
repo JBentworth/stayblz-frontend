@@ -306,3 +306,30 @@ test("groups: a bugs-only group with lists, tasks filed in a list, grouped and c
   await page.getByRole("tab", { name: "Board" }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test("typing a name that's the start of a longer one waits for Enter; an older server's groups still load", async ({ page }) => {
+  const server = await mock(page, admin);
+  // Two people where one name starts the other ("Bo" / "Bo Diddley").
+  server.people.push({ id: "b0000000-0000-4000-8000-000000000001", name: "Bo", role: "member" });
+  server.people.push({ id: "b0000000-0000-4000-8000-000000000002", name: "Bo Diddley", role: "member" });
+  // A server one release behind sends groups without lists, order or a one-type setting.
+  for (const p of server.projects) {
+    delete p.lists;
+    delete p.position;
+    delete p.onlyKind;
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tasks");
+  await expect(page.getByRole("navigation", { name: "Groups" }).getByRole("button", { name: /Stayblz Chat/ })).toBeVisible();
+  await page.getByRole("button", { name: "+ New task" }).click();
+  const dialog = page.getByRole("dialog", { name: "New task" });
+  const who = dialog.getByLabel("For", { exact: true });
+  await who.pressSequentially("Bo");
+  // Not picked yet: "Bo Diddley" is still possible.
+  await expect(dialog.getByRole("button", { name: "Remove Bo" })).toHaveCount(0);
+  await expect(who).toHaveValue("Bo");
+  // Enter takes the exact name, not the first suggestion.
+  await who.press("Enter");
+  await expect(dialog.getByRole("button", { name: "Remove Bo", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Remove Bo Diddley" })).toHaveCount(0);
+});

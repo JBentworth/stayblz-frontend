@@ -169,7 +169,15 @@ export type TaskInput = Partial<
 
 export const tasksApi = {
   list: () =>
-    api.get<{ tasks: Task[]; people: TaskPerson[]; projects: Project[]; canManage: boolean; fileLimits?: FileLimits }>("/api/team-tasks"),
+    api
+      .get<{ tasks: Task[]; people: TaskPerson[]; projects: Project[]; canManage: boolean; fileLimits?: FileLimits }>("/api/team-tasks")
+      // A server one release behind (during a deploy) has no lists, order or one-type groups yet: fill them in.
+      .then((data) => ({
+        ...data,
+        tasks: (data.tasks ?? []).map((t) => ({ ...t, listId: t.listId ?? null })),
+        people: data.people ?? [],
+        projects: (data.projects ?? []).map((p) => ({ ...p, position: p.position ?? 0, onlyKind: p.onlyKind ?? null, lists: p.lists ?? [] })),
+      })),
   get: (id: string) =>
     api.get<{ task: Task; comments: TaskComment[]; files: TaskFile[]; events: TaskEvent[] }>(`/api/team-tasks/${id}`),
   create: (input: TaskInput) => api.post<{ task: Task }>("/api/team-tasks", input),

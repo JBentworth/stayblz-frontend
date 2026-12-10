@@ -222,6 +222,13 @@ export default function TeamTasks() {
     (tasks ?? []).filter((t) => t.status !== "done" && t.projectId === pid && (lid ? t.listId === lid : !t.listId)).length;
   const currentProject = projects.find((p) => p.id === projectId);
   const currentList = currentProject?.lists.find((l) => l.id === listId);
+  // An old link (or another person's delete) can point at a group or list that's gone: show All tasks / the group.
+  const staleGroup = !!tasks && projectId !== "all" && projectId !== "none" && !currentProject;
+  const staleList = !!tasks && !!listId && listId !== "none" && !!currentProject && !currentList;
+  useEffect(() => {
+    if (staleGroup) setParam("project", null, false, { list: null });
+    else if (staleList) setParam("list", null);
+  }, [staleGroup, staleList]); // eslint-disable-line react-hooks/exhaustive-deps
   const shared = { people, projects, onOpen: (id: string) => open(id), onMove: (t: Task, s: TaskStatus) => void move(t, s) };
 
   return (
@@ -474,9 +481,13 @@ export default function TeamTasks() {
           meId={meId}
           defaults={currentProject ? { projectId: currentProject.id, listId: currentList?.id ?? null } : undefined}
           onClose={() => setCreating(false)}
-          onCreated={(task) => {
+          onCreated={(task, problem) => {
             upsert(task);
             setCreating(false);
+            if (problem) {
+              setNotice(problem);
+              window.setTimeout(() => setNotice((now) => (now === problem ? "" : now)), 10_000);
+            }
           }}
         />
       )}
