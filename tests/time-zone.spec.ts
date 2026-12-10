@@ -59,6 +59,11 @@ test("Paddock on a Manila device shows meeting times in Mountain Time", async ({
   server.addMeeting({ hostId: HANA.id, hostName: HANA.displayName, title: "Morning works", scheduledFor: start } as never);
   await page.goto("/paddock");
   await expect(page.getByText(/Tomorrow at 9:00 AM – 10:00 AM M[SD]T/)).toBeVisible();
+  // The header clock (every signed-in page) ticks in Utah time too, never the device's Manila time.
+  const clock = page.locator("header .gx-clock");
+  await expect(clock).toContainText(/M[SD]T/);
+  const utahNow = await page.evaluate(async () => (await import("/src/appTime.ts")).fmt(Date.now(), { hour: "numeric", minute: "2-digit" }));
+  await expect(clock).toContainText(utahNow.replace(/ [AP]M$/, ""));
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Schedule a meeting" }).getByText(/Times are in Mountain Time \(Utah, M[SD]T\)/)).toBeVisible();
   await context.close();

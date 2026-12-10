@@ -27,6 +27,7 @@ import { useUpdates } from "./updates/UpdatesContext";
 import { useNotifications } from "../notifications/NotificationsContext";
 import { NotificationBell, NotificationPrompt, NotificationToasts } from "../notifications/NotificationUI";
 import { InstallButton } from "../install/InstallGuide";
+import HeaderClock from "./HeaderClock";
 import PaddockAlerts from "../notifications/PaddockAlerts";
 import { CHAT_NAME, TEAM_CHAT_NAME } from "./messenger/brand";
 import { TV_NAME } from "./tv/brand";
@@ -741,6 +742,7 @@ export default function Layout() {
         </form>
 
         <div className="gx-actions">
+          <HeaderClock />
           <button
             type="button"
             className="gx-icon-btn gx-mobile-only"

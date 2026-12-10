@@ -325,6 +325,26 @@ html[data-theme="dark"] .gx-layer {
   margin-left: auto;
   flex: none;
 }
+/* Live clock (Utah time), first in the header's actions. Hidden on narrow screens where the icons need the room. */
+.gx-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--gx-border);
+  border-radius: 999px;
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+}
+.gx-clock-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gx-accent); }
+.gx-clock-zone { color: var(--gx-muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; }
+@media (max-width: 760px) { .gx-clock { display: none; } }
 .gx-icon-btn {
   position: relative;
   display: inline-grid;
