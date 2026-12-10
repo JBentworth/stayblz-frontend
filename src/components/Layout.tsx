@@ -559,6 +559,19 @@ export default function Layout() {
         <span className="gx-nav-icon"><SubscriptionIcon /></span>
         <span className="gx-label">Billing</span>
       </NavLink>
+      {/* Team tasks: admins and the people an admin added to the board (QA, bosses). */}
+      {(user?.teamTasks || canUse(user, "admin")) && (
+        <NavLink
+          className={itemClass}
+          to="/tasks"
+          aria-label="Team tasks"
+          title="Team tasks"
+          onClick={closeMenu}
+        >
+          <span className="gx-nav-icon"><TasksIcon /></span>
+          <span className="gx-label">Team tasks</span>
+        </NavLink>
+      )}
       {canUse(user, "admin") && (
         <>
           <NavLink
@@ -570,16 +583,6 @@ export default function Layout() {
           >
             <span className="gx-nav-icon"><EntriesIcon /></span>
             <span className="gx-label">Publish racing</span>
-          </NavLink>
-          <NavLink
-            className={itemClass}
-            to="/tasks"
-            aria-label="Team tasks"
-            title="Team tasks"
-            onClick={closeMenu}
-          >
-            <span className="gx-nav-icon"><TasksIcon /></span>
-            <span className="gx-label">Team tasks</span>
           </NavLink>
           <NavLink
             className={itemClass}

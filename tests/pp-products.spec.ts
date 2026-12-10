@@ -87,7 +87,8 @@ test("cart preview deduplicates selections, persists per account, and never enab
 }) => {
   const writes: string[] = [];
   page.on("request", (r) => {
-    if (r.method() !== "GET") writes.push(r.url());
+    // The start-up sign-in check is a POST (it may renew the cookie) but saves nothing.
+    if (r.method() !== "GET" && !r.url().endsWith("/api/auth/session")) writes.push(r.url());
   });
   await page.goto("/pps/detailed-racecard?date=2026-11-05");
   await expect(

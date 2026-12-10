@@ -263,6 +263,10 @@
 .au-page :is(.au-field, .ld-field) :is(input, select):focus,
 .au-page .roles select:focus {
   outline: none;
+  /* Set here on purpose: the old public-page sheet (landing.css, loaded once any public page was opened)
+     paints a focused .ld-field input dark green, which made typed passwords unreadable in light mode. */
+  background: var(--gx-field-strong);
+  color: var(--gx-text);
   border-color: var(--gx-accent);
   box-shadow: 0 0 0 4px var(--gx-accent-soft);
 }

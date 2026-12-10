@@ -1423,3 +1423,10 @@ section + section .league-label { margin-top: 22px; }
     font-size: 16px !important;
   }
 }
+
+/* Password boxes with our own Show/Hide button (components/PasswordField.tsx): hide the browser's own reveal eye
+   (Microsoft Edge) so there is one button and it always matches what's on screen. */
+.ld-password input::-ms-reveal,
+.ld-password input::-ms-clear {
+  display: none;
+}

@@ -616,8 +616,10 @@ test("password setup and recovery reveal each field without submitting the form"
   await page.getByRole("button", { name: "Save password", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Passwords do not match.");
   expect(saves).toBe(0);
+  // Sending the form hides both passwords again (they aren't left on screen).
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(confirmation).toHaveAttribute("type", "password");
   await confirmation.fill("NewTestOnlyPassword123");
-  await page.getByRole("button", { name: "Hide confirm password", exact: true }).click();
   await page.getByRole("button", { name: "Save password", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Password saved", exact: true })).toBeVisible();
   expect(saves).toBe(1);
@@ -651,4 +653,86 @@ test("password Show controls stay usable on phones and desktop in both themes", 
   await page.goto("/auth/confirm?recovery=1#access_token=fixture-access&refresh_token=fixture-refresh&type=recovery");
   await page.getByRole("button", { name: "Show new password", exact: true }).click();
   await page.screenshot({ path: "test-results/reset-password-mobile.png", fullPage: true });
+});
+
+// QA's "HTTP 401 auth error" (2026-12-10): the start-up check used to be GET /api/auth/me → 401 → refresh, a red
+// error in the console on every visit. Now one POST /api/auth/session answers {user: null} or renews by itself.
+test("a signed-out visit asks once and never gets a 401", async ({ page }) => {
+  const asked: string[] = [];
+  const refused: string[] = [];
+  page.on("response", (r) => r.status() === 401 && refused.push(new URL(r.url()).pathname));
+  await page.route("**/api/auth/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    asked.push(path);
+    if (path === "/api/auth/session") return route.fulfill({ json: { user: null } });
+    return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+  });
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await page.waitForTimeout(400);
+  // Only the session check (dev mode's StrictMode may ask it twice): no /me, no refresh.
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.every((p) => p === "/api/auth/session")).toBe(true);
+  expect(refused.filter((p) => p.startsWith("/api/auth/"))).toEqual([]);
+});
+
+test("a returning member is let in by the session check, and the pass is renewed before it runs out", async ({ page }) => {
+  const asked: string[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.session", "1"));
+  await page.route("**/api/auth/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    asked.push(path);
+    // 301 s left: the keeper renews 5 minutes early, so about a second from now.
+    if (path === "/api/auth/session") return route.fulfill({ json: { user, passSeconds: 301 } });
+    if (path === "/api/auth/refresh") return route.fulfill({ json: { user } });
+    return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+  });
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect.poll(() => asked.filter((p) => p === "/api/auth/refresh").length, { timeout: 8000 }).toBe(1);
+  expect(asked).not.toContain("/api/auth/me");
+  // Renewed: the next one is about an hour away, not straight after.
+  const ends = await page.evaluate(() => Number(localStorage.getItem("stayblz.pass")));
+  expect(ends - Date.now()).toBeGreaterThan(50 * 60_000);
+});
+
+// The password "Show" bug (2026-12-10): a shown password is a plain text box, and phones capitalised/"corrected"
+// it ("secret" → "Secret"), so the log in failed; Microsoft Edge also drew its own eye next to our button.
+test("Show password keeps the typing exactly as typed and hides again when the form is sent", async ({ page }) => {
+  await page.route("**/api/auth/login", (route) => route.fulfill({ status: 401, json: { error: "Incorrect email or password." } }));
+  await page.goto("/login");
+  const box = page.getByLabel("Password", { exact: true });
+  await expect(box).toHaveAttribute("type", "password");
+  for (const [name, value] of [["autocapitalize", "none"], ["autocorrect", "off"], ["spellcheck", "false"]])
+    await expect(box).toHaveAttribute(name, value);
+  await page.getByLabel("Email", { exact: true }).fill("member@example.test");
+  await box.fill("secret password");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(box).toHaveAttribute("type", "text");
+  await expect(box).toHaveValue("secret password");
+  await expect(page.getByRole("button", { name: "Hide password" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByText("Incorrect email or password.")).toBeVisible();
+  await expect(box).toHaveAttribute("type", "password");
+  await expect(page.getByRole("button", { name: "Show password" })).toBeVisible();
+});
+
+test("the password box stays readable while typing, even after a public page loaded its older styles", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/faq");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  // Same tab, no reload: the FAQ page's stylesheet stays on the page, as it does for a real visitor.
+  await page.evaluate(() => {
+    history.pushState({}, "", "/login");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const box = page.getByLabel("Password", { exact: true });
+  await box.click();
+  await box.pressSequentially("Secret123!");
+  const look = await box.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { background: style.backgroundColor, color: style.color };
+  });
+  expect(look.background).not.toBe("rgb(27, 48, 35)"); // the retired dark-green focus colour
+  expect(look.color).toBe("rgb(11, 19, 36)");
 });

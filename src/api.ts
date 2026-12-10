@@ -1,4 +1,5 @@
 import { netStatus } from "./netStatus";
+import { markPass } from "./passClock";
 
 const TOKEN_KEY = "stayblz.token";
 let memoryToken: string | null = null;
@@ -104,6 +105,30 @@ function timeoutSignal(ms: number, outer?: AbortSignal | null) {
 }
 
 let refreshPending: Promise<boolean> | null = null;
+/** The server said no to the last renewal (signed out elsewhere, cookie gone): not worth asking again. */
+export let renewRefused = false;
+/**
+ * Renews the one-hour sign-in pass from the refresh cookie. One renewal at a time for the whole page;
+ * `true` = renewed. Used after a 401 and, ahead of time, by sessionKeeper.ts (so most requests never see a 401).
+ */
+export function renewPass(): Promise<boolean> {
+  if (!refreshPending)
+    refreshPending = fetch(`${API_BASE}/api/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+    })
+      .then((response) => {
+        if (response.ok) markPass();
+        renewRefused = response.status === 401;
+        return response.ok;
+      })
+      .catch(() => false)
+      .finally(() => {
+        refreshPending = null;
+      });
+  return refreshPending;
+}
 async function request<T>(
   path: string,
   options: RequestInit & { longPoll?: boolean; timeoutMs?: number } = {},
@@ -150,18 +175,7 @@ async function request<T>(
     !renewed &&
     !options.signal?.aborted
   ) {
-    if (!refreshPending)
-      refreshPending = fetch(`${API_BASE}/api/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-      })
-        .then((response) => response.ok)
-        .catch(() => false)
-        .finally(() => {
-          refreshPending = null;
-        });
-    if (await refreshPending) return request<T>(path, { ...options, longPoll, timeoutMs }, true);
+    if (await renewPass()) return request<T>(path, { ...options, longPoll, timeoutMs }, true);
   }
   let data: unknown;
   try {
@@ -232,18 +246,7 @@ export async function apiRaw(path: string, init: RequestInit = {}, renewed = fal
     throw new ApiError(0, friendly.network, "network");
   }
   if (res.status === 401 && !renewed && !init.signal?.aborted) {
-    if (!refreshPending)
-      refreshPending = fetch(`${API_BASE}/api/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-      })
-        .then((response) => response.ok)
-        .catch(() => false)
-        .finally(() => {
-          refreshPending = null;
-        });
-    if (await refreshPending) return apiRaw(path, init, true);
+    if (await renewPass()) return apiRaw(path, init, true);
   }
   if ([502, 503, 504].includes(res.status)) netStatus.unreachable();
   else netStatus.reachable();
@@ -303,18 +306,7 @@ export async function apiUpload<T>(
     xhr.send(body);
   });
   if (answer.status === 401 && !renewed) {
-    if (!refreshPending)
-      refreshPending = fetch(`${API_BASE}/api/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-      })
-        .then((response) => response.ok)
-        .catch(() => false)
-        .finally(() => {
-          refreshPending = null;
-        });
-    if (await refreshPending) return apiUpload<T>(path, body, headers, onProgress, true);
+    if (await renewPass()) return apiUpload<T>(path, body, headers, onProgress, true);
   }
   if ([502, 503, 504].includes(answer.status)) netStatus.unreachable();
   else netStatus.reachable();

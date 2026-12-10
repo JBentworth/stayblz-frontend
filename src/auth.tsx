@@ -14,6 +14,8 @@ import { clearAccountDrafts } from "./components/ui/useDraft";
 import { endActiveCall } from "./components/paddock/engine/store";
 import { runLogoutHooks } from "./logoutHooks";
 import { primedSession, rememberSession, sessionHint, usedPrimedSession } from "./sessionHint";
+import { markPass } from "./passClock";
+import { startSessionKeeper, stopSessionKeeper } from "./sessionKeeper";
 
 interface AuthState {
   user: User | null;
@@ -49,15 +51,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
       });
     // public/boot.js may have asked already, while the app was downloading.
-    async function check(): Promise<{ user: User }> {
-      const asked = primedSession<{ user?: User; signedOut?: boolean }>();
+    async function check(): Promise<{ user: User; passSeconds?: number }> {
+      const asked = primedSession<{ user?: User; passSeconds?: number; signedOut?: boolean }>();
       if (asked) {
         const early = await asked;
         usedPrimedSession();
-        if (early?.user) return { user: early.user };
-        // It already tried to renew the session and the server said no: that answer is final.
+        if (early?.user) return { user: early.user, passSeconds: early.passSeconds };
+        // It already asked (and renewed if it could), and the server said "signed out": that answer is final.
         if (early?.signedOut) throw new ApiError(401, "Sign in to continue.");
       }
+      // One question that renews an ended pass itself and answers {user: null} when signed out: no 401 in the
+      // console on every visit (QA report, 2026-12-10).
+      let answer: { user?: User | null; passSeconds?: number } | undefined;
+      try {
+        answer = await api.post<{ user?: User | null; passSeconds?: number }>("/api/auth/session", {}, {
+          signal: controller.signal,
+          timeoutMs: 15_000,
+        });
+      } catch (error) {
+        // An API from before this change (404 during a release) or a failed answer: ask the old way below.
+        // A timeout or no network (status 0) is not asked twice.
+        if (controller.signal.aborted || !(error instanceof ApiError) || error.status < 400) throw error;
+      }
+      if (answer?.user) return { user: answer.user, passSeconds: answer.passSeconds };
+      if (answer?.user === null) throw new ApiError(401, "Sign in to continue.");
       try {
         return await api.get<{ user: User }>("/api/auth/me", {
           signal: controller.signal,
@@ -71,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     async function restore() {
       try {
-        let response: { user: User } | undefined;
+        let response: { user: User; passSeconds?: number } | undefined;
         const waits = [1000, 2000, 3000, 5000, 8000, 10000];
         for (let attempt = 0; ; attempt++) {
           try {
@@ -86,6 +103,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         if (!controller.signal.aborted && epoch.current === start) {
           rememberSession(true);
+          // Only a time the server gave (the /me fallback doesn't say): unknown = the keeper checks soon.
+          if (typeof response.passSeconds === "number") markPass(response.passSeconds);
           setUser(response.user);
         }
       } catch (error) {
@@ -111,9 +130,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ++epoch.current;
     setToken(null);
     rememberSession(!!next);
+    // No markPass() here: saving a profile or "View as" returns the user but doesn't renew the pass.
     setUser(next);
     setRestoreError("");
   }, []);
+  // Signed in: renew the pass before it runs out. Signed out: stop.
+  const signedInId = user?.id ?? "";
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (signedInId) startSessionKeeper();
+    // Forget the shared clock only on a real sign-out, not while this tab is still starting up.
+    else stopSessionKeeper(wasSignedIn.current);
+    wasSignedIn.current = !!signedInId;
+  }, [signedInId]);
   const value = useMemo<AuthState>(
     () => ({
       user,
@@ -129,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           throw new Error("The sign-in request was cancelled.");
         setToken(response.token ?? null);
         rememberSession(true);
+        markPass();
         setUser(response.user);
         setRestoreError("");
         return response.user;

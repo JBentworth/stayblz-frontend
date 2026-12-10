@@ -25,6 +25,8 @@ export interface User {
     bio?: string;
   };
   preferences?: { marketingOptIn: boolean; updatesSeenAt: string; updatesPopup: boolean };
+  /** On the Team tasks board: admins, or someone an admin added (QA, bosses). */
+  teamTasks?: boolean;
 }
 
 /** Chat list rows from /api/messages and /api/team-messages. */

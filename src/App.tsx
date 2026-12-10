@@ -384,7 +384,7 @@ export default function App() {
         )}
         <Route
           path="/tasks"
-          element={canUse(user, "admin") ? <TeamTasks /> : <StatusPage kind="not-found" />}
+          element={user?.teamTasks || canUse(user, "admin") ? <TeamTasks /> : <StatusPage kind="not-found" />}
         />
         <Route
           path="/administration"
