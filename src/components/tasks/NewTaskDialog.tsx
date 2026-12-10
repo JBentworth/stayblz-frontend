@@ -17,7 +17,7 @@ import {
   type TaskInput,
   type TaskPerson,
 } from "./tasksApi";
-import { PeoplePicker } from "./taskBits";
+import { ClipIcon, PeoplePicker, takeFiles } from "./taskBits";
 import { StagedFiles } from "./TaskFiles";
 import { say, uploadAll } from "./TaskDialog";
 
@@ -111,7 +111,7 @@ export function NewTaskDialog({
     <Modal label="New task" onClose={onClose} className="modal-wide tk-dialog gx-layer">
       <DialogHead kicker="Team tasks" title="New task" onClose={onClose} />
       <form
-        className="dlg tk-new"
+        className="dlg tk-newform"
         onSubmit={submit}
         onPaste={(e) => {
           if (e.clipboardData.files.length) {
@@ -133,14 +133,14 @@ export function NewTaskDialog({
             </button>
           </p>
         )}
-        <label className="tk-field">
+        <label className="tk-field tk-new-title">
           <span>Title</span>
           <input
             required
             maxLength={160}
             value={value.title}
             onChange={(e) => set({ title: e.target.value })}
-            placeholder="What's wrong or what's needed? (e.g. “Show password hides itself on iPhone”)"
+            placeholder="What's wrong or what's needed?"
             autoFocus
           />
         </label>
@@ -240,12 +240,12 @@ export function NewTaskDialog({
             <input maxLength={60} value={value.area} onChange={(e) => set({ area: e.target.value })} placeholder="Chat, Paddock, Billing…" />
           </label>
         </div>
-        <div className="tk-pick">
-          <label className="btn btn-quiet">
-            Add files
-            <input type="file" accept={FILE_ACCEPT} multiple hidden onChange={(e) => e.target.files && addFiles(e.target.files)} />
+        <div className="tk-drop">
+          <label className="tk-link tk-file-pick">
+            <ClipIcon /> Add files
+            <input type="file" className="tk-file-input" accept={FILE_ACCEPT} multiple onChange={(e) => addFiles(takeFiles(e.target))} />
           </label>
-          <span className="tk-muted">Screenshots, screen recordings or PDFs. You can also paste a screenshot (Ctrl+V) or drop files here.</span>
+          <span className="tk-muted">Screenshots, screen recordings or PDFs. You can also paste (Ctrl+V) or drop them here.</span>
           <StagedFiles files={files} onChange={setFiles} />
         </div>
         {progress && (

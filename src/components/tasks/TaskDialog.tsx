@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./tasks.css";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
@@ -23,7 +23,7 @@ import {
   type TaskInput,
   type TaskPerson,
 } from "./tasksApi";
-import { DueChip, MentionText, PeoplePicker, personName } from "./taskBits";
+import { MentionText, PeoplePicker, dueState, personName, takeFiles } from "./taskBits";
 import { FileTiles } from "./TaskFiles";
 import { Composer, Timeline } from "./Activity";
 
@@ -90,6 +90,14 @@ export function TaskDialog({
   const [copying, setCopying] = useState(false);
   const live = useRef(true);
   const saveSeq = useRef(0);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  // The title box grows with the title (it wraps instead of being cut off on phones).
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [title, task?.id]);
 
   const accept = (next: Task, extra?: Partial<Task>) => {
     const merged = { ...next, comments: comments.length, files: files.length, unseen: false, ...extra };
@@ -168,6 +176,8 @@ export function TaskDialog({
   }
 
   async function removeFile(file: TaskFile) {
+    if (!(await confirm({ title: "Remove this file?", message: `${file.name} is deleted for everyone. This can't be undone.`, confirmLabel: "Remove file", tone: "danger" })))
+      return;
     try {
       await tasksApi.removeFile(file.id);
       setFiles((old) => old.filter((f) => f.id !== file.id));
@@ -233,7 +243,61 @@ export function TaskDialog({
 
   return (
     <Modal label={task ? `Task #${task.number}` : "Task"} onClose={onClose} className="modal-wide tk-dialog tk-task gx-layer">
-      <DialogHead kicker={project ? (list ? `${project.name} · ${list.name}` : project.name) : "Team tasks"} title={task ? `Task #${task.number}` : "Opening…"} onClose={onClose} />
+      <DialogHead
+        kicker={
+          task ? (
+            <>
+              #{task.number}
+              {project && (
+                <>
+                  {" · "}
+                  {project.name}
+                  {list && ` › ${list.name}`}
+                </>
+              )}
+            </>
+          ) : (
+            "Team tasks"
+          )
+        }
+        title={
+          task ? (
+            <textarea
+              ref={titleRef}
+              className="tk-title-input"
+              aria-label="Title"
+              rows={1}
+              maxLength={160}
+              value={title}
+              onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
+              onBlur={() => {
+                const next = title.trim();
+                if (!next) setTitle(task.title);
+                else if (next !== task.title) void save({ title: next }, "Title saved");
+              }}
+              onKeyDown={(e) => {
+                // Enter saves (but not while an input method is still composing a word).
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  (e.target as HTMLTextAreaElement).blur();
+                }
+              }}
+            />
+          ) : (
+            "Opening…"
+          )
+        }
+        onClose={onClose}
+      />
+      {/* Always in the page (empty = hidden) so screen readers hear "Saved" when it changes. */}
+      <p className="tk-status-line" role="status" aria-live="polite">
+        {task && !error ? saved : ""}
+      </p>
+      {task && error && (
+        <p className="tk-status-line is-error" role="alert">
+          {error}
+        </p>
+      )}
       {loadError ? (
         <div className="dlg">
           <p className="tk-error" role="alert">
@@ -257,23 +321,10 @@ export function TaskDialog({
       ) : (
         <div className="dlg tk-detail">
           <div className="tk-detail-main">
-            <label className="tk-field">
-              <span className="sr-only">Title</span>
-              <input
-                className="tk-title-input"
-                aria-label="Title"
-                maxLength={160}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                onBlur={() => title.trim() && title.trim() !== task.title && void save({ title: title.trim() }, "Title saved")}
-                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-              />
-            </label>
-
             <section className="tk-section" aria-labelledby="tk-desc">
               <div className="tk-section-head">
                 <h3 id="tk-desc">Description</h3>
-                {!editingDetails && (
+                {!editingDetails && task.details && (
                   <button
                     type="button"
                     className="tk-link"
@@ -282,7 +333,7 @@ export function TaskDialog({
                       setEditingDetails(true);
                     }}
                   >
-                    {task.details ? "Edit description" : "Write a description"}
+                    Edit
                   </button>
                 )}
               </div>
@@ -313,7 +364,16 @@ export function TaskDialog({
                   <MentionText text={task.details} people={people} />
                 </p>
               ) : (
-                <p className="tk-muted">No description yet.</p>
+                <button
+                  type="button"
+                  className="tk-placeholder"
+                  onClick={() => {
+                    setDetails("");
+                    setEditingDetails(true);
+                  }}
+                >
+                  Add a description…
+                </button>
               )}
             </section>
 
@@ -388,7 +448,7 @@ export function TaskDialog({
                 <h3 id="tk-files">Files {taskFiles.length > 0 && <small>({taskFiles.length})</small>}</h3>
                 <label className="tk-link tk-file-pick">
                   + Add files
-                  <input type="file" accept={FILE_ACCEPT} multiple hidden onChange={(e) => e.target.files && void addFiles(e.target.files)} />
+                  <input type="file" className="tk-file-input" accept={FILE_ACCEPT} multiple onChange={(e) => void addFiles(takeFiles(e.target))} />
                 </label>
               </div>
               {taskFiles.length ? (
@@ -470,19 +530,21 @@ export function TaskDialog({
           </div>
 
           <aside className="tk-detail-side" aria-label="Task details">
-            <label className="tk-field">
-              <span>Step</span>
-              <select value={task.status} onChange={(e) => void save({ status: e.target.value as Task["status"] }, "Moved")}>
-                {STATUSES.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <PeoplePicker label="For" people={people} value={task.assigneeIds} onChange={(ids) => void save({ assigneeIds: ids }, "People saved")} />
-            <div className="tk-pair">
-              <label className="tk-field">
+            <div className="tk-props">
+              <label className="tk-prop">
+                <span>Step</span>
+                <select value={task.status} onChange={(e) => void save({ status: e.target.value as Task["status"] }, "Moved")}>
+                  {STATUSES.map((s) => (
+                    <option key={s.key} value={s.key}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="tk-prop tk-prop-people">
+                <PeoplePicker label="For" people={people} value={task.assigneeIds} onChange={(ids) => void save({ assigneeIds: ids }, "People saved")} />
+              </div>
+              <label className="tk-prop">
                 <span>Priority</span>
                 <select value={task.priority} onChange={(e) => void save({ priority: e.target.value as Task["priority"] })}>
                   {PRIORITIES.map((p) => (
@@ -492,7 +554,7 @@ export function TaskDialog({
                   ))}
                 </select>
               </label>
-              <label className="tk-field">
+              <label className="tk-prop">
                 <span>Type</span>
                 <select
                   value={task.kind}
@@ -507,9 +569,8 @@ export function TaskDialog({
                   ))}
                 </select>
               </label>
-            </div>
-            <div className="tk-pair">
-              <label className="tk-field">
+              {project?.onlyKind && <p className="tk-prop-note">{project.name} only takes {KIND_PLURAL[project.onlyKind]}.</p>}
+              <label className="tk-prop">
                 <span>Group</span>
                 <select value={task.projectId ?? ""} onChange={(e) => void save({ projectId: e.target.value || null, listId: null }, "Moved")}>
                   <option value="">No group</option>
@@ -520,50 +581,40 @@ export function TaskDialog({
                   ))}
                 </select>
               </label>
-              <label className="tk-field">
-                <span>List</span>
-                <select
-                  value={task.listId ?? ""}
-                  disabled={!project?.lists.length}
-                  onChange={(e) => void save({ listId: e.target.value || null }, "Moved")}
-                >
-                  <option value="">{project?.lists.length ? "No list" : "—"}</option>
-                  {(project?.lists ?? []).map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {project?.onlyKind && <p className="tk-muted tk-note">{project.name} only takes {KIND_PLURAL[project.onlyKind]}.</p>}
-            <div className="tk-pair">
-              <label className="tk-field">
+              {!!project?.lists.length && (
+                <label className="tk-prop">
+                  <span>List</span>
+                  <select value={task.listId ?? ""} onChange={(e) => void save({ listId: e.target.value || null }, "Moved")}>
+                    <option value="">No list</option>
+                    {project.lists.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="tk-prop">
                 <span>Start</span>
                 <input type="date" value={task.startOn ?? ""} max={task.dueOn ?? undefined} onChange={(e) => void save({ startOn: e.target.value || null })} />
               </label>
-              <label className="tk-field">
+              <label className={`tk-prop is-due-${dueState(task)}`}>
                 <span>Due</span>
                 <input type="date" value={task.dueOn ?? ""} min={task.startOn ?? undefined} onChange={(e) => void save({ dueOn: e.target.value || null })} />
               </label>
+              <label className="tk-prop">
+                <span>Area</span>
+                <input
+                  maxLength={60}
+                  value={area}
+                  placeholder="Optional"
+                  onChange={(e) => setArea(e.target.value)}
+                  onBlur={() => area.trim() !== task.area && void save({ area: area.trim() })}
+                />
+              </label>
             </div>
-            <DueChip task={task} />
-            <label className="tk-field">
-              <span>
-                Area <small>Optional</small>
-              </span>
-              <input
-                maxLength={60}
-                value={area}
-                placeholder="Chat, Paddock, Billing…"
-                onChange={(e) => setArea(e.target.value)}
-                onBlur={() => area.trim() !== task.area && void save({ area: area.trim() })}
-              />
-            </label>
-            <p className="tk-muted tk-facts">
-              Reported by {personName(people, task.createdBy)}
-              <br />
-              {fmtDateTime(task.createdAt)}
+            <p className="tk-facts">
+              Reported by {personName(people, task.createdBy)}, {fmtDateTime(task.createdAt)}
               {task.doneAt && (
                 <>
                   <br />
@@ -571,27 +622,19 @@ export function TaskDialog({
                 </>
               )}
             </p>
-            <p className="tk-saved" role="status" aria-live="polite">
-              {saved}
-            </p>
-            {error && (
-              <p className="tk-error" role="alert">
-                {error}
-              </p>
-            )}
             <div className="tk-side-actions">
-              <button type="button" className="btn btn-quiet" onClick={copyLink}>
+              <button type="button" className="tk-link" onClick={copyLink}>
                 Copy link
               </button>
-              <button type="button" className="btn btn-quiet" onClick={() => void copyText()}>
-                Copy title and description
+              <button type="button" className="tk-link" onClick={() => void copyText()}>
+                Copy text
               </button>
-              <button type="button" className="btn btn-quiet" onClick={duplicate} disabled={copying}>
+              <button type="button" className="tk-link" onClick={duplicate} disabled={copying}>
                 {copying ? "Copying…" : "Duplicate"}
               </button>
               {canDelete && (
-                <button type="button" className="btn btn-danger" onClick={remove}>
-                  Delete task
+                <button type="button" className="tk-link is-danger" onClick={remove}>
+                  Delete
                 </button>
               )}
             </div>

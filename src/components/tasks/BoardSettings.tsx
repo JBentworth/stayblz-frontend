@@ -261,38 +261,89 @@ export function ProjectDialog({
   return (
     <Modal label={project ? "Edit group" : "New group"} onClose={onClose} className="tk-dialog gx-layer">
       <DialogHead kicker="Team tasks" title={project ? "Edit group" : "New group"} onClose={onClose} />
-      <form className="dlg" onSubmit={submit}>
-        <label className="tk-field">
-          <span>Name</span>
-          <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Stayblz bugs, Paddock, Billing" autoFocus />
-        </label>
-        <label className="tk-field">
-          <span>
-            About <small>Optional</small>
-          </span>
-          <input maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What this group is for" />
-        </label>
-        <label className="tk-field">
-          <span>Takes</span>
-          <select value={onlyKind} onChange={(e) => setOnlyKind(e.target.value as TaskKind | "")}>
-            <option value="">Any type of task</option>
-            {KINDS.map((k) => (
-              <option key={k.key} value={k.key}>
-                Only {KIND_PLURAL[k.key]}
-              </option>
+      <div className="dlg tk-group-dlg">
+        <form id="tk-group-form" className="tk-group-form" onSubmit={submit}>
+          <label className="tk-field">
+            <span>Name</span>
+            <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Stayblz bugs, Paddock, Billing" autoFocus />
+          </label>
+          <label className="tk-field">
+            <span>
+              About <small>Optional</small>
+            </span>
+            <input maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What this group is for" />
+          </label>
+          <label className="tk-field">
+            <span>Takes</span>
+            <select value={onlyKind} onChange={(e) => setOnlyKind(e.target.value as TaskKind | "")}>
+              <option value="">Any type of task</option>
+              {KINDS.map((k) => (
+                <option key={k.key} value={k.key}>
+                  Only {KIND_PLURAL[k.key]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <fieldset className="tk-colors">
+            <legend>Colour</legend>
+            {COLORS.map((c) => (
+              <label key={c} className={`tk-color is-${c}${color === c ? " is-on" : ""}`}>
+                <input type="radio" name="tk-color" value={c} checked={color === c} onChange={() => setColor(c)} />
+                <span className="tk-dot" aria-hidden="true" />
+                {COLOR_WORD[c]}
+              </label>
             ))}
-          </select>
-        </label>
-        <fieldset className="tk-colors">
-          <legend>Colour</legend>
-          {COLORS.map((c) => (
-            <label key={c} className={`tk-color is-${c}${color === c ? " is-on" : ""}`}>
-              <input type="radio" name="tk-color" value={c} checked={color === c} onChange={() => setColor(c)} />
-              <span className="tk-dot" aria-hidden="true" />
-              {COLOR_WORD[c]}
-            </label>
-          ))}
-        </fieldset>
+          </fieldset>
+        </form>
+        {project ? (
+          <section className="tk-lists-edit" aria-labelledby="tk-lists-title">
+            <h3 id="tk-lists-title">Lists in this group</h3>
+            <p className="tk-muted">Split the group up, e.g. Log in, Chat, Paddock. Lists save as you change them.</p>
+            {lists.length > 0 && (
+              <ul className="tk-list-rows">
+                {lists.map((l, i) => (
+                  <li key={l.id}>
+                    <input
+                      aria-label={`Name of the list ${l.name}`}
+                      defaultValue={l.name}
+                      maxLength={60}
+                      onBlur={(e) => void renameList(l, e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), e.currentTarget.blur())}
+                    />
+                    <button type="button" className="btn btn-quiet" aria-label={`Move ${l.name} up`} disabled={i === 0} onClick={() => void moveList(i, -1)}>
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-quiet"
+                      aria-label={`Move ${l.name} down`}
+                      disabled={i === lists.length - 1}
+                      onClick={() => void moveList(i, 1)}
+                    >
+                      ↓
+                    </button>
+                    {(l.createdBy === meId || canManage) && (
+                      <button type="button" className="btn btn-quiet" aria-label={`Delete the list ${l.name}`} onClick={() => void removeList(l)}>
+                        ×
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form className="tk-inline-add" onSubmit={addList}>
+              <label className="sr-only" htmlFor="tk-new-list">
+                New list name
+              </label>
+              <input id="tk-new-list" maxLength={60} value={newList} onChange={(e) => setNewList(e.target.value)} placeholder="New list name" />
+              <button type="submit" className="btn btn-quiet" disabled={!newList.trim()}>
+                Add list
+              </button>
+            </form>
+          </section>
+        ) : (
+          <p className="tk-muted">After you make the group you can add lists inside it.</p>
+        )}
         {error && (
           <p className="tk-error" role="alert">
             {error}
@@ -307,60 +358,11 @@ export function ProjectDialog({
           <button type="button" className="btn btn-quiet" onClick={onClose}>
             {project ? "Close" : "Cancel"}
           </button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button type="submit" form="tk-group-form" className="btn btn-primary" disabled={busy}>
             {busy ? "Saving…" : project ? "Save" : "Create group"}
           </button>
         </div>
-      </form>
-      {project ? (
-        <section className="dlg tk-lists-edit" aria-labelledby="tk-lists-title">
-          <h3 id="tk-lists-title">Lists in this group</h3>
-          <p className="tk-muted">Split the group up, e.g. Log in, Chat, Paddock. Lists save as you change them.</p>
-          {lists.length > 0 && (
-            <ul className="tk-list-rows">
-              {lists.map((l, i) => (
-                <li key={l.id}>
-                  <input
-                    aria-label={`Name of the list ${l.name}`}
-                    defaultValue={l.name}
-                    maxLength={60}
-                    onBlur={(e) => void renameList(l, e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), e.currentTarget.blur())}
-                  />
-                  <button type="button" className="btn btn-quiet" aria-label={`Move ${l.name} up`} disabled={i === 0} onClick={() => void moveList(i, -1)}>
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-quiet"
-                    aria-label={`Move ${l.name} down`}
-                    disabled={i === lists.length - 1}
-                    onClick={() => void moveList(i, 1)}
-                  >
-                    ↓
-                  </button>
-                  {(l.createdBy === meId || canManage) && (
-                    <button type="button" className="btn btn-quiet" aria-label={`Delete the list ${l.name}`} onClick={() => void removeList(l)}>
-                      ×
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          <form className="tk-inline-add" onSubmit={addList}>
-            <label className="sr-only" htmlFor="tk-new-list">
-              New list name
-            </label>
-            <input id="tk-new-list" maxLength={60} value={newList} onChange={(e) => setNewList(e.target.value)} placeholder="New list name" />
-            <button type="submit" className="btn btn-quiet" disabled={!newList.trim()}>
-              Add list
-            </button>
-          </form>
-        </section>
-      ) : (
-        <p className="dlg tk-muted">After you make the group you can add lists inside it.</p>
-      )}
+      </div>
     </Modal>
   );
 }

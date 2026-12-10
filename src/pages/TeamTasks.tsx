@@ -6,7 +6,7 @@ import { TaskDialog } from "../components/tasks/TaskDialog";
 import { NewTaskDialog } from "../components/tasks/NewTaskDialog";
 import { ArrangeGroups, MembersDialog, ProjectDialog } from "../components/tasks/BoardSettings";
 import { BoardView, ListView, MentionsView, MineView, type BulkChange } from "../components/tasks/views";
-import { dueState } from "../components/tasks/taskBits";
+import { PlusIcon, SearchIcon, dueState } from "../components/tasks/taskBits";
 import { say } from "../components/tasks/TaskDialog";
 import {
   KINDS,
@@ -146,12 +146,12 @@ export default function TeamTasks() {
       }
     }
     const done = list.length - failed;
-    setNotice(
-      failed
-        ? `${done} of ${list.length} changed. ${failed} couldn't be${firstProblem ? `: ${firstProblem}` : "."}`
-        : `${done} task${done > 1 ? "s" : ""} ${change === "delete" ? "deleted" : "changed"}.`,
-    );
-    window.setTimeout(() => setNotice(""), 5000);
+    const said = failed
+      ? `${done} of ${list.length} changed. ${failed} couldn't be${firstProblem ? `: ${firstProblem}` : "."}`
+      : `${done} task${done > 1 ? "s" : ""} ${change === "delete" ? "deleted" : "changed"}.`;
+    setNotice(said);
+    // Only clear this note: a newer one (another bulk change, a failed drop) keeps its own time.
+    window.setTimeout(() => setNotice((now) => (now === said ? "" : now)), failed ? 10_000 : 5000);
   }
 
   // N = new task, / = search (not while typing or with a dialog open).
@@ -234,13 +234,13 @@ export default function TeamTasks() {
   return (
     <div className="tk-page">
       <header className="tk-head">
-        <div>
-          <p className="tk-kicker">For the Stayblz team</p>
+        <div className="tk-head-text">
           <h1>Team tasks</h1>
           <p className="tk-muted">
             {tasks ? (
               <>
-                {counts.open} open · {counts.urgent} urgent · {counts.mine} for you
+                {counts.open} open · {counts.mine} for you
+                {counts.urgent > 0 && <> · {counts.urgent} urgent</>}
                 {counts.late > 0 && <strong className="tk-late"> · {counts.late} overdue</strong>}
                 {counts.fresh > 0 && <> · {counts.fresh} with new activity</>}
               </>
@@ -253,14 +253,14 @@ export default function TeamTasks() {
           <button type="button" className="btn btn-quiet" onClick={() => setMembersOpen(true)} disabled={!tasks}>
             People ({people.length})
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)} disabled={!tasks}>
-            + New task
+          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)} disabled={!tasks} aria-keyshortcuts="n">
+            <PlusIcon /> New task
           </button>
         </div>
       </header>
 
       <div className="tk-layout">
-        <nav className="tk-rail gx-glass" aria-label="Groups">
+        <nav className="tk-rail" aria-label="Groups">
           <p className="tk-rail-title">Groups</p>
           <ul>
             <li>
@@ -270,7 +270,6 @@ export default function TeamTasks() {
                 aria-current={projectId === "all" ? "true" : undefined}
                 onClick={() => pickGroup(null)}
               >
-                <span className="tk-dot is-all" aria-hidden="true" />
                 <span className="tk-rail-name">All tasks</span>
                 <span className="tk-count">{counts.open}</span>
               </button>
@@ -334,6 +333,33 @@ export default function TeamTasks() {
           </div>
         </nav>
 
+        {/* Phones: the groups rail becomes two pickers. */}
+        <div className="tk-rail-picks">
+          <select aria-label="Show group" value={projectId} onChange={(e) => pickGroup(e.target.value === "all" ? null : e.target.value)}>
+            <option value="all">All tasks ({counts.open})</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({openIn(p.id)})
+              </option>
+            ))}
+            {(projectId === "none" || (tasks ?? []).some((t) => !t.projectId)) && <option value="none">No group ({openIn(null)})</option>}
+          </select>
+          {currentProject && currentProject.lists.length > 0 && (
+            <select aria-label="Show list" value={listId ?? ""} onChange={(e) => pickGroup(currentProject.id, e.target.value || null)}>
+              <option value="">All lists</option>
+              {currentProject.lists.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+              <option value="none">Not in a list</option>
+            </select>
+          )}
+          <button type="button" className="tk-link" onClick={() => setProjectEdit("new")} disabled={!tasks}>
+            + New group
+          </button>
+        </div>
+
         <div className="tk-main">
           {currentProject && (
             <div className="tk-project-head">
@@ -342,100 +368,106 @@ export default function TeamTasks() {
                 {currentList && <span className="tk-muted"> · {currentList.name}</span>}
                 {listId === "none" && <span className="tk-muted"> · Not in a list</span>}
               </h2>
-              {currentProject.description && <p className="tk-muted">{currentProject.description}</p>}
-              {currentProject.onlyKind && <p className="tk-muted">Takes only {KIND_PLURAL[currentProject.onlyKind]}.</p>}
+              {(currentProject.description || currentProject.onlyKind) && (
+                <p className="tk-muted">
+                  {currentProject.description}
+                  {currentProject.description && currentProject.onlyKind && " "}
+                  {currentProject.onlyKind && `Takes only ${KIND_PLURAL[currentProject.onlyKind]}.`}
+                </p>
+              )}
               <button type="button" className="tk-link" onClick={() => setProjectEdit(currentProject)}>
                 Edit group and lists
               </button>
             </div>
           )}
 
-          <div className="tk-toolbar">
-            <div className="tk-views" role="tablist" aria-label="View">
-              {VIEWS.map((v) => (
-                <button
-                  key={v.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === v.key}
-                  className={view === v.key ? "is-on" : ""}
-                  onClick={() => setParam("view", v.key === "board" ? null : v.key)}
-                >
-                  {v.label}
-                  {v.key === "mine" && counts.mine > 0 && <span className="tk-count">{counts.mine}</span>}
-                </button>
-              ))}
-            </div>
+          <div className="tk-views" role="tablist" aria-label="View">
+            {VIEWS.map((v) => (
+              <button
+                key={v.key}
+                type="button"
+                role="tab"
+                aria-selected={view === v.key}
+                className={view === v.key ? "is-on" : ""}
+                onClick={() => setParam("view", v.key === "board" ? null : v.key)}
+              >
+                {v.label}
+                {v.key === "mine" && counts.mine > 0 && <span className="tk-count">{counts.mine}</span>}
+              </button>
+            ))}
           </div>
 
           {view !== "mentions" && (
-            <div className="tk-filters gx-glass" role="search">
+            <div className="tk-filters" role="search">
               <label className="tk-search">
+                <SearchIcon />
                 <span className="sr-only">Search tasks</span>
                 <input
                   ref={searchRef}
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search tasks or #number"
+                  placeholder="Search or #number"
                   aria-keyshortcuts="/"
                 />
               </label>
               {view !== "mine" && (
-                <label>
-                  <span className="sr-only">Who</span>
-                  <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Who">
-                    <option value="all">Everyone</option>
-                    <option value="mine">For me</option>
-                    <option value="reported">Reported by me</option>
-                    <option value="none">Nobody yet</option>
-                    {people.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Who">
+                  <option value="all">Everyone</option>
+                  <option value="mine">For me</option>
+                  <option value="reported">Reported by me</option>
+                  <option value="none">Nobody yet</option>
+                  {people.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
               )}
-              <label>
-                <span className="sr-only">Priority</span>
-                <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority">
-                  <option value="all">Any priority</option>
-                  {PRIORITIES.map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span className="sr-only">Type</span>
-                <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Type">
-                  <option value="all">Any type</option>
-                  {KINDS.map((k) => (
-                    <option key={k.key} value={k.key}>
-                      {k.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority">
+                <option value="all">Any priority</option>
+                {PRIORITIES.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+              <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Type">
+                <option value="all">Any type</option>
+                {KINDS.map((k) => (
+                  <option key={k.key} value={k.key}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
               {(view === "board" || view === "mine") && (
-                <label>
-                  <span className="sr-only">Sort cards</span>
-                  <select value={cardSort} onChange={(e) => setCardSort(e.target.value as CardSort)} aria-label="Sort cards">
-                    {CARD_SORTS.map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <select value={cardSort} onChange={(e) => setCardSort(e.target.value as CardSort)} aria-label="Sort cards">
+                  {CARD_SORTS.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
               )}
-              {(view === "board" || view === "list") && (
+              {view === "list" && (
                 <label className="tk-check">
                   <input type="checkbox" checked={hideOldDone} onChange={(e) => setHideOldDone(e.target.checked)} />
                   Hide Done older than a week
                 </label>
+              )}
+              {(query || who !== "all" || priority !== "all" || kind !== "all") && (
+                <button
+                  type="button"
+                  className="tk-link"
+                  onClick={() => {
+                    setQuery("");
+                    setWho("all");
+                    setPriority("all");
+                    setKind("all");
+                  }}
+                >
+                  Clear
+                </button>
               )}
             </div>
           )}

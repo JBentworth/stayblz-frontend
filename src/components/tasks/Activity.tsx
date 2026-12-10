@@ -3,7 +3,7 @@ import { fmtDateTime } from "../../appTime";
 import { useConfirm } from "../ui/Confirm";
 import { useDraft } from "../ui/useDraft";
 import { FILE_ACCEPT, fileProblem, kindLabel, priorityLabel, statusLabel, type Project, type TaskComment, type TaskEvent, type TaskFile, type TaskPerson } from "./tasksApi";
-import { Face, MentionText, dayText, personName } from "./taskBits";
+import { Face, MentionText, dayText, personName, takeFiles } from "./taskBits";
 import { FileTiles, StagedFiles } from "./TaskFiles";
 
 /** One line of history in plain words. */
@@ -194,7 +194,7 @@ export function Composer({
         {allowFiles && (
           <label className="btn btn-quiet tk-attach">
             Attach
-            <input type="file" accept={FILE_ACCEPT} multiple hidden onChange={(e) => e.target.files && addFiles(e.target.files)} />
+            <input type="file" className="tk-file-input" accept={FILE_ACCEPT} multiple onChange={(e) => addFiles(takeFiles(e.target))} />
           </label>
         )}
         <span className="tk-muted tk-hint">{allowFiles ? "Paste or drop screenshots · Ctrl+Enter sends" : "Ctrl+Enter saves"}</span>

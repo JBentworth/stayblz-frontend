@@ -134,8 +134,12 @@ test("an admin reports a bug for two people with a screenshot, then comments wit
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Team tasks" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Groups" }).getByRole("button", { name: /Stayblz Chat/ })).toBeVisible();
 
-  await page.getByRole("button", { name: "+ New task" }).click();
+  await page.getByRole("button", { name: "New task", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New task" });
+  // 2026-12-11 bug: the form shared a class with the "new activity" pill and became a giant green circle.
+  const form = dialog.locator("form");
+  await expect(form).toHaveCSS("border-top-left-radius", "0px");
+  await expect(form).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await dialog.getByLabel("Title").fill("Group chat: PowerPoint won't upload");
   // Bugs start from QA's usual sections.
   await expect(dialog.getByLabel(/Description/)).toHaveValue(/What happens:[\s\S]*Steps to see it:/);
@@ -321,7 +325,7 @@ test("typing a name that's the start of a longer one waits for Enter; an older s
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/tasks");
   await expect(page.getByRole("navigation", { name: "Groups" }).getByRole("button", { name: /Stayblz Chat/ })).toBeVisible();
-  await page.getByRole("button", { name: "+ New task" }).click();
+  await page.getByRole("button", { name: "New task", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New task" });
   const who = dialog.getByLabel("For", { exact: true });
   await who.pressSequentially("Bo");

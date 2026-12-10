@@ -2,6 +2,7 @@
    Uses the glass tokens (--gx-*); anything outside the shell carries .gx-layer. */
 
 /* ————— Glass dialogs: any <Modal className="… gx-layer"> ————— */
+/* Team tasks dialogs (.tk-dialog) style their own fields (tasks.css): their property rows are borderless. */
 .modal.gx-layer {
   border-color: var(--gx-border);
   background: linear-gradient(var(--gx-surface-strong), var(--gx-surface-strong)), var(--gx-bg-solid);
@@ -83,7 +84,7 @@
   border-color: var(--gx-border-strong);
   color: var(--gx-text);
 }
-.modal.gx-layer :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+.modal.gx-layer:where(:not(.tk-dialog)) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
   min-height: 42px;
   padding: 0 14px;
   border-radius: 12px;
@@ -91,7 +92,7 @@
   background: var(--gx-field-strong);
   color: var(--gx-text);
 }
-.modal.gx-layer :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus {
+.modal.gx-layer:where(:not(.tk-dialog)) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus {
   outline: none;
   border-color: color-mix(in srgb, var(--gx-accent) 55%, transparent);
   box-shadow: 0 0 0 4px var(--gx-accent-soft);

@@ -18,7 +18,7 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from "./tasksApi";
-import { DueChip, Faces, MentionText, ProjectTag, dueState, personName } from "./taskBits";
+import { CheckIcon, ClipIcon, CommentIcon, DueChip, Faces, MentionText, MoveIcon, ProjectTag, StepGlyph, dueState, personName } from "./taskBits";
 import { say } from "./TaskDialog";
 
 /** Views of the Team tasks board. Each gets the filtered tasks from pages/TeamTasks.tsx. */
@@ -33,9 +33,11 @@ interface Shared {
 export function TaskCard({ task, people, projects, onOpen, onMove, showProject = true }: Shared & { task: Task; showProject?: boolean }) {
   const project = projects.find((p) => p.id === task.projectId);
   const list = project?.lists.find((l) => l.id === task.listId);
+  const comments = task.comments ?? 0;
+  const files = task.files ?? 0;
   return (
     <li
-      className={`tk-card is-${task.priority}${task.unseen ? " is-unseen" : ""}`}
+      className={`tk-card${task.unseen ? " is-unseen" : ""}`}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData("text/task", task.id);
@@ -43,36 +45,47 @@ export function TaskCard({ task, people, projects, onOpen, onMove, showProject =
       }}
     >
       <button type="button" className="tk-card-open" onClick={() => onOpen(task.id)}>
-        <span className="tk-card-top">
-          <span className="tk-num">#{task.number}</span>
-          {task.unseen && <span className="tk-new">New activity</span>}
-          {task.priority !== "normal" && <span className={`tk-pill is-${task.priority}`}>{priorityLabel(task.priority)}</span>}
-          <span className="tk-pill is-kind">{kindLabel(task.kind)}</span>
+        <span className="tk-card-title">
+          {task.unseen && <span className="tk-unseen-dot" role="img" aria-label="New activity" />}
+          {task.title}
         </span>
-        <span className="tk-card-title">{task.title}</span>
-        {(showProject && project) || list || task.area ? (
-          <span className="tk-card-tags">
-            {showProject ? <ProjectTag project={project} list={list} /> : list && <span className="tk-pill is-area">{list.name}</span>}
-            {task.area && <span className="tk-pill is-area">{task.area}</span>}
-          </span>
-        ) : null}
-        {task.checks.total > 0 && (
-          <span className="tk-card-checks" aria-label={`Checklist ${task.checks.done} of ${task.checks.total} done`}>
-            <span className="tk-progress" aria-hidden="true">
-              <span style={{ width: `${(task.checks.done / task.checks.total) * 100}%` }} />
-            </span>
-            {task.checks.done}/{task.checks.total}
-          </span>
-        )}
+        <span className="tk-card-meta">
+          <span className="tk-num">#{task.number}</span>
+          {showProject ? <ProjectTag project={project} list={list} /> : list && <span>{list.name}</span>}
+          <span>{kindLabel(task.kind)}</span>
+          {task.area && <span>{task.area}</span>}
+        </span>
         <span className="tk-card-foot">
-          <Faces ids={task.assigneeIds} people={people} />
+          {(task.priority === "urgent" || task.priority === "high") && <span className={`tk-prio is-${task.priority}`}>{priorityLabel(task.priority)}</span>}
           <DueChip task={task} />
-          {(task.comments ?? 0) > 0 && <span aria-label={`${task.comments} comments`}>💬 {task.comments}</span>}
-          {(task.files ?? 0) > 0 && <span aria-label={`${task.files} files`}>📎 {task.files}</span>}
+          {task.checks.total > 0 && (
+            <span className={`tk-stat${task.checks.done === task.checks.total ? " is-full" : ""}`} aria-label={`Checklist ${task.checks.done} of ${task.checks.total} done`}>
+              <CheckIcon />
+              {task.checks.done}/{task.checks.total}
+            </span>
+          )}
+          {comments > 0 && (
+            <span className="tk-stat" aria-label={`${comments} comment${comments > 1 ? "s" : ""}`}>
+              <CommentIcon />
+              {comments}
+            </span>
+          )}
+          {files > 0 && (
+            <span className="tk-stat" aria-label={`${files} file${files > 1 ? "s" : ""}`}>
+              <ClipIcon />
+              {files}
+            </span>
+          )}
+          {task.assigneeIds.length > 0 && (
+            <span className="tk-card-faces">
+              <Faces ids={task.assigneeIds} people={people} />
+            </span>
+          )}
         </span>
       </button>
-      <label className="tk-move">
-        <span className="sr-only">Move #{task.number} to</span>
+      {/* Quick move: a native menu under a small button (keyboard + phone pickers for free). */}
+      <label className="tk-move" title="Move to another step">
+        <MoveIcon />
         <select value={task.status} onChange={(e) => onMove(task, e.target.value as TaskStatus)} aria-label={`Move #${task.number} to`}>
           {STATUSES.map((s) => (
             <option key={s.key} value={s.key}>
@@ -85,32 +98,40 @@ export function TaskCard({ task, people, projects, onOpen, onMove, showProject =
   );
 }
 
-/** Columns per step; drag a card or use its "Move to" menu. Later starts folded away. */
+/** Columns per step; drag a card or use its move menu. Later and Done fold away so the working steps fit the screen. */
 export function BoardView({ tasks, allEmpty, ...shared }: Shared & { tasks: Task[]; allEmpty: boolean }) {
   const [showLater, setShowLater] = useState(false);
+  const [showDone, setShowDone] = useState(false);
   const [over, setOver] = useState<string | null>(null);
   const later = tasks.filter((t) => t.status === "later").length;
-  const columns = STATUSES.filter((s) => s.key !== "later" || showLater);
+  const done = tasks.filter((t) => t.status === "done").length;
+  const columns = STATUSES.filter((s) => (s.key !== "later" || showLater) && (s.key !== "done" || showDone));
   return (
     <div className="tk-board-wrap">
-      <p className="tk-board-note">
-        <button type="button" className="tk-link" onClick={() => setShowLater((v) => !v)} aria-pressed={showLater}>
-          {showLater ? "Hide Later" : `Show Later (${later})`}
+      <div className="tk-board-toggles">
+        <button type="button" className="tk-toggle" onClick={() => setShowLater((v) => !v)} aria-pressed={showLater}>
+          Later <span className="tk-count">{later}</span>
         </button>
-      </p>
+        <button type="button" className="tk-toggle" onClick={() => setShowDone((v) => !v)} aria-pressed={showDone} title="Finished in the last week. Everything finished is in the Done tab.">
+          Done <span className="tk-count">{done}</span>
+        </button>
+      </div>
       <div className="tk-board" style={{ ["--tk-cols" as string]: String(columns.length) }}>
         {columns.map((column) => {
           const list = tasks.filter((t) => t.status === column.key);
           return (
             <section
               key={column.key}
-              className={`tk-col gx-glass is-${column.key}${over === column.key ? " is-over" : ""}`}
+              className={`tk-col is-${column.key}${over === column.key ? " is-over" : ""}`}
               aria-labelledby={`tk-col-${column.key}`}
               onDragOver={(e) => {
                 e.preventDefault();
                 setOver(column.key);
               }}
-              onDragLeave={() => setOver((v) => (v === column.key ? null : v))}
+              onDragLeave={(e) => {
+                // Leaving for a card inside the column isn't leaving the column.
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((v) => (v === column.key ? null : v));
+              }}
               onDrop={(e) => {
                 e.preventDefault();
                 setOver(null);
@@ -119,10 +140,11 @@ export function BoardView({ tasks, allEmpty, ...shared }: Shared & { tasks: Task
               }}
             >
               <h2 id={`tk-col-${column.key}`} title={column.hint}>
+                <StepGlyph status={column.key} />
                 {column.label} <span className="tk-count">{list.length}</span>
               </h2>
               {list.length === 0 ? (
-                <p className="tk-empty">{allEmpty && column.key === "todo" ? "No tasks yet. Make the first one with + New task." : "Nothing here."}</p>
+                <p className="tk-empty">{allEmpty && column.key === "todo" ? "No tasks yet. Make the first one with New task." : "Nothing here"}</p>
               ) : (
                 <ul className="tk-cards">
                   {list.map((t) => (
@@ -227,7 +249,7 @@ export function ListView({
     </th>
   );
   if (!rows.length)
-    return <p className="tk-muted gx-glass tk-pad">{done ? "Nothing finished matches. Finished tasks show up here." : "No tasks match."}</p>;
+    return <p className="tk-empty-block">{done ? "Nothing finished matches. Finished tasks show up here." : "No tasks match."}</p>;
   return (
     <div className="tk-list">
       <div className="tk-list-bar">
@@ -243,11 +265,11 @@ export function ListView({
         </label>
         {chosen.length > 0 && <BulkBar count={chosen.length} projects={projects} busy={busy} onApply={apply} onClear={() => setPicked(new Set())} />}
       </div>
-      <div className="tk-table-wrap gx-glass">
+      <div className="tk-table-wrap">
         <table className="tk-table">
           <thead>
             <tr>
-              <th scope="col" className="tk-pick">
+              <th scope="col" className="tk-tick">
                 <input
                   type="checkbox"
                   aria-label={allOn ? "Untick all tasks" : "Tick all tasks shown"}
@@ -278,29 +300,32 @@ export function ListView({
                 const list = project?.lists.find((l) => l.id === t.listId);
                 return (
                   <tr key={t.id} className={`${t.unseen ? "is-unseen" : ""}${picked.has(t.id) ? " is-picked" : ""}`}>
-                    <td className="tk-pick">
+                    <td className="tk-tick">
                       <input type="checkbox" aria-label={`Tick #${t.number}`} checked={picked.has(t.id)} onChange={() => toggle(t.id)} />
                     </td>
                     <td className="tk-num">#{t.number}</td>
                     <td>
                       <button type="button" className="tk-row-open" onClick={() => onOpen(t.id)}>
-                        {t.unseen && <span className="tk-new-dot" aria-label="New activity" />}
+                        {t.unseen && <span className="tk-unseen-dot" role="img" aria-label="New activity" />}
                         {t.title}
                       </button>
-                      <span className="tk-row-tags">
+                      <span className="tk-card-meta">
                         <ProjectTag project={project} list={list} />
-                        <span className="tk-pill is-kind">{kindLabel(t.kind)}</span>
-                        {t.area && <span className="tk-pill is-area">{t.area}</span>}
+                        <span>{kindLabel(t.kind)}</span>
+                        {t.area && <span>{t.area}</span>}
                       </span>
                     </td>
                     <td>
-                      <span className={`tk-step is-${t.status}`}>{statusLabel(t.status)}</span>
+                      <span className="tk-step">
+                        <StepGlyph status={t.status} />
+                        {statusLabel(t.status)}
+                      </span>
                     </td>
                     <td>
-                      <span className={`tk-pill is-${t.priority}`}>{priorityLabel(t.priority)}</span>
+                      <span className={`tk-prio is-${t.priority}`}>{priorityLabel(t.priority)}</span>
                     </td>
                     <td>
-                      <Faces ids={t.assigneeIds} people={people} />
+                      <Faces ids={t.assigneeIds} people={people} empty={<span className="tk-muted">—</span>} />
                     </td>
                     <td>{t.dueOn ? <DueChip task={t} /> : <span className="tk-muted">—</span>}</td>
                     <td className="tk-muted">{fmtDate(done ? t.doneAt ?? t.updatedAt : t.updatedAt, { month: "short", day: "numeric" })}</td>
@@ -454,13 +479,13 @@ export function MineView({ tasks, meId, ...shared }: Shared & { tasks: Task[]; m
   const sortList = (list: Task[]) =>
     [...list].sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999"));
   if (groups.every((g) => !g.list.length))
-    return <p className="tk-muted gx-glass tk-pad">Nothing for you right now. Tasks given to you, and open tasks you reported, show up here.</p>;
+    return <p className="tk-empty-block">Nothing for you right now. Tasks given to you, and open tasks you reported, show up here.</p>;
   return (
     <div className="tk-mine">
       {groups
         .filter((g) => g.list.length)
         .map((g) => (
-          <section key={g.key} className={`tk-group gx-glass is-${g.key}`} aria-labelledby={`tk-mine-${g.key}`}>
+          <section key={g.key} className={`tk-group is-${g.key}`} aria-labelledby={`tk-mine-${g.key}`}>
             <h2 id={`tk-mine-${g.key}`}>
               {g.title} <span className="tk-count">{g.list.length}</span>
             </h2>
@@ -489,7 +514,7 @@ export function MentionsView({ people, onOpen }: Pick<Shared, "people" | "onOpen
   useEffect(load, []);
   if (error)
     return (
-      <p className="tk-error gx-glass tk-pad" role="alert">
+      <p className="tk-error tk-empty-block" role="alert">
         {error}{" "}
         <button type="button" className="btn btn-quiet" onClick={load}>
           Try again
@@ -498,13 +523,13 @@ export function MentionsView({ people, onOpen }: Pick<Shared, "people" | "onOpen
     );
   if (!list)
     return (
-      <p className="tk-muted gx-glass tk-pad" role="status">
+      <p className="tk-empty-block" role="status">
         Loading mentions…
       </p>
     );
-  if (!list.length) return <p className="tk-muted gx-glass tk-pad">No one has mentioned you yet. When someone writes @ and your name in a comment, it shows here.</p>;
+  if (!list.length) return <p className="tk-empty-block">No one has mentioned you yet. When someone writes @ and your name in a comment, it shows here.</p>;
   return (
-    <ul className="tk-mentions gx-glass">
+    <ul className="tk-mentions">
       {list.map((m) => (
         <li key={m.id}>
           <button type="button" onClick={() => onOpen(m.task.id)}>

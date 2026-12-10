@@ -437,3 +437,19 @@ Final follow-up: all seven Harness checks passed after the sidebar visibility im
     still loads (`tasksApi.list` fills `lists/position/onlyKind/listId`); the people picker waits while a longer name is possible ("Bo" vs "Bo Diddley",
     Enter prefers the exact name); failed uploads after "New task" = page notice, not `window.alert`; a stale `?project=`/`?list=` falls back.
   - Checks: build ok, `team-tasks.spec` 6/6 (new: picker + older server), auth 29/29, full suite 369 passed / 0 failed / 3 skipped, audit 0.
+
+- **2026-12-11 — v0.35 Team tasks redesign (released):** user: "simple but so AI… minimalistic, not AI made… buggy".
+  - Look: one flat surface, hairlines instead of glass boxes, no pills/gradients; colour only for urgent/late, group dots and the step rings
+    (`StepGlyph`: a ring that fills Later → Done). Cards = title, one muted meta line, a foot with priority (urgent/high only), due, checks,
+    comments, files, faces; quick move = a small icon on hover (always on touch). Board hides Later + Done behind toggles; phones stack the steps.
+    Underline view tabs, plain filters with an inline search, phone group/list pickers instead of the sideways chip strip.
+  - Task dialog: the title is edited in the header, saved/error line under it, properties as label/value rows on the right (first on narrow
+    screens), description placeholder, quieter checklist/activity/composer. Group dialog: buttons at the bottom (were in the middle).
+  - Bugs fixed: New task form was a giant green circle (`tk-new` shared with the "new activity" pill → `tk-newform`; spec checks it);
+    `tk-pick` shared by the list ticks and the file box (`tk-tick` / `tk-drop`); the glass dialog field rule in `notifications.css`
+    (`.modal.gx-layer :is(input…)`, specificity 0,4,1) boxed every task property → now `:where(:not(.tk-dialog))`; the "For" picker sat in the
+    64 px label column; dark date pickers had black icons; drag-over flickered on child elements; bulk notes cleared newer notes.
+  - Release scan fixes: file pickers were `hidden` (no keyboard access) and never reset (same file twice did nothing) → `takeFiles()` +
+    `.tk-file-input`; removing a task file now confirms; "Saved" line is always in the page (live region); Enter in the title waits for IME
+    composition; phone "No group" picker option; no empty card foot; Done toggle explains it shows the last week.
+  - Checks: build, `team-tasks.spec` 6/6, lab (real API on PGlite) click-through 13/13 + screenshots 1440/390 light + dark. Not checked: real phones.
