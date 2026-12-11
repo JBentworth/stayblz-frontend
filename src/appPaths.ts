@@ -30,6 +30,9 @@ const prefixes = [
   "/stayblz-data",
   "/subscription",
   "/billing",
+  "/community",
+  "/tasks",
+  "/welcome",
 ];
 
 export const isAppPath = (pathname: string) =>

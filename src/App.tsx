@@ -107,14 +107,16 @@ function SignedInHome() {
   return <Navigate to={signedInDestination(state)} replace />;
 }
 
+/** Log in, then open the page that was asked for (a shared horse, a bill, TV, and so on). */
+function AskToLogIn() {
+  const { pathname, search } = useLocation();
+  return <Navigate to="/login" replace state={{ destination: `${pathname}${search}` }} />;
+}
+
 /** Signed out: known app pages go to log in; anything else is a real "not found". */
 function SignedOutFallback() {
   const { pathname } = useLocation();
-  return isAppPath(pathname) ? (
-    <Navigate to="/login" replace />
-  ) : (
-    <StatusPage kind="not-found" standalone />
-  );
+  return isAppPath(pathname) ? <AskToLogIn /> : <StatusPage kind="not-found" standalone />;
 }
 
 export default function App() {
@@ -156,7 +158,7 @@ export default function App() {
         <Route path="/legal" element={<Legal kind="all" />} />
         <Route path="/updates" element={<Updates />} />
         <Route path="/updates/:slug" element={<UpdatePost />} />
-        <Route path="/updates/manage/*" element={<Navigate to="/login" replace />} />
+        <Route path="/updates/manage/*" element={<AskToLogIn />} />
         <Route path="/bulletin" element={<Navigate to="/updates" replace />} />
         <Route path="/auth/confirm" element={<AuthConfirm />} />
         <Route path="/auth/not-me" element={<NotMe />} />

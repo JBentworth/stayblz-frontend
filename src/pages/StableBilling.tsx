@@ -97,7 +97,7 @@ export default function StableBilling() {
         <Route index element={data ? <StableOverview data={data} /> : !overview.error ? <p className="bl-muted" role="status">Loading billing…</p> : null} />
         <Route path="invoices" element={<StableInvoices />} />
         <Route path="invoices/new" element={<InvoiceEditor />} />
-        <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings.fees} />} />
+        <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings?.fees} />} />
         <Route path="charges" element={<StableCharges />} />
         <Route path="clients" element={<StableClients />} />
         <Route path="clients/:id" element={<ClientRoute />} />

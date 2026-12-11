@@ -88,6 +88,24 @@ test.describe("pages that can't be shown", () => {
     await expect(page.getByRole("link", { name: "Go to the home page" })).toBeVisible();
     await page.goto("/messages/inbox-old-link");
     await expect(page).toHaveURL(/\/login$/);
+    // Feeds, shared horses, Team tasks and the welcome page are real pages: log in, then come back.
+    for (const path of ["/community", "/community/horses/00000000-0000-4000-8000-000000000099", "/tasks", "/welcome", "/tv"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(page.getByRole("heading", { name: "This page isn't on the card" })).toHaveCount(0);
+    }
+  });
+
+  test("a signed-out link opens again after log in", async ({ page }) => {
+    await api(page, null);
+    await page.route("**/api/auth/login", (route) => route.fulfill({ json: { user: member } }));
+    await page.goto("/tv");
+    await expect(page).toHaveURL(/\/login$/);
+    await page.getByLabel("Email", { exact: true }).fill("member@example.test");
+    await page.getByLabel("Password", { exact: true }).fill("TestPassword123");
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
+    await expect(page).toHaveURL(/\/tv$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("STAYBLZ TV");
   });
 
   test("signed-in 404s keep the menu so people can carry on", async ({ page }) => {
