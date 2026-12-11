@@ -34,12 +34,29 @@ test("every page is sent with the protective headers", () => {
   expect(h["x-frame-options"]).toBe("DENY");
   expect(h["referrer-policy"]).toBe("no-referrer");
   expect(h["cross-origin-opener-policy"]).toBe("same-origin");
-  // Calls need camera/mic/screen for Stayblz itself only; card details never go through the browser Payment API.
+  // Calls need camera/mic/screen for Stayblz itself only; card details never go through the browser Payment API
+  // (Apple Pay and Google Pay are off in Stripe's fields until this is opened for Stripe on purpose).
   expect(h["permissions-policy"]).toContain("camera=(self)");
   expect(h["permissions-policy"]).toContain("payment=()");
-  // The page may only talk to its own /api: injected code couldn't send data anywhere else.
-  expect(h["content-security-policy"]).toMatch(/connect-src 'self'(;|$)/);
   expect(h["content-security-policy"]).toContain("form-action 'self'");
+});
+
+test("the CSP lets in Stripe's card fields and nothing else new", () => {
+  const csp = new Map(
+    siteHeaders()
+      ["content-security-policy"].split(";")
+      .map((d) => d.trim().split(/\s+/))
+      .map(([name, ...sources]) => [name, sources] as const),
+  );
+  const stripeScript = ["https://js.stripe.com", "https://*.js.stripe.com"];
+  // The page may only talk to its own /api and Stripe's API: injected code couldn't send data anywhere else.
+  expect(csp.get("connect-src")).toEqual(["'self'", "https://api.stripe.com"]);
+  // Stripe.js from Stripe only (never a copy on another host), beside the one hashed theme script.
+  expect(csp.get("script-src")).toEqual(["'self'", expect.stringMatching(/^'sha256-[A-Za-z0-9+/=]+'$/), ...stripeScript]);
+  // Stripe's card fields and the bank's check (3-D Secure) run in Stripe's own frames; YouTube for videos.
+  expect(csp.get("frame-src")).toEqual(["https://www.youtube-nocookie.com", "https://www.youtube.com", ...stripeScript, "https://hooks.stripe.com"]);
+  for (const name of ["default-src", "style-src", "font-src", "img-src", "media-src", "object-src", "base-uri", "form-action", "frame-ancestors"])
+    expect(csp.get(name)?.join(" ") ?? "", name).not.toContain("stripe");
 });
 
 test("the API is reached only through the same-origin /api proxy", () => {
