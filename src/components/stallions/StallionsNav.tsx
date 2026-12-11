@@ -1,40 +1,42 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { COMPARE_MAX, readCompare, writeCompare } from "./api";
+import { breedInView, directoryActive, directoryPath, isKnownBreed, rememberedDirectory } from "./breeds";
 
-/** The compare tray (up to three stallions), shared by every Stallions page in this browser. */
-export function useCompare() {
-  const [ids, setIds] = useState<string[]>(readCompare);
+/** The compare tray (up to three stallions) for one breed. An empty scope is the old unscoped tray. */
+export function useCompare(scope = "") {
+  const [ids, setIds] = useState<string[]>(() => readCompare(scope));
   useEffect(() => {
-    const sync = () => setIds(readCompare());
+    const sync = () => setIds(readCompare(scope));
+    sync();
     window.addEventListener("stallions-compare", sync);
     window.addEventListener("storage", sync);
     return () => {
       window.removeEventListener("stallions-compare", sync);
       window.removeEventListener("storage", sync);
     };
-  }, []);
+  }, [scope]);
   const toggle = (id: string) => {
-    const now = readCompare();
+    const now = readCompare(scope);
     const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id].slice(-COMPARE_MAX);
-    writeCompare(next);
+    writeCompare(next, scope);
     setIds(next);
   };
   const clear = () => {
-    writeCompare([]);
+    writeCompare([], scope);
     setIds([]);
   };
   return { ids, toggle, clear, full: ids.length >= COMPARE_MAX };
 }
 
-const TABS = [
-  { to: "/stallions", label: "Directory", end: true, signedIn: false },
-  { to: "/stallions/mating", label: "Mating check", end: false, signedIn: false },
-  { to: "/stallions/compare", label: "Compare", end: false, signedIn: false },
-  { to: "/stallions/manage", label: "My stallions", end: false, signedIn: true },
-  { to: "/stallions/requests", label: "Requests", end: false, signedIn: true },
-  { to: "/stallions/mares", label: "My mares", end: false, signedIn: true },
-];
+const SECTIONS = [
+  { id: "directory", label: "Directory", signedIn: false },
+  { id: "mating", label: "Mating check", signedIn: false },
+  { id: "compare", label: "Compare", signedIn: false },
+  { id: "manage", label: "My stallions", signedIn: true },
+  { id: "requests", label: "Requests", signedIn: true },
+  { id: "mares", label: "My mares", signedIn: true },
+] as const;
 
 /**
  * Header for every Stayblz Stallions page: title, a short line, page actions and one compact section switch
@@ -46,16 +48,39 @@ export default function StallionsNav({
   lead,
   actions,
   signedIn,
+  breed: breedProp,
 }: {
   title: ReactNode;
-  kicker?: string;
+  kicker?: ReactNode;
   lead?: ReactNode;
   actions?: ReactNode;
   signedIn: boolean;
+  /** The breed this page belongs to, so Directory, mating and compare stay inside it. */
+  breed?: string;
 }) {
-  const { ids } = useCompare();
   const tabs = useRef<HTMLElement>(null);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const breed = isKnownBreed(breedProp ?? "") ? breedProp! : breedInView(pathname, search);
+  const { ids } = useCompare(breed);
+  const onDirectory = directoryActive(pathname) && !!breed && pathname === directoryPath(breed);
+  const directoryTo = pathname === "/stallions" ? `/stallions${search}` : onDirectory ? `${pathname}${search}` : breed ? directoryPath(breed) : rememberedDirectory()?.to ?? "/stallions";
+  const matingTo = (() => {
+    const params = new URLSearchParams(pathname.startsWith("/stallions/mating") ? search : "");
+    if (breed) params.set("breed", breed);
+    const query = params.toString();
+    return `/stallions/mating${query ? `?${query}` : ""}`;
+  })();
+  const compareTo = (() => {
+    const params = new URLSearchParams(pathname.startsWith("/stallions/compare") ? search : "");
+    if (breed) params.set("breed", breed);
+    else params.delete("breed");
+    const query = params.toString();
+    return `/stallions/compare${query ? `?${query}` : ""}`;
+  })();
+  const href = (id: (typeof SECTIONS)[number]["id"]) =>
+    id === "directory" ? directoryTo : id === "mating" ? matingTo : id === "compare" ? compareTo : id === "manage" ? "/stallions/manage" : id === "requests" ? "/stallions/requests" : "/stallions/mares";
+  const active = (id: (typeof SECTIONS)[number]["id"]) =>
+    id === "directory" ? directoryActive(pathname) : pathname.startsWith(`/stallions/${id}`);
   // On phones the switch scrolls sideways: keep the current section in view.
   useEffect(() => {
     const on = tabs.current?.querySelector<HTMLElement>(".st-tab.is-on");
@@ -73,10 +98,10 @@ export default function StallionsNav({
         {actions && <div className="st-head-actions">{actions}</div>}
       </div>
       <nav ref={tabs} className="st-tabs" aria-label="Stayblz Stallions">
-        {TABS.filter((t) => signedIn || !t.signedIn).map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `st-tab${isActive ? " is-on" : ""}`}>
+        {SECTIONS.filter((t) => signedIn || !t.signedIn).map((t) => (
+          <NavLink key={t.id} to={href(t.id)} className={() => `st-tab${active(t.id) ? " is-on" : ""}`}>
             {t.label}
-            {t.to === "/stallions/compare" && ids.length > 0 && <span className="st-tab-count">{ids.length}</span>}
+            {t.id === "compare" && ids.length > 0 && <span className="st-tab-count">{ids.length}</span>}
           </NavLink>
         ))}
         {!signedIn && (

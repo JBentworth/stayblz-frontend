@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
+import { rememberedDirectory } from "../stallions/breeds";
 
 /** Where "Back" goes when there is no earlier page in this tab (opened from a link, a new tab, the home screen app). */
 export function parentOf(pathname: string, signedIn = true): { to: string; label: string } {
@@ -15,6 +16,7 @@ export function parentOf(pathname: string, signedIn = true): { to: string; label
   if (pathname === "/workspace/billing") return { to: "/workspace", label: "Workspace overview" };
   if (pathname.startsWith("/racing/")) return { to: "/entries", label: "Entries" };
   if (/^\/stallions\/manage\/.+/.test(pathname)) return signedIn ? { to: "/stallions/manage", label: "My stallions" } : { to: "/stallions", label: "Stallions" };
+  if (/^\/stallions\/[0-9a-f-]{36}$/.test(pathname)) return rememberedDirectory() ?? { to: "/stallions", label: "Stallions" };
   if (pathname.startsWith("/stallions/")) return { to: "/stallions", label: "Stallions" };
   if (pathname.startsWith("/messages/")) return { to: "/messages", label: "Stayblz Chat" };
   if (pathname.startsWith("/team-messages/")) return { to: "/team-messages", label: "Team chat" };

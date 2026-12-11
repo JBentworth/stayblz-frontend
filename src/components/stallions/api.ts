@@ -102,20 +102,21 @@ export const stallionsApi = {
   writeDescription: (form: Partial<StallionInput>) => api.post<{ description: string }>(`${MINE}/write-description`, form).then((d) => d.description),
 };
 
-/* ---------- Compare tray (kept in this browser) ---------- */
+/* ---------- Compare tray (kept in this browser, one list per breed) ---------- */
 const COMPARE_KEY = "stayblz.stallions.compare";
 export const COMPARE_MAX = 3;
-export function readCompare(): string[] {
+const compareKey = (scope: string) => (scope ? `${COMPARE_KEY}.${scope}` : COMPARE_KEY);
+export function readCompare(scope = ""): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(COMPARE_KEY) ?? "[]");
+    const v = JSON.parse(localStorage.getItem(compareKey(scope)) ?? "[]");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, COMPARE_MAX) : [];
   } catch {
     return [];
   }
 }
-export function writeCompare(ids: string[]) {
+export function writeCompare(ids: string[], scope = "") {
   try {
-    localStorage.setItem(COMPARE_KEY, JSON.stringify(ids.slice(0, COMPARE_MAX)));
+    localStorage.setItem(compareKey(scope), JSON.stringify(ids.slice(0, COMPARE_MAX)));
   } catch {
     /* storage blocked: the tray still works for this page */
   }

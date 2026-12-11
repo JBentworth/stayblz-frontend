@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useConfirm } from "../ui/Confirm";
 import { stallionsApi } from "./api";
-import { breedingLine, dateText, feeText } from "./options";
+import { groupStallions } from "./breeds";
+import { breedLabel, breedingLine, dateText, feeText } from "./options";
 import { StallionPhoto } from "./StallionCard";
 import StallionsNav from "./StallionsNav";
 import type { MyStallion } from "./types";
@@ -22,6 +23,7 @@ const STATUS = { draft: "Draft", published: "In the directory", hidden: "Hidden 
 
 export default function ManagePage() {
   const confirm = useConfirm();
+  const [params] = useSearchParams();
   const [state, setState] = useState<{ loading: boolean; error: string; list: MyStallion[]; access: { allowed: boolean; plan?: string } | null }>({ loading: true, error: "", list: [], access: null });
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
@@ -68,6 +70,9 @@ export default function ManagePage() {
   }
 
   const { loading, error, list, access } = state;
+  const groups = groupStallions(list);
+  const wanted = params.get("group") ?? "";
+  const shown = wanted ? groups.filter((g) => g.key === wanted) : groups;
   return (
     <div className="st-page">
       <StallionsNav
@@ -123,8 +128,33 @@ export default function ManagePage() {
           </Link>
         </div>
       ) : (
-        <ul className="st-mine">
-          {list.map((s) => (
+        <>
+          {groups.length > 1 && (
+            <nav className="st-breed-sub" aria-label="Your stallions by breed">
+              <Link to="/stallions/manage" className={!wanted ? "is-on" : undefined} aria-current={!wanted ? "page" : undefined}>
+                All ({list.length})
+              </Link>
+              {groups.map((g) => (
+                <Link key={g.key} to={`/stallions/manage?group=${g.key}`} className={wanted === g.key ? "is-on" : undefined} aria-current={wanted === g.key ? "page" : undefined}>
+                  {g.title} ({g.items.length})
+                </Link>
+              ))}
+            </nav>
+          )}
+          {!shown.length ? (
+            <div className="st-empty gx-glass">
+              <h2>None of your stallions are in this group.</h2>
+              <Link to="/stallions/manage" className="btn btn-quiet">
+                Show all
+              </Link>
+            </div>
+          ) : (
+            shown.map((group) => (
+              <section key={group.key} aria-label={group.title}>
+                <h2 className="st-panel-title">{group.title}</h2>
+                {group.needsBreed && <p className="st-muted">These are not in the Quarter Horse or Thoroughbred lists until you choose a breed.</p>}
+                <ul className="st-mine">
+                  {group.items.map((s) => (
             <li key={s.id} className="st-mine-row gx-glass">
               <Link to={`/stallions/${s.id}`} className="st-mine-photo-link" aria-label={`Open ${s.name}'s page`}>
                 <StallionPhoto stallion={s} className="st-mine-photo" />
@@ -135,10 +165,11 @@ export default function ManagePage() {
                     <Link to={`/stallions/${s.id}`}>{s.name}</Link>
                   </h2>
                   <span className={`st-tag is-${s.status === "published" ? "ok" : s.status === "hidden" ? "danger" : "muted"}`}>{STATUS[s.status]}</span>
+                  {group.needsBreed && <span className="st-tag is-warn">Breed not set</span>}
                   {s.featured && <span className="st-tag is-featured">Featured until {dateText(s.featuredUntil)}</span>}
                 </div>
                 <p className="st-muted">
-                  {breedingLine(s) || "Pedigree not added"} · {feeText(s)} · {s.location}
+                  {breedLabel(s.breed)} · {breedingLine(s) || "Pedigree not added"} · {feeText(s)} · {s.location}
                 </p>
                 {s.status === "hidden" && s.hiddenReason && <p className="st-alert is-error">Reason: {s.hiddenReason}</p>}
                 <dl className="st-mine-stats">
@@ -164,8 +195,8 @@ export default function ManagePage() {
                 </dl>
               </div>
               <div className="st-mine-actions">
-                <Link to={`/stallions/manage/${s.id}`} className="btn btn-quiet">
-                  Edit
+                <Link to={`/stallions/manage/${s.id}`} className={group.needsBreed ? "btn btn-primary" : "btn btn-quiet"}>
+                  {group.needsBreed ? "Set the breed" : "Edit"}
                 </Link>
                 {s.status !== "hidden" && (
                   <button type="button" className="btn btn-quiet" disabled={busy === s.id} onClick={() => void publish(s, s.status !== "published")}>
@@ -177,8 +208,12 @@ export default function ManagePage() {
                 </button>
               </div>
             </li>
-          ))}
-        </ul>
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
+        </>
       )}
     </div>
   );

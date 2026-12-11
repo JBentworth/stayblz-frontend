@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { stallionPicture } from "./api";
-import { AVAILABILITY, ageOf, breedLabel, breedingLine, feeText, hands, recordText, regionLabel } from "./options";
+import { isKnownBreed } from "./breeds";
+import { AVAILABILITY, METHODS, ageOf, breedLabel, breedingLine, feeText, hands, labelOf, recordText, regionLabel } from "./options";
 import type { StallionCard as Card } from "./types";
 
 export const CrestIcon = ({ size = 34 }: { size?: number }) => (
@@ -38,6 +39,7 @@ export default function StallionCard({
   onCompare,
   onSave,
   saving,
+  inBreedList = false,
 }: {
   stallion: Card;
   compared: boolean;
@@ -46,9 +48,11 @@ export default function StallionCard({
   /** Missing for signed-out visitors (Save needs an account). */
   onSave?: () => void;
   saving?: boolean;
+  /** Inside one breed's directory the breed name is the page title, so the card skips it. */
+  inBreedList?: boolean;
 }) {
   const age = ageOf(s.foaled);
-  const facts = [breedLabel(s.breed), age !== null ? `${age} yrs` : "", s.color, hands(s.heightIn)].filter(Boolean).join(" · ");
+  const facts = [inBreedList && isKnownBreed(s.breed) ? "" : breedLabel(s.breed), age !== null ? `${age} yrs` : "", s.color, hands(s.heightIn)].filter(Boolean).join(" · ");
   const record = recordText(s.raceRecord);
   return (
     <article className={`st-card gx-glass${s.featured ? " is-featured" : ""}`}>
@@ -78,7 +82,11 @@ export default function StallionCard({
           <AvailabilityTag value={s.availability} />
           {record && <span className="st-chip" title="Starts: wins-seconds-thirds (owner's figures)">{record}</span>}
           {!!s.runners && <span className="st-chip is-data" title="Offspring on Stayblz racing pages">{s.runners} {s.runners === 1 ? "runner" : "runners"}</span>}
-          {s.methods.length > 0 && s.methods[0] !== "live_cover" && <span className="st-chip">{s.methods.includes("frozen") ? "Frozen" : "Shipped"}</span>}
+          {s.breed === "quarter_horse" && s.methods.length > 0 ? (
+            <span className="st-chip">{s.methods.map((m) => labelOf(METHODS, m)).join(", ")}</span>
+          ) : (
+            s.methods.some((m) => m !== "live_cover") && <span className="st-chip">{s.methods.includes("frozen") ? "Frozen" : "Shipped"}</span>
+          )}
         </div>
       </div>
       <div className="st-card-actions">

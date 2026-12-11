@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { DocumentManager, MediaManager, savedDocument, savedMediaFrom, type MediaItem } from "../marketplace/ListingMedia";
 import { removeUpload } from "../marketplace/media";
@@ -12,7 +12,8 @@ import PedigreeFields from "./PedigreeFields";
 import StallionsNav from "./StallionsNav";
 import { UnderWorkTag } from "./UnderWork";
 import { STALLION_MEDIA, stallionsApi, type StallionInput } from "./api";
-import { AVAILABILITY, BREEDS, CURRENCIES, FEE_TERMS, FOALED_COUNTRIES, HEIGHTS, LIVE_COVER_ONLY, METHODS, REGION_GROUPS } from "./options";
+import { OTHER_BREEDS, isKnownBreed, registryHint } from "./breeds";
+import { AVAILABILITY, CURRENCIES, FEE_TERMS, FOALED_COUNTRIES, HEIGHTS, LIVE_COVER_ONLY, METHODS, REGION_GROUPS } from "./options";
 import type { Genetics, Pedigree, StallionProfile } from "./types";
 
 const thisYear = new Date().getFullYear();
@@ -60,7 +61,7 @@ interface FormState {
   confirm: boolean;
 }
 const EMPTY: FormState = {
-  name: "", breed: "thoroughbred", registry: "", registration: "", foaled: "", country: "", color: "", heightIn: "", farm: "", location: "", region: "",
+  name: "", breed: "", registry: "", registration: "", foaled: "", country: "", color: "", heightIn: "", farm: "", location: "", region: "",
   seasonYear: thisYear, fee: "", privateFee: false, feeCurrency: "USD", feeTerms: "live_foal", feeNote: "", bookingFee: "", availability: "open",
   methods: ["live_cover"], shippingNote: "", firstSeason: "", programs: "", pedigree: {}, starts: "", wins: "", places: "", shows: "", earnings: "",
   earningsCurrency: "USD", highlights: "", genetics: {}, fertilityRate: "", fertilityNote: "", description: "", racingHorseId: null, racingHorseName: "",
@@ -95,12 +96,14 @@ function Section({ title, hint, children }: { title: string; hint?: ReactNode; c
 /** List or edit a stallion (/stallions/manage/new, /stallions/manage/:id). */
 export default function StallionForm() {
   const { id } = useParams();
+  const [params] = useSearchParams();
   const editing = !!id && id !== "new";
+  const preset = !editing && isKnownBreed(params.get("breed") ?? "") ? params.get("breed")! : "";
   const navigate = useNavigate();
   const confirm = useConfirm();
   const { user } = useAuth();
   const loaded = useRef<FormState | null>(null);
-  const [form, setForm, clearDraft, restored] = useDraft<FormState>(accountDraftKey(user?.id, editing ? `stallions.edit.${id}` : "stallions.new"), EMPTY, {
+  const [form, setForm, clearDraft, restored] = useDraft<FormState>(accountDraftKey(user?.id, editing ? `stallions.edit.${id}` : "stallions.new"), { ...EMPTY, breed: preset }, {
     isEmpty: (v) => JSON.stringify({ ...v, confirm: false }) === JSON.stringify({ ...(loaded.current ?? EMPTY), confirm: false }),
   });
   const [load, setLoad] = useState<{ loading: boolean; error: string; stallion: StallionProfile | null }>({ loading: editing, error: "", stallion: null });
@@ -185,6 +188,7 @@ export default function StallionForm() {
     e.preventDefault();
     if (uploading) return setError("Wait for the uploads to finish.");
     if (!form.name.trim()) return setError("Add his name.");
+    if (!isKnownBreed(form.breed)) return setError("Choose his breed.");
     if (!form.region) return setError("Choose where he stands.");
     if (!form.location.trim()) return setError("Add the town and state he stands in.");
     if (!form.privateFee && form.fee.trim() === "") return setError("Add his fee, or tick Private fee.");
@@ -241,8 +245,13 @@ export default function StallionForm() {
 
   return (
     <div className="st-page">
-      <StallionsNav signedIn title={editing ? `Edit ${load.stallion?.name ?? "stallion"}` : "List a stallion"} lead="Breeders search by fee, region, breed and pedigree. The more you add, the more they find." />
+      <StallionsNav signedIn breed={isKnownBreed(form.breed) ? form.breed : undefined} title={editing ? `Edit ${load.stallion?.name ?? "stallion"}` : "List a stallion"} lead="He is listed under one breed. Quarter Horse and Thoroughbred buyers each see only their own list." />
       <form className="st-form" onSubmit={(e) => void submit(e, editing ? undefined : true)} noValidate>
+        {editing && !isKnownBreed(form.breed) && (
+          <p className="st-alert is-warn" role="alert">
+            This stallion has no breed, so he is not listed with Quarter Horses or Thoroughbreds. Choose one before you save.
+          </p>
+        )}
         {restored && (
           <p className="st-alert is-ok" role="status">
             We kept what you typed.{" "}
@@ -267,12 +276,27 @@ export default function StallionForm() {
             </label>
             <label className="st-field">
               <span>Breed</span>
-              <select value={form.breed} onChange={(e) => set("breed", e.target.value)}>
-                {BREEDS.map((b) => (
-                  <option key={b.value} value={b.value}>
-                    {b.label}
-                  </option>
-                ))}
+              <select
+                value={isKnownBreed(form.breed) ? form.breed : ""}
+                required
+                aria-required="true"
+                onChange={(e) => {
+                  const breed = e.target.value;
+                  setForm((f) => ({ ...f, breed, methods: LIVE_COVER_ONLY.has(breed) ? ["live_cover"] : f.methods.length ? f.methods : ["live_cover"] }));
+                }}
+              >
+                <option value="">Choose a breed</option>
+                <optgroup label="Quarter Horses and Thoroughbreds">
+                  <option value="quarter_horse">Quarter Horse</option>
+                  <option value="thoroughbred">Thoroughbred</option>
+                </optgroup>
+                <optgroup label="Other breeds">
+                  {OTHER_BREEDS.map((b) => (
+                    <option key={b.value} value={b.value}>
+                      {b.label}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </label>
             <label className="st-field">
@@ -322,7 +346,7 @@ export default function StallionForm() {
               <span>
                 Registry <em>Optional</em>
               </span>
-              <input value={form.registry} maxLength={60} placeholder="e.g. The Jockey Club, AQHA, USTA" onChange={(e) => set("registry", e.target.value)} />
+              <input value={form.registry} maxLength={60} placeholder={registryHint(form.breed)} onChange={(e) => set("registry", e.target.value)} />
             </label>
             <label className="st-field">
               <span>
@@ -524,8 +548,23 @@ export default function StallionForm() {
           </label>
         </Section>
 
-        <Section title="Genetics and fertility" hint="Breeders of Quarter Horses, Paints and Arabians look for these first. Leave tests out if he isn't tested.">
-          <GeneticsFields breed={form.breed} value={form.genetics} onChange={(g) => set("genetics", g)} disabled={busy} />
+        <Section
+          title="Genetics and fertility"
+          hint={
+            form.breed === "quarter_horse"
+              ? "Quarter Horse breeders look for HYPP, HERDA, GBED and the other panel tests first. Leave a test out if he isn't tested."
+              : form.breed === "thoroughbred"
+                ? "Add a result only when you have one. WFFS is the test that sometimes comes up for Thoroughbreds."
+                : form.breed
+                  ? "Leave a test out if he isn't tested. The usual tests for this breed are listed first."
+                  : "Choose his breed first. The tests breeders expect depend on it."
+          }
+        >
+          {form.breed ? (
+            <GeneticsFields breed={form.breed} value={form.genetics} onChange={(g) => set("genetics", g)} disabled={busy} />
+          ) : (
+            <p className="st-muted">Genetic tests show here once a breed is chosen.</p>
+          )}
           <div className="st-grid-3">
             <label className="st-field">
               <span>

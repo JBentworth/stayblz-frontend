@@ -6,6 +6,7 @@ import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import { useConfirm } from "../ui/Confirm";
 import { stallionMediaUrl, stallionsApi } from "./api";
+import { directoryPath, isKnownBreed } from "./breeds";
 import FeatureStallion from "./FeatureStallion";
 import Gallery from "./Gallery";
 import OffspringPanel, { OwnRecord } from "./OffspringPanel";
@@ -52,8 +53,8 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const confirm = useConfirm();
-  const compare = useCompare();
   const [state, setState] = useState<{ loading: boolean; error: string; missing: boolean; s: StallionProfile | null }>({ loading: true, error: "", missing: false, s: null });
+  const compare = useCompare(state.s && isKnownBreed(state.s.breed) ? state.s.breed : "");
   const [version, setVersion] = useState(0);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -156,7 +157,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
     setBusy(true);
     try {
       await stallionsApi.remove(s!.id);
-      navigate(s!.mine ? "/stallions/manage" : "/stallions", { replace: true });
+      navigate(s!.mine ? "/stallions/manage" : directoryPath(s!.breed), { replace: true });
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "He couldn't be removed.");
       setBusy(false);
@@ -175,6 +176,8 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
     }
   }
 
+  const knownBreed = isKnownBreed(s.breed);
+  const qhTests = s.breed === "quarter_horse" ? GENETIC_TESTS.filter((t) => t.breeds.includes("quarter_horse") && s.genetics[t.key] !== undefined) : [];
   const facts: [string, string][] = [
     ["Breed", breedLabel(s.breed)],
     ["Foaled", s.foaled ? `${s.foaled}${age !== null ? ` (${age} years old)` : ""}${s.country ? `, ${labelOf(FOALED_COUNTRIES, s.country)}` : ""}` : ""],
@@ -198,9 +201,25 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
 
   return (
     <div className="st-page st-profile">
+      {!knownBreed && (
+        <p className="st-alert is-warn" role="status">
+          {s.name} has no breed, so he is not listed with Quarter Horses or Thoroughbreds.
+          {s.mine && (
+            <>
+              {" "}
+              <Link to={`/stallions/manage/${s.id}`}>Set the breed</Link>
+            </>
+          )}
+        </p>
+      )}
       <StallionsNav
         signedIn={signedIn}
-        kicker={`Stayblz Stallions · ${breedLabel(s.breed)}`}
+        breed={knownBreed ? s.breed : undefined}
+        kicker={
+          <>
+            Stayblz Stallions · {knownBreed ? <Link to={directoryPath(s.breed)}>{breedLabel(s.breed)}</Link> : "Breed not set"}
+          </>
+        }
         title={
           <>
             {s.name}
@@ -306,13 +325,26 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             <div>
               <dt>Region</dt>
               <dd>
-                <Link to={`/stallions?region=${encodeURIComponent(s.region)}`}>{regionLabel(s.region)}</Link>
+                {knownBreed ? (
+                  <Link to={`${directoryPath(s.breed)}?region=${encodeURIComponent(s.region)}`}>{regionLabel(s.region)}</Link>
+                ) : (
+                  regionLabel(s.region)
+                )}
               </dd>
             </div>
             <div>
               <dt>Breeding</dt>
-              <dd>{s.methods.map((m) => labelOf(METHODS, m)).join(", ")}</dd>
+              <dd>
+                {s.methods.map((m) => labelOf(METHODS, m)).join(", ")}
+                {s.breed === "thoroughbred" && <span className="st-muted"> Thoroughbred foals are only registered from live cover.</span>}
+              </dd>
             </div>
+            {qhTests.length > 0 && (
+              <div>
+                <dt>Genetic tests</dt>
+                <dd>{qhTests.map((t) => `${t.label} ${geneticResult(t.key, s.genetics[t.key])}`).join(" · ")}</dd>
+              </div>
+            )}
             {s.shippingNote && (
               <div>
                 <dt>Shipping</dt>
@@ -388,7 +420,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
 
       <section className="st-panel gx-glass">
         <h2 className="st-panel-title">His offspring in Stayblz racing data</h2>
-        <OffspringPanel offspring={s.offspring} name={s.name} />
+        <OffspringPanel offspring={s.offspring} name={s.name} breed={s.breed} />
       </section>
 
       {(genetics.length > 0 || s.documents.length > 0) && (

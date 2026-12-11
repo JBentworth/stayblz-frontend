@@ -1858,3 +1858,109 @@
   align-items: center;
   gap: 8px;
 }
+
+/* Quarter Horses and Thoroughbreds stay in their own lists. */
+.st-page .st-kicker a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.st-breed-bar {
+  display: grid;
+  gap: 8px;
+}
+.st-breed-switch,
+.st-breed-gate {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.st-page .st-breed-switch a,
+.st-page a.st-breed-card {
+  color: var(--gx-text);
+  text-decoration: none;
+  min-width: 0;
+}
+.st-breed-switch a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+}
+.st-breed-switch a.is-on,
+.st-breed-switch a[aria-current="page"] {
+  border-color: var(--gx-accent);
+  background: var(--gx-surface-strong);
+  box-shadow: var(--gx-shadow);
+}
+.st-breed-switch a:hover,
+.st-page a.st-breed-card:hover {
+  border-color: var(--gx-accent);
+}
+.st-breed-switch strong {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+.st-breed-switch small,
+.st-breed-card .st-muted {
+  color: var(--gx-muted);
+  font-size: 13px;
+}
+.st-breed-mark {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--gx-accent);
+}
+.st-breed-gate {
+  gap: 12px;
+}
+.st-page a.st-breed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 168px;
+  padding: 22px 18px;
+  border-radius: var(--gx-radius, 20px);
+  border: 1px solid var(--gx-border);
+}
+.st-breed-card strong {
+  font-size: clamp(26px, 4vw, 34px);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.st-breed-other {
+  margin: 0;
+}
+.st-breed-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.st-page .st-breed-sub a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.st-page .st-breed-sub a.is-on,
+.st-page .st-breed-sub a[aria-current="page"] {
+  border-color: var(--gx-accent);
+  background: var(--gx-surface-strong);
+}
+@media (max-width: 640px) {
+  .st-breed-gate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

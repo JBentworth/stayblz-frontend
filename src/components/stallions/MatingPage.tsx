@@ -5,7 +5,8 @@ import { accountDraftKey, useDraft } from "../ui/useDraft";
 import { stallionsApi } from "./api";
 import MareFields, { emptyMare } from "./MareFields";
 import MatingReportView from "./MatingReportView";
-import { feeText, regionLabel, takesRequests } from "./options";
+import { directoryPath, directoryTitle, isKnownBreed } from "./breeds";
+import { breedLabel, feeText, regionLabel, takesRequests } from "./options";
 import { StallionPhoto } from "./StallionCard";
 import StallionsNav, { StallionsDisclaimer } from "./StallionsNav";
 import type { MareDraft, Match, MatingReport, SavedMare, StallionProfile } from "./types";
@@ -20,6 +21,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const stallionId = params.get("stallion") ?? "";
+  const scopedBreed = isKnownBreed(params.get("breed") ?? "") ? params.get("breed")! : "";
   const [stallion, setStallion] = useState<StallionProfile | null>(null);
   const [stallionError, setStallionError] = useState("");
   const [mares, setMares] = useState<SavedMare[] | null>(null);
@@ -54,6 +56,15 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
       .catch((e) => !c.signal.aborted && setStallionError(e instanceof Error ? e.message : "This stallion couldn't be loaded."));
     return () => c.abort();
   }, [stallionId]);
+
+  // A breed directory opens this check already inside that breed, unless a mare is already typed in.
+  useEffect(() => {
+    if (!scopedBreed) return;
+    setMare((current) => {
+      if (current.name.trim() || current.pedigree.s || current.pedigree.d || current.breed === scopedBreed) return current;
+      return { ...current, breed: scopedBreed };
+    });
+  }, [scopedBreed, setMare]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -117,6 +128,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
     <div className="st-page">
       <StallionsNav
         signedIn={signedIn}
+        breed={scopedBreed || (stallion && isKnownBreed(stallion.breed) ? stallion.breed : undefined)}
         title="Mating check"
         lead="See what a foal from your mare and a stallion would carry: shared ancestors, inbreeding, genetic test results, and how the cross has run."
       />
@@ -152,7 +164,25 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
             )
           ) : (
             <p className="st-muted">
-              Every listed stallion. <Link to="/stallions">Pick one in the directory</Link> for a full check, or run this and choose from the list.
+              {scopedBreed ? `${directoryTitle(scopedBreed)} only.` : "Every listed stallion."}{" "}
+              <Link to={scopedBreed ? directoryPath(scopedBreed) : "/stallions"}>Pick one in the directory</Link> for a full check, or run this and choose from the list.
+              {scopedBreed && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="st-link"
+                    onClick={() => {
+                      setSameBreed(false);
+                      const next = new URLSearchParams(params);
+                      next.delete("breed");
+                      setParams(next, { replace: true });
+                    }}
+                  >
+                    Include every breed
+                  </button>
+                </>
+              )}
             </p>
           )}
         </div>
@@ -208,7 +238,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
         )}
         <div className="st-actions">
           <button type="button" className="btn btn-primary" disabled={busy || (!!stallionId && !stallion)} onClick={() => void run()}>
-            {busy ? "Checking…" : stallionId ? "Check this mating" : "Check her against every stallion"}
+            {busy ? "Checking…" : stallionId ? "Check this mating" : scopedBreed && sameBreed ? `Check her against ${breedLabel(mare.breed && isKnownBreed(mare.breed) ? mare.breed : scopedBreed)} stallions` : "Check her against every stallion"}
           </button>
         </div>
       </section>
@@ -290,7 +320,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
                       <td>
                         <button type="button" className="st-link" onClick={() => {
                             autoRun.current = true;
-                            setParams({ stallion: m.stallion.id });
+                            setParams(scopedBreed ? { stallion: m.stallion.id, breed: scopedBreed } : { stallion: m.stallion.id });
                           }}>
                           Full check
                         </button>
