@@ -39,6 +39,9 @@ test("every page is sent with the protective headers", () => {
   expect(h["permissions-policy"]).toContain("payment=()");
   // The page may only talk to its own /api: injected code couldn't send data anywhere else.
   expect(h["content-security-policy"]).toMatch(/connect-src 'self'(;|$)/);
+  // Stallion roster photos are rehosted on this project's public Storage bucket. img-src is otherwise
+  // same-origin only, so farm and Wikimedia links never painted.
+  expect(h["content-security-policy"]).toContain("https://sxeienenawvnysnrtgyd.supabase.co");
   expect(h["content-security-policy"]).toContain("form-action 'self'");
 });
 
