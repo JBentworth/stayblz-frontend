@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { ApiError } from "../../api";
 import { dateText } from "./options";
 import { stallionPicture } from "./api";
-import type { FarmContact, StallionCard, StallionPhotoCredit } from "./types";
+import type { FarmContact, StallionCard, StallionPhotoCredit, StallionProfile } from "./types";
 
 /** A missing `unclaimed` flag is an owned listing (older responses, and claimed horses). */
 export const isUnclaimed = (s: { unclaimed?: boolean }) => s.unclaimed === true;
@@ -77,7 +77,8 @@ export function FarmContactList({ contact, className = "st-contact" }: { contact
   const phone = contact.phone?.trim() ?? "";
   const email = contact.email?.trim() ?? "";
   const location = contact.location?.trim() ?? "";
-  if (!phone && !email && !web && !location) return null;
+  const socials = farmSocials(contact);
+  if (!phone && !email && !web && !location && !socials.length) return null;
   return (
     <ul className={className}>
       {phone && (
@@ -98,8 +99,30 @@ export function FarmContactList({ contact, className = "st-contact" }: { contact
         </li>
       )}
       {location && <li>{location}</li>}
+      {socials.length > 0 && (
+        <li className="st-socials">
+          {socials.map((item) => (
+            <a key={item.label} href={item.href} target="_blank" rel="noreferrer">{item.label}</a>
+          ))}
+        </li>
+      )}
     </ul>
   );
+}
+
+const SOCIALS: { key: "facebook" | "instagram" | "x" | "youtube"; label: string }[] = [
+  { key: "facebook", label: "Facebook" },
+  { key: "instagram", label: "Instagram" },
+  { key: "x", label: "X" },
+  { key: "youtube", label: "YouTube" },
+];
+
+export function farmSocials(contact?: FarmContact | null) {
+  if (!contact) return [];
+  return SOCIALS.flatMap((item) => {
+    const href = safeWeb(contact[item.key]);
+    return href ? [{ label: item.label, href }] : [];
+  });
 }
 
 /** One line for a directory card: phone, email and website. */
@@ -150,6 +173,34 @@ export function PhotoCredit({ photo }: { photo: StallionPhotoCredit }) {
           (<a href={license} target="_blank" rel="noreferrer">license</a>)
         </>
       ) : null}
+    </p>
+  );
+}
+
+/** Race-record and pedigree pages, plus the listing source, in one small line. */
+export function RosterSources({
+  source,
+  sourceUrl,
+  raceRecordSourceUrl,
+  pedigreeSourceUrl,
+  recordAsOf,
+}: Pick<StallionProfile, "source" | "sourceUrl" | "raceRecordSourceUrl" | "pedigreeSourceUrl" | "recordAsOf">) {
+  const links = [
+    { label: source?.trim() || "Listing", href: safeWeb(sourceUrl) },
+    { label: "Race record", href: safeWeb(raceRecordSourceUrl) },
+    { label: "Pedigree", href: safeWeb(pedigreeSourceUrl) },
+  ].filter((item) => item.href);
+  if (!links.length && !recordAsOf) return null;
+  return (
+    <p className="st-source">
+      Sources
+      {links.map((item) => (
+        <span key={item.label}>
+          {" · "}
+          <a href={item.href!} target="_blank" rel="noreferrer">{item.label}</a>
+        </span>
+      ))}
+      {recordAsOf ? ` · as of ${dateText(recordAsOf)}` : ""}
     </p>
   );
 }

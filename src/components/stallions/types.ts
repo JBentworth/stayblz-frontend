@@ -24,6 +24,10 @@ export interface FarmContact {
   phone: string;
   email: string;
   website: string;
+  facebook?: string;
+  instagram?: string;
+  x?: string;
+  youtube?: string;
   location: string;
   region: string;
   claimed: boolean;
@@ -151,6 +155,19 @@ export interface StallionProfile extends StallionCard {
   fertilityRate: number | null;
   fertilityNote: string;
   description: string;
+  geneticsNote?: string;
+  speedFigure?: string;
+  raceRecordSourceUrl?: string;
+  pedigreeSourceUrl?: string;
+  recordAsOf?: string | null;
+  progenyStakesWinners?: number | null;
+  progenyGradedWinners?: number | null;
+  progenyG1Winners?: number | null;
+  /** Cents. */
+  progenyEarnings?: number | null;
+  progenyNote?: string;
+  videoUrls?: string[];
+  brochureUrl?: string;
   inquiriesOpen: boolean;
   racingHorseId: string | null;
   racing: (ProgenyStats & { id: string; name: string; foaled: number | null }) | null;
