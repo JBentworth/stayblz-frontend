@@ -124,7 +124,7 @@ export const FOALED_COUNTRIES: Option[] = [{ value: "US", label: "United States"
 
 /* ---------- Formatting ---------- */
 export const labelOf = (list: Option[], value: string) => list.find((o) => o.value === value)?.label ?? value;
-export const breedLabel = (v: string) => labelOf(BREEDS, v);
+export const breedLabel = (v: string) => (v ? labelOf(BREEDS, v) : "Breed not set");
 
 export function money(cents: number | null | undefined, currency = "USD", digits = 0) {
   if (cents === null || cents === undefined) return "";

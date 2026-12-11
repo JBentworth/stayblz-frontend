@@ -4,8 +4,9 @@ import { isPPDestination } from "./components/pps/catalog";
 /**
  * Pages we may send people to after they sign in (never an outside address).
  * Any real signed-in page counts, including its query string, so a shared link
- * opens again after log in. Updates stay allowed too: they are public, and
- * "Manage posts" is reached from the same address.
+ * opens again after log in. Stallion breed pages (`/stallions/quarter-horses`
+ * and the rest) are covered because `/stallions` is an app path. Updates stay
+ * allowed too: they are public, and "Manage posts" is reached from the same address.
  */
 export const allowedDestination = (value: unknown): value is string => {
   if (typeof value !== "string" || value.length < 1 || value.length > 2048) return false;

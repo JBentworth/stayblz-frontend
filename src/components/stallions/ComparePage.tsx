@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { writeCompare, stallionsApi } from "./api";
+import { directoryPath, directoryTitle, isKnownBreed } from "./breeds";
 import {
   AVAILABILITY,
   FEE_TERMS,
@@ -69,12 +70,15 @@ const ROWS: Row[] = [
 
 export default function ComparePage({ signedIn }: { signedIn: boolean }) {
   const [params, setParams] = useSearchParams();
-  const tray = useCompare();
+  const breedParam = params.get("breed") ?? "";
+  const [state, setState] = useState<{ loading: boolean; error: string; list: StallionProfile[] }>({ loading: true, error: "", list: [] });
+  const [version, setVersion] = useState(0);
+  const shared = state.list.length > 0 && state.list.every((s) => s.breed === state.list[0].breed) ? state.list[0].breed : "";
+  const scope = isKnownBreed(breedParam) ? breedParam : isKnownBreed(shared) ? shared : "";
+  const tray = useCompare(scope);
   const fromUrl = (params.get("ids") ?? "").split(",").filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 3);
   const ids = fromUrl.length ? fromUrl : tray.ids;
   const key = ids.join(",");
-  const [state, setState] = useState<{ loading: boolean; error: string; list: StallionProfile[] }>({ loading: true, error: "", list: [] });
-  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (!ids.length) {
@@ -91,15 +95,30 @@ export default function ComparePage({ signedIn }: { signedIn: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, version]);
 
+  const mixed = new Set(state.list.map((s) => s.breed || "")).size > 1;
   const drop = (id: string) => {
     const next = ids.filter((x) => x !== id);
-    writeCompare(next);
-    setParams(next.length ? { ids: next.join(",") } : {}, { replace: true });
+    writeCompare(next, scope);
+    const nextParams: Record<string, string> = {};
+    if (next.length) nextParams.ids = next.join(",");
+    if (scope) nextParams.breed = scope;
+    setParams(nextParams, { replace: true });
   };
+  const moreHref = scope ? directoryPath(scope) : "/stallions";
 
   return (
     <div className="st-page">
-      <StallionsNav signedIn={signedIn} title="Compare stallions" lead="Up to three side by side. Pick them with Compare on any card or stallion page." />
+      <StallionsNav
+        signedIn={signedIn}
+        breed={scope || undefined}
+        title="Compare stallions"
+        lead={scope ? `Up to three ${directoryTitle(scope)} side by side. Pick them with Compare on any card in that list.` : "Up to three side by side. Pick them with Compare on any card or stallion page."}
+      />
+      {mixed && (
+        <p className="st-alert is-warn" role="status">
+          These stallions are not all the same breed. Quarter Horses and Thoroughbreds are listed separately.
+        </p>
+      )}
       {state.loading && !state.list.length ? (
         <p className="st-count-line" role="status">
           Loading…
@@ -116,7 +135,7 @@ export default function ComparePage({ signedIn }: { signedIn: boolean }) {
         <div className="st-empty gx-glass">
           <h2>Nothing to compare yet.</h2>
           <p>Tick Compare on two or three stallions in the directory.</p>
-          <Link to="/stallions" className="btn btn-primary">
+          <Link to={moreHref} className="btn btn-primary">
             Browse stallions
           </Link>
         </div>
@@ -159,7 +178,7 @@ export default function ComparePage({ signedIn }: { signedIn: boolean }) {
           </div>
           {state.list.length < 3 && (
             <p className="st-muted">
-              <Link to="/stallions">Add another stallion</Link> to compare up to three.
+              <Link to={moreHref}>Add another stallion</Link> to compare up to three.
             </p>
           )}
         </section>
