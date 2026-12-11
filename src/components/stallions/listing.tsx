@@ -1,0 +1,184 @@
+import { Link } from "react-router-dom";
+import { ApiError } from "../../api";
+import { dateText } from "./options";
+import { stallionPicture } from "./api";
+import type { FarmContact, StallionCard, StallionPhotoCredit } from "./types";
+
+/** A missing `unclaimed` flag is an owned listing (older responses, and claimed horses). */
+export const isUnclaimed = (s: { unclaimed?: boolean }) => s.unclaimed === true;
+
+/** http(s) image address. WebP and PNG are shown like any other picture; the browser decodes them. */
+export function safeImage(value: string | null | undefined): string | null {
+  return safeWeb(value);
+}
+
+/** http(s) only. A bare domain is opened with https://. Anything else is not linked. */
+export function safeWeb(value: string | null | undefined): string | null {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    if (!url.hostname.includes(".")) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+const CLAIM_CODES: Record<string, string> = {
+  farm_claim_pending: "A claim for this farm is already waiting for review.",
+  stallion_claim_pending: "A claim for this stallion is already waiting for review.",
+  stallion_claims_pending: "Some stallions at this farm already have a claim waiting. Those need a decision before the whole farm can be claimed.",
+  claim_pending: "A claim is already waiting for review.",
+  already_owner: "You already manage this.",
+  already_claimed: "This farm is already on Stayblz.",
+  not_unclaimed: "This stallion is already claimed.",
+  claim_not_pending: "That claim has already been decided.",
+  no_farm: "This stallion isn't attached to a farm, so claim him on his own.",
+  claimant_gone: "The person who sent this claim no longer has an account.",
+};
+
+/** Words for a 409 from a claim. Known codes win; anything else uses the server's message. */
+export function claimConflictMessage(err: unknown, fallback = "That claim couldn't be sent. Try again.") {
+  if (err instanceof ApiError && err.code && CLAIM_CODES[err.code]) return CLAIM_CODES[err.code];
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+export const CLAIM_STATUS_LABEL: Record<string, string> = {
+  pending: "Waiting for review",
+  approved: "Approved",
+  rejected: "Not approved",
+  withdrawn: "Withdrawn",
+};
+
+export function ListedByBadge({ listedBy, className = "" }: { listedBy?: string; className?: string }) {
+  if (listedBy !== "stayblz") return null;
+  return <span className={`st-tag is-listed${className ? ` ${className}` : ""}`}>Listed by Stayblz</span>;
+}
+
+/** Farm name, linked to the farm page when the listing has a farm record. */
+export function FarmName({ name, farmId }: { name: string; farmId?: string | null }) {
+  const label = name.trim();
+  if (!label) return null;
+  if (!farmId) return <>{label}</>;
+  return <Link to={`/stallions/farms/${farmId}`}>{label}</Link>;
+}
+
+export function farmLabel(s: Pick<StallionCard, "farm" | "farmContact">) {
+  return (s.farm || s.farmContact?.name || "").trim();
+}
+
+/** Phone, email, website and location. Empty fields are skipped. Nothing renders when all are empty. */
+export function FarmContactList({ contact, className = "st-contact" }: { contact?: FarmContact | null; className?: string }) {
+  if (!contact) return null;
+  const web = safeWeb(contact.website);
+  const phone = contact.phone?.trim() ?? "";
+  const email = contact.email?.trim() ?? "";
+  const location = contact.location?.trim() ?? "";
+  if (!phone && !email && !web && !location) return null;
+  return (
+    <ul className={className}>
+      {phone && (
+        <li>
+          <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a>
+        </li>
+      )}
+      {email && (
+        <li>
+          <a href={`mailto:${email}`}>{email}</a>
+        </li>
+      )}
+      {web && (
+        <li>
+          <a href={web} target="_blank" rel="noreferrer">
+            {contact.website.replace(/^https?:\/\//i, "")}
+          </a>
+        </li>
+      )}
+      {location && <li>{location}</li>}
+    </ul>
+  );
+}
+
+/** One line for a directory card: phone, email and website. */
+export function FarmContactBrief({ contact }: { contact?: FarmContact | null }) {
+  if (!contact) return null;
+  const web = safeWeb(contact.website);
+  const bits = [contact.phone?.trim(), contact.email?.trim()].filter(Boolean) as string[];
+  if (!bits.length && !web) return null;
+  return (
+    <p className="st-card-contact">
+      {bits.join(" · ")}
+      {web && (
+        <>
+          {bits.length ? " · " : ""}
+          <a href={web} target="_blank" rel="noreferrer">
+            {contact.website.replace(/^https?:\/\//i, "")}
+          </a>
+        </>
+      )}
+    </p>
+  );
+}
+
+/**
+ * The public photo, when this stallion has no owner-uploaded picture. An uploaded cover (photo or video)
+ * wins, so a sourced image is never shown in its place.
+ */
+export function sourcedStallionPhoto(stallion: Pick<StallionCard, "cover" | "photo">): StallionPhotoCredit | null {
+  if (stallionPicture(stallion.cover)) return null;
+  if (!stallion.photo || !safeImage(stallion.photo.url)) return null;
+  return stallion.photo;
+}
+
+/**
+ * Attribution for a sourced photo. Always visible when that photo is on screen: the credit links to the
+ * source page, and the license is its own link (CC BY / BY-SA).
+ */
+export function PhotoCredit({ photo }: { photo: StallionPhotoCredit }) {
+  const page = safeWeb(photo.pageUrl);
+  const license = safeWeb(photo.licenseUrl);
+  const name = photo.credit?.trim() || photo.source?.trim() || "Source";
+  return (
+    <p className="st-photo-credit">
+      Photo: {page ? <a href={page} target="_blank" rel="noreferrer">{name}</a> : name}
+      {license ? (
+        <>
+          {" "}
+          (<a href={license} target="_blank" rel="noreferrer">license</a>)
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/** "Info from X, updated <date>". Hidden when there is no source and no link. */
+export function SourceLine({
+  source,
+  sourceUrl,
+  sourceUpdatedAt,
+  className = "st-source",
+}: {
+  source?: string;
+  sourceUrl?: string;
+  sourceUpdatedAt?: string | null;
+  className?: string;
+}) {
+  const name = source?.trim() ?? "";
+  const href = safeWeb(sourceUrl);
+  if (!name && !href) return null;
+  const when = sourceUpdatedAt ? dateText(sourceUpdatedAt) : "";
+  const label = name || "the source";
+  return (
+    <p className={className}>
+      Info from {href ? <a href={href} target="_blank" rel="noreferrer">{label}</a> : label}
+      {when ? `, updated ${when}` : ""}
+    </p>
+  );
+}
+
+/** What a held breeding request tells the mare owner when the server omits `notice`. */
+export const HELD_NOTICE =
+  "This farm isn't on Stayblz yet, so this wasn't sent as a chat. Use the farm's phone, email or website. Your request is saved, and the farm will see it if they claim the listing.";

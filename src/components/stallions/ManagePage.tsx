@@ -4,6 +4,7 @@ import { useConfirm } from "../ui/Confirm";
 import { stallionsApi } from "./api";
 import { groupStallions } from "./breeds";
 import { breedLabel, breedingLine, dateText, feeText } from "./options";
+import { PhotoCredit, sourcedStallionPhoto } from "./listing";
 import { StallionPhoto } from "./StallionCard";
 import StallionsNav from "./StallionsNav";
 import type { MyStallion } from "./types";
@@ -156,9 +157,12 @@ export default function ManagePage() {
                 <ul className="st-mine">
                   {group.items.map((s) => (
             <li key={s.id} className="st-mine-row gx-glass">
-              <Link to={`/stallions/${s.id}`} className="st-mine-photo-link" aria-label={`Open ${s.name}'s page`}>
-                <StallionPhoto stallion={s} className="st-mine-photo" />
-              </Link>
+              <div className="st-mine-photo-wrap">
+                <Link to={`/stallions/${s.id}`} className="st-mine-photo-link" aria-label={`Open ${s.name}'s page`}>
+                  <StallionPhoto stallion={s} className="st-mine-photo" />
+                </Link>
+                {sourcedStallionPhoto(s) && <PhotoCredit photo={sourcedStallionPhoto(s)!} />}
+              </div>
               <div className="st-mine-main">
                 <div className="st-mine-title">
                   <h2>

@@ -7,6 +7,7 @@ import MareFields, { emptyMare } from "./MareFields";
 import MatingReportView from "./MatingReportView";
 import { directoryPath, directoryTitle, isKnownBreed } from "./breeds";
 import { breedLabel, feeText, regionLabel, takesRequests } from "./options";
+import { PhotoCredit, sourcedStallionPhoto } from "./listing";
 import { StallionPhoto } from "./StallionCard";
 import StallionsNav, { StallionsDisclaimer } from "./StallionsNav";
 import type { MareDraft, Match, MatingReport, SavedMare, StallionProfile } from "./types";
@@ -139,7 +140,10 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
           {stallionId ? (
             stallion ? (
               <div className="st-picked">
-                <StallionPhoto stallion={stallion} className="st-picked-photo" />
+                <div>
+                  <StallionPhoto stallion={stallion} className="st-picked-photo" />
+                  {sourcedStallionPhoto(stallion) && <PhotoCredit photo={sourcedStallionPhoto(stallion)!} />}
+                </div>
                 <div>
                   <strong>
                     <Link to={`/stallions/${stallion.id}`}>{stallion.name}</Link>

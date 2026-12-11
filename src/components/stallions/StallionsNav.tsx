@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { useAuth } from "../../auth";
+import { canUse } from "../account/roles";
 import { COMPARE_MAX, readCompare, writeCompare } from "./api";
 import { breedInView, directoryActive, directoryPath, isKnownBreed, rememberedDirectory } from "./breeds";
 
@@ -35,6 +37,7 @@ const SECTIONS = [
   { id: "compare", label: "Compare", signedIn: false },
   { id: "manage", label: "My stallions", signedIn: true },
   { id: "requests", label: "Requests", signedIn: true },
+  { id: "claims", label: "My claims", signedIn: true },
   { id: "mares", label: "My mares", signedIn: true },
 ] as const;
 
@@ -60,6 +63,8 @@ export default function StallionsNav({
 }) {
   const tabs = useRef<HTMLElement>(null);
   const { pathname, search } = useLocation();
+  const { user } = useAuth();
+  const admin = canUse(user, "admin");
   const breed = isKnownBreed(breedProp ?? "") ? breedProp! : breedInView(pathname, search);
   const { ids } = useCompare(breed);
   const onDirectory = directoryActive(pathname) && !!breed && pathname === directoryPath(breed);
@@ -78,9 +83,9 @@ export default function StallionsNav({
     return `/stallions/compare${query ? `?${query}` : ""}`;
   })();
   const href = (id: (typeof SECTIONS)[number]["id"]) =>
-    id === "directory" ? directoryTo : id === "mating" ? matingTo : id === "compare" ? compareTo : id === "manage" ? "/stallions/manage" : id === "requests" ? "/stallions/requests" : "/stallions/mares";
+    id === "directory" ? directoryTo : id === "mating" ? matingTo : id === "compare" ? compareTo : id === "manage" ? "/stallions/manage" : id === "requests" ? "/stallions/requests" : id === "claims" ? "/stallions/claims" : "/stallions/mares";
   const active = (id: (typeof SECTIONS)[number]["id"]) =>
-    id === "directory" ? directoryActive(pathname) : pathname.startsWith(`/stallions/${id}`);
+    id === "directory" ? directoryActive(pathname) : id === "claims" ? pathname.startsWith("/stallions/claims") : pathname.startsWith(`/stallions/${id}`);
   // On phones the switch scrolls sideways: keep the current section in view.
   useEffect(() => {
     const on = tabs.current?.querySelector<HTMLElement>(".st-tab.is-on");
@@ -104,6 +109,11 @@ export default function StallionsNav({
             {t.id === "compare" && ids.length > 0 && <span className="st-tab-count">{ids.length}</span>}
           </NavLink>
         ))}
+        {admin && (
+          <NavLink to="/stallions/admin/unclaimed" className={() => `st-tab${pathname.startsWith("/stallions/admin") ? " is-on" : ""}`}>
+            Admin
+          </NavLink>
+        )}
         {!signedIn && (
           <Link to="/signup" className="st-tab st-tab-cta">
             List your stallion

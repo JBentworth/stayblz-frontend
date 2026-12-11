@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { stallionMediaUrl, stallionPicture } from "./api";
+import { PhotoCredit, safeImage } from "./listing";
 import { CrestIcon } from "./StallionCard";
-import type { StallionProfile } from "./types";
+import type { StallionPhotoCredit, StallionProfile } from "./types";
 
 type Item = StallionProfile["media"][number];
 
@@ -11,17 +12,11 @@ type Item = StallionProfile["media"][number];
  * out (boss's report: a photo that can't be closed without force-closing the app). Close button, Escape, a tap on
  * the dark area and the phone's Back button all close it.
  */
-export default function Gallery({ media, name }: { media: Item[]; name: string }) {
+export default function Gallery({ media, name, photo = null }: { media: Item[]; name: string; photo?: StallionPhotoCredit | null }) {
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const current = media[Math.min(index, media.length - 1)];
-  if (!media.length)
-    return (
-      <div className="st-gallery is-empty gx-glass">
-        <CrestIcon size={56} />
-        <p>No photos or videos yet.</p>
-      </div>
-    );
+  if (!media.length) return <EmptyGallery name={name} photo={photo} />;
   return (
     <div className="st-gallery">
       <button type="button" className="st-gallery-main gx-glass" onClick={() => setOpen(true)} aria-label={`Open ${current.kind} ${index + 1} of ${media.length} full screen`}>
@@ -45,6 +40,27 @@ export default function Gallery({ media, name }: { media: Item[]; name: string }
       )}
       {open && <Viewer media={media} start={index} name={name} onClose={(i) => { setIndex(i); setOpen(false); }} />}
     </div>
+  );
+}
+
+/** No owner upload: a sourced photo with its credit, or the empty crest. */
+function EmptyGallery({ name, photo }: { name: string; photo: StallionPhotoCredit | null }) {
+  const [broken, setBroken] = useState(false);
+  const src = photo ? safeImage(photo.url) : null;
+  if (!photo || !src || broken)
+    return (
+      <div className="st-gallery is-empty gx-glass">
+        <CrestIcon size={56} />
+        <p>No photos or videos yet.</p>
+      </div>
+    );
+  return (
+    <figure className="st-gallery st-public-photo">
+      <img src={src} alt={name} decoding="async" onError={() => setBroken(true)} />
+      <figcaption>
+        <PhotoCredit photo={photo} />
+      </figcaption>
+    </figure>
   );
 }
 

@@ -2,6 +2,10 @@ import { API_BASE, api } from "../../api";
 import type { MediaApi } from "../marketplace/media";
 import type {
   BreedingRequest,
+  ClaimInput,
+  FarmContact,
+  FarmPage,
+  ImportSummary,
   MareDraft,
   Match,
   MatingReport,
@@ -10,6 +14,8 @@ import type {
   RacingHorse,
   SavedMare,
   SearchResult,
+  StallionCard,
+  StallionClaim,
   StallionProfile,
 } from "./types";
 
@@ -60,10 +66,25 @@ export interface StallionInput {
   description: string;
   racingHorseId: string | null;
   inquiriesOpen: boolean;
-  confirm: boolean;
+  confirm?: boolean;
+  /** Admin unclaimed listing: these facts come from public farm information. */
+  attestPublic?: boolean;
+  farmPhone?: string;
+  farmEmail?: string;
+  farmWebsite?: string;
+  source?: string;
+  sourceUrl?: string;
   mediaIds: string[];
   documentIds: string[];
   publish?: boolean;
+}
+
+export interface BreedingRequestResult {
+  conversationId: string | null;
+  requestId: string;
+  held?: boolean;
+  notice?: string;
+  farm?: FarmContact | null;
 }
 
 export const stallionsApi = {
@@ -83,6 +104,8 @@ export const stallionsApi = {
 
   mine: () => api.get<{ stallions: MyStallion[]; access: { allowed: boolean; plan?: string }; writer: boolean }>(`${MINE}/mine`),
   create: (body: StallionInput) => api.post<{ stallion: StallionProfile }>(MINE, body).then((d) => d.stallion),
+  /** Admin: a listing with no personal owner. `attestPublic` replaces the ownership checkbox. */
+  createUnclaimed: (body: StallionInput) => api.post<{ stallion: StallionProfile }>(`${MINE}/unclaimed`, body).then((d) => d.stallion),
   update: (id: string, body: StallionInput) => api.patch<{ stallion: StallionProfile }>(`${MINE}/${id}`, body).then((d) => d.stallion),
   publish: (id: string, publish: boolean) => api.post<{ stallion: StallionProfile }>(`${MINE}/${id}/publish`, { publish }).then((d) => d.stallion),
   remove: (id: string) => api.post(`${MINE}/${id}/remove`, {}),
@@ -90,7 +113,31 @@ export const stallionsApi = {
     api.post<{ stallion: StallionProfile }>(`${MINE}/${id}/moderate`, { hidden, reason }).then((d) => d.stallion),
   save: (id: string, on: boolean) => api.post<{ saved: boolean; saves: number }>(`${MINE}/${id}/save`, { on }),
   request: (id: string, body: { message: string; clientId: string; seasonYear: number | null; method: string; mare: Record<string, unknown> }) =>
-    api.post<{ conversationId: string; requestId: string }>(`${MINE}/${id}/request`, body),
+    api.post<BreedingRequestResult>(`${MINE}/${id}/request`, body),
+  /** Claim the farm this horse stands at, or only this horse when `scope` is `"stallion"`. */
+  claimStallion: (id: string, body: ClaimInput) => api.post<{ claim: StallionClaim }>(`${MINE}/${id}/claim`, body).then((d) => d.claim),
+  claimFarm: (id: string, body: ClaimInput) => api.post<{ claim: StallionClaim }>(`${MINE}/farms/${id}/claim`, body).then((d) => d.claim),
+  myClaims: () => api.get<{ claims: StallionClaim[] }>(`${MINE}/claims/mine`).then((d) => d.claims ?? []),
+  withdrawClaim: (id: string) => api.post<{ ok: boolean }>(`${MINE}/claims/${id}/withdraw`, {}),
+  farm: (id: string, page = 0, signal?: AbortSignal) =>
+    api.get<{ farm: FarmPage }>(`${PUBLIC}/farms/${id}?page=${page}`, { signal }).then((d) => d.farm),
+  updateFarm: (id: string, body: { phone?: string; email?: string; website?: string; location?: string; name?: string }) =>
+    api.patch<{ farm: FarmPage }>(`${MINE}/farms/${id}`, body).then((d) => d.farm),
+  /** Draft and hidden unclaimed listings, 50 a page. */
+  unclaimed: (query: { q?: string; page?: number }, signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (query.q) params.set("q", query.q);
+    if (query.page) params.set("page", String(query.page));
+    const qs = params.toString();
+    return api.get<{ stallions: StallionCard[]; total: number; page: number; more: boolean }>(`${MINE}/unclaimed${qs ? `?${qs}` : ""}`, { signal });
+  },
+  claims: (status = "pending", signal?: AbortSignal) =>
+    api.get<{ status: string; claims: StallionClaim[] }>(`${MINE}/claims?status=${encodeURIComponent(status)}`, { signal }),
+  decideClaim: (id: string, body: { decision: "approve" | "reject"; note: string }) =>
+    api.post<{ claim: StallionClaim; stallionCount: number; requestCount: number }>(`${MINE}/claims/${id}/decide`, body),
+  /** Roster import. May run longer than a normal request; the body is JSON, not a file upload. */
+  importRoster: (body: { attestPublic: true; source: string; sourceUrl: string; csv?: string; rows?: unknown[] }) =>
+    api.post<ImportSummary>(`${MINE}/import`, body, { timeoutMs: 180_000 }),
   requests: (side: "received" | "sent") => api.get<{ requests: BreedingRequest[] }>(`${MINE}/requests?side=${side}`).then((d) => d.requests ?? []),
   updateRequest: (id: string, change: { status?: string; ownerNote?: string }) =>
     api.patch<{ request: { id: string; status: BreedingRequest["status"]; ownerNote: string } }>(`${MINE}/requests/${id}`, change).then((d) => d.request),

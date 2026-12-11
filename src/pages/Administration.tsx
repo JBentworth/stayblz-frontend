@@ -136,6 +136,22 @@ export default function Administration() {
         </Link>
       </section>
 
+      <section className="panel team-card" aria-labelledby="admin-stallions">
+        <h2 id="admin-stallions">Stallions</h2>
+        <p>Unclaimed listings from public farm information, claims waiting for review, and roster import.</p>
+        <p>
+          <Link className="btn btn-primary" to="/stallions/admin/unclaimed">
+            Unclaimed listings
+          </Link>{" "}
+          <Link className="btn btn-quiet" to="/stallions/admin/claims">
+            Claims
+          </Link>{" "}
+          <Link className="btn btn-quiet" to="/stallions/admin/import">
+            Import
+          </Link>
+        </p>
+      </section>
+
       {superadmin && (
         <section className="panel team-card" aria-labelledby="admin-accounts">
           <h2 id="admin-accounts">Accounts</h2>
