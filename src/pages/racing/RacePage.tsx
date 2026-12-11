@@ -18,6 +18,7 @@ export default function RacePage() {
   const { id = "" } = useParams();
   const { data, loading, error, missing, retry } = useRacing<Loaded>(`/api/public/racing/races/${encodeURIComponent(id)}`);
   const [note, setNote] = useState("");
+  const card = data?.race && data.track && data.day ? data : null;
   if (missing)
     return (
       <StatusPage
@@ -46,10 +47,10 @@ export default function RacePage() {
   return (
     <div className="rc-page">
       <RacingHead
-        eyebrow={data ? `${data.track.name} · ${dateLabel(data.day.date, "short")}` : "Race"}
-        title={data ? `Race ${data.race.number}` : "Race"}
+        eyebrow={card ? `${card.track.name} · ${dateLabel(card.day.date, "short")}` : "Race"}
+        title={card ? `Race ${card.race.number}` : "Race"}
         actions={
-          data && (
+          card && (
             <>
               <button type="button" className="btn btn-quiet" onClick={() => void share()}>
                 Share
@@ -59,28 +60,28 @@ export default function RacePage() {
           )
         }
       />
-      <LoadNotice loading={loading && !data} error={error} retry={retry} />
-      {data && (
+      <LoadNotice loading={loading && !card} error={error} retry={retry} />
+      {card && (
         <>
           <nav className="up-crumbs" aria-label="Breadcrumb">
-            <Link to={`/entries?date=${data.day.date}`}>{dateLabel(data.day.date, "short")}</Link>
+            <Link to={`/entries?date=${card.day.date}`}>{dateLabel(card.day.date, "short")}</Link>
             <span aria-hidden="true">/</span>
-            <Link to={`/racing/days/${data.day.id}`}>{data.track.name}</Link>
+            <Link to={`/racing/days/${card.day.id}`}>{card.track.name}</Link>
             <span aria-hidden="true">/</span>
-            <span aria-current="page">Race {data.race.number}</span>
+            <span aria-current="page">Race {card.race.number}</span>
           </nav>
-          <RaceView race={data.race} />
+          <RaceView race={card.race} />
           <nav className="up-neighbours rc-neighbours" aria-label="Other races">
-            {data.previous ? (
-              <Link className="up-neighbour" to={`/racing/races/${data.previous.id}`}>
-                <small>← Previous</small>Race {data.previous.number}
+            {card.previous ? (
+              <Link className="up-neighbour" to={`/racing/races/${card.previous.id}`}>
+                <small>← Previous</small>Race {card.previous.number}
               </Link>
             ) : (
               <span />
             )}
-            {data.next ? (
-              <Link className="up-neighbour is-older" to={`/racing/races/${data.next.id}`}>
-                <small>Next →</small>Race {data.next.number}
+            {card.next ? (
+              <Link className="up-neighbour is-older" to={`/racing/races/${card.next.id}`}>
+                <small>Next →</small>Race {card.next.number}
               </Link>
             ) : (
               <span />

@@ -10,6 +10,9 @@ export function AdminOverview({ summary, onRun }: { summary: Summary; onRun: () 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const net = summary.sales + summary.feeIncome - summary.refunds - summary.estimatedCost;
+  const months = Array.isArray(summary.months) ? summary.months : [];
+  const plans = Array.isArray(summary.subscriptions) ? summary.subscriptions : [];
+  const payments = summary.payments ?? { succeeded: 0, failed: 0, processing: 0 };
   return (
     <>
       <section className="bl-stats" aria-label="Revenue">
@@ -58,7 +61,7 @@ export function AdminOverview({ summary, onRun }: { summary: Summary; onRun: () 
                 </tr>
               </thead>
               <tbody>
-                {[...summary.months].reverse().map((m) => (
+                {[...months].reverse().map((m) => (
                   <tr key={m.month}>
                     <td>{new Date(`${m.month}-15T12:00:00Z`).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</td>
                     <td className="num">{money(m.sales)}</td>
@@ -73,11 +76,11 @@ export function AdminOverview({ summary, onRun }: { summary: Summary; onRun: () 
         </section>
         <section className="bl-card gx-glass" aria-labelledby="ab-plans-h">
           <h2 id="ab-plans-h">Plans</h2>
-          {summary.subscriptions.length === 0 ? (
+          {plans.length === 0 ? (
             <p className="bl-muted">No subscriptions yet.</p>
           ) : (
             <ul className="bl-list">
-              {summary.subscriptions.map((s) => (
+              {plans.map((s) => (
                 <li key={s.planId}>
                   <span className="bl-list-main">
                     <strong>{s.name}</strong>
@@ -91,7 +94,7 @@ export function AdminOverview({ summary, onRun }: { summary: Summary; onRun: () 
             </ul>
           )}
           <p className="bl-muted">
-            Payments: {summary.payments.succeeded} paid · {summary.payments.failed} failed · {summary.payments.processing} in progress
+            Payments: {payments.succeeded} paid · {payments.failed} failed · {payments.processing} in progress
           </p>
           <div className="bl-actions">
             <button

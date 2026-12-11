@@ -13,8 +13,14 @@ const CHANNELS = [
 const SAMPLES = [1000, 5000, 10000, 50000, 100000, 500000];
 
 type Draft = Record<string, { pct: string; fixed: string; cap: string }>;
-const toDraft = (r: Rates): Draft =>
-  Object.fromEntries(Object.entries(r).map(([k, v]) => [k, { pct: String(v.bps / 100), fixed: v.fixed ? (v.fixed / 100).toFixed(2) : "", cap: v.cap ? (v.cap / 100).toFixed(2) : "" }]));
+const EMPTY_RATE: Rate = { bps: 0, fixed: 0, cap: 0 };
+const toDraft = (r: Rates | null | undefined): Draft =>
+  Object.fromEntries(
+    CHANNELS.map(({ id }) => {
+      const v = r?.[id] ?? EMPTY_RATE;
+      return [id, { pct: String(v.bps / 100), fixed: v.fixed ? (v.fixed / 100).toFixed(2) : "", cap: v.cap ? (v.cap / 100).toFixed(2) : "" }];
+    }),
+  );
 function fromDraft(d: Draft): Rates {
   const out = {} as Rates;
   for (const c of CHANNELS) {
@@ -37,7 +43,7 @@ export default function AdminSettings({
 }: {
   settings: Settings;
   superadmin: boolean;
-  provider: { label?: string; live: boolean; liveAvailable: boolean };
+  provider?: { label?: string; live: boolean; liveAvailable: boolean };
   onSaved: () => void;
 }) {
   const confirm = useConfirm();
@@ -113,7 +119,7 @@ export default function AdminSettings({
               <small>
                 {settings.mode === "live"
                   ? "Real money moves. Billing can't go back to test mode once real payments have been taken."
-                  : provider.liveAvailable
+                  : provider?.liveAvailable
                     ? `${provider.label ?? "A live processor"} is connected with live keys. Going live is the last step, after a full run with its test keys.`
                     : "No live payment processor is connected yet, so only test cards work and no real money moves (docs/billing-processor-handoff.md)."}
               </small>
@@ -121,8 +127,8 @@ export default function AdminSettings({
             {settings.mode === "test" && (
               <button
                 type="button"
-                className={provider.liveAvailable && superadmin ? "btn btn-primary" : "btn btn-quiet"}
-                disabled={busy || !superadmin || !provider.liveAvailable}
+                className={provider?.liveAvailable && superadmin ? "btn btn-primary" : "btn btn-quiet"}
+                disabled={busy || !superadmin || !provider?.liveAvailable}
                 onClick={async () => {
                   const ok = await confirm({
                     title: "Go live with real money?",

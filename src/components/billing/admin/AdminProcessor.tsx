@@ -24,6 +24,8 @@ export default function AdminProcessor() {
         <p className="bl-muted" role="status">
           Loading…
         </p>
+      ) : !h.processor ? (
+        <p className="bl-muted">The processor status didn't come back in a form Stayblz can show.</p>
       ) : (
         <>
           <ul className="bl-list">
@@ -58,7 +60,7 @@ export default function AdminProcessor() {
             </li>
           </ul>
           <h3 className="bl-label">Latest events from the processor</h3>
-          {h.events.length ? (
+          {Array.isArray(h.events) && h.events.length ? (
             <div className="bl-table-wrap">
               <table className="bl-table">
                 <thead>

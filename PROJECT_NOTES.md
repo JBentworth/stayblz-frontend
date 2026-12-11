@@ -468,3 +468,5 @@ Final follow-up: all seven Harness checks passed after the sidebar visibility im
     and 3px too wide at 1024px whenever the clock showed a two-digit hour (so dashboard/messenger/responsive specs failed only after
     10 o'clock). `.gx-search { min-width: 0 }`, clock hidden at 901–1000px, its zone hidden at 761–1180px (still in the tooltip).
     Swept 320–1440px at 12:58 PM and 9:58 PM: no overflow, search ≥316px. New test in `responsive.spec.ts` (fails on the old CSS).
+
+- 2026-12-11 page audit: signed-out `/community` (including shared horse, person and post links), `/tasks` and `/welcome` showed "This page isn't on the card" instead of log in. They are app paths now, and log in returns to the page that was opened (any signed-in path, plus Updates manage). A missing post body, person record, invoice, team list or billing list no longer blanks the page. Live guest pages (home, FAQ, legal, updates, stallions, status) already rendered. Public racing pages with live data rendered when signed in locally. Backend still has no `GET /api/tv/replays` (the TV page treats 404 as "no race replays") and stable tools need a signed-in session.
