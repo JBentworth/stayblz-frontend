@@ -17,6 +17,38 @@ export interface RaceRecord {
   currency?: string;
 }
 
+/** Contact for the farm where a stallion stands. `id` is null when the listing has no farm record. */
+export interface FarmContact {
+  id: string | null;
+  name: string;
+  phone: string;
+  email: string;
+  website: string;
+  location: string;
+  region: string;
+  claimed: boolean;
+}
+
+/**
+ * A photo from a public source (not uploaded by an owner). Null when the listing has none.
+ * Credit is required wherever this image is shown (CC BY / BY-SA).
+ */
+export interface StallionPhotoCredit {
+  url: string;
+  credit: string;
+  licenseUrl: string;
+  pageUrl: string;
+  source: string;
+}
+
+/** The signed-in viewer's own claim, when the stallion or farm page includes one. */
+export interface MyClaimRef {
+  id: string;
+  status: "pending" | "approved" | "rejected" | "withdrawn";
+  scope: "farm" | "stallion";
+  createdAt: string;
+}
+
 /** A directory card. */
 export interface StallionCard {
   id: string;
@@ -41,6 +73,16 @@ export interface StallionCard {
   methods: string[];
   firstSeason: number | null;
   ownerName: string;
+  /** Missing means this is a normal owned listing. */
+  unclaimed?: boolean;
+  listedBy?: "stayblz" | "owner";
+  claimPending?: boolean;
+  farmContact?: FarmContact | null;
+  source?: string;
+  sourceUrl?: string;
+  sourceUpdatedAt?: string | null;
+  /** Public photo. Used only when the stallion has no owner-uploaded picture. Null or missing means none. */
+  photo?: StallionPhotoCredit | null;
   raceRecord: RaceRecord;
   featured: boolean;
   saves: number;
@@ -118,6 +160,8 @@ export interface StallionProfile extends StallionCard {
   documents: { id: string; name: string; size: number }[];
   offspring: Offspring | null;
   owner: { views30: number; requests: number; newRequests: number } | null;
+  /** Present on the stallion page. Missing `unclaimed` on the card is treated as false. */
+  claim?: { pending: boolean; mine: MyClaimRef | null };
 }
 
 export interface MyStallion extends StallionCard {
@@ -196,7 +240,10 @@ export interface BreedingRequest {
   seasonYear: number | null;
   method: string;
   message: string;
-  status: "new" | "talking" | "booked" | "declined" | "closed";
+  status: "new" | "talking" | "booked" | "declined" | "closed" | "held";
+  /** Saved, not sent as a chat, because the farm is not on Stayblz yet. */
+  held?: boolean;
+  farmContact?: FarmContact | null;
   ownerNote?: string;
   cover: MediaRef | null;
   createdAt: string;
@@ -222,4 +269,76 @@ export interface SearchResult {
   page: number;
   more: boolean;
   facets?: { total: number; breeds: { value: string; count: number }[]; regions: { value: string; count: number }[] };
+}
+
+/** A farm page: contact, claim state, and one page of published stallions (60). */
+export interface FarmPage {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  website: string;
+  location: string;
+  region: string;
+  claimed: boolean;
+  listedBy?: "stayblz" | "owner";
+  canEdit?: boolean;
+  claimPending?: boolean;
+  unclaimedStallions?: number;
+  mine?: MyClaimRef | null;
+  stallions: StallionCard[];
+  total: number;
+  page: number;
+  more: boolean;
+}
+
+/** A claim as the claims lists return it. */
+export interface StallionClaim {
+  id: string;
+  scope: "farm" | "stallion";
+  status: MyClaimRef["status"];
+  farmId: string | null;
+  farmName: string | null;
+  stallionId: string | null;
+  stallionName: string | null;
+  claimantId?: string;
+  claimantName?: string;
+  contactName: string;
+  roleAtFarm: string;
+  phone: string;
+  email: string;
+  website: string;
+  note: string;
+  evidence: string;
+  createdAt: string;
+  updatedAt: string;
+  decidedAt?: string | null;
+  decisionNote?: string;
+}
+
+export interface ClaimInput {
+  confirm: true;
+  contactName: string;
+  roleAtFarm: string;
+  phone: string;
+  email: string;
+  website: string;
+  evidence: string;
+  note: string;
+  scope?: "stallion";
+}
+
+export interface ImportSummary {
+  format?: string;
+  batches?: number;
+  rows: number;
+  created: number;
+  createdAssigned: number;
+  updated: number;
+  updatedAssigned: number;
+  assigned?: number;
+  skippedClaimed: number;
+  duplicates: number;
+  errors: number;
+  results: { row: number; status: string; message?: string; stallionId?: string }[];
 }

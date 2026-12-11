@@ -7,11 +7,13 @@ import DialogHead from "../ui/DialogHead";
 import { useConfirm } from "../ui/Confirm";
 import { stallionMediaUrl, stallionsApi } from "./api";
 import { directoryPath, isKnownBreed } from "./breeds";
+import ClaimDialog, { ClaimOffer } from "./ClaimDialog";
 import FeatureStallion from "./FeatureStallion";
 import Gallery from "./Gallery";
 import OffspringPanel, { OwnRecord } from "./OffspringPanel";
 import PedigreeChart from "./PedigreeChart";
 import RequestDialog from "./RequestDialog";
+import { FarmContactList, FarmName, ListedByBadge, SourceLine, claimConflictMessage, farmLabel, isUnclaimed, sourcedStallionPhoto } from "./listing";
 import { AvailabilityTag } from "./StallionCard";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
 import {
@@ -57,6 +59,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   const compare = useCompare(state.s && isKnownBreed(state.s.breed) ? state.s.breed : "");
   const [version, setVersion] = useState(0);
   const [asking, setAsking] = useState(false);
+  const [claiming, setClaiming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const isAdmin = canUse(user, "admin");
@@ -77,9 +80,11 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   }, [id, version]);
 
   const s = state.s;
-  // Opened with ?ask=1 (e.g. after logging in): straight to the request.
+  // Opened with ?ask=1 or ?claim=1 (e.g. after logging in): straight to that form.
   useEffect(() => {
-    if (s && params.get("ask") === "1" && signedIn && takesRequests(s)) setAsking(true);
+    if (!s || !signedIn) return;
+    if (params.get("claim") === "1" && isUnclaimed(s) && !s.claimPending) setClaiming(true);
+    else if (params.get("ask") === "1" && takesRequests(s)) setAsking(true);
   }, [s, params, signedIn]);
 
   if (state.loading && !s)
@@ -153,7 +158,12 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
     }
   }
   async function remove() {
-    if (!(await confirm({ title: `Remove ${s!.name}?`, message: s!.mine ? "His page, photos, videos and documents are deleted. Requests you received stay in your list. This can't be undone." : `This removes ${s!.ownerName}'s stallion for everyone. This can't be undone.`, confirmLabel: "Remove stallion", tone: "danger" }))) return;
+    const removeMessage = s!.mine
+      ? "His page, photos, videos and documents are deleted. Requests you received stay in your list. This can't be undone."
+      : isUnclaimed(s!)
+        ? `This removes the unclaimed listing for ${s!.name}. This can't be undone.`
+        : `This removes ${s!.ownerName}'s stallion for everyone. This can't be undone.`;
+    if (!(await confirm({ title: `Remove ${s!.name}?`, message: removeMessage, confirmLabel: "Remove stallion", tone: "danger" }))) return;
     setBusy(true);
     try {
       await stallionsApi.remove(s!.id);
@@ -188,6 +198,29 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   ].filter(([, v]) => v) as [string, string][];
   const genetics = GENETIC_TESTS.filter((t) => s.genetics[t.key] !== undefined);
   const canAsk = takesRequests(s);
+  const unclaimed = isUnclaimed(s);
+  const listedByStayblz = s.listedBy === "stayblz";
+  const closeClaim = () => {
+    setClaiming(false);
+    if (params.get("claim")) {
+      params.delete("claim");
+      setParams(params, { replace: true });
+    }
+  };
+  async function withdrawClaim() {
+    const mine = s?.claim?.mine;
+    if (!mine) return;
+    setBusy(true);
+    try {
+      await stallionsApi.withdrawClaim(mine.id);
+      setNotice("Claim withdrawn.");
+      setVersion((v) => v + 1);
+    } catch (e) {
+      setNotice(claimConflictMessage(e, "That claim couldn't be withdrawn."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const askButton = !signedIn ? (
     <Link to="/login" state={{ destination: `/stallions/${s.id}?ask=1` }} className="btn btn-primary">
@@ -224,6 +257,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           <>
             {s.name}
             {s.featured && <span className="st-tag is-featured st-title-tag">Featured</span>}
+            <ListedByBadge listedBy={s.listedBy} className="st-title-tag" />
           </>
         }
         lead={breedingLine(s) || undefined}
@@ -249,7 +283,14 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
         <p className={`st-alert ${s.status === "hidden" ? "is-error" : "is-warn"}`} role="status">
           {s.status === "hidden"
             ? `A Stayblz admin hid this stallion${s.hiddenReason ? `: ${s.hiddenReason}` : "."} Only you${isAdmin ? " and admins" : ""} can see this page.`
-            : "This is a draft: only you can see it. Publish him to show him in the directory."}
+            : unclaimed
+              ? "This is a draft: it is not in the directory yet."
+              : "This is a draft: only you can see it. Publish him to show him in the directory."}
+        </p>
+      )}
+      {listedByStayblz && (
+        <p className="st-alert" role="status">
+          Listed by Stayblz from public farm information. Stayblz does not own or manage this stallion.
         </p>
       )}
       {notice && (
@@ -285,12 +326,12 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             </dl>
           )}
           <div className="st-owner-actions">
-            {s.mine && (
+            {(s.mine || (isAdmin && unclaimed)) && (
               <Link to={`/stallions/manage/${s.id}`} className="btn btn-quiet">
                 Edit
               </Link>
             )}
-            {s.mine && s.status !== "hidden" && (
+            {(s.mine || (isAdmin && unclaimed)) && s.status !== "hidden" && (
               <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void setPublished(s.status !== "published")}>
                 {s.status === "published" ? "Unpublish" : "Publish"}
               </button>
@@ -309,7 +350,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
       )}
 
       <div className="st-profile-top">
-        <Gallery media={s.media} name={s.name} />
+        <Gallery media={s.media} name={s.name} photo={sourcedStallionPhoto(s) ? s.photo : null} />
         <aside className="st-fee-card gx-glass" aria-label="Fee and booking">
           <span className="st-label">{s.seasonYear} fee</span>
           <strong className="st-fee">{feeText(s)}</strong>
@@ -320,7 +361,11 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           <dl className="st-mini-facts">
             <div>
               <dt>Stands at</dt>
-              <dd>{[s.farm, s.location].filter(Boolean).join(", ")}</dd>
+              <dd>
+                <FarmName name={farmLabel(s)} farmId={s.farmContact?.id} />
+                {farmLabel(s) && s.location ? ", " : ""}
+                {s.location}
+              </dd>
             </div>
             <div>
               <dt>Region</dt>
@@ -359,18 +404,31 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             )}
           </dl>
           {askButton}
-          {!s.mine && s.status === "published" && !canAsk && <p className="st-muted">The owner isn't taking requests for him right now.</p>}
+          {!s.mine && s.status === "published" && !canAsk && !unclaimed && <p className="st-muted">The owner isn't taking requests for him right now.</p>}
+          {unclaimed && (
+            <ClaimOffer
+              signedIn={signedIn}
+              loginTo={`/stallions/${s.id}?claim=1`}
+              pending={s.claimPending === true || s.claim?.pending === true}
+              mine={s.claim?.mine}
+              busy={busy}
+              onClaim={() => setClaiming(true)}
+              onWithdraw={() => void withdrawClaim()}
+            />
+          )}
+          <FarmContactList contact={s.farmContact} />
+          <SourceLine source={s.source} sourceUrl={s.sourceUrl} sourceUpdatedAt={s.sourceUpdatedAt} />
           <Link to={`/stallions/mating?stallion=${s.id}`} className="btn btn-quiet">
             Check your mare with him
           </Link>
-          <p className="st-muted st-owner-line">Listed by {s.ownerName}</p>
+          {s.ownerName ? <p className="st-muted st-owner-line">Listed by {s.ownerName}</p> : null}
         </aside>
       </div>
 
       <div className="st-columns">
         <section className="st-panel gx-glass">
           <h2 className="st-panel-title">About {s.name}</h2>
-          {s.description ? <div className="st-description">{s.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div> : <p className="st-muted">The owner hasn't written about him yet.</p>}
+          {s.description ? <div className="st-description">{s.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div> : <p className="st-muted">{unclaimed ? "No description has been added yet." : "The owner hasn't written about him yet."}</p>}
           {facts.length > 0 && (
             <dl className="st-facts">
               {facts.map(([k, v]) => (
@@ -387,7 +445,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           <h2 className="st-panel-title">Race record</h2>
           {record.starts !== undefined ? (
             <p className="st-record">
-              <span className="st-tag is-muted">From the owner</span> {record.starts} starts, {record.wins ?? 0} wins, {record.places ?? 0} seconds, {record.shows ?? 0} thirds
+              <span className="st-tag is-muted">{listedByStayblz ? "From the listing" : "From the owner"}</span> {record.starts} starts, {record.wins ?? 0} wins, {record.places ?? 0} seconds, {record.shows ?? 0} thirds
               {record.earnings ? `, earned ${money(record.earnings, record.currency ?? "USD")}` : ""}.
             </p>
           ) : (
@@ -403,7 +461,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           {s.racing && <OwnRecord racing={s.racing} />}
           {s.fertilityRate !== null && (
             <p className="st-record">
-              <span className="st-tag is-muted">From the owner</span> Live foal rate {s.fertilityRate}%{s.fertilityNote ? `: ${s.fertilityNote}` : ""}
+              <span className="st-tag is-muted">{listedByStayblz ? "From the listing" : "From the owner"}</span> Live foal rate {s.fertilityRate}%{s.fertilityNote ? `: ${s.fertilityNote}` : ""}
             </p>
           )}
         </section>
@@ -415,7 +473,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           {line.length > 1 && <p className="st-muted">Sire line: {line.join(" › ")}</p>}
         </div>
         <PedigreeChart pedigree={s.pedigree} depth={4} label={`${s.name}'s pedigree`} />
-        <p className="st-muted">As the owner entered it.</p>
+        <p className="st-muted">{listedByStayblz ? "From the public listing." : "As the owner entered it."}</p>
       </section>
 
       <section className="st-panel gx-glass">
@@ -488,6 +546,20 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             </div>
           </form>
         </Modal>
+      )}
+      {claiming && (
+        <ClaimDialog
+          title={s.name}
+          farmWide={!!s.farmContact?.id}
+          draftKey={`stallions.claim.${s.id}`}
+          onSubmit={(body) => stallionsApi.claimStallion(s.id, body)}
+          onClose={closeClaim}
+          onSent={() => {
+            setNotice("Claim sent. Stayblz will review it.");
+            setVersion((v) => v + 1);
+            closeClaim();
+          }}
+        />
       )}
       {asking && (
         <RequestDialog

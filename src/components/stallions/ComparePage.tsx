@@ -19,6 +19,7 @@ import {
   regionLabel,
   sireLine,
 } from "./options";
+import { PhotoCredit, sourcedStallionPhoto } from "./listing";
 import { StallionPhoto } from "./StallionCard";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
 import type { StallionProfile } from "./types";
@@ -148,17 +149,21 @@ export default function ComparePage({ signedIn }: { signedIn: boolean }) {
                   <th scope="col">
                     <span className="st-sr">Detail</span>
                   </th>
-                  {state.list.map((s) => (
+                  {state.list.map((s) => {
+                    const sourced = sourcedStallionPhoto(s);
+                    return (
                     <th key={s.id} scope="col">
                       <Link to={`/stallions/${s.id}`} className="st-compare-head">
                         <StallionPhoto stallion={s} className="st-compare-photo" />
                         <strong>{s.name}</strong>
                       </Link>
+                      {sourced && <PhotoCredit photo={sourced} />}
                       <button type="button" className="st-link" onClick={() => drop(s.id)}>
                         Remove
                       </button>
                     </th>
-                  ))}
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>

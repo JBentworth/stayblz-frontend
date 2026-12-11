@@ -1,18 +1,25 @@
+import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
+import { canUse } from "../components/account/roles";
 import PublicHeader from "../components/PublicHeader";
 import StatusPage from "../components/status/StatusPage";
 import BreedHome, { OtherBreeds } from "../components/stallions/BreedHome";
 import { OTHER_BREEDS } from "../components/stallions/breeds";
+import ClaimsAdmin from "../components/stallions/ClaimsAdmin";
 import ComparePage from "../components/stallions/ComparePage";
 import Directory from "../components/stallions/Directory";
+import FarmPage from "../components/stallions/FarmPage";
+import ImportAdmin from "../components/stallions/ImportAdmin";
 import ManagePage from "../components/stallions/ManagePage";
 import MaresPage from "../components/stallions/MaresPage";
 import MatingPage from "../components/stallions/MatingPage";
+import MyClaims from "../components/stallions/MyClaims";
 import NeedsBreed from "../components/stallions/NeedsBreed";
 import RequestsPage from "../components/stallions/RequestsPage";
 import StallionForm from "../components/stallions/StallionForm";
 import StallionPage from "../components/stallions/StallionPage";
+import UnclaimedAdmin from "../components/stallions/UnclaimedAdmin";
 import "./landing.css";
 import "../components/stallions/stallions.css";
 
@@ -27,6 +34,14 @@ function OtherBreedDirectory({ signedIn }: { signedIn: boolean }) {
 function LoginFirst() {
   const { pathname, search } = useLocation();
   return <Navigate to="/login" replace state={{ destination: `${pathname}${search}` }} />;
+}
+
+/** Admin and superadmin only. Anyone else gets the same missing-page screen as a route that isn't there. */
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  if (!user) return <LoginFirst />;
+  if (!canUse(user, "admin")) return <StatusPage kind="not-found" />;
+  return children;
 }
 
 /**
@@ -50,6 +65,11 @@ export default function Stallions({ standalone = false }: { standalone?: boolean
       <Route path="manage/:id" element={signedIn ? <StallionForm /> : <LoginFirst />} />
       <Route path="requests" element={signedIn ? <RequestsPage /> : <LoginFirst />} />
       <Route path="mares" element={signedIn ? <MaresPage /> : <LoginFirst />} />
+      <Route path="claims" element={signedIn ? <MyClaims /> : <LoginFirst />} />
+      <Route path="farms/:id" element={<FarmPage signedIn={signedIn} />} />
+      <Route path="admin/unclaimed" element={<AdminOnly><UnclaimedAdmin /></AdminOnly>} />
+      <Route path="admin/claims" element={<AdminOnly><ClaimsAdmin /></AdminOnly>} />
+      <Route path="admin/import" element={<AdminOnly><ImportAdmin /></AdminOnly>} />
       <Route path=":id" element={<StallionPage signedIn={signedIn} />} />
       <Route path="*" element={<StatusPage kind="not-found" />} />
     </Routes>

@@ -237,6 +237,11 @@
   border-color: transparent;
   color: #fff;
 }
+.st-tag.is-listed {
+  background: var(--gx-surface-strong);
+  color: var(--gx-text);
+  border-color: transparent;
+}
 .st-title-tag {
   margin-left: 10px;
   vertical-align: middle;
@@ -1686,6 +1691,14 @@
   justify-content: space-between;
   gap: 10px;
 }
+.st-toolbar .st-field {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.st-toolbar .st-field input {
+  min-width: 0;
+  width: 100%;
+}
 .st-seg {
   display: inline-flex;
   padding: 4px;
@@ -1693,6 +1706,11 @@
   border-radius: 999px;
   background: var(--gx-field);
   border: 1px solid var(--gx-border);
+  max-width: 100%;
+}
+.st-seg-wrap {
+  display: flex;
+  flex-wrap: wrap;
 }
 .st-seg button {
   min-height: 36px;
@@ -1958,6 +1976,127 @@
 .st-page .st-breed-sub a[aria-current="page"] {
   border-color: var(--gx-accent);
   background: var(--gx-surface-strong);
+}
+.st-card-media {
+  display: grid;
+  min-width: 0;
+}
+.st-photo-credit {
+  margin: 0;
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--gx-muted);
+  overflow-wrap: anywhere;
+}
+.st-photo-credit a {
+  overflow-wrap: anywhere;
+}
+.st-public-photo {
+  margin: 0;
+}
+.st-public-photo img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+  border-radius: var(--gx-radius, 20px);
+  background: var(--gx-field);
+}
+.st-public-photo figcaption {
+  min-width: 0;
+}
+.st-card-contact,
+.st-card-source,
+.st-source {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.st-contact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.st-contact a,
+.st-source a,
+.st-card-source a,
+.st-card-contact a {
+  overflow-wrap: anywhere;
+}
+.st-claim,
+.st-claim-decide {
+  display: grid;
+  gap: 8px;
+}
+.st-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.st-page .st-subnav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.st-page .st-subnav a.is-on,
+.st-page .st-subnav a[aria-current="page"] {
+  border-color: var(--gx-accent);
+  background: var(--gx-surface-strong);
+}
+.st-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.st-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.st-table th,
+.st-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--gx-border);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.st-table caption {
+  text-align: left;
+}
+.st-import-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.st-import-counts li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.st-import-counts strong {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.st-import-counts span {
+  color: var(--gx-muted);
+  font-size: 13px;
 }
 @media (max-width: 640px) {
   .st-breed-gate {

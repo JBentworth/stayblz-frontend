@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
+import { canUse } from "../account/roles";
 import { DocumentManager, MediaManager, savedDocument, savedMediaFrom, type MediaItem } from "../marketplace/ListingMedia";
 import { removeUpload } from "../marketplace/media";
 import "../marketplace/marketplace-media.css";
@@ -59,13 +60,20 @@ interface FormState {
   racingHorseName: string;
   inquiriesOpen: boolean;
   confirm: boolean;
+  farmPhone: string;
+  farmEmail: string;
+  farmWebsite: string;
+  source: string;
+  sourceUrl: string;
+  unclaimedListing: boolean;
+  attestPublic: boolean;
 }
 const EMPTY: FormState = {
   name: "", breed: "", registry: "", registration: "", foaled: "", country: "", color: "", heightIn: "", farm: "", location: "", region: "",
   seasonYear: thisYear, fee: "", privateFee: false, feeCurrency: "USD", feeTerms: "live_foal", feeNote: "", bookingFee: "", availability: "open",
   methods: ["live_cover"], shippingNote: "", firstSeason: "", programs: "", pedigree: {}, starts: "", wins: "", places: "", shows: "", earnings: "",
   earningsCurrency: "USD", highlights: "", genetics: {}, fertilityRate: "", fertilityNote: "", description: "", racingHorseId: null, racingHorseName: "",
-  inquiriesOpen: true, confirm: false,
+  inquiriesOpen: true, confirm: false, farmPhone: "", farmEmail: "", farmWebsite: "", source: "", sourceUrl: "", unclaimedListing: false, attestPublic: false,
 };
 const str = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 function fromProfile(s: StallionProfile): FormState {
@@ -79,6 +87,8 @@ function fromProfile(s: StallionProfile): FormState {
     places: str(r.places), shows: str(r.shows), earnings: r.earnings ? String(Math.round(r.earnings / 100)) : "", earningsCurrency: r.currency ?? "USD",
     highlights: s.highlights.join("\n"), genetics: s.genetics, fertilityRate: str(s.fertilityRate), fertilityNote: s.fertilityNote, description: s.description,
     racingHorseId: s.racingHorseId, racingHorseName: s.racing?.name ?? (s.racingHorseId ? s.name : ""), inquiriesOpen: s.inquiriesOpen, confirm: false,
+    farmPhone: s.farmContact?.phone ?? "", farmEmail: s.farmContact?.email ?? "", farmWebsite: s.farmContact?.website ?? "",
+    source: s.source ?? "", sourceUrl: s.sourceUrl ?? "", unclaimedListing: s.unclaimed === true, attestPublic: false,
   };
 }
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -102,9 +112,10 @@ export default function StallionForm() {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const { user } = useAuth();
+  const isAdmin = canUse(user, "admin");
   const loaded = useRef<FormState | null>(null);
   const [form, setForm, clearDraft, restored] = useDraft<FormState>(accountDraftKey(user?.id, editing ? `stallions.edit.${id}` : "stallions.new"), { ...EMPTY, breed: preset }, {
-    isEmpty: (v) => JSON.stringify({ ...v, confirm: false }) === JSON.stringify({ ...(loaded.current ?? EMPTY), confirm: false }),
+    isEmpty: (v) => JSON.stringify({ ...v, confirm: false, attestPublic: false }) === JSON.stringify({ ...(loaded.current ?? { ...EMPTY, breed: preset }), confirm: false, attestPublic: false }),
   });
   const [load, setLoad] = useState<{ loading: boolean; error: string; stallion: StallionProfile | null }>({ loading: editing, error: "", stallion: null });
   const [media, setMedia] = useState<MediaItem[]>([]);
@@ -128,7 +139,7 @@ export default function StallionForm() {
       .profile(id!)
       .then((s) => {
         if (!live) return;
-        if (!s.mine) return setLoad({ loading: false, error: "You can only edit your own stallions.", stallion: null });
+        if (!s.mine && !(isAdmin && s.unclaimed === true)) return setLoad({ loading: false, error: "You can only edit your own stallions.", stallion: null });
         const base = fromProfile(s);
         loaded.current = base;
         if (!restored) setForm(base);
@@ -177,7 +188,8 @@ export default function StallionForm() {
       shippingNote: form.shippingNote, firstSeason: num(form.firstSeason), programs: form.programs, pedigree: form.pedigree, raceRecord: record,
       highlights: form.highlights.split("\n").map((h) => h.trim()).filter(Boolean), genetics: form.genetics, fertilityRate: num(form.fertilityRate),
       fertilityNote: form.fertilityNote, description: form.description, racingHorseId: form.racingHorseId, inquiriesOpen: form.inquiriesOpen,
-      confirm: form.confirm,
+      confirm: form.confirm, farmPhone: form.farmPhone.trim(), farmEmail: form.farmEmail.trim(), farmWebsite: form.farmWebsite.trim(),
+      source: form.source.trim(), sourceUrl: form.sourceUrl.trim(),
       mediaIds: media.filter((m) => m.status === "ready" && m.id).map((m) => m.id!),
       documentIds: docs.filter((m) => m.status === "ready" && m.id).map((m) => m.id!),
       ...(publish === undefined ? {} : { publish }),
@@ -193,11 +205,23 @@ export default function StallionForm() {
     if (!form.location.trim()) return setError("Add the town and state he stands in.");
     if (!form.privateFee && form.fee.trim() === "") return setError("Add his fee, or tick Private fee.");
     if (publish && (!form.pedigree.s || !form.pedigree.d)) return setError("Add his sire and dam before publishing.");
-    if (!form.confirm) return setError("Tick the box to confirm you own or manage him and the details are true.");
+    const asUnclaimed = isAdmin && (editing ? load.stallion?.unclaimed === true : form.unclaimedListing);
+    if (asUnclaimed && !form.farm.trim()) return setError("Add the farm where he stands.");
+    if (asUnclaimed) {
+      if (!form.attestPublic) return setError("Tick the box to confirm these details come from public farm information.");
+    } else if (!form.confirm) return setError("Tick the box to confirm you own or manage him and the details are true.");
     setBusy(true);
     setError("");
     try {
-      const s = editing ? await stallionsApi.update(id!, input(undefined)) : await stallionsApi.create(input(publish === true));
+      const body = input(editing ? undefined : publish === true);
+      const posted = asUnclaimed ? { ...body, confirm: undefined, attestPublic: true as const } : body;
+      const s = asUnclaimed
+        ? editing
+          ? await stallionsApi.update(id!, posted)
+          : await stallionsApi.createUnclaimed(posted)
+        : editing
+          ? await stallionsApi.update(id!, posted)
+          : await stallionsApi.create(posted);
       saved.current = true;
       clearDraft();
       navigate(`/stallions/${s.id}`, { replace: true });
@@ -243,10 +267,32 @@ export default function StallionForm() {
       </div>
     );
 
+  const asUnclaimed = isAdmin && (editing ? load.stallion?.unclaimed === true : form.unclaimedListing);
   return (
     <div className="st-page">
       <StallionsNav signedIn breed={isKnownBreed(form.breed) ? form.breed : undefined} title={editing ? `Edit ${load.stallion?.name ?? "stallion"}` : "List a stallion"} lead="He is listed under one breed. Quarter Horse and Thoroughbred buyers each see only their own list." />
       <form className="st-form" onSubmit={(e) => void submit(e, editing ? undefined : true)} noValidate>
+        {isAdmin && !editing && (
+          <section className="st-form-section gx-glass">
+            <label className="st-check">
+              <input
+                type="checkbox"
+                checked={form.unclaimedListing}
+                onChange={(e) => setForm((f) => ({ ...f, unclaimedListing: e.target.checked, confirm: false, attestPublic: false }))}
+              />
+              Post as unclaimed listing (Listed by Stayblz)
+            </label>
+            <p className="st-muted">
+              For a farm that isn't on Stayblz yet. No owner name, and breeding requests are held instead of opening your chat.{" "}
+              <Link to="/stallions/admin/import">Import a roster</Link> for more than one.
+            </p>
+          </section>
+        )}
+        {editing && load.stallion?.unclaimed === true && (
+          <p className="st-alert" role="status">
+            This is an unclaimed listing (Listed by Stayblz). Saving confirms the details come from public farm information.
+          </p>
+        )}
         {editing && !isKnownBreed(form.breed) && (
           <p className="st-alert is-warn" role="alert">
             This stallion has no breed, so he is not listed with Quarter Horses or Thoroughbreds. Choose one before you save.
@@ -303,7 +349,7 @@ export default function StallionForm() {
               <span>
                 Foaled <em>Optional</em>
               </span>
-              <input type="number" inputMode="numeric" min={1980} max={thisYear} value={form.foaled} onChange={(e) => set("foaled", e.target.value)} />
+              <input type="number" inputMode="numeric" min={1900} max={thisYear} value={form.foaled} onChange={(e) => set("foaled", e.target.value)} />
             </label>
             <label className="st-field">
               <span>
@@ -358,7 +404,7 @@ export default function StallionForm() {
               <span>
                 First season at stud <em>Optional</em>
               </span>
-              <input type="number" inputMode="numeric" min={1980} max={thisYear + 1} value={form.firstSeason} onChange={(e) => set("firstSeason", e.target.value)} />
+              <input type="number" inputMode="numeric" min={1900} max={thisYear + 1} value={form.firstSeason} onChange={(e) => set("firstSeason", e.target.value)} />
             </label>
           </div>
         </Section>
@@ -367,7 +413,7 @@ export default function StallionForm() {
           <div className="st-grid-3">
             <label className="st-field">
               <span>
-                Farm <em>Optional</em>
+                Farm {isAdmin && (editing ? load.stallion?.unclaimed === true : form.unclaimedListing) ? null : <em>Optional</em>}
               </span>
               <input value={form.farm} maxLength={80} onChange={(e) => set("farm", e.target.value)} />
             </label>
@@ -389,6 +435,38 @@ export default function StallionForm() {
                   </optgroup>
                 ))}
               </select>
+            </label>
+          </div>
+          <div className="st-grid-3">
+            <label className="st-field">
+              <span>
+                Farm phone <em>Optional</em>
+              </span>
+              <input type="tel" value={form.farmPhone} maxLength={30} onChange={(e) => set("farmPhone", e.target.value)} />
+            </label>
+            <label className="st-field">
+              <span>
+                Farm email <em>Optional</em>
+              </span>
+              <input type="email" value={form.farmEmail} maxLength={120} onChange={(e) => set("farmEmail", e.target.value)} />
+            </label>
+            <label className="st-field">
+              <span>
+                Farm website <em>Optional</em>
+              </span>
+              <input value={form.farmWebsite} maxLength={300} placeholder="https://" onChange={(e) => set("farmWebsite", e.target.value)} />
+            </label>
+            <label className="st-field">
+              <span>
+                Source <em>Optional</em>
+              </span>
+              <input value={form.source} maxLength={200} placeholder="Where these facts came from" onChange={(e) => set("source", e.target.value)} />
+            </label>
+            <label className="st-field">
+              <span>
+                Source link <em>Optional</em>
+              </span>
+              <input value={form.sourceUrl} maxLength={300} placeholder="https://" onChange={(e) => set("sourceUrl", e.target.value)} />
             </label>
           </div>
         </Section>
@@ -619,13 +697,24 @@ export default function StallionForm() {
         <section className="st-form-section gx-glass">
           <label className="st-check">
             <input type="checkbox" checked={form.inquiriesOpen} onChange={(e) => set("inquiriesOpen", e.target.checked)} />
-            Breeders can send me requests about him (they arrive in Stayblz Chat)
+            {asUnclaimed ? "Breeders can send a request (it is held until the farm claims him, and is not sent as a chat)" : "Breeders can send me requests about him (they arrive in Stayblz Chat)"}
           </label>
-          <p className="st-muted">His page is public once published: anyone with the link can see it, with your name as the owner. Requests come to your Stayblz Chat.</p>
-          <label className="st-check st-confirm">
-            <input type="checkbox" checked={form.confirm} onChange={(e) => set("confirm", e.target.checked)} />
-            I own or manage this stallion, and these details are true. I agree to the <Link to="/legal">Terms of Use</Link>.
-          </label>
+          <p className="st-muted">
+            {asUnclaimed
+              ? "His page is public once published, listed by Stayblz, with no owner name."
+              : "His page is public once published: anyone with the link can see it, with your name as the owner. Requests come to your Stayblz Chat."}
+          </p>
+          {asUnclaimed ? (
+            <label className="st-check st-confirm">
+              <input type="checkbox" checked={form.attestPublic} onChange={(e) => set("attestPublic", e.target.checked)} />
+              These details come from public farm information
+            </label>
+          ) : (
+            <label className="st-check st-confirm">
+              <input type="checkbox" checked={form.confirm} onChange={(e) => set("confirm", e.target.checked)} />
+              I own or manage this stallion, and these details are true. I agree to the <Link to="/legal">Terms of Use</Link>.
+            </label>
+          )}
           {error && (
             <p className="st-alert is-error" role="alert">
               {error}
