@@ -463,3 +463,18 @@ Final follow-up: all seven Harness checks passed after the sidebar visibility im
   - Tests: new `stripe-fields.spec.ts` 9 (a stand-in Stripe.js is served for js.stripe.com: what is asked of Stripe and sent to the API, declines, missing name, 3-D Secure, saving, theme change, key/mode mismatch, load failure + Try again, bank-only). Checks: `tsc -b` + build OK, audit 0, billing + security-headers + stripe-fields 33/33, full suite 379 passed / 0 failed / 3 skipped (13 min), screenshots 390 light / 320 dark (no sideways scroll).
   - Open: (1) Stripe's card wording "allow … to charge your card for future payments" also shows on the one-off forms (guest pay link, card by phone): the form only learns save/pay at submit; fix = a `purpose` prop passed by PayLink + PaymentDialogs (Romswel's files). (2) Apple Pay / Google Pay need the amount in the form on pay screens, `payment` allowed for Stripe in Permissions-Policy, the domain registered in Stripe, and an https test. (3) PayLink still says "Bank transfers cost the stable less" with Stripe. (4) Not seen yet: Archivo inside Stripe's frame (https only, so the real site), Day 2 payout and chargebacks.
   - Hand test in Stripe's sandbox, 2026-12-11 (US date), localhost with backend BE/TASK-stripe: passed — Stripe's frame in light/dark and narrow, saving cards, declines in plain words, 3-D Secure (Fail and Complete) on saving and paying, TV Pass, stable onboarding, pay link, saved-card payment, refunds, card by phone refused in plain words.
+- 2026-12-11 (RELEASED v0.36): **Papers & ID on the horse page** (owners only, `horse.mine`): `components/community/HorsePapers.tsx` (list, expired
+  first, "1 paper has expired" line, quick-start buttons per kind, load error + Try again, photo viewer with Back-to-close, delete confirms),
+  `PaperDialog.tsx` (add/change: kind, number, name, dates with "6/12 months later" (Coggins) and "30 days later" (health) buttons, note, photo/PDF
+  with upload progress; details saved first, then the file — a failed upload keeps the dialog on the saved paper; the "Discard your changes?"
+  question is inside the dialog because a Confirm pop-up opens underneath a portalled dialog), `papers.ts` (API, photos redrawn as JPEG ≤3000 px =
+  iPhone HEIC works + location data dropped; Utah-date expiry state), `horse-papers.css` (glass tokens, own class names).
+  Checks: build, new `tests/horse-papers.spec.ts` 4/4 (incl. 375 px light+dark, discard question in view on phones), screenshots 1280/375 both themes.
+  Not checked: real phones, a real PDF/photo through the live API.
+  - Release review fixes: file picker no longer lists HEIC (iPhones then hand over JPEG), dialog title keeps proper names, typing again
+    hides the discard question, `#papers` lands below the sticky header. HorseProfile race dates / "Last raced" / age now use `appTime`
+    (`fmtDay`, `zoneParts`) instead of the device's zone (a Manila phone could show the day before); spec checks it on Asia/Manila.
+  - **Header overflow (live since v0.35's clock):** with the sidebar, the desktop header was up to 126px wider than 901–1000px screens
+    and 3px too wide at 1024px whenever the clock showed a two-digit hour (so dashboard/messenger/responsive specs failed only after
+    10 o'clock). `.gx-search { min-width: 0 }`, clock hidden at 901–1000px, its zone hidden at 761–1180px (still in the tooltip).
+    Swept 320–1440px at 12:58 PM and 9:58 PM: no overflow, search ≥316px. New test in `responsive.spec.ts` (fails on the old CSS).

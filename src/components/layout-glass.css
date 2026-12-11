@@ -255,6 +255,7 @@ html[data-theme="dark"] .gx-layer {
 /* Search */
 .gx-search {
   flex: 1 1 auto;
+  min-width: 0; /* may shrink (never pushes the header past the screen) */
   max-width: 560px;
   margin: 0 auto;
   display: flex;
@@ -345,6 +346,11 @@ html[data-theme="dark"] .gx-layer {
 .gx-clock-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gx-accent); }
 .gx-clock-zone { color: var(--gx-muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; }
 @media (max-width: 760px) { .gx-clock { display: none; } }
+/* Desktop layout on small screens (found 2026-12-11): with the sidebar, logo, search, clock and icons the header was
+   up to 126px wider than a 901–1000px screen, so every page scrolled sideways (and 3px at 1024px whenever the hour has
+   two digits). There the clock steps aside, and up to 1180px it drops the zone (still in its tooltip). */
+@media (min-width: 901px) and (max-width: 1000px) { .gx-clock { display: none; } }
+@media (min-width: 761px) and (max-width: 1180px) { .gx-clock-zone { display: none; } }
 .gx-icon-btn {
   position: relative;
   display: inline-grid;

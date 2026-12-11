@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
+import { fmtDay, zoneParts } from "../appTime";
 import {
   SEX_LABELS,
   SURFACE_LABELS,
@@ -15,6 +16,7 @@ import {
 } from "../components/community/api";
 import AddToVirtualButton from "../components/virtual/AddToVirtualButton";
 import RaceDataLink from "../components/community/RaceDataLink";
+import HorsePapers from "../components/community/HorsePapers";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
 import { HorseViewer } from "../components/community/HorseShare";
 
@@ -90,7 +92,7 @@ export default function HorseProfile() {
   const coOwners = (horse.owners ?? []).filter((o) => !o.lead && (o.status ?? "accepted") === "accepted");
   const urls = horse.images.map((i) => horseImageUrl(i.id));
   const current = horse.images[active];
-  const age = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
+  const age = horse.foaledYear ? zoneParts().year - horse.foaledYear : null;
   const winRate = horse.stats.starts ? Math.round((horse.stats.wins / horse.stats.starts) * 100) : 0;
   const itm = horse.stats.starts ? Math.round(((horse.stats.wins + horse.stats.places + horse.stats.shows) / horse.stats.starts) * 100) : 0;
   const facts: [string, string][] = [
@@ -196,7 +198,7 @@ export default function HorseProfile() {
           <section className="cm-card gx-glass" aria-labelledby="cm-history">
             <div className="cm-card-head">
               <h2 id="cm-history">Performance history</h2>
-              {horse.stats.lastRace && <small className="cm-muted">Last raced {new Date(`${horse.stats.lastRace}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</small>}
+              {horse.stats.lastRace && <small className="cm-muted">Last raced {fmtDay(horse.stats.lastRace)}</small>}
             </div>
             {horse.records.length ? (
               <div className="cm-table">
@@ -215,7 +217,7 @@ export default function HorseProfile() {
                   <tbody>
                     {horse.records.map((r) => (
                       <tr key={r.id}>
-                        <td className="is-mono">{new Date(`${r.raceDate}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" })}</td>
+                        <td className="is-mono">{fmtDay(r.raceDate, { month: "short", day: "numeric", year: "2-digit" })}</td>
                         <th scope="row">
                           {r.raceName || "—"}
                           {r.fromRaceData && <em className="cm-race-data-tag">Race data</em>}
@@ -243,6 +245,9 @@ export default function HorseProfile() {
           </section>
 
           <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
+
+          {/* Microchip / ID, Coggins, health certificate, registration papers: the owners only (server-checked). */}
+          {horse.mine && <HorsePapers horseId={horse.id} horseName={horse.name} />}
 
           <section className="cm-stack" aria-labelledby="cm-horse-posts">
             <h2 id="cm-horse-posts" className="cm-section-title">Updates about {horse.name}</h2>
