@@ -13,7 +13,7 @@ import Gallery from "./Gallery";
 import OffspringPanel, { OwnRecord } from "./OffspringPanel";
 import PedigreeChart from "./PedigreeChart";
 import RequestDialog from "./RequestDialog";
-import { FarmContactList, FarmName, ListedByBadge, SourceLine, claimConflictMessage, farmLabel, isUnclaimed, sourcedStallionPhoto } from "./listing";
+import { FarmContactList, FarmName, ListedByBadge, RosterSources, claimConflictMessage, farmLabel, isUnclaimed, safeWeb, sourcedStallionPhoto } from "./listing";
 import { AvailabilityTag } from "./StallionCard";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
 import {
@@ -36,6 +36,17 @@ import {
   takesRequests,
 } from "./options";
 import type { StallionProfile } from "./types";
+
+function videoLabel(href: string) {
+  try {
+    const host = new URL(href).hostname.replace(/^www\./, "");
+    if (host.includes("youtu")) return "YouTube video";
+    if (host.includes("vimeo")) return "Vimeo video";
+    return `Video on ${host}`;
+  } catch {
+    return "Video";
+  }
+}
 
 /** A page view counts once per stallion per half hour in this tab (refreshing doesn't pad the owner's numbers). */
 const counted = new Map<string, number>();
@@ -119,6 +130,8 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   const age = ageOf(s.foaled);
   const line = sireLine(s.pedigree);
   const record = s.raceRecord;
+  const externalVideos = (s.videoUrls ?? []).map((url) => safeWeb(url)).filter((url): url is string => !!url);
+  const brochure = safeWeb(s.brochureUrl);
   const shareUrl = `${window.location.origin}/stallions/${s.id}`;
   const update = (next: StallionProfile) => setState((st) => ({ ...st, s: next }));
 
@@ -417,7 +430,13 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             />
           )}
           <FarmContactList contact={s.farmContact} />
-          <SourceLine source={s.source} sourceUrl={s.sourceUrl} sourceUpdatedAt={s.sourceUpdatedAt} />
+          <RosterSources
+            source={s.source}
+            sourceUrl={s.sourceUrl}
+            raceRecordSourceUrl={s.raceRecordSourceUrl}
+            pedigreeSourceUrl={s.pedigreeSourceUrl}
+            recordAsOf={s.recordAsOf}
+          />
           <Link to={`/stallions/mating?stallion=${s.id}`} className="btn btn-quiet">
             Check your mare with him
           </Link>
@@ -429,6 +448,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
         <section className="st-panel gx-glass">
           <h2 className="st-panel-title">About {s.name}</h2>
           {s.description ? <div className="st-description">{s.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div> : <p className="st-muted">{unclaimed ? "No description has been added yet." : "The owner hasn't written about him yet."}</p>}
+          {s.geneticsNote && genetics.length === 0 ? <p className="st-record">{s.geneticsNote}</p> : null}
           {facts.length > 0 && (
             <dl className="st-facts">
               {facts.map(([k, v]) => (
@@ -448,15 +468,32 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
               <span className="st-tag is-muted">{listedByStayblz ? "From the listing" : "From the owner"}</span> {record.starts} starts, {record.wins ?? 0} wins, {record.places ?? 0} seconds, {record.shows ?? 0} thirds
               {record.earnings ? `, earned ${money(record.earnings, record.currency ?? "USD")}` : ""}.
             </p>
-          ) : (
-            <p className="st-muted">The owner hasn't added his race record.</p>
-          )}
+          ) : record.earnings ? (
+            <p className="st-record">
+              <span className="st-tag is-muted">{listedByStayblz ? "From the listing" : "From the owner"}</span> Earned {money(record.earnings, record.currency ?? "USD")}.
+            </p>
+          ) : !s.highlights.length && !s.speedFigure && s.progenyStakesWinners == null && s.progenyGradedWinners == null ? (
+            <p className="st-muted">{listedByStayblz ? "No race record has been added yet." : "The owner hasn't added his race record."}</p>
+          ) : null}
+          {s.speedFigure ? <p className="st-record">Best speed figure: {s.speedFigure}</p> : null}
           {s.highlights.length > 0 && (
             <ul className="st-highlights">
               {s.highlights.map((h) => (
                 <li key={h}>{h}</li>
               ))}
             </ul>
+          )}
+          {(s.progenyStakesWinners != null || s.progenyGradedWinners != null || s.progenyG1Winners != null || s.progenyNote) && (
+            <p className="st-record">
+              <span className="st-tag is-muted">Progeny</span>{" "}
+              {[
+                s.progenyStakesWinners != null ? `${s.progenyStakesWinners} stakes winners` : "",
+                s.progenyGradedWinners != null ? `${s.progenyGradedWinners} graded` : "",
+                s.progenyG1Winners != null ? `${s.progenyG1Winners} Grade 1` : "",
+                s.progenyEarnings ? `earnings ${money(s.progenyEarnings, "USD")}` : "",
+              ].filter(Boolean).join(" · ")}
+              {s.progenyNote ? `. ${s.progenyNote}` : ""}
+            </p>
           )}
           {s.racing && <OwnRecord racing={s.racing} />}
           {s.fertilityRate !== null && (
@@ -473,8 +510,28 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           {line.length > 1 && <p className="st-muted">Sire line: {line.join(" › ")}</p>}
         </div>
         <PedigreeChart pedigree={s.pedigree} depth={4} label={`${s.name}'s pedigree`} />
-        <p className="st-muted">{listedByStayblz ? "From the public listing." : "As the owner entered it."}</p>
+        <p className="st-muted">{listedByStayblz ? "From the public listing. Four generations when the names are known." : "As the owner entered it."}</p>
       </section>
+
+      {(externalVideos.length > 0 || brochure) && (
+        <section className="st-panel gx-glass">
+          <h2 className="st-panel-title">Video and brochure</h2>
+          {externalVideos.length > 0 && (
+            <ul className="st-links">
+              {externalVideos.map((href) => (
+                <li key={href}>
+                  <a href={href} target="_blank" rel="noreferrer">{videoLabel(href)}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {brochure && (
+            <p className="st-record">
+              <a href={brochure} target="_blank" rel="noreferrer">Stallion brochure</a>
+            </p>
+          )}
+        </section>
+      )}
 
       <section className="st-panel gx-glass">
         <h2 className="st-panel-title">His offspring in Stayblz racing data</h2>
@@ -494,6 +551,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
                   </li>
                 ))}
               </ul>
+              {s.geneticsNote ? <p className="st-record">{s.geneticsNote}</p> : null}
               <p className="st-muted">As the owner states them. Ask for the lab report before you book.</p>
             </section>
           )}
