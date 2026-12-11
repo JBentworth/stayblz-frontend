@@ -52,3 +52,27 @@ for (const width of WIDTHS) {
     }
   });
 }
+
+// 2026-12-11: the desktop header (logo, search, clock, icons) was wider than 901–1000px screens (up to 126px), and 3px
+// too wide at 1024px whenever the clock showed a two-digit hour ("12:58:58 PM"), so the tests only failed after 10 AM/PM.
+test("the header fits small laptop and tablet widths even at the widest clock time", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.install({ time: new Date("2026-12-11T19:58:58Z") }); // 12:58:58 PM in Utah
+  await mockWorkspace(page);
+  await page.addInitScript(() => localStorage.setItem("stayblz.token", "browser-test-token"));
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me") return route.fulfill({ json: { user: me } });
+    if (path.startsWith("/api/workspaces")) return route.fallback();
+    return route.fulfill({ json: {} });
+  });
+  for (const width of [800, 901, 950, 1000, 1001, 1024, 1100, 1180, 1200]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/dashboard");
+    await expect(page.locator(".gx-header")).toBeVisible();
+    await page.waitForTimeout(150);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${width}px scrolls sideways`).toBeLessThanOrEqual(0);
+    if (width >= 1001) await expect(page.locator(".gx-clock-time")).toHaveText(/^1[23]:\d\d:\d\d PM$/); // a two-digit hour is on screen
+  }
+});

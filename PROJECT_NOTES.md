@@ -453,3 +453,18 @@ Final follow-up: all seven Harness checks passed after the sidebar visibility im
     `.tk-file-input`; removing a task file now confirms; "Saved" line is always in the page (live region); Enter in the title waits for IME
     composition; phone "No group" picker option; no empty card foot; Done toggle explains it shows the last week.
   - Checks: build, `team-tasks.spec` 6/6, lab (real API on PGlite) click-through 13/13 + screenshots 1440/390 light + dark. Not checked: real phones.
+- 2026-12-11 (RELEASED v0.36): **Papers & ID on the horse page** (owners only, `horse.mine`): `components/community/HorsePapers.tsx` (list, expired
+  first, "1 paper has expired" line, quick-start buttons per kind, load error + Try again, photo viewer with Back-to-close, delete confirms),
+  `PaperDialog.tsx` (add/change: kind, number, name, dates with "6/12 months later" (Coggins) and "30 days later" (health) buttons, note, photo/PDF
+  with upload progress; details saved first, then the file — a failed upload keeps the dialog on the saved paper; the "Discard your changes?"
+  question is inside the dialog because a Confirm pop-up opens underneath a portalled dialog), `papers.ts` (API, photos redrawn as JPEG ≤3000 px =
+  iPhone HEIC works + location data dropped; Utah-date expiry state), `horse-papers.css` (glass tokens, own class names).
+  Checks: build, new `tests/horse-papers.spec.ts` 4/4 (incl. 375 px light+dark, discard question in view on phones), screenshots 1280/375 both themes.
+  Not checked: real phones, a real PDF/photo through the live API.
+  - Release review fixes: file picker no longer lists HEIC (iPhones then hand over JPEG), dialog title keeps proper names, typing again
+    hides the discard question, `#papers` lands below the sticky header. HorseProfile race dates / "Last raced" / age now use `appTime`
+    (`fmtDay`, `zoneParts`) instead of the device's zone (a Manila phone could show the day before); spec checks it on Asia/Manila.
+  - **Header overflow (live since v0.35's clock):** with the sidebar, the desktop header was up to 126px wider than 901–1000px screens
+    and 3px too wide at 1024px whenever the clock showed a two-digit hour (so dashboard/messenger/responsive specs failed only after
+    10 o'clock). `.gx-search { min-width: 0 }`, clock hidden at 901–1000px, its zone hidden at 761–1180px (still in the tooltip).
+    Swept 320–1440px at 12:58 PM and 9:58 PM: no overflow, search ≥316px. New test in `responsive.spec.ts` (fails on the old CSS).
