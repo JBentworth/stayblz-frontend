@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { api, ApiError } from "../../api";
 import { community } from "../community/api";
 import { useFeatures } from "../../features/flags";
@@ -12,7 +12,7 @@ import {
 } from "../../tv/workoutShare";
 import "./workout-rows.css";
 
-const ROW_ORDER = ["yours", "los-alamitos", "today", "sales", "shows"];
+const ROW_ORDER = ["your-horses", "yours", "los-alamitos", "workouts-of-the-day", "today", "sales", "shows"];
 
 function sortRows(rows: WorkoutRow[]) {
   return [...rows].sort((a, b) => {
@@ -47,10 +47,11 @@ export function WorkoutShelf() {
   const [rows, setRows] = useState<WorkoutRow[] | null>(null);
   const [filtered, setFiltered] = useState<Workout[] | null>(null);
   const [tracks, setTracks] = useState<string[]>([]);
-  const [breeds, setBreeds] = useState<string[]>([]);
   const [track, setTrack] = useState("");
   const [breed, setBreed] = useState("");
   const [date, setDate] = useState("");
+  const [trackOpen, setTrackOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
   const [open, setOpen] = useState<Workout | null>(null);
   const [error, setError] = useState("");
 
@@ -62,15 +63,10 @@ export function WorkoutShelf() {
       const next = readRows(body);
       setRows(next);
       const names = new Set<string>();
-      const kinds = new Set<string>();
       for (const row of next) {
-        for (const clip of row.workouts) {
-          if (clip.track) names.add(clip.track);
-          if (clip.breed) kinds.add(clip.breed);
-        }
+        for (const clip of row.workouts) if (clip.track) names.add(clip.track);
       }
       setTracks([...names].sort());
-      setBreeds([...kinds].sort());
     }).catch((reason) => live && setError(reason instanceof ApiError ? reason.message : "Workouts could not be loaded."));
     return () => { live = false; };
   }, [flags.workoutVideos]);
@@ -106,26 +102,29 @@ export function WorkoutShelf() {
         <p className="tvg-kicker">Workouts</p>
         <h2 id="wk-title">Morning works and shows</h2>
       </div>
-      <div className="wk-filters">
-        <label>
-          <span>Track</span>
-          <select aria-label="Track" value={track} onChange={(event) => setTrack(event.target.value)}>
-            <option value="">All tracks</option>
-            {tracks.map((name) => <option key={name}>{name}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Breed</span>
-          <select aria-label="Breed" value={breed} onChange={(event) => setBreed(event.target.value)}>
-            <option value="">All breeds</option>
-            {breeds.map((name) => <option key={name}>{name}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Date</span>
-          <input aria-label="Date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
-        </label>
+      <div className="wk-filters" role="group" aria-label="Filter workouts">
+        <button type="button" aria-pressed={date === todayISO()} onClick={() => { setDate(date === todayISO() ? "" : todayISO()); setDateOpen(false); }}>Today</button>
+        <button type="button" aria-pressed={date === yesterdayISO()} onClick={() => { setDate(date === yesterdayISO() ? "" : yesterdayISO()); setDateOpen(false); }}>Yesterday</button>
+        <button type="button" aria-pressed={dateOpen} onClick={() => setDateOpen((open) => !open)}>Date</button>
+        <button type="button" aria-pressed={!!track || trackOpen} onClick={() => setTrackOpen((open) => !open)}>{track || "Track"}</button>
+        <button type="button" aria-pressed={breed === "Quarter Horse"} onClick={() => setBreed(breed === "Quarter Horse" ? "" : "Quarter Horse")}>QH</button>
+        <button type="button" aria-pressed={breed === "Thoroughbred"} onClick={() => setBreed(breed === "Thoroughbred" ? "" : "Thoroughbred")}>TB</button>
       </div>
+      {dateOpen && (
+        <div className="wk-sheet" role="group" aria-label="Pick a date">
+          {recentDates().map((day) => (
+            <button key={day} type="button" aria-pressed={date === day} onClick={() => { setDate(day); setDateOpen(false); }}>{day.slice(5)}</button>
+          ))}
+        </div>
+      )}
+      {trackOpen && (
+        <div className="wk-sheet" role="group" aria-label="Pick a track">
+          <button type="button" aria-pressed={!track} onClick={() => { setTrack(""); setTrackOpen(false); }}>All tracks</button>
+          {tracks.map((name) => (
+            <button key={name} type="button" aria-pressed={track === name} onClick={() => { setTrack(name); setTrackOpen(false); }}>{name}</button>
+          ))}
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       {rows === null && !error && <p role="status">Loading workouts…</p>}
       {filtered ? (
@@ -146,15 +145,49 @@ function WorkoutRail({ title, workouts, onOpen }: { title: string; workouts: Wor
       <h3>{title}</h3>
       <div className="wk-rail">
         {workouts.map((workout) => (
-          <button key={workout.id} type="button" className="wk-poster" onClick={() => onOpen(workout)}>
-            {workout.posterUrl ? <img src={workout.posterUrl} alt="" /> : <span className="wk-poster-fallback">Workout</span>}
+          <button key={workout.id} type="button" className="wk-card" onClick={() => onOpen(workout)}>
+            <span className="wk-frame">
+              <img src={posterSrc(workout)} alt="" />
+              <span className="wk-play" aria-hidden="true">▶</span>
+              {workout.time && <span className="wk-time">{timeBadge(workout.time)}</span>}
+            </span>
             <strong>{workout.horseName || workout.title}</strong>
-            <small>{[workout.track, workout.date].filter(Boolean).join(" · ")}</small>
+            <small>{[workout.track, workout.date].filter(Boolean).join(" · ")}{workout.gate ? ` · Gate ${workout.gate}` : ""}</small>
+            {workout.sourceName && <small>Video: {workout.sourceName}</small>}
           </button>
         ))}
       </div>
     </div>
   );
+}
+
+function posterSrc(workout: Workout) {
+  if (workout.posterUrl.startsWith("http") || workout.posterUrl.startsWith("data:")) return workout.posterUrl;
+  if (workout.playback?.posterPath) return workout.playback.posterPath;
+  if (workout.youtubeId) return `https://i.ytimg.com/vi/${workout.youtubeId}/hqdefault.jpg`;
+  return `/api/tv/workouts/${workout.id}/poster`;
+}
+
+function timeBadge(time: string) {
+  return time.startsWith(":") ? time : `:${time}`;
+}
+
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function yesterdayISO() {
+  const day = new Date();
+  day.setDate(day.getDate() - 1);
+  return day.toISOString().slice(0, 10);
+}
+
+function recentDates() {
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = new Date();
+    day.setDate(day.getDate() - index);
+    return day.toISOString().slice(0, 10);
+  });
 }
 
 function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClose: () => void; onChange: (workout: Workout) => void }) {
@@ -228,37 +261,33 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
     <div className="wk-player gx-layer" role="dialog" aria-modal="true" aria-labelledby="wk-player-title" data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"}>
       <header className="wk-player-bar">
         <h2 id="wk-player-title">{workout.horseName || workout.title}</h2>
-        <button type="button" className="cm-btn" onClick={onClose}>Close</button>
+        <button type="button" className="wk-icon" aria-label="Close" onClick={onClose}><span aria-hidden="true">×</span></button>
       </header>
       <div className="wk-stage">
-        <iframe title={workout.title || "Workout video"} src={youtubeEmbedUrl(workout.youtubeId)} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+        {workout.playback?.kind === "file" && workout.playback.mediaPath ? (
+          <video src={workout.playback.mediaPath} poster={posterSrc(workout)} controls playsInline />
+        ) : (
+          <iframe title={workout.title || "Workout video"} src={workout.playback?.embedUrl || (workout.youtubeId ? youtubeEmbedUrl(workout.youtubeId) : "about:blank")} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+        )}
       </div>
       <aside className="wk-info">
-        <p>{workout.description}</p>
-        <ul className="wk-facts">
-          {workout.time && <li><span>Time</span><strong>{workout.time}</strong></li>}
-          {workout.gate && <li><span>Gate</span><strong>{workout.gate}</strong></li>}
-          {workout.trainer && <li><span>Trainer</span><strong>{workout.trainer}</strong></li>}
-          {pedigree && <li><span>Sire x dam</span><strong>{pedigree}</strong></li>}
-        </ul>
+        <div className="wk-info-card gx-glass">
+          <strong>{workout.horseName || workout.title}</strong>
+          {pedigree && <span>{pedigree}</span>}
+          {workout.trainer && <span>{workout.trainer}</span>}
+          {workout.time && <span>{timeBadge(workout.time)}</span>}
+          {workout.gate && <span>Gate {workout.gate}</span>}
+        </div>
         {workout.suggested && workout.horseId && (
-          <div className="wk-match" role="status">
-            <p><strong>Suggested match: is this your horse?</strong></p>
+          <div className="wk-match gx-glass" role="status">
+            <p><strong>Suggested match</strong></p>
+            <p className="care-note">This is not verified.</p>
             <div className="wk-actions">
-              <button type="button" className="cm-btn cm-btn-primary" disabled={busy === "match"} onClick={() => void confirm(true)}>Yes, this is my horse</button>
-              <button type="button" className="cm-btn" disabled={busy === "match"} onClick={() => void confirm(false)}>Not my horse</button>
+              <button type="button" className="cm-btn cm-btn-primary" disabled={busy === "match"} onClick={() => void confirm(true)}>Yes, that's my horse</button>
+              <button type="button" className="cm-btn" disabled={busy === "match"} onClick={() => void confirm(false)}>Not mine</button>
             </div>
           </div>
         )}
-        <div className="wk-actions">
-          {workout.ownerId && (
-            <button type="button" className={`cm-btn${following ? "" : " cm-btn-primary"}`} aria-pressed={following} disabled={busy === "follow"} onClick={() => void follow()}>
-              {following ? "Unfollow" : "Follow"}
-            </button>
-          )}
-          <button type="button" className="cm-btn cm-btn-primary" disabled={busy === "share"} onClick={() => void share()}>Share to feed</button>
-          {workout.horseId && <Link className="cm-btn" to={`/community/horses/${workout.horseId}`}>Open the horse</Link>}
-        </div>
         {credit && (
           workout.sourceUrl.startsWith("https://")
             ? <p className="wk-credit"><a href={workout.sourceUrl} target="_blank" rel="noreferrer">{credit}</a></p>
@@ -266,6 +295,14 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
         )}
         {note && <p role="status">{note}</p>}
       </aside>
+      <div className="wk-dock">
+        {workout.ownerId && (
+          <button type="button" className={`cm-btn${following ? "" : " cm-btn-primary"}`} aria-pressed={following} disabled={busy === "follow"} onClick={() => void follow()}>
+            {following ? "Unfollow" : "Follow"}
+          </button>
+        )}
+        <button type="button" className="cm-btn cm-btn-primary" disabled={busy === "share"} onClick={() => void share()}>Share</button>
+      </div>
     </div>,
     document.body,
   );
@@ -282,21 +319,24 @@ export function HorseWorkouts({ horseId, horseName, mine }: { horseId: string; h
     }).catch(() => live && setClips([]));
     return () => { live = false; };
   }, [horseId]);
+  const [alerts, setAlerts] = useState(false);
   const suggested = mine ? clips?.find((clip) => clip.suggested) : undefined;
   return (
     <section className="wk wk-horse gx-glass" id="horse-workouts" aria-labelledby="horse-workouts-title">
-      <h2 id="horse-workouts-title">Workouts</h2>
-      {clips === null && <p role="status">Loading workouts…</p>}
-      {suggested && <p role="status">Suggested match: is this your horse? {suggested.horseName || horseName}</p>}
-      {clips && !clips.length && <p>No workout videos for {horseName} yet.</p>}
-      <div className="wk-horse-rail">
-        {clips?.map((clip) => (
-          <button key={clip.id} type="button" className="wk-poster" onClick={() => setOpen(clip)}>
-            {clip.posterUrl ? <img src={clip.posterUrl} alt="" /> : <span className="wk-poster-fallback">Workout</span>}
-            <strong>{clip.title || clip.date}</strong>
-          </button>
-        ))}
+      <div className="wk-head">
+        <h2 id="horse-workouts-title">Workouts</h2>
+        {mine && (
+          <button type="button" className="cm-btn" aria-pressed={alerts} onClick={() => {
+            const next = !alerts;
+            setAlerts(next);
+            void community.setRaceAlerts(horseId, next).catch(() => setAlerts(!next));
+          }}>{alerts ? "Alerts on" : "Alert me"}</button>
+        )}
       </div>
+      {clips === null && <p role="status">Loading workouts…</p>}
+      {suggested && <p role="status">Suggested match. Not verified.</p>}
+      {clips && !clips.length && <p>No workouts yet. We'll alert you when one posts.</p>}
+      {!!clips?.length && <WorkoutRail title={`${horseName}'s works`} workouts={clips} onOpen={setOpen} />}
       {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );

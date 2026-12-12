@@ -9,31 +9,36 @@
 .wk-head, .wk-filters, .wk-row { min-width: 0; }
 .wk-head h2 { margin: 0; font-size: 1.35rem; }
 .wk-filters {
-  display: grid;
+  display: flex;
   gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  max-width: 100%;
+  padding-bottom: 2px;
 }
-.wk-filters label {
-  display: grid;
-  gap: 4px;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-.wk-filters select, .wk-filters input {
-  min-height: 48px;
-  width: 100%;
-  padding: 0 12px;
-  border-radius: 14px;
+.wk-filters button, .wk-sheet button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
   border: 1px solid var(--gx-border);
-  background: var(--gx-field);
+  background: color-mix(in srgb, var(--gx-surface) 78%, transparent);
   color: inherit;
   font: inherit;
-  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
 }
+.wk-filters button[aria-pressed="true"], .wk-sheet button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--gx-accent) 55%, transparent);
+  background: var(--gx-accent-soft);
+  color: var(--gx-accent);
+}
+.wk-sheet { display: flex; gap: 8px; overflow-x: auto; }
 .wk-row h3 { margin: 0 0 8px; font-size: 1.05rem; }
 .wk-rail {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(240px, 78%);
+  grid-auto-columns: 76%;
   gap: 10px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -41,10 +46,10 @@
   padding-bottom: 4px;
   max-width: 100%;
 }
-.wk-poster {
+.wk-card {
   scroll-snap-align: start;
   display: grid;
-  gap: 8px;
+  gap: 4px;
   min-height: 48px;
   padding: 0;
   border: 0;
@@ -53,23 +58,51 @@
   text-align: left;
   cursor: pointer;
 }
-.wk-poster img, .wk-poster-fallback {
-  width: 100%;
+.wk-frame {
+  position: relative;
+  display: block;
   aspect-ratio: 16 / 9;
-  object-fit: cover;
   border-radius: 16px;
-  background: var(--gx-field);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 30% 40%, rgba(95, 227, 169, 0.35), transparent 42%),
+    linear-gradient(145deg, #163423, #0b1f14 70%);
+}
+.wk-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wk-play {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.9rem;
+}
+.wk-time {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 750;
 }
 .wk-poster-fallback { display: grid; place-items: center; font-weight: 750; }
-.wk-poster strong, .wk-poster small { display: block; min-width: 0; overflow-wrap: anywhere; }
-.wk-poster small { color: var(--gx-muted); }
+.wk-card strong, .wk-card small, .wk-poster strong, .wk-poster small { display: block; min-width: 0; overflow-wrap: anywhere; }
+.wk-card small, .wk-poster small { color: var(--gx-muted); }
 .wk-player {
   position: fixed;
   inset: 0;
   z-index: 200;
   box-sizing: border-box;
   display: grid;
-  grid-template-rows: auto minmax(180px, 42dvh) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   width: 100%;
   max-width: 100%;
   height: 100dvh;
@@ -77,21 +110,40 @@
   background: var(--gx-bg, #08170f);
   color: var(--gx-text);
   padding-top: env(safe-area-inset-top);
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
 }
 .wk-player * { box-sizing: border-box; }
-.wk-player-bar, .wk-info { padding: 12px 16px; }
+.wk-player-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; }
+.wk-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 82%, transparent);
+  color: inherit;
+  font-size: 1.35rem;
+  cursor: pointer;
+}
 .wk-player-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wk-player-bar h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; }
-.wk-stage { min-width: 0; min-height: 0; background: #000; }
-.wk-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
+.wk-stage { width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.wk-stage iframe, .wk-stage video { display: block; width: 100%; height: 100%; border: 0; object-fit: contain; }
 .wk-info {
   overflow: auto;
   display: grid;
   gap: 12px;
   align-content: start;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  padding: 12px 16px;
+}
+.wk-info-card { display: grid; gap: 4px; padding: 14px; border-radius: 18px; }
+.wk-dock {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--gx-surface-solid, #fff) 94%, transparent);
 }
 .wk-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .wk-facts li { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
@@ -106,12 +158,12 @@
 .wk-horse-rail { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .wk-horse-rail a { min-height: 48px; color: inherit; text-decoration: none; }
 @media (min-width: 768px) {
-  .wk-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .wk-rail { grid-auto-columns: minmax(280px, 32%); }
-  .wk-player { grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.7fr); grid-template-rows: auto minmax(0, 1fr); }
-  .wk-player-bar { grid-column: 1 / -1; }
-  .wk-stage { min-height: 0; }
+  .wk-rail { grid-auto-columns: minmax(240px, 32%); }
+  .wk-player { grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.7fr); grid-template-rows: auto auto auto; }
+  .wk-player-bar, .wk-dock { grid-column: 1 / -1; }
+  .wk-stage { grid-column: 1; align-self: start; }
+  .wk-info { grid-column: 2; }
 }
 @media (min-width: 1280px) {
-  .wk-rail { grid-auto-columns: minmax(300px, 22%); }
+  .wk-rail { grid-auto-columns: minmax(280px, 22%); }
 }

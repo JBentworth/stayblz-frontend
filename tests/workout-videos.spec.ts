@@ -3,7 +3,7 @@ import { workoutPreviewMeta } from "../src/tv/workoutShare";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const HORSE = "22222222-2222-4222-8222-222222222222";
-const POSTER = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const POSTER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#163423"/><stop offset="1" stop-color="#0b1f14"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><ellipse cx="280" cy="200" rx="110" ry="46" fill="#e7f3ec"/><circle cx="400" cy="158" r="32" fill="#e7f3ec"/><text x="36" y="320" fill="#d7efe4" font-size="32" font-family="sans-serif">Harbor Light</text></svg>')}`;
 
 const clip = (id: string, title: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -108,26 +108,28 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   expect((await poster.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-rows-390.png" });
 
-  await page.getByRole("combobox", { name: "Track" }).selectOption("Los Alamitos");
+  await page.getByRole("button", { name: "Track", exact: true }).click();
+  await page.getByRole("group", { name: "Pick a track" }).getByRole("button", { name: "Los Alamitos" }).click();
   await expect(page.getByRole("heading", { name: "Matching workouts" })).toBeVisible();
-  await page.getByRole("combobox", { name: "Track" }).selectOption("");
+  await page.getByRole("button", { name: "Los Alamitos", exact: true }).click();
+  await page.getByRole("group", { name: "Pick a track" }).getByRole("button", { name: "All tracks" }).click();
 
   await poster.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator("iframe")).toHaveAttribute("src", /youtube\.com\/embed\/abcdefghijk/);
-  await expect(dialog.getByText("21.4", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("4", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(":21.4", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Gate 4", { exact: true })).toBeVisible();
   await expect(dialog.getByText("A. Smith")).toBeVisible();
   await expect(dialog.getByText("North Ledger x Quiet Ribbon")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Video: Los Alamitos Race Course" })).toHaveAttribute("href", "https://losalamitos.com/");
   await expect(dialog.locator(".wk-stage > *")).toHaveCount(1);
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-player-390.png" });
-  await dialog.getByRole("button", { name: "Yes, this is my horse" }).click();
+  await dialog.getByRole("button", { name: "Yes, that's my horse" }).click();
   await expect(dialog.getByText("Saved as your horse.")).toBeVisible();
   expect(confirms).toEqual([true]);
   await dialog.getByRole("button", { name: "Follow" }).click();
   await expect(dialog.getByRole("button", { name: "Unfollow" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Share to feed" }).click();
+  await dialog.getByRole("button", { name: "Share", exact: true }).click();
   await expect(dialog.getByText("Posted to the feed. The public page shows this poster and description.")).toBeVisible();
   expect(posts[0]).toContain("Harbor Light works a quarter");
   await dialog.getByRole("button", { name: "Close" }).click();
@@ -144,8 +146,10 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${HORSE}`);
   await expect(page.getByRole("heading", { name: "Workouts" })).toBeVisible();
-  await expect(page.getByText("Suggested match: is this your horse?")).toBeVisible();
+  await expect(page.getByText("Suggested match. Not verified.")).toBeVisible();
   await page.locator("#horse-workouts").screenshot({ path: "/opt/cursor/artifacts/wk-horse-390.png" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator("#horse-workouts").screenshot({ path: "/opt/cursor/artifacts/wk-horse-1280.png" });
 
   const meta = workoutPreviewMeta({
     title: "Gate 4 work",

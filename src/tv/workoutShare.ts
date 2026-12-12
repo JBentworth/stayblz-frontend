@@ -21,8 +21,10 @@ export type Workout = {
   horseName: string;
   ownerId: string | null;
   following: boolean;
-  /** The signed-in owner still has to confirm this clip is their horse. */
+  /** The signed-in owner still has to confirm this clip is their horse. Never verified. */
   suggested: boolean;
+  verified: false;
+  playback?: { kind: "youtube" | "file" | "link"; embedUrl?: string; mediaPath?: string; posterPath?: string; url?: string };
 };
 
 export type WorkoutRow = { id: string; title: string; workouts: Workout[] };
@@ -72,7 +74,7 @@ export function workoutPreviewMeta(
     description: clip(workout.description || workout.title, 200),
     url,
     image: poster,
-    imageAlt: clip(workout.title || "Workout video", 120),
+    imageAlt: clip(`${workout.horseName || "Workout"} on Stayblz`, 120),
     imageWidth: 1280,
     imageHeight: 720,
   };
@@ -82,8 +84,11 @@ export function parseWorkout(raw: unknown): Workout | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
   const id = typeof row.id === "string" ? row.id : "";
-  const youtubeId = typeof row.youtubeId === "string" ? row.youtubeId : "";
-  if (!id || !isYoutubeId(youtubeId)) return null;
+  const youtubeRaw = typeof row.youtubeId === "string" ? row.youtubeId : "";
+  const youtubeId = isYoutubeId(youtubeRaw) ? youtubeRaw : "";
+  const playbackRaw = row.playback && typeof row.playback === "object" ? row.playback as Record<string, unknown> : null;
+  const kind = playbackRaw?.kind === "file" || playbackRaw?.kind === "link" || playbackRaw?.kind === "youtube" ? playbackRaw.kind : youtubeId ? "youtube" : "file";
+  if (!id) return null;
   const text = (value: unknown) => (typeof value === "string" ? value : "");
   return {
     id,
@@ -106,5 +111,13 @@ export function parseWorkout(raw: unknown): Workout | null {
     ownerId: text(row.ownerId) || null,
     following: row.following === true,
     suggested: row.suggested === true,
+    verified: false,
+    playback: {
+      kind,
+      embedUrl: typeof playbackRaw?.embedUrl === "string" ? playbackRaw.embedUrl : undefined,
+      mediaPath: typeof playbackRaw?.mediaPath === "string" ? playbackRaw.mediaPath : undefined,
+      posterPath: typeof playbackRaw?.posterPath === "string" ? playbackRaw.posterPath : undefined,
+      url: typeof playbackRaw?.url === "string" ? playbackRaw.url : undefined,
+    },
   };
 }
