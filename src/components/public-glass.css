@@ -18,7 +18,9 @@
   position: relative;
   isolation: isolate;
   min-height: 100vh;
+  min-height: -webkit-fill-available;
   min-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--gx-bg);
   color: var(--gx-text);
   font: 15px/1.55 "Archivo", system-ui, sans-serif;

@@ -53,16 +53,48 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
+/* The page behind the splash. iPhone paints this in the home-indicator strip when a
+   fixed layer stops at the layout viewport, so it has to be the splash colour, not white. */
+html {
+  background-color: #eef2f9;
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+}
+html[data-theme="dark"] {
+  background-color: #08170f;
+}
+body {
+  margin: 0;
+  background-color: inherit;
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+}
+
 /* First-load screen (index.html + StartupLoader.tsx), in the app's glass colours:
    light = cool slate with emerald/blue light, dark = deep forest. The crest is the ink logo. */
 .sb-startup {
   position: fixed;
-  inset: 0;
   z-index: 100;
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  padding: 28px;
+  /* Cover the whole screen, including the area under the status bar and home indicator. */
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+  height: 100dvh;
+  padding:
+    calc(28px + env(safe-area-inset-top, 0px))
+    calc(28px + env(safe-area-inset-right, 0px))
+    calc(28px + env(safe-area-inset-bottom, 0px))
+    calc(28px + env(safe-area-inset-left, 0px));
   background:
     radial-gradient(circle at 18% 10%, rgba(16, 185, 129, 0.2), transparent 45%),
     radial-gradient(circle at 85% 30%, rgba(59, 130, 246, 0.18), transparent 45%),
