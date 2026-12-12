@@ -1,0 +1,194 @@
+import { expect, test } from "@playwright/test";
+import { workoutPreviewMeta } from "../src/tv/workoutShare";
+
+const ME = "11111111-1111-4111-8111-111111111111";
+const HORSE = "22222222-2222-4222-8222-222222222222";
+const POSTER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#121a1e"/><path d="M320 92l72 26v58c0 52-32 90-72 108-40-18-72-56-72-108v-58z" fill="none" stroke="#8fd9c4" stroke-width="8"/><path d="M320 124l40 14v32c0 30-18 52-40 64-22-12-40-34-40-64v-32z" fill="#16352c" stroke="#5fe3a9" stroke-width="3"/></svg>')}`;
+
+const clip = (id: string, title: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  title,
+  description: "Harbor Light works a quarter in 21.4.",
+  posterUrl: POSTER,
+  youtubeId: "abcdefghijk",
+  sourceName: "Los Alamitos Race Course",
+  sourceUrl: "https://losalamitos.com/",
+  track: "Los Alamitos",
+  breed: "Quarter Horse",
+  date: "2026-12-12",
+  time: "21.4",
+  gate: "4",
+  trainer: "A. Smith",
+  sire: "North Ledger",
+  dam: "Quiet Ribbon",
+  horseId: HORSE,
+  horseName: "Harbor Light",
+  ownerId: ME,
+  following: false,
+  suggested: true,
+  ...extra,
+});
+
+const NAMES: [string, string, string][] = [
+  ["Harbor Light", "21.4", "4"],
+  ["Quiet Ribbon", "22.1", "2"],
+  ["North Ledger", "21.8", "6"],
+  ["Golden Boi", "22.4", "1"],
+  ["Jess Mas", "21.2", "5"],
+];
+const pack = (row: number, title: string) => NAMES.map(([name, time, gate], index) => clip(
+  `44444444-4444-4444-8444-${String(row * 10 + index).padStart(12, "0")}`,
+  title,
+  { horseName: name, title: name, time, gate, suggested: index === 0 },
+));
+const rows = [
+  { id: "yours", title: "Your horses", workouts: pack(1, "Your horse") },
+  { id: "los-alamitos", title: "Los Alamitos morning works", workouts: pack(2, "Morning work") },
+  { id: "today", title: "Workouts of the day", workouts: pack(3, "Today") },
+  { id: "sales", title: "Sales under tack", workouts: pack(4, "Under tack") },
+  { id: "shows", title: "Shows", workouts: pack(5, "Show") },
+];
+
+const horse = {
+  id: HORSE,
+  ownerId: ME,
+  name: "Harbor Light",
+  breed: "Quarter Horse",
+  sex: "filly",
+  color: "Bay",
+  foaledYear: 2024,
+  sire: "North Ledger",
+  dam: "Quiet Ribbon",
+  status: "training",
+  trainer: "A. Smith",
+  location: "Los Alamitos",
+  description: "",
+  mine: true,
+  role: "lead",
+  visibility: "members",
+  coverImageId: null,
+  owned: false,
+  registryDocumented: false,
+  registrationNumber: "",
+  ownershipStatus: "unverified",
+  disclaimer: "Stayblz does not establish legal ownership.",
+  stats: { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: null, lastRace: null },
+  images: [],
+  records: [],
+  owner: { id: ME, name: "Jason", headline: "Owner", isFollowing: false, me: true },
+};
+
+test("workout rows, the player, and the horse tab are phone first", async ({ page }) => {
+  const posts: string[] = [];
+  const confirms: boolean[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutVideos: true, breedConfirmation: false, registryDocumentCenter: false, registryFilings: false } });
+    if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air", title: null, startsAt: null, live: [] } });
+    if (path === "/api/tv/replays") return route.fulfill({ json: { replays: [] } });
+    if (path === "/api/tv/youtube") return route.fulfill({ json: { channels: [], videos: [] } });
+    if (path === "/api/tv/rows") return route.fulfill({ json: { rows } });
+    if (path === "/api/tv/workouts" && request.method() === "GET") return route.fulfill({ json: { workouts: [clip("44444444-4444-4444-8444-444444444442", "Morning work")] } });
+    if (path.endsWith("/confirm") && request.method() === "POST") {
+      confirms.push((request.postDataJSON() as { accept?: boolean }).accept === true);
+      return route.fulfill({ json: { workout: clip("44444444-4444-4444-8444-444444444441", "Your horse", { suggested: false }) } });
+    }
+    if (path.endsWith("/follow") && request.method() === "POST") return route.fulfill({ json: { isFollowing: true, followers: 1 } });
+    if (path === "/api/community/posts" && request.method() === "POST") {
+      posts.push((request.postDataJSON() as { body?: string }).body ?? "");
+      return route.fulfill({ json: { post: { id: "55555555-5555-4555-8555-555555555555", body: posts[0], shareable: true } } });
+    }
+    if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse } });
+    if (path === `/api/community/horses/${HORSE}/posts`) return route.fulfill({ json: { posts: [], next: null } });
+    if (path === `/api/horses/${HORSE}/workouts`) return route.fulfill({ json: { workouts: pack(1, "Your horse") } });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tv");
+  await expect(page.getByRole("heading", { name: "Your horses" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Los Alamitos morning works" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Workouts of the day" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sales under tack" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Shows", exact: true })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(1);
+  const poster = page.getByRole("button", { name: /Harbor Light/ }).first();
+  expect((await poster.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
+  await page.screenshot({ path: "/opt/cursor/artifacts/wk-rows-390.png" });
+
+  await page.getByRole("button", { name: "Track", exact: true }).click();
+  await page.getByRole("group", { name: "Pick a track" }).getByRole("button", { name: "Los Alamitos" }).click();
+  await expect(page.getByRole("heading", { name: "Matching workouts" })).toBeVisible();
+  await page.getByRole("button", { name: "Los Alamitos", exact: true }).click();
+  await page.getByRole("group", { name: "Pick a track" }).getByRole("button", { name: "All tracks" }).click();
+
+  await poster.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Play workout" })).toBeVisible();
+  await expect(dialog.getByText("Sire x dam")).toBeVisible();
+  await expect(dialog.getByText(":21.4", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Gate", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("4", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Trainer", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("A. Smith")).toBeVisible();
+  await expect(dialog.getByText("North Ledger x Quiet Ribbon")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Video: Los Alamitos Race Course" })).toHaveAttribute("href", "https://losalamitos.com/");
+  await page.screenshot({ path: "/opt/cursor/artifacts/wk-player-390.png" });
+  await dialog.getByRole("button", { name: "Play workout" }).click();
+  await expect(dialog.locator("iframe")).toHaveAttribute("src", /youtube\.com\/embed\/abcdefghijk/);
+  await dialog.getByRole("button", { name: "Yes, that's my horse" }).click();
+  await expect(dialog.getByText("Saved as your horse.")).toBeVisible();
+  expect(confirms).toEqual([true]);
+  await dialog.getByRole("button", { name: "Follow" }).click();
+  await expect(dialog.getByRole("button", { name: "Unfollow" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(dialog.getByText("Posted to the feed. The public page shows this poster and description.")).toBeVisible();
+  expect(posts[0]).toContain("Harbor Light works a quarter");
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  for (const width of [768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width === 768 ? 1024 : 900 });
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: `/opt/cursor/artifacts/wk-rows-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("button", { name: /Harbor Light/ }).first().click();
+  await page.screenshot({ path: "/opt/cursor/artifacts/wk-player-1280.png" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/community/horses/${HORSE}`);
+  await expect(page.getByRole("heading", { name: "Workouts" })).toBeVisible();
+  await expect(page.getByText("Suggested match · Not verified")).toBeVisible();
+  await page.locator("#horse-workouts").screenshot({ path: "/opt/cursor/artifacts/wk-horse-390.png" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator("#horse-workouts").screenshot({ path: "/opt/cursor/artifacts/wk-horse-1280.png" });
+
+  const meta = workoutPreviewMeta({
+    title: "Gate 4 work",
+    description: "Harbor Light works a quarter in 21.4.",
+    posterUrl: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+    horseName: "Harbor Light",
+  }, "https://stayblz-app.com/tv/workouts/44444444-4444-4444-8444-444444444441");
+  expect(meta.image).toBe("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg");
+  expect(meta.description).toContain("Harbor Light works a quarter");
+  expect(meta.title).toBe("Harbor Light");
+});
+
+test("workout videos stay hidden when the flag is off", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutVideos: false } });
+    if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air", title: null, startsAt: null } });
+    if (path === "/api/tv/replays") return route.fulfill({ json: { replays: [] } });
+    if (path === "/api/tv/youtube") return route.fulfill({ json: { channels: [], videos: [] } });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.goto("/tv");
+  await expect(page.getByRole("heading", { name: "STAYBLZ TV", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Morning works and shows" })).toHaveCount(0);
+});

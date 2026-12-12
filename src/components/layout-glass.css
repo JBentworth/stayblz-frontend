@@ -46,7 +46,8 @@
 
 .gx-shell[data-theme="dark"],
 .gx-drawer[data-theme="dark"],
-html[data-theme="dark"] .gx-layer {
+html[data-theme="dark"] .gx-layer,
+.gx-layer[data-theme="dark"] {
   /* Deep forest green: #15321f at the top fading to #08170f at the bottom */
   --gx-bg: #08170f;
   --gx-bg-solid: #0d2318;

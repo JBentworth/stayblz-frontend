@@ -30,6 +30,7 @@ import "../components/overview/overview.css";
 import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
 import { fmt, fmtDate, fmtDay } from "../appTime";
+import { WorkoutShelf } from "../components/tv/WorkoutRows";
 
 /** A track that is live on its YouTube channel right now. */
 type LiveTrack = {
@@ -318,6 +319,7 @@ export default function StayblzTV() {
 
   return (
     <div className="tvg">
+      <WorkoutShelf />
       {/* ---------- Header ---------- */}
       <header className="tvg-hero gx-glass">
         <div className="tvg-hero-main">

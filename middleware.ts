@@ -6,9 +6,10 @@
  */
 import { buildShareMeta, injectShareMeta, parsePublicPost, withFramedImage } from "./src/share/ogDocument.js";
 import { POST_ID } from "./src/share/links.js";
+import { parseWorkout, workoutPreviewMeta } from "./src/tv/workoutShare.js";
 
 export const config = {
-  matcher: ["/p/:id", "/p/:id/"],
+  matcher: ["/p/:id", "/p/:id/", "/tv/workouts/:id", "/tv/workouts/:id/"],
 };
 
 const API = "https://api.stayblz-app.com";
@@ -55,12 +56,44 @@ function htmlResponse(html: string, hit: boolean): Response {
   });
 }
 
+async function loadWorkout(id: string) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(`${API}/api/tv/workouts/${encodeURIComponent(id)}`, {
+      signal: controller.signal,
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const body = await response.json() as { workout?: unknown };
+    return parseWorkout(body.workout);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default async function middleware(request: Request): Promise<Response> {
   // The shell fetch must not be rewritten into another preview page.
   if (request.headers.get("x-stayblz-shell") === "1") {
     return fetch(new URL("/index.html", request.url));
   }
   const url = new URL(request.url);
+  if (url.pathname.startsWith("/tv/workouts/")) {
+    const workoutId = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[3] ?? "");
+    try {
+      const shell = await loadShell(request);
+      if (!shell) return new Response("Stayblz", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+      const workout = await loadWorkout(workoutId);
+      const meta = workoutPreviewMeta(workout, `https://stayblz-app.com/tv/workouts/${encodeURIComponent(workoutId)}`);
+      return htmlResponse(injectShareMeta(shell, meta), !!workout);
+    } catch {
+      const shell = await loadShell(request);
+      if (shell) return htmlResponse(shell, false);
+      return new Response("Stayblz", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+  }
   const id = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[2] ?? "");
   try {
     const shell = await loadShell(request);
