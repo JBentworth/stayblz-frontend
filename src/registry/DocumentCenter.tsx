@@ -19,6 +19,8 @@ import {
   type VaultFile,
   type VaultType,
 } from "./documentCenterApi";
+import RegistrationPhotos, { RegistrationPhotoReuse } from "./RegistrationPhotos";
+import { useRegistrationPhotos } from "./registrationPhotoStore";
 import "../care/care.css";
 import "./document-center.css";
 
@@ -71,7 +73,8 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
   if (hidden) return null;
 
   return (
-    <section className="cm-card gx-glass dc" aria-labelledby="dc-title">
+    <section className="cm-card gx-glass dc" id="horse-documents" aria-labelledby="dc-title">
+      <RegistrationPhotos horseId={horse.id} />
       <div>
         <p className="care-kicker">Documents</p>
         <h2 id="dc-title">{registry === "AQHA" ? "AQHA forms" : registry === "JC" || registry === "Jockey Club" ? "Jockey Club forms" : "Registry forms"}</h2>
@@ -80,8 +83,7 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
       {needBreed && <BreedChoice horse={horse} onSaved={onBreed} />}
       {!needBreed && open && (
         <FormDetail
-          horseId={horse.id}
-          horseName={horse.name}
+          horse={horse}
           registry={registry}
           doc={open}
           onBack={() => setOpen(null)}
@@ -173,22 +175,47 @@ function BreedChoice({ horse, onSaved }: { horse: HorseDetail; onSaved: (breed: 
   );
 }
 
+function previewRows(doc: RegistryForm, horse: HorseDetail, values: PrefillValues | null, markings: string) {
+  const missing = new Set((doc.prefill?.missing ?? []).map((label) => label.toLowerCase()));
+  const rows: { label: string; value: string; empty: boolean }[] = [];
+  const seen = new Set<string>();
+  const add = (label: string, value: string) => {
+    const key = label.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    const empty = missing.has(key) || !value.trim();
+    rows.push({ label, value: empty ? "You fill this in" : value, empty });
+  };
+  for (const row of values?.values ?? []) add(row.label, row.value);
+  add("Horse", horse.name);
+  add("Breed", horse.breed);
+  add("Color", horse.color);
+  add("Sire", horse.sire);
+  add("Dam", horse.dam);
+  add("Registration number", horse.registrationNumber ?? "");
+  add("Foaled", horse.foaledYear ? String(horse.foaledYear) : "");
+  add("Markings", markings);
+  for (const label of doc.prefill?.missing ?? []) add(label, "");
+  return rows;
+}
+
 function FormDetail({
-  horseId,
-  horseName,
+  horse,
   registry,
   doc,
   onBack,
   onFiling,
 }: {
-  horseId: string;
-  horseName: string;
+  horse: HorseDetail;
   registry: string;
   doc: RegistryForm;
   onBack: () => void;
   onFiling: (filing: RegistryForm["filing"]) => void;
 }) {
   const aqha = /aqha|quarter/i.test(registry);
+  const registrationForm = /registration/i.test(`${doc.key} ${doc.title}`);
+  const photos = useRegistrationPhotos(horse.id);
+  const markings = photos.confirmed ? photos.draft.trim() : "";
   const [values, setValues] = useState<PrefillValues | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -200,7 +227,7 @@ function FormDetail({
     let live = true;
     setBusy(true);
     documentCenterApi
-      .prefill(horseId, doc.key)
+      .prefill(horse.id, doc.key)
       .then(async (res) => {
         const type = res.headers.get("content-type") || "";
         if (!type.includes("json")) return;
@@ -212,13 +239,13 @@ function FormDetail({
     return () => {
       live = false;
     };
-  }, [aqha, horseId, doc.key]);
+  }, [aqha, horse.id, doc.key]);
 
   async function download() {
     setBusy(true);
     setError("");
     try {
-      const res = await documentCenterApi.prefill(horseId, doc.key);
+      const res = await documentCenterApi.prefill(horse.id, doc.key);
       const type = res.headers.get("content-type") || "";
       if (type.includes("pdf")) {
         const blob = await res.blob();
@@ -244,7 +271,7 @@ function FormDetail({
     setBusy(true);
     setError("");
     try {
-      const saved = await documentCenterApi.setStatus(horseId, doc.key, { status: next, ...extra });
+      const saved = await documentCenterApi.setStatus(horse.id, doc.key, { status: next, ...extra });
       onFiling(saved.filing);
       setSheet(false);
     } catch (err) {
@@ -259,6 +286,8 @@ function FormDetail({
       <button type="button" className="cm-btn cm-btn-sm" onClick={onBack}>All forms</button>
       <h3>{titleCase(doc.title)}</h3>
       <p className="care-note">{progressLine(doc) || "Nothing filled from Stayblz yet"}</p>
+      {registrationForm && <RegistrationPhotoReuse horseId={horse.id} />}
+      <ValuePreview rows={previewRows(doc, horse, values, markings)} />
       <p>{doc.whoSigns || "See the form for who signs."} {doc.notarizationRequired ? "Notarization is required." : "Notarization is not required."}</p>
       <p>{feeLine(doc)}</p>
       {doc.rush?.label && <p className="care-note">{doc.rush.label}. Stayblz leaves the rush box unchecked.</p>}
@@ -270,12 +299,31 @@ function FormDetail({
         <ValuesPanel values={values} busy={busy} />
       )}
       {values && aqha && <ValuesPanel values={values} busy={false} />}
-      <SendChoice horseName={horseName} doc={doc} />
+      <SendChoice horseName={horse.name} doc={doc} />
       <StatusTracker status={status} filing={doc.filing} />
       <button type="button" className="cm-btn" onClick={() => setSheet(true)}>Update status</button>
       {sheet && <StatusSheet doc={doc} busy={busy} onClose={() => setSheet(false)} onSave={(next, extra) => void mark(next, extra)} />}
       <p className="care-note">This tracker is your record. Stayblz does not show the registry as having verified the form.</p>
       {error && <p className="cm-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function ValuePreview({ rows }: { rows: { label: string; value: string; empty: boolean }[] }) {
+  if (!rows.length) return null;
+  return (
+    <div className="dc-values">
+      <h4>What goes on the form</h4>
+      <ul>
+        {rows.map((row) => (
+          <li key={row.label}>
+            <span>
+              <small>{row.label}</small>
+              <strong className={row.empty ? "is-empty" : undefined}>{row.value}</strong>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -324,12 +372,20 @@ export function SendChoice({ horseName, doc }: { horseName: string; doc: Registr
     <div className="dc-send">
       <h4>Where to send it</h4>
       {!mailOnly && (
-        <div className="cm-seg" role="group" aria-label="Where to send it">
-          {channels.map((item) => (
-            <button key={item.type} type="button" aria-pressed={picked === item.type} onClick={() => setPicked(item.type === "email" ? "email" : "mail")}>
-              {item.type === "email" ? "Email" : "Mail"}
-            </button>
-          ))}
+        <div className="dc-send-cards" role="group" aria-label="Where to send it">
+          {channels.map((item) => {
+            const on = picked === item.type;
+            const label = item.type === "email" ? "Email" : "Mail";
+            return (
+              <button key={item.type} type="button" className={`dc-send-card${on ? " is-on" : ""}`} aria-label={label} aria-pressed={on} onClick={() => setPicked(item.type === "email" ? "email" : "mail")}>
+                <span className="dc-radio" aria-hidden="true" />
+                <span>
+                  <strong>{label}</strong>
+                  <small>{item.type === "email" ? "Send the signed PDF" : "Send the paper form"}</small>
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
       {chosen && <Destination horseName={horseName} channel={chosen} note={mailOnly ? (channels[0].notes || "The original certificate must be mailed.") : undefined} />}

@@ -114,10 +114,18 @@ function initials(name: string) {
   return letters.join("") || "?";
 }
 
+function breedBucket(breed: string): "qh" | "tb" | "other" {
+  const text = breed.trim().toLowerCase();
+  if (text.includes("thorough") || text === "tb") return "tb";
+  if (text.includes("quarter") || text === "qh") return "qh";
+  return "other";
+}
+
 function ageOf(foaled: number | null) {
   if (!foaled) return "";
   const years = new Date().getFullYear() - foaled;
-  return years >= 0 ? `${years} yrs` : "";
+  if (years < 0) return "";
+  return years === 1 ? "1 yr" : `${years} yrs`;
 }
 
 /** Searchable list of the owner's mares, with type-in last. */
@@ -127,14 +135,18 @@ export default function MarePicker({
   stallionBreed = "",
   onSelect,
   onType,
+  openToken = 0,
 }: {
   mares: PickerMare[];
   selected: string;
   stallionBreed?: string;
   onSelect: (mare: PickerMare) => void;
   onType: () => void;
+  /** Bump this to open the same list from another control. */
+  openToken?: number;
 }) {
   const [query, setQuery] = useState("");
+  const [breedFilter, setBreedFilter] = useState<"all" | "qh" | "tb">("all");
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState(() => window.matchMedia("(max-width: 900px)").matches);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -143,6 +155,7 @@ export default function MarePicker({
   const needle = query.trim().toLowerCase();
   const shown = useMemo(() => {
     const matched = mares
+      .filter((mare) => breedFilter === "all" || breedBucket(mare.breed) === breedFilter)
       .filter((mare) => !needle || `${mare.name} ${mare.sire} ${mare.dam} ${mare.breed}`.toLowerCase().includes(needle))
       .slice()
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -159,12 +172,16 @@ export default function MarePicker({
       groups.push({ label, mares: byBreed.get(label) ?? [] });
     }
     return groups;
-  }, [mares, needle, stallionBreed]);
+  }, [breedFilter, mares, needle, stallionBreed]);
   const current = mares.find((mare) => mare.id === selected);
   const openPicker = () => {
     setOpen(true);
     window.setTimeout(() => searchRef.current?.focus(), 0);
   };
+
+  useEffect(() => {
+    if (openToken > 0) openPicker();
+  }, [openToken]);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 900px)");
@@ -175,14 +192,14 @@ export default function MarePicker({
 
   useEffect(() => {
     if (!open) return;
-    const close = (event: PointerEvent) => {
+    const close = (event: MouseEvent) => {
       const target = event.target as Node | null;
       if (!target) return;
       if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
       setOpen(false);
     };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
   }, [open]);
 
   const list = (
@@ -195,14 +212,29 @@ export default function MarePicker({
             </div>
           )}
           <div className="st-mare-scroll">
-          <input
-            ref={searchRef}
-            className="st-mare-search"
-            value={query}
-            placeholder="Search by name, sire, or dam"
-            aria-label="Search mares"
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="st-mare-tools">
+            <input
+              ref={searchRef}
+              className="st-mare-search"
+              value={query}
+              placeholder="Search by name, sire, or dam"
+              aria-label="Search mares"
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <div className="st-mare-breeds" role="group" aria-label="Breed">
+              {(
+                [
+                  ["qh", "QH"],
+                  ["tb", "TB"],
+                  ["all", "All"],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={breedFilter === id} onClick={() => setBreedFilter(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           {shown.map((group) => (
             <div key={group.label}>
               <p className="st-mare-group">{group.label}</p>
@@ -216,7 +248,9 @@ export default function MarePicker({
                         role="option"
                         aria-selected={selected === mare.id}
                         className={selected === mare.id ? "is-on" : ""}
-                        onClick={() => {
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onClick={(event) => {
+                          event.stopPropagation();
                           onSelect(mare);
                           setOpen(false);
                         }}
@@ -237,7 +271,7 @@ export default function MarePicker({
               </ul>
             </div>
           ))}
-          {!shown.length && <p className="st-muted">No mares match that search.</p>}
+          {!shown.length && <p className="st-muted">{breedFilter === "all" ? "No mares match that search." : `No ${breedFilter === "qh" ? "Quarter Horse" : "Thoroughbred"} mares match.`}</p>}
           <ul>
             <li>
               <button

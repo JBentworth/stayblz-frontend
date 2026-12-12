@@ -161,7 +161,7 @@ export default function HorseProfile() {
             )}
           </div>
           <h1>{horse.name}</h1>
-          <p className="cm-horse-sub">{[horse.breed, age !== null ? `${age} yrs` : "", horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
+          <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
           {flags.ownershipStates && (
             <>
               <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
@@ -215,6 +215,15 @@ export default function HorseProfile() {
       </section>
 
       {flags.workoutVideos && <HorseWorkouts horseId={horse.id} horseName={horse.name} mine={horse.mine} />}
+      <nav className="cm-jumps" aria-label="On this profile">
+        {horse.mine && flags.registryDocumentCenter && <a href="#horse-documents">Documents</a>}
+        <a href="#cm-history">Performance</a>
+        <a href="#horse-details">Details</a>
+      </nav>
+
+      {horse.mine && flags.registryDocumentCenter && (
+        <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
+      )}
 
       <div className="cm-horse-layout">
         <div className="cm-horse-main">
@@ -278,7 +287,6 @@ export default function HorseProfile() {
 
           <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
           <SaleCatalogSection horseId={horse.id} horseName={horse.name} />
-
           {horse.mine && flags.registryDocumentCenter && (
             <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
           )}
@@ -314,7 +322,7 @@ export default function HorseProfile() {
 
         <aside className="cm-horse-side">
           {facts.length > 0 && (
-            <section className="cm-card gx-glass">
+            <section className="cm-card gx-glass" id="horse-details">
               <h2>Details</h2>
               <dl className="cm-facts">
                 {facts.map(([k, v]) => (
