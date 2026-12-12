@@ -121,8 +121,9 @@ test("share links, attribution, and preview tags", () => {
     `https://stayblz-app.com/p/${ME}?ref=sharer-1&utm_source=x&utm_medium=social&utm_campaign=feed_share`,
   );
   expect(shareUrl("example-post", "", "copy")).not.toContain("ref=");
-  expect(isShareablePost({ visibility: "members" })).toBe(false);
+  expect(isShareablePost({ visibility: "members" })).toBe(true);
   expect(isShareablePost({ visibility: "followers" })).toBe(false);
+  expect(isShareablePost({ visibility: "members", shareable: false })).toBe(false);
   expect(isShareablePost({ visibility: "public" })).toBe(true);
   expect(isShareablePost({ visibility: "members", shareable: true })).toBe(true);
   expect(isShareablePost({ visibility: "public", shareable: false })).toBe(false);
@@ -170,7 +171,7 @@ test("share links, attribution, and preview tags", () => {
   expect(bare.imageWidth).toBe(1200);
   expect(bare.imageHeight).toBe(630);
 
-  expect(readFileSync("public/sw.js", "utf8")).toContain('const VERSION = "stayblz-v8"');
+  expect(readFileSync("public/sw.js", "utf8")).toContain('const VERSION = "stayblz-v9"');
   expect(readFileSync("public/sw.js", "utf8")).toContain('!url.pathname.startsWith("/p/")');
 });
 
@@ -181,6 +182,9 @@ test("a public feed post shares outside Stayblz; a followers post does not", asy
   const example = page.locator("article", { hasText: "Example — sample post for review" });
   await expect(example).toBeVisible();
   await example.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.getByLabel("Write a post").click();
+  await expect(page.getByText("Posts can be shared with a public link.")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Who can see this post" })).toHaveCount(0);
   await expect(example.getByRole("button", { name: "Share" })).toBeVisible();
   await expect(page.getByText("Followers only: this one stays inside Stayblz.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Share", exact: true })).toHaveCount(1);

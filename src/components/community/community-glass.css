@@ -339,6 +339,7 @@
 .cm-composer.is-open textarea { min-height: 92px; resize: vertical; }
 .cm-composer textarea:focus { outline: none; border-color: color-mix(in srgb, var(--gx-accent) 55%, transparent); box-shadow: 0 0 0 3px var(--gx-accent-soft); }
 .cm-composer textarea::placeholder { color: var(--gx-muted); }
+.cm-share-note { margin: 0; padding-left: 54px; }
 .cm-composer-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-left: 54px; }
 .cm-composer-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .cm-tool {
@@ -813,7 +814,7 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
   .cm-feed-side { order: 0; }
   .cm-me { display: none; }
   .cm-post { padding: 14px 14px 8px; border-radius: 18px; }
-  .cm-composer-bar, .cm-pending { padding-left: 0; }
+  .cm-composer-bar, .cm-pending, .cm-share-note { padding-left: 0; }
   .cm-composer-bar .cm-btn { flex: 1; }
   .cm-tool span { display: none; }
   .cm-member-head { padding: 0 16px; flex-direction: column; align-items: flex-start; margin-top: -40px; }
