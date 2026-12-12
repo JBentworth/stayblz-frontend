@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { isShareablePost } from "../../share/links";
+import { warmFramedCards } from "../../share/warmCard";
 import { ShareButton } from "../../share/ShareButton";
 import "../../care/care.css";
 import BreedConfirm from "../../registry/BreedConfirm";
@@ -393,8 +394,13 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
   }
   async function saveEdit() {
     try {
+      const before = p.images.map((image) => image.id).join(",");
       const r = await community.editPost(p.id, draft);
-      if (r.post) update(r.post);
+      if (r.post) {
+        const imageId = r.post.images[0]?.id;
+        if (imageId && r.post.images.map((image) => image.id).join(",") !== before) warmFramedCards(r.post.id, [imageId]);
+        update(r.post);
+      }
       setEditing(false);
       setError("");
     } catch (e) {
@@ -663,7 +669,11 @@ export function Composer({
       setAnnouncement(false);
       if (!presetHorseId) setHorseId("");
       setOpen(false);
-      if (r.post) onPosted(r.post);
+      if (r.post) {
+        const imageId = r.post.images[0]?.id ?? ready[0];
+        if (imageId) warmFramedCards(r.post.id, [imageId]);
+        onPosted(r.post);
+      }
     } catch (err) {
       setError(errorText(err, "Your post couldn't be published."));
     } finally {

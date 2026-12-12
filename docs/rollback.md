@@ -3,3 +3,13 @@
 ## Mating check: mares from inventory
 
 `FEATURE_MATING_MARE_INVENTORY` defaults on. Set it to `off` and restart the API so `/api/features` returns `matingMareInventory: false`. The mating check then hides the inventory picker and keeps the typed-in mare form (and the saved My mares list, when the owner has one). No horse records are written from this screen.
+
+## Facebook share card
+
+`/api/og/post/:id/:imageId` stays on the edge runtime and serves a 1200×630 JPEG. The Vercel CDN keeps that response for a year (`Cache-Control`, `CDN-Cache-Control`, `Vercel-CDN-Cache-Control` with `s-maxage`). The preview tags on `/p/:id` use `image/jpeg`, width, height, and `og:image:secure_url`.
+
+To serve the previous PNG without reverting code, set `STAYBLZ_OG_JPEG=0` on the Vercel project and redeploy. The tags follow that flag. The composer also requests the card as soon as a post with a photo is saved (and again if a saved post comes back with a different photo). That request is skipped when a build sets `VITE_STAYBLZ_OG_JPEG` to `0`, `false`, or `off`. It is on when that variable is unset.
+
+To remove the change, revert this pull request. The card address stays `/api/og/post/:id/:imageId`.
+
+This frontend has no Supabase or Vercel Blob credentials (see `.env.example`), so the JPEG is not written to a file bucket. The CDN copy is the cache. There is no Facebook app id in the repo, so `fb:app_id` is not set.

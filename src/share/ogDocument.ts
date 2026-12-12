@@ -3,7 +3,7 @@
  * (social crawlers) and by tests. No browser or Node APIs.
  */
 
-import { framedImageUrl, publicImageId, FRAME_HEIGHT, FRAME_WIDTH } from "./frame.js";
+import { framedImageType, framedImageUrl, publicImageId, FRAME_HEIGHT, FRAME_WIDTH } from "./frame.js";
 import { canonicalPostUrl, POST_ID } from "./links.js";
 
 export const DEFAULT_SHARE_IMAGE = "https://stayblz-app.com/share/stayblz-og.png";
@@ -212,7 +212,7 @@ export function withFramedImage(meta: ShareMeta, post: PublicPost | null, origin
     image: framedImageUrl(origin, post.id, imageId),
     imageWidth: FRAME_WIDTH,
     imageHeight: FRAME_HEIGHT,
-    imageType: "image/png",
+    imageType: framedImageType(),
   };
 }
 
@@ -236,6 +236,9 @@ function metaTags(meta: ShareMeta): string {
   if (meta.imageWidth && meta.imageHeight) {
     rows.push(`<meta property="og:image:width" content="${meta.imageWidth}" />`);
     rows.push(`<meta property="og:image:height" content="${meta.imageHeight}" />`);
+  }
+  if (meta.image.startsWith("https://")) {
+    rows.push(`<meta property="og:image:secure_url" content="${escapeAttr(meta.image)}" />`);
   }
   if (meta.imageType) rows.push(`<meta property="og:image:type" content="${escapeAttr(meta.imageType)}" />`);
   rows.push(`<meta property="og:image:alt" content="${escapeAttr(meta.imageAlt)}" />`);
