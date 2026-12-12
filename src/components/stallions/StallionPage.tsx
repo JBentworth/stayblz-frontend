@@ -437,8 +437,8 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             pedigreeSourceUrl={s.pedigreeSourceUrl}
             recordAsOf={s.recordAsOf}
           />
-          <Link to={`/stallions/mating?stallion=${s.id}`} className="btn btn-quiet">
-            Check your mare with him
+          <Link to={`/stallions/mating?stallion=${s.id}`} className="st-check-btn st-mate-cta">
+            Check a mating with your mare
           </Link>
           {s.ownerName ? <p className="st-muted st-owner-line">Listed by {s.ownerName}</p> : null}
         </aside>

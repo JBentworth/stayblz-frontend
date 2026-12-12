@@ -2139,7 +2139,7 @@
 }
 .st-glass-menu.gx-glass,
 .st-mare-panel.gx-glass {
-  background: var(--gx-surface-solid);
+  background: var(--gx-surface-solid, #fff);
 }
 .st-glass-menu,
 .st-mare-panel {
@@ -2148,10 +2148,58 @@
   left: 0;
   right: 0;
   top: calc(100% + 6px);
-  max-height: none;
-  overflow: visible;
+  max-height: 360px;
+  overflow: auto;
   padding: 8px;
   border-radius: 16px;
+}
+.st-mare-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.st-mare-group {
+  margin: 8px 4px 2px;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.st-mare-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 80%, transparent);
+}
+a.st-mate-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+  color: var(--gx-accent-ink);
+}
+@media (max-width: 900px) {
+  .st-mare-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    max-height: min(78vh, 640px);
+    border-radius: 20px 20px 0 0;
+    z-index: 80;
+    background: var(--gx-surface-solid, #fff);
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
 }
 .st-glass-menu {
   list-style: none;
@@ -2204,7 +2252,17 @@
   display: flex;
   gap: 10px;
   align-items: center;
+  min-height: 44px;
   padding: 8px;
+}
+.st-mare-copy strong,
+.st-mare-chip strong {
+  overflow-wrap: anywhere;
+}
+.st-mare-chip .st-link {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
 }
 .st-mare-panel img,
 .st-mare-initials {
@@ -2238,7 +2296,7 @@
   padding: 0 12px;
   border: 1px solid var(--gx-border);
   border-radius: 12px;
-  background: var(--gx-field);
+  background: var(--gx-surface-solid);
   color: inherit;
   font: inherit;
 }
