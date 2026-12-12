@@ -67,7 +67,7 @@ test("registration photos show 0/4, drawn markings, and the no-AI state", async 
     if (path === "/api/auth/me" || path === "/api/auth/session") {
       return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
     }
-    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, registryFilings: false } });
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, registryFilings: false, filingWizard: false } });
     if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse: horse(QH, "Jes Golden") } });
     if (path === `/api/community/horses/${NOAI}`) return route.fulfill({ json: { horse: horse(NOAI, "Plain Background") } });
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });

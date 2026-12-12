@@ -1,0 +1,241 @@
+import { expect, test } from "@playwright/test";
+import { tapCount } from "../src/registry/filingWizard";
+
+const ME = "11111111-1111-4111-8111-111111111111";
+const QH = "22222222-2222-4222-8222-222222222222";
+const TB = "33333333-3333-4333-8333-333333333333";
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+
+const base = {
+  ownerId: ME,
+  status: "breeding",
+  trainer: "",
+  location: "Kentucky",
+  description: "",
+  mine: true,
+  role: "lead",
+  visibility: "members",
+  coverImageId: null,
+  owned: false,
+  registryDocumented: false,
+  registrationNumber: "123456",
+  ownershipStatus: "unverified",
+  disclaimer: "Stayblz does not establish legal ownership.",
+  stats: { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: null, lastRace: null },
+  images: [],
+  records: [],
+  owner: { id: ME, name: "Jason", headline: "Owner", isFollowing: false, me: true },
+};
+
+const jes = { ...base, id: QH, name: "Jes Golden", breed: "Quarter Horse", sex: "filly", color: "Black", foaledYear: 2025, sire: "Golden Boi", dam: "Jess Mas" };
+const harbor = { ...base, id: TB, name: "Harbor Light", breed: "Thoroughbred", sex: "filly", color: "Bay", foaledYear: 2024, sire: "North Ledger", dam: "Quiet Ribbon", registrationNumber: "" };
+
+const form = (key: string, title: string, category: string, extra: Record<string, unknown> = {}) => ({
+  key,
+  title,
+  category,
+  whoSigns: "The recorded owner signs.",
+  notarizationRequired: false,
+  submission: { methods: [{ type: "mail", address: "AQHA, P.O. Box 200, Amarillo, TX 79168" }], methodTypes: ["mail"], mailAddress: "AQHA, P.O. Box 200, Amarillo, TX 79168" },
+  fees: [],
+  feeNote: null,
+  rush: { amountUsd: 100, label: "$100 rush" },
+  prefill: { total: 4, filled: 4, missing: [] },
+  filing: { status: "draft" },
+  ...extra,
+});
+
+test("AQHA registration wizard counts the taps and does not draw a signature", async ({ page }) => {
+  const statuses: string[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, filingWizard: true, aiMarkings: true } });
+    if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse: jes } });
+    if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
+    if (path === `/api/my-horses/${QH}/registry-documents`) {
+      return route.fulfill({ json: { breed: "Quarter Horse", registry: "AQHA", groups: [{ category: "registration", documents: [form("aqha_registration_application", "REGISTRATION APPLICATION", "registration")] }] } });
+    }
+    if (path.endsWith("/documents")) return route.fulfill({ json: { documents: [] } });
+    if (path.endsWith("/markings") && request.method() === "GET") return route.fulfill({ json: { status: null, markings: null, svg: null } });
+    if (path.endsWith("/markings/confirm")) {
+      return route.fulfill({ json: { status: "confirmed", markings: { face: ["star"], legs: { leftFore: "none", rightFore: "none", leftHind: "none", rightHind: "none" }, description: "Star." }, svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"8\"/></svg>" } });
+    }
+    if (path.endsWith("/filing-photos/check")) return route.fulfill({ json: { ok: true, issues: [] } });
+    if (path.endsWith("/prefill")) return route.fulfill({ status: 200, contentType: "application/pdf", body: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF") });
+    if (path.endsWith("/status")) {
+      const body = request.postDataJSON() as { status?: string };
+      statuses.push(body.status ?? "");
+      return route.fulfill({ json: { filing: { status: body.status } } });
+    }
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/community/horses/${QH}`);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  let taps = 0;
+  const click = async (name: string | RegExp) => {
+    taps += 1;
+    await page.getByRole("button", { name }).click();
+  };
+  await click("Register Jes Golden with AQHA");
+  await expect(page.getByRole("heading", { name: "Four photos" })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(1);
+  const camera = await page.getByRole("button", { name: "Use camera" }).first().boundingBox();
+  expect(camera?.height ?? 0).toBeGreaterThanOrEqual(48);
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-photos-390.png" });
+  for (const label of ["Front", "Rear", "Left side", "Right side"]) {
+    taps += 1;
+    await page.getByRole("dialog").getByLabel(`${label} photo`).setInputFiles({ name: `${label}.png`, mimeType: "image/png", buffer: PNG });
+  }
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "AI markings coming soon" })).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-markings-390.png" });
+  await page.getByRole("dialog").getByLabel("Markings").fill("Star.");
+  await click("Looks right");
+  await expect(page.getByRole("heading", { name: "Does this look right?" })).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-details-390.png" });
+  await click("Looks right");
+  await expect(page.getByRole("heading", { name: "How fast should it go?" })).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-options-390.png" });
+  await click("Regular");
+  await expect(page.getByText("Stayblz doesn't keep this card.")).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-payment-390.png" });
+  await click("I'll write it by hand");
+  await expect(page.getByRole("heading", { name: "Print or download, then sign" })).toBeVisible();
+  await expect(page.getByText("A signature drawn here is not offered.")).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-sign-390.png" });
+  const downloadPromise = page.waitForEvent("download");
+  await click("Download PDF");
+  await downloadPromise;
+  taps += 1;
+  await page.getByLabel("Signed form").setInputFiles({ name: "signed.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByRole("heading", { name: "Send it yourself" })).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-send-390.png" });
+  await click(/Email registration@aqha.org/);
+  await click("I sent it");
+  await expect(page.getByRole("heading", { name: "You sent Jes Golden's form" })).toBeVisible();
+  expect(statuses).toEqual(["submitted"]);
+  expect(taps).toBe(tapCount({ jc: false, identity: true, photosReady: false, markingsConfirmed: false, missing: 0, card: true }));
+
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.evaluate(() => localStorage.clear());
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.reload();
+  let desktop = 0;
+  const tap = async (name: string | RegExp) => {
+    desktop += 1;
+    await page.getByRole("button", { name }).click();
+  };
+  const shot = async (name: string) => {
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-aqha-${name}-1280.png` });
+  };
+  await tap("Register Jes Golden with AQHA");
+  await shot("photos");
+  for (const label of ["Front", "Rear", "Left side", "Right side"]) {
+    desktop += 1;
+    await page.getByRole("dialog").getByLabel(`${label} photo`).setInputFiles({ name: `${label}.png`, mimeType: "image/png", buffer: PNG });
+  }
+  await shot("markings");
+  await page.getByRole("dialog").getByLabel("Markings").fill("Star.");
+  await tap("Looks right");
+  await shot("details");
+  await tap("Looks right");
+  await shot("options");
+  await tap("Regular");
+  await shot("payment");
+  await tap("I'll write it by hand");
+  await shot("sign");
+  const again = page.waitForEvent("download");
+  await tap("Download PDF");
+  await again;
+  desktop += 1;
+  await page.getByLabel("Signed form").setInputFiles({ name: "signed.png", mimeType: "image/png", buffer: PNG });
+  await shot("send");
+  await tap(/Email registration@aqha.org/);
+  await tap("I sent it");
+  expect(desktop).toBe(taps);
+});
+
+test("Thoroughbred filing stays beside Interactive Registration", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("https://www.registry.jockeyclub.com/**", async (route) => {
+    await route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Interactive Registration</title><h1>Sign in</h1>" });
+  });
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, filingWizard: true, aiMarkings: true } });
+    if (path === `/api/community/horses/${TB}`) return route.fulfill({ json: { horse: harbor } });
+    if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
+    if (path === `/api/my-horses/${TB}/registry-documents`) {
+      return route.fulfill({
+        json: {
+          breed: "Thoroughbred",
+          registry: "Jockey Club",
+          groups: [{ category: "registration", documents: [form("jc_registration", "Registration Application", "registration", { submission: { methods: [], methodTypes: [] }, rush: null })] }],
+        },
+      });
+    }
+    if (path.endsWith("/documents")) return route.fulfill({ json: { documents: [] } });
+    if (path.endsWith("/registry-inbox")) return route.fulfill({ json: { address: "reg-0123456789abcdef0123456789abcdef@stayblz-app.com" } });
+    if (path.endsWith("/markings") && request.method() === "GET") return route.fulfill({ json: { status: null, markings: null, svg: null } });
+    if (path.endsWith("/markings/confirm")) {
+      return route.fulfill({ json: { status: "confirmed", markings: { face: ["star"], legs: { leftFore: "none", rightFore: "none", leftHind: "none", rightHind: "sock" }, description: "Star. Left hind sock." }, svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"8\"/></svg>" } });
+    }
+    if (path.endsWith("/filing-photos/check")) return route.fulfill({ json: { ok: true, issues: [] } });
+    if (path.endsWith("/status")) return route.fulfill({ json: { filing: { status: "submitted", method: "online" } } });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/community/horses/${TB}`);
+  await expect(page.getByText("reg-0123456789abcdef0123456789abcdef@stayblz-app.com")).toBeVisible();
+  await page.locator(".jc-mail").screenshot({ path: "/opt/cursor/artifacts/jc-messages-390.png" });
+  let taps = 0;
+  const click = async (name: string | RegExp) => {
+    taps += 1;
+    await page.getByRole("button", { name }).click();
+  };
+  await click("Register Harbor Light with The Jockey Club");
+  for (const label of ["Front", "Rear", "Left side", "Right side"]) {
+    taps += 1;
+    await page.getByRole("dialog").getByLabel(`${label} photo`).setInputFiles({ name: `${label}.png`, mimeType: "image/png", buffer: PNG });
+  }
+  await page.getByRole("dialog").getByLabel("Markings").fill("Star. Left hind sock.");
+  await click("Looks right");
+  await expect(page.getByRole("heading", { name: "Does this look right?" })).toBeVisible();
+  await click("Looks right");
+  await click("Regular");
+  await click("Yes, I have an account");
+  await expect(page.getByRole("button", { name: "Open in browser" })).toBeVisible();
+  await expect(page.getByTitle("Jockey Club Interactive Registration")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  await page.getByRole("dialog").screenshot({ path: "/opt/cursor/artifacts/jc-390.png" });
+  await click("I submitted it");
+  await expect(page.getByText("Stayblz does not show the form as verified.")).toBeVisible();
+  expect(taps).toBe(tapCount({ jc: true, identity: true, photosReady: false, markingsConfirmed: false, missing: 0, card: false }));
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/community/horses/${TB}`);
+  await page.locator(".jc-mail").screenshot({ path: "/opt/cursor/artifacts/jc-messages-1280.png" });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole("button", { name: "Register Harbor Light with The Jockey Club" }).click();
+  for (const label of ["Front", "Rear", "Left side", "Right side"]) {
+    await page.getByRole("dialog").getByLabel(`${label} photo`).setInputFiles({ name: `${label}.png`, mimeType: "image/png", buffer: PNG });
+  }
+  await page.getByRole("dialog").getByLabel("Markings").fill("Star. Left hind sock.");
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await page.getByRole("button", { name: "Regular" }).click();
+  await page.getByRole("button", { name: "Yes, I have an account" }).click();
+  await expect(page.getByRole("button", { name: "Open in its own window" })).toBeVisible();
+  await expect(page.getByTitle("Jockey Club Interactive Registration")).toHaveCount(0);
+  await page.locator(".jc-split").screenshot({ path: "/opt/cursor/artifacts/jc-split-fallback-1280.png" });
+  await page.getByRole("dialog").screenshot({ path: "/opt/cursor/artifacts/jc-split-1280.png" });
+});

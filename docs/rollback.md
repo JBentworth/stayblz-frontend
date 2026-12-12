@@ -16,6 +16,10 @@
 
 `FEATURE_STALLION_BREEDING_REPORT` defaults on. Set it to `off` and restart the API so `/api/features` returns `stallionBreedingReport: false` and the breeding-report routes answer 404. The stallion page then hides the Breeding report card, the request-access form, and the staff decision form. A missing key stays on. Stayblz does not submit the report.
 
+## Filing wizard
+
+`FEATURE_FILING_WIZARD` defaults on. A missing `filingWizard` key stays on. Set it to `off` in `/api/features` and the horse's Documents section keeps the current form list. The wizard does not submit anything to AQHA or The Jockey Club. Interactive Registration opens in a browser window. It is not embedded: Log In is on auth.equineline.com, which sends `X-Frame-Options: DENY`. Jockey Club questions open the owner's own email to inquiries@jockeyclub.com. Replies show up only if they are forwarded to the horse's `reg-<token>@stayblz-app.com` inbox from `GET /api/my-horses/:id/registry-inbox`.
+
 ## Registry document center
 
 `FEATURE_REGISTRY_DOCUMENT_CENTER` defaults on. Set it to `off` and restart the API so `/api/features` returns `registryDocumentCenter: false` and the document routes answer 404. The horse profile then hides Registry forms and the private document vault. A missing key stays on. No registry filing is sent, and Stayblz does not mark a form verified.

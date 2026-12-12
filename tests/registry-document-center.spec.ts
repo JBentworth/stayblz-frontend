@@ -156,7 +156,7 @@ test("registry document center lists forms, a filing record, copy values, and a 
       return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
     }
     if (path === "/api/features") {
-      return route.fulfill({ json: { registryDocumentCenter: true, registryFilings: false, breedConfirmation: false } });
+      return route.fulfill({ json: { registryDocumentCenter: true, registryFilings: false, breedConfirmation: false, filingWizard: false } });
     }
     if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse: jes } });
     if (path === `/api/community/horses/${TB}`) return route.fulfill({ json: { horse: harbor } });

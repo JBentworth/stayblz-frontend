@@ -3,6 +3,8 @@ import { ApiError } from "../api";
 import { OWNERSHIP_DISCLAIMER } from "../care/api";
 import Modal from "../components/Modal";
 import { community, errorText, type HorseDetail } from "../components/community/api";
+import { useFeatures } from "../features/flags";
+import { isJockeyClub, loadDraft, needsIdentity } from "./filingWizard";
 import {
   VAULT_TYPES,
   documentCenterApi,
@@ -25,6 +27,8 @@ import "../care/care.css";
 import "./document-center.css";
 
 const PdfPreview = lazy(() => import("./PdfPreview"));
+const FilingWizard = lazy(() => import("./FilingWizard"));
+const JockeyClubMessages = lazy(() => import("./FilingWizard").then((mod) => ({ default: mod.JockeyClubMessages })));
 
 /** Registry forms for this horse's breed, plus a private file vault. Hidden when the feature flag is off. */
 export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail; onBreed: (breed: string) => void }) {
@@ -35,6 +39,8 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
   const [open, setOpen] = useState<RegistryForm | null>(null);
   const [vault, setVault] = useState<VaultFile[] | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [wizard, setWizard] = useState<RegistryForm | null>(null);
+  const flags = useFeatures();
 
   function load() {
     let live = true;
@@ -96,6 +102,7 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
       {!needBreed && !open && groups && groups.length === 0 && !error && (
         <p className="care-note">No registry forms for this horse.</p>
       )}
+      {!needBreed && !open && groups && groups.length > 0 && flags.filingWizard && <WizardLaunch horseName={horse.name} registry={registry} forms={groups.flatMap((group) => group.documents.map((doc) => ({ ...doc, category: group.category })))} horseId={horse.id} onStart={setWizard} />}
       {!needBreed && !open && groups && groups.length > 0 && (
         <div className="dc-groups">
           {groups.map((group) => (
@@ -106,9 +113,10 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
                   const total = doc.prefill?.total ?? 0;
                   const filled = doc.prefill?.filled ?? 0;
                   const width = total ? Math.round((filled / total) * 100) : 0;
+                  const form = { ...doc, category: group.category };
                   return (
                     <li key={doc.key}>
-                      <button type="button" className="dc-form" onClick={() => setOpen(doc)}>
+                      <button type="button" className="dc-form" onClick={() => (flags.filingWizard ? setWizard(form) : setOpen(form))}>
                         <span className="dc-form-icon" aria-hidden="true">
                           <DocIcon />
                         </span>
@@ -128,9 +136,43 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
           ))}
         </div>
       )}
+      {flags.filingWizard && isJockeyClub(registry) && (
+        <Suspense fallback={null}>
+          <JockeyClubMessages horse={horse} />
+        </Suspense>
+      )}
       <Vault horseId={horse.id} files={vault} onChange={setVault} />
       <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
+      {wizard && (
+        <Suspense fallback={<p role="status">Opening the filing…</p>}>
+          <FilingWizard horse={horse} doc={wizard} registry={registry} onClose={() => setWizard(null)} onSubmitted={() => load()} />
+        </Suspense>
+      )}
     </section>
+  );
+}
+
+function WizardLaunch({
+  horseName,
+  horseId,
+  registry,
+  forms,
+  onStart,
+}: {
+  horseName: string;
+  horseId: string;
+  registry: string;
+  forms: RegistryForm[];
+  onStart: (doc: RegistryForm) => void;
+}) {
+  const registration = forms.find((doc) => needsIdentity(doc));
+  if (!registration) return null;
+  const jc = isJockeyClub(registry);
+  const resume = loadDraft(horseId, registration.key);
+  return (
+    <button type="button" className="cm-btn cm-btn-primary fw-launch" onClick={() => onStart(registration)}>
+      {resume ? "Pick up where you left off" : jc ? `Register ${horseName} with The Jockey Club` : `Register ${horseName} with AQHA`}
+    </button>
   );
 }
 

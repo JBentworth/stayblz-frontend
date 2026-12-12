@@ -24,6 +24,7 @@ export type FeatureFlags = {
   /** Pay-per-page unlock for a catalog hip. A missing key stays off. */
   catalogPaywall: boolean;
   aiMarkings: boolean;
+  filingWizard: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -41,6 +42,7 @@ const ON: FeatureFlags = {
   catalogLookup: false,
   catalogPaywall: false,
   aiMarkings: true,
+  filingWizard: true,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];

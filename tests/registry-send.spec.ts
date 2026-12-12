@@ -101,7 +101,7 @@ test("AQHA email and mail-only send options fit and do not overflow", async ({ p
     if (path === "/api/auth/me" || path === "/api/auth/session") {
       return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
     }
-    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, registryFilings: false, breedConfirmation: false } });
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, registryFilings: false, breedConfirmation: false, filingWizard: false } });
     if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse } });
     if (path.startsWith(`/api/community/horses/${QH}/posts`)) return route.fulfill({ json: { posts: [], next: null } });
     if (path === `/api/my-horses/${QH}/registry-documents`) return route.fulfill({ json: docs });

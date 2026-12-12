@@ -33,6 +33,7 @@ export type SubmissionChannel = {
 export type RegistryForm = {
   key: string;
   title: string;
+  category?: string;
   officialPageUrl?: string | null;
   onlineUrl?: string | null;
   pdfUrl?: string | null;
