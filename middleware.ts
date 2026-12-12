@@ -4,7 +4,7 @@
  * and the inline theme script, alone. The service worker does not cache this
  * response as the offline shell (public/sw.js).
  */
-import { buildShareMeta, injectShareMeta, parsePublicPost } from "./src/share/ogDocument.js";
+import { buildShareMeta, injectShareMeta, parsePublicPost, withFramedImage } from "./src/share/ogDocument.js";
 import { POST_ID } from "./src/share/links.js";
 
 export const config = {
@@ -66,7 +66,11 @@ export default async function middleware(request: Request): Promise<Response> {
     const shell = await loadShell(request);
     if (!shell) return new Response("Stayblz", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
     const post = await loadPost(id);
-    const meta = buildShareMeta(post, `https://stayblz-app.com/p/${encodeURIComponent(id)}`);
+    const meta = withFramedImage(
+      buildShareMeta(post, `https://stayblz-app.com/p/${encodeURIComponent(id)}`),
+      post,
+      new URL(request.url).origin,
+    );
     return htmlResponse(injectShareMeta(shell, meta), !!post);
   } catch {
     const shell = await loadShell(request);
