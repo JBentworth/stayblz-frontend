@@ -4,9 +4,7 @@ import { lockedBreed } from "../care/api";
 import { useFeatures } from "../features/flags";
 import PhotoTiles from "./PhotoTiles";
 import {
-  AQHA_RUSH_USD,
   AQHA_MEMBERSHIP_USD,
-  AQHA_SHIPPING,
   aqhaPrices,
   membershipStatus,
   memberships,
@@ -21,6 +19,7 @@ import {
   ageMonths,
   feeHref,
   registryFilings,
+  rushOffer,
   wantsPhotos,
   type FilingStatus,
   type RegistryDocument,
@@ -60,10 +59,12 @@ export default function FilingDraft({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [membership, setMembership] = useState<RegistryMembership | null>(null);
+  const rush = rushOffer(doc);
   const [speed, setSpeed] = useState<"regular" | "rush">("regular");
-  const [shipping, setShipping] = useState<(typeof AQHA_SHIPPING)[number]["id"]>("none");
+  const [shipping, setShipping] = useState(rush?.shipping[0]?.id ?? "");
   const months = ageMonths(horse.foaledYear);
-  const prices = breed === "quarter_horse" ? aqhaPrices(doc.id, months) : null;
+  const statedFee = typeof doc.fees === "string" && /\$\d/.test(doc.fees) ? doc.fees.trim() : null;
+  const prices = doc.fees == null || statedFee ? null : breed === "quarter_horse" ? aqhaPrices(doc.id, months) : null;
   const standing = membership?.memberId ? membershipStatus(membership.expiresOn) : null;
   const memberRate = !standing || standing === "current";
   const renew = standing === "lapsed" || standing === "expiring";
@@ -205,7 +206,9 @@ export default function FilingDraft({
       )}
       <fieldset className="care-choices">
         <legend className="care-kicker">Fee</legend>
-        {prices ? (
+        {statedFee ? (
+          <p className="care-note">{statedFee}</p>
+        ) : prices ? (
           <dl className="fee-lines">
             <div><dt>Member</dt><dd>${prices.member}</dd></div>
             <div><dt>Non-member</dt><dd>${prices.guest}</dd></div>
@@ -213,32 +216,30 @@ export default function FilingDraft({
         ) : (
           <p className="care-note">Check current fee</p>
         )}
-        {breed === "quarter_horse" && (
-          <>
-            <label className={`care-choice${speed === "regular" ? " is-on" : ""}`}>
-              <input type="radio" name="speed" checked={speed === "regular"} onChange={() => setSpeed("regular")} />
-              <span><strong>Regular</strong></span>
-            </label>
-            <label className={`care-choice${speed === "rush" ? " is-on" : ""}`}>
-              <input type="radio" name="speed" checked={speed === "rush"} onChange={() => setSpeed("rush")} />
-              <span><strong>Rush</strong><small>+${AQHA_RUSH_USD}</small></span>
-            </label>
-            {speed === "rush" && (
-              <div className="care-choices">
-                {AQHA_SHIPPING.map((option) => (
-                  <label key={option.id} className={`care-choice${shipping === option.id ? " is-on" : ""}`}>
-                    <input type="radio" name="shipping" checked={shipping === option.id} onChange={() => setShipping(option.id)} />
-                    <span><strong>{option.label}</strong>{option.usd > 0 && <small>+${option.usd}</small>}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-            {prices && (
-              <p className="care-note">
-                {memberRate ? "Member" : "Non-member"} total ${ (memberRate ? prices.member : prices.guest) + (speed === "rush" ? AQHA_RUSH_USD + (AQHA_SHIPPING.find((row) => row.id === shipping)?.usd ?? 0) : 0) }. Stayblz does not take this payment.
-              </p>
-            )}
-          </>
+        <label className={`care-choice${speed === "regular" || !rush ? " is-on" : ""}`}>
+          <input type="radio" name="speed" checked={speed === "regular" || !rush} onChange={() => setSpeed("regular")} />
+          <span><strong>Regular</strong></span>
+        </label>
+        {rush && (
+          <label className={`care-choice${speed === "rush" ? " is-on" : ""}`}>
+            <input type="radio" name="speed" checked={speed === "rush"} onChange={() => setSpeed("rush")} />
+            <span><strong>Rush</strong><small>+${rush.usd}</small></span>
+          </label>
+        )}
+        {rush && speed === "rush" && rush.shipping.length > 0 && (
+          <div className="care-choices">
+            {rush.shipping.map((option) => (
+              <label key={option.id} className={`care-choice${shipping === option.id ? " is-on" : ""}`}>
+                <input type="radio" name="shipping" checked={shipping === option.id} onChange={() => setShipping(option.id)} />
+                <span><strong>{option.label}</strong>{option.usd > 0 && <small>+${option.usd}</small>}</span>
+              </label>
+            ))}
+          </div>
+        )}
+        {prices && (
+          <p className="care-note">
+            {memberRate ? "Member" : "Non-member"} total ${ (memberRate ? prices.member : prices.guest) + (speed === "rush" && rush ? rush.usd + (rush.shipping.find((row) => row.id === shipping)?.usd ?? 0) : 0) }. Stayblz does not take this payment.
+          </p>
         )}
         {features.registryMemberships && renew && prices && (
           <div className="breed-callout">

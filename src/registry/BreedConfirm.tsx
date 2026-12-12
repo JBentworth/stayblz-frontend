@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Modal from "../components/Modal";
 import { errorText, type Horse } from "../components/community/api";
 import { OWNERSHIP_DISCLAIMER } from "../care/api";
@@ -24,7 +24,7 @@ export default function BreedConfirm({
   horse,
   onConfirmed,
 }: {
-  horse: Horse;
+  horse: Pick<Horse, "id" | "breedConfirmed" | "breedConfirmationNeeded" | "breedConfirmStatus" | "breedConfirmReason"> & { name?: string };
   onConfirmed?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -34,10 +34,18 @@ export default function BreedConfirm({
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [address, setAddress] = useState("");
+  const [fileName, setFileName] = useState("");
+
+  useEffect(() => {
+    if (horse.breedConfirmStatus) setStatus(horse.breedConfirmStatus);
+    if (horse.breedConfirmReason) setReason(horse.breedConfirmReason);
+  }, [horse.breedConfirmStatus, horse.breedConfirmReason]);
+
   if (!needsBreedConfirm(horse) && status !== "in_review" && status !== "no_match") return null;
-  if (status === "confirmed") return null;
+  if (status === "confirmed" || horse.breedConfirmed) return null;
 
   const label = status === "in_review" ? "In review" : status === "no_match" ? "Didn't match" : "Breed not yet confirmed by registry";
+  const horseName = horse.name ?? "this horse";
 
   async function openSheet() {
     setOpen(true);
@@ -52,6 +60,7 @@ export default function BreedConfirm({
 
   async function upload(file: File | null) {
     if (!file || busy) return;
+    setFileName(file.name);
     setBusy(true);
     setError("");
     try {
@@ -88,47 +97,65 @@ export default function BreedConfirm({
   }
 
   return (
-    <>
+    <div className="breed-confirm">
       <button type="button" className="breed-note" onClick={() => void openSheet()}>
         {label}
         {status === "no_match" && reason ? ` · ${reason}` : ""}
       </button>
+      {label === "Breed not yet confirmed by registry" && (
+        <button type="button" className="breed-nudge" onClick={() => void openSheet()}>
+          Confirm the breed with a certificate, or forward the registry email.
+        </button>
+      )}
       {open && (
-        <Modal label={`Confirm ${horse.name}'s breed`} className="modal-sm" onClose={() => setOpen(false)}>
-          <h2>Confirm the breed</h2>
-          <p className="care-note">{OWNERSHIP_DISCLAIMER}</p>
-          {status === "in_review" && <p className="care-badge is-pending" role="status">In review</p>}
-          {status === "no_match" && (
-            <p className="care-badge is-bad" role="status">Didn't match{reason ? ` · ${reason}` : ""}</p>
-          )}
-          <label className="cm-field">
-            <span>Upload certificate</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,application/pdf"
-              aria-label="Upload certificate"
-              disabled={busy}
-              onChange={(e) => void upload(e.target.files?.[0] ?? null)}
-            />
-            <small>Camera or a PDF or photo. Stayblz does not send it to the registry.</small>
-          </label>
-          <div className="reg-where">
-            <p className="care-kicker">Forward the confirmation email</p>
-            <p className="care-note">Forward the registry's confirmation to this address from your own mail.</p>
-            {address ? (
-              <>
-                <code>{address}</code>
-                <button type="button" className="cm-btn" onClick={() => void copyAddress()}>{copied ? "Copied" : "Copy"}</button>
-              </>
-            ) : (
-              <p className="care-note">Loading the forwarding address…</p>
+        <Modal label={`Confirm ${horseName}'s breed`} className="breed-sheet" onClose={() => setOpen(false)}>
+          <div className="breed-sheet-body">
+            <div>
+              <p className="care-kicker">{horseName}</p>
+              <h2>Confirm the breed</h2>
+            </div>
+            <p className="care-note">{OWNERSHIP_DISCLAIMER}</p>
+            {status === "in_review" && <p className="care-badge is-pending" role="status">In review</p>}
+            {status === "no_match" && (
+              <p className="care-badge is-bad" role="status">Didn't match{reason ? ` · ${reason}` : ""}</p>
             )}
+            <section className="breed-option">
+              <p className="care-kicker">Upload certificate</p>
+              <label className={`breed-drop${fileName ? " has-file" : ""}`}>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  aria-label="Upload certificate"
+                  disabled={busy}
+                  onChange={(e) => {
+                    void upload(e.target.files?.[0] ?? null);
+                    e.target.value = "";
+                  }}
+                />
+                <span className="reg-photo-mark" aria-hidden="true" />
+                <span>
+                  <strong>{fileName || "Add a certificate"}</strong>
+                  <small>{busy ? "Sending…" : "A photo or PDF from your camera or files. Stayblz does not send it to the registry."}</small>
+                </span>
+              </label>
+            </section>
+            <section className="breed-option">
+              <p className="care-kicker">Forward the confirmation email</p>
+              <p className="care-note">Forward the registry's confirmation to this address from your own mail.</p>
+              {address ? (
+                <button type="button" className="breed-copy" onClick={() => void copyAddress()}>
+                  <span>{address}</span>
+                  <strong>{copied ? "Copied" : "Copy"}</strong>
+                </button>
+              ) : (
+                <p className="care-note" role="status">The forwarding address will show here when it is ready.</p>
+              )}
+            </section>
+            {error && <p className="cm-error" role="alert">{error}</p>}
+            <button type="button" className="cm-btn" onClick={() => setOpen(false)}>Close</button>
           </div>
-          {error && <p className="cm-error" role="alert">{error}</p>}
-          {busy && <p role="status">Sending…</p>}
-          <button type="button" className="cm-btn" onClick={() => setOpen(false)}>Close</button>
         </Modal>
       )}
-    </>
+    </div>
   );
 }

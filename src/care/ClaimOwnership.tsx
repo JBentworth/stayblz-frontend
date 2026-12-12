@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { errorText } from "../components/community/api";
+import BreedPicker, { type BreedPatch } from "../registry/BreedPicker";
 import {
   CLAIM_LABEL,
   OWNERSHIP_DISCLAIMER,
@@ -24,14 +25,18 @@ export default function ClaimOwnership({
   horseName,
   breed,
   status: initial,
+  onBreed,
+  confirmed = false,
 }: {
   horseId: string;
   horseName: string;
   breed: string;
   status: ClaimStatus;
+  onBreed?: (patch: BreedPatch) => void;
+  confirmed?: boolean;
 }) {
-  const fixed = initial === "registry_documented" ? lockedBreed(breed) ?? "thoroughbred" : lockedBreed(breed);
-  const [choice, setChoice] = useState<CareBreed>(fixed ?? "quarter_horse");
+  const fixed = lockedBreed(breed);
+  const [choice, setChoice] = useState<CareBreed | "">(fixed ?? "");
   const [number, setNumber] = useState("");
   const [documentName, setDocumentName] = useState("");
   const [evidence, setEvidence] = useState<EvidenceChoice>("registration");
@@ -40,13 +45,13 @@ export default function ClaimOwnership({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const locked = !!fixed;
-  const registry = registryForBreed(choice);
+  const sealed = confirmed && !!fixed;
+  const registry = choice ? registryForBreed(choice) : "";
   const done = status === "registry_documented";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (done || busy) return;
+    if (done || busy || !choice) return;
     setBusy(true);
     setError("");
     setNote("");
@@ -94,16 +99,27 @@ export default function ClaimOwnership({
       <p className={badgeClass(status)} role="status">{CLAIM_LABEL[status]}</p>
       <p className="care-note">{OWNERSHIP_DISCLAIMER}</p>
       <p className="care-note">Upload a registry certificate or a filed transfer. A self-claim alone stays pending.</p>
-      {!fixed && <p className="care-note">Set the breed to Quarter Horse or Thoroughbred. The two registries are never mixed.</p>}
+      {!sealed && (
+        <BreedPicker
+          horse={{ id: horseId, breed, breedConfirmed: confirmed, breedConfirmStatus: confirmed ? "confirmed" : null, registryDocumented: confirmed }}
+          onSaved={(patch) => {
+            const code = lockedBreed(patch.breed);
+            if (code) setChoice(code);
+            else setChoice("");
+            onBreed?.(patch);
+          }}
+        />
+      )}
+      {sealed && (
       <fieldset className="care-choices" disabled={done}>
-        <legend className="care-kicker">Breed{locked ? " · locked" : ""}</legend>
+        <legend className="care-kicker">Breed · locked</legend>
         {BREEDS.map((item) => (
           <label key={item.value} className={`care-choice${choice === item.value ? " is-on" : ""}`}>
             <input
               type="radio"
               name="breed"
               checked={choice === item.value}
-              disabled={locked && item.value !== fixed}
+              disabled={item.value !== fixed}
               onChange={() => setChoice(item.value)}
             />
             <span>
@@ -113,13 +129,16 @@ export default function ClaimOwnership({
           </label>
         ))}
       </fieldset>
-      <p className="care-note" role="status">Registry: {registry === "JC" ? "JC · The Jockey Club" : "AQHA"}</p>
+      )}
+      <p className="care-note" role="status">
+        {registry === "JC" ? "Registry: JC · The Jockey Club" : registry === "AQHA" ? "Registry: AQHA" : "Registry: choose a breed"}
+      </p>
       <fieldset className="care-choices" disabled={done}>
         <legend className="care-kicker">Evidence</legend>
         {(
           [
             ["registration", "Registration certificate"],
-            ["filed_transfer", choice === "thoroughbred" ? "Filed Jockey Club transfer" : "Filed AQHA transfer"],
+            ["filed_transfer", choice === "thoroughbred" ? "Filed Jockey Club transfer" : choice === "quarter_horse" ? "Filed AQHA transfer" : "Filed transfer"],
             ["self", "Self-claim only"],
           ] as const
         ).map(([value, label]) => (
@@ -157,7 +176,7 @@ export default function ClaimOwnership({
       {error && <p className="cm-error" role="alert">{error}</p>}
       {note && <p className="care-note" role="status">{note}</p>}
       {!done && (
-        <button type="submit" className="cm-btn cm-btn-primary" disabled={busy}>
+        <button type="submit" className="cm-btn cm-btn-primary" disabled={busy || !choice}>
           {busy ? "Sending…" : evidence === "self" ? "Submit self-claim" : "Submit claim"}
         </button>
       )}
