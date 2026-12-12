@@ -3,7 +3,7 @@
  * (social crawlers) and by tests. No browser or Node APIs.
  */
 
-import { canonicalPostUrl, POST_ID } from "./links";
+import { canonicalPostUrl, POST_ID } from "./links.js";
 
 export const DEFAULT_SHARE_IMAGE = "https://stayblz-app.com/share/stayblz-og.png";
 export const DEFAULT_SHARE_IMAGE_WIDTH = 1200;
