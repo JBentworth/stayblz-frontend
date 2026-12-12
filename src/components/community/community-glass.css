@@ -99,6 +99,13 @@
 .cm-btn-sm { height: 34px; padding: 0 12px; font-size: 0.8rem; border-radius: 10px; }
 .cm-btn-primary { border-color: transparent; color: var(--gx-accent-ink); background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); box-shadow: 0 8px 22px -10px var(--gx-accent); }
 .cm-btn-primary:hover { background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); filter: brightness(1.08); }
+/* Link colors (.st-page a, .cm a) would otherwise paint this gradient button green or inherited text. */
+a.cm-btn.cm-btn-primary,
+.cm a.cm-btn.cm-btn-primary,
+.st-page a.cm-btn.cm-btn-primary,
+a.cm-btn.cm-btn-primary:hover,
+.cm a.cm-btn.cm-btn-primary:hover,
+.st-page a.cm-btn.cm-btn-primary:hover { color: #fff; }
 .cm-btn-ghost { background: transparent; }
 .cm-btn-danger { color: var(--gx-danger); border-color: color-mix(in srgb, var(--gx-danger) 35%, transparent); background: transparent; }
 .cm-btn-danger:hover { background: color-mix(in srgb, var(--gx-danger) 10%, transparent); }

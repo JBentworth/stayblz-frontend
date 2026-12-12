@@ -157,6 +157,10 @@
 .st-page a {
   color: var(--gx-accent);
 }
+.st-page a.cm-btn-primary,
+.st-page a.cm-btn-primary:hover {
+  color: #fff;
+}
 .st-page a.btn {
   color: inherit;
 }

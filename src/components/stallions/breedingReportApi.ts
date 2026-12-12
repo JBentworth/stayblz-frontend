@@ -107,9 +107,48 @@ export const breedingReportApi = {
     apiUpload<{ agent: { id: string; status: string } }>(`/api/stallions/${id}/breeding-agents`, file, {
       "Content-Type": file.type || "application/octet-stream",
     }),
+  listAgents: (status = "pending", signal?: AbortSignal) =>
+    api.get<unknown>(`/api/admin/breeding-report-agents?status=${encodeURIComponent(status)}`, { signal }).then(readAgentList),
   decideAgent: (agentId: string, decision: "approve" | "revoke") =>
     api.post<{ agent: { id: string; status: string } }>(`/api/stallions/breeding-agents/${agentId}`, { decision }),
 };
+
+export type AgentRequest = {
+  id: string;
+  status: string;
+  requestedOn: string;
+  requesterName: string;
+  stallionName: string;
+  stallionId: string | null;
+  proofUrl: string | null;
+};
+
+function textOf(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** Accepts the admin list once GET /api/admin/breeding-report-agents is live. */
+export function readAgentList(body: unknown): AgentRequest[] {
+  const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  const rows = Array.isArray(raw.agents) ? raw.agents : Array.isArray(raw.requests) ? raw.requests : [];
+  return rows.flatMap((row) => {
+    if (!row || typeof row !== "object") return [];
+    const item = row as Record<string, unknown>;
+    const requester = item.requester && typeof item.requester === "object" ? (item.requester as Record<string, unknown>) : {};
+    const stallion = item.stallion && typeof item.stallion === "object" ? (item.stallion as Record<string, unknown>) : {};
+    const id = textOf(item.id);
+    if (!id) return [];
+    return [{
+      id,
+      status: textOf(item.status) || "pending",
+      requestedOn: textOf(item.createdAt || item.requestedOn || item.created_at),
+      requesterName: textOf(requester.name || item.requesterName || item.requester_name) || "Stayblz member",
+      stallionName: textOf(stallion.name || item.stallionName || item.stallion_name) || "Stallion",
+      stallionId: textOf(stallion.id || item.stallionId || item.stallion_id) || null,
+      proofUrl: textOf(item.proofUrl || item.proof_url) || null,
+    }];
+  });
+}
 
 export function isDenied(error: unknown) {
   return error instanceof ApiError && error.status === 403;

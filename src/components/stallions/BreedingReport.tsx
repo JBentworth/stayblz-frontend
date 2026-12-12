@@ -84,22 +84,39 @@ function FeeLine({ view }: { view: BreedingView }) {
   );
 }
 
+function CheckIcon() {
+  return (
+    <svg className="br-check" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3.5 8.2 6.4 11.1 12.5 4.8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ConfirmToggle({ on, onLabel, offLabel, onClick }: { on: boolean; onLabel: string; offLabel: string; onClick: () => void }) {
+  return (
+    <button type="button" className={`br-toggle${on ? " is-on" : ""}`} aria-pressed={on} onClick={onClick}>
+      {on && <CheckIcon />}
+      {on ? onLabel : offLabel}
+    </button>
+  );
+}
+
 function MareEditor({
   mare,
   methods,
+  registry,
   onChange,
 }: {
   mare: MareDraft;
   methods: string[];
+  registry: string;
   onChange: (next: MareDraft) => void;
 }) {
   return (
     <article className="br-mare">
       <div className="br-mare-head">
         <strong>{mare.name || "New mare"}</strong>
-        <button type="button" className="cm-btn br-confirm" aria-pressed={mare.confirmed} onClick={() => onChange({ ...mare, confirmed: !mare.confirmed })}>
-          {mare.confirmed ? "Confirmed" : "Confirm"}
-        </button>
+        <ConfirmToggle on={mare.confirmed} onLabel="Confirmed" offLabel="Confirm mare" onClick={() => onChange({ ...mare, confirmed: !mare.confirmed })} />
       </div>
       {mare.fromStayblz && <p className="care-note">From a Stayblz booking. She stays off the report until you confirm her.</p>}
       {!mare.fromStayblz && (
@@ -121,37 +138,66 @@ function MareEditor({
       {mare.fromStayblz && (mare.registrationNumber || mare.ownerOfRecord) && (
         <p className="care-note">{[mare.registrationNumber, mare.ownerOfRecord].filter(Boolean).join(" · ")}</p>
       )}
-      <div className="cm-seg" role="group" aria-label={`Breeding method for ${mare.name || "this mare"}`}>
-        {methods.map((method) => (
-          <button key={method} type="button" aria-pressed={mare.method === method} onClick={() => onChange({ ...mare, method })}>
-            {methodLabel(method)}
-          </button>
-        ))}
-      </div>
+      {registry === "JC" ? (
+        <p className="br-live">Live cover only (Jockey Club rules)</p>
+      ) : (
+        <div className="cm-seg" role="group" aria-label={`Breeding method for ${mare.name || "this mare"}`}>
+          {methods.map((method) => (
+            <button key={method} type="button" aria-pressed={mare.method === method} onClick={() => onChange({ ...mare, method })}>
+              {methodLabel(method)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="br-dates">
         <GlassDate label="First cover" value={mare.coverStart} onChange={(coverStart) => onChange({ ...mare, coverStart })} />
         <GlassDate label="Last cover" value={mare.coverEnd} onChange={(coverEnd) => onChange({ ...mare, coverEnd })} />
       </div>
-      <button type="button" className="cm-btn" aria-pressed={mare.datesConfirmed} onClick={() => onChange({ ...mare, datesConfirmed: !mare.datesConfirmed })}>
-        {mare.datesConfirmed ? "Dates confirmed" : "Confirm these dates"}
-      </button>
+      <ConfirmToggle on={mare.datesConfirmed} onLabel="Dates confirmed" offLabel="Confirm dates" onClick={() => onChange({ ...mare, datesConfirmed: !mare.datesConfirmed })} />
     </article>
   );
 }
 
+function pendingRecord(stallionId: string): { id: string; requestedOn: string } | null {
+  const raw = sessionStorage.getItem(pendingKey(stallionId));
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { id?: string; requestedOn?: string };
+    if (parsed?.id) return { id: parsed.id, requestedOn: parsed.requestedOn || "" };
+  } catch {
+    return { id: raw, requestedOn: "" };
+  }
+  return null;
+}
+
+function requestDate(value: string) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
 function RequestAccess({ stallionId, exists }: { stallionId: string; exists: boolean }) {
-  const [pending, setPending] = useState(() => sessionStorage.getItem(pendingKey(stallionId)) || "");
+  const [pending, setPending] = useState(() => pendingRecord(stallionId));
+  const [file, setFile] = useState<File | null>(null);
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function upload(file: File) {
+  function choose(next: File | null) {
+    setFile(next);
+    setError("");
+  }
+
+  async function upload() {
+    if (!file) return;
     setBusy(true);
     setError("");
     try {
       const saved = await breedingReportApi.requestAgent(stallionId, file);
-      sessionStorage.setItem(pendingKey(stallionId), saved.agent.id);
-      setPending(saved.agent.id);
+      const record = { id: saved.agent.id, requestedOn: new Date().toISOString() };
+      sessionStorage.setItem(pendingKey(stallionId), JSON.stringify(record));
+      setPending(record);
+      setFile(null);
     } catch (err) {
       setError(errorText(err, "The request could not be sent."));
     } finally {
@@ -165,7 +211,7 @@ function RequestAccess({ stallionId, exists }: { stallionId: string; exists: boo
       <p>Only a registry-documented owner, or an agent Stayblz has approved, can prepare this report.</p>
       {exists && <p className="br-on-file">Season report on file</p>}
       {pending ? (
-        <p role="status">Your request is pending. Share this id with Stayblz staff: {pending}</p>
+        <p className="br-pending" role="status">Request pending{requestDate(pending.requestedOn) ? ` · ${requestDate(pending.requestedOn)}` : ""}</p>
       ) : (
         <>
           <h3>Request agent access</h3>
@@ -183,10 +229,10 @@ function RequestAccess({ stallionId, exists }: { stallionId: string; exists: boo
               event.preventDefault();
               setDrag(false);
               const file = event.dataTransfer.files?.[0];
-              if (file) void upload(file);
+              if (file) choose(file);
             }}
           >
-            <strong>{busy ? "Sending…" : "Drop proof of the farm relationship"}</strong>
+            <strong>{file ? file.name : drag ? "Drop to attach" : "Drop proof of the farm relationship"}</strong>
             <small>JPG, PNG, WebP, or PDF</small>
           </button>
           <input
@@ -194,11 +240,13 @@ function RequestAccess({ stallionId, exists }: { stallionId: string; exists: boo
             className="dc-file"
             type="file"
             accept="image/jpeg,image/png,image/webp,application/pdf"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void upload(file);
-            }}
+            onChange={(event) => choose(event.target.files?.[0] ?? null)}
           />
+          {file && (
+            <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void upload()}>
+              {busy ? "Sending…" : "Send request"}
+            </button>
+          )}
         </>
       )}
       {error && <p className="cm-error" role="alert">{error}</p>}
@@ -384,7 +432,7 @@ export default function BreedingReport({ stallionId, seasonYear, signedIn }: { s
       <p className="br-count">{count} {count === 1 ? "mare" : "mares"} confirmed</p>
       <div className="br-mares">
         {mares.map((mare) => (
-          <MareEditor key={mare.key} mare={mare} methods={view.breedingMethods} onChange={(next) => update(mare.key, next)} />
+          <MareEditor key={mare.key} mare={mare} methods={view.breedingMethods} registry={view.registry} onChange={(next) => update(mare.key, next)} />
         ))}
       </div>
       <button

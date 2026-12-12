@@ -104,6 +104,7 @@ const qhReport = {
 };
 
 async function mock(page: Page, role: "member" | "admin" | "guest", flag = true) {
+  const decided = new Set<string>();
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
@@ -145,8 +146,27 @@ async function mock(page: Page, role: "member" | "admin" | "guest", flag = true)
     if (path === `/api/stallions/${LOCKED}/breeding-agents` && method === "POST") {
       return route.fulfill({ status: 201, json: { agent: { id: AGENT, status: "pending" } } });
     }
+    if (path === "/api/admin/breeding-report-agents" && method === "GET") {
+      const status = url.searchParams.get("status") || "pending";
+      const pending = status === "pending" && !decided.has(AGENT);
+      return route.fulfill({
+        json: {
+          agents: pending
+            ? [{
+                id: AGENT,
+                status: "pending",
+                createdAt: "2026-12-12T18:00:00Z",
+                requester: { id: "ben", name: "Ben Bishop" },
+                stallion: { id: TB, name: "Panther Island" },
+                proofUrl: "/api/admin/breeding-report-agents/" + AGENT + "/proof",
+              }]
+            : [],
+        },
+      });
+    }
     if (path === `/api/stallions/breeding-agents/${AGENT}` && method === "POST") {
       const body = route.request().postDataJSON() as { decision: string };
+      decided.add(AGENT);
       return route.fulfill({ json: { agent: { id: AGENT, status: body.decision === "approve" ? "approved" : "revoked" } } });
     }
     if (path === "/api/admin/stables") return route.fulfill({ json: { stables: [] } });
@@ -175,20 +195,23 @@ test("a documented owner prepares a Thoroughbred and a Quarter Horse breeding re
     await expect(page.getByRole("heading", { name: "Breeding report" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Report of Mares Bred" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Frozen" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Live cover", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Embryo/ })).toHaveCount(0);
+    await expect(page.getByText("Live cover only (Jockey Club rules)")).toBeVisible();
     await expect(page.getByRole("link", { name: /August 1/ })).toHaveAttribute("href", /rule_book\.pdf/);
     await expect(page.getByRole("link", { name: "Check current fee" })).toBeVisible();
     await expect(page.getByText("Stayblz never submits this report. The farm signs it and files it.")).toBeVisible();
-    expect(await page.getByRole("button", { name: "Confirm", exact: true }).evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    expect(await page.getByRole("button", { name: "Confirm mare" }).evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     expect(await overflow(page)).toBeLessThanOrEqual(1);
     if (size.width === 1280) {
-      await page.getByRole("button", { name: "Confirm", exact: true }).click();
+      await page.getByRole("button", { name: "Confirm mare" }).click();
       await expect(page.getByText("1 mare confirmed")).toBeVisible();
       await page.getByRole("button", { name: "Choose a date" }).first().click();
       await page.getByRole("dialog", { name: "First cover" }).getByRole("button", { name: "12", exact: true }).click();
       await page.getByRole("button", { name: "Choose a date" }).first().click();
       await page.getByRole("dialog", { name: "Last cover" }).getByRole("button", { name: "13", exact: true }).click();
-      await page.getByRole("button", { name: "Confirm these dates" }).click();
+      await page.getByRole("button", { name: "Confirm dates" }).click();
+      await expect(page.getByRole("button", { name: "Dates confirmed" })).toHaveAttribute("aria-pressed", "true");
       await page.getByRole("button", { name: "Save report" }).click();
       await expect(page.getByText("1 mare saved. Unconfirmed mares were left off.")).toBeVisible();
       await expect(page.getByRole("region", { name: "Breeding report" }).getByText("Panther Island")).toBeVisible();
@@ -197,8 +220,12 @@ test("a documented owner prepares a Thoroughbred and a Quarter Horse breeding re
       await page.screenshot({ path: "/opt/cursor/artifacts/breeding-tb-1280.png" });
     }
     if (size.width === 390) {
-      await page.getByRole("button", { name: "Confirm", exact: true }).evaluate((node) => node.scrollIntoView({ block: "center" }));
-      await page.screenshot({ path: "/opt/cursor/artifacts/breeding-tb-390.png" });
+      const confirm = page.getByRole("button", { name: "Confirm mare" });
+      await confirm.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: "/opt/cursor/artifacts/breeding-tb-390-unconfirmed.png" });
+      await confirm.click();
+      await expect(page.getByRole("button", { name: "Confirmed" })).toHaveAttribute("aria-pressed", "true");
+      await page.screenshot({ path: "/opt/cursor/artifacts/breeding-tb-390-confirmed.png" });
     }
   }
 
@@ -214,7 +241,7 @@ test("a documented owner prepares a Thoroughbred and a Quarter Horse breeding re
   await expect(page.getByRole("button", { name: "Frozen" })).toBeVisible();
   await page.getByRole("button", { name: "Email", exact: true }).click();
   await expect(page.getByText("sbr@aqha.org")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open email" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open email" })).toHaveCSS("color", "rgb(255, 255, 255)");
   expect(await overflow(page)).toBeLessThanOrEqual(1);
   await page.getByRole("heading", { name: "Where to send it" }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: "/opt/cursor/artifacts/breeding-qh-email-1280.png" });
@@ -234,7 +261,9 @@ test("a farm without access can request it, and a visitor only sees that a repor
   await page.getByRole("heading", { name: "Request agent access" }).evaluate((node) => node.scrollIntoView({ block: "center" }));
   await page.screenshot({ path: "/opt/cursor/artifacts/breeding-request-390.png" });
   await page.locator(`#br-proof-${LOCKED}`).setInputFiles({ name: "proof.jpg", mimeType: "image/jpeg", buffer: JPEG });
-  await expect(page.getByText(`Your request is pending. Share this id with Stayblz staff: ${AGENT}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send request" })).toBeVisible();
+  await page.getByRole("button", { name: "Send request" }).click();
+  await expect(page.getByText(/Request pending/)).toBeVisible();
 
 });
 
@@ -255,13 +284,30 @@ test("the breeding report stays hidden when the feature is off", async ({ page }
   await expect(page.getByRole("heading", { name: "Request agent access" })).toHaveCount(0);
 });
 
-test("staff can approve a breeding-report agent request by its id", async ({ page }) => {
+test("staff see pending breeding-report requests and can approve one", async ({ page }) => {
   await mock(page, "admin");
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/stallions/admin/breeding-reports");
-  await expect(page.getByRole("heading", { name: "Breeding report agents", level: 2 })).toBeVisible();
-  await expect(page.getByText("Stayblz does not list those requests here.")).toBeVisible();
-  await page.getByLabel("Request id").fill(AGENT);
-  await page.getByRole("button", { name: "Approve request" }).click();
-  await expect(page.getByText("Approved. That person can prepare the report.")).toBeVisible();
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 800 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto("/stallions/admin/breeding-reports");
+    await page.addStyleTag({ content: "*, *::before, *::after { animation: none !important; transition: none !important; }" });
+    await expect(page.getByRole("heading", { name: "Breeding report agents", level: 2 })).toBeVisible();
+    await expect(page.getByText("Ben Bishop")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Panther Island" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "View proof" })).toHaveAttribute("href", /\/proof$/);
+    await expect(page.getByText("Dec 12, 2026")).toBeVisible();
+    expect(await page.getByRole("button", { name: "Approve Ben Bishop for Panther Island" }).evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    expect(await overflow(page)).toBeLessThanOrEqual(1);
+    if (size.width === 1280) {
+      await page.getByRole("heading", { name: "Breeding report agents", level: 2 }).evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: "/opt/cursor/artifacts/breeding-agents-1280.png" });
+    }
+  }
+  await page.getByRole("button", { name: "Approve Ben Bishop for Panther Island" }).click();
+  await expect(page.getByText("Ben Bishop can prepare the report for Panther Island.")).toBeVisible();
+  await expect(page.getByText("No pending requests.")).toBeVisible();
 });

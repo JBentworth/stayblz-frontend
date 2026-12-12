@@ -1,56 +1,93 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ApiError } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { errorText } from "../community/api";
-import { breedingReportApi } from "./breedingReportApi";
+import { breedingReportApi, type AgentRequest } from "./breedingReportApi";
 import StallionAdminNav from "./StallionAdminNav";
 import StallionsNav from "./StallionsNav";
 import "../community/community-glass.css";
 import "./breeding-report.css";
 
-/** Staff approve or revoke one agent request. The API does not return a list of pending requests. */
+function when(value: string) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "Date not recorded";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+/** Pending agent requests. The list comes from GET /api/admin/breeding-report-agents. */
 export default function BreedingAgentQueue() {
   const flags = useFeatures();
-  const [id, setId] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState<AgentRequest[] | null>(null);
+  const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    if (!flags.stallionBreedingReport) return;
+    const controller = new AbortController();
+    let live = true;
+    setError("");
+    breedingReportApi
+      .listAgents("pending", controller.signal)
+      .then((agents) => {
+        if (live) setRows(agents);
+      })
+      .catch((err) => {
+        if (!live || (err instanceof DOMException && err.name === "AbortError")) return;
+        setRows([]);
+        if (!(err instanceof ApiError && err.status === 404)) setError(errorText(err, "The request list could not be loaded."));
+      });
+    return () => {
+      live = false;
+      controller.abort();
+    };
+  }, [flags.stallionBreedingReport, version]);
+
   if (!flags.stallionBreedingReport) return null;
 
-  async function decide(decision: "approve" | "revoke") {
-    const agentId = id.trim();
-    if (!agentId) return;
-    setBusy(true);
+  async function decide(row: AgentRequest, decision: "approve" | "revoke") {
+    setBusy(row.id);
     setNotice("");
     setError("");
     try {
-      const saved = await breedingReportApi.decideAgent(agentId, decision);
-      setNotice(saved.agent.status === "approved" ? "Approved. That person can prepare the report." : "Revoked. That person can no longer open the report.");
+      await breedingReportApi.decideAgent(row.id, decision);
+      setNotice(decision === "approve" ? `${row.requesterName} can prepare the report for ${row.stallionName}.` : `${row.requesterName} can no longer open the report for ${row.stallionName}.`);
+      setVersion((n) => n + 1);
     } catch (err) {
       setError(errorText(err, "The decision could not be saved."));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
   return (
     <section className="br br-card gx-glass" aria-labelledby="breeding-agents">
       <h2 id="breeding-agents">Breeding report agents</h2>
-      <p>
-        A farm asks for access from the stallion page and receives a request id. Stayblz does not list those requests here.
-        You cannot approve your own request.
-      </p>
-      <label className="dc-field">
-        <span>Request id</span>
-        <input value={id} onChange={(event) => setId(event.target.value)} autoComplete="off" />
-      </label>
-      <div className="br-row">
-        <button type="button" className="cm-btn cm-btn-primary" disabled={busy || !id.trim()} onClick={() => void decide("approve")}>
-          {busy ? "Saving…" : "Approve request"}
-        </button>
-        <button type="button" className="cm-btn" disabled={busy || !id.trim()} onClick={() => void decide("revoke")}>
-          Revoke access
-        </button>
-      </div>
+      <p>A farm asks from the stallion page. You cannot approve your own request.</p>
+      {rows === null && !error && <p role="status">Loading requests…</p>}
+      {rows && rows.length === 0 && <p>No pending requests.</p>}
+      {rows && rows.length > 0 && (
+        <ul className="br-agents">
+          {rows.map((row) => (
+            <li key={row.id} className="br-agent">
+              <p><strong>{row.requesterName}</strong></p>
+              <p>{row.stallionId ? <Link to={`/stallions/${row.stallionId}`}>{row.stallionName}</Link> : row.stallionName}</p>
+              <p className="care-note">{when(row.requestedOn)}</p>
+              {row.proofUrl ? <a href={row.proofUrl} target="_blank" rel="noreferrer">View proof</a> : <p className="care-note">No proof file</p>}
+              <div className="br-row">
+                <button type="button" className="cm-btn cm-btn-primary" disabled={busy === row.id} aria-label={`Approve ${row.requesterName} for ${row.stallionName}`} onClick={() => void decide(row, "approve")}>
+                  {busy === row.id ? "Saving…" : "Approve"}
+                </button>
+                <button type="button" className="cm-btn" disabled={busy === row.id} aria-label={`Revoke ${row.requesterName} for ${row.stallionName}`} onClick={() => void decide(row, "revoke")}>
+                  Revoke
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="cm-error" role="alert">{error}</p>}
     </section>
