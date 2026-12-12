@@ -75,7 +75,9 @@ test("mating check lists the owner's mares and warns on a cross-breed", async ({
     await expect(page.getByLabel("Her sire")).toHaveValue("Khozan");
     await expect(page.getByText("Pedigree incomplete")).toBeVisible();
     await expect(page.getByRole("button", { name: "Fill in from Stayblz" })).toBeVisible();
-    await expect(page.getByText(/can't be registered with either registry/)).toBeVisible();
+    const note = page.getByRole("status").filter({ hasText: "The Jockey Club won't register this foal" });
+    await expect(note).toBeVisible();
+    await expect(note.getByRole("link", { name: "Appendix rules" })).toHaveAttribute("href", "https://www.aqha.com");
     await page.getByRole("heading", { name: "2. Your mare" }).evaluate((node) => node.scrollIntoView({ block: "start" }));
     await settle();
     await page.screenshot({ path: `/opt/cursor/artifacts/mating-mares-selected-${size.tag}.png` });

@@ -2257,14 +2257,25 @@
 .st-check-btn:disabled {
   opacity: 0.55;
 }
-.st-soft-note,
-.st-cross {
+.st-soft-note {
   margin: 0;
   padding: 10px 12px;
   border-radius: 14px;
   background: color-mix(in srgb, var(--gx-accent) 12%, transparent);
   color: var(--gx-ink);
 }
-.st-cross {
-  background: color-mix(in srgb, #c5a468 18%, transparent);
+.st-breed-note {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--gx-warn) 35%, transparent);
+  background: color-mix(in srgb, var(--gx-warn) 12%, var(--gx-surface));
+  -webkit-backdrop-filter: var(--gx-blur);
+  backdrop-filter: var(--gx-blur);
+  box-shadow: inset 0 1px 0 var(--gx-highlight);
+  color: var(--gx-text-2);
+}
+.st-breed-note a {
+  font-weight: 700;
+  color: inherit;
 }

@@ -30,11 +30,13 @@ function breedKey(value: string) {
   return key || "thoroughbred";
 }
 
-function breedWords(value: string) {
-  const key = breedKey(value);
-  if (key === "quarter_horse") return "a Quarter Horse";
-  if (key === "thoroughbred") return "a Thoroughbred";
-  return value.trim() ? `a ${value.trim()}` : "another breed";
+/** TB × QH is an Appendix case. Any other mismatch only needs a registry check. */
+function breedWarning(stallionBreed: string, mareBreed: string): "appendix" | "other" | null {
+  const stallion = breedKey(stallionBreed);
+  const mare = breedKey(mareBreed);
+  if (!stallion || !mare || stallion === mare) return null;
+  const pair = [stallion, mare].sort().join("|");
+  return pair === "quarter_horse|thoroughbred" ? "appendix" : "other";
 }
 
 function pedigreeIncomplete(pedigree: Record<string, string>) {
@@ -130,7 +132,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
     return [...owned, ...saved];
   }, [inventory, mares]);
 
-  const crossBreed = !!(stallion && breedKey(stallion.breed) && breedKey(mare.breed) && breedKey(stallion.breed) !== breedKey(mare.breed));
+  const breedNote = stallion ? breedWarning(stallion.breed, mare.breed) : null;
   const body = () => (source !== "typed" ? { mareId: source } : { mare });
   const ready = source !== "typed" || !!(mare.pedigree.s || mare.pedigree.d);
 
@@ -284,9 +286,15 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
               </select>
             </label>
           )}
-          {crossBreed && (
-            <p className="st-cross" role="status">
-              This stallion is {breedWords(stallion?.breed ?? "")} and this mare is {breedWords(mare.breed)}. A foal from this cross can't be registered with either registry. You can still run the check.
+          {breedNote === "appendix" && (
+            <p className="st-breed-note" role="status">
+              The Jockey Club won't register this foal. AQHA may register it in its Appendix program. Check AQHA's{" "}
+              <a href="https://www.aqha.com" target="_blank" rel="noreferrer">Appendix rules</a> before breeding.
+            </p>
+          )}
+          {breedNote === "other" && (
+            <p className="st-breed-note" role="status">
+              Different breeds: check each registry's rules before breeding.
             </p>
           )}
           {picked && picked !== "typed" && pedigreeIncomplete(mare.pedigree) && (
