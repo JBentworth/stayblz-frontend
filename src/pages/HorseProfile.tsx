@@ -24,6 +24,7 @@ import BreedConfirm from "../registry/BreedConfirm";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
 import { HorseViewer } from "../components/community/HorseShare";
 import { HorseWorkouts } from "../components/tv/WorkoutRows";
+import AuctionHistory from "../components/auction/AuctionHistory";
 
 /** /community/horses/:id — one horse's profile: photos, details, race history and posts. */
 export default function HorseProfile() {
@@ -273,6 +274,8 @@ export default function HorseProfile() {
           </section>
 
           <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
+
+          <AuctionHistory subject="horse" id={horse.id} />
 
           {horse.mine && flags.registryDocumentCenter && (
             <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
