@@ -2,11 +2,9 @@
  * 1200×630 share card for one public post photo.
  * The photo fills the canvas (blurred, darkened) and the full flyer sits on top.
  * A miss returns the branded card instead.
- * The finished card is a JPEG. Node (not the edge runtime) so the draw has enough
- * CPU to finish, and so Vercel's CDN will store the response. Edge responses were
- * a cache MISS on every Facebook scrape.
- * Drawn with @vercel/og 0.6 (Satori). Newer builds of that package pull in Node's
- * module loader, which the edge runtime refuses; this route no longer uses edge.
+ * The finished card is a JPEG. It stays on the edge runtime, where this build of
+ * @vercel/og actually finishes. The CDN stores it because the response includes
+ * s-maxage; max-age alone left every Facebook scrape as a cache MISS.
  */
 import React from "react";
 import { ImageResponse } from "@vercel/og";
@@ -16,8 +14,7 @@ import { pngToJpeg } from "../../jpeg.js";
 import { renderFramedPng } from "../../renderCard.js";
 
 export const config = {
-  runtime: "nodejs",
-  maxDuration: 15,
+  runtime: "edge",
 };
 
 /** A year on the browser and on the Vercel CDN. No Vary, no cookie. */

@@ -2,7 +2,7 @@
 
 ## Facebook share card
 
-`/api/og/post/:id/:imageId` serves a 1200×630 JPEG and asks the Vercel CDN to keep it for a year (`Cache-Control`, `CDN-Cache-Control`, `Vercel-CDN-Cache-Control`). The preview tags on `/p/:id` use `image/jpeg`, width, height, and `og:image:secure_url`.
+`/api/og/post/:id/:imageId` stays on the edge runtime and serves a 1200×630 JPEG. The Vercel CDN keeps that response for a year (`Cache-Control`, `CDN-Cache-Control`, `Vercel-CDN-Cache-Control` with `s-maxage`). The preview tags on `/p/:id` use `image/jpeg`, width, height, and `og:image:secure_url`.
 
 To serve the previous PNG without reverting code, set `STAYBLZ_OG_JPEG=0` on the Vercel project and redeploy. The tags follow that flag.
 

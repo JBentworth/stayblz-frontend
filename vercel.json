@@ -1,10 +1,4 @@
 {
-  "functions": {
-    "api/og/post/[id]/[imageId].ts": {
-      "maxDuration": 15,
-      "includeFiles": "{public/icons/apple-touch-icon.png,api/og/fonts/**}"
-    }
-  },
   "redirects": [
     {"source":"/:path*","has":[{"type":"host","value":"stayblz-frontend.vercel.app"}],"destination":"https://stayblz-app.com/:path*","permanent":true}
   ],

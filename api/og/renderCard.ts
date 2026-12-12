@@ -7,7 +7,6 @@
  * Drawn with @vercel/og 0.6 (Satori) on the edge runtime.
  */
 
-import { readFile } from "node:fs/promises";
 import React from "react";
 import { ImageResponse } from "@vercel/og";
 import { decode as decodeJpeg } from "jpeg-js";
@@ -24,10 +23,19 @@ const INK = "rgba(8,8,8,0.8)";
 let crestPromise: Promise<string> | null = null;
 
 async function readBytes(url: URL): Promise<Uint8Array> {
-  if (url.protocol === "file:") return new Uint8Array(await readFile(url));
-  const file = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (!file.ok) throw new Error(`asset ${file.status}`);
-  return new Uint8Array(await file.arrayBuffer());
+  if (url.protocol !== "file:") {
+    const file = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!file.ok) throw new Error(`asset ${file.status}`);
+    return new Uint8Array(await file.arrayBuffer());
+  }
+  try {
+    const file = await fetch(url, { signal: AbortSignal.timeout(1500) });
+    if (file.ok) return new Uint8Array(await file.arrayBuffer());
+  } catch {
+    /* Local Node cannot fetch file: URLs. The edge runtime can. */
+  }
+  const { readFile } = await import("node:fs/promises");
+  return new Uint8Array(await readFile(url));
 }
 
 /** The iPhone home-screen icon: public/icons/apple-touch-icon.png */
