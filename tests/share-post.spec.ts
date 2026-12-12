@@ -7,6 +7,7 @@ import { pngToJpeg } from "../api/og/jpeg";
 import { buildShareMeta, injectShareMeta, parsePublicPost, previewCardHtml, shareDescription, withFramedImage } from "../src/share/ogDocument";
 import { attributionFromSearch, isShareablePost, shareUrl } from "../src/share/links";
 import { examplePublicPost } from "../src/share/examples";
+import { warmFramedCards } from "../src/share/warmCard";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const ART = "/opt/cursor/artifacts";
@@ -196,6 +197,27 @@ test("share links, attribution, and preview tags", () => {
   expect(withFramedImage(flyerMeta, card, "https://stayblz-preview.example").imageType).toBe("image/png");
   if (previousFlag === undefined) delete process.env.STAYBLZ_OG_JPEG;
   else process.env.STAYBLZ_OG_JPEG = previousFlag;
+  const seen: string[] = [];
+  const previousFetch = globalThis.fetch;
+  const previousLocation = (globalThis as { location?: { origin: string } }).location;
+  globalThis.fetch = ((input: RequestInfo | URL) => {
+    seen.push(String(input));
+    return Promise.resolve(new Response(null, { status: 200 }));
+  }) as typeof fetch;
+  (globalThis as { location: { origin: string } }).location = { origin: "https://stayblz-preview.example" };
+  warmFramedCards("8c1a0c2e-6b4a-4f0e-9c1d-2a4b6d8e0f11", ["91b2c3d4-e5f6-4789-a012-b3c4d5e6f708"]);
+  expect(seen).toEqual([
+    "https://stayblz-preview.example/api/og/post/8c1a0c2e-6b4a-4f0e-9c1d-2a4b6d8e0f11/91b2c3d4-e5f6-4789-a012-b3c4d5e6f708",
+  ]);
+  warmFramedCards("not an id", ["91b2c3d4-e5f6-4789-a012-b3c4d5e6f708"]);
+  expect(seen).toHaveLength(1);
+  process.env.STAYBLZ_OG_JPEG = "0";
+  warmFramedCards("8c1a0c2e-6b4a-4f0e-9c1d-2a4b6d8e0f11", ["91b2c3d4-e5f6-4789-a012-b3c4d5e6f708"]);
+  expect(seen).toHaveLength(1);
+  if (previousFlag === undefined) delete process.env.STAYBLZ_OG_JPEG;
+  else process.env.STAYBLZ_OG_JPEG = previousFlag;
+  globalThis.fetch = previousFetch;
+  (globalThis as { location?: { origin: string } }).location = previousLocation;
   expect(framedHtml).toContain('name="twitter:card" content="summary_large_image"');
   expect(framedHtml).toContain(`name="twitter:image" content="${framed.image}"`);
   expect(publicImageId(flyer, card?.id ?? "")).toBe("91b2c3d4-e5f6-4789-a012-b3c4d5e6f708");
