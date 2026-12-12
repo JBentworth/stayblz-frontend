@@ -16,6 +16,9 @@ const FILTERS: { key: Filter; label: string }[] = [
 const isMine = (h: WatchHorse) => h.lists.some((l) => l.kind === "owned");
 const isTracked = (h: WatchHorse) => h.lists.some((l) => l.kind !== "owned");
 const FINISH_LABEL = { win: "Won", place: "Placed", out: "Unplaced" } as const;
+/** One row on the dashboard. The rest open from View all. */
+const VISIBLE_CAP = 6;
+const COLLAPSE_KEY = "stayblz.dashboard.horses.collapsed";
 
 const listLabel = (l: WatchList) =>
   l.kind === "owned" ? (l.role === "lead" ? "My horse" : "Co-owned") : l.kind === "personal" ? "My list" : `Team · ${l.stableName}`;
@@ -36,6 +39,13 @@ export default function YourHorsesPanel({
 }) {
   const { data, error, loading, retry } = useRaceWatch(version);
   const [filter, setFilter] = useState<Filter>("all");
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   const all = data?.horses ?? [];
   const matches = (h: WatchHorse) =>
     !query ||
@@ -46,7 +56,18 @@ export default function YourHorsesPanel({
     f === "all" ? true : f === "entered" ? !!h.race?.nextEntry : f === "tracked" ? isTracked(h) : isMine(h);
   const searched = all.filter(matches);
   const shown = searched.filter((h) => pass(h, filter));
+  const visible = shown.slice(0, VISIBLE_CAP);
   const recentFrom = shiftIso(todayIso(), -2);
+  const toggleCollapsed = () =>
+    setCollapsed((on) => {
+      const next = !on;
+      try {
+        localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+      } catch {
+        /* storage blocked: the choice still lasts for this visit */
+      }
+      return next;
+    });
 
   if (!data && loading) return <p className="gd-empty" role="status">Loading your horses…</p>;
   if (!data && error)
@@ -75,7 +96,17 @@ export default function YourHorsesPanel({
 
   return (
     <div className="gd-yh">
-      <div className="gd-panel-toolbar">
+      <div className="gd-yh-headbar">
+        <p className="gd-yh-count">
+          <strong>{all.length.toLocaleString("en-US")}</strong> {all.length === 1 ? "horse" : "horses"}
+          {shown.length > VISIBLE_CAP ? ` · showing ${VISIBLE_CAP}` : ""}
+        </p>
+        <Link to="/my-racing?tab=virtual">View all</Link>
+        <button type="button" className="gd-link-btn" aria-expanded={!collapsed} onClick={toggleCollapsed}>
+          {collapsed ? "Show horses" : "Hide horses"}
+        </button>
+      </div>
+      {!collapsed && <div className="gd-panel-toolbar">
         <div className="gd-seg" role="group" aria-label="Show horses">
           {FILTERS.map((f) => (
             <button type="button" key={f.key} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
@@ -92,10 +123,10 @@ export default function YourHorsesPanel({
           </span>
         )}
         {data?.building && !error && <span role="status">Race data is still loading…</span>}
-      </div>
-      {shown.length ? (
-        <ul className="gd-yh-list">
-          {shown.map((h) => {
+      </div>}
+      {!collapsed && shown.length ? (
+        <ul className="gd-yh-list gd-yh-scroll">
+          {visible.map((h) => {
             const last = h.race?.lastStart ?? null;
             const next = h.race?.nextEntry ?? null;
             const finish = finishOf(last?.position);
@@ -183,14 +214,16 @@ export default function YourHorsesPanel({
             );
           })}
         </ul>
-      ) : (
+      ) : collapsed ? null : (
         <p className="gd-empty" role="status">
           {query ? "None of your horses match your search." : filter === "entered" ? "None of your horses are entered right now." : "No horses here."}
         </p>
       )}
-      <p className="gd-footnote">
-        Green: won · Gold: 2nd or 3rd · Grey: unplaced. Race data: US &amp; Canada, last 30 days and the next 2.
-      </p>
+      {!collapsed && (
+        <p className="gd-footnote">
+          Green: won · Gold: 2nd or 3rd · Grey: unplaced. Race data: US &amp; Canada, last 30 days and the next 2.
+        </p>
+      )}
     </div>
   );
 }

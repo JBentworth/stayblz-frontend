@@ -376,6 +376,38 @@ test("Your horses: entered first, result colours, New tag, filters and the right
   await expect(page.getByRole("dialog", { name: "Woodbine race 5" })).toBeVisible();
 });
 
+test("a long Virtual Stayblz list stays one row, with the count and View all", async ({ page }) => {
+  const horses = Array.from({ length: 12 }, (_, i) => ({
+    key: `race:gallops|horse ${i + 1}`,
+    name: `Horse ${i + 1}`,
+    linked: true,
+    raceData: { name: `Horse ${i + 1}`, code: "gallops" },
+    coverImageId: null,
+    lists: [{ kind: "personal", id: `v-${i + 1}`, source: "formfav" }],
+    race: { starts: 1, wins: 0, places: 0, trainer: null, jockey: null, lastStart: null, nextEntry: null, recent: [] },
+  }));
+  await page.route("**/api/my-racing/race-watch", (route) => route.fulfill({ json: { horses, building: false, updatedAt: null } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dashboard");
+  const panel = page.locator("#your-horses");
+  await expect(panel.getByText("12 horses")).toBeVisible();
+  await expect(panel.getByText("showing 6")).toBeVisible();
+  await expect(panel.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/my-racing?tab=virtual");
+  await expect(panel.locator(".gd-yh-row")).toHaveCount(6);
+  await expect(panel.getByRole("link", { name: "Horse 6" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Horse 7" })).toHaveCount(0);
+  const box = await panel.locator(".gd-yh-scroll").boundingBox();
+  const row = await panel.locator(".gd-yh-row").first().boundingBox();
+  expect(box && row && box.height).toBeLessThan((row?.height ?? 0) * 2);
+
+  await panel.getByRole("button", { name: "Hide horses" }).click();
+  await expect(panel.locator(".gd-yh-row")).toHaveCount(0);
+  await page.reload();
+  await expect(panel.locator(".gd-yh-row")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Show horses" }).click();
+  await expect(panel.locator(".gd-yh-row")).toHaveCount(6);
+});
+
 test("Entries & results shows 10 rows and See all opens the meetings for those days", async ({ page }) => {
   const many = Array.from({ length: 15 }, (_, i) =>
     raceRow({ track: "Aqueduct", slug: "aqueduct", raceNumber: i + 1, raceName: `Race Name ${i + 1}`, startTime: new Date(Date.now() + (i + 1) * 600_000).toISOString() }),
