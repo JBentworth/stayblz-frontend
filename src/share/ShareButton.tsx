@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { prefersNativeShare, shareTargets, shareTitle, shareUrl, type ShareNetwork } from "./links";
 import { recordShare } from "./recordShare";
+import { ShareMark } from "./shareMarks";
 
 /**
  * Share a public feed post. Phones with a system share sheet use that.
@@ -154,7 +155,8 @@ export function ShareButton({
               {targets.map((item) =>
                 item.id === "copy" ? (
                   <button key={item.id} type="button" role="menuitem" onClick={() => void copy(item.href)}>
-                    {note || item.label}
+                    <span className="cm-share-mark" aria-hidden="true"><ShareMark id={item.id} /></span>
+                    <span>{note || item.label}</span>
                   </button>
                 ) : (
                   <a
@@ -167,7 +169,8 @@ export function ShareButton({
                       setOpen(false);
                     }}
                   >
-                    {item.label}
+                    <span className="cm-share-mark" aria-hidden="true"><ShareMark id={item.id} /></span>
+                    <span>{item.label}</span>
                   </a>
                 ),
               )}

@@ -200,6 +200,7 @@ test("a public feed post shares outside Stayblz; a followers post does not", asy
   await expect(menu.getByRole("menuitem", { name: "WhatsApp" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Text message" })).toHaveAttribute("href", /^sms:/);
   await expect(menu.getByRole("menuitem", { name: "Email" })).toHaveAttribute("href", /^mailto:/);
+  await expect(menu.locator("svg")).toHaveCount(7);
 
   mkdirSync(ART, { recursive: true });
   await page.screenshot({ path: `${ART}/share-feed-desktop.png` });
