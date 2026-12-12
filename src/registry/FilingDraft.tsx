@@ -204,8 +204,8 @@ export default function FilingDraft({
           onChange={(id, file) => setPhotos((current) => ({ ...current, [id]: file ?? undefined }))}
         />
       )}
-      <fieldset className="care-choices">
-        <legend className="care-kicker">Fee</legend>
+      <div className="fee-block">
+        <p className="care-kicker">Fee</p>
         {statedFee ? (
           <p className="care-note">{statedFee}</p>
         ) : prices ? (
@@ -213,26 +213,25 @@ export default function FilingDraft({
             <div><dt>Member</dt><dd>${prices.member}</dd></div>
             <div><dt>Non-member</dt><dd>${prices.guest}</dd></div>
           </dl>
-        ) : (
-          <p className="care-note">Check current fee</p>
-        )}
-        <label className={`care-choice${speed === "regular" || !rush ? " is-on" : ""}`}>
-          <input type="radio" name="speed" checked={speed === "regular" || !rush} onChange={() => setSpeed("regular")} />
-          <span><strong>Regular</strong></span>
-        </label>
-        {rush && (
-          <label className={`care-choice${speed === "rush" ? " is-on" : ""}`}>
-            <input type="radio" name="speed" checked={speed === "rush"} onChange={() => setSpeed("rush")} />
-            <span><strong>Rush</strong><small>+${rush.usd}</small></span>
-          </label>
-        )}
+        ) : null}
+        <div className="fee-options" role="radiogroup" aria-label="Fee">
+          <button type="button" className={`fee-option${speed === "regular" || !rush ? " is-on" : ""}`} role="radio" aria-checked={speed === "regular" || !rush} onClick={() => setSpeed("regular")}>
+            <strong>Regular</strong>
+          </button>
+          {rush && (
+            <button type="button" className={`fee-option${speed === "rush" ? " is-on" : ""}`} role="radio" aria-checked={speed === "rush"} onClick={() => setSpeed("rush")}>
+              <strong>Rush</strong>
+              <small>+${rush.usd}</small>
+            </button>
+          )}
+        </div>
         {rush && speed === "rush" && rush.shipping.length > 0 && (
-          <div className="care-choices">
+          <div className="fee-options" role="radiogroup" aria-label="Rush shipping">
             {rush.shipping.map((option) => (
-              <label key={option.id} className={`care-choice${shipping === option.id ? " is-on" : ""}`}>
-                <input type="radio" name="shipping" checked={shipping === option.id} onChange={() => setShipping(option.id)} />
-                <span><strong>{option.label}</strong>{option.usd > 0 && <small>+${option.usd}</small>}</span>
-              </label>
+              <button key={option.id} type="button" className={`fee-option${shipping === option.id ? " is-on" : ""}`} role="radio" aria-checked={shipping === option.id} onClick={() => setShipping(option.id)}>
+                <strong>{option.label}</strong>
+                {option.usd > 0 && <small>+${option.usd}</small>}
+              </button>
             ))}
           </div>
         )}
@@ -248,7 +247,7 @@ export default function FilingDraft({
           </div>
         )}
         <p className="care-note"><a href={feeHref(doc.breed)}>Check current fee</a></p>
-      </fieldset>
+      </div>
       {error && <p className="cm-error" role="alert">{error}</p>}
       <div className="care-actions">
         <button type="submit" className="cm-btn" disabled={busy}>{busy ? "Saving…" : "Save draft"}</button>

@@ -121,24 +121,15 @@ export function feeHref(breed: string): string {
   return /quarter/i.test(breed) ? AQHA_FEES : JC_FEES;
 }
 
-/** The document's own fee text. Null, or a note with no dollar amount, means the owner checks the live schedule. */
-export function feeLine(doc: RegistryDocument, months: number | null): string {
+/** Whatever `fees` the document sent. Null means the owner checks the live schedule. */
+export function feeLine(doc: RegistryDocument): string {
   const text = typeof doc.fees === "string" ? doc.fees.trim() : "";
   if (!text) return "Check current fee";
   const confirmed = (doc.confidence ?? "").toLowerCase().startsWith("confirmed");
-  if (doc.id === "aqha-registration-application" && confirmed && months !== null && !/\$\d/.test(text)) {
-    if (months < 7) return "$50 member, from foaling through the 7-month date";
-    if (months < 12) return "$75 member, through 12 months";
-    if (months < 24) return "$170 member, 13–24 months";
-    if (months < 36) return "$300 member, 25–36 months";
-    if (months < 48) return "$400 member, 37–48 months";
-    return "$500 member, past 48 months";
-  }
   if (!confirmed || /unconfirmed|not stated|secondary/i.test(`${text} ${doc.confidence ?? ""}`) || !/\$\d/.test(text)) {
     return "Check current fee";
   }
-  const sentence = text.split(". ")[0] ?? "";
-  return sentence.length > 120 ? "Check current fee" : sentence;
+  return text.length > 160 ? "Check current fee" : text;
 }
 
 export function deadlineWarning(doc: RegistryDocument, months: number | null): string | null {

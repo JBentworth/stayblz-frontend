@@ -143,10 +143,10 @@ export default function BreedConfirm({
               <p className="care-kicker">Forward the confirmation email</p>
               <p className="care-note">Forward the registry's confirmation to this address from your own mail.</p>
               {address ? (
-                <button type="button" className="breed-copy" onClick={() => void copyAddress()}>
-                  <span>{address}</span>
-                  <strong>{copied ? "Copied" : "Copy"}</strong>
-                </button>
+                <div className="breed-address">
+                  <p>{address}</p>
+                  <button type="button" className="cm-btn breed-copy-btn" onClick={() => void copyAddress()}>{copied ? "Copied" : "Copy"}</button>
+                </div>
               ) : (
                 <p className="care-note" role="status">The forwarding address will show here when it is ready.</p>
               )}

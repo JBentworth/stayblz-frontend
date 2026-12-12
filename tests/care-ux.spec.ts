@@ -123,13 +123,11 @@ test("care screenshots at phone width", async ({ page }) => {
   await expect(page.getByText("Registry: choose a breed")).toBeVisible();
   await expect(page.getByRole("button", { name: "Submit claim" })).toBeDisabled();
   await page.locator(".breed-picker").scrollIntoViewIfNeeded();
-  await shot("claim-blank-breed");
 
   await page.getByRole("button", { name: "Quarter Horse" }).click();
   await expect(page.getByRole("button", { name: "Breed not yet confirmed by registry" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm the breed with a certificate, or forward the registry email." })).toBeVisible();
   await page.locator(".breed-picker").scrollIntoViewIfNeeded();
-  await shot("breed-picker-nudge");
 
   await page.getByRole("button", { name: "Confirm the breed with a certificate, or forward the registry email." }).click();
   await expect(page.getByRole("heading", { name: "Confirm the breed" })).toBeVisible();
@@ -142,7 +140,6 @@ test("care screenshots at phone width", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Register", selected: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start filing" })).toBeVisible();
   await page.locator(".reg-card").scrollIntoViewIfNeeded();
-  await shot("registry-card-register");
 
   await page.goto(`/community/horses/${tb}`);
   await page.getByRole("button", { name: "Start filing" }).click();
@@ -150,7 +147,7 @@ test("care screenshots at phone width", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "Regular" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /Rush/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Check current fee" }).first()).toBeVisible();
-  await page.getByText("Fee", { exact: true }).scrollIntoViewIfNeeded();
+  await page.locator(".fee-block").scrollIntoViewIfNeeded();
   await shot("tb-filing-draft");
 
   await page.goto(`/community/horses/${review}`);
