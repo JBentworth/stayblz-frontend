@@ -1,0 +1,110 @@
+import { DEFAULT_SHARE_IMAGE, type ShareMeta } from "../share/ogDocument";
+
+/** One workout clip. The list endpoints return this shape. */
+export type Workout = {
+  id: string;
+  title: string;
+  description: string;
+  posterUrl: string;
+  youtubeId: string;
+  sourceName: string;
+  sourceUrl: string;
+  track: string;
+  breed: string;
+  date: string;
+  time: string | null;
+  gate: string | null;
+  trainer: string | null;
+  sire: string | null;
+  dam: string | null;
+  horseId: string | null;
+  horseName: string;
+  ownerId: string | null;
+  following: boolean;
+  /** The signed-in owner still has to confirm this clip is their horse. */
+  suggested: boolean;
+};
+
+export type WorkoutRow = { id: string; title: string; workouts: Workout[] };
+
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+
+export function isYoutubeId(id: string) {
+  return YOUTUBE_ID.test(id);
+}
+
+/** The standard YouTube player. Nothing from Stayblz is drawn on top of it. */
+export function youtubeEmbedUrl(id: string) {
+  return `https://www.youtube.com/embed/${id}?playsinline=1&rel=0`;
+}
+
+export function workoutPageUrl(id: string) {
+  return `https://stayblz-app.com/tv/workouts/${encodeURIComponent(id)}`;
+}
+
+function clip(value: string, max: number) {
+  const plain = value.replace(/\s+/g, " ").trim();
+  if (plain.length <= max) return plain;
+  return `${plain.slice(0, max - 1).replace(/[\s,.;:!?-]+$/, "")}…`;
+}
+
+/**
+ * Facebook reads this page's first HTML. The image is the poster and the
+ * description is the workout text. A missing poster falls back to the site card.
+ */
+export function workoutPreviewMeta(
+  workout: Pick<Workout, "title" | "description" | "posterUrl" | "horseName"> | null,
+  pageUrl: string,
+): ShareMeta {
+  const url = pageUrl.startsWith("https://") ? pageUrl.split("?")[0] : workoutPageUrl("workout");
+  if (!workout) {
+    return {
+      title: "Stayblz TV",
+      description: "Workout videos from the track.",
+      url,
+      image: DEFAULT_SHARE_IMAGE,
+      imageAlt: "Stayblz",
+    };
+  }
+  const poster = workout.posterUrl.startsWith("https://") ? workout.posterUrl : DEFAULT_SHARE_IMAGE;
+  return {
+    title: clip(workout.horseName || workout.title || "Workout", 70),
+    description: clip(workout.description || workout.title, 200),
+    url,
+    image: poster,
+    imageAlt: clip(workout.title || "Workout video", 120),
+    imageWidth: 1280,
+    imageHeight: 720,
+  };
+}
+
+export function parseWorkout(raw: unknown): Workout | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const id = typeof row.id === "string" ? row.id : "";
+  const youtubeId = typeof row.youtubeId === "string" ? row.youtubeId : "";
+  if (!id || !isYoutubeId(youtubeId)) return null;
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return {
+    id,
+    title: text(row.title),
+    description: text(row.description),
+    posterUrl: text(row.posterUrl),
+    youtubeId,
+    sourceName: text(row.sourceName),
+    sourceUrl: text(row.sourceUrl),
+    track: text(row.track),
+    breed: text(row.breed),
+    date: text(row.date),
+    time: text(row.time) || null,
+    gate: text(row.gate) || null,
+    trainer: text(row.trainer) || null,
+    sire: text(row.sire) || null,
+    dam: text(row.dam) || null,
+    horseId: text(row.horseId) || null,
+    horseName: text(row.horseName),
+    ownerId: text(row.ownerId) || null,
+    following: row.following === true,
+    suggested: row.suggested === true,
+  };
+}
