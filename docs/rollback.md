@@ -1,0 +1,11 @@
+# Rollback
+
+## Facebook share card
+
+`/api/og/post/:id/:imageId` serves a 1200×630 JPEG and asks the Vercel CDN to keep it for a year (`Cache-Control`, `CDN-Cache-Control`, `Vercel-CDN-Cache-Control`). The preview tags on `/p/:id` use `image/jpeg`, width, height, and `og:image:secure_url`.
+
+To serve the previous PNG without reverting code, set `STAYBLZ_OG_JPEG=0` on the Vercel project and redeploy. The tags follow that flag.
+
+To remove the change, revert this pull request. The card address stays `/api/og/post/:id/:imageId`.
+
+This frontend has no Supabase or Vercel Blob credentials (see `.env.example`), so the JPEG is not written to a file bucket. The CDN copy is the cache. There is no Facebook app id in the repo, so `fb:app_id` is not set.

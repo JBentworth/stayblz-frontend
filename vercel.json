@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/og/post/[id]/[imageId].ts": { "maxDuration": 15 }
+  },
   "redirects": [
     {"source":"/:path*","has":[{"type":"host","value":"stayblz-frontend.vercel.app"}],"destination":"https://stayblz-app.com/:path*","permanent":true}
   ],
