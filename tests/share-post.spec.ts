@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
-import { containSize, FRAME_BOX, publicImageId } from "../src/share/frame";
+import { boxesSeparated, cardLayout, containSize, FRAME_BOX, FRAME_EDGE, FRAME_HEIGHT, FRAME_WIDTH, publicImageId } from "../src/share/frame";
+import { decodePng, encodePng, blurAndDarken } from "../api/og/raster";
 import { buildShareMeta, injectShareMeta, parsePublicPost, previewCardHtml, shareDescription, withFramedImage } from "../src/share/ogDocument";
 import { attributionFromSearch, isShareablePost, shareUrl } from "../src/share/links";
 import { examplePublicPost } from "../src/share/examples";
@@ -194,6 +195,46 @@ test("share links, attribution, and preview tags", () => {
   const fitted = containSize(1080, 1350);
   expect(fitted?.height).toBe(FRAME_BOX.height);
   expect(fitted && fitted.width < FRAME_BOX.width).toBe(true);
+  expect(fitted && fitted.height / 630).toBeGreaterThan(0.89);
+
+  const onCard = (layout: NonNullable<ReturnType<typeof cardLayout>>) => {
+    for (const part of [layout.flyer, layout.brand]) {
+      expect(part.x).toBeGreaterThanOrEqual(FRAME_EDGE - 8);
+      expect(part.y).toBeGreaterThanOrEqual(24);
+      expect(part.x + part.width).toBeLessThanOrEqual(FRAME_WIDTH - (FRAME_EDGE - 8));
+      expect(part.y + part.height).toBeLessThanOrEqual(FRAME_HEIGHT - 24);
+    }
+    expect(boxesSeparated(layout.flyer, layout.brand, 12)).toBe(true);
+  };
+  const portrait = cardLayout(1080, 1350);
+  expect(portrait?.mode).toBe("panel");
+  expect(portrait && portrait.flyer.height / FRAME_HEIGHT).toBeGreaterThan(0.89);
+  expect(portrait && Math.abs(portrait.flyer.width / portrait.flyer.height - 1080 / 1350)).toBeLessThan(0.01);
+  if (portrait) onCard(portrait);
+  const square = cardLayout(1000, 1000);
+  expect(square?.mode).toBe("panel");
+  if (square) onCard(square);
+  const wide = cardLayout(1536, 1024);
+  expect(wide?.mode).toBe("badge");
+  expect(wide && wide.flyer.height / FRAME_HEIGHT).toBeGreaterThan(0.89);
+  expect(wide && Math.abs(wide.flyer.width / wide.flyer.height - 1536 / 1024)).toBeLessThan(0.01);
+  if (wide) onCard(wide);
+  const cinema = cardLayout(1920, 1080);
+  expect(cinema?.mode).toBe("badge");
+  if (cinema) onCard(cinema);
+  const banner = cardLayout(3000, 800);
+  expect(banner?.mode).toBe("badge");
+  expect(banner && Math.abs(banner.flyer.width / banner.flyer.height - 3000 / 800)).toBeLessThan(0.02);
+  if (banner) onCard(banner);
+
+  const swatch = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]);
+  const roundTrip = decodePng(encodePng(2, 2, swatch));
+  expect(roundTrip.width).toBe(2);
+  expect(roundTrip.height).toBe(2);
+  expect(Array.from(roundTrip.rgba)).toEqual(Array.from(swatch));
+  const washed = new Uint8Array(8 * 8 * 4).fill(255);
+  blurAndDarken(washed, 8, 8);
+  expect(washed[0]).toBeLessThan(180);
   const textless = card ? { ...card, text: "", images: [] } : null;
   const bareCard = withFramedImage(buildShareMeta(textless), textless, "https://stayblz-app.com");
   expect(bareCard.image).toBe("https://stayblz-app.com/share/stayblz-og.png");
