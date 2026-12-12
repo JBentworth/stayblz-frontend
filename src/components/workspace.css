@@ -10,6 +10,8 @@
   --ws-header: #153e2e;
   --ws-sidebar: 218px;
   min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
   background: var(--ws-bg);
   color: var(--ws-ink);
   display: block;

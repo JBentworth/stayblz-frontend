@@ -2,6 +2,7 @@
 .status-shell {
   position: relative;
   min-height: 100vh;
+  min-height: -webkit-fill-available;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;

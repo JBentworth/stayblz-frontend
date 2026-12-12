@@ -9,7 +9,7 @@ function read(): Theme {
 }
 /** The phone's status bar / browser bar follows the app's background. */
 function paintBars(theme: Theme) {
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0d2318" : "#eef2f9");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#08170f" : "#eef2f9");
 }
 function apply(theme: Theme) {
   document.documentElement.dataset.theme = theme;

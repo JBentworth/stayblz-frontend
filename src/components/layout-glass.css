@@ -88,6 +88,7 @@ html[data-theme="dark"] .gx-layer {
   position: relative;
   isolation: isolate;
   min-height: 100vh;
+  min-height: -webkit-fill-available;
   min-height: 100dvh;
   display: grid;
   grid-template-columns: var(--gx-side-w) minmax(0, 1fr);
@@ -913,6 +914,18 @@ html[data-theme="dark"] .gx-layer {
     row-gap: 0;
   }
   .gx-shell.has-tabbar { --gx-tabbar-space: calc(86px + env(safe-area-inset-bottom)); }
+  /* Paint the home-indicator strip in the app colour. The tab bar floats above it. */
+  .gx-shell.has-tabbar::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--gx-bg);
+    z-index: 44;
+    pointer-events: none;
+  }
   .gx-mobile-only { display: inline-grid !important; }
   .gx-sidebar { display: none; }
 

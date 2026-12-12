@@ -1,6 +1,7 @@
 /* Account pages: Profile security sections, administration lists (glass tokens; the 2-step login screen is on auth.css). */
 .acct-gate {
   min-height: 100vh;
+  min-height: -webkit-fill-available;
   min-height: 100dvh;
   display: grid;
   place-items: center;

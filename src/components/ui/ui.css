@@ -373,6 +373,7 @@ details[open] > :not(summary) {
 }
 .page-loading.is-standalone {
   min-height: 100vh;
+  min-height: -webkit-fill-available;
   min-height: 100dvh;
   padding: calc(28px + var(--safe-top, 0px)) 20px 28px;
   background: var(--gx-bg, #eef2f9);

@@ -264,7 +264,7 @@ test("share links, attribution, and preview tags", () => {
   expect(bare.imageWidth).toBe(1200);
   expect(bare.imageHeight).toBe(630);
 
-  expect(readFileSync("public/sw.js", "utf8")).toContain('const VERSION = "stayblz-v10"');
+  expect(readFileSync("public/sw.js", "utf8")).toContain('const VERSION = "stayblz-v11"');
   expect(readFileSync("public/sw.js", "utf8")).toContain('!url.pathname.startsWith("/p/")');
 });
 
