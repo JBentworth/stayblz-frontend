@@ -42,8 +42,16 @@ function drawOnce(key: string, bytes: Uint8Array, type: string): Promise<Uint8Ar
   return job;
 }
 
+function requestUrl(request: Request): URL {
+  try {
+    return new URL(request.url);
+  } catch {
+    return new URL(request.url, SITE);
+  }
+}
+
 function ids(request: Request): { postId: string; imageId: string } | null {
-  const parts = new URL(request.url).pathname.split("/").filter(Boolean);
+  const parts = requestUrl(request).pathname.split("/").filter(Boolean);
   if (parts.length < 5 || parts[0] !== "api" || parts[1] !== "og" || parts[2] !== "post") return null;
   let postId = "";
   let imageId = "";
