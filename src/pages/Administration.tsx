@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 import { canUse, roleLabel } from "../components/account/roles";
 import "../components/account/account.css";
 import { fmtDate, fmtDateTime } from "../appTime";
-import ClaimsQueue from "../care/ClaimsQueue";
+import ClaimsQueue, { EvidenceQueue, TransfersQueue } from "../care/ClaimsQueue";
 
 type Load<T> = { data: T | null; loading: boolean; error: string };
 type StableRow = { id: string; name: string; created_at: string };
@@ -130,6 +130,8 @@ export default function Administration() {
       </header>
 
       <ClaimsQueue />
+      <TransfersQueue />
+      <EvidenceQueue />
 
       <section className="panel team-card" aria-labelledby="admin-billing">
         <h2 id="admin-billing">Billing</h2>

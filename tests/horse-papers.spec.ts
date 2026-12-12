@@ -126,6 +126,7 @@ const PDF = Buffer.from("%PDF-1.7\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF");
 test("owner adds an expired Coggins with its PDF: saved, uploaded, flagged as expired", async ({ page }) => {
   const state = await mockApp(page);
   await page.goto(`/community/horses/${HORSE}`);
+  await page.getByRole("tab", { name: "Documents" }).click();
   const card = page.locator("#papers");
   await expect(card.getByRole("heading", { name: "Papers & ID" })).toBeVisible();
   await expect(card).toContainText("Only the owners see these");
@@ -163,6 +164,7 @@ test("owner adds an expired Coggins with its PDF: saved, uploaded, flagged as ex
 test("microchip number alone; change it; delete only after confirming", async ({ page }) => {
   const state = await mockApp(page, { papers: [paper({ kind: "microchip", number: "985141000123456" })] });
   await page.goto(`/community/horses/${HORSE}`);
+  await page.getByRole("tab", { name: "Documents" }).click();
   const card = page.locator("#papers");
   const row = card.locator(".cm-paper");
   await expect(row).toContainText("Microchip / ID");
@@ -215,6 +217,7 @@ test("microchip number alone; change it; delete only after confirming", async ({
 test("a failed load shows the error and Try again; other members never see the card", async ({ page }) => {
   const broken = await mockApp(page, { failLists: true, papers: [paper({ kind: "registration", number: "QH-5521873" })] });
   await page.goto(`/community/horses/${HORSE}`);
+  await page.getByRole("tab", { name: "Documents" }).click();
   const card = page.locator("#papers");
   await expect(card.getByRole("alert")).toContainText("Horse papers are temporarily unavailable");
   broken.failLists = false;
@@ -240,6 +243,7 @@ test("phone: the card and the dialog fit a 375px screen in light and dark", asyn
   for (const theme of ["light", "dark"]) {
     await page.addInitScript((t) => localStorage.setItem("stayblz.theme", t), theme);
     await page.goto(`/community/horses/${HORSE}`);
+    await page.getByRole("tab", { name: "Documents" }).click();
     const card = page.locator("#papers");
     await expect(card.locator(".cm-paper")).toContainText("CVI-NM-2026-000123");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

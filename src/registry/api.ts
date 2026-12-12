@@ -1,0 +1,129 @@
+/**
+ * Registry filings. The document list matches registry_documents.json.
+ * The backend serves it from the registry-filings routes on the care-network branch.
+ */
+import { api, apiUpload } from "../api";
+
+export type RegistryDestination = {
+  portal?: string | null;
+  mail?: string | null;
+  email?: string | null;
+};
+
+export type RegistryDocument = {
+  id: string;
+  registry: string;
+  breed: string;
+  document: string;
+  category: string;
+  officialLink: string;
+  whoSigns: string;
+  attachments: string[];
+  fees: string;
+  deadlines: string;
+  destination: RegistryDestination;
+  prefillFields?: string[];
+  notes?: string[];
+  confidence?: string;
+};
+
+export type FilingStatus = "draft" | "ready_to_sign" | "submitted" | "confirmed";
+
+export type RegistryFiling = {
+  id: string;
+  horseId: string;
+  documentId: string;
+  status: FilingStatus;
+  draft: Record<string, string>;
+  markingsConfirmed: boolean;
+  createdAt: string;
+};
+
+export const FILING_LABEL: Record<FilingStatus, string> = {
+  draft: "Draft",
+  ready_to_sign: "Ready to sign",
+  submitted: "Submitted",
+  confirmed: "Confirmed",
+};
+
+export const PHOTO_SLOTS = [
+  ["front", "Front"],
+  ["rear", "Rear"],
+  ["left", "Left side"],
+  ["right", "Right side"],
+  ["three-quarter", "Three-quarter"],
+] as const;
+
+const JC_FEES = "https://registry.jockeyclub.com";
+const AQHA_FEES = "https://www.aqha.com/aqha-fees";
+
+export function officialUrl(link: string | undefined): string | null {
+  if (!link) return null;
+  const match = link.match(/https?:\/\/[^\s)]+/);
+  return match ? match[0].replace(/[.,;]+$/, "") : null;
+}
+
+export function filingEmail(email: string | null | undefined): string | null {
+  if (!email || /not documented as a filing channel/i.test(email)) return null;
+  const match = email.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  return match ? match[0] : null;
+}
+
+export function ageMonths(foaledYear: number | null, now = new Date()): number | null {
+  if (!foaledYear) return null;
+  return (now.getFullYear() - foaledYear) * 12 + now.getMonth();
+}
+
+export function feeHref(breed: string): string {
+  return /quarter/i.test(breed) ? AQHA_FEES : JC_FEES;
+}
+
+/** A confirmed age tier, otherwise the owner checks the live schedule. */
+export function feeLine(doc: RegistryDocument, months: number | null): string {
+  const confirmed = (doc.confidence ?? "").toLowerCase().startsWith("confirmed");
+  if (doc.id === "aqha-registration-application" && confirmed && months !== null) {
+    if (months < 7) return "$50 member, from foaling through the 7-month date";
+    if (months < 12) return "$75 member, through 12 months";
+    if (months < 24) return "$170 member, 13–24 months";
+    if (months < 36) return "$300 member, 25–36 months";
+    if (months < 48) return "$400 member, 37–48 months";
+    return "$500 member, past 48 months";
+  }
+  if (!confirmed || /unconfirmed|not stated|secondary/i.test(`${doc.fees} ${doc.confidence ?? ""}`) || !/\$\d/.test(doc.fees)) {
+    return "Check current fee";
+  }
+  const sentence = doc.fees.split(". ")[0] ?? "";
+  return sentence.length > 120 ? "Check current fee" : sentence;
+}
+
+export function deadlineWarning(doc: RegistryDocument, months: number | null): string | null {
+  if (months === null) return null;
+  if (doc.id === "aqha-registration-application") {
+    if (months >= 48) return "This horse is past 48 months. AQHA requires parentage verification, and this is the highest fee tier.";
+    if (months >= 36) return "This horse is past 36 months. The fee steps up again at 48 months.";
+    if (months >= 24) return "This horse is past 24 months. The fee steps up again at 36 months.";
+    if (months >= 12) return "This horse is past 12 months. The fee steps up again at 24 months.";
+    if (months >= 7) return "This foal is past 7 months and still inside the first year. The fee steps up at 12 months.";
+    return "This foal is inside the first 7 months. The fee steps up at 7 months, then at 12, 24, 36 and 48 months.";
+  }
+  if (doc.id === "jc-foal-registration" && months >= 12) return "This horse is past one year from foaling. Late registration fees can apply. Check the current fee.";
+  if (doc.id === "jc-foal-registration" && months >= 10) return "The base registration fee needs every requirement complete within one year of foaling.";
+  if (doc.id === "jc-live-foal-report" && months >= 1) return "A live foal report is due within 30 days of foaling.";
+  return null;
+}
+
+export function wantsPhotos(doc: RegistryDocument): boolean {
+  return doc.attachments.some((line) => /photo/i.test(line)) || /registration/i.test(doc.category);
+}
+
+export const registryFilings = {
+  documents: (horseId: string) =>
+    api.get<{ documents: RegistryDocument[] }>(`/api/my-horses/${horseId}/filings/documents`),
+  list: (horseId: string) => api.get<{ filings: RegistryFiling[] }>(`/api/my-horses/${horseId}/filings`),
+  save: (horseId: string, body: { documentId: string; draft: Record<string, string>; markingsConfirmed: boolean; photoSlots: string[] }) =>
+    api.post<{ filing: RegistryFiling }>(`/api/my-horses/${horseId}/filings`, body),
+  submit: (horseId: string, filingId: string) =>
+    api.post<{ filing: RegistryFiling }>(`/api/my-horses/${horseId}/filings/${filingId}/submit`, {}),
+  confirmation: (horseId: string, filingId: string, file: Blob, type: string) =>
+    apiUpload<{ filing: RegistryFiling }>(`/api/my-horses/${horseId}/filings/${filingId}/confirmation`, file, { "Content-Type": type }),
+};

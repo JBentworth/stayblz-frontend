@@ -6,6 +6,7 @@ import { useTheme } from "../../theme";
 import { useUpdates } from "../../components/updates/UpdatesContext";
 import type { User } from "../../types";
 import AccountHeader from "./AccountNav";
+import MembershipCard from "../../registry/MembershipCard";
 
 export default function AccountPreferences() {
   const { user, acceptUser } = useAuth();
@@ -71,6 +72,7 @@ export default function AccountPreferences() {
         )}
         {notice && <p role="status">{notice}</p>}
       </section>
+      <MembershipCard />
       </div>
     </>
   );

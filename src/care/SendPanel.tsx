@@ -1,10 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { community, errorText, type Person } from "../components/community/api";
 import { papers, type HorsePaper } from "../components/community/papers";
-import { ACCESS_LABEL, PROVIDER_LABEL, care, type CareAccess, type DefaultPayer, type ProviderType } from "./api";
+import { ACCESS_LABEL, PROVIDER_LABEL, care, sendAccess, type CareAccess, type ClaimStatus, type DefaultPayer, type ProviderType } from "./api";
 
-/** Send the horse to a trainer, vet or farrier. A new person gets a link the sender shares. Nothing is sent by Stayblz. */
-export default function SendPanel({ horseId, horseName }: { horseId: string; horseName: string }) {
+/** Send the horse to a trainer, vet or farrier. A pending claim can only grant View only. */
+export default function SendPanel({
+  horseId,
+  horseName,
+  ownership,
+  frozen = false,
+}: {
+  horseId: string;
+  horseName: string;
+  ownership: ClaimStatus;
+  frozen?: boolean;
+}) {
   const [providerType, setProviderType] = useState<ProviderType>("trainer");
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<Person[]>([]);
@@ -12,6 +22,7 @@ export default function SendPanel({ horseId, horseName }: { horseId: string; hor
   const [picked, setPicked] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const grant = sendAccess(ownership, frozen);
   const [access, setAccess] = useState<CareAccess>("view");
   const [payer, setPayer] = useState<DefaultPayer>("owner");
   const [list, setList] = useState<HorsePaper[]>([]);
@@ -143,16 +154,20 @@ export default function SendPanel({ horseId, horseName }: { horseId: string; hor
       {picked && <p className="care-note" role="status">Sending to {picked}.</p>}
       <fieldset className="care-choices">
         <legend className="care-kicker">Access</legend>
-        {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => (
-          <label key={value} className={`care-choice${access === value ? " is-on" : ""}`}>
-            <input type="radio" name="access" checked={access === value} onChange={() => setAccess(value)} />
-            <span>
-              <strong>{ACCESS_LABEL[value]}</strong>
-              {value === "edit_records_and_bill" && <small>Billing comes later. Nothing is charged now.</small>}
-            </span>
-          </label>
-        ))}
+        {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => {
+          const locked = !grant.allowed.includes(value);
+          return (
+            <label key={value} className={`care-choice${access === value ? " is-on" : ""}${locked ? " is-locked" : ""}`}>
+              <input type="radio" name="access" checked={access === value} disabled={locked} onChange={() => setAccess(value)} />
+              <span>
+                <strong>{ACCESS_LABEL[value]}</strong>
+                {value === "edit_records_and_bill" && <small>Billing comes later. Nothing is charged now.</small>}
+              </span>
+            </label>
+          );
+        })}
       </fieldset>
+      {grant.note && <p className="care-note">{grant.note}</p>}
       {list.length > 0 && (
         <fieldset className="care-choices">
           <legend className="care-kicker">Papers to share</legend>
@@ -185,7 +200,7 @@ export default function SendPanel({ horseId, horseName }: { horseId: string; hor
           </div>
         </div>
       )}
-      <button type="submit" className="cm-btn cm-btn-primary" disabled={busy || (!providerId && !email.trim() && !phone.trim())}>
+      <button type="submit" className="cm-btn cm-btn-primary" disabled={busy || grant.allowed.length === 0 || (!providerId && !email.trim() && !phone.trim())}>
         {busy ? "Sending…" : "Send"}
       </button>
     </form>

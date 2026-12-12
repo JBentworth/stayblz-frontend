@@ -10,12 +10,17 @@ import { useConfirm } from "../components/ui/Confirm";
 import { removeStablePhoto, stablePhotoUrl, uploadStablePhoto } from "../components/stablePhoto";
 import "../components/stable-glass.css";
 import { fmtDay } from "../appTime";
+import { ownerClaimLabel } from "../care/api";
 
 type Whose = "all" | "stable" | "client";
 const isClient = (i: InventoryItem) => i.ownership === "client";
 /** Linked to someone on this stable's team (the server drops the link when they leave). */
 const isTeamClient = (i: InventoryItem) => isClient(i) && !!i.clientUserId;
 const photoOf = (i: InventoryItem) => (i.photoVersion ? stablePhotoUrl(i.id, i.photoVersion) : null);
+const sentByOwner = (claim: InventoryItem["ownerClaim"]) => {
+  const label = ownerClaimLabel(claim);
+  return label ? `Sent by owner · ${label}` : "Sent by owner";
+};
 
 function statusChip(status: string): string {
   switch (status) {
@@ -235,7 +240,7 @@ export default function Inventory() {
                         <div className="n">{i.horseName}</div>
                         <div className="b">{i.breed}</div>
                         {i.ownerHorseId && (
-                          <div className="b">Sent by owner · {i.ownerClaim === "verified" ? "Verified owner" : "Claim pending"}</div>
+                          <div className="b">{sentByOwner(i.ownerClaim)}</div>
                         )}
                       </span>
                     </div>
@@ -376,7 +381,7 @@ export default function Inventory() {
               {isClient(selected) && <span className="chip grey">Client's horse</span>}
               {selected.ownerHorseId && (
                 <span className="chip grey">
-                  Sent by owner · {selected.ownerClaim === "verified" ? "Verified owner" : "Claim pending"}
+                  {sentByOwner(selected.ownerClaim)}
                 </span>
               )}
               <span className="chip grey">{selected.breed}</span>

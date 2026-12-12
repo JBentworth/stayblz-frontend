@@ -16,7 +16,8 @@ import {
 } from "../components/community/api";
 import AddToVirtualButton from "../components/virtual/AddToVirtualButton";
 import RaceDataLink from "../components/community/RaceDataLink";
-import HorsePapers from "../components/community/HorsePapers";
+import RegistrySection from "../registry/RegistrySection";
+import BreedConfirm from "../registry/BreedConfirm";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
 import { HorseViewer } from "../components/community/HorseShare";
 
@@ -144,6 +145,10 @@ export default function HorseProfile() {
           </div>
           <h1>{horse.name}</h1>
           <p className="cm-horse-sub">{[horse.breed, age !== null ? `${age} yrs` : "", horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
+          {horse.mine && <BreedConfirm horse={horse} onConfirmed={() => setHorse((cur) => (cur ? { ...cur, breedSource: "registry_confirmed", registryDocumented: true, breedConfirmationNeeded: false } : cur))} />}
+          {(horse.registryDocumented || horse.owned || horse.breedSource === "registry_confirmed") && (
+            <p className="care-badge">Registry papers on file</p>
+          )}
           <dl className="cm-big-stats">
             <div><dt>Starts</dt><dd>{horse.stats.starts}</dd></div>
             <div><dt>Record</dt><dd>{horse.stats.wins}-{horse.stats.places}-{horse.stats.shows}</dd></div>
@@ -161,7 +166,7 @@ export default function HorseProfile() {
             <Link to={`/community/people/${horse.owner.id}`} className="cm-owner-id">
               <Avatar id={horse.owner.id} name={horse.owner.name} size={40} />
               <span>
-                <small>{horse.owned ? "Verified owner" : "Listed by"}</small>
+                <small>{horse.registryDocumented || horse.owned ? "Registry papers on file" : "Listed by"}</small>
                 <strong>{horse.owner.name}{horse.owner.me && " (you)"}</strong>
               </span>
             </Link>
@@ -246,8 +251,7 @@ export default function HorseProfile() {
 
           <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
 
-          {/* Microchip / ID, Coggins, health certificate, registration papers: the owners only (server-checked). */}
-          {horse.mine && <HorsePapers horseId={horse.id} horseName={horse.name} />}
+          {horse.mine && <RegistrySection horse={horse} />}
 
           <section className="cm-stack" aria-labelledby="cm-horse-posts">
             <h2 id="cm-horse-posts" className="cm-section-title">Updates about {horse.name}</h2>

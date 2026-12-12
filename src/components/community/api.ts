@@ -77,8 +77,25 @@ export type Horse = {
   stats: HorseStats;
   /** The viewer owns it: as its lead owner or as a co-owner. */
   mine: boolean;
-  /** Care network: true only when ownership is verified. A listing is not ownership. */
+  /** True only when a Jockey Club or AQHA filing is on file. `owned` is the old name for the same flag. */
+  registryDocumented?: boolean;
+  /** Same boolean as `registryDocumented`. A listing is not ownership. */
   owned?: boolean;
+  /** Shown with every ownership response. */
+  disclaimer?: string;
+  /** Present when the horse payload includes the care-network state. */
+  ownershipStatus?: "unverified" | "claim_pending" | "held" | "registry_documented" | "rejected";
+  /** JC or AQHA, when a filing is on the horse. */
+  registry?: string;
+  registrationNumber?: string;
+  ownershipFrozen?: boolean;
+  /** `owner_entered` until a registry filing matches. Then `registry_confirmed` and the breed locks. */
+  breedSource?: "owner_entered" | "registry_confirmed";
+  breedConfirmationNeeded?: boolean;
+  /** Where the owner forwards a registry confirmation email for this horse. */
+  forwardingAddress?: string;
+  breedConfirmStatus?: "in_review" | "confirmed" | "no_match" | null;
+  breedConfirmReason?: string;
   /** Owners only: lead owner (added the horse) or co-owner. */
   role?: HorseRole | null;
   /** Owners only: co-owners' edits to details and races wait for another owner's OK. */

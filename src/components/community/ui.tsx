@@ -5,6 +5,7 @@ import { useAuth } from "../../auth";
 import { isShareablePost } from "../../share/links";
 import { ShareButton } from "../../share/ShareButton";
 import "../../care/care.css";
+import BreedConfirm from "../../registry/BreedConfirm";
 import { useConfirm } from "../ui/Confirm";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
@@ -223,7 +224,8 @@ export function HorseCard({
         {careHref && horse.role !== "coowner" && (
           <Link className="cm-btn cm-btn-sm" to={careHref}>Care</Link>
         )}
-        {showOwnerTools && horse.owned && <p className="care-badge">Verified owner</p>}
+        {showOwnerTools && (horse.registryDocumented || horse.owned) && <p className="care-badge">Registry papers on file</p>}
+        {showOwnerTools && <BreedConfirm horse={horse} />}
         {showOwnerTools && (horse.role === "coowner" || !!horse.coOwners || !!horse.pendingChanges) && (
           <p className="cm-horse-owners">
             {(horse.role === "coowner" || !!horse.coOwners) && (

@@ -55,9 +55,9 @@ export interface InventoryItem {
   clientUserId?: string | null;
   /** Set when the horse has a photo: read it from stablePhotoUrl(id, photoVersion). */
   photoVersion?: string | null;
-  /** Set when a verified or pending owner sent this horse into the barn. */
+  /** Set when an owner sent this horse into the barn. */
   ownerHorseId?: string | null;
-  ownerClaim?: "verified" | "claimed_pending" | "held" | "rejected" | null;
+  ownerClaim?: "unverified" | "claim_pending" | "held" | "registry_documented" | "rejected" | "verified" | "claimed_pending" | null;
 }
 
 export interface TrackedHorse {
