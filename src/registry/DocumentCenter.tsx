@@ -254,7 +254,6 @@ function FormDetail({
     }
   }
 
-  const steps = doc.submission?.steps ?? [];
   return (
     <div className="dc-detail">
       <button type="button" className="cm-btn cm-btn-sm" onClick={onBack}>All forms</button>
@@ -271,14 +270,6 @@ function FormDetail({
         <ValuesPanel values={values} busy={busy} />
       )}
       {values && aqha && <ValuesPanel values={values} busy={false} />}
-      {steps.length > 0 && (
-        <div>
-          <h4>Where to send it</h4>
-          <ol className="dc-steps">
-            {steps.map((step) => <li key={step}>{step}</li>)}
-          </ol>
-        </div>
-      )}
       <SendChoice horseName={horseName} doc={doc} />
       <StatusTracker status={status} filing={doc.filing} />
       <button type="button" className="cm-btn" onClick={() => setSheet(true)}>Update status</button>
@@ -326,43 +317,44 @@ function ValuesPanel({ values, busy }: { values: PrefillValues | null; busy: boo
 function SendChoice({ horseName, doc }: { horseName: string; doc: RegistryForm }) {
   const channels = sendChannels(doc);
   const [picked, setPicked] = useState<"" | "email" | "mail">("");
-  const [copied, setCopied] = useState(false);
   if (!channels.length) return null;
-  const chosen = channels.find((item) => item.type === picked);
   const mailOnly = channels.length === 1 && channels[0].type === "mail";
+  const chosen = mailOnly ? channels[0] : channels.find((item) => item.type === picked);
   return (
     <div className="dc-send">
-      <h4>How you'll send it</h4>
-      <div className="cm-seg" role="group" aria-label="How you'll send it">
-        {channels.map((item) => (
-          <button key={item.type} type="button" aria-pressed={picked === item.type} onClick={() => setPicked(item.type === "email" ? "email" : "mail")}>
-            {item.type === "email" ? "Email" : "Mail"}
-          </button>
-        ))}
-      </div>
-      {mailOnly && <p className="care-note">{channels[0].notes || "The original certificate must be mailed."}</p>}
-      {chosen?.type === "mail" && !mailOnly && chosen.notes && <p className="care-note">{chosen.notes}</p>}
-      {chosen?.type === "mail" && chosen.address && <p>{chosen.address}</p>}
-      {chosen?.type === "email" && (
-        <div className="dc-email">
-          <p>
-            <strong>{chosen.to}</strong>
-          </p>
-          <div className="dc-email-actions">
-            <button
-              type="button"
-              className="cm-btn cm-btn-sm"
-              onClick={() => {
-                void navigator.clipboard.writeText(chosen.to || "").then(() => setCopied(true));
-              }}
-            >
-              {copied ? "Copied" : "Copy"}
+      <h4>Where to send it</h4>
+      {!mailOnly && (
+        <div className="cm-seg" role="group" aria-label="Where to send it">
+          {channels.map((item) => (
+            <button key={item.type} type="button" aria-pressed={picked === item.type} onClick={() => setPicked(item.type === "email" ? "email" : "mail")}>
+              {item.type === "email" ? "Email" : "Mail"}
             </button>
-            {chosen.mailto && <a className="cm-btn cm-btn-primary" href={chosen.mailto}>Open email</a>}
-          </div>
-          <p className="care-note">Attach the signed PDF for {horseName} and any photos before you send it. The email opens with the subject filled in and no message.</p>
+          ))}
         </div>
       )}
+      {chosen && <Destination horseName={horseName} channel={chosen} note={mailOnly ? (channels[0].notes || "The original certificate must be mailed.") : undefined} />}
+    </div>
+  );
+}
+
+function Destination({ horseName, channel, note }: { horseName: string; channel: { type: string; to?: string | null; address?: string | null; mailto?: string | null; notes?: string | null }; note?: string }) {
+  const [copied, setCopied] = useState(false);
+  const text = channel.type === "email" ? channel.to || "" : channel.address || "";
+  return (
+    <div className="dc-email">
+      {text && <p><strong>{text}</strong></p>}
+      <div className="dc-email-actions">
+        {text && (
+          <button type="button" className="cm-btn cm-btn-sm" onClick={() => { void navigator.clipboard.writeText(text).then(() => setCopied(true)); }}>
+            {copied ? "Copied" : "Copy"}
+          </button>
+        )}
+        {channel.type === "email" && channel.mailto && <a className="cm-btn cm-btn-primary" href={channel.mailto}>Open email</a>}
+      </div>
+      {channel.type === "email" && (
+        <p className="care-note">Attach the signed PDF for {horseName} and any photos before you send it. The email opens with the subject filled in and no message.</p>
+      )}
+      {channel.type === "mail" && (note || channel.notes) && <p className="care-note">{note || channel.notes}</p>}
     </div>
   );
 }

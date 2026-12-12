@@ -130,7 +130,7 @@ test("AQHA email and mail-only send options fit and do not overflow", async ({ p
     expect(await page.getByRole("button", { name: "Email", exact: true }).evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     expect(await overflow()).toBeLessThanOrEqual(1);
     if (size.width === 1280 || size.width === 390) {
-      await page.getByRole("heading", { name: "How you'll send it" }).evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await page.getByRole("heading", { name: "Where to send it" }).evaluate((node) => node.scrollIntoView({ block: "center" }));
       await settle();
       await page.screenshot({ path: `/opt/cursor/artifacts/dc-email-${size.width}.png` });
       await page.getByRole("heading", { name: "Your filing record" }).evaluate((node) => node.scrollIntoView({ block: "center" }));
@@ -141,11 +141,12 @@ test("AQHA email and mail-only send options fit and do not overflow", async ({ p
     await page.getByRole("button", { name: "All forms" }).click();
     await page.getByRole("button", { name: /Transfer Report/ }).click();
     await expect(page.getByRole("button", { name: "Email", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Mail", exact: true })).toHaveCount(0);
+    await expect(page.getByText("AQHA, P.O. Box 200, Amarillo, TX 79168")).toBeVisible();
     await expect(page.getByText("The original certificate must be mailed.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Mail", exact: true })).toHaveAttribute("aria-pressed", "false");
     expect(await overflow()).toBeLessThanOrEqual(1);
     if (size.width === 1280 || size.width === 390) {
-      await page.getByRole("heading", { name: "How you'll send it" }).evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await page.getByRole("heading", { name: "Where to send it" }).evaluate((node) => node.scrollIntoView({ block: "center" }));
       await settle();
       await page.screenshot({ path: `/opt/cursor/artifacts/dc-mail-${size.width}.png` });
     }
