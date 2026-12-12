@@ -77,6 +77,8 @@ export type Horse = {
   stats: HorseStats;
   /** The viewer owns it: as its lead owner or as a co-owner. */
   mine: boolean;
+  /** Care network: true only when ownership is verified. A listing is not ownership. */
+  owned?: boolean;
   /** Owners only: lead owner (added the horse) or co-owner. */
   role?: HorseRole | null;
   /** Owners only: co-owners' edits to details and races wait for another owner's OK. */

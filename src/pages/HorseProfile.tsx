@@ -161,7 +161,7 @@ export default function HorseProfile() {
             <Link to={`/community/people/${horse.owner.id}`} className="cm-owner-id">
               <Avatar id={horse.owner.id} name={horse.owner.name} size={40} />
               <span>
-                <small>{coOwners.length ? "Lead owner" : "Owned by"}</small>
+                <small>{horse.owned ? "Verified owner" : "Listed by"}</small>
                 <strong>{horse.owner.name}{horse.owner.me && " (you)"}</strong>
               </span>
             </Link>

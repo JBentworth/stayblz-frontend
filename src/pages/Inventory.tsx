@@ -234,6 +234,9 @@ export default function Inventory() {
                       <span>
                         <div className="n">{i.horseName}</div>
                         <div className="b">{i.breed}</div>
+                        {i.ownerHorseId && (
+                          <div className="b">Sent by owner · {i.ownerClaim === "verified" ? "Verified owner" : "Claim pending"}</div>
+                        )}
                       </span>
                     </div>
                   </td>
@@ -371,6 +374,11 @@ export default function Inventory() {
                 {selected.status}
               </span>
               {isClient(selected) && <span className="chip grey">Client's horse</span>}
+              {selected.ownerHorseId && (
+                <span className="chip grey">
+                  Sent by owner · {selected.ownerClaim === "verified" ? "Verified owner" : "Claim pending"}
+                </span>
+              )}
               <span className="chip grey">{selected.breed}</span>
               <span className="chip grey">
                 {selected.sex}, {selected.age} yo

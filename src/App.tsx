@@ -75,6 +75,9 @@ const UpdatesAdmin = page(() => import("./pages/admin/UpdatesAdmin"));
 const RacingAdmin = page(() => import("./pages/admin/RacingAdmin"));
 const RaceDayEditor = page(() => import("./pages/admin/RaceDayEditor"));
 const BillingAdmin = page(() => import("./pages/admin/BillingAdmin"));
+const CarePage = page(() => import("./care/CarePage"));
+const InvitesPage = page(() => import("./care/InvitesPage"));
+const InvitePage = page(() => import("./care/InvitePage"));
 
 // Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
 if (sessionHint() === "in") Dashboard.preload();
@@ -187,6 +190,8 @@ export default function App() {
         />
         {/* A feed post shared outside Stayblz. Logged-out visitors can read it. */}
         <Route path="/p/:id" element={<PublicPost />} />
+        <Route path="/care/invite/:token" element={<InvitePage />} />
+        <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="*" element={<SignedOutFallback />} />
       </Routes>
       </Suspense>
@@ -238,6 +243,10 @@ export default function App() {
         <Route path="/account/preferences" element={<AccountPreferences />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
         <Route path="/account/horses" element={<MyHorses />} />
+        <Route path="/account/horses/:horseId/care" element={<CarePage />} />
+        <Route path="/care/invites" element={<InvitesPage />} />
+        <Route path="/care/invite/:token" element={<InvitePage />} />
+        <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
         <Route path="/stayblz-data" element={<StayblzData />} />
         <Route path="/community/people/:id" element={<MemberProfile />} />

@@ -1,0 +1,61 @@
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { community, errorText, type HorseDetail } from "../components/community/api";
+import AccessPanel from "./AccessPanel";
+import ClaimOwnership from "./ClaimOwnership";
+import CareRecords from "./CareRecords";
+import SendPanel from "./SendPanel";
+import "./care.css";
+
+const PANELS = ["claim", "send", "records", "access"] as const;
+type Panel = (typeof PANELS)[number];
+
+/** My horses → one horse → care: claim, send, records, and access. */
+export default function CarePage() {
+  const { horseId = "" } = useParams();
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("panel");
+  const panel: Panel = PANELS.includes(asked as Panel) ? (asked as Panel) : "claim";
+  const [horse, setHorse] = useState<HorseDetail | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    community
+      .horse(horseId)
+      .then((r) => live && setHorse(r.horse))
+      .catch((e) => live && setError(errorText(e, "This horse isn't available.")));
+    return () => {
+      live = false;
+    };
+  }, [horseId]);
+
+  const lead = horse?.mine && horse.role !== "coowner";
+
+  return (
+    <div className="cm care-page">
+      <Link className="cm-btn care-back" to="/account/horses">Back to My horses</Link>
+      {error && <p className="cm-error" role="alert">{error}</p>}
+      {!horse && !error && <p role="status">Loading…</p>}
+      {horse && (
+        <>
+          <header className="care-head">
+            <p className="care-kicker">Care</p>
+            <h1>{horse.name}</h1>
+            {horse.owned ? <p className="care-badge">Verified owner</p> : <p className="care-note">Not shown as owned until a claim is verified.</p>}
+          </header>
+          <div className="care-tabs" role="group" aria-label="Care sections">
+            {lead && <button type="button" aria-pressed={panel === "claim"} onClick={() => setParams({ panel: "claim" })}>Claim ownership</button>}
+            {lead && <button type="button" aria-pressed={panel === "send"} onClick={() => setParams({ panel: "send" })}>Send</button>}
+            <button type="button" aria-pressed={panel === "records"} onClick={() => setParams({ panel: "records" })}>Records</button>
+            {lead && <button type="button" aria-pressed={panel === "access"} onClick={() => setParams({ panel: "access" })}>Access</button>}
+          </div>
+          {panel === "claim" && lead && <ClaimOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} owned={horse.owned} />}
+          {panel === "send" && lead && <SendPanel horseId={horse.id} horseName={horse.name} />}
+          {panel === "records" && <CareRecords horseId={horse.id} horseName={horse.name} />}
+          {panel === "access" && lead && <AccessPanel horseId={horse.id} horseName={horse.name} />}
+        </>
+      )}
+    </div>
+  );
+}

@@ -33,6 +33,7 @@ const prefixes = [
   "/community",
   "/tasks",
   "/welcome",
+  "/care/invites",
 ];
 
 export const isAppPath = (pathname: string) =>

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { isShareablePost } from "../../share/links";
 import { ShareButton } from "../../share/ShareButton";
+import "../../care/care.css";
 import { useConfirm } from "../ui/Confirm";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
@@ -175,11 +176,13 @@ export function HorseCard({
   showOwnerTools,
   onEdit,
   onShare,
+  careHref,
 }: {
   horse: Horse;
   showOwnerTools?: boolean;
   onEdit?: () => void;
   onShare?: () => void;
+  careHref?: string;
 }) {
   const age = horse.foaledYear ? `${new Date().getFullYear() - horse.foaledYear} yrs` : null;
   return (
@@ -217,6 +220,10 @@ export function HorseCard({
           )}
         </div>
         <p className="cm-horse-meta">{[horse.breed, age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        {careHref && horse.role !== "coowner" && (
+          <Link className="cm-btn cm-btn-sm" to={careHref}>Care</Link>
+        )}
+        {showOwnerTools && horse.owned && <p className="care-badge">Verified owner</p>}
         {showOwnerTools && (horse.role === "coowner" || !!horse.coOwners || !!horse.pendingChanges) && (
           <p className="cm-horse-owners">
             {(horse.role === "coowner" || !!horse.coOwners) && (
