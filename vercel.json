@@ -3,8 +3,8 @@
     {"source":"/:path*","has":[{"type":"host","value":"stayblz-frontend.vercel.app"}],"destination":"https://stayblz-app.com/:path*","permanent":true}
   ],
   "rewrites": [
-    {"source":"/api/:path*","destination":"https://api.stayblz-app.com/api/:path*"},
-    { "source": "/(.*)", "destination": "/index.html" }
+    {"source":"/api/((?!og/).*)","destination":"https://api.stayblz-app.com/api/$1"},
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

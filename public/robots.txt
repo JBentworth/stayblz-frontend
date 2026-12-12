@@ -2,6 +2,8 @@
 # Signed-in areas and private links are left out; they need an account anyway.
 User-agent: *
 Allow: /
+# The framed share card is a public image. It has to stay reachable when the rest of /api/ is private.
+Allow: /api/og/
 Disallow: /api/
 Disallow: /auth/
 Disallow: /welcome

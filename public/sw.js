@@ -3,7 +3,7 @@
    Stayblz Paddock: calls and meetings; "alert": every other feature — stables, Community, security, news… — worded by
    the server, so new kinds need no change here), opens the exact chat/message when one is tapped, and keeps this device
    registered when the browser renews its push address. A ringing call stays until answered (Join / Decline). */
-/* v11: the splash fills the iPhone home-indicator strip. A /p/ page is still not saved as the offline shell. */
+/* v11: the splash fills the iPhone home-indicator strip, and care network pages are in this shell. A /p/ page is still not saved as the offline shell. */
 const VERSION = "stayblz-v11";
 /* Each page is its own small file since v0.32, so one release is about 90 files. Room for two releases. */
 const MAX_ASSETS = 220;

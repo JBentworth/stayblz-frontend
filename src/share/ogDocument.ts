@@ -3,6 +3,7 @@
  * (social crawlers) and by tests. No browser or Node APIs.
  */
 
+import { framedImageUrl, publicImageId, FRAME_HEIGHT, FRAME_WIDTH } from "./frame.js";
 import { canonicalPostUrl, POST_ID } from "./links.js";
 
 export const DEFAULT_SHARE_IMAGE = "https://stayblz-app.com/share/stayblz-og.png";
@@ -34,6 +35,8 @@ export type ShareMeta = {
   imageAlt: string;
   imageWidth?: number;
   imageHeight?: number;
+  /** og:image:type, when the card image has a known format. */
+  imageType?: string;
 };
 
 const str = (value: unknown, max = 4000) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -194,6 +197,25 @@ export function buildShareMeta(post: PublicPost | null, pageUrl?: string): Share
   };
 }
 
+/**
+ * Crawlers get the framed 1200×630 card when the post has a public photo.
+ * Title, description, and the generic image (a post with no photo) stay as they are.
+ */
+export function withFramedImage(meta: ShareMeta, post: PublicPost | null, origin: string): ShareMeta {
+  const imageId = post ? publicImageId(post.images[0] ?? "", post.id) : null;
+  if (!post || !imageId) {
+    if (meta.image === DEFAULT_SHARE_IMAGE) return { ...meta, imageType: "image/png" };
+    return meta;
+  }
+  return {
+    ...meta,
+    image: framedImageUrl(origin, post.id, imageId),
+    imageWidth: FRAME_WIDTH,
+    imageHeight: FRAME_HEIGHT,
+    imageType: "image/png",
+  };
+}
+
 function escapeAttr(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -215,6 +237,7 @@ function metaTags(meta: ShareMeta): string {
     rows.push(`<meta property="og:image:width" content="${meta.imageWidth}" />`);
     rows.push(`<meta property="og:image:height" content="${meta.imageHeight}" />`);
   }
+  if (meta.imageType) rows.push(`<meta property="og:image:type" content="${escapeAttr(meta.imageType)}" />`);
   rows.push(`<meta property="og:image:alt" content="${escapeAttr(meta.imageAlt)}" />`);
   rows.push(`<meta name="twitter:card" content="summary_large_image" />`);
   rows.push(`<meta name="twitter:title" content="${escapeAttr(meta.title)}" />`);

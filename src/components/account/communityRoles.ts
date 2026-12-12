@@ -39,7 +39,7 @@ export const roleGroups: RoleGroup[] = [
     roles: [
       { value: "staff", label: "Groom or stable staff", hint: "Looks after horses every day in the yard or barn." },
       { value: "farrier", label: "Farrier", hint: "Shoes horses and looks after their feet." },
-      { value: "vet", label: "Equine vet", hint: "Keeps horses healthy and fit to race." },
+      { value: "vet", label: "Vet", hint: "Keeps horses healthy and fit to race." },
       { value: "equine_therapist", label: "Physio, dentist or therapist", hint: "Supports recovery, comfort and fitness." },
     ],
   },

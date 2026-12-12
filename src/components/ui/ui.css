@@ -279,6 +279,10 @@
 @keyframes sb-rise {
   from { opacity: 0; transform: translateY(10px); }
 }
+@media (prefers-reduced-motion: reduce) {
+  .ws-page > * > *,
+  .sb-stagger > * { animation: none; }
+}
 
 /* Thin gold bar across the top on every page change. */
 .sb-progress {

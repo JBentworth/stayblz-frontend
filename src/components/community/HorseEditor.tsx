@@ -389,6 +389,8 @@ function DetailsForm({
 
   // Linked to race data: those details update from it (the server keeps them as they are).
   const locked = !!horse?.raceData;
+  const papersLocked = !!horse?.breedConfirmed || !!horse?.registryDocumented;
+  const breedLocked = locked || papersLocked;
   return (
     <form className="cm-ed-form" onSubmit={submit} noValidate>
       {locked && (
@@ -404,7 +406,8 @@ function DetailsForm({
           </label>
           <label className="cm-field">
             <span>Breed</span>
-            <input value={f.breed} maxLength={60} list="cm-breeds" disabled={locked} onChange={(e) => set("breed", e.target.value)} placeholder="Thoroughbred" />
+            <input value={f.breed} maxLength={60} list="cm-breeds" disabled={breedLocked} onChange={(e) => set("breed", e.target.value)} placeholder="Thoroughbred" />
+            {papersLocked && <small>Registry papers on file</small>}
             <datalist id="cm-breeds">
               {["Thoroughbred", "Quarter Horse", "Standardbred", "Arabian", "Appaloosa", "Paint", "Warmblood"].map((b) => <option key={b} value={b} />)}
             </datalist>
