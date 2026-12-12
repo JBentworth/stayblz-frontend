@@ -54,6 +54,16 @@ export function framedImageUrl(origin: string, postId: string, imageId: string):
   return `${origin.replace(/\/+$/, "")}/api/og/post/${postId}/${imageId}`;
 }
 
+/**
+ * The framed card is a JPEG unless STAYBLZ_OG_JPEG is 0, false, or off.
+ * The same flag is read by the preview tags and by the image function.
+ */
+export function framedImageType(): "image/jpeg" | "image/png" {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.STAYBLZ_OG_JPEG;
+  if (env === "0" || env === "false" || env === "off") return "image/png";
+  return "image/jpeg";
+}
+
 export type FrameBox = { x: number; y: number; width: number; height: number };
 
 export type CardLayout = {

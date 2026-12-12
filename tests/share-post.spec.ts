@@ -3,9 +3,11 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { boxesSeparated, cardLayout, containSize, FRAME_BOX, FRAME_EDGE, FRAME_HEIGHT, FRAME_WIDTH, publicImageId } from "../src/share/frame";
 import { decodePng, encodePng, blurAndDarken } from "../api/og/raster";
+import { pngToJpeg } from "../api/og/jpeg";
 import { buildShareMeta, injectShareMeta, parsePublicPost, previewCardHtml, shareDescription, withFramedImage } from "../src/share/ogDocument";
 import { attributionFromSearch, isShareablePost, shareUrl } from "../src/share/links";
 import { examplePublicPost } from "../src/share/examples";
+import { warmFramedCards } from "../src/share/warmCard";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const ART = "/opt/cursor/artifacts";
@@ -183,11 +185,39 @@ test("share links, attribution, and preview tags", () => {
   );
   expect(framed.imageWidth).toBe(1200);
   expect(framed.imageHeight).toBe(630);
-  expect(framed.imageType).toBe("image/png");
+  expect(framed.imageType).toBe("image/jpeg");
   const framedHtml = injectShareMeta("<html><head><title>x</title></head><body></body></html>", framed);
-  expect(framedHtml).toContain('property="og:image:type" content="image/png"');
+  expect(framedHtml).toContain('property="og:image:type" content="image/jpeg"');
+  expect(framedHtml).toContain(`property="og:image:secure_url" content="${framed.image}"`);
   expect(framedHtml).toContain('property="og:image:width" content="1200"');
   expect(framedHtml).toContain('property="og:image:height" content="630"');
+  expect(framedHtml).not.toContain("fb:app_id");
+  const previousFlag = process.env.STAYBLZ_OG_JPEG;
+  process.env.STAYBLZ_OG_JPEG = "0";
+  expect(withFramedImage(flyerMeta, card, "https://stayblz-preview.example").imageType).toBe("image/png");
+  if (previousFlag === undefined) delete process.env.STAYBLZ_OG_JPEG;
+  else process.env.STAYBLZ_OG_JPEG = previousFlag;
+  const seen: string[] = [];
+  const previousFetch = globalThis.fetch;
+  const previousLocation = (globalThis as { location?: { origin: string } }).location;
+  globalThis.fetch = ((input: RequestInfo | URL) => {
+    seen.push(String(input));
+    return Promise.resolve(new Response(null, { status: 200 }));
+  }) as typeof fetch;
+  (globalThis as { location: { origin: string } }).location = { origin: "https://stayblz-preview.example" };
+  warmFramedCards("8c1a0c2e-6b4a-4f0e-9c1d-2a4b6d8e0f11", ["91b2c3d4-e5f6-4789-a012-b3c4d5e6f708"]);
+  expect(seen).toEqual([
+    "https://stayblz-preview.example/api/og/post/8c1a0c2e-6b4a-4f0e-9c1d-2a4b6d8e0f11/91b2c3d4-e5f6-4789-a012-b3c4d5e6f708",
+  ]);
+  warmFramedCards("not an id", ["91b2c3d4-e5f6-4789-a012-b3c4d5e6f708"]);
+  expect(seen).toHaveLength(1);
+  process.env.STAYBLZ_OG_JPEG = "0";
+  warmFramedCards("8c1a0c2e-6b4a-4f0e-9c1d-2a4b6d8e0f11", ["91b2c3d4-e5f6-4789-a012-b3c4d5e6f708"]);
+  expect(seen).toHaveLength(1);
+  if (previousFlag === undefined) delete process.env.STAYBLZ_OG_JPEG;
+  else process.env.STAYBLZ_OG_JPEG = previousFlag;
+  globalThis.fetch = previousFetch;
+  (globalThis as { location?: { origin: string } }).location = previousLocation;
   expect(framedHtml).toContain('name="twitter:card" content="summary_large_image"');
   expect(framedHtml).toContain(`name="twitter:image" content="${framed.image}"`);
   expect(publicImageId(flyer, card?.id ?? "")).toBe("91b2c3d4-e5f6-4789-a012-b3c4d5e6f708");
@@ -235,6 +265,10 @@ test("share links, attribution, and preview tags", () => {
   const washed = new Uint8Array(8 * 8 * 4).fill(255);
   blurAndDarken(washed, 8, 8);
   expect(washed[0]).toBeLessThan(180);
+  const jpeg = pngToJpeg(encodePng(8, 8, washed));
+  expect(jpeg[0]).toBe(0xff);
+  expect(jpeg[1]).toBe(0xd8);
+  expect(jpeg.byteLength).toBeLessThan(300_000);
   const textless = card ? { ...card, text: "", images: [] } : null;
   const bareCard = withFramedImage(buildShareMeta(textless), textless, "https://stayblz-app.com");
   expect(bareCard.image).toBe("https://stayblz-app.com/share/stayblz-og.png");
