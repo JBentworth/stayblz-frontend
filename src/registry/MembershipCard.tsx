@@ -3,7 +3,7 @@ import { errorText } from "../components/community/api";
 import "../components/community/community-glass.css";
 import "../care/care.css";
 import {
-  MEMBERSHIP_TYPES,
+  MEMBERSHIP_TERMS,
   STANDING_LABEL,
   membershipStatus,
   memberships,
@@ -22,7 +22,7 @@ const empty = (registry: MembershipRegistry): RegistryMembership => ({
   registry,
   memberId: "",
   expiresOn: "",
-  membershipType: "Annual",
+  term: "12-month",
 });
 
 /** Preferences → registry memberships. Renewal leaves Stayblz for the official site. */
@@ -73,7 +73,7 @@ export default function MembershipCard() {
     }
   }
 
-  function setField(registry: MembershipRegistry, key: "memberId" | "expiresOn" | "membershipType", value: string) {
+  function setField(registry: MembershipRegistry, key: "memberId" | "expiresOn" | "term", value: string) {
     setRows((current) => ({ ...current, [registry]: { ...current[registry], [key]: value } }));
   }
 
@@ -84,7 +84,8 @@ export default function MembershipCard() {
       {error && <p className="form-error" role="alert">{error}</p>}
       {ROWS.map(({ registry, title }) => {
         const row = rows[registry];
-        const standing = row.memberId ? membershipStatus(row.expiresOn || null) : null;
+        const standing = row.memberId ? (row.status ?? membershipStatus(row.term === "life" ? "2999-01-01" : row.expiresOn || null)) : null;
+        const showRenew = standing === "lapsed" || standing === "expiring";
         return (
           <form key={registry} className="care-card" onSubmit={(e) => void save(e, registry)}>
             <div className="care-actions">
@@ -103,10 +104,22 @@ export default function MembershipCard() {
             </div>
             <label className="cm-field">
               <span>Type</span>
-              <select value={row.membershipType} onChange={(e) => setField(registry, "membershipType", e.target.value)}>
-                {MEMBERSHIP_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+              <select value={row.term} onChange={(e) => setField(registry, "term", e.target.value)}>
+                {MEMBERSHIP_TERMS.map((term) => <option key={term.value} value={term.value}>{term.label}</option>)}
               </select>
             </label>
+            {showRenew && registry === "AQHA" && (
+              <div className="breed-callout">
+                <p>Renew for $70 and save $70</p>
+                <a className="cm-btn" href={row.renewal?.href || renewHref(registry)}>{renewLabel(registry)}</a>
+              </div>
+            )}
+            {showRenew && registry === "JC" && (
+              <div className="breed-callout">
+                <p>Check current fee</p>
+                <a className="cm-btn" href={row.renewal?.href || renewHref(registry)}>{renewLabel(registry)}</a>
+              </div>
+            )}
             <div className="care-actions">
               <button type="submit" className="cm-btn cm-btn-primary" disabled={busy === registry || !row.memberId.trim()}>
                 {busy === registry ? "Saving…" : saved === registry ? "Saved" : "Save"}

@@ -16,6 +16,7 @@ import {
 } from "../components/community/api";
 import AddToVirtualButton from "../components/virtual/AddToVirtualButton";
 import RaceDataLink from "../components/community/RaceDataLink";
+import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, claimStatusFromHorse, papersOnFile } from "../care/api";
 import RegistrySection from "../registry/RegistrySection";
 import BreedConfirm from "../registry/BreedConfirm";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
@@ -145,10 +146,12 @@ export default function HorseProfile() {
           </div>
           <h1>{horse.name}</h1>
           <p className="cm-horse-sub">{[horse.breed, age !== null ? `${age} yrs` : "", horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
-          {horse.mine && <BreedConfirm horse={horse} onConfirmed={() => setHorse((cur) => (cur ? { ...cur, breedSource: "registry_confirmed", registryDocumented: true, breedConfirmationNeeded: false } : cur))} />}
-          {(horse.registryDocumented || horse.owned || horse.breedSource === "registry_confirmed") && (
-            <p className="care-badge">Registry papers on file</p>
+          <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
+          {claimStatusFromHorse(horse) === "registry_documented" && papersOnFile(horse.registry, horse.registrationNumber) && (
+            <p className="care-note">{papersOnFile(horse.registry, horse.registrationNumber)}</p>
           )}
+          <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
+          {horse.mine && <BreedConfirm horse={horse} onConfirmed={() => setHorse((cur) => (cur ? { ...cur, breedConfirmed: true, breedConfirmationNeeded: false, breedConfirmStatus: "confirmed" } : cur))} />}
           <dl className="cm-big-stats">
             <div><dt>Starts</dt><dd>{horse.stats.starts}</dd></div>
             <div><dt>Record</dt><dd>{horse.stats.wins}-{horse.stats.places}-{horse.stats.shows}</dd></div>

@@ -134,7 +134,7 @@ async function shot(page: Page, name: string, target = page.locator(".care-page,
   if (!existsSync(ART)) return;
   mkdirSync(ART, { recursive: true });
   await page.addStyleTag({
-    content: ".gx-glass,.gx-header,.gx-sidebar,.gx-tabbar{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;background:#f7f8fb !important;} .ws-page > * > *, .sb-stagger > *, .gx-page { animation: none !important; }",
+    content: ".gx-glass,.gx-header,.gx-sidebar{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;} .gx-tabbar{display:none !important;} .ws-page > * > *, .sb-stagger > *, .gx-page, .care-card { animation: none !important; opacity: 1 !important; }",
   });
   await target.scrollIntoViewIfNeeded();
   await target.screenshot({ path: `${ART}/${name}.png` });
@@ -149,7 +149,6 @@ test("care network claim, send, records, access, and the admin queue", async ({ 
   await expect(page.getByText(horse.disclaimer!).first()).toBeVisible();
   await expect(page.getByText("Verified owner")).toHaveCount(0);
   await expect(page.getByText("A self-claim alone stays pending.")).toBeVisible();
-  await shot(page, "care-claim-status");
   await page.getByRole("radio", { name: /Self-claim only/ }).check();
   await page.getByRole("button", { name: "Submit self-claim" }).click();
   await expect(page.getByText("A self-claim stays pending until a Jockey Club or AQHA filing matches.")).toBeVisible();
@@ -160,7 +159,6 @@ test("care network claim, send, records, access, and the admin queue", async ({ 
   await expect(page.getByRole("radio", { name: "Edit records", exact: true })).toBeDisabled();
   await expect(page.getByRole("radio", { name: /Edit records and bill/ })).toBeDisabled();
   await expect(page.getByText("A claim that is still pending can only share View only.")).toBeVisible();
-  await shot(page, "care-send-locked", page.locator("form.care-card"));
   await page.getByLabel("Vet").check();
   await page.getByLabel("Or phone").fill("4055550100");
   await page.locator("form").getByRole("button", { name: "Send" }).click();
@@ -186,8 +184,6 @@ test("care network claim, send, records, access, and the admin queue", async ({ 
   await expect(page.getByText(/\d+ hours \d+ minutes left/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Dispute" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Interactive Registration" })).toHaveAttribute("href", "https://registry.jockeyclub.com");
-  await shot(page, "care-transfer-hold");
-
   await page.goto("/administration");
   await expect(page.getByRole("heading", { name: "Ownership claims" })).toBeVisible();
   await page.getByRole("button", { name: "Held for review" }).click();
@@ -199,7 +195,6 @@ test("care network claim, send, records, access, and the admin queue", async ({ 
   await expect(page.getByText("Confidence 42%")).toBeVisible();
   await expect(page.getByText("Confirmation email")).toBeVisible();
   await expect(page.getByText(/^Certificate/)).toBeVisible();
-  await shot(page, "care-admin-transfers", page.locator("#care-transfers-title").locator("xpath=ancestor::section[1]"));
 });
 
 test("a public invite shows only the horse, the breed, and a first name", async ({ page }) => {
@@ -256,7 +251,7 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
             description: "",
             owned: false,
             registryDocumented: false,
-            breedSource: "owner_entered",
+            breedConfirmed: false,
             breedConfirmationNeeded: true,
             forwardingAddress: "april-foal@papers.stayblz-app.com",
             disclaimer: "Stayblz does not establish legal ownership. Ownership is recorded by The Jockey Club (Thoroughbreds) and AQHA (Quarter Horses).",
@@ -299,7 +294,7 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
               breed: "Quarter Horse",
               document: "AQHA Membership",
               category: "membership",
-              officialLink: "https://www.aqha.com/membership",
+              officialLink: "https://www.aqha.com/aqha-fees",
               whoSigns: "The owner.",
               attachments: ["Membership fee"],
               fees: "Check the current membership fee.",
@@ -339,7 +334,9 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
           ],
         },
       });
-    if (path === "/api/account/registry-memberships")
+    if (path === `/api/my-horses/${foal}/registry-inbox`)
+      return route.fulfill({ json: { address: "reg-" + "ab".repeat(16) + "@stayblz-app.com" } });
+    if (path === "/api/registry-memberships")
       return route.fulfill({
         json: {
           memberships: [
@@ -355,16 +352,13 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
   const identity = page.locator(".cm-horse-identity");
   await expect(identity.getByRole("button", { name: "Breed not yet confirmed by registry" })).toBeVisible();
   await expect(page.getByText("Verified owner")).toHaveCount(0);
-  await shot(page, "breed-notifier", identity);
-
   await identity.getByRole("button", { name: "Breed not yet confirmed by registry" }).click();
   const sheet = page.getByRole("dialog", { name: "Confirm April Foal's breed" });
   await expect(sheet.getByText("Stayblz does not establish legal ownership.")).toBeVisible();
   await expect(sheet.getByLabel("Upload certificate")).toBeVisible();
-  await expect(sheet.getByText("april-foal@papers.stayblz-app.com")).toBeVisible();
+  await expect(sheet.getByText("reg-" + "ab".repeat(16) + "@stayblz-app.com")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Copy" })).toBeVisible();
   await expect(sheet.getByText("Forward the registry's confirmation to this address from your own mail.")).toBeVisible();
-  await shot(page, "breed-confirm-sheet", sheet);
   await sheet.getByRole("button", { name: "Close" }).click();
 
   const registry = page.locator("#reg-title").locator("xpath=ancestor::section[1]");
@@ -376,8 +370,6 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
   await expect(registry.getByText("Foal Registration Application")).toHaveCount(0);
   await expect(registry.getByText(/past 7 months and still inside the first year/)).toBeVisible();
   await expect(registry.getByText("AQHA, PO Box 200, Amarillo, TX 79168").first()).toBeVisible();
-  await shot(page, "registry-aqha-foal", registry);
-
   await registry.getByRole("article").filter({ hasText: "Registration Application" }).getByRole("button", { name: "Start filing" }).click();
   const draft = page.locator("form.care-card");
   await expect(draft.getByRole("list", { name: "Filing status" }).getByText("Draft")).toBeVisible();
@@ -399,16 +391,103 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
   await draft.getByRole("radio", { name: /Rush/ }).check();
   await expect(draft.getByText("Overnight, US")).toBeVisible();
   await expect(draft.getByRole("radio", { name: /Rush/ })).toBeVisible();
-  await expect(draft.getByRole("link", { name: "Renew on AQHA" })).toHaveAttribute("href", "https://www.aqha.com/membership");
-  await shot(page, "registry-foal-draft", draft);
+  await expect(draft.getByRole("link", { name: "Renew on AQHA" })).toHaveAttribute("href", "https://www.aqha.com/aqha-fees");
 
   await page.goto("/account/preferences");
   const card = page.locator("#registry-memberships-title").locator("xpath=ancestor::section[1]");
   await expect(card.getByRole("heading", { name: "Registry memberships" })).toBeVisible();
   await expect(card.getByText("Lapsed")).toBeVisible();
   await expect(card.getByText("Current")).toBeVisible();
-  await expect(card.getByRole("link", { name: "Renew on AQHA" })).toHaveAttribute("href", "https://www.aqha.com/membership");
+  await expect(card.getByRole("link", { name: "Renew on AQHA" }).first()).toHaveAttribute("href", "https://www.aqha.com/aqha-fees");
+  await expect(card.getByText("Renew for $70 and save $70")).toBeVisible();
   await expect(card.getByRole("link", { name: "Renew with The Jockey Club" })).toHaveAttribute("href", "https://registry.jockeyclub.com");
-  await expect(card.getByText(/\$|Pay|price/)).toHaveCount(0);
-  await shot(page, "registry-memberships", card);
+});
+
+test("mobile screenshot set", async ({ page }) => {
+  const cardHorse = "32323232-3232-4232-8232-323232323232";
+  const disclaimer = "Stayblz does not establish legal ownership. Ownership is recorded by The Jockey Club (Thoroughbreds) and AQHA (Quarter Horses).";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem("stayblz.session", "1");
+  });
+  const user = { id: ME, username: "jason", displayName: "Jason Berry", role: "admin", email: "jason@example.com" };
+  const person = { id: ME, name: "Jason Berry", headline: "Owner", me: true, horses: 1, starts: 0, wins: 0, earningsCents: 0, followers: 0, followingCount: 0, posts: 0, isFollowing: false, followsYou: false, inventoryOpen: true, lastActive: null, joinedAt: null };
+  const listed = {
+    id: cardHorse, ownerId: ME, name: "April Foal", breed: "Quarter Horse", sex: "filly", foaledYear: 2026, color: "Sorrel", sire: "Khozan", dam: "Shes Got the Look", status: "retired", trainer: "", location: "Texas", description: "", owned: false, registryDocumented: false, breedConfirmed: false, breedConfirmationNeeded: true, disclaimer, mine: true, role: "lead", visibility: "members", coverImageId: null, stats: { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: 0, lastRace: null }, createdAt: "2026-04-01T00:00:00.000Z", updatedAt: "2026-04-01T00:00:00.000Z",
+  };
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/session" || path === "/api/auth/me") return route.fulfill({ json: { user } });
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [] } });
+    if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [] } });
+    if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air", title: null, startsAt: null } });
+    if (path === "/api/notifications") return route.fulfill({ json: { alerts: [], unread: 0 } });
+    if (path === "/api/community/me") return route.fulfill({ json: { settings: { headline: "Owner", inventoryVisibility: "members", showEarnings: true, listed: true }, person } });
+    if (path === `/api/community/people/${ME}/horses`) return route.fulfill({ json: { horses: [listed], restricted: false } });
+    if (path === `/api/community/horses/${HORSE}`)
+      return route.fulfill({ json: { horse: { ...horse, ownershipStatus: "claim_pending", disclaimer, breedConfirmed: true, breedConfirmationNeeded: false, images: [], records: [], owner: { id: ME, name: "Jason Berry", headline: "Owner", isFollowing: false, me: true } } } });
+    if (path.startsWith(`/api/community/horses/${HORSE}/posts`) || path.startsWith(`/api/community/horses/${cardHorse}/posts`)) return route.fulfill({ json: { posts: [], next: null } });
+    if (path === `/api/community/horses/${cardHorse}`)
+      return route.fulfill({ json: { horse: { ...listed, images: [], records: [], owner: { id: ME, name: "Jason Berry", headline: "Owner", isFollowing: false, me: true } } } });
+    if (path === `/api/my-horses/${HORSE}/transfers`)
+      return route.fulfill({ json: { transfer: { id: "abababab-abab-4aba-8aba-abababababab", horseId: HORSE, sellerId: ME, buyerId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "staff_approved", documentType: "jc_transfer", registry: "JC", registrationNumber: "TB50", documentName: "Ben Bishop", hasFile: true, sellerConfirmedAt: "2026-12-12T00:00:00.000Z", buyerConfirmedAt: "2026-12-12T01:00:00.000Z", holdUntil: new Date(Date.now() + 71 * 60 * 60 * 1000).toISOString(), completedAt: null, createdAt: "2026-12-12T00:00:00.000Z" }, disclaimer } });
+    if (path === `/api/my-horses/${cardHorse}/filings/documents`)
+      return route.fulfill({ json: { documents: [{ id: "aqha-registration-application", registry: "AQHA", breed: "Quarter Horse", document: "Registration Application", category: "foal registration", officialLink: "https://www.aqha.com/registration", whoSigns: "The owner of the dam at foaling signs.", attachments: ["Photos: front, rear, both sides, and a three-quarter view"], fees: "Member fees step up with the foal's age.", deadlines: "The fee tier is the horse's age when AQHA receives the application.", destination: { portal: "myAQHA online registration", mail: "AQHA, PO Box 200, Amarillo, TX 79168", email: "registration@aqha.org" }, notes: ["The dam owner files this for a foal."], confidence: "confirmed" }] } });
+    if (path === `/api/my-horses/${cardHorse}/registry-inbox`)
+      return route.fulfill({ json: { address: "reg-" + "ab".repeat(16) + "@stayblz-app.com" } });
+    if (path === "/api/registry-memberships")
+      return route.fulfill({ json: { memberships: [{ id: "m1", registry: "AQHA", memberId: "841122", expiresOn: "2024-01-01", term: "12-month", status: "lapsed", renewal: { cost: "12-month $70", href: "https://www.aqha.com/aqha-fees" } }, { id: "m2", registry: "JC", memberId: "IR-19", expiresOn: "2027-06-01", term: "12-month", status: "current" }] } });
+    if (path === "/api/admin/care/claims") return route.fulfill({ json: { claims: [], disclaimer } });
+    if (path === "/api/admin/care/transfers")
+      return route.fulfill({ json: { transfers: [{ id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc1", horseId: HORSE, sellerId: ME, buyerId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "both_confirmed", documentType: "aqha_transfer", registry: "AQHA", registrationNumber: "QH1", documentName: "April Buyer", hasFile: true, sellerConfirmedAt: null, buyerConfirmedAt: null, holdUntil: null, completedAt: null, createdAt: "2026-12-12T00:00:00.000Z" }], disclaimer } });
+    if (path === "/api/admin/care/evidence")
+      return route.fulfill({ json: { evidence: [{ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", registry: "AQHA", registrationNumber: "QH9", ownerNameOnRecord: "Ann Archer", event: "registration", source: "certificate_upload", itemType: "certificate", needsReview: true, ownerMismatch: false, authentication: "unverified", matchConfidence: 0.42, ownerHorseId: null, createdAt: "2026-12-12T00:00:00.000Z" }], disclaimer } });
+    if (path === "/api/admin/stables") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/admin/accounts") return route.fulfill({ json: { accounts: [] } });
+    if (path === "/api/admin/events") return route.fulfill({ json: { events: [] } });
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto(`/community/horses/${HORSE}`);
+  const identity = page.locator(".cm-horse-identity");
+  await expect(identity.getByText("Claim pending")).toBeVisible();
+  await expect(identity.getByText(disclaimer)).toBeVisible();
+  await shot(page, "horse-profile-ownership", identity);
+
+  await page.goto(`/account/horses/${HORSE}/care?panel=transfer`);
+  await expect(page.getByRole("button", { name: "Dispute" })).toBeVisible();
+  await shot(page, "transfer-timeline", page.locator("#care-transfer-title").locator("xpath=ancestor::section[1]"));
+
+  await page.goto("/administration");
+  await expect(page.getByRole("heading", { name: "Ownership transfers" })).toBeVisible();
+  await expect(page.getByText("Certificate · AQHA QH9")).toBeVisible();
+  await shot(page, "admin-queue", page.locator("#care-admin"));
+
+  await page.goto(`/community/horses/${cardHorse}`);
+  await page.getByRole("tab", { name: "Register" }).click();
+  await page.getByRole("button", { name: "Start filing" }).click();
+  const draft = page.locator("form.care-card");
+  await draft.getByRole("radio", { name: /Rush/ }).check();
+  await expect(draft.getByText("Overnight, US")).toBeVisible();
+  await expect(draft.getByText("Member", { exact: true })).toBeVisible();
+  await shot(page, "register-filing-rush", draft);
+
+  await page.goto("/account/horses");
+  const horseCard = page.locator("article.cm-horse");
+  await expect(horseCard.getByRole("button", { name: "Breed not yet confirmed by registry" })).toBeVisible();
+  await shot(page, "breed-notifier-card", horseCard);
+
+  await horseCard.getByRole("button", { name: "Breed not yet confirmed by registry" }).click();
+  const sheet = page.getByRole("dialog", { name: "Confirm April Foal's breed" });
+  await expect(sheet.getByLabel("Upload certificate")).toBeVisible();
+  await expect(sheet.getByText("reg-" + "ab".repeat(16) + "@stayblz-app.com")).toBeVisible();
+  await shot(page, "breed-confirm-sheet", sheet);
+
+  await page.goto("/account/preferences");
+  const memberships = page.locator("#registry-memberships-title").locator("xpath=ancestor::section[1]");
+  await expect(memberships.getByText("Lapsed")).toBeVisible();
+  await expect(memberships.getByText("Renew for $70 and save $70")).toBeVisible();
+  await shot(page, "registry-memberships", memberships);
 });

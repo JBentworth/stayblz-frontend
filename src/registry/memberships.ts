@@ -7,14 +7,21 @@ import { api } from "../api";
 export type MembershipRegistry = "AQHA" | "JC";
 export type MembershipStanding = "current" | "expiring" | "lapsed";
 
+export type MembershipTerm = "12-month" | "36-month" | "life" | "other";
+
+export type MembershipRenewal = { cost?: string; href: string };
+
 export type RegistryMembership = {
+  id?: string;
   registry: MembershipRegistry;
   memberId: string;
   expiresOn: string | null;
-  membershipType: string;
+  term: MembershipTerm;
+  status?: MembershipStanding;
+  renewal?: MembershipRenewal;
 };
 
-export const AQHA_RENEW = "https://www.aqha.com/membership";
+export const AQHA_RENEW = "https://www.aqha.com/aqha-fees";
 export const JC_RENEW = "https://registry.jockeyclub.com";
 /** AQHA's one-year membership, the gap between member and non-member work. */
 export const AQHA_MEMBERSHIP_USD = 70;
@@ -27,15 +34,19 @@ export const AQHA_SHIPPING = [
   { id: "overnight-intl", label: "Overnight, international", usd: 75 },
 ] as const;
 
-const TYPES = ["Annual", "Life", "Youth"] as const;
-export const MEMBERSHIP_TYPES = TYPES;
+export const MEMBERSHIP_TERMS: { value: MembershipTerm; label: string }[] = [
+  { value: "12-month", label: "12-month" },
+  { value: "36-month", label: "36-month" },
+  { value: "life", label: "Life" },
+  { value: "other", label: "Other" },
+];
 
 export function membershipStatus(expiresOn: string | null, now = new Date()): MembershipStanding {
   if (!expiresOn) return "lapsed";
   const end = Date.parse(`${expiresOn}T23:59:59`);
   if (Number.isNaN(end) || end < now.getTime()) return "lapsed";
   const days = (end - now.getTime()) / 86_400_000;
-  return days <= 45 ? "expiring" : "current";
+  return days <= 30 ? "expiring" : "current";
 }
 
 export const STANDING_LABEL: Record<MembershipStanding, string> = {
@@ -65,7 +76,9 @@ export function aqhaPrices(documentId: string, months: number | null): { member:
 }
 
 export const memberships = {
-  list: () => api.get<{ memberships: RegistryMembership[] }>("/api/account/registry-memberships"),
+  list: () => api.get<{ memberships: RegistryMembership[] }>("/api/registry-memberships"),
   save: (body: RegistryMembership) =>
-    api.put<{ membership: RegistryMembership }>("/api/account/registry-memberships", body),
+    body.id
+      ? api.patch<{ membership: RegistryMembership }>(`/api/registry-memberships/${body.id}`, body)
+      : api.post<{ membership: RegistryMembership }>("/api/registry-memberships", body),
 };

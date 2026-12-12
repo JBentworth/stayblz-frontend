@@ -75,6 +75,9 @@ export type RegistryEvidenceRow = {
   createdAt: string;
   /** Staff queue: a certificate upload or a forwarded confirmation email. */
   itemType?: "certificate" | "email";
+  needsReview?: boolean;
+  ownerMismatch?: boolean;
+  authentication?: "strong" | "unverified";
 };
 
 export type CareProvider = {

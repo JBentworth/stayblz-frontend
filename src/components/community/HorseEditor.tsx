@@ -389,7 +389,7 @@ function DetailsForm({
 
   // Linked to race data: those details update from it (the server keeps them as they are).
   const locked = !!horse?.raceData;
-  const papersLocked = horse?.breedSource === "registry_confirmed" || !!horse?.registryDocumented;
+  const papersLocked = !!horse?.breedConfirmed || !!horse?.registryDocumented;
   const breedLocked = locked || papersLocked;
   return (
     <form className="cm-ed-form" onSubmit={submit} noValidate>

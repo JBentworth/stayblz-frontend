@@ -129,9 +129,11 @@ export default function Administration() {
         </p>
       </header>
 
-      <ClaimsQueue />
-      <TransfersQueue />
-      <EvidenceQueue />
+      <div id="care-admin">
+        <ClaimsQueue />
+        <TransfersQueue />
+        <EvidenceQueue />
+      </div>
 
       <section className="panel team-card" aria-labelledby="admin-billing">
         <h2 id="admin-billing">Billing</h2>

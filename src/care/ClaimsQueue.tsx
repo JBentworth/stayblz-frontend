@@ -179,7 +179,7 @@ export function EvidenceQueue() {
           {rows.map((row) => (
             <li key={row.id}>
               <strong>{row.itemType === "email" ? "Confirmation email" : row.itemType === "certificate" ? "Certificate" : "Evidence"} · {row.registry} {row.registrationNumber}</strong>
-              <small>{row.ownerNameOnRecord} · {row.event} · {row.source}</small>
+              <small>{row.ownerNameOnRecord} · {row.event} · {row.source}{row.needsReview ? " · needs review" : ""}{row.ownerMismatch ? " · owner name differs" : ""}{row.authentication ? ` · ${row.authentication}` : ""}</small>
               <small>Confidence {Math.round(row.matchConfidence * 100)}%</small>
             </li>
           ))}

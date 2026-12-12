@@ -2,19 +2,21 @@ import { useState } from "react";
 import Modal from "../components/Modal";
 import { errorText, type Horse } from "../components/community/api";
 import { OWNERSHIP_DISCLAIMER } from "../care/api";
-import { apiUpload } from "../api";
+import { api, apiUpload } from "../api";
 import "../care/care.css";
 
-export type BreedConfirmResult = {
-  status: "in_review" | "confirmed" | "no_match";
-  reason?: string;
+export type CertificateResult = {
+  breedConfirmed: boolean;
+  needsReview: boolean;
+  ownerMismatch?: boolean;
+  confidence?: number;
+  evidenceId?: string;
   disclaimer?: string;
-  breedSource?: "owner_entered" | "registry_confirmed";
 };
 
-export function needsBreedConfirm(horse: Pick<Horse, "breedSource" | "breedConfirmationNeeded" | "registryDocumented" | "owned">): boolean {
-  if (horse.registryDocumented || horse.owned || horse.breedSource === "registry_confirmed") return false;
-  return horse.breedSource === "owner_entered" || horse.breedConfirmationNeeded === true;
+export function needsBreedConfirm(horse: Pick<Horse, "breedConfirmed" | "breedConfirmationNeeded" | "breedConfirmStatus">): boolean {
+  if (horse.breedConfirmed || horse.breedConfirmStatus === "confirmed") return false;
+  return horse.breedConfirmationNeeded === true || horse.breedConfirmStatus === "in_review" || horse.breedConfirmStatus === "no_match";
 }
 
 /** A quiet prompt on a horse whose breed was typed in, not matched by a registry. */
@@ -31,24 +33,43 @@ export default function BreedConfirm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [address, setAddress] = useState("");
   if (!needsBreedConfirm(horse) && status !== "in_review" && status !== "no_match") return null;
   if (status === "confirmed") return null;
 
   const label = status === "in_review" ? "In review" : status === "no_match" ? "Didn't match" : "Breed not yet confirmed by registry";
+
+  async function openSheet() {
+    setOpen(true);
+    if (address) return;
+    try {
+      const inbox = await api.get<{ address: string }>(`/api/my-horses/${horse.id}/registry-inbox`);
+      setAddress(inbox.address ?? "");
+    } catch {
+      setAddress("");
+    }
+  }
 
   async function upload(file: File | null) {
     if (!file || busy) return;
     setBusy(true);
     setError("");
     try {
-      const result = await apiUpload<BreedConfirmResult>(
-        `/api/my-horses/${horse.id}/breed-certificate`,
+      const result = await apiUpload<CertificateResult>(
+        `/api/my-horses/${horse.id}/certificate`,
         file,
         { "Content-Type": file.type || "application/octet-stream" },
       );
-      setStatus(result.status);
-      setReason(result.reason ?? "");
-      if (result.status === "confirmed") onConfirmed?.();
+      if (result.breedConfirmed) {
+        setStatus("confirmed");
+        setReason(result.ownerMismatch ? "The name on the certificate does not match the Stayblz owner, so ownership is unchanged." : "");
+        onConfirmed?.();
+      } else if (result.needsReview) {
+        setStatus("in_review");
+      } else {
+        setStatus("no_match");
+        setReason("The certificate did not match this horse.");
+      }
     } catch (e) {
       setError(errorText(e, "The certificate couldn't be sent."));
     } finally {
@@ -57,9 +78,9 @@ export default function BreedConfirm({
   }
 
   async function copyAddress() {
-    if (!horse.forwardingAddress) return;
+    if (!address) return;
     try {
-      await navigator.clipboard.writeText(horse.forwardingAddress);
+      await navigator.clipboard.writeText(address);
       setCopied(true);
     } catch {
       setCopied(false);
@@ -68,7 +89,7 @@ export default function BreedConfirm({
 
   return (
     <>
-      <button type="button" className="breed-note" onClick={() => setOpen(true)}>
+      <button type="button" className="breed-note" onClick={() => void openSheet()}>
         {label}
         {status === "no_match" && reason ? ` · ${reason}` : ""}
       </button>
@@ -94,13 +115,13 @@ export default function BreedConfirm({
           <div className="reg-where">
             <p className="care-kicker">Forward the confirmation email</p>
             <p className="care-note">Forward the registry's confirmation to this address from your own mail.</p>
-            {horse.forwardingAddress ? (
+            {address ? (
               <>
-                <code>{horse.forwardingAddress}</code>
+                <code>{address}</code>
                 <button type="button" className="cm-btn" onClick={() => void copyAddress()}>{copied ? "Copied" : "Copy"}</button>
               </>
             ) : (
-              <p className="care-note">This horse's forwarding address isn't available yet.</p>
+              <p className="care-note">Loading the forwarding address…</p>
             )}
           </div>
           {error && <p className="cm-error" role="alert">{error}</p>}

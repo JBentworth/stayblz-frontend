@@ -89,11 +89,10 @@ export type Horse = {
   registry?: string;
   registrationNumber?: string;
   ownershipFrozen?: boolean;
-  /** `owner_entered` until a registry filing matches. Then `registry_confirmed` and the breed locks. */
-  breedSource?: "owner_entered" | "registry_confirmed";
+  /** True only when the registry filing matched the breed. An unconfirmed breed stays editable. */
+  breedConfirmed?: boolean;
+  /** True when a breed is filled in and the registry has not confirmed it. */
   breedConfirmationNeeded?: boolean;
-  /** Where the owner forwards a registry confirmation email for this horse. */
-  forwardingAddress?: string;
   breedConfirmStatus?: "in_review" | "confirmed" | "no_match" | null;
   breedConfirmReason?: string;
   /** Owners only: lead owner (added the horse) or co-owner. */
