@@ -152,6 +152,7 @@ function WorkoutRail({ title, workouts, onOpen }: { title: string; workouts: Wor
               {workout.time && <span className="wk-time">{timeBadge(workout.time)}</span>}
             </span>
             <strong>{workout.horseName || workout.title}</strong>
+            {workout.suggested && <span className="wk-chip">Suggested match · Not verified</span>}
             <small>{[workout.track, workout.date].filter(Boolean).join(" · ")}{workout.gate ? ` · Gate ${workout.gate}` : ""}</small>
             {workout.sourceName && <small>Video: {workout.sourceName}</small>}
           </button>
@@ -255,8 +256,10 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
     }
   }
 
+  const [playing, setPlaying] = useState(false);
   const pedigree = [workout.sire, workout.dam].filter(Boolean).join(" x ");
   const credit = workout.sourceName ? `Video: ${workout.sourceName}` : "";
+  const embed = workout.playback?.embedUrl || (workout.youtubeId ? youtubeEmbedUrl(workout.youtubeId) : "");
   return createPortal(
     <div className="wk-player gx-layer" role="dialog" aria-modal="true" aria-labelledby="wk-player-title" data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"}>
       <header className="wk-player-bar">
@@ -264,19 +267,32 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
         <button type="button" className="wk-icon" aria-label="Close" onClick={onClose}><span aria-hidden="true">×</span></button>
       </header>
       <div className="wk-stage">
-        {workout.playback?.kind === "file" && workout.playback.mediaPath ? (
-          <video src={workout.playback.mediaPath} poster={posterSrc(workout)} controls playsInline />
+        {!playing ? (
+          <button type="button" className="wk-stage-poster" aria-label="Play workout" onClick={() => setPlaying(true)}>
+            <img src={posterSrc(workout)} alt="" />
+            <span className="wk-play" aria-hidden="true">▶</span>
+          </button>
+        ) : workout.playback?.kind === "file" && workout.playback.mediaPath ? (
+          <video src={workout.playback.mediaPath} poster={posterSrc(workout)} controls playsInline autoPlay />
         ) : (
-          <iframe title={workout.title || "Workout video"} src={workout.playback?.embedUrl || (workout.youtubeId ? youtubeEmbedUrl(workout.youtubeId) : "about:blank")} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+          <iframe title={workout.title || "Workout video"} src={embed || "about:blank"} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
         )}
       </div>
       <aside className="wk-info">
         <div className="wk-info-card gx-glass">
           <strong>{workout.horseName || workout.title}</strong>
-          {pedigree && <span>{pedigree}</span>}
-          {workout.trainer && <span>{workout.trainer}</span>}
-          {workout.time && <span>{timeBadge(workout.time)}</span>}
-          {workout.gate && <span>Gate {workout.gate}</span>}
+          <ul className="wk-facts">
+            {pedigree && <li><span>Sire x dam</span><strong>{pedigree}</strong></li>}
+            {workout.trainer && <li><span>Trainer</span><strong>{workout.trainer}</strong></li>}
+            {workout.time && <li><span>Time</span><strong>{timeBadge(workout.time)}</strong></li>}
+            {workout.gate && <li><span>Gate</span><strong>{workout.gate}</strong></li>}
+          </ul>
+          {credit && workout.sourceUrl.startsWith("https://") && (
+            <a className="wk-credit" href={workout.sourceUrl} target="_blank" rel="noreferrer">
+              {credit}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M14 5h5v5" /><path d="M19 5 10 14" /><path d="M19 13v6H5V5h6" /></svg>
+            </a>
+          )}
         </div>
         {workout.suggested && workout.horseId && (
           <div className="wk-match gx-glass" role="status">
@@ -287,11 +303,6 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
               <button type="button" className="cm-btn" disabled={busy === "match"} onClick={() => void confirm(false)}>Not mine</button>
             </div>
           </div>
-        )}
-        {credit && (
-          workout.sourceUrl.startsWith("https://")
-            ? <p className="wk-credit"><a href={workout.sourceUrl} target="_blank" rel="noreferrer">{credit}</a></p>
-            : <p className="wk-credit">{credit}</p>
         )}
         {note && <p role="status">{note}</p>}
       </aside>
@@ -320,7 +331,6 @@ export function HorseWorkouts({ horseId, horseName, mine }: { horseId: string; h
     return () => { live = false; };
   }, [horseId]);
   const [alerts, setAlerts] = useState(false);
-  const suggested = mine ? clips?.find((clip) => clip.suggested) : undefined;
   return (
     <section className="wk wk-horse gx-glass" id="horse-workouts" aria-labelledby="horse-workouts-title">
       <div className="wk-head">
@@ -334,7 +344,6 @@ export function HorseWorkouts({ horseId, horseName, mine }: { horseId: string; h
         )}
       </div>
       {clips === null && <p role="status">Loading workouts…</p>}
-      {suggested && <p role="status">Suggested match. Not verified.</p>}
       {clips && !clips.length && <p>No workouts yet. We'll alert you when one posts.</p>}
       {!!clips?.length && <WorkoutRail title={`${horseName}'s works`} workouts={clips} onOpen={setOpen} />}
       {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}

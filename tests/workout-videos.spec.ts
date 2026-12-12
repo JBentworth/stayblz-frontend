@@ -3,7 +3,7 @@ import { workoutPreviewMeta } from "../src/tv/workoutShare";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const HORSE = "22222222-2222-4222-8222-222222222222";
-const POSTER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#163423"/><stop offset="1" stop-color="#0b1f14"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><ellipse cx="280" cy="200" rx="110" ry="46" fill="#e7f3ec"/><circle cx="400" cy="158" r="32" fill="#e7f3ec"/><text x="36" y="320" fill="#d7efe4" font-size="32" font-family="sans-serif">Harbor Light</text></svg>')}`;
+const POSTER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#121a1e"/><path d="M320 92l72 26v58c0 52-32 90-72 108-40-18-72-56-72-108v-58z" fill="none" stroke="#8fd9c4" stroke-width="8"/><path d="M320 124l40 14v32c0 30-18 52-40 64-22-12-40-34-40-64v-32z" fill="#16352c" stroke="#5fe3a9" stroke-width="3"/></svg>')}`;
 
 const clip = (id: string, title: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -29,12 +29,24 @@ const clip = (id: string, title: string, extra: Record<string, unknown> = {}) =>
   ...extra,
 });
 
+const NAMES: [string, string, string][] = [
+  ["Harbor Light", "21.4", "4"],
+  ["Quiet Ribbon", "22.1", "2"],
+  ["North Ledger", "21.8", "6"],
+  ["Golden Boi", "22.4", "1"],
+  ["Jess Mas", "21.2", "5"],
+];
+const pack = (row: number, title: string) => NAMES.map(([name, time, gate], index) => clip(
+  `44444444-4444-4444-8444-${String(row * 10 + index).padStart(12, "0")}`,
+  title,
+  { horseName: name, title: name, time, gate, suggested: index === 0 },
+));
 const rows = [
-  { id: "yours", title: "Your horses", workouts: [clip("44444444-4444-4444-8444-444444444441", "Your horse")] },
-  { id: "los-alamitos", title: "Los Alamitos morning works", workouts: [clip("44444444-4444-4444-8444-444444444442", "Morning work")] },
-  { id: "today", title: "Workouts of the day", workouts: [clip("44444444-4444-4444-8444-444444444443", "Today")] },
-  { id: "sales", title: "Sales under tack", workouts: [clip("44444444-4444-4444-8444-444444444444", "Under tack")] },
-  { id: "shows", title: "Shows", workouts: [clip("44444444-4444-4444-8444-444444444445", "Show")] },
+  { id: "yours", title: "Your horses", workouts: pack(1, "Your horse") },
+  { id: "los-alamitos", title: "Los Alamitos morning works", workouts: pack(2, "Morning work") },
+  { id: "today", title: "Workouts of the day", workouts: pack(3, "Today") },
+  { id: "sales", title: "Sales under tack", workouts: pack(4, "Under tack") },
+  { id: "shows", title: "Shows", workouts: pack(5, "Show") },
 ];
 
 const horse = {
@@ -91,7 +103,7 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
     }
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse } });
     if (path === `/api/community/horses/${HORSE}/posts`) return route.fulfill({ json: { posts: [], next: null } });
-    if (path === `/api/horses/${HORSE}/workouts`) return route.fulfill({ json: { workouts: [clip("44444444-4444-4444-8444-444444444441", "Your horse")] } });
+    if (path === `/api/horses/${HORSE}/workouts`) return route.fulfill({ json: { workouts: pack(1, "Your horse") } });
     return route.fulfill({ status: 404, json: { error: "Not found" } });
   });
 
@@ -116,14 +128,18 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
 
   await poster.click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.locator("iframe")).toHaveAttribute("src", /youtube\.com\/embed\/abcdefghijk/);
+  await expect(dialog.getByRole("button", { name: "Play workout" })).toBeVisible();
+  await expect(dialog.getByText("Sire x dam")).toBeVisible();
   await expect(dialog.getByText(":21.4", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Gate 4", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Gate", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("4", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Trainer", { exact: true })).toBeVisible();
   await expect(dialog.getByText("A. Smith")).toBeVisible();
   await expect(dialog.getByText("North Ledger x Quiet Ribbon")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Video: Los Alamitos Race Course" })).toHaveAttribute("href", "https://losalamitos.com/");
-  await expect(dialog.locator(".wk-stage > *")).toHaveCount(1);
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-player-390.png" });
+  await dialog.getByRole("button", { name: "Play workout" }).click();
+  await expect(dialog.locator("iframe")).toHaveAttribute("src", /youtube\.com\/embed\/abcdefghijk/);
   await dialog.getByRole("button", { name: "Yes, that's my horse" }).click();
   await expect(dialog.getByText("Saved as your horse.")).toBeVisible();
   expect(confirms).toEqual([true]);
@@ -146,7 +162,7 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${HORSE}`);
   await expect(page.getByRole("heading", { name: "Workouts" })).toBeVisible();
-  await expect(page.getByText("Suggested match. Not verified.")).toBeVisible();
+  await expect(page.getByText("Suggested match · Not verified")).toBeVisible();
   await page.locator("#horse-workouts").screenshot({ path: "/opt/cursor/artifacts/wk-horse-390.png" });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator("#horse-workouts").screenshot({ path: "/opt/cursor/artifacts/wk-horse-1280.png" });
