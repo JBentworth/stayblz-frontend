@@ -121,7 +121,11 @@ test("the mating picker dedupes, fills pedigree, and the stallion page leads wit
     await expect(page.getByText("Thoroughbred mares")).toBeVisible();
     await expect(page.getByRole("option", { name: /Aintnoloveinoaklahoma/ })).toBeVisible();
     const panel = page.locator(".st-mare-panel");
-    if (size.width <= 900) await expect(panel).toHaveCSS("position", "fixed");
+    if (size.width <= 900) {
+      await expect(panel).toHaveCSS("position", "fixed");
+      await expect(page.getByRole("heading", { name: "Choose your mare" })).toBeVisible();
+      expect(await page.getByRole("button", { name: "Close", exact: true }).evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThanOrEqual(44);
+    }
     else await expect(panel).toHaveCSS("max-height", "360px");
     const option = page.getByRole("option", { name: /April Rain/ });
     expect(await option.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);

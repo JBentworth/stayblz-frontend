@@ -187,6 +187,14 @@ export default function MarePicker({
 
   const list = (
         <div className="st-mare-panel gx-layer gx-glass" ref={panelRef} role="listbox" aria-label="Your mares">
+          {sheet && (
+            <div className="st-mare-sheet-head">
+              <span className="st-mare-grab" aria-hidden="true" />
+              <h2>Choose your mare</h2>
+              <button type="button" className="st-mare-close" aria-label="Close" onClick={() => setOpen(false)}>×</button>
+            </div>
+          )}
+          <div className="st-mare-scroll">
           <input
             ref={searchRef}
             className="st-mare-search"
@@ -250,7 +258,15 @@ export default function MarePicker({
               </button>
             </li>
           </ul>
+          </div>
         </div>
+  );
+
+  const sheetLayer = (
+    <>
+      <button type="button" className="st-mare-backdrop" aria-label="Close the mare list" onClick={() => setOpen(false)} />
+      {list}
+    </>
   );
 
   return (
@@ -269,7 +285,7 @@ export default function MarePicker({
           {selected === "typed" ? "Type in another mare" : "Choose a mare"}
         </button>
       )}
-      {open && (sheet ? createPortal(list, document.body) : list)}
+      {open && (sheet ? createPortal(sheetLayer, document.body) : list)}
     </div>
   );
 }
