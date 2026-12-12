@@ -14,11 +14,17 @@ export type PublicPost = {
   author: { name: string; avatarUrl: string | null; type: string };
   text: string;
   images: string[];
+  /** Pixel size of the first photo, when the API sent it. */
+  imageWidth?: number | null;
+  imageHeight?: number | null;
   horse: { id: string; name: string; breed: string } | null;
   createdAt: string;
   counts: { likes: number; comments: number; shares: number };
   example?: boolean;
 };
+
+const SITE = "https://stayblz-app.com";
+const GENERIC_DESCRIPTION = "Race entries and results, horse profiles you can follow, and tools for owners, trainers and stables.";
 
 export type ShareMeta = {
   title: string;
@@ -42,11 +48,57 @@ export function safeImageUrl(value: unknown): string | null {
   return null;
 }
 
-function absoluteImage(url: string | null): string {
+/** An absolute https address Facebook can fetch. Site-relative and API-host paths become stayblz-app.com. */
+export function absoluteImage(url: string | null): string {
   if (!url) return DEFAULT_SHARE_IMAGE;
-  if (url.startsWith("https://")) return url;
-  if (url.startsWith("/")) return `https://stayblz-app.com${url}`;
-  return DEFAULT_SHARE_IMAGE;
+  if (url.startsWith("/") && !url.startsWith("//")) return `${SITE}${url}`;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "http:" && (parsed.hostname === "stayblz-app.com" || parsed.hostname === "api.stayblz-app.com"))
+      parsed.protocol = "https:";
+    if (parsed.protocol !== "https:") return DEFAULT_SHARE_IMAGE;
+    if (parsed.hostname === "api.stayblz-app.com" && parsed.pathname.startsWith("/api/"))
+      return `${SITE}${parsed.pathname}${parsed.search}`;
+    return parsed.toString();
+  } catch {
+    return DEFAULT_SHARE_IMAGE;
+  }
+}
+
+const positive = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+
+/** A photo from a string URL or from `{ url | image_url | src, id, width, height }`. */
+function imageRecord(value: unknown, postId: string): { url: string; width: number | null; height: number | null } | null {
+  if (typeof value === "string") {
+    const url = safeImageUrl(value);
+    return url ? { url, width: null, height: null } : null;
+  }
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const direct = safeImageUrl(row.url) || safeImageUrl(row.image_url) || safeImageUrl(row.imageUrl) || safeImageUrl(row.src);
+  const id = str(row.id, 80);
+  const built = !direct && POST_ID.test(postId) && POST_ID.test(id) ? `/api/public/posts/${postId}/images/${id}` : null;
+  const url = direct || built;
+  if (!url) return null;
+  return { url, width: positive(row.width), height: positive(row.height) };
+}
+
+function collectImages(nested: Record<string, unknown>, postId: string) {
+  const bags = [nested.images, nested.attachments, nested.media, nested.image_url, nested.imageUrl];
+  const seen = new Set<string>();
+  const images: { url: string; width: number | null; height: number | null }[] = [];
+  for (const bag of bags) {
+    const list = Array.isArray(bag) ? bag : bag ? [bag] : [];
+    for (const item of list) {
+      const image = imageRecord(item, postId);
+      if (!image || seen.has(image.url)) continue;
+      seen.add(image.url);
+      images.push(image);
+      if (images.length >= 8) return images;
+    }
+  }
+  return images;
 }
 
 /** Reads the public post payload. Missing or odd fields become safe defaults; a missing id is null. */
@@ -65,9 +117,7 @@ export function parsePublicPost(raw: unknown): PublicPost | null {
     const name = str(row.name, 120);
     if (POST_ID.test(horseId) && name) horse = { id: horseId, name, breed: str(row.breed, 80) };
   }
-  const images = Array.isArray(nested.images)
-    ? nested.images.map(safeImageUrl).filter((url): url is string => !!url).slice(0, 8)
-    : [];
+  const pictures = collectImages(nested, id);
   const text = str(nested.text, 4000) || str(nested.body, 4000);
   const created = str(nested.created_at, 40) || str(nested.createdAt, 40);
   return {
@@ -78,7 +128,9 @@ export function parsePublicPost(raw: unknown): PublicPost | null {
       type: str(author.type, 40),
     },
     text,
-    images,
+    images: pictures.map((picture) => picture.url),
+    imageWidth: pictures[0]?.width ?? null,
+    imageHeight: pictures[0]?.height ?? null,
     horse,
     createdAt: created || "",
     counts: {
@@ -95,12 +147,29 @@ function clip(value: string, max: number): string {
   return `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
+/** Plain post text for a link preview: no markup, about 200 characters, cut on a word. */
+export function shareDescription(value: string): string {
+  const plain = value
+    .replace(/<[^>]*>/g, " ")
+    .replace(/!\[[^\]]*]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]*)]\([^)]*\)/g, "$1")
+    .replace(/[*_`~#]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!plain) return "";
+  if (plain.length <= 200) return plain;
+  const head = plain.slice(0, 199);
+  const space = head.lastIndexOf(" ");
+  const cut = (space >= 80 ? head.slice(0, space) : head).replace(/[\s,.;:!?-]+$/, "");
+  return `${cut}…`;
+}
+
 export function buildShareMeta(post: PublicPost | null, pageUrl?: string): ShareMeta {
   const url = post ? canonicalPostUrl(post.id) : pageUrl && pageUrl.startsWith("https://stayblz-app.com/p/") ? pageUrl.split("?")[0] : "https://stayblz-app.com/";
   if (!post) {
     return {
       title: "Stayblz",
-      description: "Race entries and results, horse profiles you can follow, and tools for owners, trainers and stables.",
+      description: GENERIC_DESCRIPTION,
       url,
       image: DEFAULT_SHARE_IMAGE,
       imageAlt: "Stayblz, the racing ledger",
@@ -109,21 +178,19 @@ export function buildShareMeta(post: PublicPost | null, pageUrl?: string): Share
     };
   }
   const who = post.author.name || "Someone";
-  const horse = post.horse?.name;
-  const title = clip(horse ? `${who}: ${horse} on Stayblz` : `${who} on Stayblz`, 70);
-  const description = clip(
-    post.text || (horse ? `${who} shared ${horse} on Stayblz.` : `${who} posted on Stayblz.`),
-    200,
-  );
+  const title = clip(`${who} on Stayblz`, 70);
+  const description = shareDescription(post.text) || GENERIC_DESCRIPTION;
   const photo = absoluteImage(post.images[0] ?? null);
   const branded = photo === DEFAULT_SHARE_IMAGE;
+  const width = !branded && post.imageWidth && post.imageHeight ? post.imageWidth : branded ? DEFAULT_SHARE_IMAGE_WIDTH : undefined;
+  const height = !branded && post.imageWidth && post.imageHeight ? post.imageHeight : branded ? DEFAULT_SHARE_IMAGE_HEIGHT : undefined;
   return {
     title,
     description,
     url,
     image: photo,
     imageAlt: branded ? "Stayblz, the racing ledger" : `Photo from ${who}'s post on Stayblz`,
-    ...(branded ? { imageWidth: DEFAULT_SHARE_IMAGE_WIDTH, imageHeight: DEFAULT_SHARE_IMAGE_HEIGHT } : {}),
+    ...(width && height ? { imageWidth: width, imageHeight: height } : {}),
   };
 }
 
