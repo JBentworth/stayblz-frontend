@@ -6,6 +6,7 @@ import { canUse, roleLabel } from "../components/account/roles";
 import "../components/account/account.css";
 import { fmtDate, fmtDateTime } from "../appTime";
 import ClaimsQueue, { EvidenceQueue, TransfersQueue } from "../care/ClaimsQueue";
+import { useFeatures } from "../features/flags";
 
 type Load<T> = { data: T | null; loading: boolean; error: string };
 type StableRow = { id: string; name: string; created_at: string };
@@ -88,6 +89,7 @@ export default function Administration() {
   const stables = useAdminList<StableRow[]>("/api/admin/stables", (b) => b.stables as StableRow[], true);
   const accounts = useAdminList<AccountRow[]>("/api/admin/accounts", (b) => b.accounts as AccountRow[], superadmin);
   const events = useAdminList<EventRow[]>("/api/admin/events", (b) => b.events as EventRow[], superadmin);
+  const flags = useFeatures();
   const [pending, setPending] = useState("");
   const [actionError, setActionError] = useState("");
 
@@ -130,9 +132,9 @@ export default function Administration() {
       </header>
 
       <div id="care-admin">
-        <ClaimsQueue />
-        <TransfersQueue />
-        <EvidenceQueue />
+        {flags.ownershipStates && <ClaimsQueue />}
+        {flags.transfers && <TransfersQueue />}
+        {(flags.breedConfirmation || flags.registryFilings) && <EvidenceQueue />}
       </div>
 
       <section className="panel team-card" aria-labelledby="admin-billing">

@@ -134,7 +134,7 @@ async function shot(page: Page, name: string, target = page.locator(".care-page,
   if (!existsSync(ART)) return;
   mkdirSync(ART, { recursive: true });
   await page.addStyleTag({
-    content: ".gx-glass,.gx-header,.gx-sidebar{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;} .gx-tabbar{display:none !important;} .ws-page > * > *, .sb-stagger > *, .gx-page, .care-card { animation: none !important; opacity: 1 !important; }",
+    content: ".gx-glass,.gx-header,.gx-sidebar{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;} .gx-tabbar,.gx-header{display:none !important;} .cm-horse-page{position:static !important;top:auto !important;bottom:auto !important;left:auto !important;right:auto !important;overflow:visible !important;height:auto !important;max-height:none !important;} .ws-page > * > *, .sb-stagger > *, .gx-page, .care-card { animation: none !important; opacity: 1 !important; }",
   });
   await target.scrollIntoViewIfNeeded();
   await target.screenshot({ path: `${ART}/${name}.png` });
@@ -490,4 +490,99 @@ test("mobile screenshot set", async ({ page }) => {
   await expect(memberships.getByText("Lapsed")).toBeVisible();
   await expect(memberships.getByText("Renew for $70 and save $70")).toBeVisible();
   await shot(page, "registry-memberships", memberships);
+});
+
+test("filing screen at phone width", async ({ page }) => {
+  const cardHorse = "32323232-3232-4232-8232-323232323232";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem("stayblz.session", "1");
+  });
+  const user = { id: ME, username: "jason", displayName: "Jason Berry", role: "member", email: "jason@example.com" };
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/session" || path === "/api/auth/me") return route.fulfill({ json: { user } });
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [] } });
+    if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [] } });
+    if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air", title: null, startsAt: null } });
+    if (path === "/api/notifications") return route.fulfill({ json: { alerts: [], unread: 0 } });
+    if (path === "/api/features") return route.fulfill({ json: { ownershipStates: true, transfers: true, breedConfirmation: true, registryMemberships: true, registryFilings: true } });
+    if (path === `/api/community/horses/${cardHorse}`)
+      return route.fulfill({
+        json: {
+          horse: {
+            id: cardHorse, ownerId: ME, name: "April Foal", breed: "Quarter Horse", sex: "filly", foaledYear: 2026, color: "Sorrel", sire: "Khozan", dam: "Shes Got the Look", status: "retired", trainer: "", location: "Texas", description: "", owned: false, registryDocumented: false, breedConfirmed: true, breedConfirmationNeeded: false, mine: true, role: "lead", visibility: "members", coverImageId: null, stats: { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: 0, lastRace: null }, createdAt: "2026-04-01T00:00:00.000Z", updatedAt: "2026-04-01T00:00:00.000Z", images: [], records: [], owner: { id: ME, name: "Jason Berry", headline: "Owner", isFollowing: false, me: true },
+          },
+        },
+      });
+    if (path.startsWith(`/api/community/horses/${cardHorse}/posts`)) return route.fulfill({ json: { posts: [], next: null } });
+    if (path === `/api/my-horses/${cardHorse}/filings/documents`)
+      return route.fulfill({ json: { documents: [{ id: "aqha-registration-application", registry: "AQHA", breed: "Quarter Horse", document: "Registration Application", category: "foal registration", officialLink: "https://www.aqha.com/registration", whoSigns: "The owner of the dam at foaling signs.", attachments: ["Photos: front, rear, both sides, and a three-quarter view"], fees: "Member fees step up with the foal's age.", deadlines: "The fee tier is the horse's age when AQHA receives the application.", destination: { portal: "myAQHA", mail: "AQHA, PO Box 200, Amarillo, TX 79168", email: null }, confidence: "confirmed" }] } });
+    if (path === "/api/registry-memberships")
+      return route.fulfill({ json: { memberships: [{ id: "m1", registry: "AQHA", memberId: "841122", expiresOn: "2024-01-01", term: "12-month", status: "lapsed", renewal: { href: "https://www.aqha.com/aqha-fees" } }] } });
+    return route.fulfill({ json: {} });
+  });
+  await page.goto(`/community/horses/${cardHorse}`);
+  await page.getByRole("tab", { name: "Register" }).click();
+  await page.getByRole("button", { name: "Start filing" }).click();
+  await expect(page.getByRole("heading", { name: "Registration Application" })).toBeVisible();
+  await page.locator('input[aria-label="Front photo"]').setInputFiles("tests/fixtures/front-photo.png");
+  await expect(page.getByRole("button", { name: "Remove" })).toBeVisible();
+  await expect(page.getByText("Retake")).toBeVisible();
+  const sheet = await page.locator(".cm-horse-page").boundingBox();
+  const bar = await page.locator(".gx-tabbar").boundingBox();
+  const header = await page.locator(".gx-header").boundingBox();
+  expect(sheet && bar && sheet.y + sheet.height).toBeLessThanOrEqual((bar?.y ?? 0) + 1);
+  expect(sheet && header && sheet.y).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0) - 1);
+  await page.locator(".reg-photos").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(page.getByText("Add a photo").first()).toBeVisible();
+  if (existsSync(ART)) {
+    mkdirSync(ART, { recursive: true });
+    await page.screenshot({ path: `${ART}/register-filing-screen.png` });
+  }
+});
+
+test("a feature flag off hides that feature, and a failed features read leaves them on", async ({ page }) => {
+  const cardHorse = "32323232-3232-4232-8232-323232323232";
+  const user = { id: ME, username: "jason", displayName: "Jason Berry", role: "member", email: "jason@example.com" };
+  const horse = {
+    id: cardHorse, ownerId: ME, name: "April Foal", breed: "Quarter Horse", sex: "filly", foaledYear: 2026, color: "Sorrel", sire: "Khozan", dam: "Shes Got the Look", status: "retired", trainer: "", location: "Texas", description: "", owned: false, registryDocumented: false, breedConfirmed: false, breedConfirmationNeeded: true, mine: true, role: "lead", visibility: "members", coverImageId: null, stats: { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: 0, lastRace: null }, createdAt: "2026-04-01T00:00:00.000Z", updatedAt: "2026-04-01T00:00:00.000Z", images: [], records: [], owner: { id: ME, name: "Jason Berry", headline: "Owner", isFollowing: false, me: true },
+  };
+  async function install(target: Page, features: "off" | "down") {
+    await target.addInitScript(() => localStorage.setItem("stayblz.session", "1"));
+    await target.route("**/api/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/auth/session" || path === "/api/auth/me") return route.fulfill({ json: { user } });
+      if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+      if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [] } });
+      if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [] } });
+      if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air", title: null, startsAt: null } });
+      if (path === "/api/notifications") return route.fulfill({ json: { alerts: [], unread: 0 } });
+      if (path === "/api/features") {
+        if (features === "down") return route.fulfill({ status: 500, json: {} });
+        return route.fulfill({ json: { ownershipStates: false, transfers: false, breedConfirmation: false, registryMemberships: false, registryFilings: false } });
+      }
+      if (path === `/api/community/horses/${cardHorse}`) return route.fulfill({ json: { horse } });
+      if (path.startsWith(`/api/community/horses/${cardHorse}/posts`)) return route.fulfill({ json: { posts: [], next: null } });
+      return route.fulfill({ json: {} });
+    });
+  }
+  await install(page, "off");
+  await page.goto(`/community/horses/${cardHorse}`);
+  await expect(page.getByRole("heading", { name: "April Foal", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Register" })).toHaveCount(0);
+  await expect(page.getByText("Breed not yet confirmed by registry")).toHaveCount(0);
+  await expect(page.getByText("Stayblz does not establish legal ownership.")).toHaveCount(0);
+
+  const up = await page.context().newPage();
+  await install(up, "down");
+  await up.goto(`/community/horses/${cardHorse}`);
+  await expect(up.getByRole("heading", { name: "April Foal", exact: true })).toBeVisible();
+  await expect(up.getByRole("tab", { name: "Register" })).toBeVisible();
+  await expect(up.getByText("Breed not yet confirmed by registry")).toBeVisible();
+  await expect(up.getByText("Stayblz does not establish legal ownership.")).toBeVisible();
+  await up.close();
 });

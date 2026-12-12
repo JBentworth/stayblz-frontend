@@ -6,6 +6,7 @@ import { isShareablePost } from "../../share/links";
 import { ShareButton } from "../../share/ShareButton";
 import "../../care/care.css";
 import BreedConfirm from "../../registry/BreedConfirm";
+import { useFeatures } from "../../features/flags";
 import { useConfirm } from "../ui/Confirm";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
@@ -186,6 +187,7 @@ export function HorseCard({
   careHref?: string;
 }) {
   const age = horse.foaledYear ? `${new Date().getFullYear() - horse.foaledYear} yrs` : null;
+  const flags = useFeatures();
   return (
     <article className="cm-horse gx-glass">
       <Link to={`/community/horses/${horse.id}`} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
@@ -225,7 +227,7 @@ export function HorseCard({
           <Link className="cm-btn cm-btn-sm" to={careHref}>Care</Link>
         )}
         {showOwnerTools && (horse.registryDocumented || horse.owned) && <p className="care-badge">Registry papers on file</p>}
-        {showOwnerTools && <BreedConfirm horse={horse} />}
+        {showOwnerTools && flags.breedConfirmation && <BreedConfirm horse={horse} />}
         {showOwnerTools && (horse.role === "coowner" || !!horse.coOwners || !!horse.pendingChanges) && (
           <p className="cm-horse-owners">
             {(horse.role === "coowner" || !!horse.coOwners) && (

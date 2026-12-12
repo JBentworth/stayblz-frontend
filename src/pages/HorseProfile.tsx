@@ -17,6 +17,7 @@ import {
 import AddToVirtualButton from "../components/virtual/AddToVirtualButton";
 import RaceDataLink from "../components/community/RaceDataLink";
 import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, claimStatusFromHorse, papersOnFile } from "../care/api";
+import { useFeatures } from "../features/flags";
 import RegistrySection from "../registry/RegistrySection";
 import BreedConfirm from "../registry/BreedConfirm";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
@@ -25,6 +26,7 @@ import { HorseViewer } from "../components/community/HorseShare";
 /** /community/horses/:id — one horse's profile: photos, details, race history and posts. */
 export default function HorseProfile() {
   const { id = "" } = useParams();
+  const flags = useFeatures();
   const { user } = useAuth();
   const [horse, setHorse] = useState<HorseDetail | null>(null);
   const [error, setError] = useState("");
@@ -146,12 +148,16 @@ export default function HorseProfile() {
           </div>
           <h1>{horse.name}</h1>
           <p className="cm-horse-sub">{[horse.breed, age !== null ? `${age} yrs` : "", horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
-          <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
-          {claimStatusFromHorse(horse) === "registry_documented" && papersOnFile(horse.registry, horse.registrationNumber) && (
-            <p className="care-note">{papersOnFile(horse.registry, horse.registrationNumber)}</p>
+          {flags.ownershipStates && (
+            <>
+              <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
+              {claimStatusFromHorse(horse) === "registry_documented" && papersOnFile(horse.registry, horse.registrationNumber) && (
+                <p className="care-note">{papersOnFile(horse.registry, horse.registrationNumber)}</p>
+              )}
+              <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
+            </>
           )}
-          <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
-          {horse.mine && <BreedConfirm horse={horse} onConfirmed={() => setHorse((cur) => (cur ? { ...cur, breedConfirmed: true, breedConfirmationNeeded: false, breedConfirmStatus: "confirmed" } : cur))} />}
+          {horse.mine && flags.breedConfirmation && <BreedConfirm horse={horse} onConfirmed={() => setHorse((cur) => (cur ? { ...cur, breedConfirmed: true, breedConfirmationNeeded: false, breedConfirmStatus: "confirmed" } : cur))} />}
           <dl className="cm-big-stats">
             <div><dt>Starts</dt><dd>{horse.stats.starts}</dd></div>
             <div><dt>Record</dt><dd>{horse.stats.wins}-{horse.stats.places}-{horse.stats.shows}</dd></div>
@@ -254,7 +260,7 @@ export default function HorseProfile() {
 
           <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
 
-          {horse.mine && <RegistrySection horse={horse} />}
+          {horse.mine && flags.registryFilings && <RegistrySection horse={horse} />}
 
           <section className="cm-stack" aria-labelledby="cm-horse-posts">
             <h2 id="cm-horse-posts" className="cm-section-title">Updates about {horse.name}</h2>

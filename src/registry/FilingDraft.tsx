@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { SEX_LABELS, errorText, type HorseDetail } from "../components/community/api";
 import { lockedBreed } from "../care/api";
+import { useFeatures } from "../features/flags";
+import PhotoTiles from "./PhotoTiles";
 import {
   AQHA_RUSH_USD,
   AQHA_MEMBERSHIP_USD,
@@ -49,7 +51,8 @@ export default function FilingDraft({
     markings: "",
     aqhaId: "",
   });
-  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [photos, setPhotos] = useState<Record<string, File | undefined>>({});
+  const features = useFeatures();
   const [markingsConfirmed, setMarkingsConfirmed] = useState(false);
   const [filing, setFiling] = useState<RegistryFiling | null>(null);
   const [status, setStatus] = useState<FilingStatus>("draft");
@@ -192,28 +195,11 @@ export default function FilingDraft({
         <span><strong>Markings match this horse</strong></span>
       </label>
       {photosNeeded && (
-        <fieldset className="care-choices">
-          <legend className="care-kicker">Photo checklist</legend>
-          {PHOTO_SLOTS.map(([id, label]) => (
-            <label key={id} className="cm-field">
-              <span>{label}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                aria-label={`${label} photo`}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  setPhotos((current) => {
-                    const next = { ...current };
-                    if (file) next[id] = file.name;
-                    else delete next[id];
-                    return next;
-                  });
-                }}
-              />
-            </label>
-          ))}
-        </fieldset>
+        <PhotoTiles
+          slots={PHOTO_SLOTS}
+          files={photos}
+          onChange={(id, file) => setPhotos((current) => ({ ...current, [id]: file ?? undefined }))}
+        />
       )}
       <fieldset className="care-choices">
         <legend className="care-kicker">Fee</legend>
@@ -252,7 +238,7 @@ export default function FilingDraft({
             )}
           </>
         )}
-        {renew && prices && (
+        {features.registryMemberships && renew && prices && (
           <div className="breed-callout">
             <p>Renew for ${AQHA_MEMBERSHIP_USD} and save ${prices.guest - prices.member}</p>
             <a className="cm-btn" href={renewHref("AQHA")}>{renewLabel("AQHA")}</a>
