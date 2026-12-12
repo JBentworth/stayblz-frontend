@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
-import { buildShareMeta, injectShareMeta, parsePublicPost, previewCardHtml } from "../src/share/ogDocument";
+import { buildShareMeta, injectShareMeta, parsePublicPost, previewCardHtml, shareDescription } from "../src/share/ogDocument";
 import { attributionFromSearch, isShareablePost, shareUrl } from "../src/share/links";
 import { examplePublicPost } from "../src/share/examples";
 
@@ -147,6 +147,31 @@ test("share links, attribution, and preview tags", () => {
   });
   expect(parsed?.horse?.name).toBe("Northern Hymn");
   expect(parsePublicPost({ text: "no id" })).toBeNull();
+
+  const flyer = "https://stayblz-app.com/api/public/posts/8c1a0c2e-6b4a-4f0e-9c1d-2a4b6d8e0f11/images/91b2c3d4-e5f6-4789-a012-b3c4d5e6f708";
+  const body = `Perfect Practice is booking Apollitical Jess. ${"Season notes ".repeat(30)}`;
+  const card = parsePublicPost({
+    post: {
+      id: "8c1a0c2e-6b4a-4f0e-9c1d-2a4b6d8e0f11",
+      author: { name: "Jason Berry", type: "user" },
+      text: `  <p>${body}</p>  `,
+      images: [{ id: "91b2c3d4-e5f6-4789-a012-b3c4d5e6f708", url: "https://api.stayblz-app.com/api/public/posts/8c1a0c2e-6b4a-4f0e-9c1d-2a4b6d8e0f11/images/91b2c3d4-e5f6-4789-a012-b3c4d5e6f708", width: 1080, height: 1350 }],
+      created_at: "2026-12-12T18:00:00.000Z",
+      counts: { likes: 1, comments: 0, shares: 0 },
+    },
+  });
+  const flyerMeta = buildShareMeta(card);
+  expect(flyerMeta.image).toBe(flyer);
+  expect(flyerMeta.imageWidth).toBe(1080);
+  expect(flyerMeta.imageHeight).toBe(1350);
+  expect(flyerMeta.title).toBe("Jason Berry on Stayblz");
+  expect(flyerMeta.description.startsWith("Perfect Practice is booking Apollitical Jess.")).toBe(true);
+  expect(flyerMeta.description.endsWith("…")).toBe(true);
+  expect(flyerMeta.description.length).toBeLessThanOrEqual(200);
+  expect(flyerMeta.description).not.toContain("<");
+  expect(shareDescription("   ")).toBe("");
+  expect(buildShareMeta(card ? { ...card, text: "  <b></b>  ", images: [] } : null).description).toContain("horse profiles");
+  expect(buildShareMeta(card ? { ...card, text: "  <b></b>  ", images: [] } : null).image).toBe("https://stayblz-app.com/share/stayblz-og.png");
 
   const html = readFileSync("index.html", "utf8").replace(/\r\n/g, "\n");
   const before = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
