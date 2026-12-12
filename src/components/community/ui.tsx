@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
+import { useAuth } from "../../auth";
+import { isShareablePost } from "../../share/links";
+import { ShareButton } from "../../share/ShareButton";
 import { useConfirm } from "../ui/Confirm";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
@@ -333,6 +336,7 @@ const KIND_LABEL: Record<Post["kind"], { label: string; icon: ReactNode } | null
 const surfaceText = (s: Surface) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
 export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?: (p: Post) => void; onRemoved?: (id: string) => void }) {
+  const { user } = useAuth();
   const confirm = useConfirm();
   const [p, setP] = useState(post);
   const [showComments, setShowComments] = useState(false);
@@ -357,15 +361,6 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
       update({ ...optimistic, liked: r.liked, likes: r.likes });
     } catch {
       setP(p);
-    }
-  }
-  async function share() {
-    const url = `${window.location.origin}/community/posts/${p.id}`;
-    try {
-      if (navigator.share) await navigator.share({ title: `${p.author.name} on Stayblz`, url });
-      else await navigator.clipboard.writeText(url);
-    } catch {
-      /* cancelled */
     }
   }
   async function remove() {
@@ -396,9 +391,13 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
     }
   }
 
-  const urls = p.images.map((i) => postImageUrl(i.id));
+  const urls = (p.imageUrls?.length ? p.imageUrls : p.images.map((i) => postImageUrl(i.id))).filter(
+    (url) => url.startsWith("/") || url.startsWith("https://") || url.startsWith("blob:") || url.startsWith("data:"),
+  );
+  const shareable = isShareablePost(p);
   return (
     <article className={`cm-post gx-glass${p.kind === "announcement" ? " is-announcement" : ""}${p.kind === "achievement" ? " is-achievement" : ""}`}>
+      {p.example && <p className="cm-example-flag">Example — sample post for review, not a real one</p>}
       <header className="cm-post-head">
         <Link to={`/community/people/${p.author.id}`} className="cm-post-author">
           <Avatar id={p.author.id} name={p.author.name} size={42} />
@@ -409,6 +408,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
               <time dateTime={p.createdAt} title={fmtDateTime(p.createdAt, { dateStyle: "medium", timeStyle: "short" })}>{timeAgo(p.createdAt)}</time>
               {p.editedAt && " · edited"}
               {p.visibility === "followers" && <> · <Icon.Lock /> Followers</>}
+              {shareable && p.visibility !== "followers" && <> · <Icon.Globe /> Public</>}
             </small>
           </span>
         </Link>
@@ -490,9 +490,17 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
         <button type="button" className="cm-action" aria-expanded={showComments} onClick={() => setShowComments((v) => !v)}>
           <Icon.Comment /> <span>{p.comments || ""}</span><span className="cm-sr">Comments</span>
         </button>
-        <button type="button" className="cm-action" onClick={share}>
-          <Icon.Share /><span className="cm-sr">Share</span>
-        </button>
+        {shareable && (
+          <ShareButton
+            postId={p.id}
+            sharerId={user?.id ?? ""}
+            authorName={p.author.name}
+            horseName={p.horse?.name}
+            text={p.body}
+            count={p.shares ?? 0}
+            onCount={(shares) => update({ ...p, shares })}
+          />
+        )}
       </footer>
 
       {showComments && <Comments postId={p.id} onCount={(n) => update({ ...p, comments: n })} />}
