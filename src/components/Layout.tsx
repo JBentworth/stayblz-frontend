@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { loadFeatures } from "../features/flags";
 import {
   Link,
   NavLink,
@@ -325,6 +326,10 @@ export default function Layout() {
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [scrolled, setScrolled] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    void loadFeatures();
+  }, []);
 
   // Press "/" anywhere (outside a text field) to jump to search.
   useEffect(() => {

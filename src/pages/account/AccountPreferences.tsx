@@ -6,6 +6,8 @@ import { useTheme } from "../../theme";
 import { useUpdates } from "../../components/updates/UpdatesContext";
 import type { User } from "../../types";
 import AccountHeader from "./AccountNav";
+import MembershipCard from "../../registry/MembershipCard";
+import { useFeatures } from "../../features/flags";
 
 export default function AccountPreferences() {
   const { user, acceptUser } = useAuth();
@@ -14,6 +16,7 @@ export default function AccountPreferences() {
   const [marketing, setMarketing] = useState(!!user?.preferences?.marketingOptIn);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const features = useFeatures();
 
   async function saveMarketing(next: boolean) {
     setMarketing(next);
@@ -71,6 +74,7 @@ export default function AccountPreferences() {
         )}
         {notice && <p role="status">{notice}</p>}
       </section>
+      {features.registryMemberships && <MembershipCard />}
       </div>
     </>
   );
