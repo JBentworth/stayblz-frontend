@@ -113,13 +113,15 @@ export const breedingReportApi = {
     api.post<{ agent: { id: string; status: string } }>(`/api/stallions/breeding-agents/${agentId}`, { decision }),
 };
 
+export type AgentParty = { id: string; name: string };
+
 export type AgentRequest = {
   id: string;
   status: string;
-  requestedOn: string;
-  requesterName: string;
-  stallionName: string;
-  stallionId: string | null;
+  requestedAt: string;
+  requester: AgentParty;
+  stallion: AgentParty | null;
+  farm: AgentParty | null;
   proofUrl: string | null;
 };
 
@@ -127,25 +129,33 @@ function textOf(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/** Accepts the admin list once GET /api/admin/breeding-report-agents is live. */
+function partyOf(value: unknown): AgentParty | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const id = textOf(row.id);
+  const name = textOf(row.name);
+  if (!id && !name) return null;
+  return { id, name };
+}
+
+/** GET /api/admin/breeding-report-agents returns { agents: [{ id, status, requestedAt, requester, stallion, farm, proofUrl }] }. */
 export function readAgentList(body: unknown): AgentRequest[] {
   const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-  const rows = Array.isArray(raw.agents) ? raw.agents : Array.isArray(raw.requests) ? raw.requests : [];
+  const rows = Array.isArray(raw.agents) ? raw.agents : [];
   return rows.flatMap((row) => {
     if (!row || typeof row !== "object") return [];
     const item = row as Record<string, unknown>;
-    const requester = item.requester && typeof item.requester === "object" ? (item.requester as Record<string, unknown>) : {};
-    const stallion = item.stallion && typeof item.stallion === "object" ? (item.stallion as Record<string, unknown>) : {};
     const id = textOf(item.id);
     if (!id) return [];
+    const requester = partyOf(item.requester) ?? { id: "", name: "Stayblz member" };
     return [{
       id,
       status: textOf(item.status) || "pending",
-      requestedOn: textOf(item.createdAt || item.requestedOn || item.created_at),
-      requesterName: textOf(requester.name || item.requesterName || item.requester_name) || "Stayblz member",
-      stallionName: textOf(stallion.name || item.stallionName || item.stallion_name) || "Stallion",
-      stallionId: textOf(stallion.id || item.stallionId || item.stallion_id) || null,
-      proofUrl: textOf(item.proofUrl || item.proof_url) || null,
+      requestedAt: textOf(item.requestedAt),
+      requester,
+      stallion: partyOf(item.stallion),
+      farm: partyOf(item.farm),
+      proofUrl: textOf(item.proofUrl) || null,
     }];
   });
 }

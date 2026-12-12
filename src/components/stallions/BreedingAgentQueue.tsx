@@ -53,7 +53,8 @@ export default function BreedingAgentQueue() {
     setError("");
     try {
       await breedingReportApi.decideAgent(row.id, decision);
-      setNotice(decision === "approve" ? `${row.requesterName} can prepare the report for ${row.stallionName}.` : `${row.requesterName} can no longer open the report for ${row.stallionName}.`);
+      const subject = row.stallion?.name || row.farm?.name || "this listing";
+      setNotice(decision === "approve" ? `${row.requester.name} can prepare the report for ${subject}.` : `${row.requester.name} can no longer open the report for ${subject}.`);
       setVersion((n) => n + 1);
     } catch (err) {
       setError(errorText(err, "The decision could not be saved."));
@@ -70,22 +71,28 @@ export default function BreedingAgentQueue() {
       {rows && rows.length === 0 && <p>No pending requests.</p>}
       {rows && rows.length > 0 && (
         <ul className="br-agents">
-          {rows.map((row) => (
+          {rows.map((row) => {
+            const subject = row.stallion?.name || row.farm?.name || "This listing";
+            return (
             <li key={row.id} className="br-agent">
-              <p><strong>{row.requesterName}</strong></p>
-              <p>{row.stallionId ? <Link to={`/stallions/${row.stallionId}`}>{row.stallionName}</Link> : row.stallionName}</p>
-              <p className="care-note">{when(row.requestedOn)}</p>
+              <p><strong>{row.requester.name}</strong></p>
+              <p>
+                {row.stallion?.id ? <Link to={`/stallions/${row.stallion.id}`}>{row.stallion.name || subject}</Link> : subject}
+                {row.farm?.name && row.stallion ? ` · ${row.farm.name}` : ""}
+              </p>
+              <p className="care-note">{when(row.requestedAt)}</p>
               {row.proofUrl ? <a href={row.proofUrl} target="_blank" rel="noreferrer">View proof</a> : <p className="care-note">No proof file</p>}
               <div className="br-row">
-                <button type="button" className="cm-btn cm-btn-primary" disabled={busy === row.id} aria-label={`Approve ${row.requesterName} for ${row.stallionName}`} onClick={() => void decide(row, "approve")}>
+                <button type="button" className="cm-btn cm-btn-primary" disabled={busy === row.id} aria-label={`Approve ${row.requester.name} for ${subject}`} onClick={() => void decide(row, "approve")}>
                   {busy === row.id ? "Saving…" : "Approve"}
                 </button>
-                <button type="button" className="cm-btn" disabled={busy === row.id} aria-label={`Revoke ${row.requesterName} for ${row.stallionName}`} onClick={() => void decide(row, "revoke")}>
+                <button type="button" className="cm-btn" disabled={busy === row.id} aria-label={`Revoke ${row.requester.name} for ${subject}`} onClick={() => void decide(row, "revoke")}>
                   Revoke
                 </button>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       {notice && <p role="status">{notice}</p>}

@@ -155,10 +155,11 @@ async function mock(page: Page, role: "member" | "admin" | "guest", flag = true)
             ? [{
                 id: AGENT,
                 status: "pending",
-                createdAt: "2026-12-12T18:00:00Z",
+                requestedAt: "2026-12-12T18:00:00.000Z",
                 requester: { id: "ben", name: "Ben Bishop" },
                 stallion: { id: TB, name: "Panther Island" },
-                proofUrl: "/api/admin/breeding-report-agents/" + AGENT + "/proof",
+                farm: null,
+                proofUrl: "https://files.example/proof",
               }]
             : [],
         },
@@ -298,7 +299,7 @@ test("staff see pending breeding-report requests and can approve one", async ({ 
     await expect(page.getByRole("heading", { name: "Breeding report agents", level: 2 })).toBeVisible();
     await expect(page.getByText("Ben Bishop")).toBeVisible();
     await expect(page.getByRole("link", { name: "Panther Island" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "View proof" })).toHaveAttribute("href", /\/proof$/);
+    await expect(page.getByRole("link", { name: "View proof" })).toHaveAttribute("href", "https://files.example/proof");
     await expect(page.getByText("Dec 12, 2026")).toBeVisible();
     expect(await page.getByRole("button", { name: "Approve Ben Bishop for Panther Island" }).evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     expect(await overflow(page)).toBeLessThanOrEqual(1);
