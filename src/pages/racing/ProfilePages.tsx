@@ -165,7 +165,7 @@ export function HorsePage() {
               <p className="rc-muted">No published workouts yet.</p>
             )}
             {!!data.history?.length && <EarlierStarts history={data.history} />}
-            <AuctionHistory subject="horse" id={horse.id} />
+            <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
           </section>
         </div>
       )}

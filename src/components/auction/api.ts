@@ -1,6 +1,6 @@
 import { ApiError, api } from "../../api";
 import { exampleHip, exampleHipsForSale, exampleHistory, exampleMatches, exampleSales } from "./fixtures";
-import { safeHttp, textOf } from "./format";
+import { historyForBreed, safeHttp, textOf } from "./format";
 import type { AuctionSale, CatalogBreed, DamProduceRow, HipDetail, HipMatch, HipMedia, IngestInput, SaleHip, SaleRef, SalesHistoryRow } from "./types";
 
 /**
@@ -344,18 +344,23 @@ async function read(path: string, signal?: AbortSignal): Promise<unknown> {
 }
 
 export const auctionApi = {
-  async history(subject: "horse" | "stallion", id: string, signal?: AbortSignal): Promise<HistoryResult> {
+  async history(subject: "horse" | "stallion", id: string, breed: string, signal?: AbortSignal): Promise<HistoryResult> {
     const path = subject === "stallion"
       ? `/api/stallions/${encodeURIComponent(id)}/sales-history`
       : `/api/horses/${encodeURIComponent(id)}/sales-history`;
+    const samples = () => historyForBreed(exampleHistory, breed);
     try {
-      const rows = historyFrom(await read(path, signal));
-      if (rows.length) return { rows, example: false };
-      if (auctionExamplesEnabled()) return { rows: exampleHistory, example: true };
+      const received = historyFrom(await read(path, signal));
+      const rows = historyForBreed(received, breed);
+      if (received.length) return { rows, example: false };
+      if (auctionExamplesEnabled()) return { rows: samples(), example: samples().length > 0 };
       return { rows: [], example: false };
     } catch (error) {
       if (signal?.aborted) throw error;
-      if (auctionExamplesEnabled() && auctionMissing(error)) return { rows: exampleHistory, example: true };
+      if (auctionExamplesEnabled() && auctionMissing(error)) {
+        const rows = samples();
+        return { rows, example: rows.length > 0 };
+      }
       return { rows: [], example: false };
     }
   },
