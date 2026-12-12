@@ -11,6 +11,7 @@ export type FeatureFlags = {
   breedConfirmation: boolean;
   registryMemberships: boolean;
   registryFilings: boolean;
+  matingMareInventory: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -19,6 +20,7 @@ const ON: FeatureFlags = {
   breedConfirmation: true,
   registryMemberships: true,
   registryFilings: true,
+  matingMareInventory: true,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];

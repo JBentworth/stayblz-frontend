@@ -1,4 +1,5 @@
 import { useState } from "react";
+import GlassSelect from "./GlassSelect";
 import { GENETIC_TESTS, geneticResult } from "./options";
 import type { Genetics } from "./types";
 
@@ -36,12 +37,18 @@ export default function GeneticsFields({
             <span>
               {t.label} <em>{t.name}</em>
             </span>
-            <select value={value[t.key] === undefined ? "" : String(value[t.key])} onChange={(e) => set(t.key, e.target.value)} disabled={disabled}>
-              <option value="">Not tested</option>
-              <option value="0">{geneticResult(t.key, 0)} (clear)</option>
-              <option value="1">{geneticResult(t.key, 1)} (one copy)</option>
-              <option value="2">{geneticResult(t.key, 2)} (two copies)</option>
-            </select>
+            <GlassSelect
+              label=""
+              value={value[t.key] === undefined ? "" : String(value[t.key])}
+              disabled={disabled}
+              options={[
+                { value: "", label: "Not tested" },
+                { value: "0", label: `${geneticResult(t.key, 0)} (clear)` },
+                { value: "1", label: `${geneticResult(t.key, 1)} (one copy)` },
+                { value: "2", label: `${geneticResult(t.key, 2)} (two copies)` },
+              ]}
+              onChange={(raw) => set(t.key, raw)}
+            />
           </label>
         ))}
       </div>

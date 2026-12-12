@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import GeneticsFields from "./GeneticsFields";
+import GlassSelect from "./GlassSelect";
 import HorseLookup from "./HorseLookup";
 import { stallionsApi } from "./api";
 import { BREEDS, pedigreePaths, positionLabel } from "./options";
@@ -28,6 +29,9 @@ export default function MareFields({
 }) {
   const [more, setMore] = useState(() => MORE.some((p) => value.pedigree[p]));
   const [genes, setGenes] = useState(() => Object.keys(value.genetics).length > 0);
+  useEffect(() => {
+    if (Object.keys(value.genetics).length > 0) setGenes(true);
+  }, [value.genetics]);
   const [filling, setFilling] = useState(false);
   const [note, setNote] = useState("");
   // The mare as she is now: whatever was typed while "Fill in" was looking is kept.
@@ -94,16 +98,7 @@ export default function MareFields({
           />
         </div>
         <div className="st-grid-2 is-tight">
-          <label className="st-field">
-            <span>Breed</span>
-            <select value={value.breed} disabled={disabled} onChange={(e) => onChange({ ...value, breed: e.target.value })}>
-              {BREEDS.map((b) => (
-                <option key={b.value} value={b.value}>
-                  {b.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <GlassSelect id={`${idPrefix}-breed`} label="Breed" value={value.breed} disabled={disabled} options={BREEDS} onChange={(breed) => onChange({ ...value, breed })} />
           <label className="st-field">
             <span>
               Foaled <em>Optional</em>

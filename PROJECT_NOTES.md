@@ -11,6 +11,7 @@ Existing application source remains in place; this setup does not rebuild the ap
 - 2026-11-01: User requested a new public landing/login/sign-up design using forest green, warm gold, and cream, with racing summaries inspired by the supplied Equibase content reference. Design and interactions first; auth implementation follows separately.
 
 ## Verified implementation
+2026-12-12: Mating check lists the signed-in owner's mares from `GET /api/my-horses/mares` plus saved My mares. Picking one fills the draft only. `FEATURE_MATING_MARE_INVENTORY` off (or a missing endpoint) keeps the typed-in mare form. See `docs/rollback.md`. A Thoroughbred × Quarter Horse warning says The Jockey Club will not register the foal and AQHA may register it in the Appendix; other breed mismatches only say to check each registry. Link is https://www.aqha.com.
 2026-10-31: Audited the current mock app without changing its visual theme.
 - Fixed empty racing-list loading states, stale conversation/horse-detail responses, duplicate watch toggles, and modal keyboard focus.
 - Message history is read-only until a real send endpoint exists; removed misleading local-only sends.
