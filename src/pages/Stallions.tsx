@@ -6,6 +6,7 @@ import PublicHeader from "../components/PublicHeader";
 import StatusPage from "../components/status/StatusPage";
 import BreedHome, { OtherBreeds } from "../components/stallions/BreedHome";
 import { OTHER_BREEDS } from "../components/stallions/breeds";
+import { BreedingAgentsPage } from "../components/stallions/BreedingAgentQueue";
 import ClaimsAdmin from "../components/stallions/ClaimsAdmin";
 import ComparePage from "../components/stallions/ComparePage";
 import Directory from "../components/stallions/Directory";
@@ -70,6 +71,7 @@ export default function Stallions({ standalone = false }: { standalone?: boolean
       <Route path="admin/unclaimed" element={<AdminOnly><UnclaimedAdmin /></AdminOnly>} />
       <Route path="admin/claims" element={<AdminOnly><ClaimsAdmin /></AdminOnly>} />
       <Route path="admin/import" element={<AdminOnly><ImportAdmin /></AdminOnly>} />
+      <Route path="admin/breeding-reports" element={<AdminOnly><BreedingAgentsPage /></AdminOnly>} />
       <Route path=":id" element={<StallionPage signedIn={signedIn} />} />
       <Route path="*" element={<StatusPage kind="not-found" />} />
     </Routes>

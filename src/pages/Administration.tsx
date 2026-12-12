@@ -6,6 +6,7 @@ import { canUse, roleLabel } from "../components/account/roles";
 import "../components/account/account.css";
 import { fmtDate, fmtDateTime } from "../appTime";
 import ClaimsQueue, { EvidenceQueue, TransfersQueue } from "../care/ClaimsQueue";
+import BreedingAgentQueue from "../components/stallions/BreedingAgentQueue";
 import { useFeatures } from "../features/flags";
 
 type Load<T> = { data: T | null; loading: boolean; error: string };
@@ -159,6 +160,7 @@ export default function Administration() {
             Import
           </Link>
         </p>
+        {flags.stallionBreedingReport && <BreedingAgentQueue />}
       </section>
 
       {superadmin && (

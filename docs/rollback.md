@@ -1,5 +1,9 @@
 # Rollback
 
+## Stallion breeding report
+
+`FEATURE_STALLION_BREEDING_REPORT` defaults on. Set it to `off` and restart the API so `/api/features` returns `stallionBreedingReport: false` and the breeding-report routes answer 404. The stallion page then hides the Breeding report card, the request-access form, and the staff decision form. A missing key stays on. Stayblz does not submit the report.
+
 ## Registry document center
 
 `FEATURE_REGISTRY_DOCUMENT_CENTER` defaults on. Set it to `off` and restart the API so `/api/features` returns `registryDocumentCenter: false` and the document routes answer 404. The horse profile then hides Registry forms and the private document vault. A missing key stays on. No registry filing is sent, and Stayblz does not mark a form verified.

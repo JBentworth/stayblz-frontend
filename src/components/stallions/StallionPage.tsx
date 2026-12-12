@@ -8,6 +8,7 @@ import { useConfirm } from "../ui/Confirm";
 import { stallionMediaUrl, stallionsApi } from "./api";
 import { directoryPath, isKnownBreed } from "./breeds";
 import ClaimDialog, { ClaimOffer } from "./ClaimDialog";
+import BreedingReport from "./BreedingReport";
 import FeatureStallion from "./FeatureStallion";
 import Gallery from "./Gallery";
 import OffspringPanel, { OwnRecord } from "./OffspringPanel";
@@ -443,6 +444,8 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           {s.ownerName ? <p className="st-muted st-owner-line">Listed by {s.ownerName}</p> : null}
         </aside>
       </div>
+
+      <BreedingReport stallionId={s.id} seasonYear={s.seasonYear} signedIn={signedIn} />
 
       <div className="st-columns">
         <section className="st-panel gx-glass">

@@ -125,6 +125,7 @@ test("AQHA email and mail-only send options fit and do not overflow", async ({ p
     await page.getByRole("button", { name: /Registration Application/ }).click();
     await page.getByRole("button", { name: "Email", exact: true }).click();
     await expect(page.getByRole("link", { name: "Open email" })).toHaveAttribute("href", mailto);
+    await expect(page.getByRole("link", { name: "Open email" })).toHaveCSS("color", "rgb(255, 255, 255)");
     await expect(page.getByText("Sent by email on 2026-12-12")).toBeVisible();
     await expect(page.getByText("Tracking")).toHaveCount(0);
     expect(await page.getByRole("button", { name: "Email", exact: true }).evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
