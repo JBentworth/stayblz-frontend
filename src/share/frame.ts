@@ -18,7 +18,8 @@ export const FRAME_BOX = { width: FRAME_WIDTH - FRAME_EDGE * 2, height: 568 };
 
 const PANEL_W = 196;
 const PANEL_GAP = 24;
-const PLAQUE_H = 336;
+/** Side plaque: about 60–65% of the flyer, so the crest and wordmark have room. */
+const PLAQUE_RATIO = 0.63;
 const BADGE = 76;
 const BADGE_GAP = 16;
 
@@ -86,11 +87,12 @@ export function cardLayout(width: number, height: number): CardLayout | null {
   if (aspect < 1.45 && fitted.width + PANEL_GAP + PANEL_W <= FRAME_BOX.width) {
     const groupW = fitted.width + PANEL_GAP + PANEL_W;
     const x = Math.round((FRAME_WIDTH - groupW) / 2);
-    const plaqueY = y + Math.round((fitted.height - PLAQUE_H) / 2);
+    const plaqueH = Math.round(fitted.height * PLAQUE_RATIO);
+    const plaqueY = y + Math.round((fitted.height - plaqueH) / 2);
     return {
       mode: "panel",
       flyer: box(x, y, fitted.width, fitted.height),
-      brand: box(x + fitted.width + PANEL_GAP, plaqueY, PANEL_W, PLAQUE_H),
+      brand: box(x + fitted.width + PANEL_GAP, plaqueY, PANEL_W, plaqueH),
     };
   }
   const badge = box(FRAME_WIDTH - FRAME_EDGE - BADGE, FRAME_HEIGHT - FRAME_EDGE - BADGE, BADGE, BADGE);

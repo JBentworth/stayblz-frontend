@@ -11,12 +11,54 @@ import React from "react";
 import { ImageResponse } from "@vercel/og";
 import { decode as decodeJpeg } from "jpeg-js";
 import { cardLayout, FRAME_HEIGHT, FRAME_WIDTH, unknownCardLayout, type CardLayout } from "../../src/share/frame.js";
-import { LOGO_PNG } from "./logo.js";
 import { blurAndDarken, coverDownscale, dataUrl, decodePng, encodePng, imageSize } from "./raster.js";
 
 const GOLD = "#e0b15a";
-const IVORY = "#f6f1e6";
+/** Dark-splash colours from public/favicon.svg and public/startup.css. */
+const IVORY = "#ecf5ef";
+const TEAL = "#5fe3a9";
+const LEDGER = "#8daa99";
 const INK = "rgba(8,8,8,0.8)";
+
+let crestPromise: Promise<string> | null = null;
+
+async function readBytes(url: URL): Promise<Uint8Array> {
+  try {
+    const file = await fetch(url);
+    if (file.ok) return new Uint8Array(await file.arrayBuffer());
+  } catch {
+    /* A local file: URL is read below. The deployed function uses fetch. */
+  }
+  const load = new Function("return import('node:fs/promises')") as () => Promise<{
+    readFile: (path: URL) => Promise<Uint8Array>;
+  }>;
+  const { readFile } = await load();
+  return new Uint8Array(await readFile(url));
+}
+
+/** The iPhone home-screen icon: public/icons/apple-touch-icon.png */
+function iconSrc(): Promise<string> {
+  crestPromise ??= readBytes(new URL("../../public/icons/apple-touch-icon.png", import.meta.url)).then((bytes) =>
+    dataUrl(bytes, "image/png"),
+  );
+  return crestPromise;
+}
+
+function iconTile(src: string, size: number) {
+  return el(
+    "div",
+    {
+      style: {
+        width: size,
+        height: size,
+        display: "flex",
+        borderRadius: Math.round(size * 0.22),
+        overflow: "hidden",
+      },
+    },
+    el("img", { src, width: size, height: size }),
+  );
+}
 const PLATE_W = 300;
 const PLATE_H = 158;
 const RIM = 3;
@@ -24,8 +66,8 @@ const RIM = 3;
 let fontPromise: Promise<ArrayBuffer | null> | null = null;
 
 function archivo(): Promise<ArrayBuffer | null> {
-  fontPromise ??= fetch(new URL("./fonts/Archivo-SemiBold.ttf", import.meta.url))
-    .then((file) => (file.ok ? file.arrayBuffer() : null))
+  fontPromise ??= readBytes(new URL("./fonts/Archivo-SemiBold.ttf", import.meta.url))
+    .then((bytes) => bytes.buffer as ArrayBuffer)
     .catch(() => null);
   return fontPromise;
 }
@@ -136,11 +178,18 @@ function flyerLayers(picture: string, layout: CardLayout, fitted: boolean) {
   ];
 }
 
-function brand(layout: CardLayout, family: string | null) {
+function wordmark(family: string | null) {
+  return el(
+    "div",
+    { style: { display: "flex", alignItems: "flex-end", marginTop: 14 } },
+    text("STAYBLZ", { color: IVORY, fontSize: 20, letterSpacing: 2.8, fontWeight: 600, lineHeight: 1 }, family),
+    text(".", { color: TEAL, fontSize: 20, fontWeight: 600, lineHeight: 1 }, family),
+  );
+}
+
+function brand(layout: CardLayout, family: string | null, crest: string) {
   const { x, y, width, height } = layout.brand;
   if (layout.mode === "badge") {
-    const markW = 50;
-    const markH = 57;
     return el(
       "div",
       {
@@ -153,13 +202,11 @@ function brand(layout: CardLayout, family: string | null) {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: INK,
-          border: `2px solid ${GOLD}`,
           borderRadius: 18,
           boxShadow: "0 10px 24px rgba(0,0,0,0.45)",
         },
       },
-      el("img", { src: LOGO_PNG, width: markW, height: markH }),
+      iconTile(crest, width),
     );
   }
   return el(
@@ -181,14 +228,15 @@ function brand(layout: CardLayout, family: string | null) {
         boxShadow: "0 18px 40px rgba(0,0,0,0.45)",
       },
     },
-    el("img", { src: LOGO_PNG, width: 82, height: 94 }),
-    el("div", { style: { display: "flex", width: 42, height: 2, background: GOLD, marginTop: 18, marginBottom: 16 } }),
-    text("stayblz.com", { color: GOLD, fontSize: 20, letterSpacing: 0.4, fontWeight: 600 }, family),
-    text("THE RACING LEDGER", { color: IVORY, fontSize: 12, letterSpacing: 1.15, marginTop: 8, fontWeight: 600 }, family),
+    iconTile(crest, 124),
+    wordmark(family),
+    text("THE RACING LEDGER", { color: LEDGER, fontSize: 11, letterSpacing: 1.6, marginTop: 8, fontWeight: 600 }, family),
+    el("div", { style: { display: "flex", width: 56, height: 2, background: GOLD, marginTop: 16, marginBottom: 14 } }),
+    text("stayblz.com", { color: GOLD, fontSize: 18, letterSpacing: 0.3, fontWeight: 600 }, family),
   );
 }
 
-function cardElement(picture: string, plate: string | null, layout: CardLayout, family: string | null, fitted: boolean) {
+function cardElement(picture: string, plate: string | null, layout: CardLayout, family: string | null, fitted: boolean, crest: string) {
   const layers = [
     plate
       ? el("img", { src: plate, width: FRAME_WIDTH, height: FRAME_HEIGHT, style: { position: "absolute", left: 0, top: 0 } })
@@ -215,7 +263,7 @@ function cardElement(picture: string, plate: string | null, layout: CardLayout, 
         backgroundImage: "linear-gradient(180deg, rgba(0,0,0,0.38) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 78%, rgba(0,0,0,0.42) 100%)",
       },
     }),
-    brand(layout, family),
+    brand(layout, family, crest),
     ...flyerLayers(picture, layout, fitted),
   ].filter((layer) => layer != null);
   return el(
@@ -234,9 +282,9 @@ function cardElement(picture: string, plate: string | null, layout: CardLayout, 
   );
 }
 
-async function draw(picture: string, plate: string | null, layout: CardLayout, fitted: boolean, font: ArrayBuffer | null): Promise<Uint8Array> {
+async function draw(picture: string, plate: string | null, layout: CardLayout, fitted: boolean, font: ArrayBuffer | null, crest: string): Promise<Uint8Array> {
   const family = font ? "Archivo" : null;
-  const rendered = new ImageResponse(cardElement(picture, plate, layout, family, fitted), {
+  const rendered = new ImageResponse(cardElement(picture, plate, layout, family, fitted, crest), {
     width: FRAME_WIDTH,
     height: FRAME_HEIGHT,
     fonts: font ? [{ name: "Archivo", data: font, weight: 600, style: "normal" }] : undefined,
@@ -251,11 +299,11 @@ export async function renderFramedPng(bytes: Uint8Array, type: string): Promise<
   const layout = size ? cardLayout(size.width, size.height) : unknownCardLayout();
   if (!layout) throw new Error("layout");
   const plate = await blurPlate(bytes, (type || "").toLowerCase(), picture, size?.width ?? 0, size?.height ?? 0);
-  const font = await archivo();
+  const [font, crest] = await Promise.all([archivo(), iconSrc()]);
   try {
-    return await draw(picture, plate, layout, Boolean(size), font);
+    return await draw(picture, plate, layout, Boolean(size), font, crest);
   } catch (error) {
     if (!font) throw error;
-    return draw(picture, plate, layout, Boolean(size), null);
+    return draw(picture, plate, layout, Boolean(size), null, crest);
   }
 }
