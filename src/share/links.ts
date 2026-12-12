@@ -46,9 +46,8 @@ export function prefersNativeShare(): boolean {
 }
 
 /**
- * Share button only for a post the server says outsiders may see.
- * Older feeds have no flag: visibility "public" (or "everyone") counts, "members" and "followers" do not.
- * An explicit false always wins.
+ * Share shows on a public post, and on a members post even when the server has not
+ * sent `shareable` yet (that flag arrives with the backend deploy). An explicit false still hides it.
  */
 export function isShareablePost(post: {
   visibility?: string | null;
@@ -58,7 +57,7 @@ export function isShareablePost(post: {
   if (post.shareable === false || post.public === false) return false;
   if (post.shareable === true || post.public === true) return true;
   const visibility = String(post.visibility ?? "").toLowerCase();
-  return visibility === "public" || visibility === "everyone";
+  return visibility === "public" || visibility === "everyone" || visibility === "members";
 }
 
 /** ref and utm_* from a shared link, kept only when they are short plain tokens. */

@@ -350,7 +350,7 @@ export const community = {
   feed: (scope: "all" | "following", before?: string | null, signal?: AbortSignal) =>
     api.get<FeedPage>(`${BASE}/feed${q({ scope, before })}`, { signal }),
   newCount: (scope: "all" | "following", since: string) => api.get<{ count: number }>(`${BASE}/feed/new${q({ scope, since })}`),
-  createPost: (input: { body: string; kind?: "update" | "announcement"; horseId?: string | null; visibility?: "members" | "followers"; imageIds?: string[] }) =>
+  createPost: (input: { body: string; kind?: "update" | "announcement"; horseId?: string | null; visibility?: "members" | "followers"; shareable?: boolean; imageIds?: string[] }) =>
     api.post<{ post: Post }>(`${BASE}/posts`, input),
   editPost: (id: string, body: string) => api.patch<{ post: Post }>(`${BASE}/posts/${id}`, { body }),
   removePost: (id: string) => api.post<{ ok: true }>(`${BASE}/posts/${id}/remove`, {}),

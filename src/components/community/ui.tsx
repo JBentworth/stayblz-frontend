@@ -598,7 +598,6 @@ export function Composer({
 }) {
   const [body, setBody] = useState("");
   const [horseId, setHorseId] = useState(presetHorseId ?? "");
-  const [audience, setAudience] = useState<"members" | "followers">("members");
   const [announcement, setAnnouncement] = useState(false);
   const [photos, setPhotos] = useState<Pending[]>([]);
   const [busy, setBusy] = useState(false);
@@ -643,7 +642,8 @@ export function Composer({
         body,
         kind: announcement ? "announcement" : "update",
         horseId: horseId || null,
-        visibility: audience,
+        visibility: "members",
+        shareable: true,
         imageIds: ready,
       });
       photos.forEach((p) => URL.revokeObjectURL(p.preview));
@@ -688,6 +688,8 @@ export function Composer({
       )}
       {error && <p className="cm-error" role="alert">{error}</p>}
       {(open || photos.length > 0) && (
+        <>
+        <p className="cm-hint cm-share-note">Posts can be shared with a public link.</p>
         <div className="cm-composer-bar">
           <div className="cm-composer-tools">
             <button type="button" className="cm-tool" onClick={() => fileRef.current?.click()} disabled={photos.length >= 4}>
@@ -705,13 +707,6 @@ export function Composer({
                 </select>
               </label>
             )}
-            <label className="cm-tool cm-tool-select">
-              <Icon.Globe />
-              <select value={audience} onChange={(e) => setAudience(e.target.value as "members" | "followers")} aria-label="Who can see this post">
-                <option value="members">Everyone</option>
-                <option value="followers">Followers</option>
-              </select>
-            </label>
             {isStaff && (
               <label className="cm-tool cm-check">
                 <input type="checkbox" checked={announcement} onChange={(e) => setAnnouncement(e.target.checked)} /> Announcement
@@ -722,6 +717,7 @@ export function Composer({
             {busy ? "Posting…" : uploading ? "Uploading…" : "Post"}
           </button>
         </div>
+        </>
       )}
     </form>
   );
