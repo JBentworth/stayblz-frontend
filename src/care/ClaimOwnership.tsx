@@ -2,9 +2,6 @@ import { useState, type FormEvent } from "react";
 import { errorText } from "../components/community/api";
 import BreedPicker, { type BreedPatch } from "../registry/BreedPicker";
 import {
-  CLAIM_LABEL,
-  OWNERSHIP_DISCLAIMER,
-  badgeClass,
   care,
   lockedBreed,
   registryForBreed,
@@ -96,8 +93,6 @@ export default function ClaimOwnership({
         <p className="care-kicker">{horseName}</p>
         <h2>Claim ownership</h2>
       </div>
-      <p className={badgeClass(status)} role="status">{CLAIM_LABEL[status]}</p>
-      <p className="care-note">{OWNERSHIP_DISCLAIMER}</p>
       <p className="care-note">Upload a registry certificate or a filed transfer. A self-claim alone stays pending.</p>
       {!sealed && (
         <BreedPicker

@@ -129,7 +129,7 @@ function DocumentCard({ doc, months, onStart }: { doc: RegistryDocument; months:
   const email = filingEmail(doc.destination.email);
   const mail = doc.destination.mail && !/unconfirmed/i.test(doc.destination.mail) ? doc.destination.mail : "";
   const warning = deadlineWarning(doc, months);
-  const fee = feeLine(doc, months);
+  const fee = feeLine(doc);
   return (
     <article className="reg-doc">
       <div className="reg-doc-top">
