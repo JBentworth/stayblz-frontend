@@ -2,6 +2,8 @@
  * 1200×630 share card for one public post photo.
  * The flyer is scaled to fit (nothing cropped) on black, with a thin gold frame
  * and the Stayblz mark. A miss returns the branded card instead.
+ * Drawn with @vercel/og (Satori). Node, not the edge runtime: the edge bundle
+ * rejected this package.
  */
 import React from "react";
 import { ImageResponse } from "@vercel/og";
@@ -9,7 +11,7 @@ import { containSize, FRAME_BOX, FRAME_HEIGHT, FRAME_WIDTH, POST_ID_SAFE } from 
 import { LOGO_PNG } from "../../logo.js";
 
 export const config = {
-  runtime: "edge",
+  runtime: "nodejs",
 };
 
 const SITE = "https://stayblz-app.com";
