@@ -260,7 +260,7 @@ export default function HorseProfile() {
 
           <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
 
-          {horse.mine && flags.registryFilings && <RegistrySection horse={horse} />}
+          {horse.mine && flags.registryFilings && <RegistrySection horse={horse} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />}
 
           <section className="cm-stack" aria-labelledby="cm-horse-posts">
             <h2 id="cm-horse-posts" className="cm-section-title">Updates about {horse.name}</h2>

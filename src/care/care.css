@@ -162,3 +162,93 @@
 }
 .fee-lines { display: grid; gap: 4px; margin: 0; }
 .fee-lines div { display: flex; justify-content: space-between; gap: 12px; }
+
+.reg-card.care-card.gx-glass {
+  gap: 16px;
+  padding: 18px;
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent, #0d9f74) 22%, var(--gx-line));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--gx-accent, #0d9f74) 14%, var(--gx-surface-solid, #fff)), var(--gx-surface-solid, #fff) 128px);
+  box-shadow: 0 18px 40px -28px rgba(8, 40, 28, 0.45);
+}
+.reg-seg { display: flex; width: 100%; }
+.reg-seg button { flex: 1; justify-content: center; }
+.reg-seg button[aria-selected="true"] {
+  color: var(--gx-text);
+  background: var(--gx-surface-strong, #fff);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.25), inset 0 0 0 1px var(--gx-border, var(--gx-line));
+}
+.reg-doc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.reg-doc-top .cm-btn { flex: none; }
+.reg-empty {
+  display: grid; gap: 6px; padding: 16px;
+  border-radius: 16px;
+  border: 1px dashed color-mix(in srgb, var(--gx-accent, #0d9f74) 35%, var(--gx-line));
+  background: color-mix(in srgb, var(--gx-accent, #0d9f74) 6%, transparent);
+}
+.reg-empty p { margin: 0; }
+@media (max-width: 640px) {
+  .reg-doc-top { flex-direction: column; }
+  .reg-doc-top .cm-btn { width: 100%; }
+}
+
+.breed-picker { display: grid; gap: 10px; }
+.breed-seg {
+  display: flex; width: 100%; padding: 4px; gap: 2px; border-radius: 14px;
+  border: 1px solid var(--gx-border, var(--gx-line));
+  background: var(--gx-field, color-mix(in srgb, var(--gx-accent, #0d9f74) 6%, var(--gx-surface-solid, #fff)));
+}
+.breed-seg button {
+  flex: 1; min-width: 0; height: 40px; padding: 0 8px; border: 0; border-radius: 11px;
+  background: transparent; color: var(--gx-muted); font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+}
+.breed-seg button[aria-pressed="true"] {
+  color: var(--gx-text);
+  background: var(--gx-surface-strong, #fff);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.22), inset 0 0 0 1px var(--gx-border, var(--gx-line));
+}
+.breed-confirm { display: grid; gap: 8px; justify-items: start; }
+.breed-nudge {
+  margin: 0; padding: 10px 12px; border: 0; border-radius: 14px; width: 100%;
+  text-align: left; font: inherit; font-size: 0.84rem; line-height: 1.4; cursor: pointer;
+  color: #6e5424;
+  background: color-mix(in srgb, #c5a468 16%, var(--gx-surface-solid, #fff));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #c5a468 45%, transparent);
+}
+.breed-sheet-body { display: grid; gap: 16px; padding: 8px 4px 4px; }
+.breed-sheet-body h2 { margin: 2px 0 0; font-size: 1.45rem; letter-spacing: -0.03em; }
+.breed-option { display: grid; gap: 8px; }
+.breed-drop {
+  display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center;
+  min-height: 92px; padding: 14px; border-radius: 16px; cursor: pointer; text-align: left;
+  border: 1px dashed color-mix(in srgb, var(--gx-accent, #0d9f74) 45%, var(--gx-line));
+  background: color-mix(in srgb, var(--gx-accent, #0d9f74) 8%, var(--gx-surface-solid, #fff));
+}
+.breed-drop input {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.breed-drop strong, .breed-drop small { display: block; }
+.breed-drop small { color: var(--gx-muted); font-size: 0.78rem; line-height: 1.4; margin-top: 2px; }
+.breed-copy {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+  padding: 10px 10px 10px 14px; border: 0; border-radius: 999px; cursor: pointer; text-align: left;
+  background: var(--gx-field, var(--gx-surface));
+  box-shadow: inset 0 0 0 1px var(--gx-border, var(--gx-line));
+  font: inherit; font-size: 0.82rem;
+}
+.breed-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.breed-copy strong {
+  flex: none; padding: 6px 12px; border-radius: 999px;
+  background: var(--gx-accent, #0d9f74); color: var(--gx-accent-ink, #06281c); font-size: 0.78rem;
+}
+.modal.breed-sheet {
+  max-width: 460px;
+  padding: 18px 18px 16px;
+  border-radius: 22px;
+  background: var(--gx-surface-solid, #f7fbf9);
+  border: 1px solid var(--gx-border, var(--gx-line));
+  box-shadow: 0 24px 60px -24px rgba(8, 24, 18, 0.45);
+  opacity: 1;
+}

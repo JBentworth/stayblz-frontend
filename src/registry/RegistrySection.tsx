@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import HorsePapers from "../components/community/HorsePapers";
 import { errorText, type HorseDetail } from "../components/community/api";
+import { ApiError } from "../api";
 import { lockedBreed } from "../care/api";
+import BreedPicker, { type BreedPatch } from "./BreedPicker";
 import FilingDraft from "./FilingDraft";
 import {
   ageMonths,
@@ -21,7 +22,7 @@ type Tab = "register" | "transfer" | "documents";
 const isTransfer = (doc: RegistryDocument) => /transfer/i.test(doc.category);
 
 /** My horses → horse profile → Register, Transfer, and Documents. One registry per breed. */
-export default function RegistrySection({ horse }: { horse: HorseDetail }) {
+export default function RegistrySection({ horse, onBreed }: { horse: HorseDetail; onBreed?: (patch: BreedPatch) => void }) {
   const breed = lockedBreed(horse.breed);
   const [tab, setTab] = useState<Tab>(() => (window.location.hash === "#papers" ? "documents" : "register"));
   const [docs, setDocs] = useState<RegistryDocument[] | null>(null);
@@ -36,10 +37,17 @@ export default function RegistrySection({ horse }: { horse: HorseDetail }) {
       .documents(horse.id)
       .then((r) => {
         if (!live) return;
-        const wanted = breed === "quarter_horse" ? "Quarter Horse" : "Thoroughbred";
-        setDocs((r.documents ?? []).filter((doc) => doc.breed === wanted));
+        setDocs((r.documents ?? []).filter((doc) => lockedBreed(doc.breed) === breed));
       })
-      .catch((e) => live && setError(errorText(e, "Registry documents aren't available right now.")));
+      .catch((e) => {
+        if (!live) return;
+        if (e instanceof ApiError && (e.status === 404 || e.status === 405)) {
+          setDocs([]);
+          setError("");
+          return;
+        }
+        setError(errorText(e, "Registry documents aren't available right now."));
+      });
     return () => {
       live = false;
     };
@@ -48,12 +56,13 @@ export default function RegistrySection({ horse }: { horse: HorseDetail }) {
   const listed = (docs ?? []).filter((doc) => (tab === "transfer" ? isTransfer(doc) : !isTransfer(doc)));
 
   return (
-    <section className="care-card gx-glass" aria-labelledby="reg-title">
+    <section className="care-card gx-glass reg-card" aria-labelledby="reg-title">
       <div>
         <p className="care-kicker">Registry</p>
         <h2 id="reg-title">{breed === "quarter_horse" ? "AQHA" : breed === "thoroughbred" ? "The Jockey Club" : "Registry"}</h2>
       </div>
-      <div className="care-tabs" role="tablist" aria-label="Registry">
+      <BreedPicker horse={horse} withConfirm={false} onSaved={(patch) => onBreed?.(patch)} />
+      <div className="cm-seg reg-seg" role="tablist" aria-label="Registry">
         {(
           [
             ["register", "Register"],
@@ -66,6 +75,7 @@ export default function RegistrySection({ horse }: { horse: HorseDetail }) {
             type="button"
             role="tab"
             aria-selected={tab === id}
+            aria-pressed={tab === id}
             onClick={() => {
               setTab(id);
               setOpen(null);
@@ -76,10 +86,10 @@ export default function RegistrySection({ horse }: { horse: HorseDetail }) {
         ))}
       </div>
       {!breed && (
-        <p className="care-note">
-          Set this horse to Quarter Horse or Thoroughbred first. AQHA and The Jockey Club are never mixed.{" "}
-          <Link to={`/account/horses?edit=${horse.id}`}>Set the breed</Link>
-        </p>
+        <div className="reg-empty">
+          <p>Pick Quarter Horse or Thoroughbred above.</p>
+          <p>Start filing shows up here as soon as the registry forms are available. AQHA and The Jockey Club are never mixed.</p>
+        </div>
       )}
       {breed && tab !== "documents" && (
         <>
@@ -89,7 +99,10 @@ export default function RegistrySection({ horse }: { horse: HorseDetail }) {
           ) : docs === null && !error ? (
             <p role="status">Loading…</p>
           ) : listed.length === 0 ? (
-            <p className="care-note">No {tab === "transfer" ? "transfer" : "registration"} documents for this registry.</p>
+            <div className="reg-empty">
+              <p>No {tab === "transfer" ? "transfer" : "registration"} forms are listed yet.</p>
+              <p>When they are, Start filing is the first step on this tab. Papers you already hold stay under Documents.</p>
+            </div>
           ) : (
             <ul className="reg-list">
               {listed.map((doc) => (
@@ -119,8 +132,14 @@ function DocumentCard({ doc, months, onStart }: { doc: RegistryDocument; months:
   const fee = feeLine(doc, months);
   return (
     <article className="reg-doc">
-      <h3>{doc.document}</h3>
-      <p className="care-note">{doc.category}</p>
+      <div className="reg-doc-top">
+        <div>
+          <p className="care-kicker">{doc.registry}</p>
+          <h3>{doc.document}</h3>
+          <p className="care-note">{doc.category}</p>
+        </div>
+        <button type="button" className="cm-btn cm-btn-primary" onClick={onStart}>Start filing</button>
+      </div>
       {doc.notes?.[0] && <p>{doc.notes[0]}</p>}
       <p><strong>Who signs. </strong>{doc.whoSigns}</p>
       {doc.attachments.length > 0 && (
@@ -143,7 +162,6 @@ function DocumentCard({ doc, months, onStart }: { doc: RegistryDocument; months:
         {mail && <p>{mail}</p>}
         {email && <p><a href={`mailto:${email}`}>{email}</a></p>}
       </div>
-      <button type="button" className="cm-btn cm-btn-primary" onClick={onStart}>Start filing</button>
     </article>
   );
 }
