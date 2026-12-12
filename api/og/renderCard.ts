@@ -23,19 +23,9 @@ const INK = "rgba(8,8,8,0.8)";
 let crestPromise: Promise<string> | null = null;
 
 async function readBytes(url: URL): Promise<Uint8Array> {
-  if (url.protocol !== "file:") {
-    const file = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!file.ok) throw new Error(`asset ${file.status}`);
-    return new Uint8Array(await file.arrayBuffer());
-  }
-  try {
-    const file = await fetch(url, { signal: AbortSignal.timeout(1500) });
-    if (file.ok) return new Uint8Array(await file.arrayBuffer());
-  } catch {
-    /* Local Node cannot fetch file: URLs. The edge runtime can. */
-  }
-  const { readFile } = await import("node:fs/promises");
-  return new Uint8Array(await readFile(url));
+  const file = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!file.ok) throw new Error(`asset ${file.status}`);
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 /** The iPhone home-screen icon: public/icons/apple-touch-icon.png */
