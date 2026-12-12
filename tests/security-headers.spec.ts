@@ -42,6 +42,8 @@ test("every page is sent with the protective headers", () => {
   // Stallion roster photos are rehosted on this project's public Storage bucket. img-src is otherwise
   // same-origin only, so farm and Wikimedia links never painted.
   expect(h["content-security-policy"]).toContain("https://sxeienenawvnysnrtgyd.supabase.co");
+  // The framed share card is a same-origin image (/api/og/...), so img-src 'self' already allows it.
+  expect(h["content-security-policy"]).toMatch(/img-src 'self'/);
   expect(h["content-security-policy"]).toContain("form-action 'self'");
 });
 

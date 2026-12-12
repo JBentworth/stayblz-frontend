@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
-import { buildShareMeta, injectShareMeta, parsePublicPost, previewCardHtml, shareDescription } from "../src/share/ogDocument";
+import { containSize, FRAME_BOX, publicImageId } from "../src/share/frame";
+import { buildShareMeta, injectShareMeta, parsePublicPost, previewCardHtml, shareDescription, withFramedImage } from "../src/share/ogDocument";
 import { attributionFromSearch, isShareablePost, shareUrl } from "../src/share/links";
 import { examplePublicPost } from "../src/share/examples";
 
@@ -172,6 +173,32 @@ test("share links, attribution, and preview tags", () => {
   expect(shareDescription("   ")).toBe("");
   expect(buildShareMeta(card ? { ...card, text: "  <b></b>  ", images: [] } : null).description).toContain("horse profiles");
   expect(buildShareMeta(card ? { ...card, text: "  <b></b>  ", images: [] } : null).image).toBe("https://stayblz-app.com/share/stayblz-og.png");
+
+  const framed = withFramedImage(flyerMeta, card, "https://stayblz-preview.example");
+  expect(framed.description).toBe(flyerMeta.description);
+  expect(framed.title).toBe(flyerMeta.title);
+  expect(framed.image).toBe(
+    "https://stayblz-preview.example/api/og/post/8c1a0c2e-6b4a-4f0e-9c1d-2a4b6d8e0f11/91b2c3d4-e5f6-4789-a012-b3c4d5e6f708",
+  );
+  expect(framed.imageWidth).toBe(1200);
+  expect(framed.imageHeight).toBe(630);
+  expect(framed.imageType).toBe("image/png");
+  const framedHtml = injectShareMeta("<html><head><title>x</title></head><body></body></html>", framed);
+  expect(framedHtml).toContain('property="og:image:type" content="image/png"');
+  expect(framedHtml).toContain('property="og:image:width" content="1200"');
+  expect(framedHtml).toContain('property="og:image:height" content="630"');
+  expect(framedHtml).toContain('name="twitter:card" content="summary_large_image"');
+  expect(framedHtml).toContain(`name="twitter:image" content="${framed.image}"`);
+  expect(publicImageId(flyer, card?.id ?? "")).toBe("91b2c3d4-e5f6-4789-a012-b3c4d5e6f708");
+  expect(publicImageId(flyer, "someone-else")).toBeNull();
+  const fitted = containSize(1080, 1350);
+  expect(fitted?.height).toBe(FRAME_BOX.height);
+  expect(fitted && fitted.width < FRAME_BOX.width).toBe(true);
+  const textless = card ? { ...card, text: "", images: [] } : null;
+  const bareCard = withFramedImage(buildShareMeta(textless), textless, "https://stayblz-app.com");
+  expect(bareCard.image).toBe("https://stayblz-app.com/share/stayblz-og.png");
+  expect(bareCard.imageType).toBe("image/png");
+  expect(bareCard.description).toContain("horse profiles");
 
   const html = readFileSync("index.html", "utf8").replace(/\r\n/g, "\n");
   const before = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
