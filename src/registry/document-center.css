@@ -197,6 +197,20 @@
 .pdf-preview-bar h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdf-preview-actions { justify-content: flex-start; flex-wrap: wrap; }
 .pdf-preview-actions .cm-btn, .pdf-preview-bar .cm-btn { min-height: 44px; }
+.pdf-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 82%, transparent);
+  color: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
 .pdf-preview-body {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.75fr);
@@ -266,7 +280,7 @@
 }
 .dc-reg-tile img { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 12px; }
 .dc-reg-tile .cm-btn { position: relative; min-height: 44px; justify-content: center; }
-.dc-field textarea { min-height: 88px; padding: 10px 12px; resize: vertical; }
+.dc-field textarea { min-height: 88px; padding: 10px 12px; resize: none; }
 .dc-outline-wrap { margin: 0; display: grid; gap: 4px; justify-items: start; max-width: 100%; }
 .dc-outline-wrap figcaption { font-weight: 750; }
 .dc-outline { width: 100%; max-width: 338px; height: auto; background: color-mix(in srgb, var(--gx-surface) 80%, transparent); border-radius: 16px; }

@@ -84,7 +84,9 @@ export default function PdfPreview({
     <div className="pdf-preview" role="dialog" aria-modal="true" aria-labelledby="pdf-preview-title" ref={rootRef}>
       <header className="pdf-preview-bar">
         <h2 id="pdf-preview-title">{title}</h2>
-        <button type="button" className="cm-btn" onClick={onClose}>Close</button>
+        <button type="button" className="pdf-icon" aria-label="Close" onClick={onClose}>
+          <span aria-hidden="true">×</span>
+        </button>
       </header>
       <div className="pdf-preview-body">
         <div className="pdf-pages gx-glass" aria-label="Form preview">
