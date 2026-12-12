@@ -1,0 +1,70 @@
+.dc { min-width: 0; }
+.dc h2, .dc h3, .dc h4 { margin: 0; letter-spacing: -0.02em; }
+.dc h3 { font-size: 0.95rem; text-transform: capitalize; }
+.dc-groups, .dc-detail, .dc-vault, .dc-values { display: grid; gap: 12px; min-width: 0; }
+.dc-form {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 88%, transparent);
+  box-shadow: inset 0 1px 0 var(--gx-highlight);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dc-form small, .dc-files small, .dc-values small { color: var(--gx-muted); }
+.dc-steps, .dc-tracker, .dc-files, .dc-values ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.dc-steps li, .dc-tracker li, .dc-files li, .dc-values li {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-field) 70%, transparent);
+}
+.dc-tracker li.is-now {
+  border-color: color-mix(in srgb, var(--gx-warn) 45%, transparent);
+  background: color-mix(in srgb, var(--gx-warn) 12%, var(--gx-surface));
+  font-weight: 750;
+}
+.dc-tracker li.is-done { color: var(--gx-muted); }
+.dc-files li, .dc-values li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+.dc-files li span, .dc-values li span { display: grid; min-width: 0; }
+.dc-field { display: grid; gap: 4px; font-size: 0.84rem; }
+.dc-field input {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  color: inherit;
+  font: inherit;
+}
+.dc-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+.dc-status-actions, .dc-submit { display: grid; gap: 10px; }
+.dc .cm-seg { max-width: 100%; }
+@media (max-width: 420px) {
+  .dc-files li, .dc-values li { align-items: stretch; flex-direction: column; }
+}

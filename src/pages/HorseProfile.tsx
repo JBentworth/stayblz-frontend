@@ -18,6 +18,7 @@ import AddToVirtualButton from "../components/virtual/AddToVirtualButton";
 import RaceDataLink from "../components/community/RaceDataLink";
 import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, claimStatusFromHorse, papersOnFile } from "../care/api";
 import { useFeatures } from "../features/flags";
+import DocumentCenter from "../registry/DocumentCenter";
 import RegistrySection from "../registry/RegistrySection";
 import BreedConfirm from "../registry/BreedConfirm";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
@@ -259,6 +260,10 @@ export default function HorseProfile() {
           </section>
 
           <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
+
+          {horse.mine && flags.registryDocumentCenter && (
+            <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
+          )}
 
           {horse.mine && flags.registryFilings && <RegistrySection horse={horse} />}
 
