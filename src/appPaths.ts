@@ -7,6 +7,8 @@ const prefixes = [
   "/racing-records",
   "/racing",
   "/admin",
+  "/auction",
+  "/auctions",
   "/messages",
   "/team-messages",
   "/paddock",

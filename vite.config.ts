@@ -5,12 +5,15 @@ import { readFileSync } from 'node:fs';
 // The version shown next to the logo comes from package.json; the build id from Vercel's commit.
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 const build = (process.env.VERCEL_GIT_COMMIT_SHA ?? 'local').slice(0, 7);
+// Preview deployments have no auction rows until the backend is live. Production must not invent sales.
+const auctionExamples = process.env.VITE_AUCTION_EXAMPLES === '1' || process.env.VERCEL_ENV === 'preview';
 
 export default defineConfig({
   plugins: [react()],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __APP_BUILD__: JSON.stringify(build),
+    __AUCTION_EXAMPLES__: JSON.stringify(auctionExamples),
   },
   // Keep the browser support of the existing Vite 5 build.
   build: { target: ['chrome87', 'edge88', 'firefox78', 'safari14'] },

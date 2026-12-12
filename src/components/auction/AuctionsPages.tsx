@@ -1,0 +1,290 @@
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { auctionApi } from "./api";
+import { exampleSales } from "./fixtures";
+import { catalogBreed, horseName, resultPhrase, showDate, textOf } from "./format";
+import { BreedBadge, ExampleNote, ResultBadge } from "./parts";
+import type { AuctionSale, CatalogBreed, SaleHip } from "./types";
+import "./auction.css";
+
+const TABS: { id: CatalogBreed | "unrecorded"; label: string }[] = [
+  { id: "thoroughbred", label: "Thoroughbred" },
+  { id: "quarter_horse", label: "Quarter Horse" },
+  { id: "unrecorded", label: "Breed not recorded" },
+];
+
+function tabFor(value: string | null, available: Set<string>): CatalogBreed | "unrecorded" {
+  if (value === "quarter_horse" || value === "thoroughbred" || value === "unrecorded") {
+    if (available.has(value)) return value;
+  }
+  if (available.has("thoroughbred")) return "thoroughbred";
+  if (available.has("quarter_horse")) return "quarter_horse";
+  return "unrecorded";
+}
+
+/** Sales grouped into separate Thoroughbred and Quarter Horse lists. */
+export function AuctionsBrowse() {
+  const [params, setParams] = useSearchParams();
+  const [state, setState] = useState<{ sales: AuctionSale[]; example: boolean; error: string; loading: boolean }>({
+    sales: [],
+    example: false,
+    error: "",
+    loading: true,
+  });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setState((current) => ({ ...current, loading: true, error: "" }));
+    auctionApi
+      .sales(controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setState({ sales: result.sales, example: result.example, error: result.error, loading: false });
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setState({ sales: [], example: false, error: error instanceof Error ? error.message : "Auctions could not be loaded.", loading: false });
+      });
+    return () => controller.abort();
+  }, [attempt]);
+
+  const groups = {
+    thoroughbred: state.sales.filter((sale) => catalogBreed(sale.breed) === "thoroughbred"),
+    quarter_horse: state.sales.filter((sale) => catalogBreed(sale.breed) === "quarter_horse"),
+    unrecorded: state.sales.filter((sale) => catalogBreed(sale.breed) == null),
+  };
+  const available = new Set((Object.keys(groups) as (keyof typeof groups)[]).filter((key) => groups[key].length));
+  const active = tabFor(params.get("breed"), available);
+  const shown = groups[active];
+
+  function choose(next: CatalogBreed | "unrecorded") {
+    const copy = new URLSearchParams(params);
+    copy.set("breed", next);
+    setParams(copy, { replace: true });
+  }
+
+  return (
+    <div className="auc-page">
+      <header className="page-head">
+        <p className="eyebrow">Auctions</p>
+        <h1>Auctions</h1>
+        <p className="sub">Public sale records. Thoroughbred and Quarter Horse sales stay on separate lists.</p>
+      </header>
+      {state.example && (
+        <ExampleNote>
+          Example sales. These two sales are sample data so the page can be reviewed before auction records are loaded.
+        </ExampleNote>
+      )}
+      {state.error && (
+        <p className="form-error" role="alert">
+          {state.error}{" "}
+          <button type="button" className="btn btn-quiet" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+        </p>
+      )}
+      {state.loading && !state.sales.length && <p role="status">Loading auctions…</p>}
+      {!state.loading && !state.error && state.sales.length === 0 && (
+        <p className="auc-empty">No auction sales are on Stayblz yet.</p>
+      )}
+      {state.sales.length > 0 && (
+        <>
+          <div className="auc-tabs" role="tablist" aria-label="Breed">
+            {TABS.filter((tab) => available.has(tab.id)).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`auc-tab-${tab.id}`}
+                aria-selected={active === tab.id}
+                aria-controls="auc-sale-list"
+                className={active === tab.id ? "is-active" : undefined}
+                onClick={() => choose(tab.id)}
+              >
+                {tab.label}
+                <span>{groups[tab.id].length}</span>
+              </button>
+            ))}
+          </div>
+          <ul className="auc-sales" id="auc-sale-list" role="tabpanel" aria-labelledby={`auc-tab-${active}`}>
+            {shown.map((sale) => (
+              <li key={sale.id}>
+                <article className="auc-sale gx-glass">
+                  <BreedBadge breed={sale.breed} />
+                  <h2>
+                    <Link to={`/auctions/${encodeURIComponent(sale.id)}`}>{textOf(sale.name) || "Untitled sale"}</Link>
+                  </h2>
+                  <p>
+                    {[textOf(sale.house), sale.year ? String(sale.year) : showDate(sale.start_date), textOf(sale.location)]
+                      .filter(Boolean)
+                      .join(" · ") || "Details not recorded"}
+                  </p>
+                  {sale.hip_count != null && (
+                    <p className="auc-count">{sale.hip_count === 1 ? "1 hip" : `${sale.hip_count} hips`}</p>
+                  )}
+                  <Link className="btn btn-quiet" to={`/auctions/${encodeURIComponent(sale.id)}`}>Open sale</Link>
+                </article>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One sale's hips, with a search that is sent to the auction service. */
+export function SaleHips() {
+  const { saleId = "" } = useParams();
+  const [params, setParams] = useSearchParams();
+  const q = params.get("q") ?? "";
+  const page = Math.max(1, Number(params.get("page")) || 1);
+  const [draft, setDraft] = useState(q);
+  const [sale, setSale] = useState<AuctionSale | null>(null);
+  const [hips, setHips] = useState<SaleHip[]>([]);
+  const [more, setMore] = useState(false);
+  const [example, setExample] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => setDraft(q), [q]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      const next = draft.trim();
+      if (next === q) return;
+      setParams((current) => {
+        const copy = new URLSearchParams(current);
+        if (next) copy.set("q", next);
+        else copy.delete("q");
+        copy.delete("page");
+        return copy;
+      }, { replace: true });
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [draft, q, setParams]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    Promise.all([auctionApi.sales(controller.signal), auctionApi.saleHips(saleId, q, page, controller.signal)])
+      .then(([sales, list]) => {
+        if (controller.signal.aborted) return;
+        const sample = list.example || sales.example ? exampleSales.find((item) => item.id === saleId) ?? null : null;
+        const found = sales.sales.find((item) => item.id === saleId) ?? sample;
+        setSale(found);
+        setHips(list.hips);
+        setMore(list.more);
+        setExample(list.example || sales.example);
+        setError(list.error);
+        setLoading(false);
+      })
+      .catch((reason) => {
+        if (controller.signal.aborted) return;
+        setError(reason instanceof Error ? reason.message : "Hips could not be loaded.");
+        setLoading(false);
+      });
+    return () => controller.abort();
+  }, [saleId, q, page, attempt]);
+
+  function go(nextPage: number) {
+    const copy = new URLSearchParams(params);
+    if (nextPage > 1) copy.set("page", String(nextPage));
+    else copy.delete("page");
+    setParams(copy);
+  }
+
+  const title = textOf(sale?.name) || "Sale";
+  const missing = !loading && !error && !sale && hips.length === 0;
+
+  return (
+    <div className="auc-page">
+      <p className="auc-back">
+        <Link to={sale && catalogBreed(sale.breed) ? `/auctions?breed=${catalogBreed(sale.breed)}` : "/auctions"}>All auctions</Link>
+      </p>
+      <header className="page-head">
+        <p className="eyebrow">Sale</p>
+        <h1>{missing ? "Sale not found" : title}</h1>
+        {sale && (
+          <p className="sub">
+            <BreedBadge breed={sale.breed} />{" "}
+            {[textOf(sale.house), showDate(sale.start_date) || (sale.year ? String(sale.year) : ""), textOf(sale.location)].filter(Boolean).join(" · ")}
+          </p>
+        )}
+      </header>
+      {example && (
+        <ExampleNote>Example hips for this sample sale. Search filters these rows in the browser.</ExampleNote>
+      )}
+      {missing && <p>That sale isn't in the Stayblz auction list.</p>}
+      {!missing && (
+        <form className="auc-search" role="search" onSubmit={(event) => event.preventDefault()}>
+          <label htmlFor="auc-hip-search">Search hips</label>
+          <input
+            id="auc-hip-search"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Name, hip, sire, or dam"
+            autoComplete="off"
+          />
+        </form>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}{" "}
+          <button type="button" className="btn btn-quiet" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+        </p>
+      )}
+      {loading && <p role="status">Loading hips…</p>}
+      {!loading && !missing && hips.length === 0 && !error && <p className="auc-empty">No hips match that search.</p>}
+      {hips.length > 0 && (
+        <div className="auc-table-wrap">
+          <table className="auc-table">
+            <caption className="auc-sr">Hips in {title}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Hip</th>
+                <th scope="col">Horse</th>
+                <th scope="col">Sire</th>
+                <th scope="col">Dam</th>
+                <th scope="col">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {hips.map((hip) => (
+                <tr key={hip.id}>
+                  <td>
+                    <Link to={`/auction/hips/${encodeURIComponent(hip.id)}`}>Hip {textOf(hip.hip) || "—"}</Link>
+                  </td>
+                  <td>
+                    <Link to={`/auction/hips/${encodeURIComponent(hip.id)}`}>{horseName(hip.horse_name)}</Link>
+                    {textOf(hip.sex) ? <small>{textOf(hip.sex)}</small> : null}
+                  </td>
+                  <td>{textOf(hip.sire) || "—"}</td>
+                  <td>{textOf(hip.dam) || "—"}</td>
+                  <td>
+                    {textOf(hip.status) ? (
+                      <ResultBadge status={hip.status} price={hip.price} currency={hip.currency} buyer={hip.buyer} />
+                    ) : (
+                      resultPhrase(hip.status) || "—"
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {(page > 1 || more) && (
+        <div className="auc-pager">
+          {page > 1 && (
+            <button type="button" className="btn btn-quiet" onClick={() => go(page - 1)}>Previous</button>
+          )}
+          <span>Page {page}</span>
+          {more && (
+            <button type="button" className="btn btn-quiet" onClick={() => go(page + 1)}>Next</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
