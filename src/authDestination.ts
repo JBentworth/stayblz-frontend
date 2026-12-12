@@ -15,6 +15,8 @@ export const allowedDestination = (value: unknown): value is string => {
   if (!/^\/[A-Za-z0-9/_\-.]*$/.test(path)) return false;
   if (isAppPath(path)) return true;
   if (/^\/updates(\/manage(\/[A-Za-z0-9-]{1,80})?|\/[a-z0-9-]{1,80})?$/.test(path)) return true;
+  // A shared community post, including its ref and utm query, so sign-in returns there.
+  if (/^\/p\/[A-Za-z0-9_-]{1,80}$/.test(path)) return true;
   return isPPDestination(path);
 };
 

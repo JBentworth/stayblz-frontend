@@ -195,10 +195,19 @@ export type Post = {
     fieldSize: number | null;
     earningsCents?: number;
   } | null;
-  visibility: "members" | "followers";
+  visibility: "members" | "followers" | "public";
+  /**
+   * The server says this post may be shared outside Stayblz. Absent on older feeds:
+   * only an explicit true, or visibility "public", turns the share button on.
+   */
+  shareable?: boolean;
+  /** Some responses use this name instead of `shareable`. */
+  public?: boolean;
   createdAt: string;
   editedAt: string | null;
   mine: boolean;
+  /** Labeled sample row for local screenshots. Never set by the API. */
+  example?: boolean;
   author: { id: string; name: string; headline: string };
   horse: {
     id: string;
@@ -211,9 +220,12 @@ export type Post = {
     mediaCount?: number;
   } | null;
   images: { id: string; width: number | null; height: number | null }[];
+  /** Ready-to-show image addresses (public posts). Used instead of `images` when present. */
+  imageUrls?: string[];
   likes: number;
   liked: boolean;
   comments: number;
+  shares?: number;
 };
 export type Comment = { id: string; body: string; createdAt: string; author: { id: string; name: string }; canRemove: boolean };
 export type SearchResults = {

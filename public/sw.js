@@ -3,7 +3,11 @@
    Stayblz Paddock: calls and meetings; "alert": every other feature — stables, Community, security, news… — worded by
    the server, so new kinds need no change here), opens the exact chat/message when one is tapped, and keeps this device
    registered when the browser renews its push address. A ringing call stays until answered (Join / Decline). */
-const VERSION = "stayblz-v6";
+/* v8: a shared post page (/p/…) is not saved as the offline shell. Its HTML carries that
+   post's preview tags, and saving it under "/" would make the next offline open show them.
+   Open PR #49 (auction catalog) uses stayblz-v7. If that branch merges after this one,
+   move its cache name past v8 so the newer worker still replaces this one. */
+const VERSION = "stayblz-v8";
 /* Each page is its own small file since v0.32, so one release is about 90 files. Room for two releases. */
 const MAX_ASSETS = 220;
 const SHELL = ["/", "/startup.css", "/boot.js", "/fonts/archivo-latin.woff2", "/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-96.png"];
@@ -252,7 +256,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          if (response.ok && !url.pathname.startsWith("/p/")) {
             const copy = response.clone();
             caches.open(VERSION).then((cache) => cache.put("/", copy));
           }

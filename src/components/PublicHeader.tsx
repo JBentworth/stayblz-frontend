@@ -4,6 +4,8 @@ import { useTheme } from "../theme";
 import Brand from "./Brand";
 import ThemeSwitch from "./ThemeSwitch";
 import { VERSION_LABEL, VERSION_TITLE } from "../version";
+import { allowedDestination } from "../authDestination";
+import { attributionSearch } from "../share/links";
 import "./public-glass.css";
 
 /** The ambient glass background (soft orbs + faint grid) shared with the signed-in app. */
@@ -33,13 +35,17 @@ export default function PublicHeader({
   const [theme, toggleTheme] = useTheme();
   const isDark = theme === "dark";
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   function openAccount(mode: "login" | "signup") {
     if (onAuth) onAuth(mode);
-    else
-      navigate(mode === "signup" ? "/signup" : "/login", {
-        state: { focusAccount: true },
-      });
+    else {
+      const wanted = `${pathname}${search}`;
+      const destination = /^\/p\/[A-Za-z0-9_-]{1,80}$/.test(pathname) && allowedDestination(wanted) ? wanted : undefined;
+      navigate(
+        { pathname: mode === "signup" ? "/signup" : "/login", search: attributionSearch(search) },
+        { state: { destination, intent: destination ? "read a shared post" : undefined } },
+      );
+    }
   }
   const here = (path: string) => (pathname === path || pathname.startsWith(`${path}/`) ? "page" : undefined);
   return (

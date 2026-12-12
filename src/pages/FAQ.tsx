@@ -21,7 +21,7 @@ const topics = [
       {
         question: "Do I need an account to browse?",
         answer:
-          "Stallion pages, Updates, this help page and the status page open without an account, and a guest can join a Paddock call from its link. Everything else needs a free account. Having an account does not grant access to anyone’s private stable.",
+          "Stallion pages, Updates, this help page, the status page, and a public community post shared from the feed open without an account. A guest can also join a Paddock call from its link. Everything else needs a free account. Having an account does not grant access to anyone’s private stable.",
       },
       {
         question: "A link asked me to log in. Will I get back to it?",

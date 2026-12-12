@@ -21,6 +21,7 @@ export function parentOf(pathname: string, signedIn = true): { to: string; label
   if (pathname.startsWith("/messages/")) return { to: "/messages", label: "Stayblz Chat" };
   if (pathname.startsWith("/team-messages/")) return { to: "/team-messages", label: "Team chat" };
   if (pathname.startsWith("/paddock/")) return signedIn ? { to: "/paddock", label: "Stayblz Paddock" } : home;
+  if (/^\/p\/[A-Za-z0-9_-]{1,80}$/.test(pathname)) return signedIn ? { to: "/community", label: "Feeds" } : home;
   if (pathname.startsWith("/account/")) return { to: "/account", label: "My account" };
   if (pathname.startsWith("/pps/")) return { to: "/pps", label: "Past performances" };
   return home;
