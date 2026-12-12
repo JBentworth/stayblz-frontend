@@ -2,7 +2,7 @@
  * Registry filings. The document list matches registry_documents.json.
  * The backend serves it from the registry-filings routes on the care-network branch.
  */
-import { api, apiUpload } from "../api";
+import { ApiError, api, apiUpload } from "../api";
 
 export type RegistryDestination = {
   portal?: string | null;
@@ -53,6 +53,19 @@ export const PHOTO_SLOTS = [
   ["right", "Right side"],
   ["three-quarter", "Three-quarter"],
 ] as const;
+
+/** Front, rear, and both sides. Three-quarter is optional and never blocks Ready to sign. */
+export const REQUIRED_PHOTO_SLOTS = PHOTO_SLOTS.filter(([id]) => id !== "three-quarter");
+
+export const PHOTO_ISSUE_LABEL = {
+  legs_hidden: "Legs or hooves are cut off",
+  dirty_or_blanketed: "Blanket, wraps, boots, or heavy mud",
+  blurry: "Too blurry to read the markings",
+  wrong_angle: "Not a straight-on view",
+  too_dark: "Too dark",
+} as const;
+
+export type PhotoIssue = keyof typeof PHOTO_ISSUE_LABEL;
 
 const JC_FEES = "https://registry.jockeyclub.com";
 const AQHA_FEES = "https://www.aqha.com/aqha-fees";
@@ -126,4 +139,24 @@ export const registryFilings = {
     api.post<{ filing: RegistryFiling }>(`/api/my-horses/${horseId}/filings/${filingId}/submit`, {}),
   confirmation: (horseId: string, filingId: string, file: Blob, type: string) =>
     apiUpload<{ filing: RegistryFiling }>(`/api/my-horses/${horseId}/filings/${filingId}/confirmation`, file, { "Content-Type": type }),
+  /**
+   * Looks at one photo. A 404 means the checker is not shipped yet: the caller keeps the photo and shows nothing.
+   * Any other failure is returned so the tile can say the check did not run.
+   */
+  checkPhoto: async (horseId: string, slot: string, file: Blob, type: string): Promise<{ issues: string[] } | { skipped: true } | { failed: true }> => {
+    const slotQuery = new URLSearchParams({ slot });
+    try {
+      const body = await apiUpload<{ ok?: boolean; issues?: unknown }>(
+        `/api/my-horses/${horseId}/filing-photos/check?${slotQuery}`,
+        file,
+        { "Content-Type": type || "application/octet-stream" },
+      );
+      const issues = Array.isArray(body?.issues) ? body.issues.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
+      if (body?.ok === false && issues.length === 0) return { issues: ["retake"] };
+      return { issues };
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 404 || error.status === 405)) return { skipped: true };
+      return { failed: true };
+    }
+  },
 };

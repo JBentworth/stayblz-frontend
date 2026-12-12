@@ -17,6 +17,7 @@ import {
 import {
   FILING_LABEL,
   PHOTO_SLOTS,
+  REQUIRED_PHOTO_SLOTS,
   ageMonths,
   feeHref,
   registryFilings,
@@ -82,7 +83,7 @@ export default function FilingDraft({
     };
   }, [breed]);
   const photosNeeded = wantsPhotos(doc);
-  const slotsReady = !photosNeeded || PHOTO_SLOTS.every(([id]) => photos[id]);
+  const slotsReady = !photosNeeded || REQUIRED_PHOTO_SLOTS.every(([id]) => photos[id]);
   const ready = markingsConfirmed && slotsReady;
 
   function setField(key: string, value: string) {
@@ -196,6 +197,7 @@ export default function FilingDraft({
       </label>
       {photosNeeded && (
         <PhotoTiles
+          horseId={horse.id}
           slots={PHOTO_SLOTS}
           files={photos}
           onChange={(id, file) => setPhotos((current) => ({ ...current, [id]: file ?? undefined }))}

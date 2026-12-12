@@ -78,16 +78,28 @@
 .reg-doc h3 { margin: 0; font-size: 1rem; }
 .reg-doc ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 4px; }
 .reg-where { display: grid; gap: 4px; }
-.reg-photos { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
-.reg-photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.reg-photos { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; min-inline-size: 0; }
+.reg-photo-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 0;
+}
+.reg-photo-count { font-size: 0.84rem; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.reg-photo-tips {
+  display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent, #0d9f74) 28%, var(--gx-line));
+  background: color-mix(in srgb, var(--gx-accent, #0d9f74) 8%, var(--gx-surface-solid, #fff));
+}
+.reg-photo-tips p { margin: 0; font-size: 0.84rem; line-height: 1.45; }
+.reg-photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
 .reg-photo {
-  position: relative; min-height: 132px; border-radius: 16px; overflow: hidden;
+  position: relative; display: flex; flex-direction: column; align-self: start;
+  min-height: 148px; border-radius: 16px; overflow: hidden;
   border: 1px dashed color-mix(in srgb, var(--gx-accent) 45%, var(--gx-line));
   background: color-mix(in srgb, var(--gx-accent) 8%, var(--gx-surface-solid, #fff));
 }
 .reg-photo > label {
   display: grid; place-items: center; align-content: center; gap: 4px;
-  min-height: 132px; padding: 12px; cursor: pointer; text-align: center;
+  min-height: 148px; padding: 12px; cursor: pointer; text-align: center;
 }
 .reg-photo > label input {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
@@ -110,11 +122,22 @@
 .reg-photo strong { font-size: 0.84rem; }
 .reg-photo small { color: var(--gx-muted); font-size: 0.75rem; }
 .reg-photo.has-photo { border-style: solid; border-color: color-mix(in srgb, var(--gx-accent, #0d9f74) 35%, var(--gx-line)); }
-.reg-photo.has-photo img { width: 100%; height: 132px; object-fit: cover; display: block; }
+.reg-photo.has-photo img { width: 100%; height: 112px; object-fit: cover; display: block; flex: none; }
 .reg-photo.has-photo > span {
   position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px;
   background: rgba(255,255,255,0.92); color: #16382c; font-size: 0.72rem; font-weight: 750;
 }
+.reg-photo-need {
+  font-size: 0.68rem; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--gx-accent, #0d9f74);
+}
+.reg-photo.is-optional .reg-photo-need { color: var(--gx-muted); }
+.reg-photo.has-photo .reg-photo-need { margin: 0; padding: 8px 10px 0; }
+.reg-photo.has-issue { border-style: solid; border-color: #c5a468; }
+.reg-photo-issues { list-style: none; margin: 0; padding: 6px 10px 0; display: grid; gap: 2px; }
+.reg-photo-issues li { font-size: 0.75rem; line-height: 1.35; color: #6e5424; }
+.reg-photo-retake { margin: 0; padding: 4px 10px 0; font-size: 0.75rem; font-weight: 750; color: #6e5424; }
+.reg-photo-check { margin: 0; padding: 6px 10px 0; font-size: 0.75rem; color: var(--gx-muted); }
 .reg-photo-actions { display: flex; gap: 6px; padding: 8px; }
 .reg-photo-actions .cm-btn {
   position: relative; flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center;

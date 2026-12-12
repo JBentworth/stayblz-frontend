@@ -383,7 +383,19 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
   await expect(draft.getByLabel("Left side photo")).toBeVisible();
   await expect(draft.getByLabel("Right side photo")).toBeVisible();
   await expect(draft.getByLabel("Three-quarter photo")).toBeVisible();
+  await expect(draft.getByText("Photo tips")).toBeVisible();
+  await expect(draft.getByText("The AI draws the markings from these photos. You confirm them.")).toBeVisible();
+  await expect(draft.getByText("0/4")).toBeVisible();
+  await expect(draft.getByText("Required")).toHaveCount(4);
+  await expect(draft.getByText("Optional", { exact: true })).toBeVisible();
   await expect(draft.getByRole("button", { name: "Mark submitted" })).toBeDisabled();
+  for (const name of ["Front photo", "Rear photo", "Left side photo", "Right side photo"]) {
+    await draft.locator(`input[aria-label="${name}"]`).setInputFiles("tests/fixtures/front-photo.png");
+  }
+  await expect(draft.getByText("4/4")).toBeVisible();
+  await expect(draft.getByRole("button", { name: "Mark submitted" })).toBeDisabled();
+  await draft.getByRole("checkbox", { name: "Markings match this horse" }).check();
+  await expect(draft.getByRole("button", { name: "Mark submitted" })).toBeEnabled();
   await expect(draft.getByText("Member", { exact: true })).toBeVisible();
   await expect(draft.getByText("$75", { exact: true })).toBeVisible();
   await expect(draft.getByText("$145", { exact: true })).toBeVisible();
@@ -500,6 +512,7 @@ test("filing screen at phone width", async ({ page }) => {
     localStorage.setItem("stayblz.session", "1");
   });
   const user = { id: ME, username: "jason", displayName: "Jason Berry", role: "member", email: "jason@example.com" };
+  let photoCheck: "ok" | "issue" | "missing" = "ok";
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/session" || path === "/api/auth/me") return route.fulfill({ json: { user } });
@@ -522,15 +535,21 @@ test("filing screen at phone width", async ({ page }) => {
       return route.fulfill({ json: { documents: [{ id: "aqha-registration-application", registry: "AQHA", breed: "Quarter Horse", document: "Registration Application", category: "foal registration", officialLink: "https://www.aqha.com/registration", whoSigns: "The owner of the dam at foaling signs.", attachments: ["Photos: front, rear, both sides, and a three-quarter view"], fees: "Member fees step up with the foal's age.", deadlines: "The fee tier is the horse's age when AQHA receives the application.", destination: { portal: "myAQHA", mail: "AQHA, PO Box 200, Amarillo, TX 79168", email: null }, confidence: "confirmed" }] } });
     if (path === "/api/registry-memberships")
       return route.fulfill({ json: { memberships: [{ id: "m1", registry: "AQHA", memberId: "841122", expiresOn: "2024-01-01", term: "12-month", status: "lapsed", renewal: { href: "https://www.aqha.com/aqha-fees" } }] } });
+    if (path === `/api/my-horses/${cardHorse}/filing-photos/check`) {
+      if (photoCheck === "missing") return route.fulfill({ status: 404, json: {} });
+      if (photoCheck === "issue") return route.fulfill({ json: { ok: false, issues: ["legs_hidden", "too_dark"] } });
+      return route.fulfill({ json: { ok: true, issues: [] } });
+    }
     return route.fulfill({ json: {} });
   });
   await page.goto(`/community/horses/${cardHorse}`);
   await page.getByRole("tab", { name: "Register" }).click();
   await page.getByRole("button", { name: "Start filing" }).click();
   await expect(page.getByRole("heading", { name: "Registration Application" })).toBeVisible();
-  await page.locator('input[aria-label="Front photo"]').setInputFiles("tests/fixtures/front-photo.png");
-  await expect(page.getByRole("button", { name: "Remove" })).toBeVisible();
-  await expect(page.getByText("Retake")).toBeVisible();
+  await expect(page.getByText("Photo tips")).toBeVisible();
+  await expect(page.getByText("0/4")).toBeVisible();
+  await expect(page.getByText("Required")).toHaveCount(4);
+  await expect(page.getByText("Optional", { exact: true })).toBeVisible();
   const sheet = await page.locator(".cm-horse-page").boundingBox();
   const bar = await page.locator(".gx-tabbar").boundingBox();
   const header = await page.locator(".gx-header").boundingBox();
@@ -538,11 +557,36 @@ test("filing screen at phone width", async ({ page }) => {
   expect(sheet && header && sheet.y).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0) - 1);
   await page.locator(".reg-photos").evaluate((el) => el.scrollIntoView({ block: "start" }));
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await expect(page.getByText("Add a photo").first()).toBeVisible();
+  const tiles = await page.locator(".reg-photo-grid").first().locator(".reg-photo").all();
+  const heights = await Promise.all(tiles.map((tile) => tile.evaluate((el) => Math.round(el.getBoundingClientRect().height))));
+  expect(heights).toHaveLength(4);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
   if (existsSync(ART)) {
     mkdirSync(ART, { recursive: true });
-    await page.screenshot({ path: `${ART}/register-filing-screen.png` });
+    await page.screenshot({ path: `${ART}/register-photo-checklist.png` });
   }
+  photoCheck = "issue";
+  await page.locator('input[aria-label="Front photo"]').setInputFiles("tests/fixtures/front-photo.png");
+  const front = page.locator(".reg-photo").filter({ has: page.getByText("Front", { exact: true }) });
+  await expect(front.getByText("Legs or hooves are cut off")).toBeVisible();
+  await expect(front.getByText("Too dark")).toBeVisible();
+  await expect(front.getByText("Retake this photo")).toBeVisible();
+  await expect(front.getByRole("button", { name: "Remove" })).toBeVisible();
+  const rearTile = page.locator(".reg-photo").filter({ has: page.getByText("Rear", { exact: true }) });
+  const leftTile = page.locator(".reg-photo").filter({ has: page.getByText("Left side", { exact: true }) });
+  const rearBox = await rearTile.boundingBox();
+  const leftBox = await leftTile.boundingBox();
+  const frontBox = await front.boundingBox();
+  expect(rearBox && leftBox && frontBox).toBeTruthy();
+  expect(Math.abs((rearBox?.height ?? 0) - (leftBox?.height ?? 0))).toBeLessThanOrEqual(2);
+  expect((frontBox?.height ?? 0)).toBeGreaterThan((rearBox?.height ?? 0) + 8);
+  photoCheck = "missing";
+  await page.locator('input[aria-label="Rear photo"]').setInputFiles("tests/fixtures/front-photo.png");
+  const rear = page.locator(".reg-photo").filter({ has: page.getByText("Rear", { exact: true }) });
+  await expect(rear.getByRole("button", { name: "Remove" })).toBeVisible();
+  await expect(rear.getByText("Legs or hooves are cut off")).toHaveCount(0);
+  await expect(rear.getByText("This photo couldn't be checked.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mark submitted" })).toBeDisabled();
 });
 
 test("a feature flag off hides that feature, and a failed features read leaves them on", async ({ page }) => {
