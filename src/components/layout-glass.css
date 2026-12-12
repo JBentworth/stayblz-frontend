@@ -583,13 +583,14 @@ html[data-theme="dark"] .gx-layer {
   box-shadow: 0 4px 12px -4px rgba(244, 63, 94, 0.8);
 }
 
-/* Stable workspace disclosure */
+/* Stable workspace disclosure. It is the first item in the menu, so it does not need the gap that separated it from the group above. */
 .gx-workspace {
   margin: 10px 0 2px;
   border-radius: 14px;
   border: 1px solid var(--gx-border);
   background: var(--gx-field);
 }
+.gx-nav > .gx-workspace:first-child { margin-top: 0; }
 .gx-workspace summary {
   display: flex;
   align-items: center;

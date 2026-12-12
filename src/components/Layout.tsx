@@ -450,39 +450,6 @@ export default function Layout() {
 
   const navigation = (
     <nav className="gx-nav" aria-label="Main">
-      {SHOW_PP_NAV && (
-        <PPNavigation
-          collapsed={collapsed}
-          onNavigate={closeMenu}
-          onExpand={() => setCollapsed(false)}
-        />
-      )}
-      {GROUPS.map((g) => (
-        <Fragment key={g.label}>
-          <div className="gx-nav-group">
-            <span className="gx-label">{g.label}</span>
-          </div>
-          {g.items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to !== "/messages" && item.to !== "/community" && item.to !== "/paddock"}
-              aria-label={
-                navBadge[item.to]
-                  ? `${item.label} (${navBadge[item.to]} unread)`
-                  : item.label
-              }
-              title={collapsed ? item.label : undefined}
-              className={itemClass}
-              onClick={closeMenu}
-            >
-              <span className="gx-nav-icon">{item.icon}</span>
-              <span className="gx-label">{item.label}</span>
-              {badge(navBadge[item.to])}
-            </NavLink>
-          ))}
-        </Fragment>
-      ))}
       <details
         className="gx-workspace"
         open={WORKSPACE_ITEMS.some((item) => item.to === path || (item.to === "/workspace/billing" && path.startsWith("/workspace/billing/"))) || undefined}
@@ -532,6 +499,39 @@ export default function Layout() {
           ))}
         </div>
       </details>
+      {SHOW_PP_NAV && (
+        <PPNavigation
+          collapsed={collapsed}
+          onNavigate={closeMenu}
+          onExpand={() => setCollapsed(false)}
+        />
+      )}
+      {GROUPS.map((g) => (
+        <Fragment key={g.label}>
+          <div className="gx-nav-group">
+            <span className="gx-label">{g.label}</span>
+          </div>
+          {g.items.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to !== "/messages" && item.to !== "/community" && item.to !== "/paddock"}
+              aria-label={
+                navBadge[item.to]
+                  ? `${item.label} (${navBadge[item.to]} unread)`
+                  : item.label
+              }
+              title={collapsed ? item.label : undefined}
+              className={itemClass}
+              onClick={closeMenu}
+            >
+              <span className="gx-nav-icon">{item.icon}</span>
+              <span className="gx-label">{item.label}</span>
+              {badge(navBadge[item.to])}
+            </NavLink>
+          ))}
+        </Fragment>
+      ))}
       <div className="gx-nav-group">
         <span className="gx-label">Support</span>
       </div>

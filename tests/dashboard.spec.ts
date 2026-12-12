@@ -445,6 +445,96 @@ test("Your horses shows an empty state with where to start, and its own error", 
   await expect(page.locator("#racing-desk").getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
 });
 
+test("Stable workspace is the first menu item, above Feeds, for every role", async ({ page }) => {
+  const labelsIn = (root: ReturnType<typeof page.locator>) =>
+    root.evaluate((nav) =>
+      [...nav.children].map((el) => {
+        if (el.classList.contains("gx-workspace")) return "Stable workspace";
+        const label = el.querySelector(":scope > .gx-label");
+        return (label?.textContent || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+      }),
+    );
+  const main = () => labelsIn(page.getByRole("navigation", { name: "Main" }));
+  const shared = [
+    "Stable workspace",
+    "Explore",
+    "Feeds",
+    "Marketplace",
+    "Stallions",
+    "STAYBLZ TV",
+    "Entries & Results",
+    "My racing",
+    "My horses",
+    "Following & notebook",
+    "Stayblz Chat",
+    "Stayblz Paddock",
+    "My account",
+    "Support",
+    "Updates",
+    "Billing",
+  ];
+
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.goto("/dashboard");
+  await expect.poll(main).toEqual([...shared, "Help & FAQ"]);
+  const side = page.getByRole("complementary", { name: "Workspace navigation" });
+  await side.locator(".gx-workspace > summary").click();
+  await expect(side.locator(".gx-workspace").getByRole("link", { name: "Barn office" })).toBeVisible();
+  await expect(side.locator(".gx-workspace").getByRole("link", { name: "Workspace overview" })).toBeVisible();
+  await side.screenshot({ path: "test-results/nav-order-desktop.png" });
+  await side.getByRole("link", { name: "Feeds", exact: true }).click();
+  await expect(page).toHaveURL(/\/community$/);
+  await expect(page.getByRole("heading", { name: "Feeds." })).toBeVisible();
+
+  await page.route("**/api/workspaces", (route) =>
+    route.fulfill({
+      json: { stables: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Test stable", role: "member" }] },
+    }),
+  );
+  await page.goto("/dashboard");
+  await expect.poll(main).toEqual([...shared, "Help & FAQ"]);
+  await page.locator(".gx-workspace > summary:visible").click();
+  await expect(page.locator(".gx-workspace").getByRole("link", { name: "Barn office" })).toHaveCount(0);
+  await expect(page.locator(".gx-workspace").getByRole("link", { name: "Inventory", exact: true })).toBeVisible();
+
+  const asUser = (user: Record<string, unknown>, tail: string[]) => {
+    return page.route("**/api/auth/me", (route) => route.fulfill({ json: { user } })).then(async () => {
+      await page.goto("/dashboard");
+      await expect.poll(main).toEqual([...shared, ...tail]);
+    });
+  };
+  await asUser(
+    { id: "qa", displayName: "QA", role: "member", teamTasks: true },
+    ["Team tasks", "Help & FAQ"],
+  );
+  await asUser(
+    { id: "admin", displayName: "Admin", role: "admin", platformRole: "admin" },
+    ["Team tasks", "Publish racing", "Administration", "Help & FAQ"],
+  );
+  await asUser(
+    { id: "super", displayName: "Super", role: "superadmin", platformRole: "superadmin" },
+    ["Team tasks", "Publish racing", "Administration", "Help & FAQ"],
+  );
+
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const menu = page.getByRole("dialog", { name: "Navigation" });
+  await expect(menu).toBeVisible();
+  await expect.poll(() => labelsIn(menu.getByRole("navigation", { name: "Main" }))).toEqual([
+    ...shared,
+    "Team tasks",
+    "Publish racing",
+    "Administration",
+    "Help & FAQ",
+  ]);
+  await menu.locator(".gx-workspace > summary").click();
+  await menu.screenshot({ path: "test-results/nav-order-mobile.png" });
+  await menu.getByRole("link", { name: "Workspace overview", exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page).toHaveURL(/\/workspace$/);
+});
+
 test("sidebar leaves out the racing pages and the PP menu", async ({ page }) => {
   await page.goto("/dashboard");
   const nav = page.getByRole("navigation", { name: "Main" });
