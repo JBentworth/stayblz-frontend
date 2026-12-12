@@ -280,7 +280,7 @@ function FormDetail({
   );
 }
 
-function ValuesPanel({ values, busy }: { values: PrefillValues | null; busy: boolean }) {
+export function ValuesPanel({ values, busy }: { values: PrefillValues | null; busy: boolean }) {
   const [copied, setCopied] = useState("");
   if (busy && !values) return <p role="status">Loading the values Stayblz can fill…</p>;
   if (!values) return null;
@@ -314,7 +314,7 @@ function ValuesPanel({ values, busy }: { values: PrefillValues | null; busy: boo
   );
 }
 
-function SendChoice({ horseName, doc }: { horseName: string; doc: RegistryForm }) {
+export function SendChoice({ horseName, doc }: { horseName: string; doc: RegistryForm }) {
   const channels = sendChannels(doc);
   const [picked, setPicked] = useState<"" | "email" | "mail">("");
   if (!channels.length) return null;
@@ -359,7 +359,7 @@ function Destination({ horseName, channel, note }: { horseName: string; channel:
   );
 }
 
-function StatusTracker({ status, filing }: { status: FilingStatus; filing: RegistryForm["filing"] }) {
+export function StatusTracker({ status, filing }: { status: FilingStatus; filing: RegistryForm["filing"] }) {
   const final = status === "returned" ? "Returned" : status === "accepted" ? "Accepted" : "Accepted or returned";
   const steps = [
     { id: "draft", label: "Draft" },
@@ -391,7 +391,7 @@ function StatusTracker({ status, filing }: { status: FilingStatus; filing: Regis
   );
 }
 
-function StatusSheet({
+export function StatusSheet({
   doc,
   busy,
   onClose,
@@ -563,7 +563,7 @@ function DocIcon() {
   );
 }
 
-function GlassDate({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function GlassDate({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const initial = value ? new Date(`${value}T12:00:00`) : new Date();

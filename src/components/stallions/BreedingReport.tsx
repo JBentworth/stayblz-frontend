@@ -1,0 +1,433 @@
+import { useEffect, useState } from "react";
+import { ApiError } from "../../api";
+import { useFeatures } from "../../features/flags";
+import { GlassDate, SendChoice, StatusSheet, StatusTracker, ValuesPanel } from "../../registry/DocumentCenter";
+import {
+  feeLine,
+  titleCase,
+  type FilingMethod,
+  type FilingStatus,
+  type PrefillValues,
+  type RegistryForm,
+} from "../../registry/documentCenterApi";
+import { errorText } from "../community/api";
+import "../community/community-glass.css";
+import "../../care/care.css";
+import "../../registry/document-center.css";
+import {
+  breedingReportApi,
+  draftsFrom,
+  isDenied,
+  isHidden,
+  readPrefill,
+  type BreedingView,
+  type MareDraft,
+} from "./breedingReportApi";
+import "./breeding-report.css";
+
+const METHODS: Record<string, string> = {
+  live_cover: "Live cover",
+  cooled: "Cooled",
+  frozen: "Frozen",
+};
+
+const JC_FEE = "https://www.registry.jockeyclub.com/registry.cfm?page=tjcFeeSchedule";
+const pendingKey = (id: string) => `stayblz.breeding-agent.${id}`;
+
+function methodLabel(method: string) {
+  return METHODS[method] || method.replace(/_/g, " ");
+}
+
+function confirmedCount(mares: MareDraft[]) {
+  return mares.filter((mare) => mare.confirmed && mare.name.trim()).length;
+}
+
+function asForm(view: BreedingView): RegistryForm {
+  return {
+    key: view.documentKey,
+    title: view.form,
+    onlineUrl: view.onlineUrl,
+    fillable: view.fillable,
+    submission: view.submission,
+    fees: view.fees,
+    feeNote: view.feeNote,
+    filing: view.report
+      ? {
+          status: view.report.status,
+          method: view.report.method,
+          submittedOn: view.report.submittedOn,
+          trackingNumber: view.report.trackingNumber,
+        }
+      : { status: "draft" },
+  };
+}
+
+function FeeLine({ view }: { view: BreedingView }) {
+  const sourced = (view.fees ?? []).filter((fee) => typeof fee.amountUsd === "number" && fee.sourceUrl);
+  if (view.registry === "JC" && !sourced.length) {
+    return (
+      <p className="br-fee">
+        <a href={JC_FEE} target="_blank" rel="noreferrer">Check current fee</a>
+      </p>
+    );
+  }
+  if (!sourced.length) return <p className="br-fee">{view.feeNote || feeLine(asForm(view))}</p>;
+  return (
+    <p className="br-fee">
+      {sourced.map((fee) => (
+        <span key={fee.label}>
+          {fee.label}: ${fee.amountUsd}
+          {fee.sourceUrl ? <> · <a href={fee.sourceUrl} target="_blank" rel="noreferrer">Fee source</a></> : null}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function MareEditor({
+  mare,
+  methods,
+  onChange,
+}: {
+  mare: MareDraft;
+  methods: string[];
+  onChange: (next: MareDraft) => void;
+}) {
+  return (
+    <article className="br-mare">
+      <div className="br-mare-head">
+        <strong>{mare.name || "New mare"}</strong>
+        <button type="button" className="cm-btn br-confirm" aria-pressed={mare.confirmed} onClick={() => onChange({ ...mare, confirmed: !mare.confirmed })}>
+          {mare.confirmed ? "Confirmed" : "Confirm"}
+        </button>
+      </div>
+      {mare.fromStayblz && <p className="care-note">From a Stayblz booking. She stays off the report until you confirm her.</p>}
+      {!mare.fromStayblz && (
+        <div className="br-add">
+          <label className="dc-field">
+            <span>Mare</span>
+            <input value={mare.name} maxLength={80} onChange={(event) => onChange({ ...mare, name: event.target.value })} />
+          </label>
+          <label className="dc-field">
+            <span>Registration number</span>
+            <input value={mare.registrationNumber} maxLength={40} onChange={(event) => onChange({ ...mare, registrationNumber: event.target.value })} />
+          </label>
+          <label className="dc-field">
+            <span>Owner of record</span>
+            <input value={mare.ownerOfRecord} maxLength={120} onChange={(event) => onChange({ ...mare, ownerOfRecord: event.target.value })} />
+          </label>
+        </div>
+      )}
+      {mare.fromStayblz && (mare.registrationNumber || mare.ownerOfRecord) && (
+        <p className="care-note">{[mare.registrationNumber, mare.ownerOfRecord].filter(Boolean).join(" · ")}</p>
+      )}
+      <div className="cm-seg" role="group" aria-label={`Breeding method for ${mare.name || "this mare"}`}>
+        {methods.map((method) => (
+          <button key={method} type="button" aria-pressed={mare.method === method} onClick={() => onChange({ ...mare, method })}>
+            {methodLabel(method)}
+          </button>
+        ))}
+      </div>
+      <div className="br-dates">
+        <GlassDate label="First cover" value={mare.coverStart} onChange={(coverStart) => onChange({ ...mare, coverStart })} />
+        <GlassDate label="Last cover" value={mare.coverEnd} onChange={(coverEnd) => onChange({ ...mare, coverEnd })} />
+      </div>
+      <button type="button" className="cm-btn" aria-pressed={mare.datesConfirmed} onClick={() => onChange({ ...mare, datesConfirmed: !mare.datesConfirmed })}>
+        {mare.datesConfirmed ? "Dates confirmed" : "Confirm these dates"}
+      </button>
+    </article>
+  );
+}
+
+function RequestAccess({ stallionId, exists }: { stallionId: string; exists: boolean }) {
+  const [pending, setPending] = useState(() => sessionStorage.getItem(pendingKey(stallionId)) || "");
+  const [drag, setDrag] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function upload(file: File) {
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await breedingReportApi.requestAgent(stallionId, file);
+      sessionStorage.setItem(pendingKey(stallionId), saved.agent.id);
+      setPending(saved.agent.id);
+    } catch (err) {
+      setError(errorText(err, "The request could not be sent."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="br br-card gx-glass" aria-label="Request agent access">
+      <h2>Breeding report</h2>
+      <p>Only a registry-documented owner, or an agent Stayblz has approved, can prepare this report.</p>
+      {exists && <p className="br-on-file">Season report on file</p>}
+      {pending ? (
+        <p role="status">Your request is pending. Share this id with Stayblz staff: {pending}</p>
+      ) : (
+        <>
+          <h3>Request agent access</h3>
+          <button
+            type="button"
+            className={`cm-dropzone${drag ? " is-drag" : ""}`}
+            disabled={busy}
+            onClick={() => document.getElementById(`br-proof-${stallionId}`)?.click()}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDrag(true);
+            }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDrag(false);
+              const file = event.dataTransfer.files?.[0];
+              if (file) void upload(file);
+            }}
+          >
+            <strong>{busy ? "Sending…" : "Drop proof of the farm relationship"}</strong>
+            <small>JPG, PNG, WebP, or PDF</small>
+          </button>
+          <input
+            id={`br-proof-${stallionId}`}
+            className="dc-file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void upload(file);
+            }}
+          />
+        </>
+      )}
+      {error && <p className="cm-error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+/** The season's breeding report. Hidden unless the feature is on and this viewer may open it. */
+export default function BreedingReport({ stallionId, seasonYear, signedIn }: { stallionId: string; seasonYear: number; signedIn: boolean }) {
+  const flags = useFeatures();
+  const [season, setSeason] = useState(seasonYear);
+  const [view, setView] = useState<BreedingView | null>(null);
+  const [mares, setMares] = useState<MareDraft[]>([]);
+  const [exists, setExists] = useState(false);
+  const [denied, setDenied] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [values, setValues] = useState<PrefillValues | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [sheet, setSheet] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => setSeason(seasonYear), [seasonYear, stallionId]);
+
+  useEffect(() => {
+    if (!flags.stallionBreedingReport) return;
+    const controller = new AbortController();
+    let live = true;
+    setReady(false);
+    breedingReportApi
+      .exists(stallionId, season, controller.signal)
+      .then((body) => live && setExists(!!body.exists))
+      .catch(() => live && setExists(false));
+    if (!signedIn) {
+      setView(null);
+      setDenied(false);
+      setHidden(true);
+      setReady(true);
+      return () => controller.abort();
+    }
+    breedingReportApi
+      .load(stallionId, season, controller.signal)
+      .then((body) => {
+        if (!live) return;
+        sessionStorage.removeItem(pendingKey(stallionId));
+        setView(body);
+        setMares(draftsFrom(body));
+        setDenied(false);
+        setHidden(false);
+        setReady(true);
+      })
+      .catch((err) => {
+        if (!live || (err instanceof DOMException && err.name === "AbortError")) return;
+        setView(null);
+        setDenied(isDenied(err));
+        setHidden(!isDenied(err));
+        setReady(true);
+        if (!isDenied(err) && !isHidden(err) && !(err instanceof ApiError && err.status === 401)) {
+          setError(errorText(err, "The breeding report could not be opened."));
+        }
+      });
+    return () => {
+      live = false;
+      controller.abort();
+    };
+  }, [flags.stallionBreedingReport, season, signedIn, stallionId]);
+
+  useEffect(() => {
+    if (!view || view.fillable || !view.report) return;
+    let live = true;
+    breedingReportApi
+      .prefill(stallionId, season)
+      .then((res) => readPrefill(res))
+      .then((body) => live && body.values && setValues(body.values))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [season, stallionId, view]);
+
+  if (!flags.stallionBreedingReport) return null;
+  if (!ready) return null;
+  if (!view) {
+    if (denied && signedIn) return <RequestAccess stallionId={stallionId} exists={exists} />;
+    if (exists) return <p className="br-on-file">Season report on file</p>;
+    if (error && !hidden) return <p className="cm-error" role="alert">{error}</p>;
+    return null;
+  }
+
+  const years = [seasonYear - 1, seasonYear, seasonYear + 1];
+  const count = confirmedCount(mares);
+  const form = asForm({ ...view, report: view.report });
+  const status = view.report?.status ?? "draft";
+
+  function update(key: string, next: MareDraft) {
+    setMares((rows) => rows.map((row) => (row.key === key ? next : row)));
+  }
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await breedingReportApi.save(stallionId, season, mares);
+      setView((current) => current && {
+        ...current,
+        report: {
+          id: saved.report.id,
+          status: saved.report.status,
+          method: current.report?.method,
+          submittedOn: current.report?.submittedOn,
+          trackingNumber: current.report?.trackingNumber,
+          mares: saved.report.mares,
+        },
+      });
+      setNotice(`${saved.report.mares.length} ${saved.report.mares.length === 1 ? "mare" : "mares"} saved. Unconfirmed mares were left off.`);
+    } catch (err) {
+      setError(errorText(err, "The report could not be saved."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function download() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await breedingReportApi.prefill(stallionId, season);
+      const body = await readPrefill(res);
+      if (body.pdf) {
+        const url = URL.createObjectURL(body.pdf);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "stallion-breeding-report.pdf";
+        link.click();
+        URL.revokeObjectURL(url);
+        if (status === "draft") await mark("downloaded");
+      } else if (body.values) setValues(body.values);
+    } catch (err) {
+      setError(errorText(err, "The form could not be prepared."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function mark(next: FilingStatus, extra?: { method?: FilingMethod; submittedOn?: string; trackingNumber?: string }) {
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await breedingReportApi.setStatus(stallionId, { seasonYear: season, status: next, ...extra });
+      setView((current) => current && {
+        ...current,
+        report: {
+          id: current.report?.id || "",
+          mares: current.report?.mares || [],
+          status: saved.filing.status,
+          method: saved.filing.method,
+          submittedOn: saved.filing.submittedOn,
+          trackingNumber: saved.filing.trackingNumber,
+        },
+      });
+      setSheet(false);
+    } catch (err) {
+      setError(errorText(err, "The status could not be saved."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="br br-card gx-glass" aria-label="Breeding report">
+      <div className="br-row">
+        <h2>Breeding report</h2>
+        <span className="care-note">{view.access === "agent" ? "Approved agent" : "Registry-documented owner"}</span>
+      </div>
+      <h3>{titleCase(view.form)}</h3>
+      <div className="cm-seg" role="group" aria-label="Breeding season">
+        {years.map((year) => (
+          <button key={year} type="button" aria-pressed={season === year} onClick={() => setSeason(year)}>{year}</button>
+        ))}
+      </div>
+      <p className="br-count">{count} {count === 1 ? "mare" : "mares"} confirmed</p>
+      <div className="br-mares">
+        {mares.map((mare) => (
+          <MareEditor key={mare.key} mare={mare} methods={view.breedingMethods} onChange={(next) => update(mare.key, next)} />
+        ))}
+      </div>
+      <button
+        type="button"
+        className="cm-btn"
+        onClick={() => setMares((rows) => [...rows, {
+          key: `added-${rows.length}-${Date.now()}`,
+          inquiryId: null,
+          name: "",
+          registrationNumber: "",
+          ownerOfRecord: "",
+          method: view.breedingMethods[0] || "live_cover",
+          confirmed: false,
+          datesConfirmed: false,
+          coverStart: "",
+          coverEnd: "",
+          fromStayblz: false,
+        }])}
+      >
+        Add a mare
+      </button>
+      <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void save()}>
+        {busy ? "Saving…" : "Save report"}
+      </button>
+      {notice && <p role="status">{notice}</p>}
+      <FeeLine view={view} />
+      <p>
+        <a className="br-deadline" href={view.deadlineSource} target="_blank" rel="noreferrer">{view.deadline}</a>
+      </p>
+      {view.fillable ? (
+        <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void download()}>Download prefilled PDF</button>
+      ) : (
+        <>
+          <ValuesPanel values={values} busy={false} />
+          {!values && view.onlineUrl && <a className="cm-btn cm-btn-primary" href={view.onlineUrl} target="_blank" rel="noreferrer">Open on Jockey Club</a>}
+        </>
+      )}
+      {view.registry === "AQHA" && <SendChoice horseName={view.stallion.name} doc={form} />}
+      <StatusTracker status={status} filing={form.filing} />
+      <button type="button" className="cm-btn" onClick={() => setSheet(true)}>Update status</button>
+      {sheet && <StatusSheet doc={form} busy={busy} onClose={() => setSheet(false)} onSave={(next, extra) => void mark(next, extra)} />}
+      <p className="care-note">Stayblz never submits this report. The farm signs it and files it.</p>
+      {error && <p className="cm-error" role="alert">{error}</p>}
+    </section>
+  );
+}
