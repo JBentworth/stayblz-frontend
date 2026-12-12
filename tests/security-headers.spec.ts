@@ -48,9 +48,15 @@ test("every page is sent with the protective headers", () => {
 });
 
 test("the API is reached only through the same-origin /api proxy", () => {
-  const rewrite = config().rewrites.find((r: { source: string }) => r.source === "/api/:path*");
+  const rewrite = config().rewrites.find((r: { destination?: string }) =>
+    typeof r.destination === "string" && r.destination.includes("api.stayblz-app.com"),
+  );
   // HTTPS to our own API host only (AWS since 2026-12-02; Render before).
-  expect(rewrite?.destination).toMatch(/^https:\/\/(api\.stayblz-app\.com|[a-z0-9-]+\.onrender\.com)\/api\/:path\*$/);
+  expect(rewrite?.destination).toMatch(/^https:\/\/api\.stayblz-app\.com\/api\//);
+  // The framed share card is a function on this project. It is not proxied.
+  expect(rewrite?.source).toBe("/api/((?!og/).*)");
+  const spa = config().rewrites.find((r: { destination?: string }) => r.destination === "/index.html");
+  expect(spa?.source).toBe("/((?!api/).*)");
 });
 
 function sourceFiles(dir: string): string[] {
