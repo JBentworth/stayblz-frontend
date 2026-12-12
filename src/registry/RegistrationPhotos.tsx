@@ -1,12 +1,25 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ApiError, api } from "../api";
+import { useFeatures } from "../features/flags";
 import { registryFilings } from "./api";
 import {
+  FACE_LABEL,
+  FACE_MARKS,
+  LEG_LABEL,
+  LEG_MARKS,
+  LEG_NAME,
+  LEGS,
   REG_ANGLES,
+  describeMarkings,
+  emptyMarkings,
   passedPhotos,
   patchRegistrationPhotos,
-  readMarkingsPayload,
+  readMarkingsRecord,
   useRegistrationPhotos,
+  type FaceMark,
+  type HorseMarkings,
+  type LegMark,
+  type LegName,
   type RegAngle,
   type RegSlot,
 } from "./registrationPhotoStore";
@@ -22,41 +35,113 @@ function emptySlot(): RegSlot {
   return { preview: null, file: null, ok: false, issues: [], skipped: false, checking: false };
 }
 
+function withChart(current: HorseMarkings, chart: HorseMarkings) {
+  const previous = describeMarkings(current);
+  const next = describeMarkings(chart);
+  const description = !current.description || current.description === previous ? next : current.description;
+  return { ...chart, description };
+}
+
 /** Horse-level registration photos. Every registration form on this horse uses the same four shots. */
 export default function RegistrationPhotos({ horseId }: { horseId: string }) {
+  const flags = useFeatures();
   const state = useRegistrationPhotos(horseId);
+  const started = useRef("");
   const done = passedPhotos(state);
   const ready = done === REG_ANGLES.length;
 
   useEffect(() => {
+    if (!flags.aiMarkings) return;
     let live = true;
     api
       .get<unknown>(`/api/my-horses/${horseId}/markings`)
       .then((body) => {
         if (!live) return;
-        const drawn = readMarkingsPayload(body);
-        if (!drawn) return;
+        const saved = readMarkingsRecord(body);
+        if (!saved?.status) return;
         patchRegistrationPhotos(horseId, (current) => ({
           ...current,
-          aiOff: current.aiOff || drawn.aiOff,
-          markings: drawn.description ? { description: drawn.description, status: drawn.status || "needs_owner_confirmation" } : current.markings,
-          draft: drawn.description || current.draft,
-          confirmed: drawn.status === "confirmed",
+          chart: saved.chart,
+          draft: saved.chart.description,
+          svg: saved.svg,
+          confirmed: saved.status === "confirmed",
+          draw: "done",
+          aiOff: false,
         }));
       })
       .catch((error) => {
-        if (error instanceof ApiError && error.status === 404) return;
+        if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return;
       });
     return () => {
       live = false;
     };
-  }, [horseId]);
+  }, [flags.aiMarkings, horseId]);
+
+  useEffect(() => {
+    if (!flags.aiMarkings || !ready || state.draw !== "idle") return;
+    const key = `${horseId}:${state.drawToken}`;
+    if (started.current === key) return;
+    started.current = key;
+    let live = true;
+    patchRegistrationPhotos(horseId, { draw: "pending" });
+    api
+      .post<unknown>(`/api/my-horses/${horseId}/markings/draw`, {})
+      .then((body) => {
+        if (!live) return;
+        const drawn = readMarkingsRecord(body);
+        const chart = drawn?.chart ?? emptyMarkings();
+        patchRegistrationPhotos(horseId, {
+          draw: "done",
+          aiOff: false,
+          confirmed: false,
+          chart,
+          draft: chart.description,
+          svg: drawn?.svg ?? "",
+          notice: "",
+        });
+      })
+      .catch((error) => {
+        if (!live) return;
+        const unavailable = error instanceof ApiError && (error.status === 503 || error.code === "ai_unavailable" || error.status === 404);
+        const waiting = error instanceof ApiError && (error.status === 422 || error.code === "photos_required");
+        patchRegistrationPhotos(horseId, (current) => ({
+          ...current,
+          draw: "done",
+          aiOff: unavailable || current.aiOff,
+          notice: waiting ? "All four photos have to pass the check before a drawing. You can still describe the markings and confirm them." : current.notice,
+        }));
+      });
+    return () => {
+      live = false;
+      if (started.current === key) started.current = "";
+    };
+    // draw is set to pending inside this effect. Depending on it would cancel the request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flags.aiMarkings, horseId, ready, state.drawToken]);
+
+  function editChart(next: HorseMarkings, typed = false) {
+    patchRegistrationPhotos(horseId, (current) => {
+      const chart = typed ? next : withChart(current.chart, next);
+      return { ...current, chart, draft: chart.description, confirmed: false, notice: "" };
+    });
+  }
+
+  function toggleFace(mark: FaceMark) {
+    const face = state.chart.face.includes(mark) ? state.chart.face.filter((item) => item !== mark) : [...state.chart.face, mark];
+    editChart({ ...state.chart, face });
+  }
+
+  function setLeg(leg: LegName, mark: LegMark) {
+    editChart({ ...state.chart, legs: { ...state.chart.legs, [leg]: mark } });
+  }
 
   async function upload(angle: RegAngle, file: File | null) {
     if (!file) {
       patchRegistrationPhotos(horseId, (current) => ({
         ...current,
         confirmed: false,
+        draw: "idle",
+        drawToken: current.drawToken + 1,
         slots: { ...current.slots, [angle]: emptySlot() },
       }));
       return;
@@ -65,6 +150,8 @@ export default function RegistrationPhotos({ horseId }: { horseId: string }) {
     patchRegistrationPhotos(horseId, (current) => ({
       ...current,
       confirmed: false,
+      draw: "idle",
+      drawToken: current.drawToken + 1,
       slots: { ...current.slots, [angle]: { preview, file, ok: false, issues: [], skipped: false, checking: true } },
     }));
     const result = await registryFilings.checkPhoto(horseId, angle, file, file.type || "image/jpeg");
@@ -84,36 +171,49 @@ export default function RegistrationPhotos({ horseId }: { horseId: string }) {
       return;
     }
     const issues = "issues" in result ? result.issues : [];
-    const drawn = "markings" in result ? result.markings : null;
     patchRegistrationPhotos(horseId, (current) => ({
       ...current,
       slots: { ...current.slots, [angle]: { preview, file, ok: issues.length === 0, issues, skipped: false, checking: false } },
-      ...(drawn?.description
-        ? { markings: { description: drawn.description, status: "needs_owner_confirmation" }, draft: drawn.description, confirmed: false }
-        : { confirmed: false }),
     }));
   }
 
   async function confirm() {
-    const description = state.draft.trim();
-    if (!description) return;
-    patchRegistrationPhotos(horseId, (current) => ({
-      ...current,
-      confirmed: true,
-      markings: { description, status: "confirmed" },
-      notice: "Saved for this horse. It is not sent until you file a form.",
-    }));
+    const description = state.chart.description.trim();
+    const blank = !description && state.chart.face.length === 0 && LEGS.every((leg) => state.chart.legs[leg] === "none");
+    if (blank || state.confirmed) return;
+    patchRegistrationPhotos(horseId, { notice: "" });
     try {
-      await api.post(`/api/my-horses/${horseId}/markings`, { description, status: "confirmed" });
+      const saved = await api.put<unknown>(`/api/my-horses/${horseId}/markings/confirm`, {
+        status: "confirmed",
+        description,
+        face: state.chart.face,
+        legs: state.chart.legs,
+        markings: { face: state.chart.face, legs: state.chart.legs, description },
+      });
+      const next = readMarkingsRecord(saved);
+      patchRegistrationPhotos(horseId, (current) => ({
+        ...current,
+        confirmed: true,
+        chart: next?.chart ?? { ...current.chart, description },
+        draft: next?.chart.description || description,
+        svg: next?.svg || current.svg,
+        notice: "Saved for this horse. It is not sent until you file a form.",
+      }));
     } catch (error) {
-      if (!(error instanceof ApiError && error.status === 404)) {
-        patchRegistrationPhotos(horseId, (current) => ({
-          ...current,
-          notice: "The markings stay on this page. They could not be saved to the server yet.",
-        }));
+      if (error instanceof ApiError && error.status === 404) {
+        patchRegistrationPhotos(horseId, {
+          confirmed: true,
+          draft: description,
+          notice: "Saved on this page. The markings service is not available yet.",
+        });
+        return;
       }
+      patchRegistrationPhotos(horseId, { notice: "The markings stay on this page. They could not be saved to the server yet." });
     }
   }
+
+  const showMarkings = flags.aiMarkings && (ready || state.draw !== "idle" || state.confirmed || !!state.svg);
+  const canConfirm = !!state.chart.description.trim() || state.chart.face.length > 0 || LEGS.some((leg) => state.chart.legs[leg] !== "none");
 
   return (
     <div className="dc-reg-photos" data-reg-count={done}>
@@ -149,34 +249,50 @@ export default function RegistrationPhotos({ horseId }: { horseId: string }) {
           );
         })}
       </div>
-      {ready && state.aiOff && (
+      {showMarkings && (
         <div className="dc-markings">
-          <h4>AI markings coming soon</h4>
-          <p className="care-note">Describe the markings yourself. Nothing is put on a form until you confirm it.</p>
+          <h4>{state.aiOff ? "AI markings coming soon" : "Markings drawn by AI"}</h4>
+          {state.draw === "pending" && <p role="status">Drawing the markings…</p>}
+          {state.aiOff && <p className="care-note">Describe the markings yourself. Nothing is put on a form until you confirm it.</p>}
+          {!state.aiOff && state.svg && (
+            <figure className="dc-outline-wrap">
+              <img className="dc-outline" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(state.svg)}`} alt="Horse outline with drawn markings" />
+              <figcaption>Check and confirm</figcaption>
+            </figure>
+          )}
+          {!state.aiOff && <p className="care-note">Stayblz does not put this on a form until you confirm it.</p>}
+          <div className="dc-mark-row">
+            <span id="dc-face-label">Face</span>
+            <div className="dc-chips" role="group" aria-labelledby="dc-face-label">
+              {FACE_MARKS.map((mark) => (
+                <button key={mark} type="button" aria-pressed={state.chart.face.includes(mark)} onClick={() => toggleFace(mark)}>
+                  {FACE_LABEL[mark]}
+                </button>
+              ))}
+            </div>
+          </div>
+          {LEGS.map((leg) => (
+            <div className="dc-mark-row" key={leg}>
+              <span id={`dc-leg-${leg}`}>{LEG_NAME[leg]}</span>
+              <div className="dc-chips" role="group" aria-labelledby={`dc-leg-${leg}`}>
+                {LEG_MARKS.map((mark) => (
+                  <button key={mark} type="button" aria-pressed={state.chart.legs[leg] === mark} onClick={() => setLeg(leg, mark)}>
+                    {LEG_LABEL[mark]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
           <label className="dc-field">
-            <span>Markings</span>
-            <textarea value={state.draft} rows={3} onChange={(event) => patchRegistrationPhotos(horseId, { draft: event.target.value, confirmed: false })} />
+            <span>{state.aiOff ? "Markings" : "Edit the markings"}</span>
+            <textarea
+              value={state.chart.description}
+              rows={3}
+              onChange={(event) => editChart({ ...state.chart, description: event.target.value }, true)}
+            />
           </label>
-          <button type="button" className="cm-btn cm-btn-primary" disabled={!state.draft.trim() || state.confirmed} onClick={() => void confirm()}>
-            {state.confirmed ? "Confirmed" : "Check and confirm"}
-          </button>
-        </div>
-      )}
-      {ready && !state.aiOff && (
-        <div className="dc-markings">
-          <h4>Markings drawn by AI</h4>
-          <figure className="dc-outline-wrap">
-            <HorseOutline />
-            <figcaption>Check and confirm</figcaption>
-          </figure>
-          <p>{state.draft || state.markings?.description || "The drawing is ready for you to check."}</p>
-          <p className="care-note">Stayblz does not put this on a form until you confirm it.</p>
-          <label className="dc-field">
-            <span>Edit the markings</span>
-            <textarea value={state.draft} rows={3} onChange={(event) => patchRegistrationPhotos(horseId, { draft: event.target.value, confirmed: false })} />
-          </label>
-          <button type="button" className="cm-btn cm-btn-primary" disabled={!state.draft.trim() || state.confirmed} onClick={() => void confirm()}>
-            {state.confirmed ? "Confirmed" : "Check and confirm"}
+          <button type="button" className="cm-btn cm-btn-primary" disabled={!canConfirm || state.confirmed} onClick={() => void confirm()}>
+            {state.confirmed ? "Confirmed" : "Confirm"}
           </button>
         </div>
       )}
@@ -202,23 +318,10 @@ export function RegistrationPhotoReuse({ horseId }: { horseId: string }) {
           </div>
         ))}
       </div>
+      {state.confirmed && state.svg && (
+        <img className="dc-outline" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(state.svg)}`} alt="Confirmed markings" />
+      )}
       <p>{text || "Confirm the markings under Registration photos before they go on this form."}</p>
     </div>
-  );
-}
-
-function HorseOutline() {
-  return (
-    <svg className="dc-outline" viewBox="0 0 280 150" role="img" aria-label="Horse outline with drawn markings">
-      <path
-        d="M40 92c8-18 20-28 36-30 6-10 16-22 30-24 10-2 18 4 22 12 8-6 20-8 32-4 14 4 22 16 24 28 10 2 22 8 28 18 4 8 2 16-4 20-2 10-8 16-16 18l-8 16h-14l-4-14c-10 2-22 2-32-2l-6 16h-14l2-18c-12 4-22 2-30-6-6-6-8-14-6-22-8-2-14-10-14-18z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-      />
-      <ellipse className="dc-outline-mark" cx="118" cy="58" rx="10" ry="6" />
-      <ellipse className="dc-outline-mark" cx="168" cy="108" rx="8" ry="12" />
-      <ellipse className="dc-outline-mark" cx="78" cy="108" rx="7" ry="11" />
-    </svg>
   );
 }

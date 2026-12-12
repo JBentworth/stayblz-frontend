@@ -177,6 +177,79 @@
   box-shadow: inset 0 0 0 4px var(--gx-accent);
 }
 .dc-values strong.is-empty { color: var(--gx-muted); font-weight: 650; }
+.pdf-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: color-mix(in srgb, var(--gx-bg, #eef3f0) 88%, #fff);
+  color: var(--gx-text);
+}
+.pdf-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 16px;
+}
+.pdf-preview-bar h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-preview-actions { justify-content: flex-start; flex-wrap: wrap; }
+.pdf-preview-actions .cm-btn, .pdf-preview-bar .cm-btn { min-height: 44px; }
+.pdf-preview-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.75fr);
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 16px 12px;
+}
+.pdf-pages, .pdf-fields { min-width: 0; min-height: 0; overflow: auto; border-radius: 20px; padding: 12px; }
+.pdf-page { position: relative; margin: 0 auto 12px; max-width: 100%; }
+.pdf-page canvas { display: block; max-width: 100%; height: auto; }
+.pdf-hot {
+  position: absolute;
+  border: 2px solid var(--gx-accent);
+  border-radius: 4px;
+  pointer-events: none;
+  box-shadow: 0 0 0 4px var(--gx-accent-soft);
+}
+.pdf-field-list { display: grid; gap: 14px; }
+.pdf-field-list h3 { margin: 0; font-size: 0.95rem; }
+.pdf-field { display: grid; gap: 4px; min-width: 0; }
+.pdf-jump {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  text-align: left;
+  cursor: pointer;
+}
+.pdf-field.is-on .pdf-jump { color: var(--gx-accent); }
+.pdf-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+@media (max-width: 800px) {
+  .pdf-preview-body { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(180px, 46%); padding: 0 10px 10px; }
+  .pdf-fields { border-radius: 20px 20px 0 0; }
+}
+@media print {
+  body:has(.pdf-preview) * { visibility: hidden; }
+  body:has(.pdf-preview) .pdf-pages,
+  body:has(.pdf-preview) .pdf-pages * { visibility: visible; }
+  body:has(.pdf-preview) .pdf-pages { position: absolute; inset: 0; overflow: visible; }
+}
 .dc-reg-photos, .dc-markings, .dc-reg-reuse { display: grid; gap: 10px; min-width: 0; }
 .dc-reg-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .dc-reg-head h3, .dc-markings h4, .dc-reg-reuse h4 { margin: 0; }
@@ -194,10 +267,26 @@
 .dc-reg-tile img { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 12px; }
 .dc-reg-tile .cm-btn { position: relative; min-height: 44px; justify-content: center; }
 .dc-field textarea { min-height: 88px; padding: 10px 12px; resize: vertical; }
-.dc-outline-wrap { margin: 0; display: grid; gap: 4px; justify-items: start; }
+.dc-outline-wrap { margin: 0; display: grid; gap: 4px; justify-items: start; max-width: 100%; }
 .dc-outline-wrap figcaption { font-weight: 750; }
-.dc-outline { width: 100%; max-width: 280px; height: auto; color: var(--gx-text); }
-.dc-outline-mark { fill: #fff; stroke: var(--gx-accent); stroke-width: 1.5; }
+.dc-outline { width: 100%; max-width: 338px; height: auto; background: color-mix(in srgb, var(--gx-surface) 80%, transparent); border-radius: 16px; }
+.dc-mark-row { display: grid; gap: 6px; min-width: 0; }
+.dc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dc-chips button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 78%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.dc-chips button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--gx-accent) 55%, transparent);
+  background: var(--gx-accent-soft);
+}
 .cm-jumps { display: flex; flex-wrap: wrap; gap: 8px; }
 .cm-jumps a {
   display: inline-flex;

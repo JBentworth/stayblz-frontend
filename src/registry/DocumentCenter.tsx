@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { OWNERSHIP_DISCLAIMER } from "../care/api";
 import Modal from "../components/Modal";
@@ -23,6 +23,8 @@ import RegistrationPhotos, { RegistrationPhotoReuse } from "./RegistrationPhotos
 import { useRegistrationPhotos } from "./registrationPhotoStore";
 import "../care/care.css";
 import "./document-center.css";
+
+const PdfPreview = lazy(() => import("./PdfPreview"));
 
 /** Registry forms for this horse's breed, plus a private file vault. Hidden when the feature flag is off. */
 export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail; onBreed: (breed: string) => void }) {
@@ -221,6 +223,7 @@ function FormDetail({
   const [error, setError] = useState("");
   const status = doc.filing?.status ?? "draft";
   const [sheet, setSheet] = useState(false);
+  const [preview, setPreview] = useState<Uint8Array | null>(null);
 
   useEffect(() => {
     if (aqha) return;
@@ -241,30 +244,35 @@ function FormDetail({
     };
   }, [aqha, horse.id, doc.key]);
 
-  async function download() {
+  async function openPreview() {
     setBusy(true);
     setError("");
     try {
       const res = await documentCenterApi.prefill(horse.id, doc.key);
       const type = res.headers.get("content-type") || "";
       if (type.includes("pdf")) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `${doc.title}.pdf`;
-        link.click();
-        URL.revokeObjectURL(url);
-        if (status === "draft") await mark("downloaded");
+        setPreview(new Uint8Array(await res.arrayBuffer()));
         return;
       }
       const body = (await res.json()) as PrefillValues;
       if (body.mode === "values") setValues(body);
     } catch (err) {
-      setError(errorText(err, "The prefilled form could not be downloaded."));
+      setError(errorText(err, "The prefilled form could not be opened."));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function downloadCopy(bytes: Uint8Array) {
+    const copy = new Uint8Array(bytes);
+    const blob = new Blob([copy.buffer], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${doc.title}.pdf`;
+    link.click();
+    URL.revokeObjectURL(url);
+    if (status === "draft") await mark("downloaded");
   }
 
   async function mark(next: FilingStatus, extra?: { method?: FilingMethod; submittedOn?: string; trackingNumber?: string }) {
@@ -292,7 +300,7 @@ function FormDetail({
       <p>{feeLine(doc)}</p>
       {doc.rush?.label && <p className="care-note">{doc.rush.label}. Stayblz leaves the rush box unchecked.</p>}
       {aqha ? (
-        <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void download()}>
+        <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void openPreview()}>
           {busy ? "Preparing…" : "Download prefilled PDF"}
         </button>
       ) : (
@@ -305,6 +313,11 @@ function FormDetail({
       {sheet && <StatusSheet doc={doc} busy={busy} onClose={() => setSheet(false)} onSave={(next, extra) => void mark(next, extra)} />}
       <p className="care-note">This tracker is your record. Stayblz does not show the registry as having verified the form.</p>
       {error && <p className="cm-error" role="alert">{error}</p>}
+      {preview && (
+        <Suspense fallback={<p role="status">Opening the form…</p>}>
+          <PdfPreview title={titleCase(doc.title)} bytes={preview} onClose={() => setPreview(null)} onDownload={downloadCopy} />
+        </Suspense>
+      )}
     </div>
   );
 }

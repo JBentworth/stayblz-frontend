@@ -73,16 +73,39 @@ test("registration photos show 0/4, drawn markings, and the no-AI state", async 
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
     if (path.endsWith("/registry-documents")) return route.fulfill({ json: docs });
     if (path.endsWith("/documents")) return route.fulfill({ json: { documents: [] } });
-    if (path.endsWith("/markings")) return route.fulfill({ status: 404, json: { error: "Not found" } });
-    if (request.method() === "POST" && path.endsWith("/filing-photos/check")) {
-      const skipped = path.includes(NOAI);
-      const angle = url.searchParams.get("angle");
-      if (skipped) return route.fulfill({ json: { ok: true, issues: [], skipped: true } });
-      if (angle === "right") {
-        return route.fulfill({
-          json: { ok: true, issues: [], markings: { description: "Star, strip, and two hind socks.", status: "needs_owner_confirmation" } },
-        });
+    if (request.method() === "GET" && path.endsWith("/markings")) {
+      return route.fulfill({ json: { status: null, markings: null, svg: null } });
+    }
+    if (request.method() === "POST" && path.endsWith("/markings/draw")) {
+      if (path.includes(NOAI)) {
+        return route.fulfill({ status: 503, json: { code: "ai_unavailable", error: "Markings drawing needs an AI key on the server. You can still type the markings and confirm them." } });
       }
+      return route.fulfill({
+        json: {
+          status: "needs_owner_confirmation",
+          markings: {
+            face: ["star", "strip"],
+            legs: { leftFore: "sock", rightFore: "none", leftHind: "none", rightHind: "stocking" },
+            description: "Star, strip. Left fore sock. Right hind stocking.",
+          },
+          svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 338 120\" width=\"338\" height=\"120\"><rect x=\"8\" y=\"8\" width=\"322\" height=\"104\" fill=\"none\" stroke=\"#c8c2b4\"/><text x=\"16\" y=\"28\" font-size=\"14\" fill=\"#5c5346\">Front</text><ellipse cx=\"80\" cy=\"70\" rx=\"8\" ry=\"6\" fill=\"#f7f4ee\" stroke=\"#2c2416\"/></svg>",
+        },
+      });
+    }
+    if (request.method() === "PUT" && path.endsWith("/markings/confirm")) {
+      return route.fulfill({
+        json: {
+          status: "confirmed",
+          markings: {
+            face: ["star", "strip"],
+            legs: { leftFore: "sock", rightFore: "none", leftHind: "none", rightHind: "stocking" },
+            description: "Star, strip. Left fore sock. Right hind stocking.",
+          },
+          svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 338 120\" width=\"338\" height=\"120\"><rect x=\"8\" y=\"8\" width=\"322\" height=\"104\" fill=\"none\" stroke=\"#c8c2b4\"/><text x=\"16\" y=\"28\" font-size=\"14\" fill=\"#5c5346\">Front</text><ellipse cx=\"80\" cy=\"70\" rx=\"8\" ry=\"6\" fill=\"#f7f4ee\" stroke=\"#2c2416\"/></svg>",
+        },
+      });
+    }
+    if (request.method() === "POST" && path.endsWith("/filing-photos/check")) {
       return route.fulfill({ json: { ok: true, issues: [] } });
     }
     return route.fulfill({ status: 404, json: { error: "Not found" } });
@@ -120,11 +143,15 @@ test("registration photos show 0/4, drawn markings, and the no-AI state", async 
     }
     await expect(page.getByText("4/4")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Markings drawn by AI" })).toBeVisible();
-    await expect(page.locator(".dc-markings p", { hasText: "Star, strip, and two hind socks." })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Check and confirm" })).toBeEnabled();
+    await expect(page.getByRole("img", { name: "Horse outline with drawn markings" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Star", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("group", { name: "Left fore" }).getByRole("button", { name: "Sock", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("group", { name: "Right hind" }).getByRole("button", { name: "Stocking", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("select")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Confirm", exact: true })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Confirmed" })).toHaveCount(0);
     await shot(`reg-photos-markings-${width}`);
-    await page.getByRole("button", { name: "Check and confirm" }).click();
+    await page.getByRole("button", { name: "Confirm", exact: true }).click();
     await expect(page.getByRole("button", { name: "Confirmed" })).toBeVisible();
 
     await page.goto(`/community/horses/${NOAI}`);
@@ -133,6 +160,8 @@ test("registration photos show 0/4, drawn markings, and the no-AI state", async 
     }
     await expect(page.getByRole("heading", { name: "AI markings coming soon" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Markings drawn by AI" })).toHaveCount(0);
+    await page.getByLabel("Markings").fill("Star and a left fore sock.");
+    await expect(page.getByRole("button", { name: "Confirm", exact: true })).toBeEnabled();
     await shot(`reg-photos-no-ai-${width}`);
   }
 });
