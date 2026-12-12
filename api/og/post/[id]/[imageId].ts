@@ -142,7 +142,8 @@ export default async function handler(request: Request): Promise<Response> {
       status: 200,
       headers: cardHeaders(cardType, body.byteLength, "framed"),
     });
-  } catch {
+  } catch (error) {
+    console.error("og card", error instanceof Error ? error.message : "failed");
     return fallback();
   }
 }

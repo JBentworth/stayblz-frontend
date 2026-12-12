@@ -7,6 +7,7 @@
  * Drawn with @vercel/og 0.6 (Satori) on the edge runtime.
  */
 
+import { readFile } from "node:fs/promises";
 import React from "react";
 import { ImageResponse } from "@vercel/og";
 import { decode as decodeJpeg } from "jpeg-js";
@@ -23,24 +24,17 @@ const INK = "rgba(8,8,8,0.8)";
 let crestPromise: Promise<string> | null = null;
 
 async function readBytes(url: URL): Promise<Uint8Array> {
-  try {
-    const file = await fetch(url);
-    if (file.ok) return new Uint8Array(await file.arrayBuffer());
-  } catch {
-    /* A local file: URL is read below. The deployed function uses fetch. */
-  }
-  const load = new Function("return import('node:fs/promises')") as () => Promise<{
-    readFile: (path: URL) => Promise<Uint8Array>;
-  }>;
-  const { readFile } = await load();
-  return new Uint8Array(await readFile(url));
+  if (url.protocol === "file:") return new Uint8Array(await readFile(url));
+  const file = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!file.ok) throw new Error(`asset ${file.status}`);
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 /** The iPhone home-screen icon: public/icons/apple-touch-icon.png */
 function iconSrc(): Promise<string> {
-  crestPromise ??= readBytes(new URL("../../public/icons/apple-touch-icon.png", import.meta.url)).then((bytes) =>
-    dataUrl(bytes, "image/png"),
-  );
+  crestPromise ??= readBytes(new URL("../../public/icons/apple-touch-icon.png", import.meta.url))
+    .catch(() => readBytes(new URL("https://stayblz-app.com/icons/apple-touch-icon.png")))
+    .then((bytes) => dataUrl(bytes, "image/png"));
   return crestPromise;
 }
 
