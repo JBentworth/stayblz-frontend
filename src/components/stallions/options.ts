@@ -145,6 +145,13 @@ export const HEIGHTS: Option[] = Array.from({ length: 33 }, (_, i) => 48 + i).ma
 
 export const ageOf = (foaled: number | null) => (foaled ? new Date().getFullYear() - foaled : null);
 
+/** "1 yr", "12 yrs", or nothing when the year is missing. */
+export function ageLabel(foaled: number | null) {
+  const years = ageOf(foaled);
+  if (years === null || years < 0) return "";
+  return years === 1 ? "1 yr" : `${years} yrs`;
+}
+
 export function recordText(r: RaceRecord | null | undefined) {
   if (!r || r.starts === undefined) return "";
   return `${r.starts}: ${r.wins ?? 0}-${r.places ?? 0}-${r.shows ?? 0}`;

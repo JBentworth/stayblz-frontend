@@ -2210,10 +2210,44 @@
   background: rgba(8, 23, 15, 0.45);
   cursor: pointer;
 }
-.st-mare-search {
+.st-mare-tools {
   position: sticky;
   top: 0;
   z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 8px;
+  background: var(--gx-surface-solid, #fff);
+}
+.st-mare-tools .st-mare-search {
+  position: static;
+  flex: 1 1 160px;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+}
+.st-mare-breeds {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.st-mare-breeds button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 80%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.st-mare-breeds button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--gx-accent) 55%, transparent);
+  background: var(--gx-accent-soft);
 }
 .st-mare-group {
   margin: 8px 4px 2px;
@@ -2305,6 +2339,11 @@ a.st-mate-cta {
   display: grid;
   gap: 4px;
 }
+.st-mare-scroll { touch-action: pan-y; }
+.st-mare-panel li > button {
+  width: 100%;
+  touch-action: manipulation;
+}
 .st-mare-panel button {
   display: flex;
   gap: 10px;
@@ -2312,6 +2351,7 @@ a.st-mate-cta {
   min-height: 44px;
   padding: 8px;
 }
+.st-result.is-checking { opacity: 0.45; }
 .st-mare-copy strong,
 .st-mare-chip strong {
   overflow-wrap: anywhere;

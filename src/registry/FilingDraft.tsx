@@ -3,6 +3,7 @@ import { SEX_LABELS, errorText, type HorseDetail } from "../components/community
 import { lockedBreed } from "../care/api";
 import { useFeatures } from "../features/flags";
 import PhotoTiles from "./PhotoTiles";
+import { REG_ANGLES, patchRegistrationPhotos, useRegistrationPhotos } from "./registrationPhotoStore";
 import {
   AQHA_RUSH_USD,
   AQHA_MEMBERSHIP_USD,
@@ -53,6 +54,7 @@ export default function FilingDraft({
     aqhaId: "",
   });
   const [photos, setPhotos] = useState<Record<string, File | undefined>>({});
+  const sharedPhotos = useRegistrationPhotos(horse.id);
   const features = useFeatures();
   const [markingsConfirmed, setMarkingsConfirmed] = useState(false);
   const [filing, setFiling] = useState<RegistryFiling | null>(null);
@@ -82,6 +84,24 @@ export default function FilingDraft({
       live = false;
     };
   }, [breed]);
+  useEffect(() => {
+    setPhotos((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const angle of REG_ANGLES) {
+        const file = sharedPhotos.slots[angle].file;
+        if (file && current[angle] !== file) {
+          next[angle] = file;
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+    if (sharedPhotos.confirmed && sharedPhotos.draft.trim()) {
+      setDraft((current) => (current.markings === sharedPhotos.draft ? current : { ...current, markings: sharedPhotos.draft }));
+      setMarkingsConfirmed(true);
+    }
+  }, [sharedPhotos]);
   const photosNeeded = wantsPhotos(doc);
   const slotsReady = !photosNeeded || REQUIRED_PHOTO_SLOTS.every(([id]) => photos[id]);
   const ready = markingsConfirmed && slotsReady;
@@ -200,7 +220,21 @@ export default function FilingDraft({
           horseId={horse.id}
           slots={PHOTO_SLOTS}
           files={photos}
-          onChange={(id, file) => setPhotos((current) => ({ ...current, [id]: file ?? undefined }))}
+          onChange={(id, file) => {
+            setPhotos((current) => ({ ...current, [id]: file ?? undefined }));
+            if ((REG_ANGLES as readonly string[]).includes(id)) {
+              patchRegistrationPhotos(horse.id, (current) => ({
+                ...current,
+                confirmed: false,
+                slots: {
+                  ...current.slots,
+                  [id]: file
+                    ? { preview: URL.createObjectURL(file), file, ok: false, issues: [], skipped: false, checking: true }
+                    : { preview: null, file: null, ok: false, issues: [], skipped: false, checking: false },
+                },
+              }));
+            }
+          }}
         />
       )}
       <fieldset className="care-choices">

@@ -63,7 +63,15 @@ test("mating check lists the owner's mares and warns on a cross-breed", async ({
     await expect(page.getByRole("heading", { name: "2. Your mare" })).toBeVisible();
     await expect(page.getByText("4 mares")).toBeVisible();
     await page.getByRole("button", { name: "Choose a mare" }).click();
+    await expect(page.getByRole("button", { name: "QH", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: "TB", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("option", { name: /April Rain/ })).toBeVisible();
+    await expect(page.getByRole("option", { name: /Bay Ribbon/ })).toBeVisible();
+    await page.getByRole("button", { name: "QH", exact: true }).click();
+    await expect(page.getByRole("option", { name: /Bay Ribbon/ })).toHaveCount(0);
+    await expect(page.getByRole("option", { name: /April Rain/ })).toBeVisible();
+    await page.getByRole("button", { name: "All", exact: true }).click();
     await expect(page.getByRole("option", { name: /Bay Ribbon/ })).toBeVisible();
     await expect(page.getByRole("option", { name: /Type in another mare/ })).toBeVisible();
     await page.locator(".st-mare-picker").evaluate((node) => node.scrollIntoView({ block: "start" }));
@@ -73,8 +81,8 @@ test("mating check lists the owner's mares and warns on a cross-breed", async ({
     await page.getByRole("option", { name: /April Rain/ }).click();
     await expect(page.getByLabel("Mare's name")).toHaveValue("April Rain");
     await expect(page.getByLabel("Her sire")).toHaveValue("Khozan");
-    await expect(page.getByText("Pedigree incomplete")).toBeVisible();
     await expect(page.getByRole("button", { name: "Fill in from Stayblz" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check another mare" })).toBeVisible();
     const note = page.getByRole("status").filter({ hasText: "The Jockey Club won't register this foal" });
     await expect(note).toBeVisible();
     await expect(note.getByRole("link", { name: "Appendix rules" })).toHaveAttribute("href", "https://www.aqha.com");

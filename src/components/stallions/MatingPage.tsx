@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { api } from "../../api";
 import { useFeatures } from "../../features/flags";
-import { accountDraftKey, useDraft } from "../ui/useDraft";
+import { accountDraftKey, clearDraft } from "../ui/useDraft";
 import { stallionsApi } from "./api";
 import MareFields, { emptyMare } from "./MareFields";
 import MarePicker, { dedupePickerMares, fromInventory, fromSaved, type InventoryMare, type PickerMare } from "./MarePicker";
@@ -39,10 +39,6 @@ function breedWarning(stallionBreed: string, mareBreed: string): "appendix" | "o
   return pair === "quarter_horse|thoroughbred" ? "appendix" : "other";
 }
 
-function pedigreeIncomplete(pedigree: Record<string, string>) {
-  return !pedigree.s || !pedigree.d || !pedigree.ds;
-}
-
 /**
  * The mating check. With ?stallion=<id>: the full check of that stallion with your mare. Without: your mare against
  * every listed stallion (closest relations and genetic risks first), then a full check of any of them.
@@ -59,7 +55,8 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
   const [inventory, setInventory] = useState<InventoryMare[] | null>(null);
   const [picked, setPicked] = useState("");
   const [source, setSource] = useState<string>("typed");
-  const [mare, setMare, clearMare, restored] = useDraft<MareDraft>(signedIn ? accountDraftKey(user?.id, "stallions.mating-mare") : null, emptyMare());
+  const [mare, setMare] = useState<MareDraft>(emptyMare);
+  const [pickerAsk, setPickerAsk] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [report, setReport] = useState<MatingReport | null>(null);
@@ -69,6 +66,10 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
   const [saveNote, setSaveNote] = useState("");
   // "Full check" from the list runs the check as soon as that stallion has loaded.
   const autoRun = useRef(false);
+
+  useEffect(() => {
+    clearDraft(signedIn ? accountDraftKey(user?.id, "stallions.mating-mare") : null);
+  }, [signedIn, user?.id]);
 
   useEffect(() => {
     setReport(null);
@@ -153,6 +154,8 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
       }
       window.setTimeout(() => document.getElementById("st-result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } catch (e) {
+      setReport(null);
+      setMatches(null);
       setError(e instanceof Error ? e.message : "The check couldn't be run. Try again.");
     } finally {
       setBusy(false);
@@ -165,13 +168,24 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sort, sameBreed]);
 
+  function startAgain() {
+    setPicked("");
+    setSource("typed");
+    setMare(emptyMare());
+    setReport(null);
+    setMatches(null);
+    setError("");
+    setSaveNote("");
+  }
+
   async function saveMare() {
     setSaveNote("");
     try {
       const saved = await stallionsApi.addMare(mare);
       setMares((m) => [...(m ?? []), saved].sort((a, b) => a.name.localeCompare(b.name)));
       setSource(saved.id);
-      clearMare();
+      setMare(emptyMare());
+      setPicked("");
       setSaveNote(`${saved.name} is saved under My mares.`);
     } catch (e) {
       setSaveNote(e instanceof Error ? e.message : "She couldn't be saved.");
@@ -251,6 +265,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
               mares={pickerMares}
               selected={picked}
               stallionBreed={stallion?.breed ?? ""}
+              openToken={pickerAsk}
               onSelect={(item: PickerMare) => {
                 const pedigree = { ...item.pedigree };
                 if (item.sire) pedigree.s = item.sire;
@@ -262,7 +277,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
                   name: item.name,
                   breed: breedKey(item.breed),
                   foaled: item.foaled,
-                  registration: "",
+                  registration: item.kind === "inventory" ? "" : "",
                   pedigree,
                   genetics: item.genetics,
                   racingHorseId: null,
@@ -301,20 +316,20 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
               Different breeds: check each registry's rules before breeding.
             </p>
           )}
-          {picked && picked !== "typed" && pedigreeIncomplete(mare.pedigree) && (
-            <p className="st-muted">Pedigree incomplete. What's known is filled in, and you can add the rest. Fill in from Stayblz still works.</p>
+          {(mare.name || report || matches) && (
+            <p className="st-muted">
+              <button type="button" className="st-link" onClick={startAgain}>Check another mare</button>
+            </p>
           )}
           {source === "typed" && (
             <>
-              {restored && (
-                <p className="st-muted">
-                  We kept what you typed.{" "}
-                  <button type="button" className="st-link" onClick={clearMare}>
-                    Start again
-                  </button>
-                </p>
-              )}
-              <MareFields value={mare} onChange={setMare} disabled={busy} idPrefix="mating-mare" />
+              <MareFields
+                value={mare}
+                onChange={setMare}
+                disabled={busy}
+                idPrefix="mating-mare"
+                onChooseFromStayblz={signedIn && flags.matingMareInventory ? () => setPickerAsk((n) => n + 1) : undefined}
+              />
               {signedIn ? (
                 <p className="st-muted">
                   <button type="button" className="st-link" disabled={!mare.name.trim()} onClick={() => void saveMare()}>
@@ -342,11 +357,12 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
             {busy ? "Checking…" : stallionId ? "Check this mating" : scopedBreed && sameBreed ? `Check her against ${breedLabel(mare.breed && isKnownBreed(mare.breed) ? mare.breed : scopedBreed)} stallions` : "Check her against every stallion"}
           </button>
         </div>
+        {busy && <p role="status">Checking this mare…</p>}
       </section>
 
       <div id="st-result" />
       {report && (
-        <section className="st-panel gx-glass" aria-label="Mating check results">
+        <section className={`st-panel gx-glass st-result${busy ? " is-checking" : ""}`} aria-label="Mating check results" aria-busy={busy}>
           <h2 className="st-panel-title">
             {report.stallion.name} × {report.mare.name}
           </h2>
@@ -362,7 +378,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
       )}
 
       {matches && (
-        <section className="st-panel gx-glass" aria-label="Every stallion for this mare">
+        <section className={`st-panel gx-glass st-result${busy ? " is-checking" : ""}`} aria-label="Every stallion for this mare" aria-busy={busy}>
           <div className="st-panel-head">
             <h2 className="st-panel-title">
               {matches.mareName} with {matches.total} {matches.total === 1 ? "stallion" : "stallions"}
