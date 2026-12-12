@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { OWNERSHIP_DISCLAIMER } from "../care/api";
+import Modal from "../components/Modal";
 import { community, errorText, type HorseDetail } from "../components/community/api";
 import {
-  STATUS_STEPS,
   VAULT_TYPES,
   documentCenterApi,
   feeLine,
   isBreedRequired,
   progressLine,
+  titleCase,
   type FilingMethod,
   type FilingStatus,
   type PrefillValues,
@@ -76,7 +77,7 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
   if (hidden) return null;
 
   return (
-    <section className="care-card gx-glass dc" aria-labelledby="dc-title">
+    <section className="cm-card gx-glass dc" aria-labelledby="dc-title">
       <div>
         <p className="care-kicker">Documents</p>
         <h2 id="dc-title">{registry === "AQHA" ? "AQHA forms" : registry === "JC" || registry === "Jockey Club" ? "Jockey Club forms" : "Registry forms"}</h2>
@@ -100,19 +101,29 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
         <div className="dc-groups">
           {groups.map((group) => (
             <section key={group.category} aria-label={group.category}>
-              <h3>{group.category}</h3>
-              <ul className="reg-list">
-                {group.documents.map((doc) => (
-                  <li key={doc.key}>
-                    <button type="button" className="dc-form" onClick={() => setOpen(doc)}>
-                      <strong>{doc.title}</strong>
-                      <small>{progressLine(doc) || "Nothing filled from Stayblz yet"}</small>
-                      <small>{doc.whoSigns || "See who signs on the form"}</small>
-                      <small>{doc.notarizationRequired ? "Notarization required" : "Notarization not required"}</small>
-                      <small>{feeLine(doc)}</small>
-                    </button>
-                  </li>
-                ))}
+              <h3>{titleCase(group.category)}</h3>
+              <ul className="dc-forms">
+                {group.documents.map((doc) => {
+                  const total = doc.prefill?.total ?? 0;
+                  const filled = doc.prefill?.filled ?? 0;
+                  const width = total ? Math.round((filled / total) * 100) : 0;
+                  return (
+                    <li key={doc.key}>
+                      <button type="button" className="dc-form" onClick={() => setOpen(doc)}>
+                        <span className="dc-form-icon" aria-hidden="true">
+                          <DocIcon />
+                        </span>
+                        <span className="dc-form-copy">
+                          <span className="dc-chip">{registry === "JC" || /jockey/i.test(registry) ? "Jockey Club" : "AQHA"}</span>
+                          <strong>{titleCase(doc.title)}</strong>
+                          <small>{progressLine(doc) || "Nothing filled from Stayblz yet"}</small>
+                          <span className="dc-meter" aria-hidden="true"><span style={{ width: `${width}%` }} /></span>
+                          <small>{feeLine(doc)}</small>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))}
@@ -184,10 +195,8 @@ function FormDetail({
   const [values, setValues] = useState<PrefillValues | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [method, setMethod] = useState<FilingMethod>(doc.filing?.method || "mail");
-  const [submittedOn, setSubmittedOn] = useState(doc.filing?.submittedOn || "");
-  const [tracking, setTracking] = useState(doc.filing?.trackingNumber || "");
   const status = doc.filing?.status ?? "draft";
+  const [sheet, setSheet] = useState(false);
 
   useEffect(() => {
     if (aqha) return;
@@ -234,18 +243,13 @@ function FormDetail({
     }
   }
 
-  async function mark(next: FilingStatus) {
+  async function mark(next: FilingStatus, extra?: { method?: FilingMethod; submittedOn?: string; trackingNumber?: string }) {
     setBusy(true);
     setError("");
     try {
-      const body: { status: FilingStatus; method?: FilingMethod; submittedOn?: string; trackingNumber?: string } = { status: next };
-      if (next === "submitted") {
-        body.method = method;
-        if (submittedOn) body.submittedOn = submittedOn;
-        if (tracking.trim()) body.trackingNumber = tracking.trim();
-      }
-      const saved = await documentCenterApi.setStatus(horseId, doc.key, body);
+      const saved = await documentCenterApi.setStatus(horseId, doc.key, { status: next, ...extra });
       onFiling(saved.filing);
+      setSheet(false);
     } catch (err) {
       setError(errorText(err, "The status could not be saved."));
     } finally {
@@ -257,7 +261,7 @@ function FormDetail({
   return (
     <div className="dc-detail">
       <button type="button" className="cm-btn cm-btn-sm" onClick={onBack}>All forms</button>
-      <h3>{doc.title}</h3>
+      <h3>{titleCase(doc.title)}</h3>
       <p className="care-note">{progressLine(doc) || "Nothing filled from Stayblz yet"}</p>
       <p>{doc.whoSigns || "See the form for who signs."} {doc.notarizationRequired ? "Notarization is required." : "Notarization is not required."}</p>
       <p>{feeLine(doc)}</p>
@@ -279,44 +283,8 @@ function FormDetail({
         </div>
       )}
       <StatusTracker status={status} filing={doc.filing} />
-      {status !== "submitted" && status !== "accepted" && status !== "returned" && (
-        <div className="dc-status-actions">
-          {status === "draft" && <button type="button" className="cm-btn" disabled={busy} onClick={() => void mark("downloaded")}>Mark downloaded</button>}
-          {(status === "draft" || status === "downloaded") && (
-            <button type="button" className="cm-btn" disabled={busy} onClick={() => void mark("signed_uploaded")}>Mark signed and uploaded</button>
-          )}
-        </div>
-      )}
-      {(status === "signed_uploaded" || status === "downloaded" || status === "draft") && (
-        <form
-          className="dc-submit"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void mark("submitted");
-          }}
-        >
-          <div className="cm-seg" role="group" aria-label="How you sent it">
-            {METHODS.map((item) => (
-              <button key={item.value} type="button" aria-pressed={method === item.value} onClick={() => setMethod(item.value)}>{item.label}</button>
-            ))}
-          </div>
-          <label className="dc-field">
-            <span>Date sent</span>
-            <input type="date" value={submittedOn} onChange={(event) => setSubmittedOn(event.target.value)} />
-          </label>
-          <label className="dc-field">
-            <span>Tracking number</span>
-            <input value={tracking} maxLength={80} onChange={(event) => setTracking(event.target.value)} />
-          </label>
-          <button type="submit" className="cm-btn cm-btn-primary" disabled={busy}>Mark submitted</button>
-        </form>
-      )}
-      {status === "submitted" && (
-        <div className="dc-status-actions">
-          <button type="button" className="cm-btn" disabled={busy} onClick={() => void mark("accepted")}>Mark accepted</button>
-          <button type="button" className="cm-btn" disabled={busy} onClick={() => void mark("returned")}>Mark returned</button>
-        </div>
-      )}
+      <button type="button" className="cm-btn" onClick={() => setSheet(true)}>Update status</button>
+      {sheet && <StatusSheet doc={doc} busy={busy} onClose={() => setSheet(false)} onSave={(next, extra) => void mark(next, extra)} />}
       <p className="care-note">This tracker is your record. Stayblz does not show the registry as having verified the form.</p>
       {error && <p className="cm-error" role="alert">{error}</p>}
     </div>
@@ -358,25 +326,91 @@ function ValuesPanel({ values, busy }: { values: PrefillValues | null; busy: boo
 }
 
 function StatusTracker({ status, filing }: { status: FilingStatus; filing: RegistryForm["filing"] }) {
-  const order = ["draft", "downloaded", "signed_uploaded", "submitted"];
+  const final = status === "returned" ? "Returned" : status === "accepted" ? "Accepted" : "Accepted or returned";
+  const steps = [
+    { id: "draft", label: "Draft" },
+    { id: "downloaded", label: "Downloaded" },
+    { id: "signed_uploaded", label: "Signed and uploaded" },
+    { id: "submitted", label: "Submitted" },
+    { id: status === "returned" ? "returned" : "accepted", label: final },
+  ];
+  const order = ["draft", "downloaded", "signed_uploaded", "submitted", "accepted", "returned"];
   const at = order.indexOf(status);
   return (
     <div>
       <h4>Your filing record</h4>
-      <ol className="dc-tracker">
-        {STATUS_STEPS.filter((step) => step.status !== "accepted" && step.status !== "returned").map((step, index) => (
-          <li key={step.status} className={step.status === status ? "is-now" : at > index ? "is-done" : ""}>{step.label}</li>
-        ))}
-        <li className={status === "accepted" ? "is-now" : ""}>Accepted</li>
-        <li className={status === "returned" ? "is-now" : ""}>Returned</li>
+      <ol className="dc-stepper">
+        {steps.map((step, index) => {
+          const here = step.id === status || (step.id === "accepted" && status === "accepted") || (step.id === "returned" && status === "returned");
+          const done = index < Math.min(at, 4) || (status === "accepted" && index < 4) || (status === "returned" && index < 4);
+          return <li key={step.label} className={here ? "is-now" : done ? "is-done" : ""}>{step.label}</li>;
+        })}
       </ol>
-      {status === "submitted" && (
+      {(filing?.method || filing?.submittedOn || filing?.trackingNumber) && (
         <p className="care-note">
-          Sent {filing?.method ? `by ${filing.method}` : ""}{filing?.submittedOn ? ` on ${filing.submittedOn}` : ""}
+          {filing?.method ? `Sent by ${filing.method}` : "Sent"}
+          {filing?.submittedOn ? ` on ${filing.submittedOn}` : ""}
           {filing?.trackingNumber ? `. Tracking ${filing.trackingNumber}` : ""}.
         </p>
       )}
     </div>
+  );
+}
+
+function StatusSheet({
+  doc,
+  busy,
+  onClose,
+  onSave,
+}: {
+  doc: RegistryForm;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (status: FilingStatus, extra?: { method?: FilingMethod; submittedOn?: string; trackingNumber?: string }) => void;
+}) {
+  const [status, setStatus] = useState<FilingStatus>(doc.filing?.status ?? "draft");
+  const [method, setMethod] = useState<FilingMethod>(doc.filing?.method || "mail");
+  const [submittedOn, setSubmittedOn] = useState(doc.filing?.submittedOn || "");
+  const [tracking, setTracking] = useState(doc.filing?.trackingNumber || "");
+  const choices: { id: FilingStatus; label: string }[] = [
+    { id: "draft", label: "Draft" },
+    { id: "downloaded", label: "Downloaded" },
+    { id: "signed_uploaded", label: "Signed and uploaded" },
+    { id: "submitted", label: "Submitted" },
+    { id: "accepted", label: "Accepted" },
+    { id: "returned", label: "Returned" },
+  ];
+  return (
+    <Modal onClose={onClose} label="Update status" className="gx-layer dc-sheet">
+      <h3>Update status</h3>
+      <div className="cm-seg dc-status-picks" role="group" aria-label="Filing status">
+        {choices.map((choice) => (
+          <button key={choice.id} type="button" aria-pressed={status === choice.id} onClick={() => setStatus(choice.id)}>{choice.label}</button>
+        ))}
+      </div>
+      {status === "submitted" && (
+        <>
+          <div className="cm-seg" role="group" aria-label="How you sent it">
+            {METHODS.map((item) => (
+              <button key={item.value} type="button" aria-pressed={method === item.value} onClick={() => setMethod(item.value)}>{item.label}</button>
+            ))}
+          </div>
+          <GlassDate label="Date sent" value={submittedOn} onChange={setSubmittedOn} />
+          <label className="dc-field">
+            <span>Tracking number</span>
+            <input value={tracking} maxLength={80} onChange={(event) => setTracking(event.target.value)} />
+          </label>
+        </>
+      )}
+      <button
+        type="button"
+        className="cm-btn cm-btn-primary"
+        disabled={busy}
+        onClick={() => onSave(status, status === "submitted" ? { method, submittedOn, trackingNumber: tracking.trim() } : undefined)}
+      >
+        {busy ? "Saving…" : "Save status"}
+      </button>
+    </Modal>
   );
 }
 
@@ -385,6 +419,7 @@ function Vault({ horseId, files, onChange }: { horseId: string; files: VaultFile
   const [type, setType] = useState<VaultType>("coggins");
   const [title, setTitle] = useState("");
   const [expiresOn, setExpiresOn] = useState("");
+  const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -416,10 +451,28 @@ function Vault({ horseId, files, onChange }: { horseId: string; files: VaultFile
         <span>Title</span>
         <input value={title} maxLength={80} placeholder="Coggins 2026" onChange={(event) => setTitle(event.target.value)} />
       </label>
-      <label className="dc-field">
-        <span>Expires</span>
-        <input type="date" value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} />
-      </label>
+      <GlassDate label="Expires" value={expiresOn} onChange={setExpiresOn} />
+      <button
+        type="button"
+        className={`cm-dropzone${drag ? " is-drag" : ""}`}
+        disabled={busy}
+        onClick={() => input.current?.click()}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDrag(false);
+          const file = event.dataTransfer.files?.[0];
+          if (file) void upload(file);
+        }}
+      >
+        <span className="cm-dropzone-icon" aria-hidden="true"><DocIcon /></span>
+        <strong>{busy ? "Uploading…" : drag ? "Drop to upload" : "Drop a PDF or photo here"}</strong>
+        <small>PDF, JPG, PNG, or HEIC, up to 20 MB</small>
+      </button>
       <input
         ref={input}
         className="dc-file"
@@ -431,9 +484,6 @@ function Vault({ horseId, files, onChange }: { horseId: string; files: VaultFile
           if (file) void upload(file);
         }}
       />
-      <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => input.current?.click()}>
-        {busy ? "Uploading…" : "Upload a document"}
-      </button>
       {error && <p className="cm-error" role="alert">{error}</p>}
       {files === null ? (
         <p role="status">Loading documents…</p>
@@ -454,4 +504,80 @@ function Vault({ horseId, files, onChange }: { horseId: string; files: VaultFile
       )}
     </div>
   );
+}
+
+function DocIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" />
+      <path d="M14 3.5V9h5.5M8.5 13h7M8.5 16.5h5" />
+    </svg>
+  );
+}
+
+function GlassDate({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const initial = value ? new Date(`${value}T12:00:00`) : new Date();
+  const [cursor, setCursor] = useState(initial);
+  const labelText = value
+    ? new Date(`${value}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : "Choose a date";
+  const year = cursor.getFullYear();
+  const month = cursor.getMonth();
+  const cells = monthCells(year, month);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  return (
+    <div className="dc-date" ref={root}>
+      <span>{label}</span>
+      <button type="button" className="dc-date-btn" aria-expanded={open} onClick={() => setOpen((next) => !next)}>
+        {labelText}
+      </button>
+      {open && (
+        <div className="dc-cal gx-glass" role="dialog" aria-label={label}>
+          <div className="dc-cal-head">
+            <button type="button" aria-label="Previous month" onClick={() => setCursor(new Date(year, month - 1, 1))}>‹</button>
+            <strong>{cursor.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</strong>
+            <button type="button" aria-label="Next month" onClick={() => setCursor(new Date(year, month + 1, 1))}>›</button>
+          </div>
+          <div className="dc-cal-grid">
+            {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => <span key={day}>{day}</span>)}
+            {cells.map((day, index) => day ? (
+              <button
+                key={day}
+                type="button"
+                className={value === day ? "is-on" : ""}
+                onClick={() => {
+                  onChange(day);
+                  setOpen(false);
+                }}
+              >
+                {Number(day.slice(8))}
+              </button>
+            ) : <span key={`empty-${index}`} />)}
+          </div>
+          {value && <button type="button" className="cm-btn cm-btn-sm" onClick={() => { onChange(""); setOpen(false); }}>Clear date</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function monthCells(year: number, month: number) {
+  const first = new Date(year, month, 1).getDay();
+  const count = new Date(year, month + 1, 0).getDate();
+  const cells: (string | null)[] = Array.from({ length: first }, () => null);
+  for (let day = 1; day <= count; day += 1) {
+    cells.push(`${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+  }
+  return cells;
 }

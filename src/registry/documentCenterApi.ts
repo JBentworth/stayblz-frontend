@@ -103,13 +103,24 @@ export const STATUS_STEPS: { status: FilingStatus; label: string }[] = [
   { status: "returned", label: "Returned" },
 ];
 
+const SMALL_WORDS = new Set(["of", "and", "the", "a", "an", "for", "to", "on"]);
+
+export function titleCase(title: string) {
+  return title
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word, index) => (index > 0 && SMALL_WORDS.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(" ");
+}
+
 export function feeLine(doc: RegistryForm) {
   if (doc.feeNote) return doc.feeNote;
   const fees = (doc.fees ?? []).filter((fee) => typeof fee.amountUsd === "number");
   if (!fees.length) return "Check current fee";
-  return fees
-    .map((fee) => `${fee.label} $${fee.amountUsd}${fee.memberOrNot ? ` (${fee.memberOrNot})` : ""}`)
-    .join(" · ");
+  const first = fees[0];
+  const who = first.memberOrNot && first.memberOrNot !== "all" ? ` ${first.memberOrNot}` : "";
+  return `${first.label}: $${first.amountUsd}${who}`;
 }
 
 export function progressLine(doc: RegistryForm) {
