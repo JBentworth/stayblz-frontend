@@ -19,6 +19,17 @@ export type RegistryFiling = {
   updatedAt?: string | null;
 };
 
+export type SubmissionChannel = {
+  type: string;
+  to?: string | null;
+  address?: string | null;
+  notes?: string | null;
+  sourceUrl?: string | null;
+  verifiedOn?: string | null;
+  steps?: string[];
+  mailto?: string | null;
+};
+
 export type RegistryForm = {
   key: string;
   title: string;
@@ -30,7 +41,8 @@ export type RegistryForm = {
   notarizationRequired?: boolean;
   submission?: {
     steps?: string[];
-    methods?: string[];
+    methods?: Array<string | SubmissionChannel>;
+    methodTypes?: string[];
     mailAddress?: string | null;
     fax?: string | null;
     email?: string | null;
@@ -121,6 +133,19 @@ export function feeLine(doc: RegistryForm) {
   const first = fees[0];
   const who = first.memberOrNot && first.memberOrNot !== "all" ? ` ${first.memberOrNot}` : "";
   return `${first.label}: $${first.amountUsd}${who}`;
+}
+
+/** Email and mail only, in the order the form allows them. */
+export function sendChannels(doc: RegistryForm): SubmissionChannel[] {
+  const listed = doc.submission?.methods ?? doc.submission?.methodTypes ?? [];
+  return listed
+    .map((item) => (typeof item === "string" ? { type: item } : item))
+    .filter((item) => item.type === "email" || item.type === "mail")
+    .map((item) => ({
+      ...item,
+      to: item.to ?? (item.type === "email" ? doc.submission?.email : null) ?? null,
+      address: item.address ?? (item.type === "mail" ? doc.submission?.mailAddress : null) ?? null,
+    }));
 }
 
 export function progressLine(doc: RegistryForm) {

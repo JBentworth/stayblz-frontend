@@ -9,6 +9,7 @@ import {
   feeLine,
   isBreedRequired,
   progressLine,
+  sendChannels,
   titleCase,
   type FilingMethod,
   type FilingStatus,
@@ -20,13 +21,6 @@ import {
 } from "./documentCenterApi";
 import "../care/care.css";
 import "./document-center.css";
-
-const METHODS: { value: FilingMethod; label: string }[] = [
-  { value: "online", label: "Online" },
-  { value: "mail", label: "Mail" },
-  { value: "fax", label: "Fax" },
-  { value: "email", label: "Email" },
-];
 
 /** Registry forms for this horse's breed, plus a private file vault. Hidden when the feature flag is off. */
 export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail; onBreed: (breed: string) => void }) {
@@ -87,6 +81,7 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
       {!needBreed && open && (
         <FormDetail
           horseId={horse.id}
+          horseName={horse.name}
           registry={registry}
           doc={open}
           onBack={() => setOpen(null)}
@@ -180,12 +175,14 @@ function BreedChoice({ horse, onSaved }: { horse: HorseDetail; onSaved: (breed: 
 
 function FormDetail({
   horseId,
+  horseName,
   registry,
   doc,
   onBack,
   onFiling,
 }: {
   horseId: string;
+  horseName: string;
   registry: string;
   doc: RegistryForm;
   onBack: () => void;
@@ -282,6 +279,7 @@ function FormDetail({
           </ol>
         </div>
       )}
+      <SendChoice horseName={horseName} doc={doc} />
       <StatusTracker status={status} filing={doc.filing} />
       <button type="button" className="cm-btn" onClick={() => setSheet(true)}>Update status</button>
       {sheet && <StatusSheet doc={doc} busy={busy} onClose={() => setSheet(false)} onSave={(next, extra) => void mark(next, extra)} />}
@@ -325,6 +323,50 @@ function ValuesPanel({ values, busy }: { values: PrefillValues | null; busy: boo
   );
 }
 
+function SendChoice({ horseName, doc }: { horseName: string; doc: RegistryForm }) {
+  const channels = sendChannels(doc);
+  const [picked, setPicked] = useState<"" | "email" | "mail">("");
+  const [copied, setCopied] = useState(false);
+  if (!channels.length) return null;
+  const chosen = channels.find((item) => item.type === picked);
+  const mailOnly = channels.length === 1 && channels[0].type === "mail";
+  return (
+    <div className="dc-send">
+      <h4>How you'll send it</h4>
+      <div className="cm-seg" role="group" aria-label="How you'll send it">
+        {channels.map((item) => (
+          <button key={item.type} type="button" aria-pressed={picked === item.type} onClick={() => setPicked(item.type === "email" ? "email" : "mail")}>
+            {item.type === "email" ? "Email" : "Mail"}
+          </button>
+        ))}
+      </div>
+      {mailOnly && <p className="care-note">{channels[0].notes || "The original certificate must be mailed."}</p>}
+      {chosen?.type === "mail" && !mailOnly && chosen.notes && <p className="care-note">{chosen.notes}</p>}
+      {chosen?.type === "mail" && chosen.address && <p>{chosen.address}</p>}
+      {chosen?.type === "email" && (
+        <div className="dc-email">
+          <p>
+            <strong>{chosen.to}</strong>
+          </p>
+          <div className="dc-email-actions">
+            <button
+              type="button"
+              className="cm-btn cm-btn-sm"
+              onClick={() => {
+                void navigator.clipboard.writeText(chosen.to || "").then(() => setCopied(true));
+              }}
+            >
+              {copied ? "Copied" : "Copy"}
+            </button>
+            {chosen.mailto && <a className="cm-btn cm-btn-primary" href={chosen.mailto}>Open email</a>}
+          </div>
+          <p className="care-note">Attach the signed PDF for {horseName} and any photos before you send it. The email opens with the subject filled in and no message.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StatusTracker({ status, filing }: { status: FilingStatus; filing: RegistryForm["filing"] }) {
   const final = status === "returned" ? "Returned" : status === "accepted" ? "Accepted" : "Accepted or returned";
   const steps = [
@@ -348,9 +390,9 @@ function StatusTracker({ status, filing }: { status: FilingStatus; filing: Regis
       </ol>
       {(filing?.method || filing?.submittedOn || filing?.trackingNumber) && (
         <p className="care-note">
-          {filing?.method ? `Sent by ${filing.method}` : "Sent"}
+          {filing?.method === "email" ? "Sent by email" : filing?.method === "mail" ? "Sent by mail" : filing?.method ? `Sent by ${filing.method}` : "Sent"}
           {filing?.submittedOn ? ` on ${filing.submittedOn}` : ""}
-          {filing?.trackingNumber ? `. Tracking ${filing.trackingNumber}` : ""}.
+          {filing?.method !== "email" && filing?.trackingNumber ? `. Tracking ${filing.trackingNumber}` : ""}.
         </p>
       )}
     </div>
@@ -368,10 +410,12 @@ function StatusSheet({
   onClose: () => void;
   onSave: (status: FilingStatus, extra?: { method?: FilingMethod; submittedOn?: string; trackingNumber?: string }) => void;
 }) {
+  const channels = sendChannels(doc);
   const [status, setStatus] = useState<FilingStatus>(doc.filing?.status ?? "draft");
-  const [method, setMethod] = useState<FilingMethod>(doc.filing?.method || "mail");
+  const [method, setMethod] = useState<FilingMethod | "">(doc.filing?.method || "");
   const [submittedOn, setSubmittedOn] = useState(doc.filing?.submittedOn || "");
   const [tracking, setTracking] = useState(doc.filing?.trackingNumber || "");
+  const [needMethod, setNeedMethod] = useState(false);
   const choices: { id: FilingStatus; label: string }[] = [
     { id: "draft", label: "Draft" },
     { id: "downloaded", label: "Downloaded" },
@@ -390,23 +434,35 @@ function StatusSheet({
       </div>
       {status === "submitted" && (
         <>
-          <div className="cm-seg" role="group" aria-label="How you sent it">
-            {METHODS.map((item) => (
-              <button key={item.value} type="button" aria-pressed={method === item.value} onClick={() => setMethod(item.value)}>{item.label}</button>
+          <div className="cm-seg dc-send" role="group" aria-label="How you sent it">
+            {channels.map((item) => (
+              <button key={item.type} type="button" aria-pressed={method === item.type} onClick={() => { setMethod(item.type as FilingMethod); setNeedMethod(false); }}>
+                {item.type === "email" ? "Email" : "Mail"}
+              </button>
             ))}
           </div>
+          {needMethod && <p className="care-note">Choose email or mail first.</p>}
+          {method === "email" && <p className="care-note">No tracking number for email.</p>}
           <GlassDate label="Date sent" value={submittedOn} onChange={setSubmittedOn} />
-          <label className="dc-field">
-            <span>Tracking number</span>
-            <input value={tracking} maxLength={80} onChange={(event) => setTracking(event.target.value)} />
-          </label>
+          {method === "mail" && (
+            <label className="dc-field">
+              <span>Tracking number</span>
+              <input value={tracking} maxLength={80} onChange={(event) => setTracking(event.target.value)} />
+            </label>
+          )}
         </>
       )}
       <button
         type="button"
         className="cm-btn cm-btn-primary"
         disabled={busy}
-        onClick={() => onSave(status, status === "submitted" ? { method, submittedOn, trackingNumber: tracking.trim() } : undefined)}
+        onClick={() => {
+          if (status === "submitted" && !method) {
+            setNeedMethod(true);
+            return;
+          }
+          onSave(status, status === "submitted" ? { method: method as FilingMethod, submittedOn, ...(method === "mail" && tracking.trim() ? { trackingNumber: tracking.trim() } : {}) } : undefined);
+        }}
       >
         {busy ? "Saving…" : "Save status"}
       </button>

@@ -140,7 +140,12 @@
   border: 0;
 }
 .dc-sheet { width: min(440px, calc(100vw - 32px)); display: grid; gap: 12px; }
-.dc-status-picks { flex-wrap: wrap; }
+.dc-status-picks, .dc-send .cm-seg { flex-wrap: wrap; }
+.dc-send { display: grid; gap: 10px; }
+.dc-send .cm-seg button { min-height: 44px; }
+.dc-email { display: grid; gap: 8px; padding: 12px; border-radius: 16px; border: 1px solid var(--gx-border); background: color-mix(in srgb, var(--gx-surface) 78%, transparent); }
+.dc-email-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dc-email-actions .cm-btn { min-height: 44px; }
 .dc-vault { scroll-margin-top: 96px; }
 @media (max-width: 420px) {
   .dc-files li, .dc-values li { align-items: stretch; flex-direction: column; }
