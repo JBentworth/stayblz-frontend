@@ -3,12 +3,10 @@
    Stayblz Paddock: calls and meetings; "alert": every other feature — stables, Community, security, news… — worded by
    the server, so new kinds need no change here), opens the exact chat/message when one is tapped, and keeps this device
    registered when the browser renews its push address. A ringing call stays until answered (Join / Decline). */
-const VERSION = "stayblz-v5";
+const VERSION = "stayblz-v6";
 /* Each page is its own small file since v0.32, so one release is about 90 files. Room for two releases. */
 const MAX_ASSETS = 220;
 const SHELL = ["/", "/startup.css", "/boot.js", "/fonts/archivo-latin.woff2", "/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-96.png"];
-/* How long opening the app waits for the network before showing the saved copy of the page shell. */
-const SHELL_WAIT_MS = 2500;
 const PICTURE_MAX_BYTES = 1_500_000;
 
 /* Apple's push service (Safari, iPhone/iPad Home Screen apps) cancels a device's registration when pushes arrive
@@ -242,28 +240,26 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  // The browser's update check for this file must see the network copy. A saved sw.js would
+  // keep an old app (and its old content-security policy) in place after a release.
+  if (url.pathname === "/sw.js") return;
   // The Status page's speed check times these over the real network: never answer them from a saved copy.
   if (url.pathname.startsWith("/speed/")) return;
 
-  // Pages: the network first, so a new release shows straight away. On a slow connection the saved shell opens
-  // after a short wait instead of a blank screen (the fresh copy still arrives and is saved for next time; a page
-  // file that has gone since then makes the app reload itself once, src/staleBuild.ts).
+  // Pages: the network, then the saved shell only when the network fails. A short timeout used to
+  // open the saved shell while a new release was still downloading, so people kept the previous app.
   if (request.mode === "navigate") {
-    const fresh = fetch(request).then((response) => {
-      if (response.ok) {
-        const copy = response.clone();
-        caches.open(VERSION).then((cache) => cache.put("/", copy));
-      }
-      return response;
-    });
-    const saved = () => caches.match("/");
     event.respondWith(
-      Promise.race([
-        fresh.catch(() => null),
-        new Promise((resolve) => setTimeout(() => resolve(null), SHELL_WAIT_MS)),
-      ]).then((first) => first || saved().then((cached) => cached || fresh.catch(() => Response.error()))),
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put("/", copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match("/").then((cached) => cached || Response.error())),
     );
-    event.waitUntil(fresh.catch(() => undefined));
     return;
   }
 
