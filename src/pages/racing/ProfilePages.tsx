@@ -6,6 +6,7 @@ import StatusPage from "../../components/status/StatusPage";
 import FollowButtons from "../../components/racing/FollowButtons";
 import AddToVirtualButton from "../../components/virtual/AddToVirtualButton";
 import { isNorthAmerica } from "../../components/virtual/api";
+import AuctionHistory from "../../components/auction/AuctionHistory";
 
 export function StatTiles({ stats }: { stats: Stats }) {
   const tiles = [
@@ -164,6 +165,7 @@ export function HorsePage() {
               <p className="rc-muted">No published workouts yet.</p>
             )}
             {!!data.history?.length && <EarlierStarts history={data.history} />}
+            <AuctionHistory subject="horse" id={horse.id} />
           </section>
         </div>
       )}

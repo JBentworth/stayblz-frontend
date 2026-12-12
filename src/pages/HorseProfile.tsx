@@ -19,6 +19,7 @@ import RaceDataLink from "../components/community/RaceDataLink";
 import HorsePapers from "../components/community/HorsePapers";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
 import { HorseViewer } from "../components/community/HorseShare";
+import AuctionHistory from "../components/auction/AuctionHistory";
 
 /** /community/horses/:id — one horse's profile: photos, details, race history and posts. */
 export default function HorseProfile() {
@@ -245,6 +246,8 @@ export default function HorseProfile() {
           </section>
 
           <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
+
+          <AuctionHistory subject="horse" id={horse.id} />
 
           {/* Microchip / ID, Coggins, health certificate, registration papers: the owners only (server-checked). */}
           {horse.mine && <HorsePapers horseId={horse.id} horseName={horse.name} />}

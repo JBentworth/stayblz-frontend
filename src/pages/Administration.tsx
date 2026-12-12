@@ -153,6 +153,16 @@ export default function Administration() {
       </section>
 
       {superadmin && (
+        <section className="panel team-card" aria-labelledby="admin-auctions">
+          <h2 id="admin-auctions">Auctions</h2>
+          <p>Review suggested matches between sale hips and Stayblz horses, and send a sale to be read.</p>
+          <Link className="btn btn-primary" to="/admin/auction">
+            Open auction tools
+          </Link>
+        </section>
+      )}
+
+      {superadmin && (
         <section className="panel team-card" aria-labelledby="admin-accounts">
           <h2 id="admin-accounts">Accounts</h2>
           <p>

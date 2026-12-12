@@ -1,0 +1,453 @@
+import { ApiError, api } from "../../api";
+import { exampleHip, exampleHipsForSale, exampleHistory, exampleMatches, exampleSales } from "./fixtures";
+import { safeHttp, textOf } from "./format";
+import type { AuctionSale, CatalogBreed, DamProduceRow, HipDetail, HipMatch, HipMedia, IngestInput, SaleHip, SaleRef, SalesHistoryRow } from "./types";
+
+/**
+ * Auction archive client.
+ * Horses: GET /api/horses/:id/sales-history
+ * Stallions: GET /api/stallions/:id/sales-history
+ * Catalog: GET /api/auction/hips/:id
+ * Browse: GET /api/auction/sales and GET /api/auction/sales/:id/hips?q=&page=
+ * Superadmin: GET /api/admin/auction/matches?status=pending
+ *             POST /api/admin/auction/matches/:id/confirm|reject
+ *             POST /api/admin/auction/ingest
+ * Missing fields are dropped. A Vercel preview (or VITE_AUCTION_EXAMPLES=1) fills an empty
+ * answer with labeled sample rows. Production does not.
+ */
+
+export function auctionExamplesEnabled(): boolean {
+  if (__AUCTION_EXAMPLES__) return true;
+  // Local review only. A production build cannot turn samples on from the browser.
+  if (!import.meta.env.DEV) return false;
+  try {
+    return localStorage.getItem("stayblz.auction.examples") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function listFrom(body: unknown, keys: string[]): unknown[] {
+  if (Array.isArray(body)) return body;
+  const bag = record(body);
+  if (!bag) return [];
+  for (const key of keys) {
+    if (Array.isArray(bag[key])) return bag[key] as unknown[];
+  }
+  return [];
+}
+
+function str(value: unknown): string | null {
+  const text = textOf(value);
+  return text || null;
+}
+
+function num(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+
+function saleRef(value: unknown): SaleRef | null {
+  const bag = record(value);
+  if (!bag) return null;
+  return {
+    id: str(bag.id) ?? undefined,
+    name: str(bag.name) ?? undefined,
+    house: str(bag.house ?? bag.auction_house ?? bag.sale_house) ?? undefined,
+    breed: str(bag.breed) ?? undefined,
+    year: num(bag.year),
+    start_date: str(bag.start_date ?? bag.startDate) ?? undefined,
+  };
+}
+
+function linesOf(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    const one = str(value);
+    return one ? [one] : [];
+  }
+  return value
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      const bag = record(item);
+      if (!bag) return "";
+      const bits = [bag.name, bag.horse, bag.text, bag.note, bag.summary, bag.record]
+        .map((part) => textOf(part))
+        .filter(Boolean);
+      return [...new Set(bits)].join(" — ");
+    })
+    .filter(Boolean);
+}
+
+function produceOf(value: unknown): DamProduceRow[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      if (typeof item === "string") return { record: item.trim() };
+      const bag = record(item);
+      if (!bag) return null;
+      const row: DamProduceRow = {};
+      const year = str(bag.year ?? bag.foaled ?? bag.yob);
+      const name = str(bag.name ?? bag.horse ?? bag.horse_name);
+      const sex = str(bag.sex);
+      const sire = str(bag.sire);
+      const note = str(bag.record ?? bag.summary ?? bag.notes ?? bag.note ?? bag.result);
+      if (year) row.year = year;
+      if (name) row.name = name;
+      if (sex) row.sex = sex;
+      if (sire) row.sire = sire;
+      if (note) row.record = note;
+      return Object.keys(row).length ? row : null;
+    })
+    .filter((row): row is DamProduceRow => !!row);
+}
+
+function mediaOf(value: unknown): HipMedia[] {
+  if (!Array.isArray(value)) return [];
+  const out: HipMedia[] = [];
+  for (const item of value) {
+    const bag = record(item);
+    const url = safeHttp(bag ? bag.url ?? bag.href : item);
+    if (!bag || !url) continue;
+    out.push({ type: str(bag.type ?? bag.kind), url, host: str(bag.host), credit: str(bag.credit) });
+  }
+  return out;
+}
+
+function ancestor(bag: Record<string, unknown>, pedigree: Record<string, unknown> | null, keys: string[], pedKey: string): string | null {
+  for (const key of keys) {
+    const found = str(bag[key]);
+    if (found) return found;
+  }
+  return pedigree ? str(pedigree[pedKey]) : null;
+}
+
+export function hipFrom(body: unknown): HipDetail | null {
+  const bag = record(body);
+  if (!bag) return null;
+  const inner = record(bag.hip) ?? bag;
+  const id = str(inner.id);
+  if (!id) return null;
+  const pedigree = record(inner.pedigree);
+  const resultBag = record(inner.result);
+  return {
+    id,
+    sale: saleRef(inner.sale),
+    hip: str(inner.hip ?? inner.hip_number) ?? num(inner.hip ?? inner.hip_number),
+    horse_name: str(inner.horse_name ?? inner.horseName ?? inner.name),
+    registration_number: str(inner.registration_number ?? inner.registration ?? inner.reg_number),
+    sex: str(inner.sex),
+    color: str(inner.color ?? inner.colour),
+    foaling_date: str(inner.foaling_date ?? inner.foaled ?? inner.foalingDate),
+    sire: ancestor(inner, pedigree, ["sire"], "s"),
+    dam: ancestor(inner, pedigree, ["dam"], "d"),
+    damsire: ancestor(inner, pedigree, ["damsire", "dam_sire", "damSire"], "ds"),
+    sire_sire: ancestor(inner, pedigree, ["sire_sire", "sireSire"], "ss"),
+    sire_dam: ancestor(inner, pedigree, ["sire_dam", "sireDam"], "sd"),
+    dam_dam: ancestor(inner, pedigree, ["dam_dam", "second_dam", "damDam"], "dd"),
+    state_bred: str(inner.state_bred ?? inner.stateBred ?? inner.bred),
+    consignor: str(inner.consignor),
+    barn: str(inner.barn),
+    in_foal_to: str(inner.in_foal_to ?? inner.inFoalTo),
+    cover_date: str(inner.cover_date ?? inner.coverDate),
+    sire_summary: str(inner.sire_summary ?? inner.sireSummary),
+    dam_produce: produceOf(inner.dam_produce ?? inner.damProduce),
+    family_black_type: linesOf(inner.family_black_type ?? inner.familyBlackType ?? inner.black_type),
+    result: resultBag
+      ? { status: str(resultBag.status), price: num(resultBag.price), buyer: str(resultBag.buyer), currency: str(resultBag.currency) }
+      : inner.status
+        ? { status: str(inner.status), price: num(inner.price), buyer: str(inner.buyer), currency: str(inner.currency) }
+        : null,
+    media: mediaOf(inner.media),
+    source_url: safeHttp(inner.source_url ?? inner.sourceUrl),
+  };
+}
+
+export function historyFrom(body: unknown): SalesHistoryRow[] {
+  return listFrom(body, ["sales", "history", "rows", "results"])
+    .map((item) => {
+      const bag = record(item);
+      if (!bag) return null;
+      const id = str(bag.id);
+      if (!id) return null;
+      const sale = saleRef(bag.sale) ?? {
+        id: str(bag.sale_id) ?? undefined,
+        name: str(bag.sale_name) ?? undefined,
+        house: str(bag.house) ?? undefined,
+        breed: str(bag.breed) ?? undefined,
+        year: num(bag.year),
+      };
+      const row: SalesHistoryRow = {
+        id,
+        sale,
+        sale_date: str(bag.sale_date ?? bag.saleDate ?? bag.date),
+        hip: str(bag.hip) ?? num(bag.hip),
+        status: str(bag.status),
+        price: num(bag.price),
+        currency: str(bag.currency),
+        buyer: str(bag.buyer),
+        consignor: str(bag.consignor),
+        source_url: safeHttp(bag.source_url ?? bag.sourceUrl),
+        hip_id: str(bag.hip_id ?? bag.hipId),
+      };
+      return row;
+    })
+    .filter((row): row is SalesHistoryRow => !!row);
+}
+
+export function salesFrom(body: unknown): AuctionSale[] {
+  return listFrom(body, ["sales", "results"])
+    .map((item) => {
+      const bag = record(item);
+      if (!bag) return null;
+      const id = str(bag.id);
+      if (!id) return null;
+      const sale: AuctionSale = {
+        id,
+        name: str(bag.name) ?? undefined,
+        house: str(bag.house ?? bag.auction_house) ?? undefined,
+        breed: str(bag.breed) ?? undefined,
+        year: num(bag.year),
+        start_date: str(bag.start_date ?? bag.startDate),
+        end_date: str(bag.end_date ?? bag.endDate),
+        location: str(bag.location),
+        hip_count: num(bag.hip_count ?? bag.hips ?? bag.count),
+      };
+      return sale;
+    })
+    .filter((sale): sale is AuctionSale => !!sale);
+}
+
+export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pages: number | null; more: boolean } {
+  const bag = record(body);
+  const hips = listFrom(body, ["hips", "results", "rows"])
+    .map((item) => {
+      const row = record(item);
+      if (!row) return null;
+      const id = str(row.id ?? row.hip_id);
+      if (!id) return null;
+      const hip: SaleHip = {
+        id,
+        hip: str(row.hip) ?? num(row.hip),
+        horse_name: str(row.horse_name ?? row.horseName ?? row.name),
+        sex: str(row.sex),
+        sire: str(row.sire),
+        dam: str(row.dam),
+        status: str(row.status ?? record(row.result)?.status),
+        price: num(row.price ?? record(row.result)?.price),
+        currency: str(row.currency ?? record(row.result)?.currency),
+        buyer: str(row.buyer ?? record(row.result)?.buyer),
+      };
+      return hip;
+    })
+    .filter((hip): hip is SaleHip => !!hip);
+  const page = Math.max(1, num(bag?.page) ?? 1);
+  const pages = num(bag?.pages);
+  const more = bag?.more === true || (!!str(bag?.next) && str(bag?.next) !== null) || (pages != null && page < pages);
+  return { hips, page, pages, more };
+}
+
+function candidateHref(bag: Record<string, unknown>): string | null {
+  const direct = str(bag.horse_href ?? bag.profile_url ?? bag.href);
+  if (direct && direct.startsWith("/") && !direct.startsWith("//")) return direct;
+  const stallion = str(bag.stallion_id ?? bag.stallionId);
+  if (stallion) return `/stallions/${encodeURIComponent(stallion)}`;
+  const community = str(bag.community_horse_id ?? bag.communityHorseId);
+  if (community) return `/community/horses/${encodeURIComponent(community)}`;
+  const racing = str(bag.racing_horse_id ?? bag.racingHorseId);
+  if (racing) return `/racing/horses/${encodeURIComponent(racing)}`;
+  const horse = record(bag.horse);
+  if (horse) {
+    if (str(horse.kind) === "stallion" && str(horse.id)) return `/stallions/${encodeURIComponent(str(horse.id)!)}`;
+    if (str(horse.id)) return `/racing/horses/${encodeURIComponent(str(horse.id)!)}`;
+  }
+  return null;
+}
+
+export function matchesFrom(body: unknown): HipMatch[] {
+  return listFrom(body, ["matches", "results", "rows"])
+    .map((item) => {
+      const bag = record(item);
+      if (!bag) return null;
+      const id = str(bag.id);
+      if (!id) return null;
+      const hip = record(bag.hip);
+      const horse = record(bag.horse);
+      const sale = saleRef(bag.sale) ?? saleRef(hip?.sale);
+      const match: HipMatch = {
+        id,
+        score: num(bag.score),
+        status: str(bag.status),
+        hipId: str(bag.hip_id ?? bag.hipId ?? hip?.id),
+        hip: str(bag.hip_number ?? hip?.hip) ?? num(bag.hip_number ?? hip?.hip ?? (typeof bag.hip === "string" || typeof bag.hip === "number" ? bag.hip : null)),
+        horseName: str(bag.horse_name ?? bag.hip_name ?? hip?.horse_name ?? hip?.name),
+        saleName: str(bag.sale_name ?? sale?.name),
+        house: str(bag.house ?? sale?.house),
+        breed: str(bag.breed ?? sale?.breed ?? hip?.breed),
+        candidateName: str(bag.candidate_name ?? bag.matched_name ?? horse?.name ?? bag.horse_match),
+        candidateHref: candidateHref(bag),
+        registration: str(bag.registration_number ?? bag.registration ?? hip?.registration_number),
+        note: str(bag.reason ?? bag.note ?? bag.summary),
+      };
+      return match;
+    })
+    .filter((match): match is HipMatch => !!match);
+}
+
+/** 404, an unreachable new route, or a 5xx means "no auction payload yet". Auth failures do not. */
+export function auctionMissing(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  if (error.status === 401 || error.status === 403) return false;
+  return error.status === 404 || error.status === 0 || error.status >= 500;
+}
+
+export interface HistoryResult {
+  rows: SalesHistoryRow[];
+  example: boolean;
+}
+
+export interface HipResult {
+  hip: HipDetail | null;
+  missing: boolean;
+  error: string;
+  example: boolean;
+}
+
+export interface SalesResult {
+  sales: AuctionSale[];
+  example: boolean;
+  error: string;
+}
+
+export interface HipsPageResult {
+  hips: SaleHip[];
+  page: number;
+  pages: number | null;
+  more: boolean;
+  example: boolean;
+  error: string;
+}
+
+export interface MatchResult {
+  matches: HipMatch[];
+  example: boolean;
+  error: string;
+}
+
+async function read(path: string, signal?: AbortSignal): Promise<unknown> {
+  return api.get<unknown>(path, { signal });
+}
+
+export const auctionApi = {
+  async history(subject: "horse" | "stallion", id: string, signal?: AbortSignal): Promise<HistoryResult> {
+    const path = subject === "stallion"
+      ? `/api/stallions/${encodeURIComponent(id)}/sales-history`
+      : `/api/horses/${encodeURIComponent(id)}/sales-history`;
+    try {
+      const rows = historyFrom(await read(path, signal));
+      if (rows.length) return { rows, example: false };
+      if (auctionExamplesEnabled()) return { rows: exampleHistory, example: true };
+      return { rows: [], example: false };
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (auctionExamplesEnabled() && auctionMissing(error)) return { rows: exampleHistory, example: true };
+      return { rows: [], example: false };
+    }
+  },
+
+  async hip(id: string, signal?: AbortSignal): Promise<HipResult> {
+    try {
+      const hip = hipFrom(await read(`/api/auction/hips/${encodeURIComponent(id)}`, signal));
+      if (hip) return { hip, missing: false, error: "", example: false };
+      return substituteHip(id, true, "");
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      const missing = error instanceof ApiError && error.status === 404;
+      if (auctionExamplesEnabled() && (auctionMissing(error) || missing)) return substituteHip(id, missing, "");
+      return {
+        hip: null,
+        missing,
+        error: missing ? "" : error instanceof Error ? error.message : "This catalog page could not be loaded.",
+        example: false,
+      };
+    }
+  },
+
+  async sales(signal?: AbortSignal): Promise<SalesResult> {
+    try {
+      const sales = salesFrom(await read("/api/auction/sales", signal));
+      if (sales.length) return { sales, example: false, error: "" };
+      if (auctionExamplesEnabled()) return { sales: exampleSales, example: true, error: "" };
+      return { sales: [], example: false, error: "" };
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (auctionExamplesEnabled() && auctionMissing(error)) return { sales: exampleSales, example: true, error: "" };
+      return { sales: [], example: false, error: error instanceof Error ? error.message : "Auctions could not be loaded." };
+    }
+  },
+
+  async saleHips(saleId: string, query: string, page: number, signal?: AbortSignal): Promise<HipsPageResult> {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (page > 1) params.set("page", String(page));
+    const qs = params.toString();
+    try {
+      const parsed = saleHipsFrom(await read(`/api/auction/sales/${encodeURIComponent(saleId)}/hips${qs ? `?${qs}` : ""}`, signal));
+      if (parsed.hips.length || !auctionExamplesEnabled()) return { ...parsed, example: false, error: "" };
+      return exampleHipsPage(saleId, query, page);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (auctionExamplesEnabled() && auctionMissing(error)) return exampleHipsPage(saleId, query, page);
+      return {
+        hips: [],
+        page,
+        pages: null,
+        more: false,
+        example: false,
+        error: error instanceof Error ? error.message : "Hips could not be loaded.",
+      };
+    }
+  },
+
+  async matches(signal?: AbortSignal): Promise<MatchResult> {
+    try {
+      const matches = matchesFrom(await read("/api/admin/auction/matches?status=pending", signal));
+      if (matches.length) return { matches, example: false, error: "" };
+      if (auctionExamplesEnabled()) return { matches: exampleMatches, example: true, error: "" };
+      return { matches: [], example: false, error: "" };
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (auctionExamplesEnabled() && auctionMissing(error)) return { matches: exampleMatches, example: true, error: "" };
+      return { matches: [], example: false, error: error instanceof Error ? error.message : "Matches could not be loaded." };
+    }
+  },
+
+  confirm(id: string) {
+    return api.post(`/api/admin/auction/matches/${encodeURIComponent(id)}/confirm`, {});
+  },
+  reject(id: string) {
+    return api.post(`/api/admin/auction/matches/${encodeURIComponent(id)}/reject`, {});
+  },
+  ingest(body: IngestInput) {
+    return api.post<{ message?: string }>("/api/admin/auction/ingest", body);
+  },
+};
+
+function substituteHip(id: string, missing: boolean, error: string): HipResult {
+  const sample = exampleHip(id);
+  if (sample && auctionExamplesEnabled()) return { hip: sample, missing: false, error: "", example: true };
+  return { hip: null, missing, error, example: false };
+}
+
+function exampleHipsPage(saleId: string, query: string, page: number): HipsPageResult {
+  const known = exampleSales.some((sale) => sale.id === saleId);
+  if (!known) return { hips: [], page, pages: null, more: false, example: false, error: "", };
+  return { hips: exampleHipsForSale(saleId, query), page: 1, pages: 1, more: false, example: true, error: "" };
+}
+
+export type { CatalogBreed };

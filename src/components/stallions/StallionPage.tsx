@@ -36,6 +36,7 @@ import {
   takesRequests,
 } from "./options";
 import type { StallionProfile } from "./types";
+import AuctionHistory from "../auction/AuctionHistory";
 
 function videoLabel(href: string) {
   try {
@@ -512,6 +513,8 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
         <PedigreeChart pedigree={s.pedigree} depth={4} label={`${s.name}'s pedigree`} />
         <p className="st-muted">{listedByStayblz ? "From the public listing. Four generations when the names are known." : "As the owner entered it."}</p>
       </section>
+
+      <AuctionHistory subject="stallion" id={s.id} />
 
       {(externalVideos.length > 0 || brochure) && (
         <section className="st-panel gx-glass">
