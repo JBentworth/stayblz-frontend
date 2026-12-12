@@ -6,7 +6,7 @@ import { useFeatures } from "../../features/flags";
 import { accountDraftKey, useDraft } from "../ui/useDraft";
 import { stallionsApi } from "./api";
 import MareFields, { emptyMare } from "./MareFields";
-import MarePicker, { fromInventory, fromSaved, type InventoryMare, type PickerMare } from "./MarePicker";
+import MarePicker, { dedupePickerMares, fromInventory, fromSaved, type InventoryMare, type PickerMare } from "./MarePicker";
 import MatingReportView from "./MatingReportView";
 import { directoryPath, directoryTitle, isKnownBreed } from "./breeds";
 import { breedLabel, feeText, regionLabel, takesRequests } from "./options";
@@ -126,11 +126,10 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
     };
   }, [signedIn, flags.matingMareInventory]);
 
-  const pickerMares = useMemo(() => {
-    const owned = (inventory ?? []).map(fromInventory);
-    const saved = (mares ?? []).map(fromSaved);
-    return [...owned, ...saved];
-  }, [inventory, mares]);
+  const pickerMares = useMemo(
+    () => dedupePickerMares([...(inventory ?? []).map(fromInventory), ...(mares ?? []).map(fromSaved)]),
+    [inventory, mares],
+  );
 
   const breedNote = stallion ? breedWarning(stallion.breed, mare.breed) : null;
   const body = () => (source !== "typed" ? { mareId: source } : { mare });
@@ -251,7 +250,12 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
             <MarePicker
               mares={pickerMares}
               selected={picked}
+              stallionBreed={stallion?.breed ?? ""}
               onSelect={(item: PickerMare) => {
+                const pedigree = { ...item.pedigree };
+                if (item.sire) pedigree.s = item.sire;
+                if (item.dam) pedigree.d = item.dam;
+                if (item.damSire) pedigree.ds = item.damSire;
                 setPicked(item.id);
                 setSource("typed");
                 setMare({
@@ -259,7 +263,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
                   breed: breedKey(item.breed),
                   foaled: item.foaled,
                   registration: "",
-                  pedigree: { ...item.pedigree },
+                  pedigree,
                   genetics: item.genetics,
                   racingHorseId: null,
                 });
