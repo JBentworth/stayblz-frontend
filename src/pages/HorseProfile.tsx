@@ -247,7 +247,7 @@ export default function HorseProfile() {
 
           <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
 
-          <AuctionHistory subject="horse" id={horse.id} />
+          <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
 
           {/* Microchip / ID, Coggins, health certificate, registration papers: the owners only (server-checked). */}
           {horse.mine && <HorsePapers horseId={horse.id} horseName={horse.name} />}

@@ -69,7 +69,8 @@ const sales = [
 ];
 
 const history = [
-  { id: "old", sale: sales[1], sale_date: "2024-08-02", hip: 9, status: "out", hip_id: "hip-old" },
+  { id: "old", sale: { ...sales[0], name: "Sample July Sale", year: 2024 }, sale_date: "2024-07-02", hip: 4, status: "rna", hip_id: "hip-tb-old" },
+  { id: "qh", sale: sales[1], sale_date: "2025-08-02", hip: 9, status: "out", hip_id: "hip-qh" },
   { id: "new", sale: sales[0], sale_date: "2026-09-14", hip: 12, status: "sold", price: 180000, currency: "USD", buyer: "Sample Buyer", hip_id: "hip-tb" },
 ];
 
@@ -243,8 +244,9 @@ test("auction history is newest first on horse and stallion pages, and hidden wh
   await expect(history).toBeVisible();
   const rows = history.getByRole("row");
   await expect(rows.nth(1)).toContainText("2026");
-  await page.screenshot({ path: "/opt/cursor/artifacts/auction-horse-history.png", fullPage: true });
   await expect(rows.nth(2)).toContainText("2024");
+  await expect(history.getByText("Quarter Horse")).toHaveCount(0);
+  await expect(history.getByText("Sample Western Sale")).toHaveCount(0);
   await history.getByRole("link", { name: "Sample September Sale, Sample Thoroughbred House, hip 12" }).click();
   await expect(page).toHaveURL("/auction/hips/hip-tb");
 
@@ -351,7 +353,10 @@ test("an empty auction service shows labeled samples when the preview flag is on
 
   await page.goto(`/racing/horses/${HORSE}`);
   await expect(page.getByText(/Example auction history/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Example September Yearling Sale, Example Thoroughbred House, hip 214" })).toBeVisible();
+  const sampleHistory = page.getByRole("region", { name: "Auction history" });
+  await expect(sampleHistory.getByRole("link", { name: "Example September Yearling Sale, Example Thoroughbred House, hip 214" })).toBeVisible();
+  await expect(sampleHistory.getByText("Quarter Horse")).toHaveCount(0);
+  await expect(sampleHistory.getByText("Example Western Yearling Sale")).toHaveCount(0);
 
   await page.goto("/admin/auction");
   await expect(page.getByText(/Example queue/)).toBeVisible();

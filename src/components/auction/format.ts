@@ -195,3 +195,10 @@ export function newestFirst(rows: SalesHistoryRow[]): SalesHistoryRow[] {
     .sort((a, b) => historyTime(b.row) - historyTime(a.row) || a.index - b.index)
     .map((item) => item.row);
 }
+
+/** Keep only sales of this horse's breed. A Quarter Horse row never stays on a Thoroughbred, or the other way around. */
+export function historyForBreed(rows: SalesHistoryRow[], breed: unknown): SalesHistoryRow[] {
+  const horse = catalogBreed(breed);
+  if (!horse) return [];
+  return rows.filter((row) => catalogBreed(row.sale?.breed) === horse);
+}

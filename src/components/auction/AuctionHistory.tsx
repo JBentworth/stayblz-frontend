@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { auctionApi } from "./api";
-import { breedLabel, catalogBreed, newestFirst, showDate, textOf } from "./format";
+import { breedLabel, catalogBreed, historyForBreed, newestFirst, showDate, textOf } from "./format";
 import { BreedBadge, ExampleNote, ResultBadge } from "./parts";
 import type { SalesHistoryRow } from "./types";
 import "./auction.css";
@@ -9,23 +9,24 @@ import "./auction.css";
 /**
  * Auction history on a horse or stallion page. Hidden when there is nothing to show.
  * Sample rows, when the preview flag is on, are labeled and are not this horse's sales.
+ * A row is shown only when its sale breed is this horse's breed.
  */
-export default function AuctionHistory({ subject, id }: { subject: "horse" | "stallion"; id: string }) {
+export default function AuctionHistory({ subject, id, breed }: { subject: "horse" | "stallion"; id: string; breed: string }) {
   const [state, setState] = useState<{ rows: SalesHistoryRow[]; example: boolean } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     setState(null);
     auctionApi
-      .history(subject, id, controller.signal)
+      .history(subject, id, breed, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setState({ rows: newestFirst(result.rows), example: result.example });
+        if (!controller.signal.aborted) setState({ rows: historyForBreed(newestFirst(result.rows), breed), example: result.example });
       })
       .catch((error) => {
         if (!controller.signal.aborted && (error as { name?: string }).name !== "AbortError") setState({ rows: [], example: false });
       });
     return () => controller.abort();
-  }, [subject, id]);
+  }, [subject, id, breed]);
 
   if (!state || state.rows.length === 0) return null;
 

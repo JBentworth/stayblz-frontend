@@ -514,7 +514,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
         <p className="st-muted">{listedByStayblz ? "From the public listing. Four generations when the names are known." : "As the owner entered it."}</p>
       </section>
 
-      <AuctionHistory subject="stallion" id={s.id} />
+      <AuctionHistory subject="stallion" id={s.id} breed={s.breed} />
 
       {(externalVideos.length > 0 || brochure) && (
         <section className="st-panel gx-glass">
