@@ -1,0 +1,631 @@
+import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../api";
+import { OWNERSHIP_DISCLAIMER } from "../care/api";
+import Modal from "../components/Modal";
+import { community, errorText, type HorseDetail } from "../components/community/api";
+import {
+  VAULT_TYPES,
+  documentCenterApi,
+  feeLine,
+  isBreedRequired,
+  progressLine,
+  sendChannels,
+  titleCase,
+  type FilingMethod,
+  type FilingStatus,
+  type PrefillValues,
+  type RegistryForm,
+  type RegistryGroup,
+  type VaultFile,
+  type VaultType,
+} from "./documentCenterApi";
+import "../care/care.css";
+import "./document-center.css";
+
+/** Registry forms for this horse's breed, plus a private file vault. Hidden when the feature flag is off. */
+export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail; onBreed: (breed: string) => void }) {
+  const [groups, setGroups] = useState<RegistryGroup[] | null>(null);
+  const [registry, setRegistry] = useState("");
+  const [needBreed, setNeedBreed] = useState(false);
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState<RegistryForm | null>(null);
+  const [vault, setVault] = useState<VaultFile[] | null>(null);
+  const [hidden, setHidden] = useState(false);
+
+  function load() {
+    let live = true;
+    setError("");
+    setHidden(false);
+    documentCenterApi
+      .list(horse.id)
+      .then((body) => {
+        if (!live) return;
+        setNeedBreed(false);
+        setRegistry(body.registry);
+        setGroups(body.groups ?? []);
+      })
+      .catch((err) => {
+        if (!live) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setHidden(true);
+          return;
+        }
+        if (isBreedRequired(err)) {
+          setNeedBreed(true);
+          setGroups([]);
+          return;
+        }
+        setError(errorText(err, "Registry documents aren't available right now."));
+      });
+    documentCenterApi
+      .vault(horse.id)
+      .then((body) => live && setVault(body.documents ?? []))
+      .catch(() => live && setVault([]));
+    return () => {
+      live = false;
+    };
+  }
+
+  useEffect(() => load(), [horse.id, horse.breed]);
+
+  if (hidden) return null;
+
+  return (
+    <section className="cm-card gx-glass dc" aria-labelledby="dc-title">
+      <div>
+        <p className="care-kicker">Documents</p>
+        <h2 id="dc-title">{registry === "AQHA" ? "AQHA forms" : registry === "JC" || registry === "Jockey Club" ? "Jockey Club forms" : "Registry forms"}</h2>
+      </div>
+      {error && <p className="cm-error" role="alert">{error}</p>}
+      {needBreed && <BreedChoice horse={horse} onSaved={onBreed} />}
+      {!needBreed && open && (
+        <FormDetail
+          horseId={horse.id}
+          horseName={horse.name}
+          registry={registry}
+          doc={open}
+          onBack={() => setOpen(null)}
+          onFiling={(filing) => setOpen({ ...open, filing })}
+        />
+      )}
+      {!needBreed && !open && groups === null && !error && <p role="status">Loading…</p>}
+      {!needBreed && !open && groups && groups.length === 0 && !error && (
+        <p className="care-note">No registry forms for this horse.</p>
+      )}
+      {!needBreed && !open && groups && groups.length > 0 && (
+        <div className="dc-groups">
+          {groups.map((group) => (
+            <section key={group.category} aria-label={group.category}>
+              <h3>{titleCase(group.category)}</h3>
+              <ul className="dc-forms">
+                {group.documents.map((doc) => {
+                  const total = doc.prefill?.total ?? 0;
+                  const filled = doc.prefill?.filled ?? 0;
+                  const width = total ? Math.round((filled / total) * 100) : 0;
+                  return (
+                    <li key={doc.key}>
+                      <button type="button" className="dc-form" onClick={() => setOpen(doc)}>
+                        <span className="dc-form-icon" aria-hidden="true">
+                          <DocIcon />
+                        </span>
+                        <span className="dc-form-copy">
+                          <span className="dc-chip">{registry === "JC" || /jockey/i.test(registry) ? "Jockey Club" : "AQHA"}</span>
+                          <strong>{titleCase(doc.title)}</strong>
+                          <small>{progressLine(doc) || "Nothing filled from Stayblz yet"}</small>
+                          <span className="dc-meter" aria-hidden="true"><span style={{ width: `${width}%` }} /></span>
+                          <small>{feeLine(doc)}</small>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+      <Vault horseId={horse.id} files={vault} onChange={setVault} />
+      <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
+    </section>
+  );
+}
+
+function BreedChoice({ horse, onSaved }: { horse: HorseDetail; onSaved: (breed: string) => void }) {
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  async function save(breed: string) {
+    setBusy(breed);
+    setError("");
+    try {
+      const saved = await community.updateHorse(horse.id, {
+        name: horse.name,
+        breed,
+        sex: horse.sex,
+        foaledYear: horse.foaledYear,
+        color: horse.color,
+        sire: horse.sire,
+        dam: horse.dam,
+        status: horse.status,
+        trainer: horse.trainer,
+        location: horse.location,
+        description: horse.description,
+        visibility: horse.visibility ?? "members",
+      });
+      onSaved(saved.horse.breed || breed);
+    } catch (err) {
+      setError(errorText(err, "The breed could not be saved."));
+    } finally {
+      setBusy("");
+    }
+  }
+  return (
+    <div>
+      <p className="care-note">Set this horse to Quarter Horse or Thoroughbred. AQHA and The Jockey Club are never mixed.</p>
+      <div className="cm-seg" role="group" aria-label="Breed">
+        {["Quarter Horse", "Thoroughbred", "Other"].map((breed) => (
+          <button key={breed} type="button" aria-pressed={horse.breed === breed} disabled={!!busy} onClick={() => void save(breed)}>
+            {busy === breed ? "Saving…" : breed}
+          </button>
+        ))}
+      </div>
+      {error && <p className="cm-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function FormDetail({
+  horseId,
+  horseName,
+  registry,
+  doc,
+  onBack,
+  onFiling,
+}: {
+  horseId: string;
+  horseName: string;
+  registry: string;
+  doc: RegistryForm;
+  onBack: () => void;
+  onFiling: (filing: RegistryForm["filing"]) => void;
+}) {
+  const aqha = /aqha|quarter/i.test(registry);
+  const [values, setValues] = useState<PrefillValues | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const status = doc.filing?.status ?? "draft";
+  const [sheet, setSheet] = useState(false);
+
+  useEffect(() => {
+    if (aqha) return;
+    let live = true;
+    setBusy(true);
+    documentCenterApi
+      .prefill(horseId, doc.key)
+      .then(async (res) => {
+        const type = res.headers.get("content-type") || "";
+        if (!type.includes("json")) return;
+        const body = (await res.json()) as PrefillValues;
+        if (live && body.mode === "values") setValues(body);
+      })
+      .catch((err) => live && setError(errorText(err, "The form values could not be loaded.")))
+      .finally(() => live && setBusy(false));
+    return () => {
+      live = false;
+    };
+  }, [aqha, horseId, doc.key]);
+
+  async function download() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await documentCenterApi.prefill(horseId, doc.key);
+      const type = res.headers.get("content-type") || "";
+      if (type.includes("pdf")) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${doc.title}.pdf`;
+        link.click();
+        URL.revokeObjectURL(url);
+        if (status === "draft") await mark("downloaded");
+        return;
+      }
+      const body = (await res.json()) as PrefillValues;
+      if (body.mode === "values") setValues(body);
+    } catch (err) {
+      setError(errorText(err, "The prefilled form could not be downloaded."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function mark(next: FilingStatus, extra?: { method?: FilingMethod; submittedOn?: string; trackingNumber?: string }) {
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await documentCenterApi.setStatus(horseId, doc.key, { status: next, ...extra });
+      onFiling(saved.filing);
+      setSheet(false);
+    } catch (err) {
+      setError(errorText(err, "The status could not be saved."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="dc-detail">
+      <button type="button" className="cm-btn cm-btn-sm" onClick={onBack}>All forms</button>
+      <h3>{titleCase(doc.title)}</h3>
+      <p className="care-note">{progressLine(doc) || "Nothing filled from Stayblz yet"}</p>
+      <p>{doc.whoSigns || "See the form for who signs."} {doc.notarizationRequired ? "Notarization is required." : "Notarization is not required."}</p>
+      <p>{feeLine(doc)}</p>
+      {doc.rush?.label && <p className="care-note">{doc.rush.label}. Stayblz leaves the rush box unchecked.</p>}
+      {aqha ? (
+        <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void download()}>
+          {busy ? "Preparing…" : "Download prefilled PDF"}
+        </button>
+      ) : (
+        <ValuesPanel values={values} busy={busy} />
+      )}
+      {values && aqha && <ValuesPanel values={values} busy={false} />}
+      <SendChoice horseName={horseName} doc={doc} />
+      <StatusTracker status={status} filing={doc.filing} />
+      <button type="button" className="cm-btn" onClick={() => setSheet(true)}>Update status</button>
+      {sheet && <StatusSheet doc={doc} busy={busy} onClose={() => setSheet(false)} onSave={(next, extra) => void mark(next, extra)} />}
+      <p className="care-note">This tracker is your record. Stayblz does not show the registry as having verified the form.</p>
+      {error && <p className="cm-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function ValuesPanel({ values, busy }: { values: PrefillValues | null; busy: boolean }) {
+  const [copied, setCopied] = useState("");
+  if (busy && !values) return <p role="status">Loading the values Stayblz can fill…</p>;
+  if (!values) return null;
+  return (
+    <div className="dc-values">
+      <h4>Copy onto the official form</h4>
+      <ul>
+        {values.values.map((row) => (
+          <li key={row.label}>
+            <span>
+              <small>{row.label}</small>
+              <strong>{row.value}</strong>
+            </span>
+            <button
+              type="button"
+              className="cm-btn cm-btn-sm"
+              onClick={() => {
+                void navigator.clipboard.writeText(row.value).then(() => setCopied(row.label));
+              }}
+            >
+              {copied === row.label ? "Copied" : "Copy"}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {(values.missing ?? []).length > 0 && <p className="care-note">Still needed: {values.missing!.join(", ")}.</p>}
+      {values.officialUrl && (
+        <a className="cm-btn cm-btn-primary" href={values.officialUrl} target="_blank" rel="noreferrer">Open on Jockey Club</a>
+      )}
+    </div>
+  );
+}
+
+function SendChoice({ horseName, doc }: { horseName: string; doc: RegistryForm }) {
+  const channels = sendChannels(doc);
+  const [picked, setPicked] = useState<"" | "email" | "mail">("");
+  if (!channels.length) return null;
+  const mailOnly = channels.length === 1 && channels[0].type === "mail";
+  const chosen = mailOnly ? channels[0] : channels.find((item) => item.type === picked);
+  return (
+    <div className="dc-send">
+      <h4>Where to send it</h4>
+      {!mailOnly && (
+        <div className="cm-seg" role="group" aria-label="Where to send it">
+          {channels.map((item) => (
+            <button key={item.type} type="button" aria-pressed={picked === item.type} onClick={() => setPicked(item.type === "email" ? "email" : "mail")}>
+              {item.type === "email" ? "Email" : "Mail"}
+            </button>
+          ))}
+        </div>
+      )}
+      {chosen && <Destination horseName={horseName} channel={chosen} note={mailOnly ? (channels[0].notes || "The original certificate must be mailed.") : undefined} />}
+    </div>
+  );
+}
+
+function Destination({ horseName, channel, note }: { horseName: string; channel: { type: string; to?: string | null; address?: string | null; mailto?: string | null; notes?: string | null }; note?: string }) {
+  const [copied, setCopied] = useState(false);
+  const text = channel.type === "email" ? channel.to || "" : channel.address || "";
+  return (
+    <div className="dc-email">
+      {text && <p><strong>{text}</strong></p>}
+      <div className="dc-email-actions">
+        {text && (
+          <button type="button" className="cm-btn cm-btn-sm" onClick={() => { void navigator.clipboard.writeText(text).then(() => setCopied(true)); }}>
+            {copied ? "Copied" : "Copy"}
+          </button>
+        )}
+        {channel.type === "email" && channel.mailto && <a className="cm-btn cm-btn-primary" href={channel.mailto}>Open email</a>}
+      </div>
+      {channel.type === "email" && (
+        <p className="care-note">Attach the signed PDF for {horseName} and any photos before you send it. The email opens with the subject filled in and no message.</p>
+      )}
+      {channel.type === "mail" && (note || channel.notes) && <p className="care-note">{note || channel.notes}</p>}
+    </div>
+  );
+}
+
+function StatusTracker({ status, filing }: { status: FilingStatus; filing: RegistryForm["filing"] }) {
+  const final = status === "returned" ? "Returned" : status === "accepted" ? "Accepted" : "Accepted or returned";
+  const steps = [
+    { id: "draft", label: "Draft" },
+    { id: "downloaded", label: "Downloaded" },
+    { id: "signed_uploaded", label: "Signed and uploaded" },
+    { id: "submitted", label: "Submitted" },
+    { id: status === "returned" ? "returned" : "accepted", label: final },
+  ];
+  const order = ["draft", "downloaded", "signed_uploaded", "submitted", "accepted", "returned"];
+  const at = order.indexOf(status);
+  return (
+    <div>
+      <h4>Your filing record</h4>
+      <ol className="dc-stepper">
+        {steps.map((step, index) => {
+          const here = step.id === status || (step.id === "accepted" && status === "accepted") || (step.id === "returned" && status === "returned");
+          const done = index < Math.min(at, 4) || (status === "accepted" && index < 4) || (status === "returned" && index < 4);
+          return <li key={step.label} className={here ? "is-now" : done ? "is-done" : ""}>{step.label}</li>;
+        })}
+      </ol>
+      {(filing?.method || filing?.submittedOn || filing?.trackingNumber) && (
+        <p className="care-note">
+          {filing?.method === "email" ? "Sent by email" : filing?.method === "mail" ? "Sent by mail" : filing?.method ? `Sent by ${filing.method}` : "Sent"}
+          {filing?.submittedOn ? ` on ${filing.submittedOn}` : ""}
+          {filing?.method !== "email" && filing?.trackingNumber ? `. Tracking ${filing.trackingNumber}` : ""}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function StatusSheet({
+  doc,
+  busy,
+  onClose,
+  onSave,
+}: {
+  doc: RegistryForm;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (status: FilingStatus, extra?: { method?: FilingMethod; submittedOn?: string; trackingNumber?: string }) => void;
+}) {
+  const channels = sendChannels(doc);
+  const [status, setStatus] = useState<FilingStatus>(doc.filing?.status ?? "draft");
+  const [method, setMethod] = useState<FilingMethod | "">(doc.filing?.method || "");
+  const [submittedOn, setSubmittedOn] = useState(doc.filing?.submittedOn || "");
+  const [tracking, setTracking] = useState(doc.filing?.trackingNumber || "");
+  const [needMethod, setNeedMethod] = useState(false);
+  const choices: { id: FilingStatus; label: string }[] = [
+    { id: "draft", label: "Draft" },
+    { id: "downloaded", label: "Downloaded" },
+    { id: "signed_uploaded", label: "Signed and uploaded" },
+    { id: "submitted", label: "Submitted" },
+    { id: "accepted", label: "Accepted" },
+    { id: "returned", label: "Returned" },
+  ];
+  return (
+    <Modal onClose={onClose} label="Update status" className="gx-layer dc-sheet">
+      <h3>Update status</h3>
+      <div className="cm-seg dc-status-picks" role="group" aria-label="Filing status">
+        {choices.map((choice) => (
+          <button key={choice.id} type="button" aria-pressed={status === choice.id} onClick={() => setStatus(choice.id)}>{choice.label}</button>
+        ))}
+      </div>
+      {status === "submitted" && (
+        <>
+          <div className="cm-seg dc-send" role="group" aria-label="How you sent it">
+            {channels.map((item) => (
+              <button key={item.type} type="button" aria-pressed={method === item.type} onClick={() => { setMethod(item.type as FilingMethod); setNeedMethod(false); }}>
+                {item.type === "email" ? "Email" : "Mail"}
+              </button>
+            ))}
+          </div>
+          {needMethod && <p className="care-note">Choose email or mail first.</p>}
+          {method === "email" && <p className="care-note">No tracking number for email.</p>}
+          <GlassDate label="Date sent" value={submittedOn} onChange={setSubmittedOn} />
+          {method === "mail" && (
+            <label className="dc-field">
+              <span>Tracking number</span>
+              <input value={tracking} maxLength={80} onChange={(event) => setTracking(event.target.value)} />
+            </label>
+          )}
+        </>
+      )}
+      <button
+        type="button"
+        className="cm-btn cm-btn-primary"
+        disabled={busy}
+        onClick={() => {
+          if (status === "submitted" && !method) {
+            setNeedMethod(true);
+            return;
+          }
+          onSave(status, status === "submitted" ? { method: method as FilingMethod, submittedOn, ...(method === "mail" && tracking.trim() ? { trackingNumber: tracking.trim() } : {}) } : undefined);
+        }}
+      >
+        {busy ? "Saving…" : "Save status"}
+      </button>
+    </Modal>
+  );
+}
+
+function Vault({ horseId, files, onChange }: { horseId: string; files: VaultFile[] | null; onChange: (files: VaultFile[]) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [type, setType] = useState<VaultType>("coggins");
+  const [title, setTitle] = useState("");
+  const [expiresOn, setExpiresOn] = useState("");
+  const [drag, setDrag] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function upload(file: File) {
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await documentCenterApi.upload(horseId, file, { type, title: title.trim() || file.name, expiresOn });
+      onChange([saved.document, ...(files ?? [])]);
+      setTitle("");
+      setExpiresOn("");
+    } catch (err) {
+      setError(errorText(err, "That file could not be saved."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="dc-vault">
+      <h3>Other documents</h3>
+      <p className="care-note">Private to you and people you share the horse with.</p>
+      <div className="cm-seg" role="group" aria-label="Document type">
+        {VAULT_TYPES.map((item) => (
+          <button key={item.value} type="button" aria-pressed={type === item.value} onClick={() => setType(item.value)}>{item.label}</button>
+        ))}
+      </div>
+      <label className="dc-field">
+        <span>Title</span>
+        <input value={title} maxLength={80} placeholder="Coggins 2026" onChange={(event) => setTitle(event.target.value)} />
+      </label>
+      <GlassDate label="Expires" value={expiresOn} onChange={setExpiresOn} />
+      <button
+        type="button"
+        className={`cm-dropzone${drag ? " is-drag" : ""}`}
+        disabled={busy}
+        onClick={() => input.current?.click()}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDrag(false);
+          const file = event.dataTransfer.files?.[0];
+          if (file) void upload(file);
+        }}
+      >
+        <span className="cm-dropzone-icon" aria-hidden="true"><DocIcon /></span>
+        <strong>{busy ? "Uploading…" : drag ? "Drop to upload" : "Drop a PDF or photo here"}</strong>
+        <small>PDF, JPG, PNG, or HEIC, up to 20 MB</small>
+      </button>
+      <input
+        ref={input}
+        className="dc-file"
+        type="file"
+        accept="application/pdf,image/jpeg,image/png,image/heic"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void upload(file);
+        }}
+      />
+      {error && <p className="cm-error" role="alert">{error}</p>}
+      {files === null ? (
+        <p role="status">Loading documents…</p>
+      ) : files.length === 0 ? (
+        <p className="care-note">No other documents yet.</p>
+      ) : (
+        <ul className="dc-files">
+          {files.map((file) => (
+            <li key={file.id}>
+              <span>
+                <strong>{file.title}</strong>
+                <small>{VAULT_TYPES.find((item) => item.value === file.type)?.label || file.type}{file.expiresOn ? ` · expires ${file.expiresOn}` : ""}</small>
+              </span>
+              <a className="cm-btn cm-btn-sm" href={documentCenterApi.filePath(horseId, file.id)} download={file.file?.name || file.title}>Download</a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function DocIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" />
+      <path d="M14 3.5V9h5.5M8.5 13h7M8.5 16.5h5" />
+    </svg>
+  );
+}
+
+function GlassDate({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const initial = value ? new Date(`${value}T12:00:00`) : new Date();
+  const [cursor, setCursor] = useState(initial);
+  const labelText = value
+    ? new Date(`${value}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : "Choose a date";
+  const year = cursor.getFullYear();
+  const month = cursor.getMonth();
+  const cells = monthCells(year, month);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  return (
+    <div className="dc-date" ref={root}>
+      <span>{label}</span>
+      <button type="button" className="dc-date-btn" aria-expanded={open} onClick={() => setOpen((next) => !next)}>
+        {labelText}
+      </button>
+      {open && (
+        <div className="dc-cal gx-glass" role="dialog" aria-label={label}>
+          <div className="dc-cal-head">
+            <button type="button" aria-label="Previous month" onClick={() => setCursor(new Date(year, month - 1, 1))}>‹</button>
+            <strong>{cursor.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</strong>
+            <button type="button" aria-label="Next month" onClick={() => setCursor(new Date(year, month + 1, 1))}>›</button>
+          </div>
+          <div className="dc-cal-grid">
+            {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => <span key={day}>{day}</span>)}
+            {cells.map((day, index) => day ? (
+              <button
+                key={day}
+                type="button"
+                className={value === day ? "is-on" : ""}
+                onClick={() => {
+                  onChange(day);
+                  setOpen(false);
+                }}
+              >
+                {Number(day.slice(8))}
+              </button>
+            ) : <span key={`empty-${index}`} />)}
+          </div>
+          {value && <button type="button" className="cm-btn cm-btn-sm" onClick={() => { onChange(""); setOpen(false); }}>Clear date</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function monthCells(year: number, month: number) {
+  const first = new Date(year, month, 1).getDay();
+  const count = new Date(year, month + 1, 0).getDate();
+  const cells: (string | null)[] = Array.from({ length: first }, () => null);
+  for (let day = 1; day <= count; day += 1) {
+    cells.push(`${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+  }
+  return cells;
+}
