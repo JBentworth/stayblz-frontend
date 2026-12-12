@@ -143,17 +143,26 @@ export const registryFilings = {
    * Looks at one photo. A 404 means the checker is not shipped yet: the caller keeps the photo and shows nothing.
    * Any other failure is returned so the tile can say the check did not run.
    */
-  checkPhoto: async (horseId: string, slot: string, file: Blob, type: string): Promise<{ issues: string[] } | { skipped: true } | { failed: true }> => {
-    const slotQuery = new URLSearchParams({ slot });
+  checkPhoto: async (
+    horseId: string,
+    slot: string,
+    file: Blob,
+    type: string,
+  ): Promise<{ issues: string[]; markings?: { description: string; status: string } | null } | { skipped: true; markings?: { description: string; status: string } | null } | { failed: true }> => {
     try {
-      const body = await apiUpload<{ ok?: boolean; issues?: unknown }>(
-        `/api/my-horses/${horseId}/filing-photos/check?${slotQuery}`,
+      const angle = slot === "three-quarter" ? "three_quarter" : slot;
+      const body = await apiUpload<{ ok?: boolean; issues?: unknown; skipped?: boolean; markings?: { description?: string; status?: string } | null }>(
+        `/api/my-horses/${horseId}/filing-photos/check?angle=${encodeURIComponent(angle)}`,
         file,
         { "Content-Type": type || "application/octet-stream" },
       );
       const issues = Array.isArray(body?.issues) ? body.issues.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
-      if (body?.ok === false && issues.length === 0) return { issues: ["retake"] };
-      return { issues };
+      const markings = body?.markings && typeof body.markings.description === "string"
+        ? { description: body.markings.description, status: body.markings.status || "needs_owner_confirmation" }
+        : null;
+      if (body?.skipped) return { skipped: true as const, markings };
+      if (body?.ok === false && issues.length === 0) return { issues: ["retake"], markings };
+      return { issues, markings };
     } catch (error) {
       if (error instanceof ApiError && (error.status === 404 || error.status === 405)) return { skipped: true };
       return { failed: true };

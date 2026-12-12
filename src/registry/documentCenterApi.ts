@@ -135,7 +135,7 @@ export function feeLine(doc: RegistryForm) {
   return `${first.label}: $${first.amountUsd}${who}`;
 }
 
-/** Email and mail only, in the order the form allows them. */
+/** Email and mail only. Email is listed first whenever the form allows it. Nothing is selected until the owner picks one. */
 export function sendChannels(doc: RegistryForm): SubmissionChannel[] {
   const listed = doc.submission?.methods ?? doc.submission?.methodTypes ?? [];
   return listed
@@ -145,7 +145,8 @@ export function sendChannels(doc: RegistryForm): SubmissionChannel[] {
       ...item,
       to: item.to ?? (item.type === "email" ? doc.submission?.email : null) ?? null,
       address: item.address ?? (item.type === "mail" ? doc.submission?.mailAddress : null) ?? null,
-    }));
+    }))
+    .sort((a, b) => (a.type === "email" ? 0 : 1) - (b.type === "email" ? 0 : 1));
 }
 
 export function progressLine(doc: RegistryForm) {

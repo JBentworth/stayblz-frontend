@@ -516,25 +516,35 @@ export default function Layout() {
           <div className="gx-nav-group">
             <span className="gx-label">{g.label}</span>
           </div>
-          {g.items.map((item) => (
-            <NavLink
+          {g.items.map((item) => {
+            const horseProfile = path.startsWith("/community/horses/");
+            const active = item.to === "/account/horses"
+              ? path === item.to || path.startsWith("/account/horses/") || horseProfile
+              : item.to === "/community"
+                ? path === "/community" || path.startsWith("/community/people")
+                : item.to === "/messages" || item.to === "/paddock"
+                  ? path === item.to || path.startsWith(`${item.to}/`)
+                  : path === item.to;
+            return (
+            <Link
               key={item.to}
               to={item.to}
-              end={item.to !== "/messages" && item.to !== "/community" && item.to !== "/paddock"}
+              aria-current={active ? "page" : undefined}
               aria-label={
                 navBadge[item.to]
                   ? `${item.label} (${navBadge[item.to]} unread)`
                   : item.label
               }
               title={collapsed ? item.label : undefined}
-              className={itemClass}
+              className={itemClass({ isActive: active })}
               onClick={closeMenu}
             >
               <span className="gx-nav-icon">{item.icon}</span>
               <span className="gx-label">{item.label}</span>
               {badge(navBadge[item.to])}
-            </NavLink>
-          ))}
+            </Link>
+            );
+          })}
         </Fragment>
       ))}
       <div className="gx-nav-group">
@@ -963,7 +973,7 @@ export default function Layout() {
             <NavLink
               key={tab.to}
               to={tab.to}
-              end={tab.to !== "/messages" && tab.to !== "/community"}
+              end={tab.to !== "/messages"}
               className={({ isActive }) => `gx-tab${isActive ? " active" : ""}`}
               aria-label={
                 navBadge[tab.to] ? `${tab.label} (${navBadge[tab.to]} unread)` : tab.label

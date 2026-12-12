@@ -547,7 +547,7 @@ test("filing screen at phone width", async ({ page }) => {
   await page.getByRole("button", { name: "Start filing" }).click();
   await expect(page.getByRole("heading", { name: "Registration Application" })).toBeVisible();
   await expect(page.getByText("Photo tips")).toBeVisible();
-  await expect(page.getByText("0/4")).toBeVisible();
+  await expect(page.locator(".reg-photos").getByText("0/4")).toBeVisible();
   await expect(page.getByText("Required")).toHaveCount(4);
   await expect(page.getByText("Optional", { exact: true })).toBeVisible();
   const sheet = await page.locator(".cm-horse-page").boundingBox();
@@ -567,13 +567,13 @@ test("filing screen at phone width", async ({ page }) => {
   }
   photoCheck = "issue";
   await page.locator('input[aria-label="Front photo"]').setInputFiles("tests/fixtures/front-photo.png");
-  const front = page.locator(".reg-photo").filter({ has: page.getByText("Front", { exact: true }) });
+  const front = page.locator(".reg-photos .reg-photo").filter({ has: page.getByText("Front", { exact: true }) });
   await expect(front.getByText("Legs or hooves are cut off")).toBeVisible();
   await expect(front.getByText("Too dark")).toBeVisible();
   await expect(front.getByText("Retake this photo")).toBeVisible();
   await expect(front.getByRole("button", { name: "Remove" })).toBeVisible();
-  const rearTile = page.locator(".reg-photo").filter({ has: page.getByText("Rear", { exact: true }) });
-  const leftTile = page.locator(".reg-photo").filter({ has: page.getByText("Left side", { exact: true }) });
+  const rearTile = page.locator(".reg-photos .reg-photo").filter({ has: page.getByText("Rear", { exact: true }) });
+  const leftTile = page.locator(".reg-photos .reg-photo").filter({ has: page.getByText("Left side", { exact: true }) });
   const rearBox = await rearTile.boundingBox();
   const leftBox = await leftTile.boundingBox();
   const frontBox = await front.boundingBox();
@@ -582,7 +582,7 @@ test("filing screen at phone width", async ({ page }) => {
   expect((frontBox?.height ?? 0)).toBeGreaterThan((rearBox?.height ?? 0) + 8);
   photoCheck = "missing";
   await page.locator('input[aria-label="Rear photo"]').setInputFiles("tests/fixtures/front-photo.png");
-  const rear = page.locator(".reg-photo").filter({ has: page.getByText("Rear", { exact: true }) });
+  const rear = page.locator(".reg-photos .reg-photo").filter({ has: page.getByText("Rear", { exact: true }) });
   await expect(rear.getByRole("button", { name: "Remove" })).toBeVisible();
   await expect(rear.getByText("Legs or hooves are cut off")).toHaveCount(0);
   await expect(rear.getByText("This photo couldn't be checked.")).toHaveCount(0);
@@ -607,7 +607,7 @@ test("a feature flag off hides that feature, and a failed features read leaves t
       if (path === "/api/notifications") return route.fulfill({ json: { alerts: [], unread: 0 } });
       if (path === "/api/features") {
         if (features === "down") return route.fulfill({ status: 500, json: {} });
-        return route.fulfill({ json: { ownershipStates: false, transfers: false, breedConfirmation: false, registryMemberships: false, registryFilings: false } });
+        return route.fulfill({ json: { ownershipStates: false, transfers: false, breedConfirmation: false, registryMemberships: false, registryFilings: false, registryDocumentCenter: false } });
       }
       if (path === `/api/community/horses/${cardHorse}`) return route.fulfill({ json: { horse } });
       if (path.startsWith(`/api/community/horses/${cardHorse}/posts`)) return route.fulfill({ json: { posts: [], next: null } });
@@ -627,6 +627,6 @@ test("a feature flag off hides that feature, and a failed features read leaves t
   await expect(up.getByRole("heading", { name: "April Foal", exact: true })).toBeVisible();
   await expect(up.getByRole("tab", { name: "Register" })).toBeVisible();
   await expect(up.getByText("Breed not yet confirmed by registry")).toBeVisible();
-  await expect(up.getByText("Stayblz does not establish legal ownership.")).toBeVisible();
+  await expect(up.getByText("Stayblz does not establish legal ownership.").first()).toBeVisible();
   await up.close();
 });

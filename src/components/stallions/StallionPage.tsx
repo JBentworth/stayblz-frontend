@@ -103,7 +103,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
     return (
       <div className="st-page">
         <p className="st-count-line" role="status">
-          Loading…
+          Loading this stallion…
         </p>
         <div className="st-profile-skeleton gx-glass" aria-hidden="true" />
       </div>
@@ -445,7 +445,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
         </aside>
       </div>
 
-      <BreedingReport stallionId={s.id} seasonYear={s.seasonYear} signedIn={signedIn} />
+      <BreedingReport stallionId={s.id} seasonYear={s.seasonYear} signedIn={signedIn} owner={!!s.mine} stallionName={s.name} registration={s.registration} />
 
       <div className="st-columns">
         <section className="st-panel gx-glass">

@@ -88,8 +88,13 @@ export default function HorseProfile() {
     );
   if (!horse)
     return (
-      <div className="cm">
-        <Skeletons count={2} />
+      <div className="cm cm-horse-page" role="status" aria-live="polite">
+        <p className="cm-horse-loading">Loading this horse…</p>
+        <div className="cm-horse-hero gx-glass cm-horse-skel" aria-hidden="true">
+          <span className="cm-sk cm-sk-photo" />
+          <span className="cm-sk cm-sk-title" />
+          <span className="cm-sk cm-sk-line" />
+        </div>
       </div>
     );
 
@@ -148,7 +153,7 @@ export default function HorseProfile() {
             )}
           </div>
           <h1>{horse.name}</h1>
-          <p className="cm-horse-sub">{[horse.breed, age !== null ? `${age} yrs` : "", horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
+          <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
           {flags.ownershipStates && (
             <>
               <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
@@ -200,6 +205,16 @@ export default function HorseProfile() {
           {!horse.mine && <AddToVirtualButton target={{ communityHorseId: horse.id }} name={horse.name} />}
         </div>
       </section>
+
+      <nav className="cm-jumps" aria-label="On this profile">
+        {horse.mine && flags.registryDocumentCenter && <a href="#horse-documents">Documents</a>}
+        <a href="#cm-history">Performance</a>
+        <a href="#horse-details">Details</a>
+      </nav>
+
+      {horse.mine && flags.registryDocumentCenter && (
+        <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
+      )}
 
       <div className="cm-horse-layout">
         <div className="cm-horse-main">
@@ -261,10 +276,6 @@ export default function HorseProfile() {
 
           <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
 
-          {horse.mine && flags.registryDocumentCenter && (
-            <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
-          )}
-
           {horse.mine && flags.registryFilings && <RegistrySection horse={horse} />}
 
           <section className="cm-stack" aria-labelledby="cm-horse-posts">
@@ -296,7 +307,7 @@ export default function HorseProfile() {
 
         <aside className="cm-horse-side">
           {facts.length > 0 && (
-            <section className="cm-card gx-glass">
+            <section className="cm-card gx-glass" id="horse-details">
               <h2>Details</h2>
               <dl className="cm-facts">
                 {facts.map(([k, v]) => (
