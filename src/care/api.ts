@@ -180,11 +180,14 @@ export const care = {
     }),
   confirmTransfer: (horseId: string) =>
     api.post<{ ok: true; documentsOwnership: false; disclaimer: string }>(`/api/my-horses/${horseId}/claim/confirm`, {}),
-  /** The documented owner starts a transfer. There is no list route yet; a missing one means none is open. */
+  /** The owner's open transfer. A 404, or an empty list, means none is open yet. */
   openTransfer: async (horseId: string) => {
     try {
-      const body = await api.get<{ transfer: OwnershipTransfer | null; disclaimer?: string }>(`/api/my-horses/${horseId}/transfers`);
-      return { transfer: body.transfer ?? null, disclaimer: body.disclaimer };
+      const body = await api.get<{ transfer?: OwnershipTransfer | null; transfers?: OwnershipTransfer[] | null; disclaimer?: string }>(
+        `/api/my-horses/${horseId}/transfers`,
+      );
+      const open = (body.transfers ?? []).find((row) => row && row.status !== "completed" && row.status !== "cancelled" && row.status !== "rejected");
+      return { transfer: body.transfer ?? open ?? null, disclaimer: body.disclaimer };
     } catch (error) {
       if (missing(error)) return { transfer: null as OwnershipTransfer | null };
       throw error;

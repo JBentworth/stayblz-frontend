@@ -287,6 +287,7 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
               destination: { portal: "myAQHA online registration", mail: "AQHA, PO Box 200, Amarillo, TX 79168", email: "registration@aqha.org" },
               notes: ["The dam owner files this for a foal."],
               confidence: "confirmed",
+              rush: { usd: 100, shipping: [{ id: "none", label: "No rush shipping", usd: 0 }, { id: "two-day", label: "2-day, US", usd: 20 }, { id: "overnight-us", label: "Overnight, US", usd: 35 }, { id: "overnight-intl", label: "Overnight, international", usd: 75 }] },
             },
             {
               id: "aqha-membership",
@@ -355,7 +356,7 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
   await identity.getByRole("button", { name: "Breed not yet confirmed by registry" }).click();
   const sheet = page.getByRole("dialog", { name: "Confirm April Foal's breed" });
   await expect(sheet.getByText("Stayblz does not establish legal ownership.")).toBeVisible();
-  await expect(sheet.getByLabel("Upload certificate")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Upload certificate" })).toBeVisible();
   await expect(sheet.getByText("reg-" + "ab".repeat(16) + "@stayblz-app.com")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Copy" })).toBeVisible();
   await expect(sheet.getByText("Forward the registry's confirmation to this address from your own mail.")).toBeVisible();
@@ -446,7 +447,7 @@ test("mobile screenshot set", async ({ page }) => {
     if (path === `/api/my-horses/${HORSE}/transfers`)
       return route.fulfill({ json: { transfer: { id: "abababab-abab-4aba-8aba-abababababab", horseId: HORSE, sellerId: ME, buyerId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "staff_approved", documentType: "jc_transfer", registry: "JC", registrationNumber: "TB50", documentName: "Ben Bishop", hasFile: true, sellerConfirmedAt: "2026-12-12T00:00:00.000Z", buyerConfirmedAt: "2026-12-12T01:00:00.000Z", holdUntil: new Date(Date.now() + 71 * 60 * 60 * 1000).toISOString(), completedAt: null, createdAt: "2026-12-12T00:00:00.000Z" }, disclaimer } });
     if (path === `/api/my-horses/${cardHorse}/filings/documents`)
-      return route.fulfill({ json: { documents: [{ id: "aqha-registration-application", registry: "AQHA", breed: "Quarter Horse", document: "Registration Application", category: "foal registration", officialLink: "https://www.aqha.com/registration", whoSigns: "The owner of the dam at foaling signs.", attachments: ["Photos: front, rear, both sides, and a three-quarter view"], fees: "Member fees step up with the foal's age.", deadlines: "The fee tier is the horse's age when AQHA receives the application.", destination: { portal: "myAQHA online registration", mail: "AQHA, PO Box 200, Amarillo, TX 79168", email: "registration@aqha.org" }, notes: ["The dam owner files this for a foal."], confidence: "confirmed" }] } });
+      return route.fulfill({ json: { documents: [{ id: "aqha-registration-application", registry: "AQHA", breed: "Quarter Horse", document: "Registration Application", category: "foal registration", officialLink: "https://www.aqha.com/registration", whoSigns: "The owner of the dam at foaling signs.", attachments: ["Photos: front, rear, both sides, and a three-quarter view"], fees: "Member fees step up with the foal's age.", deadlines: "The fee tier is the horse's age when AQHA receives the application.", destination: { portal: "myAQHA online registration", mail: "AQHA, PO Box 200, Amarillo, TX 79168", email: "registration@aqha.org" }, notes: ["The dam owner files this for a foal."], confidence: "confirmed", rush: { usd: 100, shipping: [{ id: "none", label: "No rush shipping", usd: 0 }, { id: "overnight-us", label: "Overnight, US", usd: 35 }] } }] } });
     if (path === `/api/my-horses/${cardHorse}/registry-inbox`)
       return route.fulfill({ json: { address: "reg-" + "ab".repeat(16) + "@stayblz-app.com" } });
     if (path === "/api/registry-memberships")
@@ -493,7 +494,7 @@ test("mobile screenshot set", async ({ page }) => {
 
   await horseCard.getByRole("button", { name: "Breed not yet confirmed by registry" }).click();
   const sheet = page.getByRole("dialog", { name: "Confirm April Foal's breed" });
-  await expect(sheet.getByLabel("Upload certificate")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Upload certificate" })).toBeVisible();
   await expect(sheet.getByText("reg-" + "ab".repeat(16) + "@stayblz-app.com")).toBeVisible();
   await shot(page, "breed-confirm-sheet", sheet);
 
@@ -626,7 +627,7 @@ test("a feature flag off hides that feature, and a failed features read leaves t
   await up.goto(`/community/horses/${cardHorse}`);
   await expect(up.getByRole("heading", { name: "April Foal", exact: true })).toBeVisible();
   await expect(up.getByRole("tab", { name: "Register" })).toBeVisible();
-  await expect(up.getByText("Breed not yet confirmed by registry")).toBeVisible();
+  await expect(up.getByRole("button", { name: "Breed not yet confirmed by registry" }).first()).toBeVisible();
   await expect(up.getByText("Stayblz does not establish legal ownership.")).toBeVisible();
   await up.close();
 });

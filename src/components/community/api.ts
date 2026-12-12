@@ -324,6 +324,9 @@ export const community = {
   createHorse: (input: HorseInput & { share?: boolean; shareText?: string }) =>
     api.post<{ horse: Horse; shared: boolean }>(`${BASE}/horses`, input),
   updateHorse: (id: string, input: HorseInput) => api.patch<{ horse: Horse; pending?: PendingChange }>(`${BASE}/horses/${id}`, input),
+  /** Owner typed the breed. `breed_source` stays owner_entered until a registry filing confirms it. */
+  setOwnerBreed: (id: string, breed: string) =>
+    api.patch<{ horse: Horse; pending?: PendingChange }>(`${BASE}/horses/${id}`, { breed, breed_source: "owner_entered" }),
   removeHorse: (id: string) => api.post<{ ok: true }>(`${BASE}/horses/${id}/remove`, {}),
   removeHorseImage: (horseId: string, imageId: string) =>
     api.post<{ ok: true; coverImageId: string | null }>(`${BASE}/horses/${horseId}/images/${imageId}/remove`, {}),

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../auth";
 import { community, errorText, type Person } from "../components/community/api";
+import BreedPicker, { type BreedPatch } from "../registry/BreedPicker";
 import {
   OWNERSHIP_DISCLAIMER,
   TRANSFER_STATUS_LABEL,
@@ -57,12 +58,16 @@ export default function TransferOwnership({
   breed,
   status,
   frozen,
+  onBreed,
+  confirmed = false,
 }: {
   horseId: string;
   horseName: string;
   breed: string;
   status: ClaimStatus;
   frozen?: boolean;
+  onBreed?: (patch: BreedPatch) => void;
+  confirmed?: boolean;
 }) {
   const { user } = useAuth();
   const breedCode = lockedBreed(breed);
@@ -231,7 +236,13 @@ export default function TransferOwnership({
           Jockey Club transfers are filed in <a href={JC_INTERACTIVE}>Interactive Registration</a>.
         </p>
       )}
-      {!breedCode && <p className="care-note">Set the breed to Quarter Horse or Thoroughbred before a transfer. The two registries are never mixed.</p>}
+      {!confirmed && (
+        <BreedPicker
+          horse={{ id: horseId, breed, breedConfirmed: false, breedConfirmStatus: null, registryDocumented: false }}
+          onSaved={(patch) => onBreed?.(patch)}
+        />
+      )}
+      {!breedCode && <p className="care-note">Pick Quarter Horse or Thoroughbred above. The two registries are never mixed.</p>}
       {error && <p className="cm-error" role="alert">{error}</p>}
       {note && <p className="care-note" role="status">{note}</p>}
       {loading ? <p role="status">Loading…</p> : transfer ? (

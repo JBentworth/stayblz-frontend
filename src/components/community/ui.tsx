@@ -6,6 +6,7 @@ import { isShareablePost } from "../../share/links";
 import { ShareButton } from "../../share/ShareButton";
 import "../../care/care.css";
 import BreedConfirm from "../../registry/BreedConfirm";
+import BreedPicker, { breedIsLocked } from "../../registry/BreedPicker";
 import { useFeatures } from "../../features/flags";
 import { useConfirm } from "../ui/Confirm";
 import { useBackToClose } from "../ui/useBackToClose";
@@ -188,6 +189,8 @@ export function HorseCard({
 }) {
   const age = horse.foaledYear ? `${new Date().getFullYear() - horse.foaledYear} yrs` : null;
   const flags = useFeatures();
+  const [live, setLive] = useState(horse);
+  useEffect(() => setLive(horse), [horse]);
   return (
     <article className="cm-horse gx-glass">
       <Link to={`/community/horses/${horse.id}`} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
@@ -222,12 +225,15 @@ export function HorseCard({
             </span>
           )}
         </div>
-        <p className="cm-horse-meta">{[horse.breed, age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        <p className="cm-horse-meta">{[live.breed, age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
         {careHref && horse.role !== "coowner" && (
           <Link className="cm-btn cm-btn-sm" to={careHref}>Care</Link>
         )}
-        {showOwnerTools && (horse.registryDocumented || horse.owned) && <p className="care-badge">Registry papers on file</p>}
-        {showOwnerTools && flags.breedConfirmation && <BreedConfirm horse={horse} />}
+        {showOwnerTools && !breedIsLocked(live) && (
+          <BreedPicker horse={live} onSaved={(patch) => setLive((cur) => ({ ...cur, ...patch }))} />
+        )}
+        {showOwnerTools && (live.registryDocumented || horse.owned) && <p className="care-badge">Registry papers on file</p>}
+        {showOwnerTools && flags.breedConfirmation && breedIsLocked(live) && <BreedConfirm horse={live} />}
         {showOwnerTools && (horse.role === "coowner" || !!horse.coOwners || !!horse.pendingChanges) && (
           <p className="cm-horse-owners">
             {(horse.role === "coowner" || !!horse.coOwners) && (
