@@ -34,6 +34,7 @@ export default function PdfPreview({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [fieldsOpen, setFieldsOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const phone = usePhone();
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -97,7 +98,7 @@ export default function PdfPreview({
           {preview ? <Pinch><PdfCanvas bytes={preview} active={active} /></Pinch> : <div className="jc-skel" role="status">Preparing the form…</div>}
         </div>
         <aside className="pdf-fields gx-glass" hidden={phone && !fieldsOpen}>
-          <p className="care-note">Your edits are on this copy only. Check every value before you sign.</p>
+          {!phone && <p className="care-note">Your edits are on this copy only. Check every value before you sign.</p>}
           {error && <p className="cm-error" role="alert">{error}</p>}
           <div className="pdf-field-list">
             {groups.map((group) => (
@@ -167,6 +168,7 @@ export default function PdfPreview({
           </div>
         </aside>
       </div>
+      {phone && <p className="pdf-preview-note">Your edits are on this copy only. Check every value before you sign.</p>}
       <footer className="pdf-preview-bar pdf-preview-actions">
         <button
           type="button"
@@ -185,17 +187,22 @@ export default function PdfPreview({
             {fieldsOpen ? "Hide fields" : "Edit fields"}
           </button>
         )}
-        <button type="button" className="cm-btn" onClick={() => window.print()}>Print</button>
-        <button
-          type="button"
-          className="cm-btn"
-          onClick={() => {
-            setValues(baseline);
-            setActive("");
-          }}
-        >
-          Reset to Stayblz values
-        </button>
+        {phone ? (
+          <div className="pdf-more">
+            <button type="button" className="pdf-icon" aria-label="More actions" aria-expanded={more} onClick={() => setMore((open) => !open)}>•••</button>
+            {more && (
+              <div className="pdf-menu gx-glass" role="menu">
+                <button type="button" className="cm-btn" role="menuitem" onClick={() => { setMore(false); window.print(); }}>Print</button>
+                <button type="button" className="cm-btn" role="menuitem" onClick={() => { setValues(baseline); setActive(""); setMore(false); }}>Reset to Stayblz values</button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <button type="button" className="cm-btn" onClick={() => window.print()}>Print</button>
+            <button type="button" className="cm-btn" onClick={() => { setValues(baseline); setActive(""); }}>Reset to Stayblz values</button>
+          </>
+        )}
       </footer>
     </div>,
     document.body,

@@ -84,16 +84,16 @@ test("AQHA registration wizard counts the taps and does not draw a signature", a
   await click("Register Jes Golden with AQHA");
   await expect(page.getByRole("heading", { name: "Four photos" })).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(1);
-  const camera = await page.getByRole("button", { name: "Use camera" }).first().boundingBox();
+  const camera = await page.getByRole("dialog").locator(".fw-tile").first().boundingBox();
   expect(camera?.height ?? 0).toBeGreaterThanOrEqual(48);
   await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-photos-390.png" });
   for (const label of ["Front", "Rear", "Left side", "Right side"]) {
     taps += 1;
     await page.getByRole("dialog").getByLabel(`${label} photo`).setInputFiles({ name: `${label}.png`, mimeType: "image/png", buffer: PNG });
   }
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "AI markings coming soon" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Mark the white markings" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-markings-390.png" });
-  await page.getByRole("dialog").getByLabel("Markings").fill("Star.");
+  await page.getByRole("dialog").getByRole("button", { name: "Star", exact: true }).click();
   await click("Looks right");
   await expect(page.getByRole("heading", { name: "Does this look right?" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-details-390.png" });
@@ -139,7 +139,7 @@ test("AQHA registration wizard counts the taps and does not draw a signature", a
     await page.getByRole("dialog").getByLabel(`${label} photo`).setInputFiles({ name: `${label}.png`, mimeType: "image/png", buffer: PNG });
   }
   await shot("markings");
-  await page.getByRole("dialog").getByLabel("Markings").fill("Star.");
+  await page.getByRole("dialog").getByRole("button", { name: "Star", exact: true }).click();
   await tap("Looks right");
   await shot("details");
   await tap("Looks right");
@@ -206,7 +206,7 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
     taps += 1;
     await page.getByRole("dialog").getByLabel(`${label} photo`).setInputFiles({ name: `${label}.png`, mimeType: "image/png", buffer: PNG });
   }
-  await page.getByRole("dialog").getByLabel("Markings").fill("Star. Left hind sock.");
+  await page.getByRole("dialog").getByRole("button", { name: "Star", exact: true }).click();
   await click("Looks right");
   await expect(page.getByRole("heading", { name: "Does this look right?" })).toBeVisible();
   await click("Looks right");
@@ -229,7 +229,7 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
   for (const label of ["Front", "Rear", "Left side", "Right side"]) {
     await page.getByRole("dialog").getByLabel(`${label} photo`).setInputFiles({ name: `${label}.png`, mimeType: "image/png", buffer: PNG });
   }
-  await page.getByRole("dialog").getByLabel("Markings").fill("Star. Left hind sock.");
+  await page.getByRole("dialog").getByRole("button", { name: "Star", exact: true }).click();
   await page.getByRole("button", { name: "Looks right" }).click();
   await page.getByRole("button", { name: "Looks right" }).click();
   await page.getByRole("button", { name: "Regular" }).click();

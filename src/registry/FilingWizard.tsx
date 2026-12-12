@@ -20,12 +20,22 @@ import {
 } from "./filingWizard";
 import { registryFilings } from "./api";
 import {
+  FACE_LABEL,
+  FACE_MARKS,
+  LEG_LABEL,
+  LEG_MARKS,
+  LEG_NAME,
+  LEGS,
   REG_ANGLES,
   describeMarkings,
   passedPhotos,
   patchRegistrationPhotos,
   readMarkingsRecord,
   useRegistrationPhotos,
+  type FaceMark,
+  type HorseMarkings,
+  type LegMark,
+  type LegName,
   type RegAngle,
 } from "./registrationPhotoStore";
 
@@ -137,12 +147,12 @@ export default function FilingWizard({
     }
   }
 
-  async function sharePdf() {
+  async function sharePdf(stay = false) {
     const res = await documentCenterApi.prefill(horse.id, doc.key);
     const type = res.headers.get("content-type") || "";
     if (!type.includes("pdf")) {
       setNote("This form is filed on the registry site. The values are ready to copy.");
-      return;
+      return false;
     }
     let bytes = new Uint8Array(await res.arrayBuffer());
     if (payment !== "hand" && card.number) bytes = await stampCard(bytes, card);
@@ -150,12 +160,18 @@ export default function FilingWizard({
     const text = `Please file the attached form for ${horse.name}. Stayblz does not submit it.`;
     const payload = { files: [file], title: `${horse.name} ${titleCase(doc.title)}`, text };
     if (navigator.canShare?.(payload)) {
-      await navigator.share(payload);
-      advance();
-      return;
+      try {
+        await navigator.share(payload);
+        setNote("");
+        if (!stay) advance();
+        return true;
+      } catch {
+        return false;
+      }
     }
     downloadBlob(file);
     setNote("Attach the PDF you just downloaded.");
+    return false;
   }
 
   async function sharePhotos() {
@@ -181,6 +197,8 @@ export default function FilingWizard({
     advance();
   }
 
+  const total = Math.max(1, steps.length - 1);
+  const place = Math.min(index + 1, total);
   const mail = doc.submission?.mailAddress || "";
   const checklist = [
     /transfer|corrected/i.test(doc.key) ? "Include the original Certificate of Registration." : "",
@@ -197,21 +215,27 @@ export default function FilingWizard({
   return createPortal(
     <div className="fw gx-layer" data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"} role="dialog" aria-modal="true" aria-labelledby="fw-title">
       <header className="fw-bar">
+        {index > 0 && step.id !== "done" ? (
+          <button type="button" className="pdf-icon" aria-label="Back" onClick={back}><span aria-hidden="true">‹</span></button>
+        ) : <span className="fw-icon-spacer" aria-hidden="true" />}
         <div>
           <p className="care-kicker">{jc ? "Jockey Club" : "AQHA"}</p>
           <h2 id="fw-title">{titleCase(doc.title)}</h2>
+          <p className="fw-step">Step {place} of {total} · {step.label}</p>
         </div>
-        <button type="button" className="cm-btn" onClick={onClose}>Close</button>
+        <button type="button" className="pdf-icon" aria-label="Close" onClick={onClose}><span aria-hidden="true">×</span></button>
       </header>
-      <ol className="fw-progress" aria-label="Filing progress">
-        {steps.filter((item) => item.id !== "done").map((item, itemIndex) => (
-          <li key={`${item.id}-${item.label}`} className={itemIndex === index ? "is-now" : itemIndex < index ? "is-done" : ""}>{item.label}</li>
-        ))}
-      </ol>
+      <div className="fw-meter-wrap">
+        <div className="fw-meter" aria-hidden="true"><span style={{ width: `${Math.min(100, (index / total) * 100)}%` }} /></div>
+        <ol className="fw-progress" aria-label="Filing progress">
+          {steps.filter((item) => item.id !== "done").map((item, itemIndex) => (
+            <li key={`${item.id}-${item.label}`} className={itemIndex === index ? "is-now" : itemIndex < index ? "is-done" : ""}>{item.label}</li>
+          ))}
+        </ol>
+      </div>
       <div className="fw-body gx-glass">
-        <p className="fw-step">Step {Math.min(index + 1, steps.length)} of {steps.length - 1}</p>
         {step.id === "photos" && <Photos photos={photos} onFile={addPhoto} />}
-        {step.id === "markings" && <Markings photos={photos} onAccept={() => void acceptMarkings()} onChange={(description) => patchRegistrationPhotos(horse.id, { chart: { ...photos.chart, description }, draft: description, confirmed: false })} />}
+        {step.id === "markings" && <Markings photos={photos} horseId={horse.id} onAccept={() => void acceptMarkings()} />}
         {step.id === "details" && <Details horse={horse} markings={photos.confirmed ? photos.draft : ""} onYes={advance} />}
         {step.id === "field" && (
           <FieldQuestion
@@ -251,17 +275,12 @@ export default function FilingWizard({
             title={titleCase(doc.title)}
             checklist={checklist}
             note={note}
-            onEmail={() => void sharePdf()}
+            onEmail={() => sharePdf(true)}
             onSent={(method) => void submitted(method)}
           />
         )}
         {step.id === "done" && <Done jc={jc} horseName={horse.name} onClose={onClose} />}
       </div>
-      {index > 0 && step.id !== "done" && (
-        <footer className="fw-bar">
-          <button type="button" className="cm-btn" onClick={back}>Back</button>
-        </footer>
-      )}
     </div>,
     document.body,
   );
@@ -274,33 +293,25 @@ function autoSkip(step: WizardStep, markingsConfirmed: boolean, photosReady: boo
 }
 
 function Photos({ photos, onFile }: { photos: ReturnType<typeof useRegistrationPhotos>; onFile: (angle: RegAngle, file: File) => void }) {
-  const [live, setLive] = useState<RegAngle | null>(null);
+  const done = REG_ANGLES.filter((angle) => photos.slots[angle].preview).length;
+  const nextEmpty = REG_ANGLES.find((angle) => !photos.slots[angle].preview) ?? "front";
   return (
     <div className="fw-screen">
-      <h3>Four photos</h3>
-      <p className="care-note">Clean horse, plain background, whole body in frame.</p>
+      <div className="fw-photo-head">
+        <h3>Four photos</h3>
+        <span className="fw-count" aria-label={`${done} of 4 photos`}>{done}/4</span>
+      </div>
+      <p className="care-note">Clean horse, plain background, whole body in frame. Tap a tile to use the camera.</p>
       <div className="fw-photos">
         {REG_ANGLES.map((angle) => (
-          <CameraTile key={angle} angle={angle} preview={photos.slots[angle].preview} busy={photos.slots[angle].checking} onOpen={() => setLive(angle)} onFile={(file) => onFile(angle, file)} />
+          <CameraTile key={angle} angle={angle} preview={photos.slots[angle].preview} busy={photos.slots[angle].checking} onFile={(file) => onFile(angle, file)} />
         ))}
       </div>
-      {live && <Viewfinder angle={live} onClose={() => setLive(null)} onShot={(file) => { onFile(live, file); setLive(null); }} />}
-    </div>
-  );
-}
-
-function CameraTile({ angle, preview, busy, onOpen, onFile }: { angle: RegAngle; preview: string | null; busy: boolean; onOpen: () => void; onFile: (file: File) => void }) {
-  return (
-    <div className={`fw-camera${preview ? " has-photo" : ""}`}>
-      {preview ? <img src={preview} alt="" /> : <span aria-hidden="true">Camera</span>}
-      <strong>{ANGLE_LABEL[angle]}</strong>
-      {busy && <small>Checking…</small>}
-      <button type="button" className="cm-btn" onClick={onOpen}>{preview ? "Retake" : "Use camera"}</button>
-      <label className="cm-btn">
-        Choose a photo
-        <input className="dc-file" type="file" accept="image/*" capture="environment" aria-label={`${ANGLE_LABEL[angle]} photo`} onChange={(event) => {
+      <label className="fw-library">
+        Upload from library
+        <input className="dc-file" type="file" accept="image/*" aria-label="Upload from library" onChange={(event) => {
           const file = event.target.files?.[0];
-          if (file) onFile(file);
+          if (file) onFile(nextEmpty, file);
           event.target.value = "";
         }} />
       </label>
@@ -308,73 +319,90 @@ function CameraTile({ angle, preview, busy, onOpen, onFile }: { angle: RegAngle;
   );
 }
 
-function Viewfinder({ angle, onClose, onShot }: { angle: RegAngle; onClose: () => void; onShot: (file: File) => void }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let stream: MediaStream | null = null;
-    let live = true;
-    navigator.mediaDevices?.getUserMedia({ video: { facingMode: "environment" }, audio: false }).then((next) => {
-      if (!live) {
-        next.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      stream = next;
-      if (videoRef.current) videoRef.current.srcObject = next;
-    }).catch(() => live && setError("The camera needs permission. Choose a photo instead."));
-    return () => {
-      live = false;
-      stream?.getTracks().forEach((track) => track.stop());
-    };
-  }, []);
-  function shutter() {
-    const video = videoRef.current;
-    if (!video || !video.videoWidth) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d")?.drawImage(video, 0, 0);
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      onShot(new File([blob], `${angle}.jpg`, { type: "image/jpeg" }));
-    }, "image/jpeg", 0.92);
-  }
+function CameraTile({ angle, preview, busy, onFile }: { angle: RegAngle; preview: string | null; busy: boolean; onFile: (file: File) => void }) {
   return (
-    <div className="fw-finder" role="dialog" aria-label={`${ANGLE_LABEL[angle]} camera`}>
-      <video ref={videoRef} autoPlay playsInline muted />
-      {error && <p role="status">{error}</p>}
-      <div className="fw-finder-bar">
-        <button type="button" className="cm-btn" onClick={onClose}>Close</button>
-        <button type="button" className="cm-btn cm-btn-primary" onClick={shutter}>Take photo</button>
-      </div>
-    </div>
+    <label className={`fw-tile${preview ? " has-photo" : ""}`}>
+      {preview ? <img src={preview} alt="" /> : <AngleGuide angle={angle} />}
+      <strong>{ANGLE_LABEL[angle]}</strong>
+      {busy && <small>Checking…</small>}
+      {preview && <span className="fw-check" aria-hidden="true">✓</span>}
+      <input className="dc-file" type="file" accept="image/*" capture="environment" aria-label={`${ANGLE_LABEL[angle]} photo`} onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (file) onFile(file);
+        event.target.value = "";
+      }} />
+    </label>
   );
 }
 
-function Markings({ photos, onAccept, onChange }: { photos: ReturnType<typeof useRegistrationPhotos>; onAccept: () => void; onChange: (value: string) => void }) {
-  const [fix, setFix] = useState(false);
+function AngleGuide({ angle }: { angle: RegAngle }) {
+  const side = angle === "left" || angle === "right";
+  const flip = angle === "right" || angle === "rear";
+  return (
+    <svg className="fw-guide" viewBox="0 0 80 56" aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
+      {side ? (
+        <>
+          <path d="M14 34c8-2 16-8 22-8 4 0 6 2 10 2 6 0 10-6 16-6 4 0 6 2 8 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="M18 34c2 8 2 12 0 16M30 34c1 8 2 12 0 16M46 32c1 8 1 12-1 16M58 30c2 8 2 12 0 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="62" cy="18" r="5" fill="none" stroke="currentColor" strokeWidth="2" />
+        </>
+      ) : (
+        <>
+          <ellipse cx="40" cy="18" rx="10" ry="12" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M30 30h20M28 34c2 10 2 14 0 18M52 34c-2 10-2 14 0 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function Markings({ photos, horseId, onAccept }: { photos: ReturnType<typeof useRegistrationPhotos>; horseId: string; onAccept: () => void }) {
+  const [leg, setLeg] = useState<LegName>("leftFore");
   const typed = photos.aiOff || !photos.svg;
+  const ready = !!describeMarkings(photos.chart).trim() || !!photos.chart.description.trim();
+  function write(chart: HorseMarkings) {
+    const description = chart.description.trim() || describeMarkings(chart);
+    patchRegistrationPhotos(horseId, { chart: { ...chart, description }, draft: description, confirmed: false });
+  }
+  function toggleFace(mark: FaceMark | "none") {
+    const face = mark === "none" ? [] : photos.chart.face.includes(mark) ? photos.chart.face.filter((item) => item !== mark) : [...photos.chart.face, mark];
+    write({ ...photos.chart, face });
+  }
+  function chooseLeg(mark: LegMark) {
+    write({ ...photos.chart, legs: { ...photos.chart.legs, [leg]: mark } });
+  }
   return (
     <div className="fw-screen">
-      <h3>{typed ? "AI markings coming soon" : "Markings drawn by AI"}</h3>
+      <h3>{typed ? "Mark the white markings" : "Markings drawn by AI"}</h3>
+      {typed ? <p className="care-note">AI drawing is coming. Tap the white marks you see. Nothing is confirmed until you say it looks right.</p> : <p className="care-note">Check the drawing, then say if it looks right.</p>}
       {!typed && photos.svg && <img className="dc-outline" alt="Horse outline with drawn markings" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(photos.svg)}`} />}
-      <p>{photos.chart.description || "Describe the white markings."}</p>
-      {typed && (
-        <label className="dc-field">
-          <span>Markings</span>
-          <textarea rows={3} value={photos.chart.description} onChange={(event) => onChange(event.target.value)} />
-        </label>
-      )}
-      {fix && !typed && (
-        <label className="dc-field">
-          <span>Fix the description</span>
-          <textarea rows={3} value={photos.chart.description} onChange={(event) => onChange(event.target.value)} />
-        </label>
-      )}
-      <div className="fw-actions">
-        {!typed && <button type="button" className="cm-btn" onClick={() => setFix(true)}>Fix it</button>}
-        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!photos.chart.description.trim()} onClick={onAccept}>Looks right</button>
+      <div className="dc-mark-row">
+        <span id="fw-face">Face</span>
+        <div className="dc-chips" role="group" aria-labelledby="fw-face">
+          <button type="button" aria-pressed={photos.chart.face.length === 0} onClick={() => toggleFace("none")}>None</button>
+          {FACE_MARKS.map((mark) => (
+            <button key={mark} type="button" aria-pressed={photos.chart.face.includes(mark)} onClick={() => toggleFace(mark)}>{FACE_LABEL[mark]}</button>
+          ))}
+        </div>
       </div>
+      <div className="fw-legs" role="group" aria-label="Legs">
+        {LEGS.map((name) => (
+          <button key={name} type="button" aria-pressed={leg === name} onClick={() => setLeg(name)}>
+            <strong>{LEG_NAME[name]}</strong>
+            <small>{LEG_LABEL[photos.chart.legs[name]]}</small>
+          </button>
+        ))}
+      </div>
+      <div className="dc-chips" role="group" aria-label={`${LEG_NAME[leg]} marking`}>
+        {LEG_MARKS.map((mark) => (
+          <button key={mark} type="button" aria-pressed={photos.chart.legs[leg] === mark} onClick={() => chooseLeg(mark)}>{LEG_LABEL[mark]}</button>
+        ))}
+      </div>
+      <label className="dc-field">
+        <span>Notes</span>
+        <textarea rows={2} value={photos.chart.description} onChange={(event) => write({ ...photos.chart, description: event.target.value })} />
+      </label>
+      <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onAccept}>Looks right</button>
     </div>
   );
 }
@@ -453,16 +481,16 @@ function Payment({
   onHand: () => void;
   onUse: () => void;
 }) {
-  const ready = card.number.replace(/\s/g, "").length >= 12 && card.expiry.trim() && card.cvc.trim() && card.name.trim();
+  const ready = card.number.replace(/\s/g, "").length >= 12 && card.expiry.trim().length >= 4 && card.cvc.trim().length >= 3 && card.name.trim();
   return (
     <div className="fw-screen">
       <h3>Card for this copy only</h3>
       <p className="care-note">Stayblz doesn't keep this card. It is written only onto this PDF in your browser.</p>
       <label className="dc-field"><span>Name on card</span><input value={card.name} autoComplete="cc-name" onChange={(event) => onCard({ ...card, name: event.target.value })} /></label>
-      <label className="dc-field"><span>Card number</span><input value={card.number} inputMode="numeric" autoComplete="cc-number" onChange={(event) => onCard({ ...card, number: event.target.value })} /></label>
-      <div className="fw-split">
-        <label className="dc-field"><span>Expiry</span><input value={card.expiry} inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" onChange={(event) => onCard({ ...card, expiry: event.target.value })} /></label>
-        <label className="dc-field"><span>CVC</span><input value={card.cvc} inputMode="numeric" autoComplete="cc-csc" onChange={(event) => onCard({ ...card, cvc: event.target.value })} /></label>
+      <label className="dc-field"><span>Card number</span><input value={card.number} inputMode="numeric" autoComplete="cc-number" onChange={(event) => onCard({ ...card, number: formatCardNumber(event.target.value) })} /></label>
+      <div className="fw-pay-row">
+        <label className="dc-field"><span>Expiry</span><input value={card.expiry} inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" onChange={(event) => onCard({ ...card, expiry: formatExpiry(event.target.value) })} /></label>
+        <label className="dc-field"><span>CVC</span><input value={card.cvc} inputMode="numeric" autoComplete="cc-csc" onChange={(event) => onCard({ ...card, cvc: event.target.value.replace(/\D/g, "").slice(0, 4) })} /></label>
       </div>
       <div className="fw-actions">
         <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onUse}>Use this card on the PDF</button>
@@ -528,8 +556,9 @@ function JcWorkspace({
   }, []);
   return (
     <div className={`jc-split is-${mode}`} data-jc="fallback">
-      <div className="jc-pane jc-fallback">
-        <p>{mode === "phone" ? "Interactive Registration opens in the browser. Your values stay here." : "Interactive Registration opens in its own window, beside Stayblz."}</p>
+      <div className="jc-pane jc-fallback gx-glass">
+        <h3>Interactive Registration</h3>
+        <p>{mode === "phone" ? "Opens in the browser. Your values stay here." : "Opens in its own window, beside Stayblz."}</p>
         <p className="care-note">Sign-in cannot stay inside Stayblz. The Jockey Club login page refuses to be framed.</p>
         <button type="button" className="cm-btn" onClick={() => openJockeyClubWindow()}>{mode === "phone" ? "Open in browser" : "Open in its own window"}</button>
       </div>
@@ -576,33 +605,54 @@ function Send({
   title: string;
   checklist: string[];
   note: string;
-  onEmail: () => void;
+  onEmail: () => Promise<boolean>;
   onSent: (method: FilingMethod) => void;
 }) {
+  const [method, setMethod] = useState<"" | "email" | "mail">("");
+  const [shared, setShared] = useState(false);
   const subject = encodeURIComponent(`${horseName} ${title}`);
-  const body = encodeURIComponent("Attach the PDF you just downloaded. Stayblz does not submit this form.");
+  const body = encodeURIComponent("Stayblz does not submit this form.");
+  async function chooseEmail() {
+    setMethod("email");
+    const ok = await onEmail();
+    setShared(ok);
+  }
   return (
     <div className="fw-screen">
-      <h3>{email ? "Send it yourself" : "Mail it yourself"}</h3>
-      <p>Stayblz never submits this form.</p>
-      {email && (
-        <div className="fw-actions">
-          <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onEmail}>Email {email}</button>
-          <a className="cm-btn" href={`mailto:${email}?subject=${subject}&body=${body}`}>Open email</a>
+      <h3>Send it yourself</h3>
+      <p>Stayblz never submits this form. Choose email or mail.</p>
+      <div className="fw-choice" role="group" aria-label="How to send it">
+        {email && <button type="button" className="fw-card" aria-pressed={method === "email"} onClick={() => void chooseEmail()}><strong>Email</strong><small>{email}</small></button>}
+        {mail && <button type="button" className="fw-card" aria-pressed={method === "mail"} onClick={() => setMethod("mail")}><strong>Mail</strong><small>Paper copy</small></button>}
+      </div>
+      {method === "email" && email && !shared && (
+        <a className="cm-btn" href={`mailto:${email}?subject=${subject}&body=${body}`}>Open email</a>
+      )}
+      {method === "mail" && mail && (
+        <div className="fw-address gx-glass">
+          <span>Mail</span>
+          <strong>{mail}</strong>
+          <button type="button" className="pdf-icon" aria-label="Copy address" onClick={() => void navigator.clipboard.writeText(mail)}>
+            <span aria-hidden="true">⧉</span>
+          </button>
+          {checklist.length > 0 && <ul>{checklist.map((item) => <li key={item}>{item}</li>)}</ul>}
         </div>
       )}
-      {mail && (
-        <div className="fw-mail">
-          <p><strong>{mail}</strong></p>
-          <ul>{checklist.map((item) => <li key={item}>{item}</li>)}</ul>
-          <button type="button" className="cm-btn" onClick={() => void navigator.clipboard.writeText(mail)}>Copy</button>
-        </div>
-      )}
-      <p>Attach the PDF you just downloaded.</p>
-      {note && note !== "Attach the PDF you just downloaded." && <p role="status">{note}</p>}
-      <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={() => onSent(email ? "email" : "mail")}>I sent it</button>
+      {method === "email" && !shared && note && <p role="status">{note}</p>}
+      <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!method} onClick={() => onSent(method === "mail" ? "mail" : "email")}>I sent it</button>
     </div>
   );
+}
+
+function formatCardNumber(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 19);
+  return digits.replace(/(\d{4})(?=\d)/g, "$1 ").trim();
+}
+
+function formatExpiry(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 4);
+  if (digits.length < 3) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
 }
 
 function Done({ jc, horseName, onClose }: { jc: boolean; horseName: string; onClose: () => void }) {
