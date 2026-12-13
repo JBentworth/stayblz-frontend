@@ -167,20 +167,21 @@ export function WorkoutShelf({ pane = "workouts" }: { pane?: ShelfPane }) {
   const shelves = packShelves(mine);
   const shown = filtered ?? mine.flatMap((row) => row.workouts);
   const title = pane === "sales" ? "Sales clips" : pane === "shows" ? "Show clips" : "Workouts & clips";
+  const bare = !!rows && !filtered && shelves.length === 0;
   return (
     <section className="wk" aria-labelledby="wk-title">
       <div className="wk-head">
         <p className="tvg-kicker">Stayblz TV</p>
         <h2 id="wk-title">{title}</h2>
       </div>
-      <div className="wk-filters" role="group" aria-label="Filter workouts">
+      {!bare && <div className="wk-filters" role="group" aria-label="Filter workouts">
         <button type="button" aria-pressed={date === todayISO()} onClick={() => { setDate(date === todayISO() ? "" : todayISO()); setDateOpen(false); }}>Today</button>
         <button type="button" aria-pressed={date === yesterdayISO()} onClick={() => { setDate(date === yesterdayISO() ? "" : yesterdayISO()); setDateOpen(false); }}>Yesterday</button>
         <button type="button" aria-pressed={dateOpen} onClick={() => setDateOpen((open) => !open)}>Date</button>
         <button type="button" aria-pressed={!!track || trackOpen} onClick={() => setTrackOpen((open) => !open)}>{track || "Track"}</button>
         <button type="button" aria-pressed={breed === "Quarter Horse"} onClick={() => setBreed(breed === "Quarter Horse" ? "" : "Quarter Horse")}>QH</button>
         <button type="button" aria-pressed={breed === "Thoroughbred"} onClick={() => setBreed(breed === "Thoroughbred" ? "" : "Thoroughbred")}>TB</button>
-      </div>
+      </div>}
       {dateOpen && (
         <div className="wk-sheet" role="group" aria-label="Pick a date">
           {recentDates().map((day) => (
@@ -197,6 +198,16 @@ export function WorkoutShelf({ pane = "workouts" }: { pane?: ShelfPane }) {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
+      {rows && !filtered && shelves.length === 0 && !error && (
+        <div className="wk-empty gx-glass">
+          <span className="wk-empty-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 10l-.85 8.507a1.357 1.357 0 0 0 1.35 1.493h.146a2 2 0 0 0 1.857 -1.257l.994 -2.486a2 2 0 0 1 1.857 -1.257h1.292a2 2 0 0 1 1.857 1.257l.994 2.486a2 2 0 0 0 1.857 1.257h.146a1.37 1.37 0 0 0 1.364 -1.494l-.864 -9.506h-8c0 -3 -3 -5 -6 -5l-3 6l2 2l3 -2" /><path d="M22 14v-2a3 3 0 0 0 -3 -3" /></svg>
+          </span>
+          <p>No {pane} clips yet.</p>
+          <AlertBell kind="any" targetId={pane} label={pane}>Alert me when a {pane} clip posts</AlertBell>
+          {pane !== "workouts" && <Link className="cm-btn" to="/tv?tab=workouts">See workouts</Link>}
+        </div>
+      )}
       {rows === null && !error && (
         <div className="wk-rail" role="status" aria-label="Loading workouts">
           {Array.from({ length: 3 }, (_, index) => <span key={index} className="wk-skel" />)}
@@ -214,7 +225,6 @@ export function WorkoutShelf({ pane = "workouts" }: { pane?: ShelfPane }) {
       )}
       {!filtered && shelves.map((row) => <WorkoutRail key={row.id} title={row.title} workouts={row.workouts} onOpen={setOpen} compact={shown.length < 4} />)}
       {pane === "workouts" && <HorsesToWatch selected={horseId} onPick={setHorseId} />}
-      {rows && !filtered && !shown.length && !error && <p>No clips yet.</p>}
       {open && <WorkoutPlayer workout={open} queue={rows ? relatedClips(open, rows) : []} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );
@@ -253,7 +263,7 @@ function WorkoutRail({ title, workouts, onOpen, compact = false }: { title: stri
     <div className="wk-row">
       <h3>{title}</h3>
       <div className="wk-rail-wrap">
-        {wide && !compact && (
+        {wide && !compact && workouts.length > 1 && (
           <button type="button" className="wk-arrow" aria-label={`Previous ${title}`} disabled={!edges.start} onClick={() => nudge(-1)}>‹</button>
         )}
         <div className={`wk-rail${compact ? " is-grid" : ""}`} ref={scroller}>
@@ -277,7 +287,7 @@ function WorkoutRail({ title, workouts, onOpen, compact = false }: { title: stri
           </article>
         ))}
         </div>
-        {wide && !compact && (
+        {wide && !compact && workouts.length > 1 && (
           <button type="button" className="wk-arrow" aria-label={`Next ${title}`} disabled={!edges.end} onClick={() => nudge(1)}>›</button>
         )}
       </div>
@@ -332,7 +342,10 @@ function HorsesToWatch({ selected, onPick }: { selected: string; onPick: (id: st
           {shown.map((horse) => (
             <li key={horse.id}>
               <button type="button" aria-pressed={selected === horse.id} onClick={() => onPick(selected === horse.id ? "" : horse.id)}>
-                {horse.posterUrl ? <img src={horse.posterUrl} alt="" /> : <span className="wk-horse-blank" aria-hidden="true" />}
+                <span className="wk-frame">
+                  {horse.posterUrl ? <img src={horse.posterUrl} alt="" /> : <span className="wk-horse-blank" aria-hidden="true" />}
+                  <span className="wk-brand-copy"><b>STAYBLZ.</b><strong>{horse.name}</strong></span>
+                </span>
                 <strong>{horse.name}</strong>
                 <small>{horse.clipCount} {horse.clipCount === 1 ? "clip" : "clips"}{horse.latest ? ` · ${horse.latest}` : ""}</small>
               </button>
@@ -521,7 +534,7 @@ function WorkoutPlayer({ workout, queue, onClose, onChange }: { workout: Workout
             <h3>Up next</h3>
             {queue.filter((clip) => clip.id !== workout.id).map((clip) => (
               <button key={clip.id} type="button" onClick={() => { setPlaying(false); onChange(clip); }}>
-                <img src={posterSrc(clip)} alt="" />
+                <span className="wk-frame wk-mini"><img src={posterSrc(clip)} alt="" /><span className="wk-brand-copy"><strong>{clipHorseName(clip)}</strong></span></span>
                 <span>
                   <strong>{clipHorseName(clip)}</strong>
                   <small>{clip.track}</small>

@@ -11,6 +11,11 @@
   min-width: 0;
   color: var(--gx-text);
 }
+/* Tab panels mount after the page entrance. Don't leave them invisible for the stagger delay. */
+.ws-page .wk,
+.ws-page .tvg-replays,
+.ws-page .tvg-shelf,
+.ws-page .tvg-live-now { animation: none; }
 .tvg *, .tvg *::before, .tvg *::after { box-sizing: border-box; }
 .tvg h1, .tvg h2, .tvg h3, .tvg p, .tvg ul, .tvg ol, .tvg dl, .tvg dd { margin: 0; }
 .tvg ul, .tvg ol { padding: 0; list-style: none; }
@@ -191,7 +196,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: var(--gx-gap, 14px);
-  align-items: stretch;
+  align-items: start;
 }
 .tvg-screen {
   position: relative;
@@ -574,7 +579,7 @@
 .tvg-screen.is-live { background: #0b0f0d; }
 .tvg-screen.is-live .tvg-player, .tvg-screen.is-live iframe, .tvg-screen.is-live video { opacity: 1; filter: none; }
 .tvg-hero-main p, .tvg-hero .tvg-kicker { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.tvg-hero { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-width: 0; max-width: 100%; }
+.tvg-hero { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-width: 0; max-width: 100%; overflow: hidden; }
 .tvg-hero .tvg-search { flex: 1; min-width: 0; }
 .tvg-hero h1 { font-size: 1.05rem; }
 .tvg-tabs {
@@ -671,6 +676,8 @@
   cursor: pointer;
 }
 .tvg-shelf-card .wk-brand { aspect-ratio: 16 / 9; border-radius: 16px; }
+.tvg-track-tile { position: relative; display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.tvg-track-tile .tv-bell { position: absolute; top: 8px; right: 8px; border: 0; box-shadow: none; }
 .tvg-preview { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border: 0; pointer-events: none; }
 .tvg-screen.is-billboard .tvg-screen-inner { background: linear-gradient(180deg, rgba(5, 12, 8, 0.15), rgba(5, 12, 8, 0.88)); }
 .tvg-suggest { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -889,7 +896,28 @@
   .tvg-side-head, .tvg-now, .tvg-side-time, .tvg-side-facts, .tvg-side-note, .tvg-side > .tvg-label, .tvg-live-list { grid-column: 1; }
   .tvg-side-foot { grid-column: 2; grid-row: 1 / span 4; margin-top: 0; padding-top: 0; border-top: 0; border-left: 1px solid var(--gx-border); padding-left: 20px; }
 }
+.tvg-live-poster {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  align-content: end;
+  gap: 4px;
+  padding: 16px;
+  background: linear-gradient(165deg, #f7fffb 0%, #d7f3e6 55%, #e7eef8 100%);
+  color: #14332c;
+  pointer-events: none;
+}
+.tvg-live-poster strong { font-size: 1.25rem; }
+.tvg-live-poster .wk-play { top: 16px; left: 16px; right: auto; }
 @media (max-width: 640px) {
+  .tvg { gap: 8px; }
+  .tvg-side { padding: 10px 12px; gap: 4px; }
+  .tvg-side-note { display: none; }
+  .tvg-stage:has(.is-live) .tvg-side-foot { display: none; }
+  .tvg-now { font-size: 1rem; }
+  .tvg-hero { padding: 4px 8px; }
+  .tvg-live-now .tvg-grid { grid-auto-columns: 100%; }
   .tvg-hero { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .tvg-status { justify-self: start; grid-row: 1; }
   .tvg-search { height: 48px; padding-left: 12px; }
@@ -898,9 +926,9 @@
   .tvg-search .tvg-btn { padding: 0 12px; }
   .tvg-screen { aspect-ratio: auto; min-height: 300px; border-radius: 16px; }
   .tvg-screen.has-bar { min-height: 0; }
-  .tvg-screen-bar { min-height: 60px; }
+  .tvg-screen-bar { min-height: 44px; padding: 4px 8px; }
   .tvg-back-live { padding: 0 12px; font-size: 0.8rem; }
-  .tvg-volume-btn { width: 44px; height: 44px; }
+  .tvg-volume-btn { width: 48px; height: 48px; }
   .tvg-screen-inner .tvg-icon { width: 40px; height: 40px; }
   .tvg-count-cell strong { min-width: 44px; }
   .tvg-side { display: flex; }
@@ -959,7 +987,7 @@
   /* Narrow phones: the volume control gets its own row in the strip, with a full-width slider. */
   .tvg-screen-bar { flex-wrap: wrap; row-gap: 6px; }
   .tvg-volume { order: 3; flex: 1 1 100%; }
-  .tvg-volume-range { flex: 1; width: auto; min-width: 0; height: 44px; }
+  .tvg-volume-range { flex: 1; width: auto; min-width: 0; height: 48px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .tvg-screen.is-live,

@@ -303,6 +303,7 @@ test("replays come from the YouTube feed, not /api/tv/replays", async ({ page })
   });
   await stubYouTube(page);
   await page.goto("/tv");
+  await page.getByRole("tab", { name: "Replays" }).click();
   const channel = page.getByRole("button", { name: /^Channel/ });
   await expect(channel).toContainText("All channels");
   await expect(page.getByRole("heading", { name: "Sunday night card" })).toBeVisible();

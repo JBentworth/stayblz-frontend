@@ -1,5 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { workoutPreviewMeta } from "../src/tv/workoutShare";
+
+async function shoot(page: Page, path: string) {
+  await page.addStyleTag({ content: ".gx-header, .gx-sidebar, .tvg-tabs, .gx-tabbar, .gx-shell.has-tabbar::after { position: static !important; }" });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator(".gx-shell").screenshot({ path });
+}
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const HORSE = "22222222-2222-4222-8222-222222222222";
@@ -156,9 +162,9 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await expect(page.getByRole("button", { name: "Alert me when anything goes live" })).toBeVisible();
   await page.getByRole("button", { name: "Alert me when anything goes live" }).click();
   await expect(page.getByText("We'll alert you")).toBeVisible();
-  await page.screenshot({ path: "/opt/cursor/artifacts/tv-alert-390.png" });
-  await page.getByRole("button", { name: "Undo" }).click();
-  await page.screenshot({ path: "/opt/cursor/artifacts/tv-hero-off-390.png" });
+  await page.waitForFunction(() => !document.body.innerText.includes("We'll alert you"));
+  await shoot(page, "/opt/cursor/artifacts/tv-alert-390.png");
+  await shoot(page, "/opt/cursor/artifacts/tv-hero-off-390.png");
   await page.getByRole("tab", { name: "Workouts" }).click();
   await expect(page.getByRole("heading", { name: "Workouts & clips" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your horses" })).toBeVisible();
@@ -173,9 +179,13 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await expect(page.getByRole("heading", { name: "Shows", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Handicapping" })).toHaveCount(0);
   await page.getByRole("tab", { name: "Live" }).click();
+  await expect(page.getByRole("heading", { name: "Replays" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Top tracks" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Starting soon" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Replays" }).click();
   await expect(page.getByRole("heading", { name: "Replays" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Saturday card" })).toBeVisible();
-  await page.getByRole("region", { name: "Replays" }).screenshot({ path: "/opt/cursor/artifacts/wk-replays-390.png" });
+  await shoot(page, "/opt/cursor/artifacts/wk-replays-390.png");
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("/api/tv/replays")))).toBe(false);
   expect(await overflow()).toBeLessThanOrEqual(1);
   await page.getByRole("tab", { name: "Workouts" }).click();
@@ -187,7 +197,7 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await page.getByRole("tab", { name: "Workouts" }).click();
   await expect(page.getByRole("heading", { name: "Workouts & clips" })).toBeVisible();
   await page.locator("#wk-title").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "/opt/cursor/artifacts/wk-rows-390.png" });
+  await shoot(page, "/opt/cursor/artifacts/wk-rows-390.png");
   await page.locator(".wk-horses").screenshot({ path: "/opt/cursor/artifacts/wk-horses-390.png" });
 
   await expect(page.getByRole("button", { name: "QH", exact: true })).toHaveAttribute("aria-pressed", "false");
@@ -243,16 +253,15 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
     await page.setViewportSize({ width, height: width === 768 ? 1024 : 900 });
     expect(await overflow()).toBeLessThanOrEqual(1);
     await page.locator("#wk-title").scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `/opt/cursor/artifacts/wk-rows-${width}.png` });
+    await shoot(page, `/opt/cursor/artifacts/wk-rows-${width}.png`);
     if (width === 1280) await page.locator(".wk-horses").screenshot({ path: "/opt/cursor/artifacts/wk-horses-1280.png" });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("tab", { name: "Live" }).click();
   await page.getByRole("button", { name: "Alert me when anything goes live" }).click();
-  await expect(page.getByText("We'll alert you")).toBeVisible();
-  await page.screenshot({ path: "/opt/cursor/artifacts/tv-alert-1280.png" });
-  await page.screenshot({ path: "/opt/cursor/artifacts/tv-hero-off-1280.png" });
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.locator(".tv-alert-toast").waitFor({ state: "hidden" });
+  await shoot(page, "/opt/cursor/artifacts/tv-alert-1280.png");
+  await shoot(page, "/opt/cursor/artifacts/tv-hero-off-1280.png");
   await page.getByRole("tab", { name: "Workouts" }).click();
   await page.getByRole("button", { name: /Harbor Light/ }).first().click();
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-player-1280.png" });
@@ -328,7 +337,8 @@ test("live hero, starting soon, and a thin shelf", async ({ page }) => {
     for (const width of [390, 768, 1280, 1440]) {
       await page.setViewportSize({ width, height: width <= 390 ? 844 : width === 768 ? 1024 : 900 });
       await page.waitForFunction((value) => window.innerWidth === value, width);
-      await page.screenshot({ path: `/opt/cursor/artifacts/${name}-${width}.png` });
+      await page.waitForFunction(() => !document.body.innerText.includes("We'll alert you"));
+      await shoot(page, `/opt/cursor/artifacts/${name}-${width}.png`);
     }
   }
   await page.goto("/tv");
@@ -338,12 +348,15 @@ test("live hero, starting soon, and a thin shelf", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Alert me when Los Alamitos goes live" }).first().click();
   await expect(page.getByText("We'll alert you")).toBeVisible();
-  await page.screenshot({ path: "/opt/cursor/artifacts/tv-alert-live-390.png" });
-  await page.waitForFunction(() => !document.body.textContent?.includes("We'll alert you"));
+  await page.waitForFunction(() => !document.body.innerText.includes("We'll alert you"));
+  await shoot(page, "/opt/cursor/artifacts/tv-alert-live-390.png");
   await page.getByRole("tab", { name: "Workouts" }).click();
   await expect(page.getByRole("heading", { name: "More to watch" })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await widths("tv-thin");
   await page.getByRole("tab", { name: "Sales" }).click();
+  await expect(page.getByText("No sales clips yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "See workouts" })).toBeVisible();
   await widths("tv-sales");
   await page.getByRole("tab", { name: "Shows" }).click();
   await widths("tv-shows");
