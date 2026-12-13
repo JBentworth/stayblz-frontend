@@ -1069,7 +1069,23 @@ a.sc-entry-name {
   box-sizing: border-box;
 }
 .sc-find-head, .sc-find-form, .sc-find-empty, .sc-find-links { display: grid; gap: 8px; }
+.sc-find-links.is-catalogs { grid-template-columns: 1fr 1fr 1fr; }
+.sc-find-links.is-catalogs .sc-tap { padding: 0 6px; font-size: 0.82rem; text-align: center; }
 .sc-find-lead { margin: 0; }
+.sc-auto { display: grid; gap: 8px; }
+.sc-wrong {
+  justify-self: start;
+  width: auto;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .sc-find-head { grid-template-columns: 1fr auto; align-items: center; }
 .sc-find-head h3, .sc-find-empty p, .sc-find-field span { margin: 0; }
 .sc-find-close { width: auto; min-width: 44px; }
