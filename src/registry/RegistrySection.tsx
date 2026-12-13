@@ -22,9 +22,9 @@ type Tab = "register" | "transfer" | "documents";
 const isTransfer = (doc: RegistryDocument) => /transfer/i.test(doc.category);
 
 /** My horses → horse profile → Register, Transfer, and Documents. One registry per breed. */
-export default function RegistrySection({ horse, onBreed }: { horse: HorseDetail; onBreed?: (patch: BreedPatch) => void }) {
+export default function RegistrySection({ horse, onBreed, documentsOnly = false }: { horse: HorseDetail; onBreed?: (patch: BreedPatch) => void; documentsOnly?: boolean }) {
   const breed = lockedBreed(horse.breed);
-  const [tab, setTab] = useState<Tab>(() => (window.location.hash === "#papers" ? "documents" : "register"));
+  const [tab, setTab] = useState<Tab>(() => (documentsOnly || window.location.hash === "#papers" ? "documents" : "register"));
   const [docs, setDocs] = useState<RegistryDocument[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<RegistryDocument | null>(null);
@@ -64,11 +64,13 @@ export default function RegistrySection({ horse, onBreed }: { horse: HorseDetail
       <BreedPicker horse={horse} withConfirm={false} onSaved={(patch) => onBreed?.(patch)} />
       <div className="cm-seg reg-seg" role="tablist" aria-label="Registry">
         {(
-          [
-            ["register", "Register"],
-            ["transfer", "Transfer"],
-            ["documents", "Documents"],
-          ] as const
+          (documentsOnly
+            ? [["documents", "Documents"]]
+            : [
+                ["register", "Register"],
+                ["transfer", "Transfer"],
+                ["documents", "Documents"],
+              ]) as ["register" | "transfer" | "documents", string][]
         ).map(([id, label]) => (
           <button
             key={id}

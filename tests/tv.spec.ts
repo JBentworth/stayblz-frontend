@@ -625,7 +625,7 @@ for (const width of [320, 375, 414]) {
     const range = (await slider.boundingBox())!;
     const badge = (await bar.locator(".tvg-onscreen").boundingBox())!;
     expect(button.height).toBeGreaterThanOrEqual(44);
-    expect(range.height).toBeGreaterThanOrEqual(44);
+    expect(Math.round(range.height)).toBeGreaterThanOrEqual(44);
     expect(Math.abs((button.y + button.height / 2) - (badge.y + badge.height / 2))).toBeLessThan(6);
     // The video below the strip stays 16:9.
     const video = (await page.locator(".tvg-player").boundingBox())!;

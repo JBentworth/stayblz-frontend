@@ -307,9 +307,9 @@ export default function HorseProfile() {
           {horse.mine && flags.registryDocumentCenter && (
             <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
           )}
-          {horse.mine && flags.registryFilings && !flags.registryDocumentCenter && (
+          {horse.mine && flags.registryFilings && (
             <SectionBoundary label="Registry filing">
-              <RegistrySection horse={horse} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />
+              <RegistrySection horse={horse} documentsOnly={flags.registryDocumentCenter} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />
             </SectionBoundary>
           )}
 
