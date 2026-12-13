@@ -24,6 +24,7 @@ import BreedConfirm from "../registry/BreedConfirm";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
 import { HorseViewer } from "../components/community/HorseShare";
 import { HorseWorkouts } from "../components/tv/WorkoutRows";
+import { HorseBroadcasts } from "../components/tv/RaceSheet";
 
 /** /community/horses/:id — one horse's profile: photos, details, race history and posts. */
 export default function HorseProfile() {
@@ -213,6 +214,7 @@ export default function HorseProfile() {
       </section>
 
       {flags.workoutVideos && <HorseWorkouts horseId={horse.id} horseName={horse.name} mine={horse.mine} />}
+      {flags.raceBroadcastLinks && <HorseBroadcasts horseId={horse.id} horseName={horse.name} />}
 
       <div className="cm-horse-layout">
         <div className="cm-horse-main">

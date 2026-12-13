@@ -798,6 +798,47 @@
 }
 .tvg-brand-poster small, .tvg-brand-poster b { font-size: 0.68rem; letter-spacing: 0.08em; font-weight: 800; }
 .tvg-brand-poster strong { font-size: 1rem; }
+.tvg-races-btn, .tvg-watch-pill, .tvg-race-jump { min-height: 44px; }
+.tvg-race-sheet { width: min(420px, 100%); }
+.tvg-race-list { list-style: none; margin: 0; padding: 0 16px 16px; display: grid; gap: 8px; }
+.tvg-race-jump {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tvg-race-jump em {
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gx-warn, #8a5a12);
+}
+.tvg-suggested { margin: 0; font-size: 0.78rem; color: var(--gx-muted); }
+.tvg-horse-races { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tvg-horse-races li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tvg-horse-races small, .tvg-horse-races span { display: block; color: var(--gx-muted); font-size: 0.78rem; }
+.tvg-watch-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink, #fff);
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
 .tvg-card.is-playing { border-color: color-mix(in srgb, var(--gx-accent) 60%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gx-accent) 35%, transparent); }
 .tvg-duration.is-playing { font-family: inherit; font-weight: 700; color: var(--gx-accent-ink); background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); }
 .tvg-thumb-art {

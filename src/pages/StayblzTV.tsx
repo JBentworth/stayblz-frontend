@@ -9,6 +9,7 @@ import {
   formatDuration,
   normalize,
   ordinal,
+  useReplays,
   winnerOf,
   type Replay,
 } from "../components/tv/replays";
@@ -31,6 +32,8 @@ import "../components/tv/tv-glass.css";
 import { fmt, fmtDate, fmtDay } from "../appTime";
 import { WorkoutShelf } from "../components/tv/WorkoutRows";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
+import { useFeatures } from "../features/flags";
+import { RaceSheet, useVideoRaces } from "../components/tv/RaceSheet";
 
 /** A track that is live on its YouTube channel right now. */
 type LiveTrack = {
@@ -172,6 +175,8 @@ function Countdown({ to, now }: { to: string; now: number }) {
  * Race replays with results (GET /api/tv/replays, see replays.ts) show only once the server has them.
  */
 export default function StayblzTV() {
+  const flags = useFeatures();
+  const replayState = useReplays();
   const [status, setStatus] = useState<TvStatus | null>(null);
   const [error, setError] = useState("");
   const generation = useRef(0);
@@ -211,9 +216,9 @@ export default function StayblzTV() {
   const now = useClock(upcoming);
 
   /* ---------- Replays, search & filters (kept in the address) ---------- */
-  const replays: Replay[] = [];
-  const replaysLoading = false;
-  const replaysError = "";
+  const replays: Replay[] = flags.raceBroadcastLinks ? replayState.replays : [];
+  const replaysLoading = flags.raceBroadcastLinks && replayState.loading;
+  const replaysError = flags.raceBroadcastLinks ? replayState.error : "";
   const [params, setParams] = useSearchParams();
   const urlHorse = (params.get("horse") ?? "").slice(0, 60);
   const [horse, setHorse] = useState(urlHorse);
@@ -225,11 +230,12 @@ export default function StayblzTV() {
   }, [horse]);
   const track = params.get("track") ?? "";
   const surface = params.get("surface") ?? "";
-  /** Replays are the track channels from GET /api/tv/youtube. There is no /api/tv/replays. */
-  const yt = params.get("yt") || "all";
+  /** Result replays come from GET /api/tv/replays. YouTube channels stay available as All channels. */
+  const yt = params.get("yt") || (replays.length ? "" : "all");
   /** Broadcast type filter (?type=): "all" or a video kind. */
   const typeParam = params.get("type");
   const watchId = params.get("watch") ?? "";
+  const startSec = Math.max(0, Number(params.get("t")) || 0);
   function setParam(changes: Record<string, string>) {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(changes)) (v ? next.set(k, v) : next.delete(k));
@@ -346,6 +352,7 @@ export default function StayblzTV() {
     lastLiveKey.current = liveKey;
   }, [liveKey, reloadYouTube]);
   const watching = isVideoId(watchId) ? youtube.videos.find((v) => v.id === watchId) ?? null : null;
+  const videoRaces = useVideoRaces(watching?.id ?? "", flags.raceBroadcastLinks && !!watching);
   const screenRef = useRef<HTMLElement>(null);
   /** Pushes a history entry, so the browser's Back button also returns to live. */
   function watch(id: string) {
@@ -426,6 +433,12 @@ export default function StayblzTV() {
                 <span className="tvg-bar-title">
                 {watching ? `${watching.heading} · ${broadcastDate(watching)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
               </span>
+              {watching && (
+                <RaceSheet
+                  races={videoRaces}
+                  onJump={(seconds) => setParam({ watch: watching.id, t: seconds > 0 ? String(seconds) : "" })}
+                />
+              )}
               {(watching || (current && !passNeeded)) && <VolumeControl key={watching?.id ?? current?.id} screen={screenRef} />}
               {watching && (
                 <button type="button" className="tvg-btn tvg-btn-primary tvg-back-live" onClick={() => watch("")}>
@@ -444,9 +457,9 @@ export default function StayblzTV() {
           {watching ? (
               <div className="tvg-player">
                 <iframe
-                  key={watching.id}
+                  key={`${watching.id}-${startSec}`}
                   className="tv-video tv-embed"
-                  src={withPlayerApi(replayEmbedUrl(watching.id))}
+                  src={withPlayerApi(replayEmbedUrl(watching.id, startSec))}
                   title={`Replay: ${watching.heading}, ${broadcastDate(watching)}`}
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                   allowFullScreen
@@ -538,6 +551,7 @@ export default function StayblzTV() {
               video={watching}
               channel={channelName(watching.channelId)}
               backLabel={backLabel}
+              startSec={startSec}
               onBack={() => watch("")}
             />
           ) : (
@@ -1088,7 +1102,7 @@ function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVi
 }
 
 /** Side panel while a YouTube replay plays in the main screen. */
-function WatchingPanel({ video: v, channel, backLabel, onBack }: { video: YouTubeVideo; channel: string; backLabel: string; onBack: () => void }) {
+function WatchingPanel({ video: v, channel, backLabel, startSec, onBack }: { video: YouTubeVideo; channel: string; backLabel: string; startSec: number; onBack: () => void }) {
   const views = viewCount(v.views);
   return (
     <>
@@ -1108,7 +1122,7 @@ function WatchingPanel({ video: v, channel, backLabel, onBack }: { video: YouTub
       {(v.highlight || v.kind !== "card") && <p className="tvg-side-note">{v.highlight ?? v.description}</p>}
       <div className="tvg-side-foot">
         <p>
-          <a href={watchUrl(v.id)} target="_blank" rel="noopener noreferrer">Open on YouTube</a> · {v.title}
+          <a href={watchUrl(v.id, startSec)} target="_blank" rel="noopener noreferrer">Open on YouTube</a> · {v.title}
         </p>
         <button type="button" className="tvg-btn tvg-btn-primary" onClick={onBack}>
           {backLabel}
