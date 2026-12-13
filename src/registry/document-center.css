@@ -326,6 +326,22 @@
   .fw-step-pane, .fw-screen { flex: 0 0 auto; min-height: 0; }
   .fw-dock { position: static; margin-top: 16px; }
 }
+@media (max-width: 640px) {
+  .fw-body:has(.fw-sign) {
+    align-self: stretch;
+    overflow: auto;
+    max-height: 100%;
+  }
+  .fw-sign { min-height: 100%; }
+  .fw-sign .fw-dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    margin-top: auto;
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+    background: var(--gx-surface-solid, #f6f7f6);
+  }
+}
 .fw-screen, .fw-actions, .fw-choice, .fw-split { display: grid; gap: 10px; min-width: 0; }
 .fw-screen { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; padding-bottom: 8px; }
 .fw-step-pane { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; }
@@ -366,11 +382,23 @@
   cursor: pointer;
 }
 .fw-tile strong { color: var(--gx-text); }
-.fw-angle { display: grid; justify-items: center; gap: 4px; width: 100%; }
+.fw-angle { position: relative; display: grid; justify-items: center; width: 100%; }
 .fw-guide { width: 72px; height: 72px; }
 .fw-guide.is-line { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.fw-guide.is-line path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.fw-angle-cue { font-size: 0.68rem; font-weight: 750; color: var(--gx-text); letter-spacing: 0.02em; }
+.fw-guide.is-line path, .fw-guide.is-line ellipse, .fw-guide.is-line circle { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fw-angle-badge {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  width: 46px;
+  height: 24px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: var(--gx-surface-solid, #fff);
+  border: 1px solid var(--gx-border);
+  color: var(--gx-accent);
+}
+.fw-angle-badge path, .fw-angle-badge circle { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fw-leg-label { margin: 4px 0 0; font-size: 0.84rem; font-weight: 750; }
 .fw-tile img, .jc-thumbs img { width: 100%; height: 88px; object-fit: cover; border-radius: 12px; }
 .fw-check {
@@ -429,10 +457,10 @@
 .fw-library.cm-btn { width: 100%; justify-content: center; position: relative; color: var(--gx-accent-ink); }
 .fw-sign, .fw-sign-frame { min-width: 0; max-width: 100%; }
 .fw-sign-frame { position: relative; }
-.fw-sign-pages { max-height: 42vh; overflow: auto; background: var(--gx-surface-solid, #f6f7f6); scroll-behavior: smooth; max-width: 100%; min-width: 0; }
+.fw-sign-pages { max-height: 42vh; overflow: auto; background: var(--gx-surface-solid, #f6f7f6); scroll-behavior: smooth; max-width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .fw-sign.is-pad .fw-sign-pages { max-height: 30vh; }
 .fw-sign { overflow: hidden; max-width: 100%; }
-.fw-sign-pages .pdf-page { position: relative; width: 100%; max-width: 100%; margin: 0 auto 8px; overflow: visible; padding-top: 18px; }
+.fw-sign-pages .pdf-page { position: relative; max-width: 100%; margin: 0 auto 8px; overflow: visible; padding-top: 22px; }
 .fw-sign-pages canvas { display: block; max-width: 100%; height: auto; }
 .fw-zoom-hint { margin: 0; color: var(--gx-accent); font-size: 0.84rem; font-weight: 750; }
 .fw-zoom-btn {
@@ -463,8 +491,9 @@
 .fw-sign-spot {
   position: absolute;
   box-sizing: border-box;
-  border: 2px solid var(--gx-accent);
-  border-radius: 8px;
+  border: 0;
+  border-bottom: 2px solid var(--gx-accent);
+  border-radius: 0;
   background: transparent;
   color: var(--gx-text);
   pointer-events: none;
@@ -472,11 +501,11 @@
 .fw-sign-spot span {
   position: absolute;
   left: 0;
-  bottom: calc(100% + 5px);
+  bottom: calc(100% + 6px);
   display: block;
   max-width: 100%;
   padding: 0 2px;
-  background: var(--gx-surface-solid, #fff);
+  background: #fff;
   color: var(--gx-text);
   font-size: 1em;
   font-weight: 650;
@@ -485,8 +514,8 @@
   overflow: hidden;
   pointer-events: none;
 }
-.fw-sign-spot.is-other { border-style: dashed; }
-.fw-sign-spot.is-signed { box-shadow: 0 0 0 3px var(--gx-accent-soft); }
+.fw-sign-spot.is-other { border-bottom-color: var(--gx-muted, #5d6b66); }
+.fw-sign-spot.is-signed { border-bottom-color: var(--gx-accent); }
 .fw-sign-list { margin: 0; padding-left: 18px; }
 .fw-pad { display: grid; gap: 8px; }
 @media (max-width: 800px) {
@@ -504,6 +533,7 @@
   .fw-pad canvas { height: 112px; }
 }
 .fw-summary { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fw-summary.fw-packet { padding: 14px 16px; }
 .fw-summary li { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-width: 0; }
 .jc-tools .fw-summary li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto; }
 .jc-tools .fw-summary .cm-btn { width: auto; min-width: 76px; }
@@ -550,7 +580,8 @@
   .fw-body { margin: 0 16px 12px; }
   .jc-split.is-frame, .jc-split.is-window { grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr); min-height: 0; }
   .jc-pane, .jc-skel, .jc-frame { min-height: 0; }
-  .fw-sign-pages { max-height: 68vh; min-height: 420px; }
+  .fw-sign-pages { max-height: none; height: min(72vh, 760px); min-height: 520px; overflow: auto; }
+  .fw-sign { overflow: visible; }
   .fw-dock { position: static; margin-top: 12px; }
 }
 .jc-tools, .jc-fallback, .jc-mail { display: grid; gap: 10px; min-width: 0; align-content: start; }

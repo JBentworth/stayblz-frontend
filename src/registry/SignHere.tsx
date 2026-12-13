@@ -68,6 +68,18 @@ export default function SignHere({
   const others = [...new Set(spots.filter((spot) => !spot.owner).map((spot) => spot.who))];
   const signed = placed.length;
 
+  function zoomToggle() {
+    if (whole) {
+      const mine = spots.find((spot) => spot.owner) ?? spots[0];
+      if (!mine) return;
+      setWhole(false);
+      setFocusId(mine.id);
+      return;
+    }
+    setWhole(true);
+    setFocusId("");
+  }
+
   async function placeAll() {
     if (!png || !shown || busy) return;
     setBusy(true);
@@ -103,10 +115,10 @@ export default function SignHere({
       {shown ? (
         <div className="fw-sign-frame">
           <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={whole ? "" : focusId} onSpots={setSpots} />
-          <button type="button" className="fw-zoom-btn" aria-label={whole ? "Zoom to a signature" : "Show whole form"} onClick={() => { if (whole && spots[0]) { setWhole(false); setFocusId(spots[0].id); } else { setWhole(true); setFocusId(""); } }}><ZoomInIcon /></button>
+          <button type="button" className="fw-zoom-btn" aria-label={whole ? "Zoom to my line" : "Show whole form"} onClick={() => zoomToggle()}><ZoomInIcon /></button>
         </div>
       ) : <div className="jc-skel" role="status">Preparing the form…</div>}
-      <button type="button" className="cm-btn" aria-pressed={whole} onClick={() => { setWhole(true); setFocusId(""); }}>Show whole form</button>
+      <button type="button" className="cm-btn" aria-pressed={whole} onClick={() => zoomToggle()}>{whole ? "Zoom to my line" : "Show whole form"}</button>
       {!!others.length && <p className="care-note">{others.join(" and ")} {others.length === 1 ? "signs" : "sign"} their own spots. Those stay blank.</p>}
       {mode === "digital" ? (
         <>
@@ -167,19 +179,20 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
       const found: Spot[] = [];
       const style = getComputedStyle(host);
       const cssWidth = Math.max(240, host.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
-      const availH = Math.max(280, host.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom));
+      const availH = Math.max(320, host.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom));
       const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
       for (let number = 1; number <= doc.numPages; number += 1) {
         const page = await doc.getPage(number);
         const unscaled = page.getViewport({ scale: 1 });
         const fit = focusId ? Math.min(cssWidth / unscaled.width, 1.15) : Math.min(cssWidth / unscaled.width, availH / unscaled.height);
+        const cssViewport = page.getViewport({ scale: fit });
         const viewport = page.getViewport({ scale: fit * pixelRatio });
         const canvas = document.createElement("canvas");
-        const displayWidth = unscaled.width * fit;
+        const displayWidth = cssViewport.width;
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
         canvas.style.width = `${displayWidth}px`;
-        canvas.style.height = `${displayWidth * (unscaled.height / unscaled.width)}px`;
+        canvas.style.height = `${cssViewport.height}px`;
         const holder = document.createElement("div");
         holder.className = "pdf-page";
         holder.dataset.page = String(number);
@@ -194,8 +207,8 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
           const rect = note.rect;
           if (!isSignatureField(name, fieldType) || !rect || rect.length < 4) return;
           const [x1, y1, x2, y2] = rect as number[];
-          const [vx1, vy1] = viewport.convertToViewportPoint(x1, y1);
-          const [vx2, vy2] = viewport.convertToViewportPoint(x2, y2);
+          const [vx1, vy1] = cssViewport.convertToViewportPoint(x1, y1);
+          const [vx2, vy2] = cssViewport.convertToViewportPoint(x2, y2);
           const signer = signerOf(name, formKey);
           found.push({
             id: `${number}-${name}-${index}`,
@@ -207,8 +220,8 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
             top: Math.min(vy1, vy2),
             width: Math.abs(vx2 - vx1),
             height: Math.abs(vy2 - vy1),
-            pageWidth: viewport.width,
-            pageHeight: viewport.height,
+            pageWidth: cssViewport.width,
+            pageHeight: cssViewport.height,
             rect: { page: number, x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) },
           });
         });
