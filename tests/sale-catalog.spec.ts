@@ -184,6 +184,7 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
     }
     await page.goto(`/auction/catalog/${HORSE}/fixture-ft-155`);
     await expect(page.getByRole("heading", { name: "Dark Bay or Brown Filly", level: 1 })).toBeVisible();
+    await expect(page.locator(".sc-ped-subject strong, .sc-subject strong").locator("visible=true").first()).toHaveText("Dark Bay/Br. Filly");
     await expect(page.getByText("Barn 2")).toBeVisible();
     await expect(page.getByText("Consigned by Indian Creek, Agent")).toBeVisible();
     await expect(page.locator(".sc-paper").locator("text=Omaha Beach").locator("visible=true").first()).toBeVisible();

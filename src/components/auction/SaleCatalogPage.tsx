@@ -1,5 +1,5 @@
 import { toBlob } from "html-to-image";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import Brand from "../Brand";
 import Modal from "../Modal";
@@ -188,7 +188,7 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           <summary>
             <span>Full family · 2nd & 3rd dam</span>
             {page.dams.slice(1).some((dam) => dam.paragraphs.some((block) => block.updatedMarker)) && (
-              <span className="sc-family-flag"><span className="sc-arrow" aria-hidden="true">▸</span> Updated</span>
+              <span className="sc-family-flag" aria-label="Updated since the sale">▸</span>
             )}
             <span className="sc-chevron" aria-hidden="true" />
           </summary>
@@ -222,6 +222,11 @@ function consignorLine(value: string): string {
   return /^consigned by\b/i.test(text) ? text : `Consigned by ${text}`;
 }
 
+/** Catalog subjects are "Dark Bay/Br. Filly", never a stray " ." after the sex. */
+function pedigreeSubject(value: string): string {
+  return value.replace(/(?:\s+\.)+$/, "").trim();
+}
+
 function horseLabel(horse: CatalogHorse): string {
   if (!horse.name) return "—";
   if (!horse.year || horse.name.includes(horse.year)) return horse.name;
@@ -243,7 +248,7 @@ function PedName({ horse }: { horse: CatalogHorse }) {
 function MobilePedigree({ page }: { page: SaleCatalogPage }) {
   const ped = page.pedigree;
   const foaled = showDate(page.foalingDate);
-  const subject = ped.subject.endsWith(".") ? ped.subject : `${ped.subject} .`;
+  const subject = pedigreeSubject(ped.subject);
   return (
     <div className="sc-stack" role="group" aria-label="Three-generation pedigree">
       <p className="sc-ped-subject"><strong>{subject}</strong>{foaled ? <span>{foaled}</span> : null}</p>
@@ -276,7 +281,7 @@ function PhoneSide({ title, horse, lines }: { title: string; horse: CatalogHorse
 function PedigreeBracket({ page }: { page: SaleCatalogPage }) {
   const ped = page.pedigree;
   const foaled = showDate(page.foalingDate);
-  const subject = ped.subject.endsWith(".") ? ped.subject : `${ped.subject} .`;
+  const subject = pedigreeSubject(ped.subject);
   return (
     <div className="sc-ped-scroll">
       <div className="sc-ped" role="group" aria-label="Three-generation pedigree">
@@ -353,8 +358,12 @@ function Runs({ block, className }: { block: CatalogBlock; className?: string })
 }
 
 function Run({ run }: { run: CatalogRun }) {
+  const style: CSSProperties = {};
+  if (run.bold) style.fontWeight = 700;
+  if (run.caps) style.textTransform = "uppercase";
+  if (run.updated) style.color = "#c4161c";
   return (
-    <span className={`sc-run${run.strike ? " sc-old" : ""}${run.updated ? " sc-new" : ""}`} data-bold={run.bold ? "true" : "false"} data-caps={run.caps ? "true" : "false"}>
+    <span className={`sc-run${run.strike ? " sc-old" : ""}${run.updated ? " sc-new" : ""}`} style={style} data-bold={run.bold ? "true" : "false"} data-caps={run.caps ? "true" : "false"}>
       {run.text}
     </span>
   );
@@ -431,15 +440,6 @@ function setMeta(selector: string, value: string): () => void {
   return () => el.setAttribute("content", previous);
 }
 
-function shortCatalogUrl(href: string): string {
-  try {
-    const url = new URL(href);
-    return `${url.host}${url.pathname}`;
-  } catch {
-    return href.replace(/^https?:\/\//, "");
-  }
-}
-
 function CatalogShare({ page, title, description, path, onClose }: { page: SaleCatalogPage; title: string; description: string; path: string; onClose: () => void }) {
   const [notice, setNotice] = useState("");
   const exportRef = useRef<HTMLDivElement>(null);
@@ -449,6 +449,14 @@ function CatalogShare({ page, title, description, path, onClose }: { page: SaleC
     if (!node) return;
     setNotice("");
     try {
+      const sire = node.querySelector(".sc-sire");
+      if (sire && sire.scrollHeight > sire.clientHeight + 2 && sire.parentElement && !sire.parentElement.querySelector(".sc-export-ellipsis")) {
+        sire.parentElement.classList.add("is-clamped");
+        const mark = document.createElement("span");
+        mark.className = "sc-export-ellipsis";
+        mark.textContent = "…";
+        sire.parentElement.appendChild(mark);
+      }
       const blob = await toBlob(node, { width: 1080, height: 1350, pixelRatio: 1, cacheBust: true });
       if (!blob) throw new Error("empty");
       const file = new File([blob], "stayblz-catalog.png", { type: "image/png" });
@@ -505,40 +513,47 @@ function CatalogShare({ page, title, description, path, onClose }: { page: SaleC
       {notice && <p className="sc-notice" role="status">{notice}</p>}
       <div className="sc-export-host" aria-hidden="true">
         <div className="sc-export" ref={exportRef}>
-          <CompactExport page={page} url={shortCatalogUrl(url)} />
+          <CompactExport page={page} />
         </div>
       </div>
     </Modal>
   );
 }
 
-function CompactExport({ page, url }: { page: SaleCatalogPage; url: string }) {
+function CompactExport({ page }: { page: SaleCatalogPage }) {
   const when = showDate(page.saleDate);
   const first = page.dams[0];
   return (
     <>
-      <header className="sc-id">
-        <p className="sc-sheet-mark">
-          <Brand />
-          <span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span>
-        </p>
-        <p className="sc-barn">{page.barn}</p>
-        <p className="sc-hipno"><span>Hip No.</span><strong>{page.hip}</strong></p>
-        <p className="sc-consignor">{consignorLine(page.consignor)}</p>
-        <h1 className="sc-title">{page.title}</h1>
-      </header>
-      {when && <p className="sc-export-sale">{page.saleName}{page.saleName ? " · " : ""}{when}</p>}
-      <MobilePedigree page={page} />
-      {page.sireParagraph.runs.length > 0 && <Runs block={page.sireParagraph} className="sc-sire" />}
-      {first && <DamBlock dam={first} />}
-      <footer className="sc-foot">
-        <div className="sc-flags">
-          {page.footerFlags.map((flag) => <p key={flag}>{flag}</p>)}
+      <div className="sc-export-strip">
+        <Brand />
+        <div>
+          <p className="sc-word">STAYBLZ<span className="sc-dot">.</span></p>
+          {(page.saleName || when) && <p className="sc-export-sale">{page.saleName}{when ? ` · ${when}` : ""}</p>}
         </div>
-        <p className="sc-site">stayblz-app.com</p>
-        {page.dateCode && <p className="sc-datecode">{page.dateCode}</p>}
-      </footer>
-      <p className="sc-export-url">{url}</p>
+      </div>
+      <div className="sc-export-sheet">
+        <header className="sc-id">
+          <p className="sc-sheet-mark">
+            <Brand />
+            <span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span>
+          </p>
+          <p className="sc-barn">{page.barn}</p>
+          <p className="sc-hipno"><span>Hip No.</span><strong>{page.hip}</strong></p>
+          <p className="sc-consignor">{consignorLine(page.consignor)}</p>
+          <h1 className="sc-title">{page.title}</h1>
+        </header>
+        <MobilePedigree page={page} />
+        {page.sireParagraph.runs.length > 0 && <Runs block={page.sireParagraph} className="sc-sire" />}
+        {first && <DamBlock dam={first} />}
+        <footer className="sc-foot">
+          <div className="sc-flags">
+            {page.footerFlags.map((flag) => <p key={flag}>{flag}</p>)}
+          </div>
+          <p className="sc-site">stayblz-app.com</p>
+          {page.dateCode && <p className="sc-datecode">{page.dateCode}</p>}
+        </footer>
+      </div>
     </>
   );
 }

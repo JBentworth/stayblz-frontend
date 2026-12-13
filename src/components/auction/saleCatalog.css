@@ -493,6 +493,7 @@ a.sc-entry-name {
 .sc-foot p { margin: 0; font-weight: 700; }
 .sc-datecode { margin-top: 0; font-weight: 700; justify-self: end; }
 
+.sc-racing { padding: 16px; box-sizing: border-box; }
 .sc-racing h2 { margin: 0 0 6px; font-size: 1.15rem; }
 .sc-racing p { margin: 0 0 6px; }
 .sc-racing a { color: inherit; min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; }
@@ -578,33 +579,88 @@ a.sc-entry-name {
   width: 1080px;
   height: 1350px;
   box-sizing: border-box;
-  padding: 72px 80px 64px;
-  background: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+  padding: 64px 72px;
+  background: #e7eef0;
   color: #111;
   font-family: Helvetica, Arial, "Nimbus Sans", sans-serif;
-  font-size: 28px;
+  font-size: 30px;
   line-height: 1.35;
   overflow: hidden;
 }
-.sc-export .sc-stack { display: block !important; margin: 12px 0 20px; font-size: 26px; line-height: 1.3; }
-.sc-export .sc-ped-subject { display: flex; flex-direction: column; gap: 4px; }
-.sc-export .sc-ped-subject span { display: block; font-weight: 400; }
+.sc-export-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+.sc-export-strip .ld-brand-symbol { width: 42px; height: 42px; flex: none; }
+.sc-export-strip .sc-word { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: 0.14em; }
+.sc-export-sale { margin: 2px 0 0; font-size: 22px; font-weight: 600; }
+.sc-export-sheet {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 36px 48px 32px;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 10px 28px rgba(15, 23, 42, 0.08);
+}
+.sc-export .sc-id { gap: 2px 16px; }
+.sc-export .sc-sheet-mark { margin: 0 0 8px; color: rgba(17, 17, 17, 0.6); }
+.sc-export .sc-sheet-mark .ld-brand-symbol { width: 36px; height: 36px; }
+.sc-export .sc-sheet-mark .sc-word { font-size: 22px; letter-spacing: 0.16em; font-weight: 700; }
+.sc-export .sc-barn { font-weight: 700; font-size: 28px; }
+.sc-export .sc-hipno span { font-size: 18px; font-weight: 700; letter-spacing: 0.06em; }
+.sc-export .sc-hipno strong { font-size: 72px; line-height: 0.9; font-weight: 800; }
+.sc-export .sc-consignor { text-align: center; font-weight: 700; font-size: 28px; }
+.sc-export .sc-title { font-size: 40px; margin: 8px 0 12px; text-align: center; font-weight: 800; }
+.sc-export .sc-stack { display: block !important; margin: 8px 0 16px; font-size: 28px; line-height: 1.25; }
 .sc-export .sc-ped-scroll { display: none !important; }
+.sc-export .sc-ped-subject { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; }
+.sc-export .sc-ped-subject strong { font-weight: 700; }
+.sc-export .sc-ped-subject span { display: block; font-weight: 400; }
+.sc-export .sc-side { margin: 0 0 8px; }
+.sc-export .sc-side-kicker {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+.sc-export .sc-side-root { display: flex; flex-direction: column; margin: 0; font-weight: 700; font-size: 28px; }
+.sc-export .sc-ped-year { display: block; font-weight: 400; }
+.sc-export .sc-side-kids { margin: 4px 0 0; padding-left: 16px; border-left: 2px solid #222; }
+.sc-export .sc-side-kids p { margin: 0; font-size: 26px; line-height: 1.3; }
+.sc-export .sc-side-mid { font-weight: 700; }
+.sc-export .sc-side-greats { font-weight: 400; color: #444; }
 .sc-export .sc-sire {
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
+  display: block;
+  max-height: calc(1.35em * 4);
   overflow: hidden;
   font-size: 28px;
+  line-height: 1.35;
+  font-weight: 700;
   text-align: left;
+  margin: 8px 0;
 }
-.sc-export .sc-hipno strong { font-size: 88px; }
-.sc-export .sc-title { font-size: 40px; }
-.sc-export .sc-sheet-mark .ld-brand-symbol { width: 36px; height: 36px; }
-.sc-export .sc-sheet-mark .sc-word { font-size: 22px; }
-.sc-export .sc-site { font-size: 18px; }
-.sc-export-url { margin: 18px 0 0; text-align: center; font-size: 22px; color: rgba(17, 17, 17, 0.55); }
-.sc-export-sale { margin: 8px 0 0; text-align: center; font-size: 22px; }
+.sc-export .sc-line.is-clamped { position: relative; }
+.sc-export-ellipsis {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding-left: 28px;
+  font-weight: 700;
+  line-height: 1.35;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff 32%);
+}
+.sc-export .sc-dam-block h2 { margin: 10px 0 4px; font-size: 28px; font-weight: 700; }
+.sc-export .sc-gutter { border-left: 2px solid #222; padding-left: 14px; }
+.sc-export .sc-foot { margin-top: 16px; font-size: 22px; }
+.sc-export .sc-site { font-size: 18px; font-weight: 400; color: rgba(17, 17, 17, 0.45); }
 
 .sc-notice { margin: 8px 0 0; }
 
@@ -628,7 +684,10 @@ a.sc-entry-name {
 
 @media (max-width: 767px) {
   .sc-frame { padding: 0; }
-  .sc-page { padding: 0 12px 72px; max-width: none; gap: 4px; }
+  .gx-main.is-app:has(.sc-page) {
+    padding-bottom: calc(64px + var(--gx-tabbar-space, calc(86px + env(safe-area-inset-bottom)))) !important;
+  }
+  .sc-page { padding: 0 12px 8px; max-width: none; gap: 4px; }
   .sc-brand { margin: 0; gap: 6px; }
   .sc-brand > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   .sc-brand .sc-sale { margin: 0; font-size: 12px; }
@@ -656,8 +715,17 @@ a.sc-entry-name {
   }
   .sc-family summary::-webkit-details-marker { display: none; }
   .sc-family summary > span:first-child { flex: 1; min-width: 0; }
-  .sc-family-flag { display: inline-flex; align-items: center; gap: 4px; color: var(--gx-accent, #0d9f74); font-size: 12px; font-weight: 700; flex: none; }
-  .sc-family-flag .sc-arrow { position: static; left: auto; }
+  .sc-family summary { position: relative; padding-left: 16px; }
+  .sc-family-flag {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--gx-accent, #0d9f74);
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 1;
+  }
   .sc-family[open] .sc-chevron { transform: rotate(225deg); margin-top: 3px; }
   .sc-family-body {
     padding: 4px 0 12px;
