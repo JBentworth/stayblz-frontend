@@ -165,6 +165,8 @@ export function hipFrom(body: unknown): HipDetail | null {
         : null,
     media: mediaOf(inner.media),
     source_url: safeHttp(inner.source_url ?? inner.sourceUrl),
+    horse_id: str(inner.horse_id ?? inner.horseId),
+    catalog_page_id: str(inner.catalog_page_id ?? inner.catalogPageId),
   };
 }
 

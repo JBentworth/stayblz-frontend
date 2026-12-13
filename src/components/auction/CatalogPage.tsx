@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { auctionApi } from "./api";
 import { horseName, showDate, textOf } from "./format";
 import { BlackType, BreedBadge, CatalogFooter, DamProduce, ExampleNote, HorseIdentity, InFoal, MediaLinks, PedigreeTree, ResultBadge } from "./parts";
+import { FIXTURE_CATALOG_ID } from "./saleCatalog";
 import type { HipDetail } from "./types";
 import "./auction.css";
 
@@ -105,6 +106,18 @@ export default function CatalogPage() {
         </dl>
         <div className="auc-hero-foot">
           <ResultBadge status={hip.result?.status} price={hip.result?.price} currency={hip.result?.currency} buyer={hip.result?.buyer} />
+          {(hip.catalog_page_id && hip.horse_id) || state.example ? (
+            <Link
+              className="btn btn-quiet auc-no-print auc-catalog-link"
+              to={
+                hip.catalog_page_id && hip.horse_id
+                  ? `/auction/catalog/${encodeURIComponent(hip.horse_id)}/${encodeURIComponent(hip.catalog_page_id)}`
+                  : `/auction/catalog/fixture/${FIXTURE_CATALOG_ID}`
+              }
+            >
+              Sale catalog
+            </Link>
+          ) : null}
           <button type="button" className="btn btn-quiet auc-no-print" onClick={() => window.print()}>Print</button>
         </div>
       </header>

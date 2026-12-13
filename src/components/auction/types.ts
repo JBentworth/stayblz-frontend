@@ -69,6 +69,8 @@ export interface HipDetail {
   result?: { status?: string | null; price?: number | null; buyer?: string | null; currency?: string | null } | null;
   media?: HipMedia[];
   source_url?: string | null;
+  horse_id?: string | null;
+  catalog_page_id?: string | null;
 }
 
 export interface AuctionSale {
