@@ -15,17 +15,18 @@ async function samplePdf() {
   page.drawText("Sire    Golden Boi           Dam     Jess Mas", { x: 48, y: 656, size: 10, font });
   page.drawText("Foaled  2025                 Sex     Filly", { x: 48, y: 638, size: 10, font });
   page.drawText("SIGNATURES NEEDED", { x: 48, y: 600, size: 12, font: bold });
-  page.drawText("PLEASE SIGN HERE", { x: 48, y: 576, size: 9, font: bold });
-  page.drawText("SIGNATURE of owner of Dam at time of foaling", { x: 48, y: 560, size: 9, font });
-  page.drawText("PLEASE SIGN HERE", { x: 48, y: 520, size: 9, font: bold });
-  page.drawText("SIGNATURE of owner of Stallion at the time of breeding", { x: 48, y: 504, size: 9, font });
-  page.drawText("PLEASE SIGN HERE", { x: 48, y: 464, size: 9, font: bold });
-  page.drawText("Buyer signature", { x: 48, y: 448, size: 9, font });
-  page.drawText("Breeder's certificate stays with the stallion owner and the mare owner at breeding.", { x: 48, y: 400, size: 9, font });
+  page.drawText("Each line below is a signature. The highlight sits on that line.", { x: 48, y: 582, size: 9, font });
   const form = pdf.getForm();
-  form.createTextField("SIGNATURE of owner of Dam at time of foaling").addToPage(page, { x: 300, y: 548, width: 250, height: 28 });
-  form.createTextField("SIGNATURE of owner of Stallion at the time of breeding").addToPage(page, { x: 300, y: 492, width: 250, height: 28 });
-  form.createTextField("Buyer signature").addToPage(page, { x: 300, y: 436, width: 250, height: 28 });
+  const lines: [number, string][] = [
+    [520, "SIGNATURE of owner of Dam at time of foaling"],
+    [430, "SIGNATURE of owner of Stallion at the time of breeding"],
+    [340, "Buyer signature"],
+  ];
+  for (const [y, name] of lines) {
+    page.drawLine({ start: { x: 48, y }, end: { x: 540, y }, thickness: 0.8 });
+    form.createTextField(name).addToPage(page, { x: 48, y: y + 1, width: 492, height: 16 });
+  }
+  page.drawText("Breeder's certificate stays with the stallion owner and the mare owner at breeding.", { x: 48, y: 280, size: 9, font });
   form.updateFieldAppearances(font);
   return Buffer.from(await pdf.save());
 }
@@ -170,8 +171,11 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
     expect(await overflow()).toBeLessThanOrEqual(1);
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await settle(page);
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-sign-fit-390.png" });
   await page.getByRole("button", { name: /Mare owner at foaling/ }).click();
   await expect(page.locator(".fw-sign-spot.is-focus")).toBeVisible();
+  await page.waitForTimeout(200);
   await settle(page);
   await page.screenshot({ path: "/opt/cursor/artifacts/fw-sign-here-390.png" });
   taps += 1;

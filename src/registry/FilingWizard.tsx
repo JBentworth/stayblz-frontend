@@ -398,33 +398,20 @@ function CameraTile({ angle, preview, busy, onFile }: { angle: RegAngle; preview
 function AngleGuide({ angle }: { angle: RegAngle }) {
   const flip = angle === "right";
   return (
-    <svg className="fw-guide" viewBox="0 0 80 56" aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
+    <svg className="fw-guide is-fill" viewBox={angle === "left" || angle === "right" ? "0 0 140 96" : "0 0 80 96"} aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
       {angle === "front" && (
         <>
-          <path d="M28 18c2-8 8-12 12-12s10 4 12 12" />
-          <path d="M26 20c-4 2-6 8-4 14M54 20c4 2 6 8 4 14" />
-          <path d="M30 22h20" />
-          <path d="M32 28c2 8 4 16 2 22M48 28c-2 8-4 16-2 22" />
-          <circle className="fw-eye" cx="34" cy="16" r="1.1" />
-          <circle className="fw-eye" cx="46" cy="16" r="1.1" />
+          <path d="M34 3 30 14 24 20 22 46 20 52 28 56 52 56 60 52 58 46 56 20 50 14 46 3 40 13Z" />
+          <path d="M28 54 18 66 14 92 26 92 28 70 36 74 44 70 52 92 64 92 62 66 52 54Z" />
+          <circle className="fw-eye" cx="30" cy="34" r="1.7" />
+          <circle className="fw-eye" cx="50" cy="34" r="1.7" />
+          <circle className="fw-eye" cx="36" cy="54" r="1.2" />
+          <circle className="fw-eye" cx="44" cy="54" r="1.2" />
         </>
       )}
-      {angle === "rear" && (
-        <>
-          <path d="M40 8c6 2 8 8 6 14" />
-          <path d="M30 24c-2 4 0 10 4 12h12c4-2 6-8 4-12" />
-          <path d="M28 34c-2 8-2 14 0 18M52 34c2 8 2 14 0 18" />
-          <path d="M36 36c0 8 1 12 0 16M44 36c0 8-1 12 0 16" />
-        </>
-      )}
+      {angle === "rear" && <path d="M40 4 36 34 14 40C8 50 10 62 16 70L12 92h14l3-22h6l-2 22h16l2-22h6l3 22h14l-4-22c6-8 8-20 2-30L44 34Z" />}
       {(angle === "left" || angle === "right") && (
-        <>
-          <path d="M14 30c8-1 14-8 22-9 5 0 8 2 12 2 7 0 12-7 18-6" />
-          <path d="M58 16c3 1 6 4 5 8" />
-          <circle cx="66" cy="14" r="3.2" />
-          <path d="M18 30c1 8 1 14-1 18M30 30c1 8 2 14 0 18M44 28c1 8 1 14-1 18M56 26c1 8 2 14 0 18" />
-          <path d="M62 18c4-6 8-8 12-6" />
-        </>
+        <path d="M6 40 2 48 12 52 22 46 18 60 14 92 26 92 28 64 36 64 38 92 50 92 46 60 76 58 78 92 90 92 86 60 94 60 98 92 110 92 102 54 112 46 130 24 116 14 100 32 92 26 60 24 42 26 32 14 28 2 20 14 16 24 8 36Z" />
       )}
     </svg>
   );
@@ -516,7 +503,7 @@ function Details({
         {rows.map(([label, value]) => <li key={label}><span>{label}</span><strong>{value}</strong></li>)}
       </ul>
       {combined ? (
-        <div className="fw-dock">
+        <div className="fw-dock is-tight">
           <p className="care-note">Choose a speed. Nothing is selected until you tap.</p>
           <div className="fw-choice">
             <button type="button" className="fw-card" aria-pressed={speed === "regular"} onClick={() => onSpeed("regular")}><strong>Regular</strong><small>Standard handling</small></button>
@@ -719,9 +706,12 @@ function Send({
     <div className="fw-screen">
       <h3>Send it yourself</h3>
       <p>Stayblz never submits this form. Tap email or mail.</p>
-      <div className="fw-choice fw-dock" role="group" aria-label="How to send it">
-        {email && <button type="button" className="fw-card" aria-pressed={method === "email"} onClick={() => void chooseEmail()}><strong>Email</strong><small>{email}</small></button>}
-        {mail && <button type="button" className="fw-card" aria-pressed={method === "mail"} onClick={() => void chooseMail()}><strong>Mark as mailed</strong><small>{mail}</small></button>}
+      <div className="fw-dock">
+        <p className="fw-send-line">{title} · {horseName} · signed form</p>
+        <div className="fw-choice" role="group" aria-label="How to send it">
+          {email && <button type="button" className="fw-card" aria-pressed={method === "email"} onClick={() => void chooseEmail()}><strong>Email</strong><small>{email}</small></button>}
+          {mail && <button type="button" className="fw-card" aria-pressed={method === "mail"} onClick={() => void chooseMail()}><strong>Mark as mailed</strong><small>{mail}</small></button>}
+        </div>
       </div>
       {checklist.length > 0 && <ul className="fw-summary">{checklist.map((item) => <li key={item}><span>{item}</span></li>)}</ul>}
       {needConfirm && (

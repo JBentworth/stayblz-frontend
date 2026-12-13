@@ -74,6 +74,7 @@ export default function SignHere({
         <span className="fw-count" role="status">{signed} of {Math.max(spots.length, signed)} signed</span>
       </div>
       <p className="care-note">{mode === "digital" ? "Tap Sign all my spots when the signature looks right. Other people's spots stay blank." : inkNote(formKey)}</p>
+      <p className="fw-zoom-hint">Tap a name to zoom to that signature line.</p>
       {!!spots.length && (
         <div className="fw-sign-labels" role="group" aria-label="Signature spots">
           {spots.map((spot) => (
@@ -134,19 +135,25 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
       }
       host.replaceChildren();
       const found: Spot[] = [];
-      const width = Math.max(280, host.clientWidth - 8);
+      const style = getComputedStyle(host);
+      const cssWidth = Math.max(240, host.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+      const zoom = focusId ? 1.85 : 1;
+      const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
       for (let number = 1; number <= doc.numPages; number += 1) {
         const page = await doc.getPage(number);
         const unscaled = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: Math.min(1.4, width / unscaled.width) });
+        const fit = cssWidth / unscaled.width;
+        const viewport = page.getViewport({ scale: fit * zoom * pixelRatio });
         const canvas = document.createElement("canvas");
+        const displayWidth = cssWidth * zoom;
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
-        canvas.style.width = "100%";
-        canvas.style.height = "auto";
+        canvas.style.width = `${displayWidth}px`;
+        canvas.style.height = `${displayWidth * (unscaled.height / unscaled.width)}px`;
         const holder = document.createElement("div");
         holder.className = "pdf-page";
         holder.dataset.page = String(number);
+        holder.style.width = canvas.style.width;
         holder.appendChild(canvas);
         host.appendChild(holder);
         await page.render({ canvas, viewport }).promise;
@@ -193,17 +200,19 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
 }
 
 function zoomSpot(host: HTMLDivElement, spots: Spot[], focusId: string) {
-  host.querySelectorAll<HTMLElement>(".pdf-page").forEach((page) => {
-    page.classList.remove("is-zoomed");
-    page.style.transform = "";
-  });
+  host.querySelectorAll<HTMLElement>(".pdf-page").forEach((page) => page.classList.remove("is-zoomed"));
   if (!focusId) return;
   const spot = spots.find((item) => item.id === focusId);
   const page = spot ? host.querySelector<HTMLElement>(`[data-page="${spot.page}"]`) : null;
-  const mark = host.querySelector<HTMLElement>(`.fw-sign-spot.is-focus`);
+  const mark = host.querySelector<HTMLElement>(".fw-sign-spot.is-focus");
   if (!spot || !page || !mark) return;
   page.classList.add("is-zoomed");
-  mark.scrollIntoView({ block: "center", inline: "nearest" });
+  requestAnimationFrame(() => {
+    const hostRect = host.getBoundingClientRect();
+    const markRect = mark.getBoundingClientRect();
+    host.scrollTop += markRect.top - hostRect.top - host.clientHeight / 2 + markRect.height / 2;
+    host.scrollLeft += markRect.left - hostRect.left - 8;
+  });
 }
 
 function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[], focusId: string) {
