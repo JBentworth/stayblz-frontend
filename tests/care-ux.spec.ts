@@ -75,6 +75,12 @@ test("care screenshots at phone width", async ({ page }) => {
     }
     if (path === `/api/community/horses/${id}` && horses[id]) return route.fulfill({ json: { horse: horses[id] } });
     if (path.startsWith("/api/community/horses/") && path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
+    if (path.endsWith("/registry-documents") && path.includes(listed)) {
+      return route.fulfill({ json: { breed: "Quarter Horse", registry: "AQHA", groups: [{ category: "registration", documents: [{ key: "aqha_registration_application", title: "REGISTRATION APPLICATION", category: "registration", fillable: true, whoSigns: "The dam owner signs.", fees: [], feeNote: null, rush: { amountUsd: 100, label: "$100 rush" }, prefill: { total: 8, filled: 0, missing: [] }, filing: { status: "draft" }, submission: { methods: [{ type: "mail", address: "AQHA, Amarillo, TX" }], methodTypes: ["mail"], mailAddress: "AQHA, Amarillo, TX" } }] }] } });
+    }
+    if (path.endsWith("/registry-documents") && path.includes(tb)) {
+      return route.fulfill({ json: { breed: "Thoroughbred", registry: "Jockey Club", groups: [{ category: "registration", documents: [{ key: "jc_registration", title: "Registration Application", category: "registration", fillable: false, whoSigns: "The owner signs.", fees: [], feeNote: null, rush: null, prefill: { total: 8, filled: 0, missing: [] }, filing: { status: "draft" }, submission: { methods: [], methodTypes: [] }, onlineUrl: "https://www.registry.jockeyclub.com" }] }] } });
+    }
     if (path === `/api/my-horses/${listed}/filings/documents`) {
       return route.fulfill({
         json: {
@@ -137,17 +143,22 @@ test("care screenshots at phone width", async ({ page }) => {
   await page.getByRole("button", { name: "Close" }).click();
 
   await page.goto(`/community/horses/${listed}`);
-  await expect(page.getByRole("tab", { name: "Register", selected: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start filing" })).toBeVisible();
-  await page.locator(".reg-card").scrollIntoViewIfNeeded();
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Registration Application/i })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Register" })).toHaveCount(0);
+  await expect(page.getByText("Verified owner")).toHaveCount(0);
+  await page.locator("#horse-documents").scrollIntoViewIfNeeded();
 
   await page.goto(`/community/horses/${tb}`);
-  await page.getByRole("button", { name: "Start filing" }).click();
-  await expect(page.getByRole("heading", { name: "Foal Registration" })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Regular" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Rush/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Check current fee" }).first()).toBeVisible();
-  await page.locator(".fee-block").scrollIntoViewIfNeeded();
+  await expect(page.getByRole("heading", { name: "Jockey Club forms" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /embryo/i })).toHaveCount(0);
+  await page.getByRole("button", { name: /Registration Application/i }).click();
+  const tbDialog = page.getByRole("dialog");
+  await expect(tbDialog.getByRole("heading", { name: "Four photos" })).toBeVisible();
+  await expect(tbDialog.getByRole("button", { name: "Regular" })).toHaveCount(0);
+  await expect(tbDialog.getByRole("radio", { name: "Regular" })).toHaveCount(0);
+  await expect(tbDialog.getByRole("button", { name: "Mark submitted" })).toHaveCount(0);
   await shot("tb-filing-draft");
 
   await page.goto(`/community/horses/${review}`);
