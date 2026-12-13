@@ -1,0 +1,393 @@
+import { useEffect, useRef, useState } from "react";
+import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { inkNote, signatureMode } from "./aqhaSignature";
+import { drawSignatures, isSignatureField, signerOf, type PdfRect } from "./signSpots";
+
+type Spot = {
+  id: string;
+  name: string;
+  who: string;
+  owner: boolean;
+  page: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  pageWidth: number;
+  pageHeight: number;
+  rect: PdfRect;
+};
+
+const MEMORY_KEY = "stayblz.signature";
+
+/**
+ * Highlights every signature box on the owner's PDF copy.
+ * A drawn or typed signature stays in memory unless they opt in to this device.
+ * It is written only onto that PDF in the browser.
+ */
+export default function SignHere({
+  formKey,
+  bytes,
+  onInk,
+  onUploaded,
+  onStamped,
+  onContinue,
+}: {
+  formKey: string;
+  bytes: Uint8Array | null;
+  onInk: () => void;
+  onUploaded: () => void;
+  onStamped: (bytes: Uint8Array) => void;
+  onContinue: () => void;
+}) {
+  const mode = signatureMode(formKey, "AQHA");
+  const [spots, setSpots] = useState<Spot[]>([]);
+  const [placed, setPlaced] = useState<string[]>([]);
+  const [shown, setShown] = useState<Uint8Array | null>(bytes);
+  const [png, setPng] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setShown(bytes); }, [bytes]);
+
+  const ownerSpots = spots.filter((spot) => spot.owner);
+  const others = [...new Set(spots.filter((spot) => !spot.owner).map((spot) => spot.who))];
+  const signed = placed.length;
+
+  async function placeAll() {
+    if (!png || !shown || busy) return;
+    setBusy(true);
+    try {
+      const raw = new Uint8Array(await (await fetch(png)).arrayBuffer());
+      const next = await drawSignatures(shown, ownerSpots.map((spot) => spot.rect), raw);
+      setShown(next);
+      setPlaced(ownerSpots.map((spot) => spot.id));
+      onStamped(next);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fw-screen fw-sign">
+      <div className="fw-photo-head">
+        <h3>Sign here</h3>
+        <span className="fw-count" role="status">{signed} of {Math.max(spots.length, signed)} signed</span>
+      </div>
+      <p className="care-note">{mode === "digital" ? "Tap Sign all my spots when the signature looks right. Other people's spots stay blank." : inkNote(formKey)}</p>
+      {shown ? <SignSheet bytes={shown} formKey={formKey} placed={placed} onSpots={setSpots} /> : <div className="jc-skel" role="status">Preparing the form…</div>}
+      {!!others.length && <p className="care-note">{others.join(" and ")} {others.length === 1 ? "signs" : "sign"} their own spots. Those stay blank.</p>}
+      {mode === "digital" ? (
+        <>
+          <ul className="fw-sign-list">
+            {ownerSpots.map((spot) => <li key={spot.id}>{spot.who}</li>)}
+          </ul>
+          <SignaturePad onChange={setPng} />
+          {signed < ownerSpots.length ? (
+            <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!png || busy || ownerSpots.length === 0} onClick={() => void placeAll()}>Sign all my spots</button>
+          ) : (
+            <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onContinue}>Continue</button>
+          )}
+        </>
+      ) : (
+        <div className="fw-actions">
+          <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!bytes} onClick={onInk}>Print and sign in ink</button>
+          <label className="cm-btn">
+            Snap or upload the signed form
+            <input className="dc-file" type="file" accept="image/*,application/pdf" capture="environment" aria-label="Signed form" onChange={(event) => { if (event.target.files?.[0]) onUploaded(); }} />
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SignSheet({ bytes, formKey, placed, onSpots }: { bytes: Uint8Array; formKey: string; placed: string[]; onSpots: (spots: Spot[]) => void }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const spotsRef = useRef<Spot[]>([]);
+  const onSpotsRef = useRef(onSpots);
+  onSpotsRef.current = onSpots;
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let cancel = false;
+    void (async () => {
+      const pdfjs = await import("pdfjs-dist");
+      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+      const task = pdfjs.getDocument({ data: bytes.slice() });
+      const doc = await task.promise;
+      if (cancel || !hostRef.current) {
+        await task.destroy();
+        return;
+      }
+      host.replaceChildren();
+      const found: Spot[] = [];
+      const width = Math.max(280, host.clientWidth - 8);
+      for (let number = 1; number <= doc.numPages; number += 1) {
+        const page = await doc.getPage(number);
+        const unscaled = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(1.4, width / unscaled.width) });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        const holder = document.createElement("div");
+        holder.className = "pdf-page";
+        holder.dataset.page = String(number);
+        holder.appendChild(canvas);
+        host.appendChild(holder);
+        await page.render({ canvas, viewport }).promise;
+        const notes = await page.getAnnotations();
+        notes.forEach((note, index) => {
+          const name = typeof note.fieldName === "string" ? note.fieldName : "";
+          const fieldType = typeof note.fieldType === "string" ? note.fieldType : "";
+          const rect = note.rect;
+          if (!isSignatureField(name, fieldType) || !rect || rect.length < 4) return;
+          const [x1, y1, x2, y2] = rect as number[];
+          const [vx1, vy1] = viewport.convertToViewportPoint(x1, y1);
+          const [vx2, vy2] = viewport.convertToViewportPoint(x2, y2);
+          const signer = signerOf(name, formKey);
+          found.push({
+            id: `${number}-${name}-${index}`,
+            name,
+            who: signer.who,
+            owner: signer.owner,
+            page: number,
+            left: Math.min(vx1, vx2),
+            top: Math.min(vy1, vy2),
+            width: Math.abs(vx2 - vx1),
+            height: Math.abs(vy2 - vy1),
+            pageWidth: viewport.width,
+            pageHeight: viewport.height,
+            rect: { page: number, x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) },
+          });
+        });
+      }
+      if (!cancel) {
+        if (found.length || spotsRef.current.length === 0) {
+          spotsRef.current = found;
+          onSpotsRef.current(found);
+        }
+        paintSpots(host, spotsRef.current, placed);
+        const first = host.querySelector<HTMLElement>(".fw-sign-spot");
+        if (first) host.scrollTop = Math.max(0, first.offsetTop - 8);
+      }
+      await task.destroy();
+    })().catch(() => undefined);
+    return () => { cancel = true; };
+  }, [bytes, formKey, placed]);
+
+  return <div className="pdf-pages gx-glass fw-sign-pages" ref={hostRef} aria-label="Signature spots" />;
+}
+
+function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[]) {
+  host.querySelectorAll(".fw-sign-spot").forEach((node) => node.remove());
+  for (const spot of spots) {
+    const page = host.querySelector<HTMLElement>(`[data-page="${spot.page}"]`);
+    if (!page) continue;
+    const mark = document.createElement("div");
+    mark.className = `fw-sign-spot${spot.owner ? "" : " is-other"}${placed.includes(spot.id) ? " is-signed" : ""}`;
+    mark.style.left = `${(spot.left / spot.pageWidth) * 100}%`;
+    mark.style.top = `${(spot.top / spot.pageHeight) * 100}%`;
+    mark.style.width = `${(spot.width / spot.pageWidth) * 100}%`;
+    mark.style.height = `${(spot.height / spot.pageHeight) * 100}%`;
+    const caption = document.createElement("span");
+    caption.textContent = placed.includes(spot.id) ? `${spot.who} · signed` : spot.who;
+    mark.appendChild(caption);
+    page.appendChild(mark);
+  }
+}
+
+function SignaturePad({ onChange }: { onChange: (png: string) => void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const history = useRef<ImageData[]>([]);
+  const drawing = useRef(false);
+  const [remember, setRemember] = useState(false);
+  const [typed, setTyped] = useState("");
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    fit(canvas);
+    const saved = localStorage.getItem(MEMORY_KEY);
+    if (!saved) return;
+    setRemember(true);
+    const image = new Image();
+    image.onload = () => {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      onChange(saved);
+    };
+    image.src = saved;
+  }, [onChange]);
+
+  function emit() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const url = cropInk(canvas);
+    onChange(url);
+    if (remember) localStorage.setItem(MEMORY_KEY, url);
+  }
+
+  function pointer(event: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    return { x: ((event.clientX - rect.left) / rect.width) * canvas.width, y: ((event.clientY - rect.top) / rect.height) * canvas.height };
+  }
+
+  function down(event: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    const point = pointer(event);
+    if (!canvas || !ctx || !point) return;
+    history.current.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+    if (history.current.length > 20) history.current.shift();
+    drawing.current = true;
+    canvas.setPointerCapture(event.pointerId);
+    ctx.strokeStyle = inkColor(canvas);
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(point.x, point.y);
+  }
+
+  function move(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (!drawing.current) return;
+    const ctx = canvasRef.current?.getContext("2d");
+    const point = pointer(event);
+    if (!ctx || !point) return;
+    ctx.lineTo(point.x, point.y);
+    ctx.stroke();
+  }
+
+  function up() {
+    if (!drawing.current) return;
+    drawing.current = false;
+    emit();
+  }
+
+  function clear() {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    history.current = [];
+    setTyped("");
+    onChange("");
+    if (remember) localStorage.removeItem(MEMORY_KEY);
+  }
+
+  function undo() {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    const previous = history.current.pop();
+    if (!canvas || !ctx || !previous) return;
+    ctx.putImageData(previous, 0, 0);
+    emit();
+  }
+
+  function typeName(value: string) {
+    setTyped(value);
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!value.trim()) {
+      onChange("");
+      return;
+    }
+    ctx.fillStyle = inkColor(canvas);
+    ctx.save();
+    ctx.translate(28, canvas.height / 2 + 18);
+    ctx.transform(1, -0.04, -0.22, 1, 0, 0);
+    ctx.font = "italic 72px \"Liberation Serif\", \"DejaVu Serif\", serif";
+    ctx.fillText(value, 0, 0);
+    ctx.restore();
+    emit();
+  }
+
+  function toggleRemember() {
+    const next = !remember;
+    setRemember(next);
+    if (!next) {
+      localStorage.removeItem(MEMORY_KEY);
+      return;
+    }
+    const canvas = canvasRef.current;
+    if (canvas && pngHasInk(canvas)) localStorage.setItem(MEMORY_KEY, canvas.toDataURL("image/png"));
+  }
+
+  return (
+    <div className="fw-pad">
+      <canvas
+        ref={canvasRef}
+        aria-label="Signature"
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+      />
+      <div className="fw-pad-actions">
+        <button type="button" className="cm-btn" onClick={clear}>Clear</button>
+        <button type="button" className="cm-btn" onClick={undo}>Undo</button>
+      </div>
+      <label className="dc-field">
+        <span>Type my name</span>
+        <input value={typed} autoComplete="name" onChange={(event) => typeName(event.target.value)} />
+      </label>
+      <button type="button" className="fw-card" aria-pressed={remember} onClick={toggleRemember}>
+        <strong>Remember on this device</strong>
+        <small>Off unless you turn this on. It never leaves this phone.</small>
+      </button>
+    </div>
+  );
+}
+
+function fit(canvas: HTMLCanvasElement) {
+  canvas.width = 800;
+  canvas.height = 280;
+}
+
+function inkColor(node: HTMLElement) {
+  const tone = getComputedStyle(node).getPropertyValue("--gx-text").trim();
+  return tone || "#14332c";
+}
+
+function cropInk(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas.toDataURL("image/png");
+  const { width, height } = canvas;
+  const data = ctx.getImageData(0, 0, width, height).data;
+  let minX = width;
+  let minY = height;
+  let maxX = 0;
+  let maxY = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (data[(y * width + x) * 4 + 3] <= 8) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX <= minX || maxY <= minY) return "";
+  const pad = 12;
+  const sx = Math.max(0, minX - pad);
+  const sy = Math.max(0, minY - pad);
+  const sw = Math.min(width - sx, maxX - minX + pad * 2);
+  const sh = Math.min(height - sy, maxY - minY + pad * 2);
+  const out = document.createElement("canvas");
+  out.width = sw;
+  out.height = sh;
+  out.getContext("2d")?.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+  return out.toDataURL("image/png");
+}
+
+function pngHasInk(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return false;
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  for (let index = 3; index < data.length; index += 16) if (data[index] > 8) return true;
+  return false;
+}

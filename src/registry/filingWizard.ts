@@ -79,7 +79,6 @@ export function wizardSteps(doc: RegistryForm, registry: string): WizardStep[] {
   steps.push({ id: "options", label: "Options" });
   if (hasCardFields(doc, registry)) steps.push({ id: "payment", label: "Payment" });
   if (jc) {
-    steps.push({ id: "ir", label: "Account" });
     steps.push({ id: "workspace", label: "Jockey Club" });
   } else {
     steps.push({ id: "sign", label: "Sign" });
@@ -125,7 +124,7 @@ export function clearDraft(horseId: string, formKey: string) {
   localStorage.removeItem(draftKey(horseId, formKey));
 }
 
-/** Button taps from the horse profile to the final send. Typing into a box is not counted. */
+/** Button taps from the horse profile to sent. Typing and chip edits are not counted. */
 export function tapCount(input: {
   jc: boolean;
   identity: boolean;
@@ -135,14 +134,32 @@ export function tapCount(input: {
   card: boolean;
 }) {
   let taps = 1;
-  if (input.identity && !input.photosReady) taps += 4;
+  if (input.identity && !input.photosReady) taps += 1;
   if (input.identity && !input.markingsConfirmed) taps += 1;
   taps += 1;
   taps += input.missing;
   taps += 1;
   if (input.card) taps += 1;
-  taps += input.jc ? 2 : 4;
+  taps += input.jc ? 2 : 3;
   return taps;
+}
+
+export function jcProgressKey(horseId: string, formKey: string) {
+  return `stayblz.jc-progress.${horseId}.${formKey}`;
+}
+
+/** The one form File next should open. Unregistered horses start registration. A transfer in progress starts the transfer. */
+export function nextFiling(
+  forms: RegistryForm[],
+  horse: { registrationNumber?: string | null; ownershipStatus?: string | null; status?: string },
+): RegistryForm | null {
+  if (!forms.length) return null;
+  const transfer = forms.find((doc) => /transfer/i.test(`${doc.key} ${doc.title}`));
+  const registration = forms.find((doc) => needsIdentity(doc));
+  const pendingTransfer = /transfer/i.test(`${horse.ownershipStatus ?? ""} ${horse.status ?? ""}`);
+  if (pendingTransfer && transfer && transfer.filing?.status !== "submitted" && transfer.filing?.status !== "accepted") return transfer;
+  if (!String(horse.registrationNumber ?? "").trim() && registration) return registration;
+  return forms.find((doc) => !doc.filing || doc.filing.status === "draft" || doc.filing.status === "downloaded") ?? registration ?? forms[0];
 }
 
 export function copyRows(horse: HorseDetail, markings: string, answers: Record<string, string>) {

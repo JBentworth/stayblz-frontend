@@ -18,7 +18,7 @@
 
 ## Filing wizard
 
-`FEATURE_FILING_WIZARD` defaults on. A missing `filingWizard` key stays on. Set it to `off` in `/api/features` and the horse's Documents section keeps the current form list. The wizard does not submit anything to AQHA or The Jockey Club. Interactive Registration opens in a browser window. It is not embedded: Log In is on auth.equineline.com, which sends `X-Frame-Options: DENY`. Jockey Club questions open the owner's own email to inquiries@jockeyclub.com. Replies show up only if they are forwarded to the horse's `reg-<token>@stayblz-app.com` inbox from `GET /api/my-horses/:id/registry-inbox`.
+`FEATURE_FILING_WIZARD` defaults on. A missing `filingWizard` key stays on. Set it to `off` in `/api/features` and the horse's Documents section keeps the current form list. Signature images stay on the device and are drawn only onto the owner's PDF in the browser. Digital signing stays off unless AQHA has said that form accepts an electronic signature. The wizard does not submit anything to AQHA or The Jockey Club. Interactive Registration opens in a browser window. It is not embedded: Log In is on auth.equineline.com, which sends `X-Frame-Options: DENY`. Jockey Club questions open the owner's own email to inquiries@jockeyclub.com. Replies show up only if they are forwarded to the horse's `reg-<token>@stayblz-app.com` inbox from `GET /api/my-horses/:id/registry-inbox`.
 
 ## Registry document center
 

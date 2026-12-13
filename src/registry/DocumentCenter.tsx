@@ -1,10 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useSearchParams } from "react-router-dom";
 import { ApiError } from "../api";
 import { OWNERSHIP_DISCLAIMER } from "../care/api";
 import Modal from "../components/Modal";
 import { community, errorText, type HorseDetail } from "../components/community/api";
 import { useFeatures } from "../features/flags";
-import { isJockeyClub, loadDraft, needsIdentity } from "./filingWizard";
+import { isJockeyClub, jcProgressKey, loadDraft, needsIdentity, nextFiling } from "./filingWizard";
 import {
   VAULT_TYPES,
   documentCenterApi,
@@ -40,6 +42,9 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
   const [vault, setVault] = useState<VaultFile[] | null>(null);
   const [hidden, setHidden] = useState(false);
   const [wizard, setWizard] = useState<RegistryForm | null>(null);
+  const [jcTick, setJcTick] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const autoOpened = useRef(false);
   const flags = useFeatures();
 
   function load() {
@@ -78,6 +83,18 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
 
   useEffect(() => load(), [horse.id, horse.breed]);
 
+  useEffect(() => {
+    if (autoOpened.current || !groups || params.get("file") !== "next") return;
+    const list = groups.flatMap((group) => group.documents.map((doc) => ({ ...doc, category: group.category })));
+    const next = nextFiling(list, horse);
+    if (!next) return;
+    autoOpened.current = true;
+    setWizard(next);
+    const copy = new URLSearchParams(params);
+    copy.delete("file");
+    setParams(copy, { replace: true });
+  }, [groups, horse, params, setParams]);
+
   if (hidden) return null;
 
   return (
@@ -102,7 +119,16 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
       {!needBreed && !open && groups && groups.length === 0 && !error && (
         <p className="care-note">No registry forms for this horse.</p>
       )}
-      {!needBreed && !open && groups && groups.length > 0 && flags.filingWizard && <WizardLaunch horseName={horse.name} registry={registry} forms={groups.flatMap((group) => group.documents.map((doc) => ({ ...doc, category: group.category })))} horseId={horse.id} onStart={setWizard} />}
+      {!needBreed && !open && groups && groups.length > 0 && flags.filingWizard && (
+        <>
+          <JcProgress horseId={horse.id} tick={jcTick} forms={groups.flatMap((group) => group.documents.map((doc) => ({ ...doc, category: group.category })))} onConfirm={(doc) => {
+            localStorage.removeItem(jcProgressKey(horse.id, doc.key));
+            setJcTick((value) => value + 1);
+            void documentCenterApi.setStatus(horse.id, doc.key, { status: "submitted", method: "online" }).then(() => load());
+          }} />
+          <FileNext horse={horse} registry={registry} forms={groups.flatMap((group) => group.documents.map((doc) => ({ ...doc, category: group.category })))} onStart={setWizard} />
+        </>
+      )}
       {!needBreed && !open && groups && groups.length > 0 && (
         <div className="dc-groups">
           {groups.map((group) => (
@@ -145,34 +171,75 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
       <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
       {wizard && (
         <Suspense fallback={<p role="status">Opening the filing…</p>}>
-          <FilingWizard horse={horse} doc={wizard} registry={registry} onClose={() => setWizard(null)} onSubmitted={() => load()} />
+          <FilingWizard horse={horse} doc={wizard} registry={registry} onClose={() => setWizard(null)} onSubmitted={() => load()} onJcOpened={() => {
+            localStorage.setItem(jcProgressKey(horse.id, wizard.key), "1");
+            setWizard(null);
+            setJcTick((value) => value + 1);
+          }} />
         </Suspense>
       )}
     </section>
   );
 }
 
-function WizardLaunch({
-  horseName,
-  horseId,
+function FileNext({
+  horse,
   registry,
   forms,
   onStart,
 }: {
-  horseName: string;
-  horseId: string;
+  horse: HorseDetail;
   registry: string;
   forms: RegistryForm[];
   onStart: (doc: RegistryForm) => void;
 }) {
-  const registration = forms.find((doc) => needsIdentity(doc));
-  if (!registration) return null;
+  const next = nextFiling(forms, horse);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { setSlot(document.getElementById("file-next-slot")); }, [horse.id, next?.key]);
+  if (!next) return null;
+  const resume = !!loadDraft(horse.id, next.key);
   const jc = isJockeyClub(registry);
-  const resume = loadDraft(horseId, registration.key);
+  const kind = /transfer/i.test(`${next.key} ${next.title}`)
+    ? "Transfer"
+    : needsIdentity(next)
+      ? (jc ? "Jockey Club registration" : "AQHA registration")
+      : titleCase(next.title);
+  const control = (
+    <div className="fw-next">
+      <button type="button" className="cm-btn cm-btn-primary" onClick={() => onStart(next)}>
+        <span>{resume ? "Continue filing" : "File next"}</span>
+        <small>{kind}</small>
+      </button>
+      <a href="#horse-documents">Other forms</a>
+    </div>
+  );
+  return slot ? createPortal(control, slot) : control;
+}
+
+function JcProgress({
+  horseId,
+  forms,
+  tick,
+  onConfirm,
+}: {
+  horseId: string;
+  forms: RegistryForm[];
+  tick: number;
+  onConfirm: (doc: RegistryForm) => void;
+}) {
+  const pending = forms.filter((doc) => localStorage.getItem(jcProgressKey(horseId, doc.key)) === "1" && doc.filing?.status !== "submitted" && doc.filing?.status !== "accepted");
+  if (!pending.length || tick < 0) return null;
   return (
-    <button type="button" className="cm-btn cm-btn-primary fw-launch" onClick={() => onStart(registration)}>
-      {resume ? "Pick up where you left off" : jc ? `Register ${horseName} with The Jockey Club` : `Register ${horseName} with AQHA`}
-    </button>
+    <div className="fw-jc-alert gx-glass">
+      {pending.map((doc) => (
+        <div key={doc.key}>
+          <p className="care-kicker">In progress at the Jockey Club</p>
+          <strong>{titleCase(doc.title)}</strong>
+          <p className="care-note">Stayblz does not show this form as verified.</p>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={() => onConfirm(doc)}>I submitted it</button>
+        </div>
+      ))}
+    </div>
   );
 }
 

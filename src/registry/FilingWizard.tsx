@@ -19,6 +19,7 @@ import {
   type WizardStep,
 } from "./filingWizard";
 import { registryFilings } from "./api";
+import SignHere from "./SignHere";
 import {
   FACE_LABEL,
   FACE_MARKS,
@@ -44,8 +45,7 @@ const ANGLE_LABEL = { front: "Front", rear: "Rear", left: "Left side", right: "R
 /**
  * One decision per screen. AQHA paper forms end in a download the owner signs and sends.
  * Thoroughbreds finish in Jockey Club Interactive Registration. Stayblz never submits.
- * AQHA's DocuSign program is a form AQHA sends when a signature was left off. It is not
- * guidance that a signature drawn on the PDF is accepted, so this flow does not offer one.
+ * A drawn signature is offered only when AQHA has said that form accepts one.
  * https://www.aqha.com/-/aqha-rolls-out-docusign
  */
 export default function FilingWizard({
@@ -54,12 +54,14 @@ export default function FilingWizard({
   registry,
   onClose,
   onSubmitted,
+  onJcOpened,
 }: {
   horse: HorseDetail;
   doc: RegistryForm;
   registry: string;
   onClose: () => void;
   onSubmitted: (status: "submitted", method: FilingMethod) => void;
+  onJcOpened?: () => void;
 }) {
   const photos = useRegistrationPhotos(horse.id);
   const steps = wizardSteps(doc, registry);
@@ -68,10 +70,14 @@ export default function FilingWizard({
   const [speed, setSpeed] = useState(saved?.speed ?? "");
   const [payment, setPayment] = useState<"" | "hand">(saved?.payment ?? "");
   const [answers, setAnswers] = useState<Record<string, string>>(saved?.answers ?? {});
-  const [ir, setIr] = useState(saved?.ir ?? false);
+  const [ir] = useState(saved?.ir ?? false);
   const [card, setCard] = useState({ number: "", expiry: "", cvc: "", name: "" });
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState("");
+  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
+  const [signedBytes, setSignedBytes] = useState<Uint8Array | null>(null);
+  const [toast, setToast] = useState("");
+  const [sendMethod, setSendMethod] = useState<"" | "email" | "mail">("");
   const jc = isJockeyClub(registry);
   const step = steps[index] ?? steps[0];
   const email = filingEmail(doc, registry);
@@ -89,6 +95,11 @@ export default function FilingWizard({
     skipped.current = key;
     setIndex((current) => current + 1);
   }, [index, photos, step.id]);
+
+  useEffect(() => {
+    if (step.id !== "sign" || pdfBytes) return;
+    void ensurePdf();
+  }, [pdfBytes, step.id]);
 
   function advance() {
     setIndex((current) => Math.min(steps.length - 1, current + 1));
@@ -147,16 +158,25 @@ export default function FilingWizard({
     }
   }
 
-  async function sharePdf(stay = false) {
+  async function ensurePdf() {
+    if (signedBytes) return signedBytes;
+    if (pdfBytes) return pdfBytes;
     const res = await documentCenterApi.prefill(horse.id, doc.key);
     const type = res.headers.get("content-type") || "";
     if (!type.includes("pdf")) {
       setNote("This form is filed on the registry site. The values are ready to copy.");
-      return false;
+      return null;
     }
     let bytes = new Uint8Array(await res.arrayBuffer());
     if (payment !== "hand" && card.number) bytes = await stampCard(bytes, card);
-    const file = new File([bytes], `${doc.title}.pdf`, { type: "application/pdf" });
+    setPdfBytes(bytes);
+    return bytes;
+  }
+
+  async function sharePdf(stay = false) {
+    const bytes = await ensurePdf();
+    if (!bytes) return false;
+    const file = pdfFile(bytes, doc.title);
     const text = `Please file the attached form for ${horse.name}. Stayblz does not submit it.`;
     const payload = { files: [file], title: `${horse.name} ${titleCase(doc.title)}`, text };
     if (navigator.canShare?.(payload)) {
@@ -172,6 +192,13 @@ export default function FilingWizard({
     downloadBlob(file);
     setNote("Attach the PDF you just downloaded.");
     return false;
+  }
+
+  function downloadForInk() {
+    void ensurePdf().then((bytes) => {
+      if (!bytes) return;
+      downloadBlob(pdfFile(bytes, doc.title));
+    });
   }
 
   async function sharePhotos() {
@@ -194,7 +221,15 @@ export default function FilingWizard({
     await documentCenterApi.setStatus(horse.id, doc.key, { status: "submitted", method });
     onSubmitted("submitted", method);
     clearDraft(horse.id, doc.key);
+    setToast(method === "mail" ? "Marked as mailed" : "Marked as sent");
     advance();
+  }
+
+  async function undoSend() {
+    setToast("");
+    await documentCenterApi.setStatus(horse.id, doc.key, { status: "downloaded" });
+    const send = steps.findIndex((item) => item.id === "submitted");
+    if (send >= 0) setIndex(send);
   }
 
   const total = Math.max(1, steps.length - 1);
@@ -234,6 +269,7 @@ export default function FilingWizard({
         </ol>
       </div>
       <div className="fw-body gx-glass">
+        <div key={`${step.id}-${step.label}`} className="fw-step-pane">
         {step.id === "photos" && <Photos photos={photos} onFile={addPhoto} />}
         {step.id === "markings" && <Markings photos={photos} horseId={horse.id} onAccept={() => void acceptMarkings()} />}
         {step.id === "details" && <Details horse={horse} markings={photos.confirmed ? photos.draft : ""} onYes={advance} />}
@@ -246,17 +282,26 @@ export default function FilingWizard({
             onNext={advance}
           />
         )}
-        {step.id === "options" && <Options jc={jc} rush={doc.rush?.amountUsd} onChoose={(next) => { setSpeed(next); advance(); }} />}
+        {step.id === "options" && <Options speed={speed} jc={jc} rush={doc.rush?.amountUsd} onChoose={(next) => { setSpeed(next); holdThen(advance); }} />}
         {step.id === "payment" && (
           <Payment
             card={card}
+            chosen={payment}
             onCard={setCard}
-            onHand={() => { setPayment("hand"); setCard({ number: "", expiry: "", cvc: "", name: "" }); advance(); }}
-            onUse={() => { setPayment(""); advance(); }}
+            onHand={() => { setPayment("hand"); setCard({ number: "", expiry: "", cvc: "", name: "" }); holdThen(advance); }}
+            onUse={() => { setPayment(""); holdThen(advance); }}
           />
         )}
-        {step.id === "sign" && <Sign onDownload={() => void sharePdf()} onSigned={advance} note={note} />}
-        {step.id === "ir" && <IrAccount onYes={() => { setIr(true); advance(); }} />}
+        {step.id === "sign" && (
+          <SignHere
+            formKey={doc.key}
+            bytes={pdfBytes}
+            onInk={downloadForInk}
+            onUploaded={advance}
+            onStamped={setSignedBytes}
+            onContinue={advance}
+          />
+        )}
         {step.id === "workspace" && (
           <JcWorkspace
             rows={copyRows(horse, photos.confirmed ? photos.draft : photos.chart.description, answers)}
@@ -264,7 +309,7 @@ export default function FilingWizard({
             copied={copied}
             onCopy={setCopied}
             onSave={() => void sharePhotos()}
-            onSubmitted={() => void submitted("online")}
+            onOpen={() => { openJockeyClubWindow(); onJcOpened?.(); }}
           />
         )}
         {step.id === "submitted" && !jc && (
@@ -275,11 +320,14 @@ export default function FilingWizard({
             title={titleCase(doc.title)}
             checklist={checklist}
             note={note}
+            method={sendMethod}
+            onMethod={setSendMethod}
             onEmail={() => sharePdf(true)}
             onSent={(method) => void submitted(method)}
           />
         )}
-        {step.id === "done" && <Done jc={jc} horseName={horse.name} onClose={onClose} />}
+        {step.id === "done" && <Done jc={jc} horseName={horse.name} toast={toast} onUndo={() => void undoSend()} onClose={onClose} />}
+        </div>
       </div>
     </div>,
     document.body,
@@ -294,27 +342,27 @@ function autoSkip(step: WizardStep, markingsConfirmed: boolean, photosReady: boo
 
 function Photos({ photos, onFile }: { photos: ReturnType<typeof useRegistrationPhotos>; onFile: (angle: RegAngle, file: File) => void }) {
   const done = REG_ANGLES.filter((angle) => photos.slots[angle].preview).length;
-  const nextEmpty = REG_ANGLES.find((angle) => !photos.slots[angle].preview) ?? "front";
   return (
     <div className="fw-screen">
       <div className="fw-photo-head">
         <h3>Four photos</h3>
         <span className="fw-count" aria-label={`${done} of 4 photos`}>{done}/4</span>
       </div>
-      <p className="care-note">Clean horse, plain background, whole body in frame. Tap a tile to use the camera.</p>
+      <p className="care-note">Upload up to four at once. They land in order: Front, Rear, Left side, Right side. This step moves on when all four are in.</p>
+      <label className="cm-btn cm-btn-primary fw-library">
+        Upload from library
+        <input className="dc-file" type="file" accept="image/*" multiple aria-label="Upload from library" onChange={(event) => {
+          const files = [...(event.target.files ?? [])].slice(0, 4);
+          files.forEach((file, index) => onFile(REG_ANGLES[index], file));
+          event.target.value = "";
+        }} />
+      </label>
       <div className="fw-photos">
         {REG_ANGLES.map((angle) => (
           <CameraTile key={angle} angle={angle} preview={photos.slots[angle].preview} busy={photos.slots[angle].checking} onFile={(file) => onFile(angle, file)} />
         ))}
       </div>
-      <label className="fw-library">
-        Upload from library
-        <input className="dc-file" type="file" accept="image/*" aria-label="Upload from library" onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) onFile(nextEmpty, file);
-          event.target.value = "";
-        }} />
-      </label>
+      <p className="care-note">Tap a tile only if a side is in the wrong place, or to use the camera.</p>
     </div>
   );
 }
@@ -453,30 +501,32 @@ function FieldQuestion({ label, certificate, value, onChange, onNext }: { label:
   );
 }
 
-function Options({ jc, rush, onChoose }: { jc: boolean; rush?: number; onChoose: (speed: "regular" | "rush") => void }) {
+function Options({ speed, jc, rush, onChoose }: { speed: "" | "regular" | "rush"; jc: boolean; rush?: number; onChoose: (speed: "regular" | "rush") => void }) {
   return (
     <div className="fw-screen">
       <h3>How fast should it go?</h3>
+      <p className="care-note">Tap one. It moves on by itself. Nothing is checked until you choose.</p>
       <div className="fw-choice">
-        <button type="button" className="fw-card" onClick={() => onChoose("regular")}><strong>Regular</strong><small>Standard handling</small></button>
-        <button type="button" className="fw-card" onClick={() => onChoose("rush")}>
+        <button type="button" className="fw-card" aria-pressed={speed === "regular"} onClick={() => onChoose("regular")}><strong>Regular</strong><small>Standard handling</small></button>
+        <button type="button" className="fw-card" aria-pressed={speed === "rush"} onClick={() => onChoose("rush")}>
           <strong>Rush</strong>
-          <small>{jc ? "Check current fee" : rush ? `Extra $${rush}` : "Extra $100"}</small>
+          <small>{jc ? "Check the current fee" : rush ? `Extra $${rush}` : "Extra $100"}</small>
         </button>
       </div>
       {jc && <a className="cm-btn" href={JOCKEY_CLUB_IR} target="_blank" rel="noreferrer">Check current fee</a>}
-      <p className="care-note">Fee and mail-speed boxes stay unchecked until you choose.</p>
     </div>
   );
 }
 
 function Payment({
   card,
+  chosen,
   onCard,
   onHand,
   onUse,
 }: {
   card: { number: string; expiry: string; cvc: string; name: string };
+  chosen: "" | "hand";
   onCard: (card: { number: string; expiry: string; cvc: string; name: string }) => void;
   onHand: () => void;
   onUse: () => void;
@@ -484,49 +534,18 @@ function Payment({
   const ready = card.number.replace(/\s/g, "").length >= 12 && card.expiry.trim().length >= 4 && card.cvc.trim().length >= 3 && card.name.trim();
   return (
     <div className="fw-screen">
-      <h3>Card for this copy only</h3>
-      <p className="care-note">Stayblz doesn't keep this card. It is written only onto this PDF in your browser.</p>
+      <h3>How will you pay?</h3>
+      <p className="care-note">Stayblz doesn't keep a card. A number is written only onto this PDF in your browser.</p>
+      <div className="fw-choice">
+        <button type="button" className="fw-card" aria-pressed={chosen === "hand"} onClick={onHand}><strong>I'll write it by hand</strong><small>Leave the card boxes blank</small></button>
+      </div>
       <label className="dc-field"><span>Name on card</span><input value={card.name} autoComplete="cc-name" onChange={(event) => onCard({ ...card, name: event.target.value })} /></label>
       <label className="dc-field"><span>Card number</span><input value={card.number} inputMode="numeric" autoComplete="cc-number" onChange={(event) => onCard({ ...card, number: formatCardNumber(event.target.value) })} /></label>
       <div className="fw-pay-row">
         <label className="dc-field"><span>Expiry</span><input value={card.expiry} inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" onChange={(event) => onCard({ ...card, expiry: formatExpiry(event.target.value) })} /></label>
         <label className="dc-field"><span>CVC</span><input value={card.cvc} inputMode="numeric" autoComplete="cc-csc" onChange={(event) => onCard({ ...card, cvc: event.target.value.replace(/\D/g, "").slice(0, 4) })} /></label>
       </div>
-      <div className="fw-actions">
-        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onUse}>Use this card on the PDF</button>
-        <button type="button" className="cm-btn" onClick={onHand}>I'll write it by hand</button>
-      </div>
-    </div>
-  );
-}
-
-function Sign({ onDownload, onSigned, note }: { onDownload: () => void; onSigned: () => void; note: string }) {
-  return (
-    <div className="fw-screen">
-      <h3>Print or download, then sign</h3>
-      <p>Sign the paper copy. A signature drawn here is not offered. AQHA sends its own DocuSign only when a signature was left off a form they already have.</p>
-      {note && <p role="status">{note}</p>}
-      <div className="fw-actions">
-        <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onDownload}>Download PDF</button>
-        <button type="button" className="cm-btn" onClick={() => window.print()}>Print</button>
-        <label className="cm-btn">
-          Snap or upload the signed form
-          <input className="dc-file" type="file" accept="image/*,application/pdf" capture="environment" aria-label="Signed form" onChange={(event) => { if (event.target.files?.[0]) onSigned(); }} />
-        </label>
-      </div>
-    </div>
-  );
-}
-
-function IrAccount({ onYes }: { onYes: () => void }) {
-  return (
-    <div className="fw-screen">
-      <h3>Have an IR account?</h3>
-      <p>Interactive Registration is free at The Jockey Club. Stayblz does not submit this form.</p>
-      <div className="fw-actions">
-        <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onYes}>Yes, I have an account</button>
-        <a className="cm-btn" href={JOCKEY_CLUB_IR} target="_blank" rel="noreferrer">Create a free account</a>
-      </div>
+      <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onUse}>Use this card on the PDF</button>
     </div>
   );
 }
@@ -537,14 +556,14 @@ function JcWorkspace({
   copied,
   onCopy,
   onSave,
-  onSubmitted,
+  onOpen,
 }: {
   rows: { label: string; value: string }[];
   photos: ReturnType<typeof useRegistrationPhotos>;
   copied: string;
   onCopy: (label: string) => void;
   onSave: () => void;
-  onSubmitted: () => void;
+  onOpen: () => void;
 }) {
   const [mode, setMode] = useState(jcSurface);
   const markings = rows.find((row) => row.label === "Markings")?.value ?? "";
@@ -555,16 +574,16 @@ function JcWorkspace({
     return () => media.removeEventListener("change", sync);
   }, []);
   return (
-    <div className={`jc-split is-${mode}`} data-jc="fallback">
+    <div className={`fw-screen jc-split is-${mode}`} data-jc="fallback">
       <div className="jc-pane jc-fallback gx-glass">
-        <h3>Interactive Registration</h3>
+        <h3>Open Interactive Registration</h3>
         <p>{mode === "phone" ? "Opens in the browser. Your values stay here." : "Opens in its own window, beside Stayblz."}</p>
-        <p className="care-note">Sign-in cannot stay inside Stayblz. The Jockey Club login page refuses to be framed.</p>
-        <button type="button" className="cm-btn" onClick={() => openJockeyClubWindow()}>{mode === "phone" ? "Open in browser" : "Open in its own window"}</button>
+        <p className="care-note">You sign in at The Jockey Club. Stayblz does not submit this form. Confirm from this horse's documents after you have submitted it.</p>
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onOpen}>Open Interactive Registration</button>
       </div>
-      <aside className="jc-tools">
+      <details className="jc-tools">
+        <summary>Copy values if you need them</summary>
         <h3>Copy into Interactive Registration</h3>
-        <p className="care-note">You sign in yourself. Stayblz does not submit this form.</p>
         <ul className="fw-summary">
           {rows.map((row) => (
             <li key={row.label}>
@@ -583,8 +602,7 @@ function JcWorkspace({
         <p>{markings || "No confirmed markings yet."}</p>
         <button type="button" className="cm-btn" onClick={onSave}>Save photos to my phone</button>
         <button type="button" className="cm-btn" disabled={!markings} onClick={() => { if (markings) void navigator.clipboard.writeText(markings).then(() => onCopy("markings")); }}>{copied === "markings" ? "Copied" : "Copy markings"}</button>
-        <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onSubmitted}>I submitted it</button>
-      </aside>
+      </details>
     </div>
   );
 }
@@ -596,6 +614,8 @@ function Send({
   title,
   checklist,
   note,
+  method,
+  onMethod,
   onEmail,
   onSent,
 }: {
@@ -605,41 +625,48 @@ function Send({
   title: string;
   checklist: string[];
   note: string;
+  method: "" | "email" | "mail";
+  onMethod: (method: "" | "email" | "mail") => void;
   onEmail: () => Promise<boolean>;
   onSent: (method: FilingMethod) => void;
 }) {
-  const [method, setMethod] = useState<"" | "email" | "mail">("");
-  const [shared, setShared] = useState(false);
+  const [needConfirm, setNeedConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
   const subject = encodeURIComponent(`${horseName} ${title}`);
   const body = encodeURIComponent("Stayblz does not submit this form.");
   async function chooseEmail() {
-    setMethod("email");
+    if (busy) return;
+    onMethod("email");
+    setBusy(true);
+    await pause(200);
     const ok = await onEmail();
-    setShared(ok);
+    if (ok) onSent("email");
+    else setNeedConfirm(true);
+    setBusy(false);
+  }
+  async function chooseMail() {
+    if (busy) return;
+    onMethod("mail");
+    setBusy(true);
+    await pause(200);
+    onSent("mail");
   }
   return (
     <div className="fw-screen">
       <h3>Send it yourself</h3>
-      <p>Stayblz never submits this form. Choose email or mail.</p>
+      <p>Stayblz never submits this form. Tap email or mail.</p>
       <div className="fw-choice" role="group" aria-label="How to send it">
         {email && <button type="button" className="fw-card" aria-pressed={method === "email"} onClick={() => void chooseEmail()}><strong>Email</strong><small>{email}</small></button>}
-        {mail && <button type="button" className="fw-card" aria-pressed={method === "mail"} onClick={() => setMethod("mail")}><strong>Mail</strong><small>Paper copy</small></button>}
+        {mail && <button type="button" className="fw-card" aria-pressed={method === "mail"} onClick={() => void chooseMail()}><strong>Mark as mailed</strong><small>{mail}</small></button>}
       </div>
-      {method === "email" && email && !shared && (
-        <a className="cm-btn" href={`mailto:${email}?subject=${subject}&body=${body}`}>Open email</a>
+      {checklist.length > 0 && <ul className="fw-summary">{checklist.map((item) => <li key={item}><span>{item}</span></li>)}</ul>}
+      {needConfirm && (
+        <>
+          {note && <p role="status">{note}</p>}
+          {email && <a className="cm-btn" href={`mailto:${email}?subject=${subject}&body=${body}`}>Open email</a>}
+          <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={() => onSent("email")}>I sent it</button>
+        </>
       )}
-      {method === "mail" && mail && (
-        <div className="fw-address gx-glass">
-          <span>Mail</span>
-          <strong>{mail}</strong>
-          <button type="button" className="pdf-icon" aria-label="Copy address" onClick={() => void navigator.clipboard.writeText(mail)}>
-            <span aria-hidden="true">⧉</span>
-          </button>
-          {checklist.length > 0 && <ul>{checklist.map((item) => <li key={item}>{item}</li>)}</ul>}
-        </div>
-      )}
-      {method === "email" && !shared && note && <p role="status">{note}</p>}
-      <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!method} onClick={() => onSent(method === "mail" ? "mail" : "email")}>I sent it</button>
     </div>
   );
 }
@@ -655,15 +682,31 @@ function formatExpiry(value: string) {
   return `${digits.slice(0, 2)}/${digits.slice(2)}`;
 }
 
-function Done({ jc, horseName, onClose }: { jc: boolean; horseName: string; onClose: () => void }) {
+function Done({ jc, horseName, toast, onUndo, onClose }: { jc: boolean; horseName: string; toast: string; onUndo: () => void; onClose: () => void }) {
   return (
     <div className="fw-screen">
       <h3>You sent {horseName}'s form</h3>
       <p>{jc ? "The Jockey Club has it only if you submitted it in Interactive Registration." : "The registry has it only if you mailed or emailed it yourself."}</p>
       <p>Next: watch for their reply. Stayblz does not show the form as verified.</p>
+      {toast && (
+        <div className="fw-toast gx-glass" role="status">
+          <p>{toast}</p>
+          <button type="button" className="cm-btn" onClick={onUndo}>Undo</button>
+        </div>
+      )}
       <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onClose}>Done</button>
     </div>
   );
+}
+
+function holdThen(run: () => void) {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.setTimeout(run, reduce ? 0 : 200);
+}
+
+function pause(ms: number) {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return new Promise((resolve) => window.setTimeout(resolve, reduce ? 0 : ms));
 }
 
 const TEMPLATES = [
@@ -734,6 +777,12 @@ export function JockeyClubMessages({ horse }: { horse: HorseDetail }) {
       </ol>
     </section>
   );
+}
+
+function pdfFile(bytes: Uint8Array, title: string) {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return new File([copy], `${title}.pdf`, { type: "application/pdf" });
 }
 
 function downloadBlob(file: File) {
