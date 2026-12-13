@@ -51,6 +51,16 @@ export default function SignHere({
   const [focusId, setFocusId] = useState("");
   const [whole, setWhole] = useState(true);
   useEffect(() => { setShown(bytes); }, [bytes]);
+  useEffect(() => {
+    const dock = document.querySelector(".fw-sign > .fw-dock") as HTMLElement | null;
+    const sign = dock?.closest(".fw-sign") as HTMLElement | null;
+    if (!dock || !sign) return;
+    const apply = () => sign.style.setProperty("--fw-dock-h", `${dock.offsetHeight}px`);
+    apply();
+    const watch = new ResizeObserver(apply);
+    watch.observe(dock);
+    return () => watch.disconnect();
+  }, [mode]);
 
   const ownerSpots = spots.filter((spot) => spot.owner);
   useEffect(() => {
@@ -152,21 +162,23 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
   const hostRef = useRef<HTMLDivElement>(null);
   const spotsRef = useRef<Spot[]>([]);
   const onSpotsRef = useRef(onSpots);
-  const [box, setBox] = useState(0);
-  const widthRef = useRef(0);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const sizeRef = useRef({ w: 0, h: 0 });
   onSpotsRef.current = onSpots;
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const frame = host.closest(".fw-sign-frame") ?? host;
+    const frame = (host.closest(".fw-sign-frame") ?? host) as HTMLElement;
+    const watchTarget = (frame.closest(".fw-sign") ?? frame) as HTMLElement;
     const watch = new ResizeObserver(() => {
-      const next = Math.round(frame.clientWidth);
-      if (Math.abs(next - widthRef.current) < 2) return;
-      widthRef.current = next;
+      const next = cardInner(frame);
+      const prev = sizeRef.current;
+      if (Math.abs(next.w - prev.w) < 2 && Math.abs(next.h - prev.h) < 2) return;
+      sizeRef.current = next;
       setBox(next);
     });
-    watch.observe(frame);
+    watch.observe(watchTarget);
     return () => watch.disconnect();
   }, []);
 
@@ -183,22 +195,26 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
         await task.destroy();
         return;
       }
-      const frame = host.closest(".fw-sign-frame") ?? host;
-      const frameStyle = getComputedStyle(frame);
-      const cssWidth = Math.max(240, frame.clientWidth - parseFloat(frameStyle.paddingLeft) - parseFloat(frameStyle.paddingRight));
+      const frame = (host.closest(".fw-sign-frame") ?? host) as HTMLElement;
+      const inner = cardInner(frame);
+      const cssWidth = Math.max(240, inner.w || frame.clientWidth);
       host.replaceChildren();
       const found: Spot[] = [];
       const pixelRatio = window.devicePixelRatio || 1;
       host.classList.toggle("is-zoomed", !!focusId);
+      const frameBox = frame.clientHeight;
+      const captionH = (frame.querySelector(".fw-sign-caption") as HTMLElement | null)?.offsetHeight ?? 0;
+      host.style.overflow = focusId ? "auto" : "";
+      host.style.maxHeight = focusId ? `${Math.max(220, frameBox - captionH - 12)}px` : "";
       let displayWidth = cssWidth;
       for (let number = 1; number <= doc.numPages; number += 1) {
         const page = await doc.getPage(number);
         const unscaled = page.getViewport({ scale: 1 });
-        const aspect = unscaled.height / unscaled.width;
         displayWidth = cssWidth;
         if (focusId) displayWidth = cssWidth * 1.8;
-        else if (window.innerWidth >= 1024) {
-          displayWidth = fitFormWidth(host, frame, cssWidth, aspect);
+        else if (window.innerWidth >= 1024 && inner.h > 80) {
+          const scale = Math.min(cssWidth / unscaled.width, inner.h / unscaled.height);
+          displayWidth = scale * unscaled.width;
         }
         const zoom = displayWidth / cssWidth;
         const fit = displayWidth / unscaled.width;
@@ -256,12 +272,6 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
         }
         paintSpots(host, spotsRef.current, placed, focusId);
         zoomSpot(host, spotsRef.current, focusId);
-        const now = Math.round(frame.clientWidth);
-        const fitted = window.innerWidth >= 1024 && !focusId ? fitFormWidth(host, frame, now, 792 / 612) : now;
-        if (Math.abs(now - cssWidth) > 8 || (window.innerWidth >= 1024 && !focusId && Math.abs(displayWidth - fitted) > 12)) {
-          widthRef.current = 0;
-          setBox((value) => value + 1);
-        }
       }
       await task.destroy();
     })().catch(() => undefined);
@@ -271,13 +281,17 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
   return <div className="pdf-pages gx-glass fw-sign-pages" ref={hostRef} aria-label="Signature spots" />;
 }
 
-function fitFormWidth(host: HTMLElement, frame: Element, cssWidth: number, aspect: number) {
-  const dialog = host.closest(".fw")?.getBoundingClientRect();
-  const bottom = dialog?.bottom ?? window.innerHeight;
-  const caption = frame.querySelector(".fw-sign-caption");
-  const top = (caption?.getBoundingClientRect().bottom ?? frame.getBoundingClientRect().top) + 6;
-  const availH = Math.max(360, bottom - top - 24);
-  return Math.min(cssWidth, availH / aspect);
+function cardInner(frame: HTMLElement) {
+  const style = getComputedStyle(frame);
+  const width = frame.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const main = frame.closest(".fw-sign-main") as HTMLElement | null;
+  const caption = frame.querySelector(".fw-sign-caption") as HTMLElement | null;
+  const captionH = caption ? caption.offsetHeight + 8 : 0;
+  const column = main?.clientHeight ?? frame.clientHeight;
+  const columnTop = main?.getBoundingClientRect().top ?? frame.getBoundingClientRect().top;
+  const used = Math.max(0, frame.getBoundingClientRect().top - columnTop);
+  const height = column - used - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - captionH;
+  return { w: Math.max(0, Math.round(width)), h: Math.max(0, Math.round(height)) };
 }
 
 function zoomSpot(host: HTMLDivElement, spots: Spot[], focusId: string) {
@@ -288,12 +302,21 @@ function zoomSpot(host: HTMLDivElement, spots: Spot[], focusId: string) {
   const mark = host.querySelector<HTMLElement>(".fw-sign-spot.is-focus");
   if (!spot || !page || !mark) return;
   page.classList.add("is-zoomed");
-  requestAnimationFrame(() => {
-    const hostRect = host.getBoundingClientRect();
+  const center = () => {
+    const dialog = host.closest(".fw") as HTMLElement | null;
+    const limit = dialog?.getBoundingClientRect().bottom ?? window.innerHeight;
+    host.style.overflowY = "scroll";
+    host.style.justifyContent = "flex-start";
+    host.style.alignItems = "flex-start";
+    host.style.maxHeight = `${Math.max(220, limit - host.getBoundingClientRect().top - 8)}px`;
+    void host.offsetHeight;
     const markRect = mark.getBoundingClientRect();
-    host.scrollTop += markRect.top - hostRect.top - host.clientHeight / 2 + markRect.height / 2;
-    host.scrollLeft += markRect.left - hostRect.left - 8;
-  });
+    const boxRect = host.getBoundingClientRect();
+    const delta = markRect.top - boxRect.top - host.clientHeight / 2 + markRect.height / 2;
+    host.scrollTop = Math.max(0, delta);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(center));
+  window.setTimeout(center, 80);
 }
 
 function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[], focusId: string) {

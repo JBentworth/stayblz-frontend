@@ -246,7 +246,8 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
       expect(lastLine!.y + lastLine!.height).toBeLessThan(canvas!.y + canvas!.height);
       const card = await page.locator(".fw-sign-frame").boundingBox();
       const sheet = await page.locator(".fw-sign-pages canvas").boundingBox();
-      expect(sheet!.height).toBeGreaterThan((card?.height ?? 1) * 0.62);
+      expect(sheet!.width / (card?.width ?? 1)).toBeGreaterThan(0.45);
+      expect(sheet!.y + sheet!.height).toBeLessThanOrEqual(viewH - 4);
       await expect(page.getByText("Snap or upload the signed form")).toBeVisible();
       await expect(page.getByRole("button", { name: "Print and sign in ink" })).toBeVisible();
     } else {
@@ -281,6 +282,12 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
           return (sheet?.width ?? 0) > (card?.width ?? 1) * 1.2;
         }).toBe(true);
         await expect(page.getByText("Snap or upload the signed form")).toBeVisible();
+        await page.waitForTimeout(200);
+        const scroll = await page.locator(".fw-sign-pages").getAttribute("data-scroll");
+        const line = await page.locator(".fw-sign-spot.is-focus").boundingBox();
+        const zoomCard = await page.locator(".fw-sign-pages").boundingBox();
+        const off = line && zoomCard ? Math.abs((line.y + line.height / 2) - (zoomCard.y + zoomCard.height / 2)) : -1;
+        if (off > 120) throw new Error(`off ${off} scroll ${scroll}`);
         await page.screenshot({ path: "/opt/cursor/artifacts/fw-sign-zoom-1280.png" });
         await page.getByRole("button", { name: "Show whole form" }).click();
       }
@@ -506,6 +513,7 @@ test("signature pad stays on the device and fills only the owner's spots", async
   await atWidths(page, async (width) => {
     await showForm(page);
     await formFits(page);
+    if (width < 1024) await page.locator(".fw-sign-scroll").evaluate((el) => { el.scrollTop = 0; });
     await page.screenshot({ path: `/opt/cursor/artifacts/fw-signature-pad-${width}.png` });
   });
   await page.getByRole("button", { name: "Sign all my spots" }).click();
@@ -514,6 +522,7 @@ test("signature pad stays on the device and fills only the owner's spots", async
   await atWidths(page, async (width) => {
     await showForm(page);
     await formFits(page);
+    if (width < 1024) await page.locator(".fw-sign-scroll").evaluate((el) => { el.scrollTop = 0; });
     await page.screenshot({ path: `/opt/cursor/artifacts/fw-signed-preview-${width}.png` });
   });
   expect(await page.evaluate(() => localStorage.getItem("stayblz.signature"))).toBeNull();
