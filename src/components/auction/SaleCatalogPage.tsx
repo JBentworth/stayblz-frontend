@@ -263,7 +263,10 @@ function PhoneSide({ title, horse, lines }: { title: string; horse: CatalogHorse
   return (
     <section className="sc-side" aria-label={title}>
       <p className="sc-side-kicker">{title}</p>
-      <p className="sc-side-root">{horse.name}{horse.year ? <span className="sc-ped-year">({horse.year})</span> : null}</p>
+      <p className="sc-side-root">
+        <span className="sc-side-name">{horse.name}</span>
+        {horse.year ? <span className="sc-ped-year">({horse.year})</span> : null}
+      </p>
       {shown.length > 0 && (
         <div className="sc-side-kids">
           {shown.map(([mid, left, right]) => (

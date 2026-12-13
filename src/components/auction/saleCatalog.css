@@ -296,7 +296,8 @@
 .sc-ped-horse { display: flex; flex-direction: column; min-width: 0; width: 100%; }
 .sc-ped-line { display: flex; align-items: baseline; min-width: 0; width: 100%; overflow: hidden; height: 14px; }
 .sc-ped-name { font-weight: 400; white-space: nowrap; flex: none; }
-.sc-ped-year { display: block; font-weight: 400; line-height: 14px; }
+.sc-side-name { display: block; line-height: 1.25; }
+.sc-ped-year { display: block; font-weight: 400; line-height: 1.25; margin-top: 0.15em; }
 .sc-dots {
   flex: 1 1 auto;
   min-width: 1.2em;
@@ -631,8 +632,9 @@ a.sc-entry-name {
   text-transform: uppercase;
   line-height: 1.2;
 }
-.sc-export .sc-side-root { display: flex; flex-direction: column; margin: 0; font-weight: 700; font-size: 28px; }
-.sc-export .sc-ped-year { display: block; font-weight: 400; }
+.sc-export .sc-side-root { display: flex; flex-direction: column; align-items: flex-start; margin: 0; font-weight: 700; font-size: 28px; line-height: 1.25; }
+.sc-export .sc-side-name { display: block; line-height: 1.25; }
+.sc-export .sc-ped-year { display: block; font-weight: 400; font-size: 24px; line-height: 1.3; margin-top: 6px; }
 .sc-export .sc-side-kids { margin: 4px 0 0; padding-left: 16px; border-left: 2px solid #222; }
 .sc-export .sc-side-kids p { margin: 0; font-size: 26px; line-height: 1.3; }
 .sc-export .sc-side-mid { font-weight: 700; }
@@ -752,8 +754,8 @@ a.sc-entry-name {
   .sc-ped-subject span { display: block; font-weight: 400; }
   .sc-side { margin: 0 0 8px; }
   .sc-side-kicker { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-  .sc-side-root { margin: 0; font-weight: 700; font-size: 12px; }
-  .sc-side-root .sc-ped-year { display: block; font-weight: 400; }
+  .sc-side-root { display: flex; flex-direction: column; align-items: flex-start; margin: 0; font-weight: 700; font-size: 12px; line-height: 1.25; }
+  .sc-side-root .sc-ped-year { display: block; font-weight: 400; font-size: 12px; line-height: 1.2; margin-top: 0; }
   .sc-side-kids { margin: 2px 0 0; padding-left: 8px; border-left: 1px solid #222; }
   .sc-side-kids p { margin: 0; font-size: 12px; line-height: 1.25; }
   .sc-side-mid { font-weight: 700; }
