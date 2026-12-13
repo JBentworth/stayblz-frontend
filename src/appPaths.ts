@@ -27,6 +27,7 @@ const prefixes = [
   "/marketplace",
   "/stallions",
   "/tv",
+  "/workout-horses",
   "/stayblz-data",
   "/subscription",
   "/billing",
