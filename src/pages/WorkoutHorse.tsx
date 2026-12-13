@@ -13,6 +13,7 @@ type Clip = {
   title: string;
   credit: string;
   date: string;
+  time: string;
   horseName: string;
   matchLabel: string | null;
   matchedHorseId: string | null;
@@ -66,6 +67,7 @@ function readStub(body: unknown): Stub | { redirect: string } | null {
         title: typeof clip.title === "string" ? clip.title : "",
         credit: typeof clip.credit === "string" && clip.credit ? clip.credit : "Los Alamitos",
         date: typeof clip.date === "string" ? clip.date : "",
+        time: typeof clip.time === "string" ? clip.time : "",
         horseName: typeof clip.horse_name === "string" ? clip.horse_name : "",
         matchLabel: typeof clip.matchLabel === "string" ? clip.matchLabel : null,
         matchedHorseId: typeof clip.matchedHorseId === "string" ? clip.matchedHorseId : null,
@@ -86,7 +88,7 @@ function asWorkout(clip: Clip, horseName: string): Workout {
     track: "Los Alamitos",
     breed: "",
     date: clip.date,
-    time: null,
+    time: clip.time || null,
     gate: null,
     trainer: null,
     sire: null,
@@ -207,8 +209,12 @@ export default function WorkoutHorsePage() {
               </span>
               <span className="tvg-play" aria-hidden="true">▶</span>
             </button>
-            <small>{[clip.date, track].filter(Boolean).join(" · ")}</small>
-            <a href={CREDIT_URL}>Video: {clip.credit || track}</a>
+            <div className="wh-detail">
+              {clip.date && <p><span>Date</span> {clip.date}</p>}
+              <p><span>Track</span> {track}</p>
+              {clip.time && <p><span>Time</span> {clip.time}</p>}
+              <a href={CREDIT_URL}>Watch on YouTube</a>
+            </div>
           </li>
         ))}
       </ul>

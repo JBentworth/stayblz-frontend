@@ -18,6 +18,7 @@ const horse = {
     title: "Morning work",
     credit: "Los Alamitos",
     date: "2026-12-12",
+    time: "21.4",
     horse_name: "Cmhowaboutthemcowboy",
     matchLabel: null,
   }],
@@ -67,18 +68,24 @@ test("an unclaimed workout horse can be followed and claimed", async ({ page }) 
     await expect(page.getByText("Unclaimed")).toBeVisible();
     await expect(page.getByText("Seen in 1 Los Alamitos workout")).toBeVisible();
     await expect(page.getByText("Suggested match")).toHaveCount(0);
-    await expect(page.getByText("2026-12-12 · Los Alamitos")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Video: Los Alamitos" })).toHaveAttribute("href", "https://losalamitos.com/");
+    await expect(page.getByText("2026-12-12")).toBeVisible();
+    await expect(page.getByText("21.4")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Watch on YouTube" })).toHaveAttribute("href", "https://losalamitos.com/");
     await expect(page.getByRole("heading", { name: "Horses to watch" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Follow" })).toHaveCount(4);
     expect(await overflow()).toBeLessThanOrEqual(1);
     const frame = await page.locator(".wh-clip .wh-frame").boundingBox();
     expect(frame).toBeTruthy();
-    if (width === 768) expect(frame!.height).toBeLessThanOrEqual(Math.round(frame!.width * 9 / 16) + 2);
+    if (width === 768) {
+      expect(frame!.width).toBeLessThanOrEqual(640);
+      expect(frame!.height).toBeLessThanOrEqual(Math.round(frame!.width * 9 / 16) + 2);
+      const tile = await page.locator(".wh-watch .wh-frame").first().boundingBox();
+      expect(tile!.height).toBeLessThanOrEqual(190);
+    }
     if (width >= 1280) {
-      const row = await page.locator(".wh-watch").boundingBox();
-      expect(frame!.width).toBeGreaterThan((row?.width ?? 0) * 0.9);
-      expect(frame!.height).toBeLessThanOrEqual(360);
+      expect(frame!.width).toBeLessThanOrEqual(560);
+      expect(frame!.height).toBeLessThanOrEqual(Math.round(frame!.width * 9 / 16) + 4);
+      await expect(page.locator(".wh-detail")).toBeVisible();
     }
     if (width === 390) {
       const start = await page.evaluate(() => {
