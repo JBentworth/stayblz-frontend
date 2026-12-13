@@ -173,10 +173,13 @@
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 .tvg-search:focus-within {
-  border-color: color-mix(in srgb, var(--gx-accent) 60%, transparent);
-  box-shadow: 0 0 0 4px var(--gx-accent-soft);
+  outline: none;
+  border-color: color-mix(in srgb, var(--gx-accent) 70%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gx-accent) 35%, transparent);
   background: var(--gx-field-strong);
 }
+.tvg-search input:focus { outline: none; }
+.tvg-search .tvg-icon-btn { width: 44px; height: 44px; flex: none; }
 .tvg-search input {
   flex: 1;
   min-width: 0;
@@ -190,6 +193,78 @@
 }
 .tvg-search input::placeholder { color: var(--gx-muted); }
 .tvg-search input::-webkit-search-cancel-button { display: none; }
+.tvg-search-wrap { grid-column: 1 / -1; position: relative; z-index: 4; min-width: 0; }
+.tvg-search-wrap .tvg-search { grid-column: auto; }
+.tvg-search-sheet.gx-glass {
+  position: fixed;
+  z-index: 120;
+  background: var(--gx-surface-solid, #f7f8f7);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  display: grid;
+  gap: 10px;
+  max-height: min(70dvh, 640px);
+  overflow: auto;
+  padding: 12px;
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(16, 24, 32, 0.18);
+}
+.tvg-search-sheet.is-sheet {
+  left: 0;
+  width: 100%;
+  border-radius: 0 0 22px 22px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  max-height: none;
+}
+.tvg-search-row { display: flex; align-items: center; gap: 10px; min-height: 48px; width: 100%; }
+.tvg-search-mark {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-accent) 16%, transparent);
+  color: var(--gx-accent);
+  font-weight: 800;
+}
+.tvg-search-sheet h3 { margin: 0; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gx-muted); }
+.tvg-search-sheet button, .tvg-search-sheet a, .tvg-search-sheet p {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tvg-search-sheet button:hover, .tvg-search-sheet a:hover { background: color-mix(in srgb, var(--gx-accent) 12%, transparent); }
+.tvg-search-sheet small, .tvg-search-sheet span { color: var(--gx-muted); font-size: 0.78rem; }
+.tvg-suggest-chips, .tvg-suggest-tracks { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.tvg-suggest-chips button, .tvg-suggest-tracks button {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 36px;
+  flex-direction: row;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  padding: 0 12px;
+}
+.tvg-suggest-chips button[aria-pressed="true"], .tvg-suggest-tracks button[aria-pressed="true"] {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink, #fff);
+}
+.tvg-suggest-empty p { color: var(--gx-muted); }
 
 /* ---------- Stage ---------- */
 .tvg-stage {
@@ -623,8 +698,9 @@
 .tvg-screen.is-live { background: #0b0f0d; }
 .tvg-screen.is-live .tvg-player, .tvg-screen.is-live iframe, .tvg-screen.is-live video { opacity: 1; filter: none; }
 .tvg-hero-main p, .tvg-hero .tvg-kicker { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.tvg-hero { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-width: 0; max-width: 100%; overflow: hidden; }
-.tvg-hero .tvg-search { flex: 1; min-width: 0; }
+.tvg-hero { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; min-width: 0; max-width: 100%; overflow: visible; }
+.tvg-hero-main { flex: 0 0 auto; }
+.tvg-hero .tvg-search, .tvg-hero .tvg-search-wrap { flex: 1 1 100%; width: 100%; min-width: 0; }
 .tvg-hero h1 { font-size: 1.05rem; }
 .tvg-tabs {
   position: sticky;
@@ -774,7 +850,6 @@
 .tvg-screen.is-billboard .tvg-screen-inner { background: transparent; }
 .tvg-screen.is-billboard .tvg-screen-inner h2,
 .tvg-screen.is-billboard .tvg-screen-inner p { color: #14332c; }
-.tvg-suggest { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .tvg-grid > li { display: flex; min-width: 0; }
 .tvg-card {
   display: flex;

@@ -31,6 +31,8 @@ import "../components/tv/tv-glass.css";
 import { fmt, fmtDate, fmtDay } from "../appTime";
 import { WorkoutShelf } from "../components/tv/WorkoutRows";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
+import { useFeatures } from "../features/flags";
+import { TvSearch } from "../components/tv/TvSearch";
 
 /** A track that is live on its YouTube channel right now. */
 type LiveTrack = {
@@ -172,6 +174,7 @@ function Countdown({ to, now }: { to: string; now: number }) {
  * Race replays with results (GET /api/tv/replays, see replays.ts) show only once the server has them.
  */
 export default function StayblzTV() {
+  const flags = useFeatures();
   const [status, setStatus] = useState<TvStatus | null>(null);
   const [error, setError] = useState("");
   const generation = useRef(0);
@@ -372,6 +375,9 @@ export default function StayblzTV() {
           </h1>
           <p>Watch races live from the track, catch up on replays, and find any horse's races.</p>
         </div>
+        {flags.tvSearch ? (
+          <TvSearch onHorse={(name) => { setHorse(name); setParam({ horse: name }); }} />
+        ) : (
         <form
           className="tvg-search"
           role="search"
@@ -398,6 +404,7 @@ export default function StayblzTV() {
           )}
           <button type="submit" className="tvg-btn tvg-btn-primary">Search</button>
         </form>
+        )}
       </header>
 
       {/* ---------- Stage: player + side panel ---------- */}

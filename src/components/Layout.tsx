@@ -527,7 +527,11 @@ export default function Layout() {
                   : item.label
               }
               title={collapsed ? item.label : undefined}
-              className={itemClass}
+              className={({ isActive }) => {
+                const fromTv = Boolean((location.state as { tv?: boolean } | null)?.tv);
+                const active = item.to === "/tv" ? isActive || fromTv : item.to === "/community" ? isActive && !fromTv : isActive;
+                return `gx-nav-item${active ? " active" : ""}`;
+              }}
               onClick={closeMenu}
             >
               <span className="gx-nav-icon">{item.icon}</span>

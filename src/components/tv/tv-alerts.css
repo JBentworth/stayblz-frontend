@@ -32,10 +32,12 @@
 .wk-horse .tv-bell { flex: 1 1 100%; width: 100%; justify-content: center; }
 .tv-alert-toast {
   position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  z-index: 80;
+  left: 50%;
+  right: auto;
+  width: min(420px, calc(100% - 32px));
+  transform: translateX(-50%);
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  z-index: 40;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -75,8 +77,13 @@
 }
 .tv-alert-sheet h2, .tv-alert-sheet p { margin: 0; }
 .tv-alert-sheet .cm-btn { min-height: 48px; width: 100%; }
-@media (max-width: 900px) {
-  .tv-alert-toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
+@media (min-width: 1100px) {
+  .tv-alert-toast { left: calc(50% + 130px); }
 }
+@media (max-width: 900px) {
+  .tv-alert-toast { bottom: calc(96px + env(safe-area-inset-bottom)); left: 50%; }
+}
+.wk-horse .wk-rail, .wk-horse ul { width: 100%; }
+.wk-horse .wk-card, .wk-horse li { max-width: none; width: 100%; }
 .wk-horse-grid li { position: relative; }
 .wk-horse-grid .tv-bell.is-quiet { position: absolute; top: 12px; right: 12px; z-index: 1; }

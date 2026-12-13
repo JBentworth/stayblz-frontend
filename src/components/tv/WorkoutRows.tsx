@@ -582,7 +582,7 @@ export function HorseWorkouts({ horseId, horseName }: { horseId: string; horseNa
       <div className="wk-head">
         <h2 id="horse-workouts-title">Workouts</h2>
         <Link to="/tv?tab=workouts">All workouts</Link>
-        <AlertBell kind="horse" targetId={horseId} label={horseName}>Alert me when {horseName} has a new workout</AlertBell>
+        <AlertBell kind="horse" targetId={horseId} label={horseName}>Alert me when {horseName} has new video</AlertBell>
       </div>
       {clips === null && <p role="status">Loading workouts…</p>}
       {clips && !clips.length && <p>No workouts yet. We'll alert you when one posts.</p>}
