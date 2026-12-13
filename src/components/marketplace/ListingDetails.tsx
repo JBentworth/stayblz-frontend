@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
+import ReportButton from "../safety/ReportButton";
 import {
   BREEDS,
   COLORS,
@@ -90,6 +91,7 @@ export default function ListingDetails({
   return (
     <Modal label={`${l.name}, ${formatPrice(l.price)}`} className="modal-wide mkm-details-modal" onClose={onClose}>
       <DialogHead kicker={labelOf(TYPES, l.type)} title={l.name} onClose={onClose} />
+      <div className="rpt-host"><ReportButton targetType="listing" targetId={l.id} /></div>
       <div className="dlg mkm-details">
         <section className="mkm-gallery" aria-label="Photos and videos">
           {current ? (

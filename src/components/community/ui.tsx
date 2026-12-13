@@ -8,6 +8,7 @@ import { ShareButton } from "../../share/ShareButton";
 import "../../care/care.css";
 import BreedConfirm from "../../registry/BreedConfirm";
 import { useFeatures } from "../../features/flags";
+import ReportButton from "../safety/ReportButton";
 import { useConfirm } from "../ui/Confirm";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
@@ -430,6 +431,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           </span>
         </Link>
         {kind && <span className={`cm-kind is-${p.kind}`}>{kind.icon} {kind.label}</span>}
+        {!p.mine && <ReportButton targetType="post" targetId={p.id} />}
         {p.mine && (
           <div className="cm-menu">
             <button type="button" className="cm-icon-btn" aria-label="Post options" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Icon.More /></button>

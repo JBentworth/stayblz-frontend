@@ -55,6 +55,18 @@
 .acct-actions .btn-primary {
   width: auto;
 }
+.del-bar {
+  position: sticky;
+  bottom: calc(12px + var(--gx-tabbar-space, env(safe-area-inset-bottom, 0px)));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  z-index: 2;
+  padding: 10px 0 4px;
+  background: linear-gradient(to top, var(--gx-bg-solid, #f7f9fc) 72%, transparent);
+}
+.del-bar .btn { min-height: 44px; width: 100%; }
 .acct-badge {
   display: inline-flex;
   align-items: center;

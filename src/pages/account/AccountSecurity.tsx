@@ -5,6 +5,7 @@ import { useAuth } from "../../auth";
 import TwoStepSettings from "../../components/account/TwoStepSettings";
 import ViewAsSettings from "../../components/account/ViewAsSettings";
 import AccountHeader from "./AccountNav";
+import DeleteAccount from "./DeleteAccount";
 import { useConfirm } from "../../components/ui/Confirm";
 
 function ChangePassword() {
@@ -116,6 +117,7 @@ export default function AccountSecurity() {
         <TwoStepSettings />
         <ChangePassword />
         <Devices />
+        <DeleteAccount />
         <ViewAsSettings />
       </div>
     </>

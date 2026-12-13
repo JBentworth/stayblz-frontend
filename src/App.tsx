@@ -66,6 +66,7 @@ const PublishedRacing = page(() => import("./pages/PublishedRacing"));
 const FAQ = page(() => import("./pages/FAQ"));
 const ServiceStatus = page(() => import("./pages/ServiceStatus"));
 const Legal = page(() => import("./pages/Legal"));
+const Support = page(() => import("./pages/Support"));
 const InvitationEntry = page(() => import("./pages/InvitationEntry"));
 const AuthConfirm = page(() => import("./pages/AuthConfirm"));
 const NotMe = page(() => import("./pages/NotMe"));
@@ -166,6 +167,7 @@ export default function App() {
         <Route path="/terms" element={<Legal kind="terms" />} />
         <Route path="/privacy" element={<Legal kind="privacy" />} />
         <Route path="/legal" element={<Legal kind="all" />} />
+        <Route path="/support" element={<Support />} />
         <Route path="/updates" element={<Updates />} />
         <Route path="/updates/:slug" element={<UpdatePost />} />
         <Route path="/updates/manage/*" element={<AskToLogIn />} />
@@ -219,6 +221,7 @@ export default function App() {
       <Route path="/terms" element={<Legal kind="terms" />} />
       <Route path="/privacy" element={<Legal kind="privacy" />} />
       <Route path="/legal" element={<Legal kind="all" />} />
+      <Route path="/support" element={<Support />} />
       <Route path="/auth/confirm" element={<AuthConfirm />} />
       <Route path="/auth/not-me" element={<NotMe />} />
       <Route path="/welcome" element={<Welcome />} />

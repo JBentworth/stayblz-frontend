@@ -2,6 +2,18 @@
 .legal-body {
   min-width: 0;
 }
+.draft-flag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0 0 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gx-accent-soft, rgba(13, 159, 116, 0.12));
+  color: var(--gx-text, #0b1324);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
 .legal-doc {
   padding: clamp(18px, 2.6vw, 32px);
   border: 1px solid var(--gx-border, var(--line));

@@ -12,6 +12,7 @@ import { buildTimeline, mentionPattern, muteLabel, presenceLabel, presenceOf, to
 import { ArrowLeftIcon, Avatar, ChevronIcon, CloseIcon, DownIcon, InfoIcon, MuteIcon, PinIcon, VideoIcon } from "./icons";
 import MediaViewer, { mediaItems } from "./MediaViewer";
 import { MessageSheet, PinnedDialog, ReactionsDialog, type SheetAction } from "./MessageDialogs";
+import ReportButton from "../safety/ReportButton";
 import MessageRow, { type RowHandlers, type Who } from "./MessageRow";
 import ThreadSearch from "./ThreadSearch";
 import { EDIT_WINDOW_MS, type ChatMessage, type ChatMode, type ChatPreview, type ChatReply, type DeliveryStatus } from "./types";
@@ -516,6 +517,7 @@ export default function ChatThread({
                 <span>{calling ? "Starting…" : "Paddock"}</span>
               </button>
             )}
+            {preview?.id && <ReportButton targetType="message" targetId={preview.id} label="Report" />}
             <button type="button" className="mx-head-btn is-info" aria-label="Chat info" aria-pressed={infoOpen} title="Chat info" onClick={onInfo}>
               <InfoIcon size={17} />
               <span>Details</span>
