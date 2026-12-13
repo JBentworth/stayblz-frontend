@@ -277,7 +277,7 @@
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
-.tvg-screen-bar .tvg-onscreen { position: static; flex: none; }
+.tvg-screen-bar .tvg-onscreen { position: static; flex: none; max-width: none; overflow: visible; white-space: nowrap; }
 .tvg-bar-title { flex: 1; min-width: 0; font-size: 0.84rem; font-weight: 650; color: var(--gx-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tvg-screen.has-bar .tvg-player { position: relative; inset: auto; width: 100%; aspect-ratio: 16 / 9; }
 .tvg-screen-bar .tvg-btn { width: auto; flex: none; }
@@ -1071,7 +1071,7 @@
   .tvg-search .tvg-btn { padding: 0 12px; }
   .tvg-screen { aspect-ratio: auto; min-height: 300px; border-radius: 16px; }
   .tvg-screen.has-bar { min-height: 0; }
-  .tvg-screen-bar { min-height: 44px; padding: 4px 8px; }
+  .tvg-screen-bar { min-height: 44px; padding: 8px 12px; gap: 10px; }
   .tvg-back-live { min-height: 48px; height: 48px; padding: 0 12px; font-size: 0.8rem; }
   .tvg-volume-btn { width: 48px; height: 48px; }
   .tvg-screen-inner .tvg-icon { width: 40px; height: 40px; }
@@ -1133,15 +1133,19 @@
   .tvg-seg button { flex: 0 0 auto; }
   .tvg-screen-bar {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: max-content minmax(0, 1fr) auto auto;
+    align-items: center;
     width: 100%;
     min-width: 0;
+    padding: 8px 12px;
+    gap: 10px;
     overflow: hidden;
   }
+  .tvg-screen-bar .tvg-onscreen { min-width: max-content; }
   .tvg-volume { flex: none; }
   .tvg-volume-range { width: 48px; height: 44px; }
   .tvg-screen-bar:has(.tvg-back-live) .tvg-volume-range { display: none; }
-  .tvg-back-live { max-width: 7.5rem; padding: 0 8px; }
+  .tvg-back-live { max-width: 7.5rem; min-width: 0; padding: 0 8px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .tvg-screen.is-live,

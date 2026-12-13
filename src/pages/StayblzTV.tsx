@@ -6,7 +6,6 @@ import TvPassOffer from "../components/billing/TvPassOffer";
 import VolumeControl, { withPlayerApi } from "../components/tv/VolumeControl";
 import { TV_NAME } from "../components/tv/brand";
 import {
-  formatDuration,
   normalize,
   ordinal,
   winnerOf,
@@ -1148,7 +1147,7 @@ function ReplayCard({ replay: r, query, onOpen }: { replay: Replay; query: strin
           <span className="tvg-chip">{r.track}</span>
           {r.grade && <span className="tvg-chip is-grade">{r.grade}</span>}
         </span>
-        {r.duration !== undefined && <span className="tvg-duration" aria-hidden="true">{formatDuration(r.duration)}</span>}
+        {videoLength(r.duration) && <span className="tvg-duration" aria-hidden="true">{videoLength(r.duration)}</span>}
       </button>
       <div className="tvg-card-body">
         <div className="tvg-card-title">

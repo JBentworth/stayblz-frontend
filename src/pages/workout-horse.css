@@ -121,20 +121,22 @@
 .wh-detail span { display: block; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gx-muted); }
 .wh-detail a {
   min-height: 44px;
-  height: 44px;
+  height: auto;
   width: fit-content;
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 16px;
+  padding: 10px 16px;
   border-radius: 999px;
   border: 1px solid var(--gx-border);
-  background: color-mix(in srgb, var(--gx-surface-solid, #fff) 72%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: var(--gx-surface-solid, #fff);
   color: var(--gx-accent);
   font-weight: 750;
+  line-height: 1.3;
+  text-align: center;
   text-decoration: none;
+  white-space: normal;
 }
 @media (min-width: 700px) and (max-width: 1099px) {
   .wh-clips { justify-items: center; }
@@ -143,6 +145,7 @@
   .wh-watch .wh-frame { height: 180px; aspect-ratio: auto; }
 }
 .wh-clips a { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 44px; }
+.wh-clips .wh-detail a { color: var(--gx-accent); background: var(--gx-surface-solid, #fff); }
 .wh-watch { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .wh-watch h2 { margin: 0; font-size: 1.05rem; }
 .wh-watch ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
