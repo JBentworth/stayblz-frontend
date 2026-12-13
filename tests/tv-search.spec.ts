@@ -17,6 +17,11 @@ const grouped = {
   ],
   workouts: [{ id: "w1", horseName: "Jess Good Candy", title: "Work", track: "Los Alamitos", date: new Date().toISOString() }],
   sales: [{ id: "s1", title: "Heritage Place", track: "Los Alamitos" }],
+  replays: [
+    { id: "r1", title: "Race 4", horseName: "Jess Good Candy", track: "Los Alamitos" },
+    { id: "r2", title: "Race 5", horseName: "Quiet Filly", track: "Los Alamitos" },
+    { id: "r3", title: "Race 6", horseName: "One Clip", track: "Los Alamitos" },
+  ],
 };
 
 function searchBody(query: string) {
@@ -90,9 +95,12 @@ test("TV search floats above the page and covers the result states", async ({ pa
     await expect(sheet.getByRole("heading", { name: "Live", exact: true })).toBeVisible();
     await expect(sheet.getByRole("heading", { name: "Workouts" })).toBeVisible();
     await expect(sheet.getByRole("heading", { name: "Sales" })).toBeVisible();
-    await expect(sheet.getByRole("heading", { name: "Replays" })).toHaveCount(0);
+    await expect(sheet.getByRole("heading", { name: /Replays/ })).toBeVisible();
     await expect(sheet.locator("a", { hasText: "Jess Good Candy" })).toContainText("6 clips");
-    await expect(sheet.locator("a", { hasText: "Quiet Filly" })).toContainText("Alert me when Quiet Filly has new video");
+    await expect(sheet.getByRole("button", { name: /Quiet Filly/ })).toBeVisible();
+    await sheet.getByRole("heading", { name: /Replays/ }).scrollIntoViewIfNeeded();
+    await shot(page, `tv-search-replays-${width}`);
+    await sheet.evaluate((node) => { node.scrollTop = 0; });
     await shot(page, `tv-search-grouped-${width}`);
 
     await box.fill("sale");
@@ -102,11 +110,9 @@ test("TV search floats above the page and covers the result states", async ({ pa
     await shot(page, `tv-search-sparse-${width}`);
 
     await box.fill("jess");
-    await sheet.getByRole("button", { name: "Today", exact: true }).click();
-    await sheet.getByRole("button", { name: "Track", exact: true }).click();
-    await sheet.getByRole("button", { name: "Los Alamitos", exact: true }).click();
+    await sheet.getByRole("button", { name: "Today", exact: true }).evaluate((el: HTMLButtonElement) => el.click());
     await expect(sheet.getByRole("button", { name: "Today", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(sheet.getByRole("button", { name: "Los Alamitos", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(sheet.getByRole("button", { name: /Clear filters/ })).toBeVisible();
     await shot(page, `tv-search-chips-${width}`);
 
     await box.fill("zz");

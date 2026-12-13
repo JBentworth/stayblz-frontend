@@ -173,10 +173,13 @@
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 .tvg-search:focus-within {
-  border-color: color-mix(in srgb, var(--gx-accent) 60%, transparent);
-  box-shadow: 0 0 0 4px var(--gx-accent-soft);
+  outline: none;
+  border-color: color-mix(in srgb, var(--gx-accent) 70%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gx-accent) 35%, transparent);
   background: var(--gx-field-strong);
 }
+.tvg-search input:focus { outline: none; }
+.tvg-search .tvg-icon-btn { width: 44px; height: 44px; flex: none; }
 .tvg-search input {
   flex: 1;
   min-width: 0;
@@ -210,7 +213,20 @@
   left: 0;
   width: 100%;
   border-radius: 0 0 22px 22px;
-  max-height: calc(100dvh - 96px);
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  max-height: none;
+}
+.tvg-search-row { display: flex; align-items: center; gap: 10px; min-height: 48px; width: 100%; }
+.tvg-search-mark {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-accent) 16%, transparent);
+  color: var(--gx-accent);
+  font-weight: 800;
 }
 .tvg-search-sheet h3 { margin: 0; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gx-muted); }
 .tvg-search-sheet button, .tvg-search-sheet a, .tvg-search-sheet p {
@@ -682,8 +698,9 @@
 .tvg-screen.is-live { background: #0b0f0d; }
 .tvg-screen.is-live .tvg-player, .tvg-screen.is-live iframe, .tvg-screen.is-live video { opacity: 1; filter: none; }
 .tvg-hero-main p, .tvg-hero .tvg-kicker { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.tvg-hero { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-width: 0; max-width: 100%; overflow: hidden; }
-.tvg-hero .tvg-search { flex: 1; min-width: 0; }
+.tvg-hero { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; min-width: 0; max-width: 100%; overflow: visible; }
+.tvg-hero-main { flex: 0 0 auto; }
+.tvg-hero .tvg-search, .tvg-hero .tvg-search-wrap { flex: 1 1 100%; width: 100%; min-width: 0; }
 .tvg-hero h1 { font-size: 1.05rem; }
 .tvg-tabs {
   position: sticky;

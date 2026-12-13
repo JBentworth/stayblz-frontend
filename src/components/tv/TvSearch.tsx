@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
+import { AlertBell } from "../../tv/tvAlerts";
 
 const RECENT_KEY = "stayblz.tv-recent";
 
@@ -119,7 +120,7 @@ export function TvSearch({ onHorse }: { onHorse: (name: string) => void }) {
       const form = box.current?.querySelector("form");
       if (!form) return;
       const rect = form.getBoundingClientRect();
-      const sheet = window.innerWidth < 700;
+      const sheet = window.innerWidth < 900;
       setAnchor({ top: rect.bottom + 8, left: sheet ? 0 : rect.left, width: sheet ? window.innerWidth : rect.width, sheet });
     };
     place();
@@ -177,7 +178,7 @@ export function TvSearch({ onHorse }: { onHorse: (name: string) => void }) {
           type="search"
           value={query}
           maxLength={80}
-          placeholder="Horses, tracks, sales, shows"
+          placeholder="Find a horse, track or sale"
           aria-label="Search horses, tracks, sales, and shows"
           aria-controls={listId}
           aria-expanded={open}
@@ -185,8 +186,11 @@ export function TvSearch({ onHorse }: { onHorse: (name: string) => void }) {
           onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
         />
         {query && (
-          <button type="button" className="tvg-icon-btn" aria-label="Clear search" onClick={() => { setQuery(""); setGroups({}); setOpen(true); }}>Clear</button>
+          <button type="button" className="tvg-icon-btn" aria-label="Clear search" onClick={() => { setQuery(""); setGroups({}); setOpen(true); }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
         )}
+        <button type="submit" className="tvg-btn tvg-btn-primary">Search</button>
       </form>
       {open && createPortal(
         <div
@@ -202,9 +206,10 @@ export function TvSearch({ onHorse }: { onHorse: (name: string) => void }) {
               <button type="button" aria-pressed={when === "today"} onClick={() => setWhen(when === "today" ? "" : "today")}>Today</button>
               <button type="button" aria-pressed={when === "week"} onClick={() => setWhen(when === "week" ? "" : "week")}>This week</button>
               <button type="button" aria-pressed={!!track || tracksOpen} onClick={() => setTracksOpen((value) => !value)}>{track || "Track"}</button>
-              {(["workouts", "replays", "sales"] as const).map((id) => (
-                <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(kind === id ? "" : id)}>{id === "workouts" ? "Workouts" : id === "replays" ? "Replays" : "Sales"}</button>
-              ))}
+              <button type="button" aria-pressed={!!kind} onClick={() => setKind(kind ? "" : "replays")}>{kind ? (kind === "workouts" ? "Workouts" : kind === "sales" ? "Sales" : "Replays") : "Type"}</button>
+              {(when || track || kind) && (
+                <button type="button" onClick={() => { setWhen(""); setTrack(""); setKind(""); setTracksOpen(false); }}>× Clear filters</button>
+              )}
             </div>
           )}
           {tracksOpen && !!trackNames.length && (
@@ -249,26 +254,37 @@ function SuggestGroup({ title, rows }: { title: string; rows: { key: string; lab
   );
 }
 
+function groupTitle(title: string, count: number) {
+  return count >= 3 ? `${title} · ${count}` : title;
+}
+
 function HorseGroup({ title, horses, onPick }: { title: string; horses: HorseHit[]; onPick: (name: string) => void }) {
   if (!horses.length) return null;
   return (
     <section>
-      <h3>{title}</h3>
+      <h3>{groupTitle(title, horses.length)}</h3>
       {horses.map((horse) => {
         const name = horseName(horse);
         const id = horseId(horse);
         const count = horse.showCount && typeof horse.clipCount === "number" ? `${horse.clipCount} clips` : "";
         const body = (
-          <>
-            <strong>{name}</strong>
-            <small>{[horse.breed, count].filter(Boolean).join(" · ")}</small>
-            {!horse.clipCount && <span>Alert me when {name} has new video</span>}
-          </>
+          <span className="tvg-search-row">
+            <span className="tvg-search-mark" aria-hidden="true">H</span>
+            <span>
+              <strong>{name}</strong>
+              <small>{[horse.breed, count].filter(Boolean).join(" · ")}</small>
+            </span>
+          </span>
         );
-        return id ? (
-          <Link key={id} to={`/community/horses/${id}`} role="option" onClick={() => onPick(name)}>{body}</Link>
-        ) : (
-          <button key={name} type="button" role="option" onClick={() => onPick(name)}>{body}</button>
+        return (
+          <div key={id || name}>
+            {id ? (
+              <Link to={`/community/horses/${id}`} state={{ tv: true }} role="option" onClick={() => onPick(name)}>{body}</Link>
+            ) : (
+              <button type="button" role="option" onClick={() => onPick(name)}>{body}</button>
+            )}
+            {!horse.clipCount && <AlertBell kind="horse" targetId={id || name} label={name}>Alert me when {name} has new video</AlertBell>}
+          </div>
         );
       })}
     </section>
