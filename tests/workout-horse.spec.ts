@@ -1,0 +1,88 @@
+import { expect, test } from "@playwright/test";
+
+const ME = "11111111-1111-4111-8111-111111111111";
+const STUB = "44444444-4444-4444-8444-444444444441";
+const MINE = "22222222-2222-4222-8222-222222222222";
+const CLIP = "55555555-5555-4555-8555-555555555555";
+
+const horse = {
+  id: STUB,
+  name: "Cmhowaboutthemcowboy",
+  breed: "quarter_horse",
+  status: "unclaimed",
+  claimCta: true,
+  followerCount: 2,
+  following: false,
+  clips: [{
+    id: CLIP,
+    title: "Morning work",
+    credit: "Los Alamitos",
+    date: "2026-12-12",
+    horse_name: "Cmhowaboutthemcowboy",
+    matchLabel: "Suggested match · Not verified",
+  }],
+};
+
+test("an unclaimed workout horse can be followed and claimed", async ({ page }) => {
+  const calls: string[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutHorseIndex: true, workoutVideos: true } });
+    if (path === `/api/workout-horses/${STUB}` && request.method() === "GET") return route.fulfill({ json: { horse } });
+    if (path === `/api/workout-horses/${STUB}/follow` && request.method() === "POST") {
+      calls.push("follow");
+      return route.fulfill({ json: { following: true } });
+    }
+    if (path === `/api/workout-horses/${STUB}/follow` && request.method() === "DELETE") return route.fulfill({ json: { following: false } });
+    if (path === `/api/workout-horses/${STUB}/confirm` && request.method() === "POST") {
+      calls.push("confirm");
+      return route.fulfill({ json: { redirect: { horseId: MINE }, claimCta: false } });
+    }
+    if (path === "/api/community/me") return route.fulfill({ json: { person: { id: ME, name: "Jason" }, settings: {} } });
+    if (path === `/api/community/people/${ME}/horses`) {
+      return route.fulfill({ json: { horses: [{ id: MINE, name: "My Cowboy", breed: "Quarter Horse", mine: true, sex: "gelding", stats: {} }], restricted: false } });
+    }
+    if (path === `/api/community/horses/${MINE}`) return route.fulfill({ json: { horse: { id: MINE, name: "My Cowboy", breed: "Quarter Horse", mine: true, owner: { id: ME, name: "Jason" }, stats: { starts: 0, wins: 0 }, images: [], records: [] } } });
+    if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width <= 390 ? 844 : width === 768 ? 1024 : 900 });
+    await page.goto(`/workout-horses/${STUB}`);
+    await expect(page.getByRole("heading", { name: "Cmhowaboutthemcowboy" })).toBeVisible();
+    await expect(page.getByText("Quarter Horse", { exact: true })).toBeVisible();
+    await expect(page.getByText("Unclaimed")).toBeVisible();
+    await expect(page.getByText("Seen in 1 Los Alamitos workout")).toBeVisible();
+    await expect(page.getByText("Suggested match · Not verified")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Video: Los Alamitos" })).toHaveAttribute("href", "https://losalamitos.com/");
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    if (width === 390 || width === 1280) {
+      await page.screenshot({ path: `/opt/cursor/artifacts/wh-horse-${width}.png`, fullPage: true });
+    }
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Follow" }).click();
+  await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute("aria-pressed", "true");
+  expect(calls).toContain("follow");
+  await page.getByRole("button", { name: "Is this your horse? Claim it" }).click();
+  await page.getByRole("button", { name: "My Cowboy" }).click();
+  await expect(page).toHaveURL(new RegExp(`/community/horses/${MINE}`));
+  expect(calls).toContain("confirm");
+});
+
+test("the workout horse page is not found when the flag is off", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutHorseIndex: false } });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.goto(`/workout-horses/${STUB}`);
+  await expect(page.getByRole("heading", { name: "This page isn't on the card" })).toBeVisible();
+});

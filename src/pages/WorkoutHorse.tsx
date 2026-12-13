@@ -1,0 +1,244 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { api, ApiError } from "../api";
+import { community, type Horse } from "../components/community/api";
+import StatusPage from "../components/status/StatusPage";
+import { WorkoutPlayer } from "../components/tv/WorkoutRows";
+import { useFeatures } from "../features/flags";
+import type { Workout } from "../tv/workoutShare";
+import "./workout-horse.css";
+
+type Clip = {
+  id: string;
+  title: string;
+  credit: string;
+  date: string;
+  horseName: string;
+  matchLabel: string | null;
+};
+
+type Stub = {
+  id: string;
+  name: string;
+  breed: string;
+  status: string;
+  claimCta: boolean;
+  followerCount: number;
+  following: boolean;
+  clips: Clip[];
+};
+
+const CREDIT_URL = "https://losalamitos.com/";
+
+function breedLabel(breed: string) {
+  if (breed === "quarter_horse") return "Quarter Horse";
+  if (breed === "thoroughbred") return "Thoroughbred";
+  if (breed === "paint") return "Paint";
+  return breed;
+}
+
+function sameBreed(a: string, b: string) {
+  return breedLabel(a).toLowerCase() === breedLabel(b).toLowerCase();
+}
+
+function readStub(body: unknown): Stub | { redirect: string } | null {
+  if (!body || typeof body !== "object") return null;
+  const row = body as { redirect?: { horseId?: string }; horse?: Record<string, unknown> };
+  if (row.redirect?.horseId) return { redirect: row.redirect.horseId };
+  const horse = row.horse;
+  if (!horse || typeof horse.id !== "string" || typeof horse.name !== "string") return null;
+  const clips = Array.isArray(horse.clips) ? horse.clips : [];
+  return {
+    id: horse.id,
+    name: horse.name,
+    breed: typeof horse.breed === "string" ? horse.breed : "",
+    status: typeof horse.status === "string" ? horse.status : "unclaimed",
+    claimCta: horse.claimCta === true,
+    followerCount: typeof horse.followerCount === "number" ? horse.followerCount : 0,
+    following: horse.following === true,
+    clips: clips.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const clip = item as Record<string, unknown>;
+      if (typeof clip.id !== "string") return [];
+      return [{
+        id: clip.id,
+        title: typeof clip.title === "string" ? clip.title : "",
+        credit: typeof clip.credit === "string" && clip.credit ? clip.credit : "Los Alamitos",
+        date: typeof clip.date === "string" ? clip.date : "",
+        horseName: typeof clip.horse_name === "string" ? clip.horse_name : "",
+        matchLabel: typeof clip.matchLabel === "string" ? clip.matchLabel : null,
+      }];
+    }),
+  };
+}
+
+function asWorkout(clip: Clip, horseName: string): Workout {
+  return {
+    id: clip.id,
+    title: clip.title || horseName,
+    description: "",
+    posterUrl: "",
+    youtubeId: "",
+    sourceName: clip.credit || "Los Alamitos",
+    sourceUrl: CREDIT_URL,
+    track: "Los Alamitos",
+    breed: "",
+    date: clip.date,
+    time: null,
+    gate: null,
+    trainer: null,
+    sire: null,
+    dam: null,
+    horseId: null,
+    horseName: clip.horseName || horseName,
+    ownerId: null,
+    following: false,
+    suggested: !!clip.matchLabel,
+    verified: false,
+  };
+}
+
+export function workoutHorseTitle(name: string, count: number) {
+  return `${name} · Seen in ${count} Los Alamitos workout${count === 1 ? "" : "s"}`;
+}
+
+export default function WorkoutHorsePage() {
+  const { id = "" } = useParams();
+  const flags = useFeatures();
+  const navigate = useNavigate();
+  const [stub, setStub] = useState<Stub | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [open, setOpen] = useState<Workout | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [mine, setMine] = useState<Horse[] | null>(null);
+  const [busy, setBusy] = useState("");
+
+  useEffect(() => {
+    if (!flags.workoutHorseIndex || !id) return;
+    let live = true;
+    setMissing(false);
+    api.get<unknown>(`/api/workout-horses/${id}`).then((body) => {
+      if (!live) return;
+      const next = readStub(body);
+      if (!next) { setMissing(true); return; }
+      if ("redirect" in next) { navigate(`/community/horses/${next.redirect}`, { replace: true }); return; }
+      setStub(next);
+      document.title = workoutHorseTitle(next.name, next.clips.length);
+    }).catch((error) => {
+      if (live) setMissing(error instanceof ApiError ? error.status === 404 || error.status === 401 : true);
+    });
+    return () => { live = false; };
+  }, [flags.workoutHorseIndex, id, navigate]);
+
+  async function follow() {
+    if (!stub || busy) return;
+    setBusy("follow");
+    const next = !stub.following;
+    setStub({ ...stub, following: next, followerCount: stub.followerCount + (next ? 1 : -1) });
+    try {
+      if (next) await api.post(`/api/workout-horses/${stub.id}/follow`, {});
+      else await api.delete(`/api/workout-horses/${stub.id}/follow`);
+    } catch {
+      setStub(stub);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function openClaim() {
+    setSheet(true);
+    if (mine) return;
+    try {
+      const me = await community.me();
+      const list = me.person ? await community.personHorses(me.person.id) : { horses: [] };
+      setMine((list.horses ?? []).filter((horse) => horse.mine !== false && sameBreed(horse.breed, stub?.breed ?? "")));
+    } catch {
+      setMine([]);
+    }
+  }
+
+  async function confirm(horseId: string) {
+    if (!stub) return;
+    setBusy("claim");
+    try {
+      const body = await api.post<{ redirect?: { horseId?: string } }>(`/api/workout-horses/${stub.id}/confirm`, { horseId });
+      navigate(`/community/horses/${body.redirect?.horseId || horseId}`);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  if (!flags.workoutHorseIndex || missing) return <StatusPage kind="not-found" />;
+  if (!stub) return <p className="wh-loading" role="status">Loading this horse…</p>;
+
+  const suggested = stub.clips.some((clip) => clip.matchLabel);
+  const count = stub.clips.length;
+  return (
+    <article className="wh">
+      <header className="wh-head gx-glass">
+        <p className="wh-kicker">Stayblz</p>
+        <h1>{stub.name}</h1>
+        <div className="wh-pills">
+          {stub.breed && <span className="wh-chip">{breedLabel(stub.breed)}</span>}
+          {stub.claimCta && <span className="wh-chip is-open">Unclaimed</span>}
+        </div>
+        <p className="wh-seen">Seen in {count} Los Alamitos workout{count === 1 ? "" : "s"}</p>
+        {suggested && <p className="wh-suggest">Suggested match · Not verified</p>}
+        <div className="wh-actions">
+          <button type="button" className={`wh-follow${stub.following ? " is-on" : ""}`} aria-pressed={stub.following} disabled={busy === "follow"} onClick={() => void follow()}>
+            <Bell filled={stub.following} />
+            {stub.following ? "Following" : "Follow"}
+          </button>
+          {stub.claimCta && <button type="button" className="cm-btn cm-btn-primary" onClick={() => void openClaim()}>Is this your horse? Claim it</button>}
+        </div>
+      </header>
+      <section className="wh-share gx-glass" aria-label="Share card">
+        <b>STAYBLZ.</b>
+        <strong>{stub.name}</strong>
+        <span>{breedLabel(stub.breed)} · {count} workouts</span>
+      </section>
+      <ul className="wh-clips">
+        {stub.clips.map((clip) => (
+          <li key={clip.id}>
+            <button type="button" className="wh-clip" onClick={() => setOpen(asWorkout(clip, stub.name))}>
+              <span className="wh-frame" />
+              <span className="wh-play" aria-hidden="true">▶</span>
+            </button>
+            <strong>{clip.horseName || clip.title || stub.name}</strong>
+            {clip.date && <small>{clip.date}</small>}
+            <a href={CREDIT_URL}>Video: {clip.credit || "Los Alamitos"}</a>
+          </li>
+        ))}
+      </ul>
+      {sheet && (
+        <div className="wh-sheet" role="dialog" aria-modal="true" aria-labelledby="wh-claim-title">
+          <button type="button" className="wh-scrim" aria-label="Close" onClick={() => setSheet(false)} />
+          <div className="wh-sheet-card gx-glass">
+            <h2 id="wh-claim-title">Claim {stub.name}</h2>
+            <p>Pick one of your {breedLabel(stub.breed)} horses.</p>
+            {mine === null && <p role="status">Loading your horses…</p>}
+            {mine && !mine.length && <p>You don't have a {breedLabel(stub.breed)} horse to attach this to.</p>}
+            <ul>
+              {(mine ?? []).map((horse) => (
+                <li key={horse.id}>
+                  <button type="button" disabled={busy === "claim"} onClick={() => void confirm(horse.id)}>{horse.name}</button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="cm-btn" onClick={() => setSheet(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
+    </article>
+  );
+}
+
+function Bell({ filled }: { filled: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 8a6 6 0 1 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" />
+      <path d="M10 21a2 2 0 0 0 4 0" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}

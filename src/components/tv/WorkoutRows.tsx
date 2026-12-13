@@ -308,7 +308,7 @@ function ClipName({ workout }: { workout: Workout }) {
   const name = race ? workout.title || "Race" : clipHorseName(workout);
   return (
     <span className="wk-name">
-      {!race && workout.horseId ? <Link to={`/community/horses/${workout.horseId}`}>{name}</Link> : <strong>{name}</strong>}
+      {!race && workout.indexHorseId ? <Link to={`/workout-horses/${workout.indexHorseId}`}>{name}</Link> : !race && workout.horseId ? <Link to={`/community/horses/${workout.horseId}`}>{name}</Link> : <strong>{name}</strong>}
       {!race && workout.suggested && workout.horseId && <span className="wk-chip">Suggested</span>}
     </span>
   );
@@ -410,7 +410,7 @@ function relatedClips(workout: Workout, rows: WorkoutRow[]) {
   return rows.flatMap((row) => row.workouts).filter((clip) => clip.id !== workout.id && ((workout.horseId && clip.horseId === workout.horseId) || (workout.track && clip.track === workout.track))).slice(0, 6);
 }
 
-function WorkoutPlayer({ workout, queue, onClose, onChange }: { workout: Workout; queue: Workout[]; onClose: () => void; onChange: (workout: Workout) => void }) {
+export function WorkoutPlayer({ workout, queue = [], onClose, onChange }: { workout: Workout; queue?: Workout[]; onClose: () => void; onChange: (workout: Workout) => void }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
   const [following, setFollowing] = useState(workout.following);
