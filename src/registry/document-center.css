@@ -455,6 +455,7 @@
 .fw-sign.is-pad .fw-sign-pages { max-height: none; }
 .fw-sign { overflow: visible; max-width: 100%; }
 .fw-sign-pages .pdf-page { position: relative; max-width: 100%; margin: 0; overflow: visible; padding-top: 0; }
+.fw-sign-pages.is-zoomed .pdf-page { max-width: none; }
 .fw-sign-pages .pdf-sheet { position: relative; }
 .fw-sign-pages canvas { display: block; max-width: 100%; height: auto; }
 .fw-sign-caption { margin: 0 0 8px; color: var(--gx-muted); font-size: 0.84rem; font-weight: 650; }
@@ -579,7 +580,7 @@
   .fw-sign { overflow: visible; }
   .fw-dock { position: static; margin-top: 12px; }
 }
-@media (min-width: 1100px) {
+@media (min-width: 1024px) {
   .fw-body:has(.fw-sign) { height: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; }
   .fw-step-pane:has(.fw-sign) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .fw-sign {
@@ -595,21 +596,24 @@
   }
   .fw-sign-scroll { display: contents; }
   .fw-sign-main { display: grid; gap: 10px; align-content: start; min-width: 0; min-height: 0; grid-column: 1; grid-row: 1 / span 2; overflow: hidden; }
-  .fw-sign-side { display: grid; gap: 10px; align-content: start; min-height: 0; overflow: auto; grid-column: 2; grid-row: 1; }
+  .fw-sign-side { display: grid; gap: 10px; align-content: start; min-height: 0; overflow: auto; grid-column: 2; grid-row: 1; padding-bottom: calc(132px + 16px); }
   .fw-sign > .fw-dock {
     grid-column: 2;
     grid-row: 2;
     align-self: end;
     position: static;
-    margin: 0;
-    padding: 12px 0 0;
-    background: transparent;
+    z-index: 2;
+    margin: -28px 0 0;
+    padding: 28px 0 calc(8px + env(safe-area-inset-bottom));
+    background: linear-gradient(to bottom, transparent, var(--gx-surface-solid, #f7f8f7) 28px);
     backdrop-filter: none;
   }
+  .fw-sign > .fw-dock::before { display: none; }
   .fw-sign-pages { height: auto; min-height: 0; max-height: none; overflow: visible; align-items: center; }
   .fw-sign-pages.is-zoomed { max-height: min(62vh, 640px); overflow: auto; align-items: flex-start; }
+  .fw-sign-pages.is-zoomed .pdf-page { max-width: none; }
 }
-@media (max-width: 1099px) {
+@media (max-width: 1023px) {
   .fw-body:has(.fw-sign) {
     align-self: stretch;
     display: flex;
@@ -639,37 +643,20 @@
   }
   .fw-sign-scroll { flex: 1; min-height: 0; min-width: 0; overflow: auto; }
   .fw-sign-main { min-width: 0; max-width: 100%; }
-  .fw-sign-scroll { padding-bottom: 12px; }
+  .fw-sign-scroll { padding-bottom: calc(148px + env(safe-area-inset-bottom) + 16px); }
   .fw-sign > .fw-dock {
     flex: none;
     position: relative;
     z-index: 6;
-    margin: -36px -16px -16px;
-    padding: 40px 16px calc(14px + env(safe-area-inset-bottom));
-    background:
-      linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--gx-surface-solid, #f7f8f7) 55%, transparent) 38%, var(--gx-surface-solid, #f7f8f7) 72%);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
+    margin: -28px -16px -16px;
+    padding: 28px 16px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(to bottom, transparent, var(--gx-surface-solid, #f7f8f7) 28px);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
-  .fw-sign > .fw-dock::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: calc(100% - 28px);
-    border-radius: inherit;
-    background: color-mix(in srgb, var(--gx-surface-solid, #fff) 78%, transparent);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-    z-index: -1;
-  }
+  .fw-sign > .fw-dock::before { display: none; }
   .fw-sign > .fw-dock .cm-btn,
   .fw-sign > .fw-dock label.cm-btn { height: auto; min-height: 48px; white-space: normal; }
-}
-@media (max-width: 700px) {
-  .fw-sign > .fw-dock { margin-top: -4px; padding-top: 16px; }
-  .fw-sign > .fw-dock::before { top: 20px; height: auto; bottom: 0; }
 }
 .jc-tools, .jc-fallback, .jc-mail { display: grid; gap: 10px; min-width: 0; align-content: start; }
 .jc-mail { margin: 12px 16px 16px; padding: 16px; border-radius: 20px; max-width: calc(100% - 32px); box-sizing: border-box; overflow: hidden; }

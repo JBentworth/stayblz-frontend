@@ -237,13 +237,16 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
     const frame = await page.locator(".fw-sign-frame").boundingBox();
     const canvas = await page.locator(".fw-sign-pages canvas").boundingBox();
     const viewH = page.viewportSize()?.height ?? 900;
-    if (width >= 1100) {
+    if (width >= 1024) {
       await expect.poll(async () => {
         const box = await page.locator(".fw-sign-pages canvas").boundingBox();
         return Math.round((box?.y ?? 0) + (box?.height ?? 9999));
       }).toBeLessThanOrEqual(viewH - 4);
       const lastLine = await page.locator(".fw-sign-spot").nth(2).boundingBox();
       expect(lastLine!.y + lastLine!.height).toBeLessThan(canvas!.y + canvas!.height);
+      const card = await page.locator(".fw-sign-frame").boundingBox();
+      const sheet = await page.locator(".fw-sign-pages canvas").boundingBox();
+      expect(sheet!.height).toBeGreaterThan((card?.height ?? 1) * 0.62);
       await expect(page.getByText("Snap or upload the signed form")).toBeVisible();
       await expect(page.getByRole("button", { name: "Print and sign in ink" })).toBeVisible();
     } else {
@@ -253,8 +256,8 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
         return (sheet?.width ?? 0) / (card?.width ?? 1);
       }).toBeGreaterThan(0.85);
     }
-    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-sign-fit-${width}.png` });
-    if (width < 1100) {
+    await page.screenshot({ path: `/opt/cursor/artifacts/fw-sign-fit-${width}.png` });
+    if (width < 1024) {
       await page.getByRole("button", { name: "Zoom to my line" }).click();
       await expect(page.getByRole("button", { name: "Show whole form" })).toBeVisible();
       const upload = page.getByText("Snap or upload the signed form");
@@ -265,10 +268,22 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
       const inkBox = await ink.boundingBox();
       expect(uploadBox!.y).toBeGreaterThan(0);
       expect(inkBox!.y + inkBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height - 4);
-      await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-sign-here-${width}.png` });
+      await page.screenshot({ path: `/opt/cursor/artifacts/fw-sign-here-${width}.png` });
       await page.getByRole("button", { name: "Show whole form" }).click();
     } else {
-      await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-sign-here-${width}.png` });
+      await page.screenshot({ path: `/opt/cursor/artifacts/fw-sign-here-${width}.png` });
+      if (width === 1280) {
+        await page.getByRole("button", { name: "Zoom to my line" }).click();
+        await expect(page.getByRole("button", { name: "Show whole form" })).toBeVisible();
+        await expect.poll(async () => {
+          const sheet = await page.locator(".fw-sign-pages canvas").boundingBox();
+          const card = await page.locator(".fw-sign-frame").boundingBox();
+          return (sheet?.width ?? 0) > (card?.width ?? 1) * 1.2;
+        }).toBe(true);
+        await expect(page.getByText("Snap or upload the signed form")).toBeVisible();
+        await page.screenshot({ path: "/opt/cursor/artifacts/fw-sign-zoom-1280.png" });
+        await page.getByRole("button", { name: "Show whole form" }).click();
+      }
     }
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -491,7 +506,7 @@ test("signature pad stays on the device and fills only the owner's spots", async
   await atWidths(page, async (width) => {
     await showForm(page);
     await formFits(page);
-    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-signature-pad-${width}.png` });
+    await page.screenshot({ path: `/opt/cursor/artifacts/fw-signature-pad-${width}.png` });
   });
   await page.getByRole("button", { name: "Sign all my spots" }).click();
   await expect(page.getByText("1 of 3 signed")).toBeVisible();
@@ -499,7 +514,7 @@ test("signature pad stays on the device and fills only the owner's spots", async
   await atWidths(page, async (width) => {
     await showForm(page);
     await formFits(page);
-    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-signed-preview-${width}.png` });
+    await page.screenshot({ path: `/opt/cursor/artifacts/fw-signed-preview-${width}.png` });
   });
   expect(await page.evaluate(() => localStorage.getItem("stayblz.signature"))).toBeNull();
   expect(posted.filter((url) => url.includes("/api/"))).toEqual([]);

@@ -197,13 +197,8 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
         const aspect = unscaled.height / unscaled.width;
         displayWidth = cssWidth;
         if (focusId) displayWidth = cssWidth * 1.8;
-        else if (window.innerWidth >= 1100) {
-          const dialog = host.closest(".fw");
-          const limit = dialog ? dialog.getBoundingClientRect().bottom : window.innerHeight;
-          const caption = frame.querySelector(".fw-sign-caption");
-          const top = (caption?.getBoundingClientRect().bottom ?? frame.getBoundingClientRect().top) + 8;
-          const availH = Math.max(220, limit - top - 28);
-          displayWidth = Math.min(cssWidth, availH / aspect);
+        else if (window.innerWidth >= 1024) {
+          displayWidth = fitFormWidth(host, frame, cssWidth, aspect);
         }
         const zoom = displayWidth / cssWidth;
         const fit = displayWidth / unscaled.width;
@@ -222,7 +217,7 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
         const holder = document.createElement("div");
         holder.className = "pdf-page";
         holder.dataset.page = String(number);
-        holder.style.width = focusId ? `${zoom * 100}%` : `${displayWidth}px`;
+        holder.style.width = focusId || window.innerWidth < 1024 ? (focusId ? `${zoom * 100}%` : "100%") : `${displayWidth}px`;
         holder.style.marginLeft = "auto";
         holder.style.marginRight = "auto";
         holder.appendChild(sheet);
@@ -262,13 +257,8 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
         paintSpots(host, spotsRef.current, placed, focusId);
         zoomSpot(host, spotsRef.current, focusId);
         const now = Math.round(frame.clientWidth);
-        const dialog = host.closest(".fw");
-        const limit = dialog ? dialog.getBoundingClientRect().bottom : window.innerHeight;
-        const caption = frame.querySelector(".fw-sign-caption");
-        const top = (caption?.getBoundingClientRect().bottom ?? frame.getBoundingClientRect().top) + 8;
-        const availH = Math.max(220, limit - top - 28);
-        const fitted = window.innerWidth >= 1100 && !focusId ? Math.min(now, availH / (792 / 612)) : now;
-        if (Math.abs(now - cssWidth) > 8 || (window.innerWidth >= 1100 && !focusId && displayWidth - fitted > 12)) {
+        const fitted = window.innerWidth >= 1024 && !focusId ? fitFormWidth(host, frame, now, 792 / 612) : now;
+        if (Math.abs(now - cssWidth) > 8 || (window.innerWidth >= 1024 && !focusId && Math.abs(displayWidth - fitted) > 12)) {
           widthRef.current = 0;
           setBox((value) => value + 1);
         }
@@ -279,6 +269,15 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
   }, [bytes, formKey, placed, focusId, box]);
 
   return <div className="pdf-pages gx-glass fw-sign-pages" ref={hostRef} aria-label="Signature spots" />;
+}
+
+function fitFormWidth(host: HTMLElement, frame: Element, cssWidth: number, aspect: number) {
+  const dialog = host.closest(".fw")?.getBoundingClientRect();
+  const bottom = dialog?.bottom ?? window.innerHeight;
+  const caption = frame.querySelector(".fw-sign-caption");
+  const top = (caption?.getBoundingClientRect().bottom ?? frame.getBoundingClientRect().top) + 6;
+  const availH = Math.max(360, bottom - top - 24);
+  return Math.min(cssWidth, availH / aspect);
 }
 
 function zoomSpot(host: HTMLDivElement, spots: Spot[], focusId: string) {
