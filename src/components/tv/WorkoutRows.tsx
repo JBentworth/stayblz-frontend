@@ -13,7 +13,10 @@ import {
   type Workout,
   type WorkoutRow,
 } from "../../tv/workoutShare";
+import { AlertBell, AlertHost } from "../../tv/tvAlerts";
 import "./workout-rows.css";
+
+type ShelfPane = "workouts" | "sales" | "shows";
 
 const ROW_ORDER = ["your-horses", "yours", "workouts-of-the-day", "workouts", "today", "los-alamitos", "races", "sales", "shows", "handicapping"];
 
@@ -84,8 +87,27 @@ function readRows(body: unknown): WorkoutRow[] {
   }));
 }
 
-/** Netflix-style workout rows on Stayblz TV. Hidden when workoutVideos is off. */
-export function WorkoutShelf() {
+function paneOf(row: WorkoutRow): ShelfPane | "races" {
+  const cat = rowCategory(row.id);
+  if (cat === "sales") return "sales";
+  if (cat === "shows") return "shows";
+  if (cat === "races") return "races";
+  return "workouts";
+}
+
+function packShelves(rows: WorkoutRow[]) {
+  const kept: WorkoutRow[] = [];
+  const more: Workout[] = [];
+  for (const row of rows) {
+    if (row.workouts.length >= 4) kept.push(row);
+    else more.push(...row.workouts);
+  }
+  if (more.length) kept.push({ id: "more", title: "More to watch", workouts: more });
+  return kept;
+}
+
+/** Shelves for one tab. Hidden when workoutVideos is off. */
+export function WorkoutShelf({ pane = "workouts" }: { pane?: ShelfPane }) {
   const flags = useFeatures();
   const { workoutId = "" } = useParams();
   const [rows, setRows] = useState<WorkoutRow[] | null>(null);
@@ -141,12 +163,15 @@ export function WorkoutShelf() {
 
   if (!flags.workoutVideos) return null;
 
-  const shown = filtered ?? rows?.flatMap((row) => row.workouts) ?? [];
+  const mine = rows?.filter((row) => pane === "workouts" ? paneOf(row) === "workouts" || paneOf(row) === "races" : paneOf(row) === pane) ?? [];
+  const shelves = packShelves(mine);
+  const shown = filtered ?? mine.flatMap((row) => row.workouts);
+  const title = pane === "sales" ? "Sales clips" : pane === "shows" ? "Show clips" : "Workouts & clips";
   return (
     <section className="wk" aria-labelledby="wk-title">
       <div className="wk-head">
         <p className="tvg-kicker">Stayblz TV</p>
-        <h2 id="wk-title">Workouts & clips</h2>
+        <h2 id="wk-title">{title}</h2>
       </div>
       <div className="wk-filters" role="group" aria-label="Filter workouts">
         <button type="button" aria-pressed={date === todayISO()} onClick={() => { setDate(date === todayISO() ? "" : todayISO()); setDateOpen(false); }}>Today</button>
@@ -172,7 +197,11 @@ export function WorkoutShelf() {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      {rows === null && !error && <p role="status">Loading workouts…</p>}
+      {rows === null && !error && (
+        <div className="wk-rail" role="status" aria-label="Loading workouts">
+          {Array.from({ length: 3 }, (_, index) => <span key={index} className="wk-skel" />)}
+        </div>
+      )}
       {filtered && !filtered.length && !error && (
         <div className="wk-empty gx-glass">
           <h3>Nothing matches those filters</h3>
@@ -183,15 +212,15 @@ export function WorkoutShelf() {
       {filtered && filtered.length > 0 && (
         <WorkoutRail title="Matching clips" workouts={filtered} onOpen={setOpen} />
       )}
-      {!filtered && rows?.map((row) => <WorkoutRail key={row.id} title={row.title} workouts={row.workouts} onOpen={setOpen} />)}
-      <HorsesToWatch selected={horseId} onPick={setHorseId} />
+      {!filtered && shelves.map((row) => <WorkoutRail key={row.id} title={row.title} workouts={row.workouts} onOpen={setOpen} compact={shown.length < 4} />)}
+      {pane === "workouts" && <HorsesToWatch selected={horseId} onPick={setHorseId} />}
       {rows && !filtered && !shown.length && !error && <p>No clips yet.</p>}
-      {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
+      {open && <WorkoutPlayer workout={open} queue={rows ? relatedClips(open, rows) : []} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );
 }
 
-function WorkoutRail({ title, workouts, onOpen }: { title: string; workouts: Workout[]; onOpen: (workout: Workout) => void }) {
+function WorkoutRail({ title, workouts, onOpen, compact = false }: { title: string; workouts: Workout[]; onOpen: (workout: Workout) => void; compact?: boolean }) {
   const scroller = useRef<HTMLDivElement>(null);
   const wide = useWide();
   const [edges, setEdges] = useState({ start: false, end: true });
@@ -224,10 +253,10 @@ function WorkoutRail({ title, workouts, onOpen }: { title: string; workouts: Wor
     <div className="wk-row">
       <h3>{title}</h3>
       <div className="wk-rail-wrap">
-        {wide && (
+        {wide && !compact && (
           <button type="button" className="wk-arrow" aria-label={`Previous ${title}`} disabled={!edges.start} onClick={() => nudge(-1)}>‹</button>
         )}
-        <div className="wk-rail" ref={scroller}>
+        <div className={`wk-rail${compact ? " is-grid" : ""}`} ref={scroller}>
         {workouts.map((workout) => (
           <article key={workout.id} className="wk-card">
             <button type="button" aria-label={`Play ${clipHorseName(workout)}`} onClick={() => onOpen(workout)}>
@@ -243,7 +272,7 @@ function WorkoutRail({ title, workouts, onOpen }: { title: string; workouts: Wor
           </article>
         ))}
         </div>
-        {wide && (
+        {wide && !compact && (
           <button type="button" className="wk-arrow" aria-label={`Next ${title}`} disabled={!edges.end} onClick={() => nudge(1)}>›</button>
         )}
       </div>
@@ -301,6 +330,7 @@ function HorsesToWatch({ selected, onPick }: { selected: string; onPick: (id: st
                 <strong>{horse.name}</strong>
                 <small>{horse.clipCount} {horse.clipCount === 1 ? "clip" : "clips"}{horse.latest ? ` · ${horse.latest}` : ""}</small>
               </button>
+              <AlertBell quiet kind="horse" targetId={horse.id} label={horse.name} />
             </li>
           ))}
         </ul>
@@ -349,7 +379,11 @@ function recentDates() {
   });
 }
 
-function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClose: () => void; onChange: (workout: Workout) => void }) {
+function relatedClips(workout: Workout, rows: WorkoutRow[]) {
+  return rows.flatMap((row) => row.workouts).filter((clip) => clip.id !== workout.id && ((workout.horseId && clip.horseId === workout.horseId) || (workout.track && clip.track === workout.track))).slice(0, 6);
+}
+
+function WorkoutPlayer({ workout, queue, onClose, onChange }: { workout: Workout; queue: Workout[]; onClose: () => void; onChange: (workout: Workout) => void }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
   const [following, setFollowing] = useState(workout.following);
@@ -435,7 +469,7 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
             <span className="wk-play" aria-hidden="true">▶</span>
           </button>
         ) : workout.playback?.kind === "file" && workout.playback.mediaPath ? (
-          <video src={workout.playback.mediaPath} poster={posterSrc(workout)} controls playsInline autoPlay />
+          <video src={workout.playback.mediaPath} poster={posterSrc(workout)} controls playsInline autoPlay onEnded={() => { const next = queue.find((clip) => clip.id !== workout.id); if (next) { setPlaying(false); onChange(next); } }} />
         ) : (
           <iframe title={workout.title || "Workout video"} src={embed || "about:blank"} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
         )}
@@ -476,6 +510,20 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
           </div>
         )}
         {note && <p role="status">{note}</p>}
+        {queue.some((clip) => clip.id !== workout.id) && (
+          <div className="wk-upnext">
+            <h3>Up next</h3>
+            {queue.filter((clip) => clip.id !== workout.id).map((clip) => (
+              <button key={clip.id} type="button" onClick={() => { setPlaying(false); onChange(clip); }}>
+                <img src={posterSrc(clip)} alt="" />
+                <span>
+                  <strong>{clipHorseName(clip)}</strong>
+                  <small>{clip.track}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </aside>
       <div className="wk-dock">
         {workoutClip && workout.ownerId && (
@@ -504,8 +552,11 @@ export function HorseWorkouts({ horseId, horseName, mine }: { horseId: string; h
   const [alerts, setAlerts] = useState(false);
   return (
     <section className="wk wk-horse gx-glass" id="horse-workouts" aria-labelledby="horse-workouts-title">
+      <AlertHost />
       <div className="wk-head">
         <h2 id="horse-workouts-title">Workouts</h2>
+        <AlertBell kind="horse" targetId={horseId} label={horseName}>Alert me when {horseName} has a new workout</AlertBell>
+        <Link to="/tv?tab=workouts">All workouts</Link>
         {mine && (
           <button type="button" className="cm-btn" aria-pressed={alerts} onClick={() => {
             const next = !alerts;
@@ -517,7 +568,7 @@ export function HorseWorkouts({ horseId, horseName, mine }: { horseId: string; h
       {clips === null && <p role="status">Loading workouts…</p>}
       {clips && !clips.length && <p>No workouts yet. We'll alert you when one posts.</p>}
       {!!clips?.length && <WorkoutRail title={`${horseName}'s works`} workouts={clips} onOpen={setOpen} />}
-      {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
+      {open && <WorkoutPlayer workout={open} queue={clips ?? []} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );
 }

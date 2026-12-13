@@ -90,6 +90,9 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
     const path = new URL(request.url()).pathname;
     if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
     if (path === "/api/features") return route.fulfill({ json: { workoutVideos: true, breedConfirmation: false, registryDocumentCenter: false, registryFilings: false } });
+    if (path === "/api/tv/alerts/mine") return route.fulfill({ json: { enabled: true, alerts: [] } });
+    if (path === "/api/tv/alerts" && request.method() === "POST") return route.fulfill({ json: { alert: { id: "alert-1", ...(request.postDataJSON() as object) } } });
+    if (path === "/api/tv/alerts" && request.method() === "DELETE") return route.fulfill({ json: { ok: true } });
     if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air", title: null, startsAt: null, live: [] } });
     if (path === "/api/tv/replays") return route.fulfill({ status: 404, json: { error: "Not found" } });
     if (path === "/api/tv/youtube") {
@@ -148,24 +151,41 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/tv");
+  await expect(page.getByRole("heading", { name: "No live broadcast right now" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Workouts & clips" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Alert me when anything goes live" })).toBeVisible();
+  await page.getByRole("button", { name: "Alert me when anything goes live" }).click();
+  await expect(page.getByText("We'll alert you")).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/tv-alert-390.png" });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.screenshot({ path: "/opt/cursor/artifacts/tv-hero-off-390.png" });
+  await page.getByRole("tab", { name: "Workouts" }).click();
   await expect(page.getByRole("heading", { name: "Workouts & clips" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your horses" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your horses" })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Los Alamitos morning works" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workouts of the day" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Races", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "More to watch" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Races", exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Sales" }).click();
   await expect(page.getByRole("heading", { name: "Sales under tack" })).toBeVisible();
+  await page.getByRole("tab", { name: "Shows" }).click();
   await expect(page.getByRole("heading", { name: "Shows", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Handicapping" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Live" }).click();
   await expect(page.getByRole("heading", { name: "Replays" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Saturday card" })).toBeVisible();
   await page.getByRole("region", { name: "Replays" }).screenshot({ path: "/opt/cursor/artifacts/wk-replays-390.png" });
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("/api/tv/replays")))).toBe(false);
   expect(await overflow()).toBeLessThanOrEqual(1);
+  await page.getByRole("tab", { name: "Workouts" }).click();
   const poster = page.getByRole("button", { name: /Harbor Light/ }).first();
   expect((await poster.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
   await expect(page.getByRole("link", { name: "Harbor Light" }).first()).toBeVisible();
+  await page.getByRole("tab", { name: "Shows" }).click();
   await expect(page.getByText("Unnamed work")).toBeVisible();
+  await page.getByRole("tab", { name: "Workouts" }).click();
+  await expect(page.getByRole("heading", { name: "Workouts & clips" })).toBeVisible();
   await page.locator("#wk-title").scrollIntoViewIfNeeded();
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-rows-390.png" });
   await page.locator(".wk-horses").screenshot({ path: "/opt/cursor/artifacts/wk-horses-390.png" });
@@ -176,10 +196,11 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await expect(page.getByRole("heading", { name: "Nothing matches those filters" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-empty-390.png" });
   await page.getByRole("button", { name: "Reset filters" }).click();
+  await page.getByRole("tab", { name: "Workouts" }).click();
   await page.getByRole("button", { name: /Harbor Light/ }).filter({ hasText: "clips" }).click();
   await expect(page.getByRole("heading", { name: "Matching clips" })).toBeVisible();
   await page.getByRole("button", { name: /Harbor Light/ }).filter({ hasText: "clips" }).click();
-  await expect(page.getByRole("heading", { name: "Races", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "More to watch" })).toBeVisible();
   await page.getByRole("button", { name: "Track", exact: true }).click();
   await page.getByRole("group", { name: "Pick a track" }).getByRole("button", { name: "Los Alamitos" }).click();
   await expect(page.getByRole("heading", { name: "Matching clips" })).toBeVisible();
@@ -226,6 +247,13 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
     if (width === 1280) await page.locator(".wk-horses").screenshot({ path: "/opt/cursor/artifacts/wk-horses-1280.png" });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("tab", { name: "Live" }).click();
+  await page.getByRole("button", { name: "Alert me when anything goes live" }).click();
+  await expect(page.getByText("We'll alert you")).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/tv-alert-1280.png" });
+  await page.screenshot({ path: "/opt/cursor/artifacts/tv-hero-off-1280.png" });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("tab", { name: "Workouts" }).click();
   await page.getByRole("button", { name: /Harbor Light/ }).first().click();
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-player-1280.png" });
 
@@ -268,4 +296,50 @@ test("workout videos stay hidden when the flag is off", async ({ page }) => {
   await page.goto("/tv");
   await expect(page.getByRole("heading", { name: "STAYBLZ TV", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workouts & clips" })).toHaveCount(0);
+});
+
+test("live hero, starting soon, and a thin shelf", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutVideos: true, tvAlerts: true } });
+    if (path === "/api/tv/alerts/mine") return route.fulfill({ json: { enabled: true, alerts: [] } });
+    if (path === "/api/tv/alerts" && request.method() === "POST") return route.fulfill({ json: { alert: { id: "alert-live", ...(request.postDataJSON() as object) } } });
+    if (path === "/api/tv/alerts" && request.method() === "DELETE") return route.fulfill({ json: { ok: true } });
+    if (path === "/api/tv/status") return route.fulfill({ json: {
+      state: "live",
+      title: "Los Alamitos Race 4",
+      startsAt: null,
+      featured: false,
+      live: [{ channelId: "UCnyra0000000000000001", channelName: "Los Alamitos", track: "Los Alamitos", videoId: "LIVEvideo01", title: "Los Alamitos Race 4", startedAt: "2026-12-13T18:00:00Z", viewers: 120 }],
+      upcoming: { channelId: "UCsoon0000000000000001", channelName: "Del Mar", title: "Saturday at Del Mar", startsAt: "2099-01-03T18:30:00Z" },
+    } });
+    if (path === "/api/tv/playback") return route.fulfill({ json: { url: "https://www.youtube-nocookie.com/embed/LIVEvideo01?autoplay=1", title: "Live", kind: "embed", embeddable: true, watchUrl: "https://www.youtube.com/watch?v=LIVEvideo01" } });
+    if (path === "/api/tv/youtube") return route.fulfill({ json: { channels: [{ id: "UCnyra0000000000000001", name: "Los Alamitos", url: "https://www.youtube.com/@la", breed: "Quarter Horse" }], videos: [] } });
+    if (path === "/api/tv/replays") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/tv/rows") return route.fulfill({ json: { rows: [{ id: "workouts", title: "Recent workouts", workouts: pack(1, "Thin").slice(0, 2) }] } });
+    if (path === "/api/tv/horses") return route.fulfill({ json: { horses: [] } });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tv");
+  await expect(page.getByText("LIVE").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Starting soon" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Alert me when Del Mar goes live" })).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/tv-hero-live-390.png" });
+  await page.getByRole("button", { name: "Alert me when Los Alamitos goes live" }).first().click();
+  await expect(page.getByText("We'll alert you")).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/tv-alert-live-390.png" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: "/opt/cursor/artifacts/tv-hero-live-1280.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("tab", { name: "Workouts" }).click();
+  await expect(page.getByRole("heading", { name: "More to watch" })).toBeVisible();
+  await expect(page.locator(".wk-rail.is-grid")).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/tv-thin-390.png" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: "/opt/cursor/artifacts/tv-thin-1280.png" });
 });
