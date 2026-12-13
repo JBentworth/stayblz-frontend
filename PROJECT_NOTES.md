@@ -11,6 +11,7 @@ Existing application source remains in place; this setup does not rebuild the ap
 - 2026-11-01: User requested a new public landing/login/sign-up design using forest green, warm gold, and cream, with racing summaries inspired by the supplied Equibase content reference. Design and interactions first; auth implementation follows separately.
 
 ## Verified implementation
+2026-12-13: AQHA filing uses one step list: Photos, Markings, Review, Options, Payment, Sign, Send. The sign buttons stay fully on screen at 390 and 768, with the safe-area inset under them. A blocked Jockey Club window stays on the copy-values screen.
 2026-12-13: Each signature role has one line. The highlight covers the form's own rule, and the owner's ink sits on that line. The sentence about the highlight is a caption above the preview, not text on the form. Desktop sign (1280 and 1440) shows the whole form beside the signer controls. Jockey Club messages shots are that panel after it loads. AQHA Options is the speed screen, separate from Review.
 
 2026-12-13: Filing wizard cards sit under the progress bar. Phone actions stay in a sticky bar. Desktop cards hug their content. Photo guides are one-weight line horses. Signature labels sit inside the highlight, chips wrap, and Show whole form returns to the full page. Send lists horse, parents, color, markings, speed, who still signs, and the attached form. Jockey Club copy values are visible chips. The leg marking row is labeled.

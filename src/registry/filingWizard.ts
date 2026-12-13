@@ -77,7 +77,7 @@ export function wizardSteps(doc: RegistryForm, registry: string): WizardStep[] {
   for (const label of missing) {
     steps.push({ id: "field", label, field: label, certificate: /breeder/i.test(label) });
   }
-  if (missing.length) steps.push({ id: "options", label: "Options" });
+  if (!jc || missing.length) steps.push({ id: "options", label: "Options" });
   if (hasCardFields(doc, registry)) steps.push({ id: "payment", label: "Payment" });
   if (jc) {
     steps.push({ id: "workspace", label: "Jockey Club" });
@@ -139,6 +139,7 @@ export function tapCount(input: {
   if (input.identity && !input.markingsConfirmed) taps += 1;
   if (input.missing > 0) taps += 1;
   taps += input.missing;
+  if (!input.jc && input.missing === 0) taps += 1;
   taps += 1;
   if (input.card) taps += 1;
   taps += 2;

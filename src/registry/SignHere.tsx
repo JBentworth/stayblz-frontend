@@ -87,7 +87,7 @@ export default function SignHere({
 
   return (
     <div className={`fw-screen fw-sign${mode === "digital" ? " is-pad" : ""}`}>
-      <div className="fw-sign-copy">
+      <div className="fw-sign-main">
         <div className="fw-photo-head">
           <h3>Sign here</h3>
           <span className="fw-count" role="status">{signed} of {Math.max(spots.length, signed)} signed</span>
@@ -104,14 +104,14 @@ export default function SignHere({
             ))}
           </div>
         )}
+        {shown ? (
+          <div className="fw-sign-frame">
+            <p className="fw-sign-caption">Each line below is a signature. The highlight sits on that line.</p>
+            <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={whole ? "" : focusId} onSpots={setSpots} />
+          </div>
+        ) : <div className="jc-skel fw-sign-frame" role="status">Preparing the form…</div>}
       </div>
-      {shown ? (
-        <div className="fw-sign-frame">
-          <p className="fw-sign-caption">Each line below is a signature. The highlight sits on that line.</p>
-          <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={whole ? "" : focusId} onSpots={setSpots} />
-        </div>
-      ) : <div className="jc-skel fw-sign-frame" role="status">Preparing the form…</div>}
-      <div className="fw-sign-copy">
+      <div className="fw-sign-side">
       <button type="button" className="cm-btn fw-zoom-toggle" aria-pressed={whole} onClick={() => zoomToggle()}>{whole ? "Zoom to my line" : "Show whole form"}</button>
       {!!others.length && <p className="care-note">{others.join(" and ")} {others.length === 1 ? "signs" : "sign"} their own spots. Those stay blank.</p>}
       {mode === "digital" ? (
@@ -182,24 +182,25 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
       for (let number = 1; number <= doc.numPages; number += 1) {
         const page = await doc.getPage(number);
         const unscaled = page.getViewport({ scale: 1 });
-        const fit = focusId ? Math.min(cssWidth / unscaled.width, 1.15) : Math.min(cssWidth / unscaled.width, availH / unscaled.height);
+        const widthScale = cssWidth / unscaled.width;
+        const heightScale = availH / unscaled.height;
+        const fit = focusId ? Math.min(widthScale, 1.8) : Math.min(widthScale, Math.max(heightScale, widthScale * 0.7));
         const cssViewport = page.getViewport({ scale: fit });
         const viewport = page.getViewport({ scale: fit * pixelRatio });
         const canvas = document.createElement("canvas");
-        const displayWidth = cssViewport.width;
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${displayWidth}px`;
-        canvas.style.height = `${cssViewport.height}px`;
+        canvas.style.width = "100%";
+        canvas.style.height = "auto";
         const sheet = document.createElement("div");
         sheet.className = "pdf-sheet";
-        sheet.style.width = `${displayWidth}px`;
-        sheet.style.height = `${cssViewport.height}px`;
+        sheet.style.width = "100%";
+        sheet.style.height = "auto";
         sheet.appendChild(canvas);
         const holder = document.createElement("div");
         holder.className = "pdf-page";
         holder.dataset.page = String(number);
-        holder.style.width = canvas.style.width;
+        holder.style.width = "100%";
         holder.appendChild(sheet);
         host.appendChild(holder);
         await page.render({ canvas, viewport }).promise;

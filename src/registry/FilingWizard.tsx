@@ -277,11 +277,7 @@ export default function FilingWizard({
           <Details
             horse={horse}
             markings={photos.confirmed ? photos.draft : ""}
-            speed={(doc.prefill?.missing ?? []).length ? undefined : speed}
-            jc={jc}
-            rush={doc.rush?.amountUsd}
             onYes={advance}
-            onSpeed={(next) => { setSpeed(next); holdThen(advance); }}
           />
         )}
         {step.id === "field" && (
@@ -321,7 +317,11 @@ export default function FilingWizard({
             copied={copied}
             onCopy={setCopied}
             onSave={() => void sharePhotos()}
-            onOpen={() => { openJockeyClubWindow(); onJcOpened?.(); }}
+            onOpen={() => {
+              const opened = openJockeyClubWindow();
+              if (opened) onJcOpened?.();
+              return !!opened;
+            }}
           />
         )}
         {step.id === "submitted" && !jc && (
@@ -660,9 +660,10 @@ function JcWorkspace({
   copied: string;
   onCopy: (label: string) => void;
   onSave: () => void;
-  onOpen: () => void;
+  onOpen: () => boolean;
 }) {
   const [mode, setMode] = useState(jcSurface);
+  const [blocked, setBlocked] = useState(false);
   const markings = rows.find((row) => row.label === "Markings")?.value ?? "";
   useEffect(() => {
     const media = window.matchMedia("(max-width: 800px)");
@@ -671,12 +672,16 @@ function JcWorkspace({
     return () => media.removeEventListener("change", sync);
   }, []);
   return (
-    <div className={`fw-screen jc-split is-${mode}`} data-jc="fallback">
+    <div className={`fw-screen jc-split is-${mode}${blocked ? " is-blocked" : ""}`} data-jc={blocked ? "blocked" : "ready"}>
       <div className="jc-pane jc-fallback gx-glass">
         <h3>Open Interactive Registration</h3>
-        <p>{mode === "phone" ? "Opens in the browser. Your values stay here." : "Opens in its own window, beside Stayblz."}</p>
+        {blocked ? (
+          <p role="status">The window was blocked. Copy the values, then open Interactive Registration in this browser.</p>
+        ) : (
+          <p>{mode === "phone" ? "Opens in the browser. Your values stay here." : "Opens in its own window, beside Stayblz."}</p>
+        )}
         <p className="care-note">You sign in at The Jockey Club. Stayblz does not submit this form. Confirm from this horse's documents after you have submitted it.</p>
-        <button type="button" className="cm-btn cm-btn-primary jc-open" onClick={onOpen}>Open Interactive Registration</button>
+        <button type="button" className="cm-btn cm-btn-primary jc-open" onClick={() => setBlocked(!onOpen())}>Open Interactive Registration</button>
       </div>
       <section className="jc-tools">
         <h3>Copy values if you need them</h3>
