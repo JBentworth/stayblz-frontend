@@ -731,6 +731,8 @@
 .dc-email-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .dc-email-actions .cm-btn { min-height: 44px; }
 .dc-vault { scroll-margin-top: 96px; }
+.dc-vault .cm-seg { flex-wrap: wrap; width: 100%; }
+.dc-vault .cm-seg button { height: 44px; }
 @media (max-width: 420px) {
   .dc-files li, .dc-values li { align-items: stretch; flex-direction: column; }
   .dc-stepper li { font-size: 0.74rem; }
