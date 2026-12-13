@@ -155,6 +155,34 @@ test("every clip on the horse is listed, even when the spelling differs", async 
   expect(share!.height).toBeGreaterThanOrEqual(44);
 });
 
+test("playback on the horse payload plays without a second workout request", async ({ page }) => {
+  const detail: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutHorseIndex: true, workoutVideos: true } });
+    if (path === `/api/workout-horses/${STUB}`) {
+      return route.fulfill({ json: { horse: { ...horse, clips: [{
+        ...horse.clips[0],
+        posterUrl: `/api/tv/workouts/${CLIP}/poster`,
+        playback: { kind: "file", mediaPath: `/api/tv/workouts/${CLIP}/media`, posterPath: `/api/tv/workouts/${CLIP}/poster` },
+      }] } } });
+    }
+    if (path === "/api/tv/horses") return route.fulfill({ json: { horses: [] } });
+    if (path === `/api/tv/workouts/${CLIP}`) { detail.push(path); return route.fulfill({ status: 500, json: { error: "should not be called" } }); }
+    if (path === `/api/tv/workouts/${CLIP}/media`) return route.fulfill({ status: 200, contentType: "video/mp4", body: Buffer.from([]) });
+    if (path === `/api/tv/workouts/${CLIP}/poster`) return route.fulfill({ contentType: "image/jpeg", body: Buffer.from([]) });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.goto(`/workout-horses/${STUB}`);
+  await expect(page.locator(".wh-frame img")).toHaveAttribute("src", `/api/tv/workouts/${CLIP}/poster`);
+  await page.locator(".wh-clip").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Play workout" }).click();
+  await expect(dialog.locator("video")).toHaveAttribute("src", `/api/tv/workouts/${CLIP}/media`);
+  expect(detail).toEqual([]);
+});
+
 test("a horse with no clips says so", async ({ page }) => {
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;

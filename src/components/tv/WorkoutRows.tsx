@@ -616,9 +616,11 @@ export function WorkoutPlayer({ workout, queue = [], onClose, onChange }: { work
           <ul className="wk-facts">
             {workoutClip ? (
               <>
+                {workout.time && <li><span>Time</span><strong>{timeBadge(workout.time)}</strong></li>}
+                {workout.date && <li><span>Date</span><strong>{workout.date}</strong></li>}
+                {workout.track && <li><span>Track</span><strong>{workout.track}</strong></li>}
                 {pedigree && <li><span>Sire x dam</span><strong>{pedigree}</strong></li>}
                 {workout.trainer && <li><span>Trainer</span><strong>{workout.trainer}</strong></li>}
-                {workout.time && <li><span>Time</span><strong>{timeBadge(workout.time)}</strong></li>}
                 {workout.gate && <li><span>Gate</span><strong>{workout.gate}</strong></li>}
               </>
             ) : (

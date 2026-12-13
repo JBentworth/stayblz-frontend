@@ -511,10 +511,10 @@ test("off air: the latest finished broadcast plays in the screen", async ({ page
   });
   await stubYouTube(page);
   await page.goto("/tv");
-  await expect(page.locator(".tvg-latest-note")).toContainText("Los Alamitos · ended");
-  await page.getByRole("button", { name: "Watch the latest broadcast" }).click();
-  await expect(page).toHaveURL(/watch=cJA4RJ5teuw/);
-  await expect(page.locator(".tvg-onscreen")).toHaveText("Replay");
+  await expect(page.locator(".tvg-screen.is-replay iframe")).toHaveAttribute("src", /cJA4RJ5teuw/);
+  await expect(page.locator(".tvg-onscreen")).toContainText("Replay");
+  await expect(page.locator(".tvg-bar-title")).toContainText("Los Alamitos");
+  await expect(page.getByRole("heading", { name: "No live broadcast right now" })).toHaveCount(0);
 });
 
 test("upcoming track stream: countdown names the channel", async ({ page }) => {

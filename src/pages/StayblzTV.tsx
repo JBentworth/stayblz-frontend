@@ -405,15 +405,15 @@ export default function StayblzTV() {
       <div className="tvg-stage">
         <section
           ref={screenRef}
-          className={`tvg-screen${watching ? " is-replay has-bar" : live ? " is-live has-bar" : " is-billboard"}`}
+          className={`tvg-screen${watching || preview ? " is-replay has-bar" : live ? " is-live has-bar" : " is-billboard"}`}
           aria-label={`${TV_NAME} player`}
         >
           <span className="tvg-scan" aria-hidden="true" />
-          {watching || live ? (
+          {watching || live || preview ? (
             // A strip above the video, not on it: YouTube's player keeps its own controls at the
             // top corners (unmute top left, volume/captions/settings top right).
             <div className="tvg-screen-bar">
-              {watching ? (
+              {watching || preview ? (
                 <span className="tvg-onscreen is-replay">
                   <ReplayIcon />
                   Replay
@@ -425,7 +425,7 @@ export default function StayblzTV() {
                 </span>
               )}
                 <span className="tvg-bar-title">
-                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
+                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : preview ? `${preview.channelName} · ${fmtDay(preview.endedAt)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
               </span>
               {(watching || (current && !passNeeded)) && <VolumeControl key={watching?.id ?? current?.id} screen={screenRef} />}
               {watching && (
@@ -435,24 +435,20 @@ export default function StayblzTV() {
               )}
             </div>
           ) : (
-            preview ? (
-              <span className="tvg-onscreen is-replay">
-                Replay · {preview.channelName} · {fmtDay(preview.endedAt)}
-              </span>
-            ) : badge && (
+            badge && (
               <span className={`tvg-onscreen is-${status?.state ?? "off_air"}`}>
                 <span className="tvg-dot" aria-hidden="true" />
                 {badge}
               </span>
             )
           )}
-          {watching ? (
+          {watching || preview ? (
               <div className="tvg-player">
                 <iframe
-                  key={watching.id}
+                  key={watching?.id ?? preview?.videoId}
                   className="tv-video tv-embed"
-                  src={withPlayerApi(replayEmbedUrl(watching.id))}
-                  title={`Replay: ${watching.heading}, ${broadcastDate(watching)}`}
+                  src={withPlayerApi(replayEmbedUrl(watching?.id ?? preview?.videoId ?? ""))}
+                  title={watching ? `Replay: ${watching.heading}, ${broadcastDate(watching)}` : `Replay: ${preview?.channelName}, ${preview ? fmtDay(preview.endedAt) : ""}`}
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                   allowFullScreen
                   // The site sends no referrer; YouTube's player refuses to start without one.
@@ -539,7 +535,7 @@ export default function StayblzTV() {
           )}
         </section>
 
-        <aside className={`tvg-side gx-glass${watching || live || upcoming ? "" : " is-quiet"}`} aria-label={watching ? "Now playing" : "On air"}>
+        <aside className={`tvg-side gx-glass${watching || preview || live || upcoming ? "" : " is-quiet"}`} aria-label={watching || preview ? "Now playing" : "On air"}>
           {watching ? (
             <WatchingPanel
               video={watching}
@@ -547,6 +543,12 @@ export default function StayblzTV() {
               backLabel={backLabel}
               onBack={() => watch("")}
             />
+          ) : preview ? (
+            <>
+              <div className="tvg-side-head"><span className="tvg-label">Replay</span></div>
+              <h2 className="tvg-now">{preview.title || preview.channelName}</h2>
+              <p className="tvg-side-time">{preview.channelName} · <time dateTime={preview.endedAt}>{fmtDay(preview.endedAt)}</time></p>
+            </>
           ) : (
           <>
           {(live || upcoming) && (

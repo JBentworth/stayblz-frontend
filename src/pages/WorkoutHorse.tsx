@@ -8,6 +8,8 @@ import { useFeatures } from "../features/flags";
 import { parseWorkout, sourceCredit, type Workout } from "../tv/workoutShare";
 import "./workout-horse.css";
 
+type ClipPlayback = NonNullable<Workout["playback"]>;
+
 type Clip = {
   id: string;
   title: string;
@@ -17,6 +19,8 @@ type Clip = {
   horseName: string;
   matchLabel: string | null;
   matchedHorseId: string | null;
+  posterUrl: string;
+  playback?: ClipPlayback;
 };
 
 type Stub = {
@@ -41,6 +45,16 @@ function breedLabel(breed: string) {
 
 function sameBreed(a: string, b: string) {
   return breedLabel(a).toLowerCase() === breedLabel(b).toLowerCase();
+}
+
+function readPlayback(raw: unknown): ClipPlayback | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const row = raw as Record<string, unknown>;
+  const posterPath = typeof row.posterPath === "string" ? row.posterPath : undefined;
+  if (row.kind === "file" && typeof row.mediaPath === "string") return { kind: "file", mediaPath: row.mediaPath, posterPath };
+  if (row.kind === "youtube") return { kind: "youtube", embedUrl: typeof row.embedUrl === "string" ? row.embedUrl : undefined, posterPath };
+  if (row.kind === "link" && typeof row.url === "string") return { kind: "link", url: row.url };
+  return undefined;
 }
 
 function readStub(body: unknown): Stub | { redirect: string } | null {
@@ -71,6 +85,8 @@ function readStub(body: unknown): Stub | { redirect: string } | null {
         horseName: typeof clip.horse_name === "string" ? clip.horse_name : typeof clip.horseName === "string" ? clip.horseName : "",
         matchLabel: typeof clip.matchLabel === "string" ? clip.matchLabel : null,
         matchedHorseId: typeof clip.matchedHorseId === "string" ? clip.matchedHorseId : null,
+        posterUrl: typeof clip.posterUrl === "string" ? clip.posterUrl : "",
+        playback: readPlayback(clip.playback),
       }];
     }),
   };
@@ -81,11 +97,11 @@ function asWorkout(clip: Clip, horseName: string): Workout {
     id: clip.id,
     title: clip.title || horseName,
     description: "",
-    posterUrl: "",
+    posterUrl: clip.posterUrl || clip.playback?.posterPath || "",
     youtubeId: "",
     sourceName: clip.credit.replace(/^video:\s*/i, "").trim() || "Los Alamitos",
-    sourceUrl: CREDIT_URL,
-    playback: { kind: "file", mediaPath: `/api/tv/workouts/${clip.id}/media`, posterPath: `/api/tv/workouts/${clip.id}/poster` },
+    sourceUrl: clip.playback?.kind === "link" && clip.playback.url ? clip.playback.url : CREDIT_URL,
+    playback: clip.playback,
     track: "Los Alamitos",
     breed: "",
     date: clip.date,
@@ -177,12 +193,13 @@ export default function WorkoutHorsePage() {
   async function openClip(clip: Clip) {
     const fallback = asWorkout(clip, stub?.name || clip.horseName || "Workout");
     setOpen(fallback);
+    if (clip.playback) return;
     try {
       const body = await api.get<{ workout?: unknown }>(`/api/tv/workouts/${clip.id}`);
       const full = parseWorkout(body.workout);
       if (full) setOpen(full);
     } catch {
-      /* Keep the file address so a linked Los Alamitos clip can still play. */
+      /* Older horse payloads omit playback. The workout route still has it. */
     }
   }
 
@@ -231,6 +248,7 @@ export default function WorkoutHorsePage() {
           <li key={clip.id}>
             <button type="button" className="wh-clip" onClick={() => void openClip(clip)}>
               <span className="wh-frame">
+                {clip.posterUrl && <img src={clip.posterUrl} alt="" />}
                 <b>STAYBLZ.</b>
                 <strong>{stub.name}</strong>
               </span>
