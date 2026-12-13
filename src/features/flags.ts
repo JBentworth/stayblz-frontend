@@ -17,6 +17,8 @@ export type FeatureFlags = {
   workoutVideos: boolean;
   /** Upcoming GET/POST/DELETE /api/tv/alerts. A missing key stays on. */
   tvAlerts: boolean;
+  /** GET /api/tv/search and /api/tv/search/suggest. A missing key stays on. */
+  tvSearch: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -30,6 +32,7 @@ const ON: FeatureFlags = {
   stallionBreedingReport: true,
   workoutVideos: true,
   tvAlerts: true,
+  tvSearch: true,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
