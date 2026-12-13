@@ -703,7 +703,9 @@ export default function StayblzTV() {
               const on = !watching && current?.id === x.id;
               const heading = liveHeading(x) || "Live race";
               const place = (x.track || x.name || "").trim();
-              const eyebrow = place && !heading.toLowerCase().startsWith(place.toLowerCase()) ? place : "";
+              const headPlace = heading.split(" · ")[0].trim().toLowerCase();
+              const trackName = place.toLowerCase();
+              const eyebrow = place && !heading.toLowerCase().startsWith(trackName) && !trackName.startsWith(headPlace) ? place : "";
               return (
                 <li key={x.id}>
                   <article className={`tvg-card${on ? " is-playing" : ""}`}>
