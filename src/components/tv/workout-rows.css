@@ -63,6 +63,7 @@
   padding-bottom: 4px;
   max-width: 100%;
 }
+.wk-card > button { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .wk-card {
   scroll-snap-align: start;
   display: grid;
@@ -125,6 +126,43 @@
 }
 .wk-poster-fallback { display: grid; place-items: center; font-weight: 750; }
 .wk-card strong, .wk-card small, .wk-poster strong, .wk-poster small { display: block; min-width: 0; overflow-wrap: anywhere; }
+.wk-name, .wk-name a, .wk-player-title h2 { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
+.wk-name a { color: inherit; font-weight: 750; text-decoration: none; }
+.wk-name .wk-chip { margin-top: 4px; }
+.wk-horses { display: grid; gap: 10px; }
+.wk-search { display: grid; gap: 4px; }
+.wk-search span { font-size: 0.78rem; font-weight: 750; color: var(--gx-muted); }
+.wk-search input {
+  min-height: 48px;
+  width: 100%;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-field) 82%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.wk-horse-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wk-horse-grid button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 78%, transparent);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.wk-horse-grid button[aria-pressed="true"] { border-color: transparent; background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); color: var(--gx-accent-ink, #fff); }
+.wk-horse-grid img, .wk-horse-blank { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: #163423; }
+.wk-horse-grid strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-horse-skel { display: block; min-height: 120px; border-radius: 16px; background: color-mix(in srgb, var(--gx-accent) 18%, var(--gx-field)); }
+.wk-player-title { min-width: 0; flex: 1; }
 .wk-card small, .wk-poster small { color: var(--gx-muted); }
 .wk-player {
   position: fixed;

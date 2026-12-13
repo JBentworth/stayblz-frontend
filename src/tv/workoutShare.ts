@@ -31,6 +31,29 @@ export type Workout = {
 
 export type WorkoutRow = { id: string; title: string; workouts: Workout[] };
 
+export function clipHorseName(workout: { horseName?: string }) {
+  const name = workout.horseName?.trim();
+  return name || "Unnamed work";
+}
+
+export type TvHorse = { id: string; name: string; clipCount: number; latest: string; posterUrl: string };
+
+export function parseTvHorse(raw: unknown): TvHorse | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const id = typeof row.id === "string" ? row.id : typeof row.horseId === "string" ? row.horseId : "";
+  if (!id) return null;
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  const count = row.clipCount ?? row.clip_count;
+  return {
+    id,
+    name: text(row.name) || text(row.horse_name) || "Unnamed work",
+    clipCount: typeof count === "number" ? count : Number(count) || 0,
+    latest: text(row.latest) || text(row.latestDate) || text(row.latest_date),
+    posterUrl: text(row.posterUrl) || text(row.poster) || text(row.poster_url),
+  };
+}
+
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 
 export function isYoutubeId(id: string) {
@@ -108,8 +131,8 @@ export function parseWorkout(raw: unknown): Workout | null {
     trainer: text(row.trainer) || null,
     sire: text(row.sire) || null,
     dam: text(row.dam) || null,
-    horseId: text(row.horseId) || null,
-    horseName: text(row.horseName),
+    horseId: text(row.horseId) || text(row.horse_id) || text(row.matchedHorseId) || null,
+    horseName: text(row.horseName) || text(row.horse_name),
     category: text(row.category).toLowerCase(),
     ownerId: text(row.ownerId) || null,
     following: row.following === true,

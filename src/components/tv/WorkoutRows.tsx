@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../../api";
 import { community } from "../community/api";
 import { useFeatures } from "../../features/flags";
 import {
+  clipHorseName,
+  parseTvHorse,
   parseWorkout,
   youtubeEmbedUrl,
+  type TvHorse,
   type Workout,
   type WorkoutRow,
 } from "../../tv/workoutShare";
@@ -91,6 +94,7 @@ export function WorkoutShelf() {
   const [track, setTrack] = useState("");
   const [breed, setBreed] = useState("");
   const [date, setDate] = useState("");
+  const [horseId, setHorseId] = useState("");
   const [trackOpen, setTrackOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [open, setOpen] = useState<Workout | null>(null);
@@ -113,7 +117,7 @@ export function WorkoutShelf() {
   }, [flags.workoutVideos]);
 
   useEffect(() => {
-    if (!flags.workoutVideos || (!track && !breed && !date)) {
+    if (!flags.workoutVideos || (!track && !breed && !date && !horseId)) {
       setFiltered(null);
       return;
     }
@@ -121,12 +125,13 @@ export function WorkoutShelf() {
     if (track) query.set("track", track);
     if (breed) query.set("breed", breed);
     if (date) query.set("date", date);
+    if (horseId) query.set("horseId", horseId);
     let live = true;
     api.get<unknown>(`/api/tv/workouts?${query}`).then((body) => {
       if (live) setFiltered(readList(body));
     }).catch(() => live && setFiltered([]));
     return () => { live = false; };
-  }, [flags.workoutVideos, track, breed, date]);
+  }, [flags.workoutVideos, track, breed, date, horseId]);
 
   useEffect(() => {
     if (!workoutId || !rows) return;
@@ -172,13 +177,14 @@ export function WorkoutShelf() {
         <div className="wk-empty gx-glass">
           <h3>Nothing matches those filters</h3>
           <p>Try another track, breed, or date.</p>
-          <button type="button" className="cm-btn cm-btn-primary" onClick={() => { setTrack(""); setBreed(""); setDate(""); setTrackOpen(false); setDateOpen(false); }}>Reset filters</button>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={() => { setTrack(""); setBreed(""); setDate(""); setHorseId(""); setTrackOpen(false); setDateOpen(false); }}>Reset filters</button>
         </div>
       )}
       {filtered && filtered.length > 0 && (
         <WorkoutRail title="Matching clips" workouts={filtered} onOpen={setOpen} />
       )}
       {!filtered && rows?.map((row) => <WorkoutRail key={row.id} title={row.title} workouts={row.workouts} onOpen={setOpen} />)}
+      <HorsesToWatch selected={horseId} onPick={setHorseId} />
       {rows && !filtered && !shown.length && !error && <p>No clips yet.</p>}
       {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
@@ -223,17 +229,18 @@ function WorkoutRail({ title, workouts, onOpen }: { title: string; workouts: Wor
         )}
         <div className="wk-rail" ref={scroller}>
         {workouts.map((workout) => (
-          <button key={workout.id} type="button" className="wk-card" onClick={() => onOpen(workout)}>
-            <span className="wk-frame">
-              <img src={posterSrc(workout)} alt="" />
-              <span className="wk-play" aria-hidden="true">▶</span>
-              {workout.time && <span className="wk-time">{timeBadge(workout.time)}</span>}
-            </span>
-            <strong>{workout.horseName || workout.title}</strong>
-            {workout.suggested && <span className="wk-chip">Suggested match · Not verified</span>}
+          <article key={workout.id} className="wk-card">
+            <button type="button" aria-label={`Play ${clipHorseName(workout)}`} onClick={() => onOpen(workout)}>
+              <span className="wk-frame">
+                <img src={posterSrc(workout)} alt="" />
+                <span className="wk-play" aria-hidden="true">▶</span>
+                {workout.time && <span className="wk-time">{timeBadge(workout.time)}</span>}
+              </span>
+            </button>
+            <ClipName workout={workout} />
             <small>{[workout.track, workout.date].filter(Boolean).join(" · ")}{workout.gate ? ` · Gate ${workout.gate}` : ""}</small>
             {workout.sourceName && <small>Video: {workout.sourceName}</small>}
-          </button>
+          </article>
         ))}
         </div>
         {wide && (
@@ -241,6 +248,64 @@ function WorkoutRail({ title, workouts, onOpen }: { title: string; workouts: Wor
         )}
       </div>
     </div>
+  );
+}
+
+function ClipName({ workout }: { workout: Workout }) {
+  const name = clipHorseName(workout);
+  return (
+    <span className="wk-name">
+      {workout.horseId ? <Link to={`/community/horses/${workout.horseId}`}>{name}</Link> : <strong>{name}</strong>}
+      {workout.horseId && <span className="wk-chip">Suggested match · Not verified</span>}
+    </span>
+  );
+}
+
+function HorsesToWatch({ selected, onPick }: { selected: string; onPick: (id: string) => void }) {
+  const flags = useFeatures();
+  const [horses, setHorses] = useState<TvHorse[] | null>(null);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (!flags.workoutVideos) return;
+    let live = true;
+    api.get<unknown>("/api/tv/horses").then((body) => {
+      const raw = body && typeof body === "object" ? (body as { horses?: unknown }).horses : [];
+      if (live) setHorses(Array.isArray(raw) ? raw.map(parseTvHorse).filter((horse): horse is TvHorse => !!horse) : []);
+    }).catch(() => live && setHorses([]));
+    return () => { live = false; };
+  }, [flags.workoutVideos]);
+  if (!flags.workoutVideos) return null;
+  const shown = (horses ?? []).filter((horse) => horse.name.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <section className="wk-horses" aria-labelledby="wk-horses-title">
+      <div className="wk-head">
+        <h3 id="wk-horses-title">Horses to watch</h3>
+      </div>
+      <label className="wk-search">
+        <span>Search horses</span>
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Horse name" />
+      </label>
+      {horses === null && (
+        <div className="wk-horse-grid" aria-hidden="true">
+          {Array.from({ length: 3 }, (_, index) => <span key={index} className="wk-horse-skel" />)}
+        </div>
+      )}
+      {horses && !horses.length && <p className="wk-empty gx-glass">No horses with clips yet.</p>}
+      {horses && horses.length > 0 && !shown.length && <p>No horses match that search.</p>}
+      {!!shown.length && (
+        <ul className="wk-horse-grid">
+          {shown.map((horse) => (
+            <li key={horse.id}>
+              <button type="button" aria-pressed={selected === horse.id} onClick={() => onPick(selected === horse.id ? "" : horse.id)}>
+                {horse.posterUrl ? <img src={horse.posterUrl} alt="" /> : <span className="wk-horse-blank" aria-hidden="true" />}
+                <strong>{horse.name}</strong>
+                <small>{horse.clipCount} {horse.clipCount === 1 ? "clip" : "clips"}{horse.latest ? ` · ${horse.latest}` : ""}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -358,7 +423,9 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
   return createPortal(
     <div className="wk-player gx-layer" role="dialog" aria-modal="true" aria-labelledby="wk-player-title" data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"}>
       <header className="wk-player-bar">
-        <h2 id="wk-player-title">{workout.horseName || workout.title}</h2>
+        <div className="wk-player-title">
+          <h2 id="wk-player-title"><ClipName workout={workout} /></h2>
+        </div>
         <button type="button" className="wk-icon" aria-label="Close" onClick={onClose}><span aria-hidden="true">×</span></button>
       </header>
       <div className="wk-stage">
@@ -375,7 +442,7 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
       </div>
       <aside className="wk-info">
         <div className="wk-info-card gx-glass">
-          <strong>{workout.horseName || workout.title}</strong>
+          <strong className="wk-name">{clipHorseName(workout)}</strong>
           <ul className="wk-facts">
             {workoutClip ? (
               <>

@@ -254,17 +254,23 @@ test("replays open on the track channels; the Channel menu groups them by breed;
   // No race replays with results yet (404): no surface buttons, no Track menu, no made-up races.
   await expect(page.getByRole("group", { name: "Surface" })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: /^Track/ })).toHaveCount(0);
-  const channel = page.getByRole("combobox", { name: /^Channel/ });
-  await expect(channel).toHaveValue("all");
-  expect(await channel.locator("optgroup").evaluateAll((els) => els.map((e) => e.getAttribute("label")))).toEqual(["Thoroughbred", "Quarter Horse", "Harness"]);
-  await expect(channel.locator("option")).toHaveText(["All channels", "Del Mar", "Los Alamitos Race Course", "Red Shores · Live"]);
-  // All channels lead with race cards; "Everything" shows the rest.
-  await expect(page.getByRole("combobox", { name: /^Show/ })).toHaveValue("card");
+  const channel = page.getByRole("button", { name: /^Channel/ });
+  await expect(channel).toContainText("All channels");
+  await channel.click();
+  const menu = page.getByRole("group", { name: "Channel" });
+  await expect(menu.getByText("Thoroughbred")).toBeVisible();
+  await expect(menu.getByText("Quarter Horse")).toBeVisible();
+  await expect(menu.getByText("Harness")).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Red Shores · Live" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Race cards", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".tvg-count")).toContainText("1 race card from all channels");
-  await page.getByRole("combobox", { name: /^Show/ }).selectOption("all");
+  await page.getByRole("button", { name: "Everything", exact: true }).click();
   await expect(page.locator(".tvg-count")).toContainText("3 videos from all channels");
 
-  await channel.selectOption(CH);
+  if (await page.getByRole("button", { name: /^Channel/ }).getAttribute("aria-expanded") !== "true") {
+    await page.getByRole("button", { name: /^Channel/ }).click();
+  }
+  await page.getByRole("group", { name: "Channel" }).getByRole("button", { name: "Los Alamitos Race Course" }).click();
   await expect(page).toHaveURL(new RegExp(`yt=${CH}`));
   await expect(page.locator(".tvg-count")).toContainText("2 videos from Los Alamitos Race Course");
   const card = page.getByRole("region", { name: "Replays" }).locator(".tvg-card").first();
@@ -275,13 +281,14 @@ test("replays open on the track channels; the Channel menu groups them by breed;
   await expect(card.locator(".tvg-duration")).toHaveText("4:02:00");
   await expect(card.locator("img")).toHaveAttribute("src", "https://i.ytimg.com/vi/cJA4RJ5teuw/hqdefault.jpg");
 
-  await page.getByRole("combobox", { name: /^Show/ }).selectOption("card");
+  await page.getByRole("button", { name: "Race cards", exact: true }).click();
   await expect(page).toHaveURL(/type=card/);
   await expect(page.locator(".tvg-count")).toContainText("1 race card from Los Alamitos Race Course");
-  await channel.selectOption("all");
+  await page.getByRole("button", { name: /^Channel/ }).click();
+  await page.getByRole("group", { name: "Channel" }).getByRole("button", { name: "All channels" }).click();
   await expect(page).not.toHaveURL(/type=/);
   await expect(page.locator(".tvg-count")).toContainText("1 race card from all channels");
-  await page.getByRole("combobox", { name: /^Show/ }).selectOption("race");
+  await page.getByRole("button", { name: "Single races", exact: true }).click();
   await expect(page).toHaveURL(/type=race/);
   await expect(page.getByRole("region", { name: "Replays" }).locator(".tvg-card")).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Replays" }).locator(".tvg-card .tvg-thumb-top")).toContainText("Race replay");
@@ -296,8 +303,8 @@ test("replays come from the YouTube feed, not /api/tv/replays", async ({ page })
   });
   await stubYouTube(page);
   await page.goto("/tv");
-  const channel = page.getByRole("combobox", { name: /^Channel/ });
-  await expect(channel).toHaveValue("all");
+  const channel = page.getByRole("button", { name: /^Channel/ });
+  await expect(channel).toContainText("All channels");
   await expect(page.getByRole("heading", { name: "Sunday night card" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Surface" })).toHaveCount(0);
   expect(hits).toEqual([]);
@@ -502,7 +509,7 @@ for (const width of [320, 375]) {
     await stubYouTube(page);
     await page.goto("/tv");
     await expect(page.getByRole("list", { name: "Tracks live now" })).toBeVisible();
-    await expect(page.getByRole("combobox", { name: /^Channel/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Channel/ })).toBeVisible();
     await noOverflow(page);
     const pick = (await page.getByRole("list", { name: "Tracks live now" }).getByRole("button").first().boundingBox())!;
     expect(pick.height).toBeGreaterThanOrEqual(44);

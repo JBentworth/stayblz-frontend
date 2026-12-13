@@ -807,6 +807,39 @@
   .tvg-seg-divider { display: none; }
   /* width 0 + flex: the longest option (a channel name) must not widen the page. */
   .tvg-select select { flex: 1 1 0; width: 0; min-width: 0; text-overflow: ellipsis; }
+.tvg-picker { display: grid; gap: 8px; min-width: 0; }
+.tvg-picker-btn, .tvg-picker-sheet button, .tvg-seg button {
+  min-height: 44px;
+}
+.tvg-picker-btn {
+  width: 100%;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 78%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.tvg-picker-sheet { display: grid; gap: 8px; padding: 12px; border-radius: 18px; max-height: 280px; overflow: auto; }
+.tvg-picker-sheet p { margin: 8px 0 0; font-size: 0.75rem; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gx-muted); }
+.tvg-picker-sheet button {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.tvg-picker-sheet button[aria-pressed="true"], .tvg-seg button[aria-pressed="true"] {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink, #fff);
+}
   .tvg-filters { flex-direction: column; align-items: stretch; }
   .tvg-channel select { max-width: none; }
   .tvg-finder-list { grid-template-columns: minmax(0, 1fr); }
@@ -868,4 +901,35 @@
 .tvg-pass-note {
   font-size: 12.5px;
   opacity: 0.75;
+}
+.tvg-picker { display: grid; gap: 8px; min-width: 0; }
+.tvg-picker-btn, .tvg-picker-sheet button { min-height: 44px; }
+.tvg-picker-btn {
+  width: 100%;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 78%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.tvg-picker-sheet { display: grid; gap: 8px; padding: 12px; border-radius: 18px; max-height: 280px; overflow: auto; }
+.tvg-picker-sheet p { margin: 8px 0 0; font-size: 0.75rem; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gx-muted); }
+.tvg-picker-sheet button {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.tvg-picker-sheet button[aria-pressed="true"] {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink, #fff);
 }

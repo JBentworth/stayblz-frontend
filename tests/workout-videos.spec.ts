@@ -48,7 +48,7 @@ const rows = [
   { id: "workouts-of-the-day", title: "Workouts of the day", workouts: pack(3, "Today") },
   { id: "races", title: "Races", workouts: [clip("44444444-4444-4444-8444-000000000099", "Saturday race", { horseName: "Race Day", time: null, gate: null, trainer: null, date: "2026-12-01", category: "races" })] },
   { id: "sales", title: "Sales under tack", workouts: pack(4, "Under tack") },
-  { id: "shows", title: "Shows", workouts: pack(5, "Show") },
+  { id: "shows", title: "Shows", workouts: [...pack(5, "Show"), clip("44444444-4444-4444-8444-000000000088", "Blank", { horseName: "", horseId: null, suggested: false, horse_name: "" })] },
   { id: "handicapping", title: "Handicapping", workouts: [] },
 ];
 
@@ -114,9 +114,20 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
       });
     }
     if (path === "/api/tv/rows") return route.fulfill({ json: { rows } });
+    if (path === "/api/tv/horses") {
+      return route.fulfill({
+        json: {
+          horses: [
+            { id: HORSE, horse_name: "Harbor Light", clip_count: 4, latest_date: "2026-12-12", poster_url: POSTER },
+            { id: "66666666-6666-4666-8666-666666666666", name: "Quiet Ribbon", clipCount: 2, latest: "2026-12-11", posterUrl: POSTER },
+          ],
+        },
+      });
+    }
     if (path === "/api/tv/workouts" && request.method() === "GET") {
-      const breed = new URL(request.url()).searchParams.get("breed");
-      if (breed === "Thoroughbred") return route.fulfill({ json: { workouts: [] } });
+      const url = new URL(request.url());
+      if (url.searchParams.get("horseId") === HORSE) return route.fulfill({ json: { workouts: [clip("44444444-4444-4444-8444-444444444442", "Morning work", { horse_name: "Harbor Light", horse_id: HORSE })] } });
+      if (url.searchParams.get("breed") === "Thoroughbred") return route.fulfill({ json: { workouts: [] } });
       return route.fulfill({ json: { workouts: [clip("44444444-4444-4444-8444-444444444442", "Morning work")] } });
     }
     if (path.endsWith("/confirm") && request.method() === "POST") {
@@ -153,7 +164,11 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   expect(await overflow()).toBeLessThanOrEqual(1);
   const poster = page.getByRole("button", { name: /Harbor Light/ }).first();
   expect((await poster.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
+  await expect(page.getByRole("link", { name: "Harbor Light" }).first()).toBeVisible();
+  await expect(page.getByText("Unnamed work")).toBeVisible();
+  await page.locator("#wk-title").scrollIntoViewIfNeeded();
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-rows-390.png" });
+  await page.locator(".wk-horses").screenshot({ path: "/opt/cursor/artifacts/wk-horses-390.png" });
 
   await expect(page.getByRole("button", { name: "QH", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "TB", exact: true }).click();
@@ -161,6 +176,9 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await expect(page.getByRole("heading", { name: "Nothing matches those filters" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-empty-390.png" });
   await page.getByRole("button", { name: "Reset filters" }).click();
+  await page.getByRole("button", { name: /Harbor Light/ }).filter({ hasText: "clips" }).click();
+  await expect(page.getByRole("heading", { name: "Matching clips" })).toBeVisible();
+  await page.getByRole("button", { name: /Harbor Light/ }).filter({ hasText: "clips" }).click();
   await expect(page.getByRole("heading", { name: "Races", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Track", exact: true }).click();
   await page.getByRole("group", { name: "Pick a track" }).getByRole("button", { name: "Los Alamitos" }).click();
@@ -203,7 +221,9 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   for (const width of [768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 768 ? 1024 : 900 });
     expect(await overflow()).toBeLessThanOrEqual(1);
+    await page.locator("#wk-title").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `/opt/cursor/artifacts/wk-rows-${width}.png` });
+    if (width === 1280) await page.locator(".wk-horses").screenshot({ path: "/opt/cursor/artifacts/wk-horses-1280.png" });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: /Harbor Light/ }).first().click();
@@ -219,7 +239,7 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await expect(skeleton).toBeVisible();
   await skeleton.screenshot({ path: "/opt/cursor/artifacts/horse-skel-390.png" });
   await expect(page.getByRole("heading", { name: "Workouts" })).toBeVisible();
-  await expect(page.getByText("Suggested match · Not verified")).toBeVisible();
+  await expect(page.getByText("Suggested match · Not verified").first()).toBeVisible();
   await page.locator("#horse-workouts").screenshot({ path: "/opt/cursor/artifacts/wk-horse-390.png" });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator("#horse-workouts").screenshot({ path: "/opt/cursor/artifacts/wk-horse-1280.png" });

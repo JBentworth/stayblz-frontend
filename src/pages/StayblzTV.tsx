@@ -202,7 +202,6 @@ export default function StayblzTV() {
   }, [horse]);
   const track = params.get("track") ?? "";
   const surface = params.get("surface") ?? "";
-  const hasRaceReplays = false;
   /** Replays are the track channels from GET /api/tv/youtube. There is no /api/tv/replays. */
   const yt = params.get("yt") || "all";
   /** Broadcast type filter (?type=): "all" or a video kind. */
@@ -695,35 +694,25 @@ export default function StayblzTV() {
 
         <div className="tvg-toolbar">
           <div className="tvg-filters">
-            <label className="tvg-select tvg-channel">
-              <span>Channel</span>
-              <select value={yt} onChange={(e) => setParam({ yt: e.target.value, surface: "", track: "", type: "" })}>
-                {hasRaceReplays && <option value="">Race replays with results</option>}
-                <option value="all">All channels</option>
-                {groups.map((g) => (
-                  <optgroup key={g.label} label={g.label}>
-                    {g.channels.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                        {liveIds.has(c.id) ? " · Live" : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-                {yt && yt !== "all" && !youtube.channels.some((c) => c.id === yt) && <option value={yt}>{channelName(yt)}</option>}
-              </select>
-            </label>
+            <ChannelPicker
+              value={yt}
+              label={yt === "all" ? "All channels" : channelName(yt)}
+              groups={groups}
+              liveIds={liveIds}
+              onChange={(id) => setParam({ yt: id, surface: "", track: "", type: "" })}
+            />
             {yt && (
-              <label className="tvg-select">
-                <span>Show</span>
-                <select value={typeValue} onChange={(e) => setParam({ type: e.target.value })}>
-                  <option value="all">Everything</option>
-                  <option value="card">Race cards</option>
-                  <option value="race">Single races</option>
-                  <option value="preview">Preview shows</option>
-                  <option value="video">Other videos</option>
-                </select>
-              </label>
+              <div className="tvg-seg" role="group" aria-label="Show">
+                {([
+                  ["all", "Everything"],
+                  ["card", "Race cards"],
+                  ["race", "Single races"],
+                  ["preview", "Preview shows"],
+                  ["video", "Other videos"],
+                ] as const).map(([id, label]) => (
+                  <button key={id} type="button" aria-pressed={typeValue === id} onClick={() => setParam({ type: id })}>{label}</button>
+                ))}
+              </div>
             )}
           </div>
           {!yt && (
@@ -854,6 +843,44 @@ export default function StayblzTV() {
       </section>
 
       {open && <ReplayDialog replay={open} query={q} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function ChannelPicker({
+  value,
+  label,
+  groups,
+  liveIds,
+  onChange,
+}: {
+  value: string;
+  label: string;
+  groups: { label: string; channels: YouTubeChannel[] }[];
+  liveIds: Set<string>;
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="tvg-picker">
+      <button type="button" className="tvg-picker-btn" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+        Channel · {label}
+      </button>
+      {open && (
+        <div className="tvg-picker-sheet gx-glass" role="group" aria-label="Channel">
+          <button type="button" aria-pressed={value === "all"} onClick={() => { onChange("all"); setOpen(false); }}>All channels</button>
+          {groups.map((group) => (
+            <div key={group.label}>
+              <p>{group.label}</p>
+              {group.channels.map((channel) => (
+                <button key={channel.id} type="button" aria-pressed={value === channel.id} onClick={() => { onChange(channel.id); setOpen(false); }}>
+                  {channel.name}{liveIds.has(channel.id) ? " · Live" : ""}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
