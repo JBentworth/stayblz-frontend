@@ -85,8 +85,27 @@ export default function SignHere({
     }
   }
 
+  const dock = mode === "digital" ? (
+    <div className="fw-dock">
+      {signed < ownerSpots.length ? (
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!png || busy || ownerSpots.length === 0} onClick={() => void placeAll()}>Sign all my spots</button>
+      ) : (
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onContinue}>Continue</button>
+      )}
+    </div>
+  ) : (
+    <div className="fw-dock">
+      <label className="cm-btn cm-btn-primary">
+        Snap or upload the signed form
+        <input className="dc-file" type="file" accept="image/*,application/pdf" capture="environment" aria-label="Signed form" onChange={(event) => { if (event.target.files?.[0]) onUploaded(); }} />
+      </label>
+      <button type="button" className="cm-btn" disabled={!bytes} onClick={onInk}>Print and sign in ink</button>
+    </div>
+  );
+
   return (
     <div className={`fw-screen fw-sign${mode === "digital" ? " is-pad" : ""}`}>
+      <div className="fw-sign-scroll">
       <div className="fw-sign-main">
         <div className="fw-photo-head">
           <h3>Sign here</h3>
@@ -120,24 +139,11 @@ export default function SignHere({
             {ownerSpots.map((spot) => <span key={spot.id} className="fw-role-chip" role="listitem">{spot.who}</span>)}
           </div>
           <SignaturePad onChange={setPng} />
-          <div className="fw-dock">
-            {signed < ownerSpots.length ? (
-              <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!png || busy || ownerSpots.length === 0} onClick={() => void placeAll()}>Sign all my spots</button>
-            ) : (
-              <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onContinue}>Continue</button>
-            )}
-          </div>
         </>
-      ) : (
-        <div className="fw-dock">
-          <label className="cm-btn cm-btn-primary">
-            Snap or upload the signed form
-            <input className="dc-file" type="file" accept="image/*,application/pdf" capture="environment" aria-label="Signed form" onChange={(event) => { if (event.target.files?.[0]) onUploaded(); }} />
-          </label>
-          <button type="button" className="cm-btn" disabled={!bytes} onClick={onInk}>Print and sign in ink</button>
-        </div>
-      )}
+      ) : null}
       </div>
+      </div>
+      {dock}
     </div>
   );
 }
@@ -152,8 +158,12 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const watch = new ResizeObserver(() => setBox(Math.round(host.clientWidth)));
-    watch.observe(host);
+    const frame = host.closest(".fw-sign-frame") ?? host;
+    const watch = new ResizeObserver(() => {
+      const next = Math.round(frame.clientWidth);
+      setBox((current) => (current && Math.abs(current - next) < 24 ? current : next));
+    });
+    watch.observe(frame);
     return () => watch.disconnect();
   }, []);
 
@@ -172,45 +182,33 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
       }
       host.replaceChildren();
       const found: Spot[] = [];
-      const style = getComputedStyle(host);
-      const cssWidth = Math.max(240, host.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+      const frame = host.closest(".fw-sign-frame") ?? host;
+      const frameStyle = getComputedStyle(frame);
+      const cssWidth = Math.max(240, frame.clientWidth - parseFloat(frameStyle.paddingLeft) - parseFloat(frameStyle.paddingRight));
       const pixelRatio = window.devicePixelRatio || 1;
       host.classList.toggle("is-zoomed", !!focusId);
       for (let number = 1; number <= doc.numPages; number += 1) {
         const page = await doc.getPage(number);
         const unscaled = page.getViewport({ scale: 1 });
-        const aspect = unscaled.height / unscaled.width;
-        let displayWidth = cssWidth;
-        let displayHeight = cssWidth * aspect;
-        if (focusId) {
-          displayWidth = cssWidth * 2;
-          displayHeight = displayWidth * aspect;
-        } else if (window.innerWidth >= 1100) {
-          const dialog = host.closest(".fw");
-          const limit = dialog ? dialog.getBoundingClientRect().bottom : window.innerHeight;
-          const avail = Math.max(320, limit - host.getBoundingClientRect().top - 20);
-          if (displayHeight > avail) {
-            displayHeight = avail;
-            displayWidth = avail / aspect;
-          }
-        }
+        const zoom = focusId ? 1.8 : 1;
+        const displayWidth = cssWidth * zoom;
         const fit = displayWidth / unscaled.width;
         const cssViewport = page.getViewport({ scale: fit });
         const viewport = page.getViewport({ scale: fit * pixelRatio });
         const canvas = document.createElement("canvas");
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${displayWidth}px`;
-        canvas.style.height = `${displayHeight}px`;
+        canvas.style.width = "100%";
+        canvas.style.height = "auto";
         const sheet = document.createElement("div");
         sheet.className = "pdf-sheet";
-        sheet.style.width = `${displayWidth}px`;
-        sheet.style.height = `${displayHeight}px`;
+        sheet.style.width = "100%";
+        sheet.style.height = "auto";
         sheet.appendChild(canvas);
         const holder = document.createElement("div");
         holder.className = "pdf-page";
         holder.dataset.page = String(number);
-        holder.style.width = `${displayWidth}px`;
+        holder.style.width = `${zoom * 100}%`;
         holder.appendChild(sheet);
         host.appendChild(holder);
         await page.render({ canvas, viewport }).promise;

@@ -448,9 +448,9 @@
 .fw-next a { min-height: 44px; display: inline-flex; align-items: center; color: var(--gx-accent); font-weight: 750; text-decoration: none; }
 .fw-library.cm-btn { width: 100%; justify-content: center; position: relative; color: var(--gx-accent-ink); }
 .fw-sign, .fw-sign-frame, .fw-sign-main, .fw-sign-side { min-width: 0; max-width: 100%; }
-.fw-sign-main, .fw-sign-side { display: grid; gap: 10px; align-content: start; }
-.fw-sign-frame { position: relative; }
-.fw-sign-pages { height: auto; max-height: none; overflow: visible; background: var(--gx-surface-solid, #f6f7f6); scroll-behavior: smooth; max-width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.fw-sign-main, .fw-sign-side { display: grid; gap: 10px; align-content: start; width: 100%; grid-template-columns: minmax(0, 1fr); }
+.fw-sign-frame { position: relative; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; }
+.fw-sign-pages { height: auto; width: 100%; max-height: none; overflow: visible; background: var(--gx-surface-solid, #f6f7f6); scroll-behavior: smooth; max-width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .fw-sign-pages.is-zoomed { max-height: min(62vh, 640px); overflow: auto; }
 .fw-sign.is-pad .fw-sign-pages { max-height: none; }
 .fw-sign { overflow: visible; max-width: 100%; }
@@ -461,7 +461,7 @@
 .fw-zoom-hint { margin: 0; color: var(--gx-accent); font-size: 0.84rem; font-weight: 750; }
 .fw-zoom-toggle { width: 100%; }
 .fw-packet { padding: 16px; border-radius: 16px; border: 1px solid var(--gx-border); background: color-mix(in srgb, var(--gx-surface) 78%, transparent); }
-.fw-sign .fw-dock { box-shadow: 0 -12px 0 var(--gx-surface-solid, #f6f7f6); }
+.fw-sign .fw-dock { box-shadow: none; }
 .fw-sign.is-pad { padding-bottom: 8px; }
 .fw-sign-labels {
   display: flex;
@@ -585,50 +585,73 @@
     grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
     column-gap: 20px;
     align-items: start;
+    height: auto;
+    overflow: visible;
   }
-  .fw-sign-main { display: grid; gap: 10px; align-content: start; min-width: 0; }
-  .fw-sign-side { display: grid; gap: 10px; align-content: start; }
+  .fw-sign-scroll { display: contents; }
+  .fw-sign-main { display: grid; gap: 10px; align-content: start; min-width: 0; grid-column: 1; }
+  .fw-sign-side { display: grid; gap: 10px; align-content: start; grid-column: 2; grid-row: 1; }
+  .fw-sign > .fw-dock { grid-column: 2; grid-row: 1; align-self: end; position: static; background: transparent; }
   .fw-sign-pages { height: auto; min-height: 0; max-height: none; overflow: visible; }
   .fw-sign-pages.is-zoomed { max-height: min(62vh, 640px); overflow: auto; }
 }
 @media (max-width: 1099px) {
   .fw-body:has(.fw-sign) {
     align-self: stretch;
-    display: block;
-    height: auto;
-    max-height: 100%;
-    overflow: auto;
-    scroll-padding-bottom: calc(132px + env(safe-area-inset-bottom));
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
-  }
-  .fw-step-pane:has(.fw-sign),
-  .fw-sign {
     display: flex;
     flex-direction: column;
-    height: auto;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  .fw-step-pane:has(.fw-sign) {
+    flex: 1;
     min-height: 0;
-    overflow: visible;
+    min-width: 0;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
-  .fw-sign-main { flex: none; min-height: 0; overflow: visible; }
-  .fw-sign-side {
+  .fw-sign {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .fw-sign-scroll { flex: 1; min-height: 0; min-width: 0; overflow: auto; }
+  .fw-sign-main { min-width: 0; max-width: 100%; }
+  .fw-sign-scroll { padding-bottom: 12px; }
+  .fw-sign > .fw-dock {
     flex: none;
-    display: grid;
-    gap: 10px;
-    background: transparent;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom));
-  }
-  .fw-sign .fw-dock {
-    position: sticky;
-    bottom: 0;
+    position: relative;
     z-index: 6;
-    height: auto;
-    overflow: visible;
-    margin-top: 0;
-    padding: 10px 0 calc(12px + env(safe-area-inset-bottom));
-    background: var(--gx-surface-solid, #f6f7f6);
+    margin: -36px -16px -16px;
+    padding: 40px 16px calc(14px + env(safe-area-inset-bottom));
+    background:
+      linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--gx-surface-solid, #f7f8f7) 55%, transparent) 38%, var(--gx-surface-solid, #f7f8f7) 72%);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
   }
-  .fw-sign .fw-dock .cm-btn,
-  .fw-sign .fw-dock label.cm-btn { height: auto; min-height: 48px; white-space: normal; }
+  .fw-sign > .fw-dock::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(100% - 28px);
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--gx-surface-solid, #fff) 78%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    z-index: -1;
+  }
+  .fw-sign > .fw-dock .cm-btn,
+  .fw-sign > .fw-dock label.cm-btn { height: auto; min-height: 48px; white-space: normal; }
 }
 .jc-tools, .jc-fallback, .jc-mail { display: grid; gap: 10px; min-width: 0; align-content: start; }
 .jc-mail { margin: 12px 16px 16px; padding: 16px; border-radius: 20px; max-width: calc(100% - 32px); box-sizing: border-box; overflow: hidden; }
