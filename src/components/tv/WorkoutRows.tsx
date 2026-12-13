@@ -16,6 +16,14 @@ import {
 import { AlertBell, AlertHost } from "../../tv/tvAlerts";
 import "./workout-rows.css";
 
+function PlayIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M8 5.5v13l11-6.5-11-6.5z" />
+    </svg>
+  );
+}
+
 type ShelfPane = "workouts" | "sales" | "shows";
 
 const ROW_ORDER = ["your-horses", "yours", "workouts-of-the-day", "workouts", "today", "los-alamitos", "races", "sales", "shows", "handicapping"];
@@ -277,7 +285,7 @@ function WorkoutRail({ title, workouts, onOpen, compact = false }: { title: stri
                   <strong>{workout.category === "races" ? workout.title || "Race" : clipHorseName(workout)}</strong>
                   <small>{workout.track}</small>
                 </span>
-                <span className="wk-play" aria-hidden="true">▶</span>
+                <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
                 {workout.time && <span className="wk-time">{timeBadge(workout.time)}</span>}
               </span>
             </button>
@@ -301,7 +309,7 @@ function ClipName({ workout }: { workout: Workout }) {
   return (
     <span className="wk-name">
       {!race && workout.horseId ? <Link to={`/community/horses/${workout.horseId}`}>{name}</Link> : <strong>{name}</strong>}
-      {!race && workout.suggested && workout.horseId && <span className="wk-chip">Suggested match · Not verified</span>}
+      {!race && workout.suggested && workout.horseId && <span className="wk-chip">Suggested</span>}
     </span>
   );
 }

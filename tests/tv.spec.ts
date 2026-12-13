@@ -120,7 +120,7 @@ const noOverflow = async (page: Page) =>
 test("off air: honest message and no player request", async ({ page }) => {
   const { calls } = await mockTv(page);
   await page.goto("/tv");
-  await expect(page.locator(".tvg-status")).toBeVisible();
+  await expect(page.locator(".tvg-onscreen")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No live broadcast right now" })).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
   expect(calls.playback).toBe(0);
@@ -129,7 +129,7 @@ test("off air: honest message and no player request", async ({ page }) => {
 test("upcoming: shows the title and start time", async ({ page }) => {
   await mockTv(page, { status: { state: "upcoming", title: "Saturday card", startsAt: "2099-01-03T18:30:00Z" } });
   await page.goto("/tv");
-  await expect(page.locator(".tvg-status")).toHaveText("Coming up");
+  await expect(page.locator(".tvg-onscreen")).toHaveText("Coming up");
   await expect(page.getByRole("heading", { name: "Saturday card" }).first()).toBeVisible();
   await expect(page.locator('time[datetime="2099-01-03T18:30:00Z"]').first()).toBeVisible();
 });
@@ -140,7 +140,7 @@ test("status failure shows a retry that recovers", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("unavailable");
   state.status = OFF;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.locator(".tvg-status")).toBeVisible();
+  await expect(page.locator(".tvg-onscreen")).toBeVisible();
 });
 
 test("live: the player asks for playback; a failure offers Try again", async ({ page }) => {
@@ -499,7 +499,7 @@ test("upcoming track stream: countdown names the channel", async ({ page }) => {
     status: { state: "upcoming", title: "Saturday at Del Mar", startsAt: "2099-01-03T18:30:00.000Z", featured: false, live: [], latest: null, upcoming: { channelId: CH3, channelName: "Del Mar", title: "Saturday at Del Mar", startsAt: "2099-01-03T18:30:00.000Z" } },
   });
   await page.goto("/tv");
-  await expect(page.locator(".tvg-status")).toHaveText("Coming up");
+  await expect(page.locator(".tvg-onscreen")).toHaveText("Coming up");
   await expect(page.locator(".tvg-side-time")).toContainText("Del Mar");
 });
 
@@ -589,7 +589,7 @@ test("volume: no control while nothing plays", async ({ page }) => {
 });
 
 for (const width of [320, 375, 414]) {
-  test(`volume phone ${width}px: the control has its own row, 44px targets, no overflow`, async ({ page }) => {
+  test(`volume phone ${width}px: the control stays on one row, 44px targets, no overflow`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await mockTv(page, { status: LIVE_TRACKS, playback: trackPlayback });
     await fakePlayer(page);
@@ -603,8 +603,7 @@ for (const width of [320, 375, 414]) {
     const badge = (await bar.locator(".tvg-onscreen").boundingBox())!;
     expect(button.height).toBeGreaterThanOrEqual(44);
     expect(range.height).toBeGreaterThanOrEqual(44);
-    expect(range.width).toBeGreaterThan(width / 2);
-    expect(button.y).toBeGreaterThan(badge.y + badge.height - 1);
+    expect(Math.abs((button.y + button.height / 2) - (badge.y + badge.height / 2))).toBeLessThan(6);
     // The video below the strip stays 16:9.
     const video = (await page.locator(".tvg-player").boundingBox())!;
     expect(Math.abs(video.height - (video.width * 9) / 16)).toBeLessThan(2);

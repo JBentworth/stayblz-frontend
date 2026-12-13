@@ -210,24 +210,21 @@ export function AlertBell({
   const { ready, on, toggle } = useTvAlertToggle();
   if (!ready) return null;
   const pressed = on(kind, targetId);
-  const spoken = pressed
-    ? `Alerts on for ${label}`
-    : kind === "horse"
-      ? `Alert me when ${label} has a new workout`
-      : kind === "any"
-        ? "Alert me when anything goes live"
-        : `Alert me when ${label} goes live`;
-  const text = children ?? spoken;
+  const offLabel = children ?? (kind === "horse"
+    ? `Alert me when ${label} has a new workout`
+    : kind === "any"
+      ? "Alert me when anything goes live"
+      : "Alert me");
   return (
     <button
       type="button"
       className={`tv-bell${pressed ? " is-on" : ""}${quiet ? " is-quiet" : ""}${className ? ` ${className}` : ""}`}
       aria-pressed={pressed}
-      aria-label={quiet ? String(text) : undefined}
+      aria-label={pressed ? "Alerts on" : String(offLabel)}
       onClick={(event) => { event.stopPropagation(); void toggle(kind, targetId, label); }}
     >
-      <BellIcon filled={pressed} />
-      {!quiet && <span>{text}</span>}
+      {pressed ? <span className="tv-bell-check" aria-hidden="true">✓</span> : <BellIcon filled={false} />}
+      {!quiet && <span>{pressed ? "Alerts on" : offLabel}</span>}
     </button>
   );
 }

@@ -77,6 +77,12 @@ function raceLabel(title: string) {
   return match ? `Race ${match[1]}` : "";
 }
 
+function different(value: string | null | undefined, other: string | null | undefined) {
+  const text = (value ?? "").trim();
+  if (!text || text.toLowerCase() === (other ?? "").trim().toLowerCase()) return "";
+  return text;
+}
+
 /** How often the page re-checks what's on, so it switches to live (or back) without a reload. */
 const REFRESH_MS = 60_000;
 /** Broadcast cards shown at first, and added per "Show more". */
@@ -354,12 +360,6 @@ export default function StayblzTV() {
           </h1>
           <p>Watch races live from the track, catch up on replays, and find any horse's races.</p>
         </div>
-        {badge && !live && (
-          <span className={`tvg-status is-${status?.state ?? "off_air"}`} role="status">
-            <span className="tvg-dot" aria-hidden="true" />
-            {badge}
-          </span>
-        )}
         <form
           className="tvg-search"
           role="search"
@@ -374,7 +374,7 @@ export default function StayblzTV() {
             type="search"
             value={horse}
             maxLength={60}
-            placeholder="Find a horse — e.g. Midnight Ledger"
+            placeholder="Find a horse, track or sale"
             aria-label="Search for a horse in live races and replays"
             onChange={(e) => setHorse(e.target.value)}
             enterKeyHint="search"
@@ -530,12 +530,16 @@ export default function StayblzTV() {
             />
           ) : (
           <>
+          {(live || upcoming) && (
+          <>
           <div className="tvg-side-head">
-            <span className="tvg-label">{live ? (current?.track || current?.name || "On air") : upcoming ? "Up next" : "Schedule"}</span>
+            <span className="tvg-label">{live ? (current?.track || current?.name || "On air") : "Up next"}</span>
           </div>
           <h2 className="tvg-now">
-            {live && current ? current.title : status?.title ?? (live ? "Live race" : upcoming ? "Next broadcast" : "Nothing scheduled")}
+            {live && current ? current.title : status?.title ?? "Next broadcast"}
           </h2>
+          </>
+          )}
           {live && current && current.id !== FEATURED && (
             <p className="tvg-side-time">
               {current.track ?? current.name}
@@ -558,7 +562,7 @@ export default function StayblzTV() {
                       <span className="tvg-dot" aria-hidden="true" />
                       <span className="tvg-live-text">
                         <strong>{x.name}</strong>
-                        <small>{x.track && x.track !== x.name ? x.track : x.title}</small>
+                        <small>{different(x.track, x.name) || different(x.title, x.name)}</small>
                       </span>
                       {x.viewers !== null && <small className="tvg-live-viewers">{watchers(x.viewers)}</small>}
                     </button>
@@ -585,13 +589,11 @@ export default function StayblzTV() {
               </ol>
             </>
           ) : (
-            sources.length <= 1 && (
+            sources.length <= 1 && (live || upcoming) && (
               <p className="tvg-side-note">
                 {live && current && current.id !== FEATURED
                   ? `Streaming live from ${current.name}'s YouTube channel. Free for every member.`
-                  : status?.state === "off_air" || !status
-                    ? "Track broadcasts appear here as soon as one is scheduled."
-                    : "The field for this race will appear here when it's published."}
+                  : "The field for this race will appear here when it's published."}
               </p>
             )
           )}
@@ -707,12 +709,12 @@ export default function StayblzTV() {
                         <h3>{x.title}</h3>
                       </div>
                       <p className="tvg-meta">
-                        {x.track ?? x.name}
-                        {raceLabel(x.title) && <> · {raceLabel(x.title)}</>}
+                        {different(x.track, x.name) || different(x.title, x.name) || x.name}
+                        {raceLabel(x.title) && different(raceLabel(x.title), x.name) && <> · {raceLabel(x.title)}</>}
                         {x.startedAt && <> · <time dateTime={x.startedAt}>{startTime(x.startedAt)}</time></>}
                         {x.viewers !== null && <> · {watchers(x.viewers)}</>}
                       </p>
-                      <AlertBell quiet kind="track" targetId={x.id} label={x.name} />
+                      <AlertBell quiet kind="track" targetId={x.id} label={x.name}>Alert me</AlertBell>
                     </div>
                   </article>
                 </li>

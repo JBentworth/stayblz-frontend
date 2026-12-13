@@ -150,7 +150,7 @@
   background: linear-gradient(165deg, #f7fffb 0%, #d7f3e6 48%, #e7eef8 100%);
   color: #14332c;
 }
-.wk-frame img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.12; }
+.wk-frame img { width: 100%; height: 100%; object-fit: cover; display: none; }
 .wk-brand-copy {
   position: absolute;
   inset: 0;
@@ -162,19 +162,20 @@
 }
 .wk-brand-copy strong, .wk-brand-copy small { color: #14332c; text-shadow: none; }
 .wk-brand-copy b { font-size: 0.68rem; letter-spacing: 0.12em; }
-.wk-play {
+.wk-play, .wk-frame .tvg-play {
   position: absolute;
-  left: auto;
-  right: 8px;
-  top: 8px;
-  width: 44px;
-  height: 44px;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: rgba(8, 16, 14, 0.55);
-  color: #fff;
-  font-size: 0.95rem;
+  color: var(--gx-accent-ink, #fff);
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  box-shadow: 0 10px 30px -8px var(--gx-accent);
 }
 .wk-chip {
   justify-self: start;
@@ -206,8 +207,8 @@
 .wk-upnext small { display: block; }
 .wk-name a { color: inherit; font-weight: 750; text-decoration: none; }
 .wk-name .wk-chip { margin-top: 4px; }
-.wk-rail.is-grid .wk-chip { font-size: 0; line-height: 1.2; }
-.wk-rail.is-grid .wk-chip::before { content: "Suggested"; font-size: 0.72rem; font-weight: 750; }
+.wk-rail { align-items: flex-start; }
+.wk-card { align-self: start; }
 .wk-horses { display: grid; gap: 10px; }
 .wk-search { display: grid; gap: 4px; }
 .wk-search span { font-size: 0.78rem; font-weight: 750; color: var(--gx-muted); }

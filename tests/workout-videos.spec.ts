@@ -161,7 +161,7 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await expect(page.getByRole("heading", { name: "Workouts & clips" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Alert me when anything goes live" }).first()).toBeVisible();
   await page.getByRole("button", { name: "Alert me when anything goes live" }).first().click();
-  await expect(page.getByRole("button", { name: "Alert me when anything goes live" }).first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Alerts on" }).first()).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("We'll alert you")).toBeVisible();
   await page.waitForFunction(() => !document.body.innerText.includes("We'll alert you"));
   await shoot(page, "/opt/cursor/artifacts/tv-alert-390.png");
@@ -202,9 +202,11 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await page.locator(".wk-horses").screenshot({ path: "/opt/cursor/artifacts/wk-horses-390.png" });
 
   await expect(page.getByRole("button", { name: "QH", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "TB", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "TB", exact: true }).click();
   await expect(page.getByRole("button", { name: "TB", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Nothing matches those filters" })).toBeVisible();
+  await shoot(page, "/opt/cursor/artifacts/wk-empty-390.png");
   await page.getByRole("button", { name: "Reset filters" }).click();
   await expect(page.getByRole("button", { name: "TB", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("tab", { name: "Workouts" }).click();
@@ -259,7 +261,7 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("tab", { name: "Live" }).click();
-  await page.getByRole("button", { name: "Alert me when anything goes live" }).click();
+  await expect(page.getByRole("button", { name: "Alerts on" }).first()).toBeVisible();
   await page.locator(".tv-alert-toast").waitFor({ state: "hidden" });
   await shoot(page, "/opt/cursor/artifacts/tv-alert-1280.png");
   await shoot(page, "/opt/cursor/artifacts/tv-hero-off-1280.png");
@@ -277,7 +279,7 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await expect(skeleton).toBeVisible();
   await skeleton.screenshot({ path: "/opt/cursor/artifacts/horse-skel-390.png" });
   await expect(page.getByRole("heading", { name: "Workouts" })).toBeVisible();
-  await expect(page.getByText("Suggested match · Not verified").first()).toBeVisible();
+  await expect(page.getByText("Suggested", { exact: true }).first()).toBeVisible();
   await page.locator("#horse-workouts").screenshot({ path: "/opt/cursor/artifacts/wk-horse-390.png" });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator("#horse-workouts").screenshot({ path: "/opt/cursor/artifacts/wk-horse-1280.png" });
@@ -347,7 +349,7 @@ test("live hero, starting soon, and a thin shelf", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Starting soon" })).toBeVisible();
   await widths("tv-hero-live");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Alert me when Los Alamitos goes live" }).first().click();
+  await page.getByRole("button", { name: "Alert me", exact: true }).first().click();
   await expect(page.getByText("We'll alert you")).toBeVisible();
   await page.waitForFunction(() => !document.body.innerText.includes("We'll alert you"));
   await shoot(page, "/opt/cursor/artifacts/tv-alert-live-390.png");
@@ -360,7 +362,6 @@ test("live hero, starting soon, and a thin shelf", async ({ page }) => {
   await expect(page.getByRole("button", { name: "TB", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "See workouts" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await shoot(page, "/opt/cursor/artifacts/wk-empty-390.png");
   await widths("tv-sales");
   await page.getByRole("tab", { name: "Shows" }).click();
   await widths("tv-shows");
