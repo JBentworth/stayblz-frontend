@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { auctionApi } from "./api";
+import { auctionsHubEnabled } from "./hubFlag";
+import ShareSheet, { stayblzPreviewTitle, usePagePreview } from "./ShareSheet";
 import { horseName, showDate, textOf } from "./format";
 import { BlackType, BreedBadge, CatalogFooter, DamProduce, ExampleNote, HorseIdentity, InFoal, MediaLinks, PedigreeTree, ResultBadge } from "./parts";
 import type { HipDetail } from "./types";
@@ -13,6 +15,8 @@ export default function CatalogPage() {
   const { id = "" } = useParams();
   const [state, setState] = useState<Load>({ hip: null, missing: false, error: "", example: false });
   const [attempt, setAttempt] = useState(0);
+  const [sharing, setSharing] = useState(false);
+  const hub = auctionsHubEnabled();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -105,6 +109,11 @@ export default function CatalogPage() {
         </dl>
         <div className="auc-hero-foot">
           <ResultBadge status={hip.result?.status} price={hip.result?.price} currency={hip.result?.currency} buyer={hip.result?.buyer} />
+          {hub && (
+            <button type="button" className="btn btn-quiet auc-no-print" onClick={() => setSharing(true)}>
+              Share this hip
+            </button>
+          )}
           <button type="button" className="btn btn-quiet auc-no-print" onClick={() => window.print()}>Print</button>
         </div>
       </header>
@@ -142,6 +151,23 @@ export default function CatalogPage() {
       )}
 
       <CatalogFooter hip={hip} />
+      {hub && (
+        <HipShare
+          name={name}
+          sale={sale}
+          id={hip.id}
+          open={sharing}
+          onClose={() => setSharing(false)}
+        />
+      )}
     </article>
   );
+}
+
+function HipShare({ name, sale, id, open, onClose }: { name: string; sale: string; id: string; open: boolean; onClose: () => void }) {
+  const title = stayblzPreviewTitle(`${name}, hip catalog`);
+  const description = `${name} in the Stayblz catalog. ${sale}. Example page until auction records are loaded.`;
+  usePagePreview(title, description);
+  if (!open) return null;
+  return <ShareSheet title={title} description={description} path={`/auction/hips/${id}`} onClose={onClose} />;
 }
