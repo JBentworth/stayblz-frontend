@@ -23,6 +23,7 @@ export type FeatureFlags = {
   catalogLookup: boolean;
   /** Pay-per-page unlock for a catalog hip. A missing key stays off. */
   catalogPaywall: boolean;
+  aiMarkings: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -39,6 +40,7 @@ const ON: FeatureFlags = {
   workoutHorseIndex: true,
   catalogLookup: false,
   catalogPaywall: false,
+  aiMarkings: true,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];

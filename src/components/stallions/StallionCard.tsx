@@ -55,7 +55,7 @@ export default function StallionCard({
   inBreedList?: boolean;
 }) {
   const age = ageOf(s.foaled);
-  const facts = [inBreedList && isKnownBreed(s.breed) ? "" : breedLabel(s.breed), age !== null ? `${age} yrs` : "", s.color, hands(s.heightIn)].filter(Boolean).join(" · ");
+  const facts = [inBreedList && isKnownBreed(s.breed) ? "" : breedLabel(s.breed), age !== null && age >= 0 ? (age === 1 ? "1 yr" : `${age} yrs`) : "", s.color, hands(s.heightIn)].filter(Boolean).join(" · ");
   const record = recordText(s.raceRecord);
   const farm = farmLabel(s);
   const place = s.location || s.farmContact?.location || "";

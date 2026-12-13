@@ -10,7 +10,7 @@ import {
   type PrefillValues,
   type RegistryForm,
 } from "../../registry/documentCenterApi";
-import { errorText } from "../community/api";
+import { community, errorText } from "../community/api";
 import "../community/community-glass.css";
 import "../../care/care.css";
 import "../../registry/document-center.css";
@@ -176,7 +176,7 @@ function requestDate(value: string) {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function RequestAccess({ stallionId, exists }: { stallionId: string; exists: boolean }) {
+function RequestAccess({ stallionId, exists, owner }: { stallionId: string; exists: boolean; owner?: boolean }) {
   const [pending, setPending] = useState(() => pendingRecord(stallionId));
   const [file, setFile] = useState<File | null>(null);
   const [drag, setDrag] = useState(false);
@@ -208,13 +208,13 @@ function RequestAccess({ stallionId, exists }: { stallionId: string; exists: boo
   return (
     <section className="br br-card gx-glass" aria-label="Request agent access">
       <h2>Breeding report</h2>
-      <p>Only a registry-documented owner, or an agent Stayblz has approved, can prepare this report.</p>
+      <p>{owner ? "To prepare this report, upload your registry papers or farm agent proof for staff review." : "Only a registry-documented owner, or an agent Stayblz has approved, can prepare this report."}</p>
       {exists && <p className="br-on-file">Season report on file</p>}
       {pending ? (
         <p className="br-pending" role="status">Request pending{requestDate(pending.requestedOn) ? ` · ${requestDate(pending.requestedOn)}` : ""}</p>
       ) : (
         <>
-          <h3>Request agent access</h3>
+          {!owner && <h3>Request agent access</h3>}
           <button
             type="button"
             className={`cm-dropzone${drag ? " is-drag" : ""}`}
@@ -255,7 +255,21 @@ function RequestAccess({ stallionId, exists }: { stallionId: string; exists: boo
 }
 
 /** The season's breeding report. Hidden unless the feature is on and this viewer may open it. */
-export default function BreedingReport({ stallionId, seasonYear, signedIn }: { stallionId: string; seasonYear: number; signedIn: boolean }) {
+export default function BreedingReport({
+  stallionId,
+  seasonYear,
+  signedIn,
+  owner = false,
+  stallionName = "",
+  registration = "",
+}: {
+  stallionId: string;
+  seasonYear: number;
+  signedIn: boolean;
+  owner?: boolean;
+  stallionName?: string;
+  registration?: string;
+}) {
   const flags = useFeatures();
   const [season, setSeason] = useState(seasonYear);
   const [view, setView] = useState<BreedingView | null>(null);
@@ -288,7 +302,7 @@ export default function BreedingReport({ stallionId, seasonYear, signedIn }: { s
       setReady(true);
       return () => controller.abort();
     }
-    breedingReportApi
+    const loadReport = () => breedingReportApi
       .load(stallionId, season, controller.signal)
       .then((body) => {
         if (!live) return;
@@ -309,11 +323,45 @@ export default function BreedingReport({ stallionId, seasonYear, signedIn }: { s
           setError(errorText(err, "The breeding report could not be opened."));
         }
       });
+    if (!owner) {
+      loadReport();
+      return () => {
+        live = false;
+        controller.abort();
+      };
+    }
+    void (async () => {
+      try {
+        const me = await community.me();
+        const horses = me.person ? (await community.personHorses(me.person.id)).horses : [];
+        if (!live) return;
+        const known = horses.some((horse) => horse.registryDocumented !== undefined || horse.ownershipStatus !== undefined);
+        const reg = registration.trim().toUpperCase();
+        const name = stallionName.trim().toLowerCase();
+        const documented = horses.some((horse) => {
+          const yes = horse.registryDocumented === true || horse.ownershipStatus === "registry_documented";
+          if (!yes) return false;
+          const horseReg = (horse.registrationNumber ?? "").trim().toUpperCase();
+          if (reg && horseReg === reg) return true;
+          return !reg && horse.name.trim().toLowerCase() === name;
+        });
+        if (known && !documented) {
+          setView(null);
+          setDenied(true);
+          setHidden(false);
+          setReady(true);
+          return;
+        }
+      } catch {
+        /* Fall through and ask the report endpoint. */
+      }
+      if (live) loadReport();
+    })();
     return () => {
       live = false;
       controller.abort();
     };
-  }, [flags.stallionBreedingReport, season, signedIn, stallionId]);
+  }, [flags.stallionBreedingReport, owner, registration, season, signedIn, stallionId, stallionName]);
 
   useEffect(() => {
     if (!view || view.fillable || !view.report) return;
@@ -331,7 +379,7 @@ export default function BreedingReport({ stallionId, seasonYear, signedIn }: { s
   if (!flags.stallionBreedingReport) return null;
   if (!ready) return null;
   if (!view) {
-    if (denied && signedIn) return <RequestAccess stallionId={stallionId} exists={exists} />;
+    if (denied && signedIn) return <RequestAccess stallionId={stallionId} exists={exists} owner={owner} />;
     if (exists) return <p className="br-on-file">Season report on file</p>;
     if (error && !hidden) return <p className="cm-error" role="alert">{error}</p>;
     return null;
