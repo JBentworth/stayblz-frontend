@@ -607,7 +607,7 @@ test("a feature flag off hides that feature, and a failed features read leaves t
       if (path === "/api/notifications") return route.fulfill({ json: { alerts: [], unread: 0 } });
       if (path === "/api/features") {
         if (features === "down") return route.fulfill({ status: 500, json: {} });
-        return route.fulfill({ json: { ownershipStates: false, transfers: false, breedConfirmation: false, registryMemberships: false, registryFilings: false } });
+        return route.fulfill({ json: { ownershipStates: false, transfers: false, breedConfirmation: false, registryMemberships: false, registryFilings: false, registryDocumentCenter: false } });
       }
       if (path === `/api/community/horses/${cardHorse}`) return route.fulfill({ json: { horse } });
       if (path.startsWith(`/api/community/horses/${cardHorse}/posts`)) return route.fulfill({ json: { posts: [], next: null } });
@@ -627,6 +627,6 @@ test("a feature flag off hides that feature, and a failed features read leaves t
   await expect(up.getByRole("heading", { name: "April Foal", exact: true })).toBeVisible();
   await expect(up.getByRole("tab", { name: "Register" })).toBeVisible();
   await expect(up.getByText("Breed not yet confirmed by registry")).toBeVisible();
-  await expect(up.getByText("Stayblz does not establish legal ownership.")).toBeVisible();
+  await expect(up.getByText("Stayblz does not establish legal ownership.").first()).toBeVisible();
   await up.close();
 });

@@ -15,8 +15,11 @@
     bottom: calc(92px + env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     padding: 4px 12px 28px;
+    background: var(--gx-bg, #f4f7f5);
     -webkit-overflow-scrolling: touch;
   }
+  /* Phones already have the header back button. The in-flow Back chip sat behind the hero. */
+  .gx-content:has(.cm-horse-page) > .gx-pagebar { display: none; }
 }
 .care-back { justify-self: start; }
 .care-head h1 { margin: 4px 0 0; font-size: 1.6rem; letter-spacing: -0.03em; }

@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { api } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
 import {
+  catalogHitPath,
   catalogNamesSelf,
   confirmCatalogHip,
   dollars,
   loadHorseCatalog,
+  searchCatalog,
+  type CatalogSearchHit,
   type CatalogSuggestion,
   type SaleCatalogPage,
 } from "./saleCatalog";
@@ -16,11 +20,28 @@ import "./saleCatalog.css";
 type CatalogState = { pages: SaleCatalogPage[]; suggested: CatalogSuggestion[]; example: boolean };
 
 /** One card per sale catalog, newest first. Suggested index matches appear when catalog lookup is on. */
-export default function SaleCatalogSection({ horseId, horseName = "" }: { horseId: string; horseName?: string }) {
+const COVERED_SALES = [
+  { name: "Fasig-Tipton", href: "https://www.fasigtipton.com/catalogs" },
+  { name: "Keeneland", href: "https://www.keeneland.com/sales" },
+  { name: "OBS", href: "https://obssales.com/catalogs" },
+];
+
+export default function SaleCatalogSection({
+  horseId,
+  horseName = "",
+  sire = "",
+  dam = "",
+}: {
+  horseId: string;
+  horseName?: string;
+  sire?: string;
+  dam?: string;
+}) {
   const flags = useFeatures();
   const [state, setState] = useState<CatalogState | null>(null);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
+  const [findOpen, setFindOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -36,10 +57,12 @@ export default function SaleCatalogSection({ horseId, horseName = "" }: { horseI
   }, [horseId]);
 
   if (!state) return null;
+  const pages = Array.isArray(state.pages) ? state.pages : [];
   const suggested = flags.catalogLookup
-    ? state.suggested.filter((item) => !catalogNamesSelf(horseName, item.sire, item.dam))
+    ? (Array.isArray(state.suggested) ? state.suggested : []).filter((item) => !catalogNamesSelf(horseName, item.sire, item.dam))
     : [];
-  if (state.pages.length === 0 && suggested.length === 0) return null;
+  if (!flags.catalogLookup && pages.length === 0 && suggested.length === 0) return null;
+  const lookupEmpty = flags.catalogLookup && suggested.length === 0;
 
   async function decide(item: CatalogSuggestion, accept: boolean) {
     if (busy) return;
@@ -65,7 +88,7 @@ export default function SaleCatalogSection({ horseId, horseName = "" }: { horseI
     <section className="sc-catalog-block" aria-labelledby="sc-section-title">
       <div className="sc-section-head">
         <h2 id="sc-section-title" className="rc-section-title">Sale catalog</h2>
-        <p>Newest sale first. Each card opens the catalog page.</p>
+        <p>{lookupEmpty && pages.length === 0 ? "Pull a past-sale page for this horse." : "Newest sale first. Each card opens the catalog page."}</p>
       </div>
       {state.example && (
         <ExampleNote>
@@ -85,7 +108,7 @@ export default function SaleCatalogSection({ horseId, horseName = "" }: { horseI
             />
           </li>
         ))}
-        {state.pages.map((page) => {
+        {pages.map((page) => {
           const when = showDate(page.saleDate);
           return (
             <li key={page.id}>
@@ -100,7 +123,116 @@ export default function SaleCatalogSection({ horseId, horseName = "" }: { horseI
           );
         })}
       </ul>
+      {lookupEmpty && (
+        <button type="button" className="sc-tap" onClick={() => setFindOpen(true)}>Find catalog page</button>
+      )}
+      {findOpen && (
+        <FindCatalogSheet
+          query={[horseName, sire, dam].map((part) => part.trim()).filter(Boolean).join(" ")}
+          onClose={() => setFindOpen(false)}
+        />
+      )}
     </section>
+  );
+}
+
+function FindCatalogSheet({ query: initial, onClose }: { query: string; onClose: () => void }) {
+  const [query, setQuery] = useState(initial);
+  const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [alerted, setAlerted] = useState("");
+  const [alertError, setAlertError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setBusy(true);
+    searchCatalog(initial, controller.signal)
+      .then((rows) => setHits(rows))
+      .catch(() => setHits([]))
+      .finally(() => setBusy(false));
+    return () => controller.abort();
+  }, [initial]);
+
+  async function search(next: string) {
+    const text = next.trim();
+    if (text.length < 2) {
+      setHits([]);
+      return;
+    }
+    setBusy(true);
+    setAlerted("");
+    try {
+      setHits(await searchCatalog(text));
+    } catch {
+      setHits([]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function watch() {
+    setAlertError("");
+    try {
+      await api.post("/api/search/alerts", { q: query.trim() || initial });
+      setAlerted("We'll tell you when a page shows up.");
+    } catch {
+      setAlertError("That alert could not be saved.");
+    }
+  }
+
+  const yearOf = (hit: CatalogSearchHit) => hit.foalingYear || (/^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "");
+
+  return (
+    <div className="sc-find-layer">
+      <button type="button" className="sc-find-backdrop" aria-label="Close catalog search" onClick={onClose} />
+      <div className="sc-find-sheet gx-glass" role="dialog" aria-labelledby="sc-find-title">
+        <div className="sc-find-head">
+          <h3 id="sc-find-title">Find catalog page</h3>
+          <button type="button" className="sc-tap is-quiet sc-find-close" onClick={onClose}>Close</button>
+        </div>
+        <form
+          className="sc-find-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void search(query);
+          }}
+        >
+          <label className="sc-find-field">
+            <span>Horse</span>
+            <input value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
+          <button type="submit" className="sc-tap" disabled={busy}>{busy ? "Searching…" : "Search"}</button>
+        </form>
+        {busy && hits === null && <p role="status">Searching the indexed sales…</p>}
+        {hits && hits.length > 0 && (
+          <ul className="sc-find-list">
+            {hits.map((hit) => (
+              <li key={hit.catalogPageId}>
+                <Link className="sc-find-row" to={catalogHitPath(hit)}>
+                  <strong>{hit.sale || "Sale"}</strong>
+                  <span>Hip {hit.hip}</span>
+                  <span>{[hit.sire, hit.dam].filter(Boolean).join(" × ") || hit.displayName}</span>
+                  {yearOf(hit) ? <span>{yearOf(hit)}</span> : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {hits && hits.length === 0 && !busy && (
+          <div className="sc-find-empty">
+            <p>No catalog page for {query.trim() || "this horse"} in the sales Stayblz has indexed: Fasig-Tipton, Keeneland, and OBS. Quarter Horse sales are coming soon.</p>
+            <div className="sc-find-links">
+              {COVERED_SALES.map((sale) => (
+                <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name} catalogs</a>
+              ))}
+            </div>
+            <button type="button" className="sc-tap" onClick={() => void watch()}>Alert me when found</button>
+            {alerted && <p role="status">{alerted}</p>}
+            {alertError && <p className="form-error" role="alert">{alertError}</p>}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
