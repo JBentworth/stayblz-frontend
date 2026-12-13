@@ -82,6 +82,7 @@ const InvitePage = page(() => import("./care/InvitePage"));
 const Auctions = page(() => import("./pages/Auctions"));
 const CatalogPage = page(() => import("./components/auction/CatalogPage"));
 const SaleCatalogRoute = page(() => import("./components/auction/SaleCatalogPage"));
+const CatalogLookupRoute = page(() => import("./components/auction/CatalogLookupPage"));
 const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
 
 // Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
@@ -329,6 +330,7 @@ export default function App() {
         <Route path="/tv/workouts/:workoutId" element={<StayblzTV />} />
         <Route path="/auctions/*" element={<Auctions />} />
         <Route path="/auction/hips/:id" element={<CatalogPage />} />
+        <Route path="/auction/catalog/hip/:hipId" element={<CatalogLookupRoute />} />
         <Route path="/auction/catalog/:horseId/:pageId" element={<SaleCatalogRoute />} />
         <Route path="/tv" element={<StayblzTV />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}

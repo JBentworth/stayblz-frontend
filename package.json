@@ -13,6 +13,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.5.0",
     "@vercel/og": "^0.6.8",
     "fflate": "^0.8.2",
     "hls.js": "^1.7.4",

@@ -19,6 +19,10 @@ export type FeatureFlags = {
   tvAlerts: boolean;
   /** GET /api/workout-horses. Off means the page is not found. A missing key stays on. */
   workoutHorseIndex: boolean;
+  /** On-demand sale catalog lookup. A missing key stays off until the backend sends true. */
+  catalogLookup: boolean;
+  /** Pay-per-page unlock for a catalog hip. A missing key stays off. */
+  catalogPaywall: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -33,6 +37,8 @@ const ON: FeatureFlags = {
   workoutVideos: true,
   tvAlerts: true,
   workoutHorseIndex: true,
+  catalogLookup: false,
+  catalogPaywall: false,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
@@ -55,6 +61,8 @@ function readFlags(body: unknown): FeatureFlags {
     if (source[key] === false) next[key] = false;
   }
   alertsOnServer = source.tvAlerts === true;
+  next.catalogLookup = source.catalogLookup === true || source.FEATURE_CATALOG_LOOKUP === true;
+  next.catalogPaywall = source.catalogPaywall === true || source.FEATURE_CATALOG_PAYWALL === true;
   return next;
 }
 

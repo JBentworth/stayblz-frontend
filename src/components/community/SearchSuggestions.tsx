@@ -320,9 +320,19 @@ export function SearchSuggestions({
               <div key={`${hit.catalogPageId}:${hit.matchReason}`} {...row(i)}>
                 <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Horse /></span>
                 <span className="gx-suggest-text gx-catalog-lines">
-                  <strong><Highlight text={catalogDisplayTitle(hit)} query={text} /></strong>
-                  <small>{catalogHitLine(hit)}</small>
-                  <small>{catalogPedigreeLine(hit)}</small>
+                  {hit.source === "index" ? (
+                    <>
+                      <strong><Highlight text={hit.sale || catalogDisplayTitle(hit)} query={text} /></strong>
+                      <small>Hip {hit.hip}</small>
+                      <small>{hit.sire} × {hit.dam}</small>
+                    </>
+                  ) : (
+                    <>
+                      <strong><Highlight text={catalogDisplayTitle(hit)} query={text} /></strong>
+                      <small>{catalogHitLine(hit)}</small>
+                      <small>{catalogPedigreeLine(hit)}</small>
+                    </>
+                  )}
                 </span>
                 <span className="gx-catalog-reason">{catalogReasonLabel(hit.matchReason)}</span>
               </div>
