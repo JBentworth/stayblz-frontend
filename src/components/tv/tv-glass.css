@@ -799,24 +799,56 @@
 .tvg-brand-poster small, .tvg-brand-poster b { font-size: 0.68rem; letter-spacing: 0.08em; font-weight: 800; }
 .tvg-brand-poster strong { font-size: 1rem; }
 .tvg-races-btn, .tvg-watch-pill, .tvg-race-jump { min-height: 44px; }
-.tvg-race-sheet { width: min(420px, 100%); }
-.tvg-race-list { list-style: none; margin: 0; padding: 0 16px 16px; display: grid; gap: 8px; }
+.tvg-race-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52px;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+}
+.tvg-race-sheet {
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  border-radius: 18px 18px 0 0;
+  color: var(--gx-text);
+  background: var(--gx-surface-solid, #fff);
+}
+.tvg-race-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  background: var(--gx-surface-solid, #fff);
+}
+.tvg-race-bar h2 { margin: 0; font-size: 1rem; }
+.tvg-race-list { list-style: none; margin: 0; padding: 0 12px 12px; display: grid; gap: 8px; }
+.tvg-race-card { padding: 8px; border-radius: 16px; }
 .tvg-race-jump {
   width: 100%;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  border: 1px solid var(--gx-border);
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
+.tvg-race-jump span { flex: 1; min-width: 0; color: var(--gx-muted); font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tvg-race-jump em {
+  flex: none;
   font-style: normal;
   font-size: 0.72rem;
   font-weight: 750;
@@ -824,7 +856,20 @@
   text-transform: uppercase;
   color: var(--gx-warn, #8a5a12);
 }
-.tvg-suggested { margin: 0; font-size: 0.78rem; color: var(--gx-muted); }
+.tvg-race-body { display: grid; gap: 8px; padding: 0 8px 8px; }
+.tvg-race-runner { display: grid; gap: 4px; }
+.tvg-match {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 80%, transparent);
+  font-size: 0.75rem;
+  color: var(--gx-muted);
+}
 .tvg-horse-races { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .tvg-horse-races li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tvg-horse-races small, .tvg-horse-races span { display: block; color: var(--gx-muted); font-size: 0.78rem; }

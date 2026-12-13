@@ -6,7 +6,9 @@ async function openBroadcast(page: Page) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/auth/me") return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Member", role: "member" } } });
+    if (path === "/api/auth/me") return route.fulfill({ json: { user: { id: "11111111-1111-4111-8111-111111111111", username: "member", displayName: "Member", role: "member" } } });
+    if (path === "/api/tv/alerts/mine") return route.fulfill({ json: { enabled: true, alerts: [] } });
+    if (path === "/api/tv/alerts" && route.request().method() === "POST") return route.fulfill({ json: { alert: { id: "a1", ...(route.request().postDataJSON() as object) } } });
     if (path === "/api/features") return route.fulfill({ json: { raceBroadcastLinks: true, workoutVideos: true, tvAlerts: true } });
     if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air", title: null, startsAt: null, live: [] } });
     if (path === "/api/tv/playback") return route.fulfill({ status: 409, json: { code: "off_air" } });
@@ -49,22 +51,42 @@ async function openBroadcast(page: Page) {
   await page.goto(`/tv?watch=${VIDEO}`);
 }
 
-test("a broadcast lists its races and a jump keeps the start time in the link", async ({ page }) => {
+test("a broadcast lists its races inside the player and a jump keeps the start time", async ({ page }) => {
+  test.setTimeout(60_000);
+  const widths = [390, 768, 1280, 1440] as const;
   await openBroadcast(page);
   await expect(page.getByRole("button", { name: "Races · 2" })).toBeVisible();
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.screenshot({ path: `/opt/cursor/artifacts/tv-races-closed-${width}.png` });
+  }
   await page.getByRole("button", { name: "Races · 2" }).click();
   const sheet = page.getByRole("dialog", { name: "Races · 2" });
   await expect(sheet.getByText("Approx")).toBeVisible();
-  await expect(sheet.getByText("Suggested match · Not verified")).toBeVisible();
   await expect(sheet.getByText(/odds/i)).toHaveCount(0);
+  const header = await page.locator(".gx-header, header").first().boundingBox();
+  const dock = await sheet.boundingBox();
+  if (header && dock) expect(dock.y).toBeGreaterThan(header.y + header.height - 4);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.screenshot({ path: `/opt/cursor/artifacts/tv-races-open-${width}.png` });
+  }
   await sheet.getByRole("button", { name: /Race 4/ }).click();
-  await expect(page).toHaveURL(new RegExp(`watch=${VIDEO}`));
+  await expect(sheet.getByText("Suggested match · Not verified")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Watch this race" })).toBeVisible();
+  await sheet.getByRole("button", { name: /Jess Good Candy/ }).click();
+  await expect(sheet.getByRole("button", { name: "Alerts on" })).toBeVisible();
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.screenshot({ path: `/opt/cursor/artifacts/tv-races-row-${width}.png` });
+    await page.screenshot({ path: `/opt/cursor/artifacts/tv-races-alert-${width}.png` });
+  }
+  await sheet.getByRole("button", { name: "Watch this race" }).click();
   await expect(page).toHaveURL(/t=120/);
   await expect(page.locator(".tv-embed")).toHaveAttribute("src", /start=120/);
   await expect(page.getByRole("link", { name: "Open on YouTube" })).toHaveAttribute("href", /t=120/);
-  await page.getByRole("button", { name: "Races · 2" }).click();
-  for (const width of [390, 768, 1280, 1440]) {
+  for (const width of widths) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await page.getByRole("dialog", { name: "Races · 2" }).screenshot({ path: `/opt/cursor/artifacts/tv-races-${width}.png` });
+    await page.screenshot({ path: `/opt/cursor/artifacts/tv-races-playing-${width}.png` });
   }
 });

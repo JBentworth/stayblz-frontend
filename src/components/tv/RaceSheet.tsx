@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { AlertBell } from "../../tv/tvAlerts";
@@ -35,43 +36,52 @@ export function useVideoRaces(videoId: string, enabled: boolean) {
 
 export function RaceSheet({ races, onJump }: { races: BroadcastRace[]; onJump: (startSec: number) => void }) {
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState("");
+  const host = typeof document === "undefined" ? null : document.querySelector(".tvg-screen");
   if (!races.length) return null;
   return (
     <>
-      <button type="button" className="tvg-btn tvg-races-btn" aria-expanded={open} onClick={() => setOpen(true)}>
+      <button type="button" className="tvg-btn tvg-races-btn" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         Races · {races.length}
       </button>
-      {open && (
-        <div className="tvg-dialog-wrap">
-          <button type="button" className="tvg-scrim" aria-label="Close races" onClick={() => setOpen(false)} />
-          <div className="tvg-dialog gx-glass tvg-race-sheet" role="dialog" aria-modal="true" aria-labelledby="tvg-races-title">
-            <header className="tvg-dialog-head">
+      {open && host && createPortal(
+        <div className="tvg-race-dock">
+          <div className="tvg-race-sheet gx-glass" role="dialog" aria-modal="false" aria-labelledby="tvg-races-title">
+            <header className="tvg-race-bar">
               <h2 id="tvg-races-title">Races · {races.length}</h2>
               <button type="button" className="tvg-icon-btn" aria-label="Close races" onClick={() => setOpen(false)}>Close</button>
             </header>
             <ul className="tvg-race-list">
-              {races.map((race) => (
-                <li key={race.id}>
-                  <button
-                    type="button"
-                    className="tvg-race-jump"
-                    onClick={() => {
-                      onJump(race.startSec ?? 0);
-                      setOpen(false);
-                    }}
-                  >
-                    <strong>Race {race.number}</strong>
-                    <span>{[race.postTime && `Post ${race.postTime}`, race.breed, race.distance].filter(Boolean).join(" · ")}</span>
-                    {(race.label === "Approx" || race.confidence === "medium") && <em>Approx</em>}
-                  </button>
-                  {!!race.runners?.some((runner) => runner.suggested) && (
-                    <p className="tvg-suggested">Suggested match · Not verified</p>
-                  )}
-                </li>
-              ))}
+              {races.map((race) => {
+                const approx = race.label === "Approx" || race.confidence === "medium";
+                const details = [race.postTime && `Post ${race.postTime}`, race.breed, race.distance].filter(Boolean).join(" · ");
+                const shown = expanded === race.id;
+                return (
+                  <li key={race.id} className="tvg-race-card gx-glass">
+                    <button type="button" className="tvg-race-jump" aria-expanded={shown} onClick={() => setExpanded(shown ? "" : race.id)}>
+                      <strong>Race {race.number}</strong>
+                      <span>{details}</span>
+                      {approx && <em>Approx</em>}
+                    </button>
+                    {shown && (
+                      <div className="tvg-race-body">
+                        {(race.runners ?? []).map((runner) => (
+                          <div key={`${race.id}-${runner.program}-${runner.horse}`} className="tvg-race-runner">
+                            <strong>{runner.horse}</strong>
+                            {runner.suggested && <span className="tvg-match">Suggested match · Not verified</span>}
+                            {runner.horse && <AlertBell kind="horse" targetId={runner.horse} label={runner.horse}>Alert me when {runner.horse} runs</AlertBell>}
+                          </div>
+                        ))}
+                        <button type="button" className="tvg-watch-pill" onClick={() => { onJump(race.startSec ?? 0); setOpen(false); }}>Watch this race</button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
-        </div>
+        </div>,
+        host,
       )}
     </>
   );
