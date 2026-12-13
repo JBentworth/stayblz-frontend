@@ -3,9 +3,10 @@ import { Link, useParams } from "react-router-dom";
 import Brand from "../Brand";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
+import { followsApi } from "../racing/follows";
 import { money, showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
-import { loadCatalogPage, type CatalogDam, type CatalogEntry, type CatalogHorse, type SaleCatalogPage } from "./saleCatalog";
+import { createCatalogHorse, loadCatalogPage, type CatalogDam, type CatalogEntry, type CatalogHorse, type SaleCatalogPage } from "./saleCatalog";
 import "./saleCatalog.css";
 
 type Load = { page: SaleCatalogPage | null; example: boolean; missing: boolean; error: string };
@@ -80,7 +81,26 @@ export default function SaleCatalogRoute() {
 
 export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalogPage; example: boolean; onShare: () => void }) {
   const when = showDate(page.saleDate);
+  const [more, setMore] = useState(false);
+  const [following, setFollowing] = useState(false);
+  const [followNote, setFollowNote] = useState("");
   useCatalogPreview(`${page.title} | Stayblz`, `${page.title}, hip ${page.hip}. ${page.consignor}. ${page.saleName}.`);
+  function printPage() {
+    setMore(false);
+    window.print();
+  }
+  async function follow() {
+    if (following) return;
+    setFollowNote("");
+    try {
+      const horseId = page.horseId || (await createCatalogHorse(page.id));
+      await followsApi.set("horse", horseId, true);
+      setFollowing(true);
+      setFollowNote("Following this horse.");
+    } catch (error) {
+      setFollowNote(error instanceof Error ? error.message : "That follow could not be saved.");
+    }
+  }
   return (
     <>
       {example && (
@@ -91,11 +111,23 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
       <div className="sc-tools sc-no-print">
         <ResultBadge status={page.result?.status} price={page.result?.price} currency={page.result?.currency} buyer={page.result?.buyer} />
         {page.officialCatalogUrl && (
-          <a className="sc-text-btn" href={page.officialCatalogUrl} target="_blank" rel="noreferrer">View official catalog</a>
+          <a className="sc-text-btn sc-tool-catalog" href={page.officialCatalogUrl} target="_blank" rel="noreferrer" aria-label="View official catalog"><span className="sc-long">View official catalog</span><span className="sc-short">Catalog</span></a>
         )}
-        <button type="button" className="sc-text-btn" onClick={onShare}>Share this catalog</button>
-        <button type="button" className="sc-text-btn" onClick={() => window.print()}>Print</button>
+        <button type="button" className="sc-text-btn sc-tool-share" aria-label="Share this catalog" onClick={onShare}><span className="sc-long">Share this catalog</span><span className="sc-short">Share</span></button>
+        <button type="button" className="sc-text-btn sc-print" onClick={printPage}>Print</button>
+        <div className="sc-overflow">
+          <button type="button" className="sc-text-btn sc-more-btn" aria-label="More actions" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((open) => !open)}>•••</button>
+          {more && (
+            <div className="sc-more-menu" role="menu">
+              <button type="button" role="menuitem" onClick={printPage}>Print</button>
+            </div>
+          )}
+        </div>
       </div>
+      <button type="button" className="sc-follow sc-no-print" aria-pressed={following} onClick={() => void follow()}>
+        {following ? "Following" : "Follow"}
+      </button>
+      {followNote && <p className="sc-follow-note sc-no-print" role="status">{followNote}</p>}
       <div className="sc-frame gx-glass">
         <div className="sc-paper">
           <header className="sc-mast">
@@ -117,6 +149,7 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
             </p>
           </div>
           <h1 className="sc-title">{page.title}</h1>
+          <MobilePedigree page={page} />
           <PedigreeBracket page={page} />
           {page.sireParagraph && <SireParagraph text={page.sireParagraph} />}
           {page.dams.map((dam) => (
@@ -132,6 +165,56 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
       </div>
       {page.racingAs?.record && <RacingCard page={page} example={example} />}
     </>
+  );
+}
+
+function MobilePedigree({ page }: { page: SaleCatalogPage }) {
+  const ped = page.pedigree;
+  const foaled = showDate(page.foalingDate);
+  return (
+    <div className="sc-stack" role="group" aria-label="Three-generation pedigree">
+      <p className="sc-stack-subject">
+        <strong>{ped.subject || page.title}</strong>
+        {foaled ? <span>{foaled}</span> : null}
+      </p>
+      <StackSide label="Sire" horse={ped.sire} parentSire={ped.ss} parentDam={ped.sd} greats={[ped.sss, ped.ssd, ped.sds, ped.sdd]} />
+      <StackSide label="Dam" horse={ped.dam} parentSire={ped.ds} parentDam={ped.dd} greats={[ped.dss, ped.dsd, ped.dds, ped.ddd]} />
+    </div>
+  );
+}
+
+function StackSide({
+  label,
+  horse,
+  parentSire,
+  parentDam,
+  greats,
+}: {
+  label: string;
+  horse: CatalogHorse;
+  parentSire: CatalogHorse;
+  parentDam: CatalogHorse;
+  greats: CatalogHorse[];
+}) {
+  return (
+    <section className="sc-stack-side">
+      <p className="sc-gen">{label}</p>
+      <HorseName horse={horse} />
+      <div className="sc-stack-rule">
+        <p className="sc-gen">Sire</p>
+        <HorseName horse={parentSire} />
+        <div className="sc-stack-rule">
+          <HorseName horse={greats[0]} />
+          <HorseName horse={greats[1]} />
+        </div>
+        <p className="sc-gen">Dam</p>
+        <HorseName horse={parentDam} />
+        <div className="sc-stack-rule">
+          <HorseName horse={greats[2]} />
+          <HorseName horse={greats[3]} />
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -187,20 +270,18 @@ function horseLabel(horse: CatalogHorse): string {
   return `${horse.name} (${horse.year})`;
 }
 
-function Cell({ horse, row, col }: { horse: CatalogHorse; row: string; col: number }) {
+function HorseName({ horse }: { horse: CatalogHorse }) {
   const label = horseLabel(horse);
   const id = horse.href?.split("#")[1];
-  const className = "sc-name";
-  const body = horse.href?.startsWith("/") ? (
-    <Link className={className} to={horse.href} id={id}>{label}</Link>
-  ) : horse.href ? (
-    <a className={className} href={horse.href} id={id} target="_blank" rel="noreferrer">{label}</a>
-  ) : (
-    <span className={className}>{label}</span>
-  );
+  if (horse.href?.startsWith("/")) return <Link className="sc-name" to={horse.href} id={id}>{label}</Link>;
+  if (horse.href) return <a className="sc-name" href={horse.href} id={id} target="_blank" rel="noreferrer">{label}</a>;
+  return <span className="sc-name">{label}</span>;
+}
+
+function Cell({ horse, row, col }: { horse: CatalogHorse; row: string; col: number }) {
   return (
     <div className="sc-cell" style={{ gridRow: row, gridColumn: col }}>
-      {body}
+      <HorseName horse={horse} />
     </div>
   );
 }
@@ -262,6 +343,7 @@ function Earnings({ entry }: { entry: CatalogEntry }) {
   if (entry.updated) {
     return (
       <>
+        <span className="sc-pill">Updated</span>
         <s className="sc-old">{entry.updated.old}</s>{" "}
         <mark className="sc-new">{entry.updated.new}</mark>
       </>

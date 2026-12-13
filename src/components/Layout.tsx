@@ -710,7 +710,11 @@ export default function Layout() {
             value={query}
             autoComplete="off"
             onFocus={() => setSuggestOpen(true)}
-            onBlur={() => setSuggestOpen(false)}
+            onBlur={(e) => {
+              const next = e.relatedTarget;
+              if (next instanceof Node && e.currentTarget.closest("form")?.contains(next)) return;
+              setSuggestOpen(false);
+            }}
             onChange={(e) => {
               setQuery(e.target.value);
               setSuggestOpen(true);

@@ -24,7 +24,30 @@
   align-items: center;
   gap: 8px;
 }
+.sc-tools .auc-result { width: auto; flex: none; }
+.sc-overflow { display: none; }
+.sc-follow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong, var(--line));
+  background: var(--gx-field, transparent);
+  color: var(--gx-text, var(--ink));
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sc-follow[aria-pressed="true"] {
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  color: var(--gx-accent-ink, #fff);
+  border: 0;
+}
+.sc-follow-note { margin: 0; font-size: 0.9rem; }
 
+.sc-short { display: none; }
 .sc-text-btn,
 .sc-copy,
 .sc-share-secondary {
@@ -134,6 +157,8 @@
   font-weight: 800;
   letter-spacing: 0.01em;
 }
+
+.sc-stack { display: none; }
 
 .sc-ped-scroll {
   max-width: 100%;
@@ -254,6 +279,8 @@ a.sc-entry-name {
   padding-top: 0.35rem;
 }
 
+.sc-pill { display: none; }
+
 .sc-old { color: color-mix(in srgb, currentColor 55%, transparent); }
 
 .sc-new {
@@ -348,6 +375,120 @@ a.sc-entry-name {
   }
   .sc-paper { padding: 28px 32px 36px; }
   .sc-ped { width: 100%; }
+  .sc-stack { display: none; }
+  .sc-overflow { display: none; }
+  .sc-print { display: inline-flex; }
+}
+
+@media (max-width: 767px) {
+  .sc-frame { padding: 0; }
+  .sc-paper { padding: 16px 16px 22px; font-size: 15px; line-height: 1.4; }
+  .sc-ped-scroll { display: none; }
+  .sc-stack { display: block; margin: 4px 0 12px; }
+  .sc-stack-subject {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .sc-stack-subject span { font-weight: 600; font-size: 14px; }
+  .sc-gen {
+    margin: 7px 0 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1.2;
+  }
+  .sc-stack .sc-name {
+    min-height: 0;
+    display: flex;
+    padding: 1px 0;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  .sc-stack-rule {
+    margin: 1px 0 2px 12px;
+    padding-left: 8px;
+    border-left: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  }
+  .sc-entry {
+    display: block;
+    margin: 0 0 8px;
+  }
+  .sc-tick { display: none; }
+  .sc-entry p {
+    margin: 0 0 0 calc(min(var(--indent, 0), 2) * 12px);
+    padding-left: 8px;
+    border-left-width: 1px;
+  }
+  .sc-pill {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--gx-accent, #0d9f74) 22%, transparent);
+    color: var(--gx-accent, #0d9f74);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    vertical-align: 1px;
+  }
+  a.sc-bt,
+  a.sc-entry-name { min-height: 0; display: inline; }
+  .sc-tools { flex-wrap: nowrap; gap: 6px; max-width: 100%; min-width: 0; }
+  .sc-tools .auc-result {
+    max-width: 42%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sc-long { display: none; }
+  .sc-short { display: inline; }
+  .sc-tools .sc-text-btn {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sc-tool-catalog { flex: 1 1 auto; }
+  .sc-tool-share,
+  .sc-more-btn { flex: 0 0 auto; }
+  .sc-print { display: none; }
+  .sc-follow { width: 100%; }
+  .sc-overflow { display: block; position: relative; flex: none; }
+  .sc-more-btn { width: 44px; padding: 8px 0; }
+  .sc-more-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 6;
+    min-width: 148px;
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid var(--gx-border-strong, var(--line));
+    background: var(--gx-surface-strong, #f7f4ee);
+    box-shadow: 0 12px 32px rgba(8, 16, 28, 0.16);
+  }
+  .sc-more-menu button {
+    width: 100%;
+    min-height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
 }
 
 @media (max-width: 767px) {
@@ -367,6 +508,7 @@ a.sc-entry-name {
     box-shadow: none;
   }
   .sc-frame { box-shadow: none; background: transparent; }
+  .sc-stack { display: none !important; }
+  .sc-ped-scroll { display: block !important; overflow: visible; }
   .sc-ped { width: 100%; min-width: 0; }
-  .sc-ped-scroll { overflow: visible; }
 }

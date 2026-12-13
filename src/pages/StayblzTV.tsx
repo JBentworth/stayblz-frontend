@@ -23,6 +23,7 @@ import {
   type YouTubeChannel,
   type YouTubeVideo,
 } from "../components/tv/youtube";
+import SearchMiss from "../components/community/SearchMiss";
 import "../components/overview/overview.css";
 import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
@@ -646,10 +647,11 @@ export default function StayblzTV() {
               <p>
                 {finder.length
                   ? `${finder.length} ${finder.length === 1 ? "horse matches" : "horses match"} “${urlHorse}”`
-                  : `No horse named “${urlHorse}” is in a live race or replay.`}
+                  : `Nothing in a live race or replay is named “${urlHorse}”.`}
               </p>
             </div>
           </header>
+          {finder.length === 0 && <SearchMiss query={urlHorse} />}
           {finder.length > 0 && (
             <ul className="tvg-finder-list">
               {finder.map((h) => {

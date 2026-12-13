@@ -75,6 +75,7 @@ export interface SaleCatalogPage {
   officialCatalogUrl: string;
   saleName: string;
   saleDate: string;
+  horseId: string | null;
   racingAs: { name: string; href?: string; record: CatalogRecord | null } | null;
 }
 
@@ -254,6 +255,7 @@ export function pageFrom(value: unknown): SaleCatalogPage | null {
     officialCatalogUrl: safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url ?? bag.catalogUrl) ?? "",
     saleName: str(bag.saleName ?? bag.sale_name ?? sale?.name),
     saleDate: str(bag.saleDate ?? bag.sale_date ?? sale?.date ?? sale?.start_date),
+    horseId: str(bag.horseId ?? bag.horse_id) || null,
     racingAs: racing && str(racing.name)
       ? {
           name: str(racing.name),
@@ -297,6 +299,7 @@ export function fixtureCatalogPage(): SaleCatalogPage {
     dateCode: "7-23",
     footerFlags: ["Breeders' Cup nominated.", "KTDF."],
     result: { status: "sold", price: 240000, currency: "USD", buyer: "Kindred Stables" },
+    horseId: null,
     racingAs: {
       name: "Fixture Palace",
       record: { starts: 4, wins: 1, places: 1, shows: 0, earnings: 86400, currency: "USD" },
@@ -498,4 +501,114 @@ export async function loadCatalogPage(
     }
   }
   return { page: null, example: false, missing: true, error: "" };
+}
+
+export type CatalogMatchReason = "name" | "sire_dam" | "family";
+
+export interface CatalogSearchHit {
+  catalogPageId: string;
+  horseId: string | null;
+  displayName: string;
+  hip: string;
+  sale: string;
+  saleDate: string;
+  sire: string;
+  dam: string;
+  matchReason: CatalogMatchReason;
+}
+
+const FIXTURE_HITS: CatalogSearchHit[] = [
+  {
+    catalogPageId: FIXTURE_CATALOG_ID,
+    horseId: null,
+    displayName: "Dark Bay or Brown Filly",
+    hip: "155",
+    sale: "Kentucky October Yearlings",
+    saleDate: "2023-10-23",
+    sire: "Omaha Beach",
+    dam: "Blenheim Palace",
+    matchReason: "sire_dam",
+  },
+];
+
+function reasonOf(value: unknown): CatalogMatchReason {
+  const raw = str(value).toLowerCase().replace(/&/g, "and").replace(/[\s-]+/g, "_");
+  if (raw === "sire_dam" || raw === "sire_and_dam" || raw === "sireanddam") return "sire_dam";
+  if (raw === "family") return "family";
+  return "name";
+}
+
+export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const catalogPageId = str(bag.catalogPageId ?? bag.catalog_page_id ?? bag.id);
+  const displayName = str(bag.displayName ?? bag.display_name ?? bag.name);
+  if (!catalogPageId || !displayName) return null;
+  const horseId = str(bag.horseId ?? bag.horse_id);
+  return {
+    catalogPageId,
+    horseId: horseId || null,
+    displayName,
+    hip: str(bag.hip) || "—",
+    sale: str(bag.sale ?? bag.saleName ?? bag.sale_name),
+    saleDate: str(bag.saleDate ?? bag.sale_date),
+    sire: str(bag.sire),
+    dam: str(bag.dam),
+    matchReason: reasonOf(bag.matchReason ?? bag.match_reason),
+  };
+}
+
+export function catalogHitPath(hit: CatalogSearchHit): string {
+  const horse = hit.horseId || "catalog";
+  return `/auction/catalog/${encodeURIComponent(horse)}/${encodeURIComponent(hit.catalogPageId)}`;
+}
+
+export function catalogHitLine(hit: CatalogSearchHit): string {
+  const year = /^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "";
+  const sale = year && !hit.sale.includes(year) ? `${hit.sale} ${year}` : hit.sale;
+  return `Hip ${hit.hip}${sale ? ` · ${sale}` : ""}`;
+}
+
+export function catalogPedigreeLine(hit: CatalogSearchHit): string {
+  return `by ${hit.sire} – ${hit.dam}`;
+}
+
+export function catalogReasonLabel(reason: CatalogMatchReason): string {
+  if (reason === "sire_dam") return "Sire & dam";
+  if (reason === "family") return "Family";
+  return "Name";
+}
+
+export function fixtureCatalogSearch(q: string): CatalogSearchHit[] {
+  const tokens = q.toLowerCase().split(/\s+/).filter((token) => token.length > 1);
+  if (!tokens.length) return [];
+  return FIXTURE_HITS.filter((hit) => {
+    const hay = `${hit.displayName} ${hit.sire} ${hit.dam} ${hit.hip} ${hit.sale}`.toLowerCase();
+    return tokens.every((token) => hay.includes(token));
+  });
+}
+
+export async function searchCatalog(q: string, signal?: AbortSignal): Promise<CatalogSearchHit[]> {
+  try {
+    const body = await api.get<unknown>(`/api/search/catalog?q=${encodeURIComponent(q)}`, { signal });
+    const bag = record(body);
+    const list = Array.isArray(body) ? body : Array.isArray(bag?.hits) ? bag.hits : Array.isArray(bag?.results) ? bag.results : Array.isArray(bag?.catalog) ? bag.catalog : [];
+    const hits = list.map(catalogHitFrom).filter((hit): hit is CatalogSearchHit => !!hit);
+    if (hits.length) return hits;
+    if (auctionExamplesEnabled()) return fixtureCatalogSearch(q);
+    return [];
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (auctionExamplesEnabled() && auctionMissing(error)) return fixtureCatalogSearch(q);
+    return [];
+  }
+}
+
+/** Opens an unclaimed horse for a catalog page that is not linked yet. */
+export async function createCatalogHorse(pageId: string): Promise<string> {
+  const body = await api.post<unknown>(`/api/catalog-pages/${encodeURIComponent(pageId)}/horse`, {});
+  const bag = record(body);
+  const id = str(bag?.horseId ?? bag?.horse_id ?? record(bag?.horse)?.id ?? bag?.id);
+  if (!id) throw new Error("Stayblz could not open a horse for this catalog page.");
+  return id;
 }

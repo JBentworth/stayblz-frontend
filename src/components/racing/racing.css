@@ -33,7 +33,7 @@
 }
 .rc-section-title {
   margin: 28px 0 12px;
-  font: 400 clamp(20px, 2vw, 26px) / 1.25 Georgia, serif;
+  font: 750 clamp(20px, 2vw, 26px) / 1.25 Archivo, system-ui, sans-serif;
 }
 .rc-linkish {
   border: 0;

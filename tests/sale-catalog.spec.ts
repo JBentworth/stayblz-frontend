@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdir, readdir, unlink } from "node:fs/promises";
+import { mkdir, unlink } from "node:fs/promises";
 
 const HORSE = "h0000001-0000-4000-8000-0000000000aa";
 
@@ -118,6 +118,19 @@ async function noOverflow(page: Page) {
   expect(overflow).toBe(false);
 }
 
+/** Viewport-tall capture so a long phone page is not clipped at 4000px. */
+async function fullPageShot(page: Page, path: string) {
+  const width = page.viewportSize()?.width ?? 390;
+  const restore = page.viewportSize()?.height ?? 844;
+  const height = await page.evaluate(() => Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
+  await page.setViewportSize({ width, height });
+  await page.screenshot({ path, animations: "disabled" });
+  const { readFile } = await import("node:fs/promises");
+  const shot = (await readFile(path)).readUInt32BE(20);
+  expect(shot).toBeGreaterThanOrEqual(height - 2);
+  await page.setViewportSize({ width, height: restore });
+}
+
 test("a horse profile lists sale catalogs and the page reads the catalog payload", async ({ page }) => {
   await mockHorse(page, false, "api");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -135,9 +148,11 @@ test("a horse profile lists sale catalogs and the page reads the catalog payload
   await expect(page.getByRole("link", { name: "View official catalog" })).toHaveAttribute("href", "https://example.test/catalog/88");
   await expect(page.getByRole("heading", { name: /Now racing as/ })).toHaveCount(0);
   await expect(page.locator(".sc-page select")).toHaveCount(0);
-  const link = page.locator(".sc-ped a").first();
-  const box = await link.boundingBox();
-  expect(box?.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator(".sc-stack")).toBeVisible();
+  await expect(page.getByText("Example Third One").first()).toBeVisible();
+  await expect(page.locator(".sc-pill").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Print" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "More actions" })).toBeVisible();
   await noOverflow(page);
 
   await page.goto("/auction/hips/hip-tb");
@@ -148,8 +163,8 @@ test("a horse profile lists sale catalogs and the page reads the catalog payload
 test("the fixture catalog is the Hip 155 page and stays on the screen at every width", async ({ page }) => {
   await mockHorse(page, true, "fixture");
   await mkdir("/opt/cursor/artifacts", { recursive: true });
-  for (const name of await readdir("/opt/cursor/artifacts")) {
-    if (name.startsWith("sale-catalog-") && name.endsWith(".png")) await unlink(`/opt/cursor/artifacts/${name}`);
+  for (const name of ["sale-catalog-profile-390.png", "sale-catalog-page-390.png", "sale-catalog-page-768.png"]) {
+    await unlink(`/opt/cursor/artifacts/${name}`).catch(() => undefined);
   }
   const widths = [390, 768, 1280, 1440];
   for (const width of widths) {
@@ -158,7 +173,14 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
     await expect(page.getByRole("region", { name: "Sale catalog" })).toBeVisible();
     await expect(page.getByText("Hip 155")).toBeVisible();
     await noOverflow(page);
-    await page.screenshot({ path: `/opt/cursor/artifacts/sale-catalog-profile-${width}.png`, fullPage: true, animations: "disabled" });
+    if (width === 390) {
+      const record = page.getByRole("heading", { name: "Record on Stayblz" });
+      await expect(record).toBeVisible();
+      const family = await record.evaluate((el) => getComputedStyle(el).fontFamily);
+      expect(family.toLowerCase()).toContain("archivo");
+      expect(family.toLowerCase()).not.toContain("georgia");
+      await fullPageShot(page, `/opt/cursor/artifacts/sale-catalog-profile-${width}.png`);
+    }
     await page.goto(`/auction/catalog/${HORSE}/fixture-ft-155`);
     await expect(page.getByRole("heading", { name: "Dark Bay or Brown Filly", level: 1 })).toBeVisible();
     await expect(page.getByText("Barn 2")).toBeVisible();
@@ -171,11 +193,23 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
     await expect(page.getByText("Now racing as Fixture Palace")).toBeVisible();
     await expect(page.getByText("Stayblz does not load Equibase.")).toBeVisible();
     await expect(page.locator(".sc-page select")).toHaveCount(0);
-    const name = page.locator(".sc-ped a").first();
-    const box = await name.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
+    if (width < 768) {
+      await expect(page.locator(".sc-stack")).toBeVisible();
+      await expect(page.getByText("Danzig").first()).toBeVisible();
+      await expect(page.getByText("Our Country Place").first()).toBeVisible();
+      await expect(page.locator(".sc-ped-scroll")).toBeHidden();
+      await expect(page.locator(".sc-pill").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "More actions" })).toBeVisible();
+    } else {
+      await expect(page.locator(".sc-ped")).toBeVisible();
+      const box = await page.locator(".sc-ped a").first().boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
+    }
     await noOverflow(page);
-    await page.screenshot({ path: `/opt/cursor/artifacts/sale-catalog-page-${width}.png`, fullPage: true, animations: "disabled" });
+    if (width === 390 || width === 768) {
+      await fullPageShot(page, `/opt/cursor/artifacts/sale-catalog-page-${width}.png`);
+    }
   }
   await page.getByRole("button", { name: "Share this catalog" }).click();
   const dialog = page.getByRole("dialog", { name: "Share on Stayblz" });
@@ -184,4 +218,72 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
   await expect(dialog).toContainText("Dark Bay or Brown Filly, hip 155");
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /hip 155/);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /icon-512\.png/);
+});
+
+test("search shows catalog matches, and an empty search can save a horse in three taps", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem("stayblz.auction.examples", "1");
+    document.addEventListener("click", () => {
+      const w = window as unknown as { __taps: number };
+      w.__taps = (w.__taps || 0) + 1;
+    }, true);
+  });
+  await page.route("**/api/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
+    if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
+    if (path === "/api/community/search") return route.fulfill({ json: { people: [], horses: [] } });
+    if (path === "/api/community/horses" && request.method() === "POST") {
+      return route.fulfill({ json: { horse: { id: "new-horse", name: "Zephyr Moonbeam", ownerId: member.id }, shared: false } });
+    }
+    if (path === "/api/search/alerts" && request.method() === "POST") return route.fulfill({ status: 201, json: { ok: true } });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+
+  async function searchFor(width: number, term: string) {
+    await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
+    await page.goto("/dashboard");
+    if (width < 900) await page.getByRole("button", { name: "Open search" }).click();
+    const box = page.getByRole("combobox", { name: "Search members, horses and racing records" });
+    await box.click();
+    await box.fill(term);
+  }
+
+  await searchFor(390, "omaha beach blenheim");
+  const catalogs = page.getByRole("group", { name: "From sale catalogs" });
+  await expect(catalogs).toBeVisible();
+  await expect(catalogs).toContainText("Hip 155 · Kentucky October Yearlings 2023");
+  await expect(catalogs).toContainText("by Omaha Beach – Blenheim Palace");
+  await expect(catalogs.getByText("Sire & dam")).toBeVisible();
+  const row = catalogs.getByRole("option").first();
+  const rowBox = await row.boundingBox();
+  expect(rowBox?.height).toBeGreaterThanOrEqual(44);
+  await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-search-390.png", animations: "disabled" });
+  await row.click();
+  await expect(page).toHaveURL(/\/auction\/catalog\/catalog\/fixture-ft-155/);
+
+  await searchFor(1280, "omaha beach blenheim");
+  await expect(page.getByRole("group", { name: "From sale catalogs" })).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-search-1280.png", animations: "disabled" });
+
+  await searchFor(390, "Zephyr Moonbeam");
+  await expect(page.getByRole("region", { name: "Not found yet" })).toBeVisible();
+  await expect(page.getByText("No results")).toHaveCount(0);
+  await expect(page.getByText("Try sire and dam, e.g. Omaha Beach Blenheim Palace")).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-miss-390.png", animations: "disabled" });
+  const before = await page.evaluate(() => (window as unknown as { __taps: number }).__taps || 0);
+  await page.getByRole("button", { name: "Add Zephyr Moonbeam to Stayblz" }).click();
+  await page.getByRole("button", { name: "Thoroughbred" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  const after = await page.evaluate(() => (window as unknown as { __taps: number }).__taps || 0);
+  expect(after - before).toBeLessThanOrEqual(3);
+
+  await searchFor(1280, "Zephyr Moonbeam");
+  await expect(page.getByRole("region", { name: "Not found yet" })).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-miss-1280.png", animations: "disabled" });
 });
