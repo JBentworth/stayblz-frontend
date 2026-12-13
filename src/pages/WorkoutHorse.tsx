@@ -15,6 +15,7 @@ type Clip = {
   date: string;
   horseName: string;
   matchLabel: string | null;
+  matchedHorseId: string | null;
 };
 
 type Stub = {
@@ -67,6 +68,7 @@ function readStub(body: unknown): Stub | { redirect: string } | null {
         date: typeof clip.date === "string" ? clip.date : "",
         horseName: typeof clip.horse_name === "string" ? clip.horse_name : "",
         matchLabel: typeof clip.matchLabel === "string" ? clip.matchLabel : null,
+        matchedHorseId: typeof clip.matchedHorseId === "string" ? clip.matchedHorseId : null,
       }];
     }),
   };
@@ -94,7 +96,7 @@ function asWorkout(clip: Clip, horseName: string): Workout {
     category: "workouts",
     ownerId: null,
     following: false,
-    suggested: !!clip.matchLabel,
+    suggested: !!clip.matchedHorseId,
     verified: false,
   };
 }
@@ -173,7 +175,7 @@ export default function WorkoutHorsePage() {
   if (!stub) return <p className="wh-loading" role="status">Loading this horse…</p>;
 
   const clips = stub.clips.filter((clip) => !clip.horseName || clip.horseName === stub.name);
-  const match = clips.find((clip) => clip.matchLabel)?.matchLabel;
+  const match = clips.find((clip) => clip.matchedHorseId)?.matchLabel;
   const count = clips.length;
   const track = clips[0]?.credit || "Los Alamitos";
   return (
@@ -205,8 +207,7 @@ export default function WorkoutHorsePage() {
               </span>
               <span className="tvg-play" aria-hidden="true">▶</span>
             </button>
-            <strong>{stub.name}</strong>
-            {clip.date && <small>{clip.date}</small>}
+            <small>{[clip.date, track].filter(Boolean).join(" · ")}</small>
             <a href={CREDIT_URL}>Video: {clip.credit || track}</a>
           </li>
         ))}
@@ -238,6 +239,7 @@ export default function WorkoutHorsePage() {
 
 function HorsesToWatch({ currentId }: { currentId: string }) {
   const [horses, setHorses] = useState<{ id: string; name: string }[] | null>(null);
+  const [followed, setFollowed] = useState<Record<string, boolean>>({});
   useEffect(() => {
     let live = true;
     api.get<{ horses?: { id?: string; name?: string }[] }>("/api/tv/horses").then((body) => {
@@ -248,16 +250,24 @@ function HorsesToWatch({ currentId }: { currentId: string }) {
     }).catch(() => live && setHorses([]));
     return () => { live = false; };
   }, [currentId]);
-  if (!horses?.length) return null;
+  if (!horses || horses.length < 3) return null;
   return (
-    <aside className="wh-watch gx-glass" aria-labelledby="wh-watch-title">
+    <section className="wh-watch" aria-labelledby="wh-watch-title">
       <h2 id="wh-watch-title">Horses to watch</h2>
       <ul>
         {horses.map((horse) => (
-          <li key={horse.id}><Link to={`/workout-horses/${horse.id}`}>{horse.name}</Link></li>
+          <li key={horse.id} className="gx-glass">
+            <Link to={`/workout-horses/${horse.id}`}>
+              <span className="wh-frame"><b>STAYBLZ.</b><strong>{horse.name}</strong></span>
+              <span>{horse.name}</span>
+            </Link>
+            <button type="button" className={`wh-follow${followed[horse.id] ? " is-on" : ""}`} aria-pressed={!!followed[horse.id]} onClick={() => setFollowed((current) => ({ ...current, [horse.id]: !current[horse.id] }))}>
+              {followed[horse.id] ? "Following" : "Follow"}
+            </button>
+          </li>
         ))}
       </ul>
-    </aside>
+    </section>
   );
 }
 

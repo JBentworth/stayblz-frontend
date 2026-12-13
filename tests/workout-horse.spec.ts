@@ -19,7 +19,7 @@ const horse = {
     credit: "Los Alamitos",
     date: "2026-12-12",
     horse_name: "Cmhowaboutthemcowboy",
-    matchLabel: "Suggested match · Not verified",
+    matchLabel: null,
   }],
 };
 
@@ -32,7 +32,11 @@ test("an unclaimed workout horse can be followed and claimed", async ({ page }) 
     if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
     if (path === "/api/features") return route.fulfill({ json: { workoutHorseIndex: true, workoutVideos: true } });
     if (path === `/api/workout-horses/${STUB}` && request.method() === "GET") return route.fulfill({ json: { horse } });
-    if (path === "/api/tv/horses") return route.fulfill({ json: { horses: [{ id: "66666666-6666-4666-8666-666666666666", name: "Quiet Ribbon" }] } });
+    if (path === "/api/tv/horses") return route.fulfill({ json: { horses: [
+      { id: "66666666-6666-4666-8666-666666666661", name: "Quiet Ribbon" },
+      { id: "66666666-6666-4666-8666-666666666662", name: "North Ledger" },
+      { id: "66666666-6666-4666-8666-666666666663", name: "Golden Boi" },
+    ] } });
     if (path === `/api/workout-horses/${STUB}/follow` && request.method() === "POST") {
       calls.push("follow");
       return route.fulfill({ json: { following: true } });
@@ -62,16 +66,45 @@ test("an unclaimed workout horse can be followed and claimed", async ({ page }) 
     await expect(page.getByText("Quarter Horse", { exact: true })).toBeVisible();
     await expect(page.getByText("Unclaimed")).toBeVisible();
     await expect(page.getByText("Seen in 1 Los Alamitos workout")).toBeVisible();
-    await expect(page.getByText("Suggested match · Not verified")).toBeVisible();
+    await expect(page.getByText("Suggested match")).toHaveCount(0);
+    await expect(page.getByText("2026-12-12 · Los Alamitos")).toBeVisible();
     await expect(page.getByRole("link", { name: "Video: Los Alamitos" })).toHaveAttribute("href", "https://losalamitos.com/");
     await expect(page.getByRole("heading", { name: "Horses to watch" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Follow" })).toHaveCount(4);
     expect(await overflow()).toBeLessThanOrEqual(1);
+    const frame = await page.locator(".wh-clip .wh-frame").boundingBox();
+    expect(frame).toBeTruthy();
+    if (width === 768) expect(frame!.height).toBeLessThanOrEqual(Math.round(frame!.width * 9 / 16) + 2);
+    if (width >= 1280) {
+      const row = await page.locator(".wh-watch").boundingBox();
+      expect(frame!.width).toBeGreaterThan((row?.width ?? 0) * 0.9);
+      expect(frame!.height).toBeLessThanOrEqual(360);
+    }
+    if (width === 390) {
+      const start = await page.evaluate(() => {
+        const top = document.querySelector(".wh-watch")?.getBoundingClientRect().top ?? 0;
+        return top >= window.innerHeight - 2;
+      });
+      expect(start).toBe(true);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const covered = await page.evaluate(() => {
+        const bar = document.querySelector(".gx-tabbar")?.getBoundingClientRect();
+        const tile = document.querySelector(".wh-watch li:last-child")?.getBoundingClientRect();
+        if (!bar || !tile) return "missing";
+        const overlap = Math.min(bar.bottom, tile.bottom) - Math.max(bar.top, tile.top);
+        return overlap > 8 ? `overlap ${Math.round(overlap)}` : "clear";
+      });
+      expect(covered).toBe("clear");
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
     await page.evaluate(() => { for (const animation of document.getAnimations()) animation.finish(); });
-    await page.screenshot({ path: `/opt/cursor/artifacts/wh-horse-${width}.png`, fullPage: true });
+    await page.addStyleTag({ content: ".gx-header, .gx-sidebar, .gx-tabbar, .gx-shell.has-tabbar::after { position: static !important; }" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator(".gx-shell").screenshot({ path: `/opt/cursor/artifacts/wh-horse-${width}.png` });
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Follow" }).click();
+  await page.locator(".wh-head").getByRole("button", { name: "Follow" }).click();
   await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute("aria-pressed", "true");
   expect(calls).toContain("follow");
   await page.getByRole("button", { name: "Is this your horse? Claim it" }).click();
