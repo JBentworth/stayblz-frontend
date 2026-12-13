@@ -355,7 +355,7 @@ function HorsesToWatch({ selected, onPick }: { selected: string; onPick: (id: st
                   <span className="wk-brand-copy"><b>STAYBLZ.</b><strong>{horse.name}</strong></span>
                 </span>
                 <strong>{horse.name}</strong>
-                <small>{horse.clipCount} {horse.clipCount === 1 ? "clip" : "clips"}{horse.latest ? ` · ${horse.latest}` : ""}</small>
+                {(horse.clipCount >= 3 || horse.latest) && <small>{horse.clipCount >= 3 ? `${horse.clipCount} clips` : ""}{horse.clipCount >= 3 && horse.latest ? " · " : ""}{horse.latest ?? ""}</small>}
               </button>
               <AlertBell quiet kind="horse" targetId={horse.id} label={horse.name} />
             </li>

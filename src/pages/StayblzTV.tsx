@@ -411,8 +411,8 @@ export default function StayblzTV() {
                   Live
                 </span>
               )}
-              <span className="tvg-bar-title">
-                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : current && current.id !== FEATURED ? `${current.name} · ${current.title}` : status?.title ?? ""}
+                <span className="tvg-bar-title">
+                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : current ? (raceLabel(current.title) || different(current.title, current.name) || current.title) : status?.title ?? ""}
               </span>
               {(watching || (current && !passNeeded)) && <VolumeControl key={watching?.id ?? current?.id} screen={screenRef} />}
               {watching && (
@@ -520,7 +520,7 @@ export default function StayblzTV() {
           )}
         </section>
 
-        <aside className="tvg-side gx-glass" aria-label={watching ? "Now playing" : "On air"}>
+        <aside className={`tvg-side gx-glass${watching || live || upcoming ? "" : " is-quiet"}`} aria-label={watching ? "Now playing" : "On air"}>
           {watching ? (
             <WatchingPanel
               video={watching}
@@ -610,7 +610,7 @@ export default function StayblzTV() {
 
       <div className="tvg-tabs gx-glass" role="tablist" aria-label="What to watch">
         {TV_TABS.map((id) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} ref={tab === id ? (node) => node?.scrollIntoView({ inline: "nearest", block: "nearest" }) : undefined} onClick={() => chooseTab(id)}>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => chooseTab(id)}>
             {id === "live" ? "Live" : id === "replays" ? "Replays" : id === "workouts" ? "Workouts" : id === "sales" ? "Sales" : "Shows"}
           </button>
         ))}
@@ -694,23 +694,22 @@ export default function StayblzTV() {
                   <article className={`tvg-card${on ? " is-playing" : ""}`}>
                     <button type="button" className="tvg-thumb" onClick={() => playLive(x.id)} aria-label={`Watch live: ${x.name}`} aria-current={on || undefined}>
                       <span className="tvg-brand-poster">
-                        <small>{x.track || "Track"}</small>
-                        <strong>{x.name}</strong>
+                        <small>{x.track || x.name}</small>
+                        <strong>{raceLabel(x.title) || different(x.title, x.name) || different(x.title, x.track) || "Live race"}</strong>
                         <b>STAYBLZ.</b>
                       </span>
                       <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
                       <span className="tvg-thumb-top" aria-hidden="true">
-                        <span className="tvg-chip">{x.name}</span>
+                        <span className="tvg-chip">{raceLabel(x.title) || "Live"}</span>
                       </span>
                       {on && <span className="tvg-duration is-playing" aria-hidden="true">Now playing</span>}
                     </button>
                     <div className="tvg-card-body">
                       <div className="tvg-card-title">
-                        <h3>{x.title}</h3>
+                        <h3>{raceLabel(x.title) || different(x.title, x.name) || x.title}</h3>
                       </div>
                       <p className="tvg-meta">
-                        {different(x.track, x.name) || different(x.title, x.name) || x.name}
-                        {raceLabel(x.title) && different(raceLabel(x.title), x.name) && <> · {raceLabel(x.title)}</>}
+                        {different(x.track, x.name)}
                         {x.startedAt && <> · <time dateTime={x.startedAt}>{startTime(x.startedAt)}</time></>}
                         {x.viewers !== null && <> · {watchers(x.viewers)}</>}
                       </p>
@@ -729,7 +728,7 @@ export default function StayblzTV() {
           <article className="tvg-card tvg-soon-card">
             <h2 id="tvg-none-title">Nothing scheduled</h2>
             <p className="tvg-meta">No track has a start time yet.</p>
-            <AlertBell kind="any" targetId="any" label="anything">Alert me when anything goes live</AlertBell>
+            <button type="button" className="tvg-btn" onClick={() => chooseTab("replays")}>See replays</button>
           </article>
         </section>
       )}

@@ -444,7 +444,7 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
   await liveNow.getByRole("button", { name: "Watch live: Del Mar" }).click();
   await expect(page).toHaveURL(new RegExp(`live=${CH3}`));
   await expect(page.locator(".tvg-screen iframe")).toHaveAttribute("src", /DMlive00001/);
-  await expect(page.locator(".tvg-bar-title")).toHaveText("Del Mar · Sunday, November 22 at Del Mar");
+  await expect(page.locator(".tvg-bar-title")).toHaveText("Sunday, November 22 at Del Mar");
   await expect(liveNow.locator(".tvg-card.is-playing")).toContainText("Sunday, November 22 at Del Mar");
 
   const list = side.getByRole("list", { name: "Tracks live now" });

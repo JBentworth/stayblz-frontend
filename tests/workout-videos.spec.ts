@@ -159,13 +159,14 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await page.goto("/tv");
   await expect(page.getByRole("heading", { name: "No live broadcast right now" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workouts & clips" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Alert me when anything goes live" }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Alert me when anything goes live" }).first().click();
-  await expect(page.getByRole("button", { name: "Alerts on" }).first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Alert me when anything goes live" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "See replays" })).toBeVisible();
+  await shoot(page, "/opt/cursor/artifacts/tv-hero-off-390.png");
+  await page.getByRole("button", { name: "Alert me when anything goes live" }).click();
+  await expect(page.getByRole("button", { name: "Alerts on" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("We'll alert you")).toBeVisible();
   await page.waitForFunction(() => !document.body.innerText.includes("We'll alert you"));
   await shoot(page, "/opt/cursor/artifacts/tv-alert-390.png");
-  await shoot(page, "/opt/cursor/artifacts/tv-hero-off-390.png");
   await page.getByRole("tab", { name: "Workouts" }).click();
   await expect(page.getByRole("heading", { name: "Workouts & clips" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your horses" })).toBeVisible();
@@ -261,10 +262,13 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("tab", { name: "Live" }).click();
-  await expect(page.getByRole("button", { name: "Alerts on" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Alerts on" }).click();
+  await page.locator(".tv-alert-toast").waitFor({ state: "hidden" });
+  await expect(page.getByRole("button", { name: "Alert me when anything goes live" })).toBeVisible();
+  await shoot(page, "/opt/cursor/artifacts/tv-hero-off-1280.png");
+  await page.getByRole("button", { name: "Alert me when anything goes live" }).click();
   await page.locator(".tv-alert-toast").waitFor({ state: "hidden" });
   await shoot(page, "/opt/cursor/artifacts/tv-alert-1280.png");
-  await shoot(page, "/opt/cursor/artifacts/tv-hero-off-1280.png");
   await page.getByRole("tab", { name: "Workouts" }).click();
   await page.getByRole("button", { name: /Harbor Light/ }).first().click();
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-player-1280.png" });
