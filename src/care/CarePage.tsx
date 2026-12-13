@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { community, errorText, type HorseDetail } from "../components/community/api";
 import AccessPanel from "./AccessPanel";
-import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, claimStatusFromHorse, papersOnFile } from "./api";
+import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, claimStatusFromHorse, papersOnFile, type ClaimStatus } from "./api";
 import ClaimOwnership from "./ClaimOwnership";
 import CareRecords from "./CareRecords";
 import SendPanel from "./SendPanel";
@@ -62,7 +62,7 @@ export default function CarePage() {
             {lead && <button type="button" aria-pressed={panel === "access"} onClick={() => setParams({ panel: "access" })}>Access</button>}
           </div>
           {panel === "claim" && lead && flags.ownershipStates && (
-            <ClaimOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} confirmed={!!horse.breedConfirmed || horse.breedConfirmStatus === "confirmed" || !!horse.registryDocumented} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />
+            <ClaimOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} confirmed={!!horse.breedConfirmed || horse.breedConfirmStatus === "confirmed" || !!horse.registryDocumented} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} onClaimed={(status: ClaimStatus) => setHorse((cur) => (cur ? { ...cur, ownershipStatus: status } : cur))} />
           )}
           {panel === "transfer" && lead && flags.transfers && (
             <TransferOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} frozen={horse.ownershipFrozen} confirmed={!!horse.breedConfirmed || horse.breedConfirmStatus === "confirmed" || !!horse.registryDocumented} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />

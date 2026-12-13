@@ -23,6 +23,7 @@ export default function ClaimOwnership({
   breed,
   status: initial,
   onBreed,
+  onClaimed,
   confirmed = false,
 }: {
   horseId: string;
@@ -30,6 +31,7 @@ export default function ClaimOwnership({
   breed: string;
   status: ClaimStatus;
   onBreed?: (patch: BreedPatch) => void;
+  onClaimed?: (status: ClaimStatus) => void;
   confirmed?: boolean;
 }) {
   const fixed = lockedBreed(breed);
@@ -56,6 +58,7 @@ export default function ClaimOwnership({
       if (evidence === "self") {
         const result = await care.claimNote(horseId, { evidence: "transfer", breed: choice });
         setStatus(result.claim.status);
+        onClaimed?.(result.claim.status);
         setNote(
           result.claim.status === "held"
             ? "Another claim matches this horse. Neither person has registry papers on file until one filing is matched."
@@ -75,6 +78,7 @@ export default function ClaimOwnership({
         file.type || "application/octet-stream",
       );
       setStatus(result.claim.status);
+      onClaimed?.(result.claim.status);
       setNote(
         result.claim.status === "held"
           ? "Another claim matches this horse. Neither person has registry papers on file until one filing is matched."
