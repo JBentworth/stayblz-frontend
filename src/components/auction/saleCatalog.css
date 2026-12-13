@@ -72,19 +72,39 @@
 
 .sc-paper {
   min-width: 0;
-  padding: 22px 18px 28px;
-  border-radius: 12px;
-  background: #f6f1e6;
-  color: #1c1915;
-  font-size: 1rem;
-  line-height: 1.45;
+  padding: 18px 22px 22px;
+  border-radius: 2px;
+  background: #fff;
+  color: #111;
+  font-family: Helvetica, Arial, "Nimbus Sans", sans-serif;
+  font-size: 11px;
+  line-height: 1.28;
   overflow-wrap: anywhere;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 10px 28px rgba(15, 23, 42, 0.08);
+}
+.sc-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+}
+.sc-brand .ld-brand-symbol { width: 28px; height: 28px; color: currentColor; }
+.sc-actions {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+  background: color-mix(in srgb, var(--gx-bg, #eef2f4) 92%, transparent);
 }
 
-:root[data-theme="dark"] .sc-paper,
-.gx-shell[data-theme="dark"] .sc-paper {
-  background: #241f18;
-  color: #f3ead8;
+.sc-paper,
+.sc-paper h1,
+.sc-paper h2,
+.sc-paper p {
+  font-family: Helvetica, Arial, "Nimbus Sans", sans-serif;
 }
 
 .sc-mast {
@@ -124,8 +144,9 @@
   grid-template-columns: 1fr auto;
   grid-template-areas:
     "barn hip"
-    "consignor consignor";
-  gap: 8px 12px;
+    "consignor consignor"
+    "title title";
+  gap: 2px 12px;
   align-items: start;
 }
 
@@ -151,11 +172,12 @@
 }
 
 .sc-title {
-  margin: 18px 0 8px;
+  grid-area: title;
+  margin: 8px 0 6px;
   text-align: center;
-  font-size: clamp(1.35rem, 4vw, 1.85rem);
+  font-size: 16px;
   font-weight: 800;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
 }
 
 .sc-stack { display: none; }
@@ -170,11 +192,12 @@
 
 .sc-ped {
   display: grid;
-  grid-template-columns: minmax(8.5rem, 1.2fr) 18px minmax(7.5rem, 1fr) 18px minmax(7.5rem, 1fr) 18px minmax(8rem, 1.15fr);
-  grid-template-rows: repeat(8, minmax(44px, auto));
-  width: max(100%, 40rem);
-  column-gap: 4px;
+  grid-template-columns: minmax(7.2rem, 1.05fr) 16px minmax(6.5rem, 1fr) 16px minmax(6.5rem, 1fr) 16px minmax(7rem, 1.1fr);
+  grid-template-rows: repeat(8, auto);
+  width: 100%;
+  column-gap: 2px;
   align-items: stretch;
+  font-weight: 400;
 }
 
 .sc-subject {
@@ -194,15 +217,68 @@
   min-width: 0;
 }
 
+.sc-ped-horse { display: flex; flex-direction: column; min-width: 0; justify-content: center; }
+.sc-ped-line { display: flex; align-items: baseline; min-width: 0; }
+.sc-ped-name { font-weight: 400; white-space: nowrap; }
+.sc-ped-year { display: block; font-weight: 400; }
+.sc-dots {
+  flex: 1;
+  border-bottom: 1px dotted currentColor;
+  margin: 0 3px 0.15em 4px;
+  min-width: 10px;
+}
+.sc-run[data-bold="true"] { font-weight: 700; }
+.sc-run[data-caps="true"] { text-transform: uppercase; }
+.sc-run.sc-old { text-decoration: line-through; }
+.sc-run.sc-new { color: #c4161c; font-weight: 700; text-decoration: none; background: none; }
+.sc-sire { font-weight: 700; text-align: justify; margin: 10px 0; }
+.sc-dam-block h2 {
+  margin: 8px 0 2px;
+  font-size: 1em;
+  font-weight: 700;
+  text-transform: none;
+}
+.sc-runs {
+  position: relative;
+  margin: 0 0 2px calc(var(--indent, 0) * 12px);
+  padding-left: 8px;
+  border-left: 1px solid #222;
+  text-align: justify;
+  text-indent: 0;
+}
+.sc-runs.is-updated { margin-left: calc(var(--indent, 0) * 12px + 12px); }
+.sc-arrow {
+  position: absolute;
+  left: -14px;
+  top: 0;
+  color: var(--gx-accent, #0d9f74);
+  font-weight: 700;
+  line-height: 1;
+}
+.sc-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+  font-weight: 700;
+}
+.sc-foot p { margin: 0; font-weight: 700; }
+.sc-key { margin-top: 12px; }
+.sc-key summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.sc-key ul { margin: 0; padding-left: 18px; }
+.sc-key .is-caps { text-transform: uppercase; }
+.sc-stack { display: none; }
+.sc-join { display: flex; align-items: stretch; gap: 4px; }
+.sc-curl { font-weight: 400; line-height: 1; display: flex; align-items: center; }
 .sc-name {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: 2px 0;
-  font-size: 0.98rem;
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
   line-height: 1.25;
   color: inherit;
-  overflow-wrap: anywhere;
 }
 
 a.sc-name {
@@ -369,11 +445,14 @@ a.sc-entry-name {
 
 @media (min-width: 768px) {
   .sc-id {
-    grid-template-columns: 1fr 1.4fr 1fr;
-    grid-template-areas: "barn consignor hip";
-    align-items: start;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "barn hip"
+      "consignor consignor"
+      "title title";
   }
-  .sc-paper { padding: 28px 32px 36px; }
+  .sc-paper { padding: 22px 28px 26px; }
+  .sc-title { font-size: 18px; }
   .sc-ped { width: 100%; }
   .sc-stack { display: none; }
   .sc-overflow { display: none; }
@@ -382,7 +461,9 @@ a.sc-entry-name {
 
 @media (max-width: 767px) {
   .sc-frame { padding: 0; }
-  .sc-paper { padding: 16px 16px 22px; font-size: 15px; line-height: 1.4; }
+  .sc-page { padding: 0 12px; max-width: none; }
+  .sc-paper { padding: 12px; font-size: 13px; line-height: 1.35; }
+  .sc-sire, .sc-runs { text-align: left; }
   .sc-ped-scroll { display: none; }
   .sc-stack { display: block; margin: 4px 0 12px; }
   .sc-stack-subject {

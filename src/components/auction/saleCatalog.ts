@@ -41,13 +41,25 @@ export interface CatalogEntry {
   href?: string;
 }
 
+/** One span of catalog type. Emphasis comes from the data, not from guessing at the words. */
+export interface CatalogRun {
+  text: string;
+  bold?: boolean;
+  caps?: boolean;
+  strike?: boolean;
+  updated?: boolean;
+  grade?: boolean;
+}
+
+export interface CatalogBlock {
+  runs: CatalogRun[];
+  indentLevel: number;
+  updatedMarker?: boolean;
+}
+
 export interface CatalogDam {
   label: string;
-  name: string;
-  by: string;
-  blackType: boolean;
-  detail: string;
-  entries: CatalogEntry[];
+  paragraphs: CatalogBlock[];
 }
 
 export interface CatalogRecord {
@@ -67,7 +79,7 @@ export interface SaleCatalogPage {
   title: string;
   foalingDate: string;
   pedigree: CatalogPedigree;
-  sireParagraph: string;
+  sireParagraph: CatalogBlock;
   dams: CatalogDam[];
   footerFlags: string[];
   dateCode: string;
@@ -171,19 +183,74 @@ function entryFrom(value: unknown): CatalogEntry | null {
   };
 }
 
+function runFrom(value: unknown): CatalogRun | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const text = str(bag.text);
+  if (!text) return null;
+  return {
+    text,
+    bold: bag.bold === true,
+    caps: bag.caps === true,
+    strike: bag.strike === true,
+    updated: bag.updated === true,
+    grade: bag.grade === true,
+  };
+}
+
+function blockFrom(value: unknown): CatalogBlock | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const runs = (Array.isArray(bag.runs) ? bag.runs : []).map(runFrom).filter((run): run is CatalogRun => !!run);
+  if (!runs.length) return null;
+  return {
+    runs,
+    indentLevel: Math.max(0, num(bag.indentLevel ?? bag.indent) ?? 0),
+    updatedMarker: bag.updatedMarker === true || bag.updated_marker === true,
+  };
+}
+
+function sireFrom(value: unknown): CatalogBlock {
+  if (typeof value === "string" && value.trim()) return { indentLevel: 0, runs: [{ text: value.trim(), bold: true }] };
+  return blockFrom(value) ?? { indentLevel: 0, runs: [] };
+}
+
+/** Older payloads used a name plus blackType. Caps are not guessed from that flag. */
+function legacyBlocks(bag: Record<string, unknown>, entries: CatalogEntry[]): CatalogBlock[] {
+  const blocks: CatalogBlock[] = [];
+  const name = str(bag.name);
+  const by = str(bag.by ?? bag.sire);
+  const detail = str(bag.detail ?? bag.text ?? bag.summary);
+  const winner = bag.blackType === true || bag.black_type === true;
+  if (name || detail) {
+    const runs: CatalogRun[] = [];
+    if (name) runs.push({ text: name, caps: true, bold: winner });
+    if (by) runs.push({ text: `, by ${by}` });
+    if (detail) runs.push({ text: `${name || by ? ". " : ""}${detail}` });
+    blocks.push({ indentLevel: 0, runs });
+  }
+  for (const entry of entries) {
+    const runs: CatalogRun[] = [{ text: entry.name, bold: entry.blackType }];
+    if (entry.sexSire) runs.push({ text: ` (${entry.sexSire})` });
+    if (entry.detail) runs.push({ text: `. ${entry.detail}` });
+    if (entry.updated) {
+      runs.push({ text: " " }, { text: entry.updated.old, strike: true }, { text: " " }, { text: entry.updated.new, updated: true });
+    } else if (entry.earnings) runs.push({ text: `, ${entry.earnings}` });
+    blocks.push({ indentLevel: entry.indent, updatedMarker: !!entry.updated, runs });
+  }
+  return blocks;
+}
+
 function damFrom(value: unknown, index: number): CatalogDam | null {
   const bag = record(value);
   if (!bag) return null;
-  const entries = (Array.isArray(bag.entries) ? bag.entries : []).map(entryFrom).filter((entry): entry is CatalogEntry => !!entry);
-  const name = str(bag.name);
-  if (!name && entries.length === 0) return null;
+  const paragraphs = Array.isArray(bag.paragraphs)
+    ? bag.paragraphs.map(blockFrom).filter((block): block is CatalogBlock => !!block)
+    : legacyBlocks(bag, (Array.isArray(bag.entries) ? bag.entries : []).map(entryFrom).filter((entry): entry is CatalogEntry => !!entry));
+  if (!paragraphs.length) return null;
   return {
     label: str(bag.label) || `${index + 1}${index === 0 ? "st" : index === 1 ? "nd" : index === 2 ? "rd" : "th"} dam`,
-    name,
-    by: str(bag.by ?? bag.sire),
-    blackType: bag.blackType === true || bag.black_type === true,
-    detail: str(bag.detail ?? bag.text ?? bag.summary),
-    entries,
+    paragraphs,
   };
 }
 
@@ -247,7 +314,7 @@ export function pageFrom(value: unknown): SaleCatalogPage | null {
     title,
     foalingDate: str(bag.foalingDate ?? bag.foaling_date),
     pedigree: pedigreeFrom(bag.pedigree, title),
-    sireParagraph: str(bag.sireParagraph ?? bag.sire_paragraph ?? bag.sireSummary),
+    sireParagraph: sireFrom(bag.sireParagraph ?? bag.sire_paragraph ?? bag.sireSummary),
     dams,
     footerFlags: flagsFrom(bag.footerFlags ?? bag.footer_flags ?? bag.footer),
     dateCode: str(bag.dateCode ?? bag.date_code),
@@ -283,6 +350,218 @@ function horse(name: string, year?: string, href?: string): CatalogHorse {
   return { name, year, href };
 }
 
+function run(text: string, flags: Partial<CatalogRun> = {}): CatalogRun {
+  return { text, ...flags };
+}
+const win = (name: string) => run(name, { bold: true, caps: true });
+const placed = (name: string) => run(name, { bold: true });
+const grade = (mark: "1" | "2" | "3") => run(`[G${mark}]`, { bold: true, grade: true });
+const listed = () => run("[L]");
+
+function fixtureSire(): CatalogBlock {
+  const b = (text: string) => run(text, { bold: true });
+  return {
+    indentLevel: 0,
+    runs: [
+      b("By "),
+      run("Omaha Beach", { bold: true, caps: true }),
+      b(" (2016), black type winner of 5 races, $1,651,800, Arkansas Derby "),
+      run("[G1]", { bold: true, grade: true }),
+      b(", Santa Anita Sprint Championship S. "),
+      run("[G1]", { bold: true, grade: true }),
+      b(", Malibu S. "),
+      run("[G1]", { bold: true, grade: true }),
+      b(", Rebel S. "),
+      run("[G2]", { bold: true, grade: true }),
+      b(", 2nd Breeders' Cup Dirt Mile "),
+      run("[G1]", { bold: true, grade: true }),
+      b(". His first foals are 2-year-olds of 2023. Sire of 8 wnrs, $636,018, including Hot Beach ($103,920, Ellis Park Debutante S.), black type-placed Pirate "),
+      run("[G1]", { bold: true, grade: true }),
+      b(", Launch "),
+      run("[G3]", { bold: true, grade: true }),
+      b(", etc."),
+    ],
+  };
+}
+
+function fixtureDams(): CatalogDam[] {
+  return [
+    {
+      label: "1st dam",
+      paragraphs: [{
+        indentLevel: 0,
+        runs: [
+          run("Blenheim Palace", { caps: true }),
+          run(", by Medaglia d'Oro. Winner at 4, $106,410. Sister to "),
+          placed("Hereditary"),
+          run(". Dam of 2 foals of racing age, including a 2-year-old of 2023, one to race, which is unplaced."),
+        ],
+      }],
+    },
+    {
+      label: "2nd dam",
+      paragraphs: [
+        {
+          indentLevel: 0,
+          runs: [
+            win("Pleasant Home"),
+            run(", by Seeking the Gold. 5 wins at 3 and 4, $1,378,070, Breeders' Cup Distaff "),
+            grade("1"),
+            run(" (BEL, $1,040,000), Bed o' Roses Breeders' Cup H. "),
+            grade("3"),
+            run(" (AQU, $95,220), 2nd Spinster S. "),
+            grade("1"),
+            run(" (KEE, $100,000), Ballerina S. "),
+            grade("1"),
+            run(" (SAR, $50,000). Sister to "),
+            win("Country Hideaway"),
+            run(". Dam of 9 foals to race, 8 winners, including--"),
+          ],
+        },
+        {
+          indentLevel: 1,
+          runs: [
+            placed("Pleasant Orb"),
+            run(" (f. by Orb). Winner at 3, $122,865, 2nd Longines Acorn S. "),
+            grade("1"),
+            run(" (BEL, $60,000), 3rd Hollywood Wildcat S. (GP, $7,425)."),
+          ],
+        },
+        {
+          indentLevel: 1,
+          runs: [
+            placed("Hereditary"),
+            run(" (g. by Medaglia d'Oro). 9 wins, 4 to 11, $302,005, 2nd Downs At Albuquerque H. (ALB, $40,000), Veterans S. (ZIA, $11,000), etc."),
+          ],
+        },
+        {
+          indentLevel: 1,
+          runs: [run("Magical World. Winner, $39,141. Dam of 4 foals to race, all winners, incl.--")],
+        },
+        {
+          indentLevel: 2,
+          runs: [
+            win("Guarana"),
+            run(" (f. by Ghostzapper). 5 wins in 6 starts to 4, $1,078,268, Acorn S. "),
+            grade("1"),
+            run(" (BEL, $375,000), CCA Oaks "),
+            grade("1"),
+            run(" (SAR, $275,000), Madison S. "),
+            grade("1"),
+            run(" (KEE, $150,000), 2nd Cotillion S. "),
+            grade("1"),
+            run(" (PRX, $182,000)."),
+          ],
+        },
+        {
+          indentLevel: 2,
+          updatedMarker: true,
+          runs: [
+            win("Beatbox"),
+            run(" (c. by Pioneerof the Nile). 5 wins, 3 to 5, 2023, "),
+            run("$244,536", { strike: true }),
+            run(" "),
+            run("$254,248", { updated: true }),
+            run(", Dust Commander S. (TP, $60,608), etc."),
+          ],
+        },
+        {
+          indentLevel: 2,
+          runs: [
+            win("Magic Dance"),
+            run(" (f. by More Than Ready). 3 wins at 2 and 4, $191,083, Debutante S. "),
+            listed(),
+            run(" (CD, $75,175), 3rd Adirondack S. "),
+            grade("2"),
+            run(" (SAR, $24,000)."),
+          ],
+        },
+        {
+          indentLevel: 1,
+          runs: [run("Trophy Wife. 3 wins at 3 and 4, $184,460. Dam of 4 winners, including--")],
+        },
+        {
+          indentLevel: 2,
+          runs: [
+            placed("High Tech"),
+            run(" (f. by Data Link). Winner at 2 and 3, $93,974, 2nd Indiana Grand S. "),
+            listed(),
+            run(" (IND, $37,600)."),
+          ],
+        },
+        {
+          indentLevel: 2,
+          runs: [
+            placed("Power Move"),
+            run(" (f. by More Than Ready). Winner at 2, $73,455, 2nd Tempted S. "),
+            listed(),
+            run(" (AQU, $30,000)."),
+          ],
+        },
+        {
+          indentLevel: 1,
+          runs: [
+            run("S' Avall. Unraced. Dam of "),
+            placed("Tale of S'avall"),
+            run(" (c. by Tale of Ekati) 4 wins, $364,517; "),
+            placed("Pleasant Tales"),
+            run(" (f. by Tale of Ekati) $216,818. Granddam of--"),
+          ],
+        },
+        {
+          indentLevel: 2,
+          updatedMarker: true,
+          runs: [
+            run("Fortyfiveseventy (f. by Perfect Timber). to 3, 2023, "),
+            run("$145,349", { strike: true }),
+            run(" "),
+            run("$149,070", { updated: true }),
+            run("."),
+          ],
+        },
+      ],
+    },
+    {
+      label: "3rd dam",
+      paragraphs: [{
+        indentLevel: 0,
+        runs: [
+          run("Our Country Place", { caps: true }),
+          run(", by Pleasant Colony. Unraced. Half-sister to "),
+          win("Sky Beauty"),
+          run(" "),
+          grade("1"),
+          run(" ($1,336,000, champion, Filly Triple Crown, dam of Hurricane Cat "),
+          grade("3"),
+          run("; granddam of Growl; great-granddam of Quasar, horse of the year, champion; "),
+          win("Violence"),
+          run(" "),
+          grade("1"),
+          run(", $623,000; etc.), Silence Beauty (JPN) (dam of "),
+          win("Tale of Ekati"),
+          run(" "),
+          grade("1"),
+          run(", $1,182,992, sire; etc.), etc. Dam of "),
+          win("Pleasant Home"),
+          run(" (above), "),
+          win("Country Hideaway"),
+          run(" "),
+          grade("2"),
+          run(" ($762,568, dam of Boca Grande "),
+          grade("2"),
+          run(", $515,570; Vacation "),
+          grade("3"),
+          run("), Matlacha Pass (2 wins, dam of "),
+          win("Point of Entry"),
+          run(" "),
+          grade("1"),
+          run(", $2,494,490; etc.)."),
+        ],
+      }],
+    },
+  ];
+}
+
 /** Hip 155 from the October 23, 2023 yearling catalog: Barn 2, Indian Creek, Omaha Beach x Blenheim Palace. */
 export function fixtureCatalogPage(): SaleCatalogPage {
   const here = `/auction/catalog/fixture/${FIXTURE_CATALOG_ID}`;
@@ -304,8 +583,7 @@ export function fixtureCatalogPage(): SaleCatalogPage {
       name: "Fixture Palace",
       record: { starts: 4, wins: 1, places: 1, shows: 0, earnings: 86400, currency: "USD" },
     },
-    sireParagraph:
-      "By OMAHA BEACH (2016), black type winner of 5 races, $1,651,800, Arkansas Derby [G1], Santa Anita Sprint Championship S. [G1], Malibu S. [G1], Rebel S. [G2], 2nd Breeders' Cup Dirt Mile [G1]. His first foals are 2-year-olds of 2023. Sire of 8 wnrs, $636,018, including Hot Beach ($103,920, Ellis Park Debutante S.), black type-placed Pirate [G1], Launch [G3], etc.",
+    sireParagraph: fixtureSire(),
     pedigree: {
       subject: "Dark Bay/Br. Filly",
       sire: horse("Omaha Beach", undefined, `${here}#omaha-beach`),
@@ -323,144 +601,7 @@ export function fixtureCatalogPage(): SaleCatalogPage {
       dds: horse("Seeking the Gold"),
       ddd: horse("Our Country Place"),
     },
-    dams: [
-      {
-        label: "1st dam",
-        name: "Blenheim Palace",
-        by: "Medaglia d'Oro",
-        blackType: false,
-        detail: "Winner at 4, $106,410. Sister to Hereditary. Dam of 2 foals of racing age, including a 2-year-old of 2023, one to race, which is unplaced.",
-        entries: [],
-      },
-      {
-        label: "2nd dam",
-        name: "Pleasant Home",
-        by: "Seeking the Gold",
-        blackType: true,
-        detail: "5 wins at 3 and 4, $1,378,070, Breeders' Cup Distaff [G1] (BEL, $1,040,000), Bed o' Roses Breeders' Cup H. [G3] (AQU, $95,220), 2nd Spinster S. [G1] (KEE, $100,000), Ballerina S. [G1] (SAR, $50,000). Sister to COUNTRY HIDEAWAY. Dam of 9 foals to race, 8 winners, including--",
-        entries: [
-          {
-            name: "Pleasant Orb",
-            sexSire: "f. by Orb",
-            blackType: true,
-            grades: ["G1"],
-            indent: 1,
-            earnings: "$122,865",
-            updated: null,
-            detail: "Winner at 3, 2nd Longines Acorn S. [G1] (BEL, $60,000), 3rd Hollywood Wildcat S. (GP, $7,425).",
-          },
-          {
-            name: "Hereditary",
-            sexSire: "g. by Medaglia d'Oro",
-            blackType: true,
-            grades: [],
-            indent: 1,
-            earnings: "$302,005",
-            updated: null,
-            detail: "9 wins, 4 to 11, 2nd Downs At Albuquerque H. (ALB, $40,000), Veterans S. (ZIA, $11,000), etc.",
-          },
-          {
-            name: "Magical World",
-            sexSire: "",
-            blackType: false,
-            grades: [],
-            indent: 1,
-            earnings: "$39,141",
-            updated: null,
-            detail: "Winner. Dam of 4 foals to race, all winners, incl.--",
-          },
-          {
-            name: "Guarana",
-            sexSire: "f. by Ghostzapper",
-            blackType: true,
-            grades: ["G1"],
-            indent: 2,
-            earnings: "$1,078,268",
-            updated: null,
-            detail: "5 wins in 6 starts to 4, Acorn S. [G1] (BEL, $375,000), CCA Oaks [G1] (SAR, $275,000), Madison S. [G1] (KEE, $150,000), 2nd Cotillion S. [G1] (PRX, $182,000).",
-            href: `${here}#guarana`,
-          },
-          {
-            name: "Beatbox",
-            sexSire: "c. by Pioneerof the Nile",
-            blackType: true,
-            grades: [],
-            indent: 2,
-            earnings: "$254,248",
-            updated: { old: "$244,536", new: "$254,248" },
-            detail: "5 wins, 3 to 5, 2023, Dust Commander S. (TP, $60,608), etc.",
-          },
-          {
-            name: "Magic Dance",
-            sexSire: "f. by More Than Ready",
-            blackType: true,
-            grades: ["G2"],
-            indent: 2,
-            earnings: "$191,083",
-            updated: null,
-            detail: "3 wins at 2 and 4, Debutante S. [L] (CD, $75,175), 3rd Adirondack S. [G2] (SAR, $24,000).",
-          },
-          {
-            name: "Trophy Wife",
-            sexSire: "",
-            blackType: false,
-            grades: [],
-            indent: 1,
-            earnings: "$184,460",
-            updated: null,
-            detail: "3 wins at 3 and 4. Dam of 4 winners, including--",
-          },
-          {
-            name: "High Tech",
-            sexSire: "f. by Data Link",
-            blackType: true,
-            grades: ["L"],
-            indent: 2,
-            earnings: "$93,974",
-            updated: null,
-            detail: "Winner at 2 and 3, 2nd Indiana Grand S. [L] (IND, $37,600).",
-          },
-          {
-            name: "Power Move",
-            sexSire: "f. by More Than Ready",
-            blackType: true,
-            grades: ["L"],
-            indent: 2,
-            earnings: "$73,455",
-            updated: null,
-            detail: "Winner at 2, 2nd Tempted S. [L] (AQU, $30,000).",
-          },
-          {
-            name: "S' Avall",
-            sexSire: "",
-            blackType: false,
-            grades: [],
-            indent: 1,
-            earnings: "",
-            updated: null,
-            detail: "Unraced. Dam of Tale of S'avall (c. by Tale of Ekati) 4 wins, $364,517; Pleasant Tales (f. by Tale of Ekati) $216,818. Granddam of--",
-          },
-          {
-            name: "Fortyfiveseventy",
-            sexSire: "f. by Perfect Timber",
-            blackType: false,
-            grades: [],
-            indent: 2,
-            earnings: "$149,070",
-            updated: { old: "$145,349", new: "$149,070" },
-            detail: "to 3, 2023.",
-          },
-        ],
-      },
-      {
-        label: "3rd dam",
-        name: "Our Country Place",
-        by: "Pleasant Colony",
-        blackType: false,
-        detail: "Unraced. Half-sister to SKY BEAUTY [G1] ($1,336,000, champion, Filly Triple Crown, dam of HURRICANE CAT [G3]; granddam of GROWL; great-granddam of QUASAR, horse of the year, champion; VIOLENCE [G1], $623,000; etc.), Silence Beauty (JPN) (dam of TALE OF EKATI [G1], $1,182,992, sire; etc.), etc. Dam of PLEASANT HOME (above), COUNTRY HIDEAWAY [G2] ($762,568, dam of BOCA GRANDE [G2], $515,570; VACATION [G3]), Matlacha Pass (2 wins, dam of POINT OF ENTRY [G1], $2,494,490; etc.).",
-        entries: [],
-      },
-    ],
+    dams: fixtureDams(),
   };
 }
 

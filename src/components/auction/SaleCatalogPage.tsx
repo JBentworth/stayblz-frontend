@@ -6,7 +6,7 @@ import DialogHead from "../ui/DialogHead";
 import { followsApi } from "../racing/follows";
 import { money, showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
-import { createCatalogHorse, loadCatalogPage, type CatalogDam, type CatalogEntry, type CatalogHorse, type SaleCatalogPage } from "./saleCatalog";
+import { createCatalogHorse, loadCatalogPage, type CatalogBlock, type CatalogDam, type CatalogHorse, type CatalogRun, type SaleCatalogPage } from "./saleCatalog";
 import "./saleCatalog.css";
 
 type Load = { page: SaleCatalogPage | null; example: boolean; missing: boolean; error: string };
@@ -108,7 +108,8 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           Fixture catalog page, copied from the Hip 155 yearling page (Omaha Beach x Blenheim Palace). The names and the race record on this sample are not this horse's record.
         </ExampleNote>
       )}
-      <div className="sc-tools sc-no-print">
+      <div className="sc-actions sc-no-print">
+      <div className="sc-tools">
         <ResultBadge status={page.result?.status} price={page.result?.price} currency={page.result?.currency} buyer={page.result?.buyer} />
         {page.officialCatalogUrl && (
           <a className="sc-text-btn sc-tool-catalog" href={page.officialCatalogUrl} target="_blank" rel="noreferrer" aria-label="View official catalog"><span className="sc-long">View official catalog</span><span className="sc-short">Catalog</span></a>
@@ -127,105 +128,123 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
       <button type="button" className="sc-follow sc-no-print" aria-pressed={following} onClick={() => void follow()}>
         {following ? "Following" : "Follow"}
       </button>
-      {followNote && <p className="sc-follow-note sc-no-print" role="status">{followNote}</p>}
-      <div className="sc-frame gx-glass">
-        <div className="sc-paper">
-          <header className="sc-mast">
-            <Brand />
-            <div>
-              <p className="sc-word">STAYBLZ<span className="sc-dot">.</span></p>
-              <p className="sc-ledger">THE RACING LEDGER</p>
-              {(page.saleName || when) && (
-                <p className="sc-sale">Sale: {page.saleName}{when ? ` · ${when}` : ""}</p>
-              )}
-            </div>
-          </header>
-          <div className="sc-id">
-            <p className="sc-barn">{page.barn}</p>
-            <p className="sc-consignor">{page.consignor}</p>
-            <p className="sc-hipno">
-              <span>Hip No.</span>
-              <strong>{page.hip}</strong>
-            </p>
-          </div>
+      {followNote && <p className="sc-follow-note" role="status">{followNote}</p>}
+      </div>
+      <div className="sc-brand">
+        <Brand />
+        <div>
+          <p className="sc-word">STAYBLZ<span className="sc-dot">.</span></p>
+          {(page.saleName || when) && <p className="sc-sale">{page.saleName}{when ? ` · ${when}` : ""}</p>}
+        </div>
+      </div>
+      <div className="sc-paper">
+        <header className="sc-id">
+          <p className="sc-barn">{page.barn}</p>
+          <p className="sc-hipno">
+            <span>Hip No.</span>
+            <strong>{page.hip}</strong>
+          </p>
+          <p className="sc-consignor">{page.consignor}</p>
           <h1 className="sc-title">{page.title}</h1>
-          <MobilePedigree page={page} />
-          <PedigreeBracket page={page} />
-          {page.sireParagraph && <SireParagraph text={page.sireParagraph} />}
-          {page.dams.map((dam) => (
-            <DamBlock key={dam.label} dam={dam} />
-          ))}
-          <footer className="sc-foot">
+        </header>
+        <MobilePedigree page={page} />
+        <PedigreeBracket page={page} />
+        {page.sireParagraph.runs.length > 0 && <Runs block={page.sireParagraph} className="sc-sire" />}
+        {page.dams.map((dam) => (
+          <DamBlock key={dam.label} dam={dam} />
+        ))}
+        <footer className="sc-foot">
+          <div>
             {page.footerFlags.map((flag) => (
               <p key={flag}>{flag}</p>
             ))}
-            {page.dateCode && <p className="sc-datecode">{page.dateCode}</p>}
-          </footer>
-        </div>
+          </div>
+          {page.dateCode && <p className="sc-datecode">{page.dateCode}</p>}
+        </footer>
       </div>
+      <details className="sc-key sc-no-print">
+        <summary>How to read this page</summary>
+        <ul>
+          <li><strong className="is-caps">Bold caps</strong> — stakes winner</li>
+          <li><strong>Bold</strong> — stakes placed</li>
+          <li><strong>[G1]</strong> — Grade 1</li>
+          <li><span className="sc-arrow" aria-hidden="true">▸</span> arrow — updated since the sale</li>
+        </ul>
+      </details>
       {page.racingAs?.record && <RacingCard page={page} example={example} />}
     </>
+  );
+}
+
+function horseLabel(horse: CatalogHorse): string {
+  if (!horse.name) return "—";
+  if (!horse.year || horse.name.includes(horse.year)) return horse.name;
+  return horse.name;
+}
+
+function PedName({ horse }: { horse: CatalogHorse }) {
+  return (
+    <span className="sc-ped-horse">
+      <span className="sc-ped-line">
+        <span className="sc-ped-name">{horseLabel(horse)}</span>
+        <span className="sc-dots" aria-hidden="true" />
+      </span>
+      {horse.year ? <span className="sc-ped-year">({horse.year})</span> : null}
+    </span>
   );
 }
 
 function MobilePedigree({ page }: { page: SaleCatalogPage }) {
   const ped = page.pedigree;
   const foaled = showDate(page.foalingDate);
+  const subject = ped.subject.endsWith(".") ? ped.subject : `${ped.subject} .`;
   return (
     <div className="sc-stack" role="group" aria-label="Three-generation pedigree">
-      <p className="sc-stack-subject">
-        <strong>{ped.subject || page.title}</strong>
-        {foaled ? <span>{foaled}</span> : null}
-      </p>
-      <StackSide label="Sire" horse={ped.sire} parentSire={ped.ss} parentDam={ped.sd} greats={[ped.sss, ped.ssd, ped.sds, ped.sdd]} />
-      <StackSide label="Dam" horse={ped.dam} parentSire={ped.ds} parentDam={ped.dd} greats={[ped.dss, ped.dsd, ped.dds, ped.ddd]} />
+      <p className="sc-ped-subject"><strong>{subject}</strong><span>{foaled}</span></p>
+      <PedSide horse={ped.sire} sire={ped.ss} dam={ped.sd} greats={[ped.sss, ped.ssd, ped.sds, ped.sdd]} />
+      <PedSide horse={ped.dam} sire={ped.ds} dam={ped.dd} greats={[ped.dss, ped.dsd, ped.dds, ped.ddd]} />
     </div>
   );
 }
 
-function StackSide({
-  label,
-  horse,
-  parentSire,
-  parentDam,
-  greats,
-}: {
-  label: string;
-  horse: CatalogHorse;
-  parentSire: CatalogHorse;
-  parentDam: CatalogHorse;
-  greats: CatalogHorse[];
-}) {
+function PedSide({ horse, sire, dam, greats }: { horse: CatalogHorse; sire: CatalogHorse; dam: CatalogHorse; greats: CatalogHorse[] }) {
   return (
-    <section className="sc-stack-side">
-      <p className="sc-gen">{label}</p>
-      <HorseName horse={horse} />
-      <div className="sc-stack-rule">
-        <p className="sc-gen">Sire</p>
-        <HorseName horse={parentSire} />
-        <div className="sc-stack-rule">
-          <HorseName horse={greats[0]} />
-          <HorseName horse={greats[1]} />
-        </div>
-        <p className="sc-gen">Dam</p>
-        <HorseName horse={parentDam} />
-        <div className="sc-stack-rule">
-          <HorseName horse={greats[2]} />
-          <HorseName horse={greats[3]} />
+    <div className="sc-side">
+      <PedName horse={horse} />
+      <div className="sc-join">
+        <span className="sc-curl" aria-hidden="true">{"{"}</span>
+        <div>
+          <PedName horse={sire} />
+          <div className="sc-join">
+            <span className="sc-curl" aria-hidden="true">{"{"}</span>
+            <div>
+              <PedName horse={greats[0]} />
+              <PedName horse={greats[1]} />
+            </div>
+          </div>
+          <PedName horse={dam} />
+          <div className="sc-join">
+            <span className="sc-curl" aria-hidden="true">{"{"}</span>
+            <div>
+              <PedName horse={greats[2]} />
+              <PedName horse={greats[3]} />
+            </div>
+          </div>
         </div>
       </div>
-    </section>
+    </div>
   );
 }
 
 function PedigreeBracket({ page }: { page: SaleCatalogPage }) {
   const ped = page.pedigree;
   const foaled = showDate(page.foalingDate);
+  const subject = ped.subject.endsWith(".") ? ped.subject : `${ped.subject} .`;
   return (
     <div className="sc-ped-scroll">
       <div className="sc-ped" role="group" aria-label="Three-generation pedigree">
         <div className="sc-subject">
-          <strong>{ped.subject || page.title}</strong>
+          <strong>{subject}</strong>
           {foaled && <span>{foaled}</span>}
         </div>
         <Brace row="1 / span 8" col={2} />
@@ -258,42 +277,36 @@ function Brace({ row, col }: { row: string; col: number }) {
   return (
     <div className="sc-brace" style={{ gridRow: row, gridColumn: col }} aria-hidden="true">
       <svg viewBox="0 0 20 100" preserveAspectRatio="none">
-        <path d="M15 2 C15 28 5 28 5 50 C5 72 15 72 15 98" fill="none" stroke="currentColor" strokeWidth="1.75" vectorEffect="non-scaling-stroke" />
+        <path d="M16 4 C16 28 6 28 6 50 C6 72 16 72 16 96" fill="none" stroke="currentColor" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
       </svg>
     </div>
   );
 }
 
-function horseLabel(horse: CatalogHorse): string {
-  if (!horse.name) return "—";
-  if (!horse.year || horse.name.includes(horse.year)) return horse.name;
-  return `${horse.name} (${horse.year})`;
-}
-
-function HorseName({ horse }: { horse: CatalogHorse }) {
-  const label = horseLabel(horse);
-  const id = horse.href?.split("#")[1];
-  if (horse.href?.startsWith("/")) return <Link className="sc-name" to={horse.href} id={id}>{label}</Link>;
-  if (horse.href) return <a className="sc-name" href={horse.href} id={id} target="_blank" rel="noreferrer">{label}</a>;
-  return <span className="sc-name">{label}</span>;
-}
-
 function Cell({ horse, row, col }: { horse: CatalogHorse; row: string; col: number }) {
   return (
     <div className="sc-cell" style={{ gridRow: row, gridColumn: col }}>
-      <HorseName horse={horse} />
+      <PedName horse={horse} />
     </div>
   );
 }
 
-function SireParagraph({ text }: { text: string }) {
-  const match = text.match(/^(By\s+\S+(?:\s+\S+)*?\s*\([^)]*\))/);
-  if (!match) return <p className="sc-sire"><GradeText text={text} /></p>;
+function Runs({ block, className }: { block: CatalogBlock; className?: string }) {
   return (
-    <p className="sc-sire">
-      <strong>{match[1]}</strong>
-      <GradeText text={text.slice(match[1].length)} />
+    <p className={`sc-runs${block.updatedMarker ? " is-updated" : ""}${className ? ` ${className}` : ""}`} style={{ ["--indent" as string]: String(block.indentLevel) }}>
+      {block.updatedMarker && <span className="sc-arrow" aria-label="Updated since the sale">▸</span>}
+      {block.runs.map((run, index) => (
+        <Run key={index} run={run} />
+      ))}
     </p>
+  );
+}
+
+function Run({ run }: { run: CatalogRun }) {
+  return (
+    <span className={`sc-run${run.strike ? " sc-old" : ""}${run.updated ? " sc-new" : ""}`} data-bold={run.bold ? "true" : "false"} data-caps={run.caps ? "true" : "false"}>
+      {run.text}
+    </span>
   );
 }
 
@@ -301,64 +314,10 @@ function DamBlock({ dam }: { dam: CatalogDam }) {
   return (
     <section className="sc-dam-block" aria-label={dam.label}>
       <h2>{dam.label}</h2>
-      <p className="sc-dam">
-        {dam.name && <span className={dam.blackType ? "sc-bt" : "sc-dam-name"}>{dam.name}</span>}
-        {dam.by ? <>, by {dam.by}</> : null}
-        {dam.detail ? <>{dam.name || dam.by ? ". " : ""}<GradeText text={dam.detail} /></> : null}
-      </p>
-      {dam.entries.length > 0 && (
-        <ul className="sc-entries">
-          {dam.entries.map((entry) => (
-            <EntryLine key={`${entry.indent}-${entry.name}`} entry={entry} />
-          ))}
-        </ul>
-      )}
+      {dam.paragraphs.map((block, index) => (
+        <Runs key={index} block={block} />
+      ))}
     </section>
-  );
-}
-
-function EntryLine({ entry }: { entry: CatalogEntry }) {
-  const className = entry.blackType ? "sc-bt" : "sc-entry-name";
-  const id = entry.href?.split("#")[1];
-  const name = entry.href?.startsWith("/") ? (
-    <Link className={className} to={entry.href} id={id}>{entry.name}</Link>
-  ) : (
-    <span className={className}>{entry.name}</span>
-  );
-  return (
-    <li className={`sc-entry${entry.updated ? " is-updated" : ""}`} style={{ ["--indent" as string]: String(entry.indent) }}>
-      <span className="sc-tick">{entry.updated ? "Updated" : ""}</span>
-      <p>
-        {name}
-        {entry.sexSire ? <>, {entry.sexSire}</> : null}
-        {entry.detail ? <>. <GradeText text={entry.detail} /></> : null}
-        {" "}
-        <Earnings entry={entry} />
-      </p>
-    </li>
-  );
-}
-
-function Earnings({ entry }: { entry: CatalogEntry }) {
-  if (entry.updated) {
-    return (
-      <>
-        <span className="sc-pill">Updated</span>
-        <s className="sc-old">{entry.updated.old}</s>{" "}
-        <mark className="sc-new">{entry.updated.new}</mark>
-      </>
-    );
-  }
-  if (!entry.earnings) return null;
-  return <span className="sc-earn">{entry.earnings}</span>;
-}
-
-function GradeText({ text }: { text: string }) {
-  const bits = text.split(/(\[[^\]\n]+\])/g);
-  return (
-    <>
-      {bits.map((bit, index) => (bit.startsWith("[") ? <strong key={index}>{bit}</strong> : <span key={index}>{bit}</span>))}
-    </>
   );
 }
 

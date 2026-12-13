@@ -141,7 +141,7 @@ test("a horse profile lists sale catalogs and the page reads the catalog payload
   await section.getByRole("link", { name: /Bay Colt/ }).click();
   await expect(page.getByRole("heading", { name: "Bay Colt", level: 1 })).toBeVisible();
   await expect(page.getByText("Consigned by Example Creek, Agent for a Very Long Named Example Partnership")).toBeVisible();
-  await expect(page.locator(".sc-sire strong").first()).toContainText("EXAMPLE SIRE");
+  await expect(page.locator(".sc-sire")).toContainText("EXAMPLE SIRE");
   await expect(page.locator(".sc-old")).toHaveText("$10,000");
   await expect(page.locator(".sc-new")).toHaveText("$12,500");
   await expect(page.getByText("RNA", { exact: true })).toBeVisible();
@@ -150,7 +150,7 @@ test("a horse profile lists sale catalogs and the page reads the catalog payload
   await expect(page.locator(".sc-page select")).toHaveCount(0);
   await expect(page.locator(".sc-stack")).toBeVisible();
   await expect(page.getByText("Example Third One").first()).toBeVisible();
-  await expect(page.locator(".sc-pill").first()).toBeVisible();
+  await expect(page.locator(".sc-arrow").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Print" })).toBeHidden();
   await expect(page.getByRole("button", { name: "More actions" })).toBeVisible();
   await noOverflow(page);
@@ -198,22 +198,28 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
       await expect(page.getByText("Danzig").first()).toBeVisible();
       await expect(page.getByText("Our Country Place").first()).toBeVisible();
       await expect(page.locator(".sc-ped-scroll")).toBeHidden();
-      await expect(page.locator(".sc-pill").first()).toBeVisible();
+      await expect(page.locator(".sc-arrow").first()).toBeVisible();
       await expect(page.getByRole("button", { name: "More actions" })).toBeVisible();
     } else {
       await expect(page.locator(".sc-ped")).toBeVisible();
-      const box = await page.locator(".sc-ped a").first().boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+      await expect(page.locator(".sc-ped a")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
     }
+    const palace = page.locator(".sc-run", { hasText: "Blenheim Palace" }).first();
+    await expect(palace).toHaveAttribute("data-caps", "true");
+    await expect(palace).toHaveAttribute("data-bold", "false");
+    const home = page.locator(".sc-run", { hasText: "Pleasant Home" }).first();
+    await expect(home).toHaveAttribute("data-bold", "true");
+    await expect(home).toHaveAttribute("data-caps", "true");
+    const orb = page.locator(".sc-run", { hasText: "Pleasant Orb" }).first();
+    await expect(orb).toHaveAttribute("data-bold", "true");
+    await expect(orb).toHaveAttribute("data-caps", "false");
     await noOverflow(page);
     if (width === 390) {
       await expect(page.getByText("Sold $240,000 to Kindred Stables")).toBeVisible();
-      await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-page-390-top.png", animations: "disabled" });
+      await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v2-390-top.png", animations: "disabled" });
     }
-    if (width === 390 || width === 768) {
-      await fullPageShot(page, `/opt/cursor/artifacts/sale-catalog-page-${width}.png`);
-    }
+    await fullPageShot(page, `/opt/cursor/artifacts/catalog-v2-${width}.png`);
   }
   await page.getByRole("button", { name: "Share this catalog" }).click();
   const dialog = page.getByRole("dialog", { name: "Share on Stayblz" });
