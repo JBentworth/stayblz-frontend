@@ -240,6 +240,14 @@ export default function StayblzTV() {
     localStorage.setItem(TAB_KEY, next);
     setParam({ tab: next });
   }
+  useEffect(() => {
+    if (window.innerWidth > 700) return;
+    const selected = document.querySelector<HTMLElement>(".tvg-tabs button[aria-selected='true']");
+    const row = selected?.parentElement;
+    if (!selected || !row) return;
+    const left = selected.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2;
+    row.scrollTo({ left: Math.max(0, left) });
+  }, [tab]);
 
   const q = normalize(urlHorse);
   const tracks = useMemo(() => [...new Set(replays.map((r) => r.track))].sort(), [replays]);
@@ -709,11 +717,13 @@ export default function StayblzTV() {
                         <h3>{raceLabel(x.title) || different(x.title, x.name) || x.title}</h3>
                       </div>
                       <p className="tvg-meta">
-                        {different(x.track, x.name)}
-                        {x.startedAt && <> · <time dateTime={x.startedAt}>{startTime(x.startedAt)}</time></>}
-                        {x.viewers !== null && <> · {watchers(x.viewers)}</>}
+                        {[
+                          different(x.track, x.name),
+                          x.startedAt ? startTime(x.startedAt) : "",
+                          x.viewers !== null ? watchers(x.viewers) : "",
+                        ].filter(Boolean).join(" · ")}
                       </p>
-                      <AlertBell quiet kind="track" targetId={x.id} label={x.name}>Alert me</AlertBell>
+                      <AlertBell kind="track" targetId={x.id} label={x.name}>Alert me</AlertBell>
                     </div>
                   </article>
                 </li>
@@ -757,7 +767,7 @@ export default function StayblzTV() {
       {tab === "live" && youtube.channels.length > 0 && (
         <section className="tvg-shelf" aria-labelledby="tvg-tracks-title">
           <h2 id="tvg-tracks-title">Top tracks</h2>
-          <div className="tvg-shelf-row">
+          <div className={`tvg-shelf-row${youtube.channels.length === 1 ? " is-lone" : ""}`}>
             {youtube.channels.slice(0, 8).map((channel) => (
               <div key={channel.id} className="tvg-shelf-card">
                 <button type="button" className="tvg-track-tile" onClick={() => { localStorage.setItem(TAB_KEY, "replays"); setParam({ yt: channel.id, tab: "replays" }); }}>
@@ -766,7 +776,7 @@ export default function StayblzTV() {
                     <strong>{channel.name}</strong>
                     <b>STAYBLZ.</b>
                   </span>
-                  <AlertBell quiet kind="track" targetId={channel.id} label={channel.name} />
+                  <AlertBell quiet={youtube.channels.length !== 1} kind="track" targetId={channel.id} label={channel.name}>Alert me</AlertBell>
                 </button>
               </div>
             ))}

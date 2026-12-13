@@ -2,6 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { workoutPreviewMeta } from "../src/tv/workoutShare";
 
 async function shoot(page: Page, path: string) {
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      try { animation.finish(); } catch { /* A looping animation has no end. */ }
+    }
+  });
   await page.addStyleTag({ content: ".gx-header, .gx-sidebar, .tvg-tabs, .gx-tabbar, .gx-shell.has-tabbar::after { position: static !important; }" });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.locator(".gx-shell").screenshot({ path });
