@@ -199,7 +199,11 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
       await expect(page.getByText("Our Country Place").first()).toBeVisible();
       await expect(page.locator(".sc-ped-scroll")).toBeHidden();
       await expect(page.locator(".sc-arrow").first()).toBeVisible();
-      await expect(page.getByRole("button", { name: "More actions" })).toBeVisible();
+      const more = page.getByRole("button", { name: "More actions" });
+      await expect(more).toBeVisible();
+      const moreBox = await more.boundingBox();
+      expect(Math.round(moreBox?.width ?? 0)).toBeGreaterThanOrEqual(44);
+      expect(Math.round(moreBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
     } else {
       await expect(page.locator(".sc-ped")).toBeVisible();
       await expect(page.locator(".sc-ped a")).toHaveCount(0);
@@ -233,6 +237,9 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
       await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v2-390-top.png", animations: "disabled" });
       const subjectTop = await page.locator(".sc-ped-subject").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
       await page.evaluate((top) => window.scrollTo(0, Math.max(0, top - 88)), subjectTop);
+      const pinned = await page.getByRole("button", { name: "More actions" }).boundingBox();
+      expect(pinned!.y).toBeGreaterThan(80);
+      expect(pinned!.y + pinned!.height).toBeLessThan(820);
       await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v2-390-pedigree.png", animations: "disabled" });
       await page.evaluate(() => window.scrollTo(0, 0));
     }
