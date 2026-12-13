@@ -110,15 +110,16 @@ export default function SendPanel({
         <h2>Send to trainer, vet or farrier</h2>
       </div>
       {grant.note ? <p className="care-note" role="status">{grant.note}</p> : <p className="care-note">Choose who should have this horse, and what they can do.</p>}
-      <fieldset className="care-choices">
-        <legend className="care-kicker">Who</legend>
-        {(Object.keys(PROVIDER_LABEL) as ProviderType[]).map((value) => (
-          <label key={value} className={`care-choice${providerType === value ? " is-on" : ""}`}>
-            <input type="radio" name="providerType" checked={providerType === value} onChange={() => setProviderType(value)} />
-            <span><strong>{PROVIDER_LABEL[value]}</strong></span>
-          </label>
-        ))}
-      </fieldset>
+      <div className="care-pick">
+        <p className="care-kicker">Who</p>
+        <div className="care-seg" role="group" aria-label="Who">
+          {(Object.keys(PROVIDER_LABEL) as ProviderType[]).map((value) => (
+            <button key={value} type="button" aria-pressed={providerType === value} onClick={() => setProviderType(value)}>
+              {PROVIDER_LABEL[value]}
+            </button>
+          ))}
+        </div>
+      </div>
       <label className="cm-field">
         <span>Search Stayblz</span>
         <input value={query} onChange={(e) => { setQuery(e.target.value); setProviderId(""); setPicked(""); }} placeholder="Name" aria-label="Search Stayblz users" />
@@ -153,41 +154,50 @@ export default function SendPanel({
         </div>
       )}
       {picked && <p className="care-note" role="status">Sending to {picked}.</p>}
-      <fieldset className="care-choices">
-        <legend className="care-kicker">Access</legend>
-        {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => {
-          const locked = !grant.allowed.includes(value);
-          return (
-            <label key={value} className={`care-choice${access === value ? " is-on" : ""}${locked ? " is-locked" : ""}`}>
-              <input type="radio" name="access" checked={access === value} disabled={locked} onChange={() => setAccess(value)} />
-              <span>
+      <div className="care-pick">
+        <p className="care-kicker">Access</p>
+        <div className="care-options" role="group" aria-label="Access">
+          {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => {
+            const locked = !grant.allowed.includes(value);
+            return (
+              <button
+                key={value}
+                type="button"
+                className={`care-option${access === value ? " is-on" : ""}`}
+                aria-pressed={access === value}
+                disabled={locked}
+                onClick={() => setAccess(value)}
+              >
                 <strong>{ACCESS_LABEL[value]}</strong>
                 {value === "edit_records_and_bill" && <small>Billing comes later. Nothing is charged now.</small>}
-              </span>
-            </label>
-          );
-        })}
-      </fieldset>
+              </button>
+            );
+          })}
+        </div>
+      </div>
       {list.length > 0 && (
-        <fieldset className="care-choices">
-          <legend className="care-kicker">Papers to share</legend>
-          {list.map((paper) => (
-            <label key={paper.id} className={`care-choice${paperIds.includes(paper.id) ? " is-on" : ""}`}>
-              <input type="checkbox" checked={paperIds.includes(paper.id)} onChange={() => togglePaper(paper.id)} />
-              <span><strong>{paper.label || paper.kind}</strong></span>
-            </label>
-          ))}
-        </fieldset>
+        <div className="care-pick">
+          <p className="care-kicker">Papers to share</p>
+          <div className="care-options" role="group" aria-label="Papers to share">
+            {list.map((paper) => (
+              <button key={paper.id} type="button" className="care-option" aria-pressed={paperIds.includes(paper.id)} onClick={() => togglePaper(paper.id)}>
+                <strong>{paper.label || paper.kind}</strong>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
-      <fieldset className="care-choices">
-        <legend className="care-kicker">Default payer</legend>
-        {(["owner", "trainer"] as const).map((value) => (
-          <label key={value} className={`care-choice${payer === value ? " is-on" : ""}`}>
-            <input type="radio" name="payer" checked={payer === value} onChange={() => setPayer(value)} />
-            <span><strong>{value === "owner" ? "Owner" : "Trainer"}</strong><small>Saved for later. There is no bill in this step.</small></span>
-          </label>
-        ))}
-      </fieldset>
+      <div className="care-pick">
+        <p className="care-kicker">Default payer</p>
+        <div className="care-seg" role="group" aria-label="Default payer">
+          {(["owner", "trainer"] as const).map((value) => (
+            <button key={value} type="button" aria-pressed={payer === value} onClick={() => setPayer(value)}>
+              {value === "owner" ? "Owner" : "Trainer"}
+            </button>
+          ))}
+        </div>
+        <p className="care-note">Saved for later. There is no bill in this step.</p>
+      </div>
       {error && <p className="cm-error" role="alert">{error}</p>}
       {sentNote && <p className="care-note" role="status">{sentNote}</p>}
       {link && text && (

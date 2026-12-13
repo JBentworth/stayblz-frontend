@@ -104,28 +104,28 @@ test("a pending claim unlocks view-only send without reloading the horse", async
   await signedIn(page);
   await page.goto(`/account/horses/${HORSE}/care?panel=claim`);
   await expect(page.getByText("Unverified").first()).toBeVisible();
-  await page.getByRole("radio", { name: /Self-claim only/ }).check();
+  await page.getByRole("button", { name: /Self-claim only/ }).click();
   await page.getByRole("button", { name: "Submit self-claim" }).click();
   await expect(page.getByText("Claim pending").first()).toBeVisible();
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByRole("radio", { name: "View only" })).toBeEnabled();
-  await expect(page.getByRole("radio", { name: "Edit records", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "View only" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Edit records", exact: true })).toBeDisabled();
   await expect(page.getByText("A pending claim can share View only.")).toBeVisible();
-  await page.getByRole("radio", { name: "Trainer", exact: true }).check();
+  await page.getByRole("group", { name: "Who" }).getByRole("button", { name: "Trainer" }).click();
   await page.getByLabel("Or email").fill("trainer@example.com");
   await page.locator("form").getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("will see this in their invites")).toBeVisible();
 
-  await page.getByRole("button", { name: "Records" }).click();
+  await page.locator(".care-tabs").getByRole("button", { name: "Records", exact: true }).click();
+  await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Vaccines" }).click();
   const records = page.locator("form");
-  await records.getByLabel("Kind").selectOption("vaccine");
   await records.getByRole("textbox", { name: "Date" }).fill("2026-12-13");
   await records.getByLabel("Notes").fill("Flu/rhino.");
   await page.getByRole("button", { name: "Add record" }).click();
   await expect(page.getByText("Vaccines · Dec 13, 2026")).toBeVisible();
   await expect(page.getByText("Flu/rhino.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Access" }).click();
+  await page.locator(".care-tabs").getByRole("button", { name: "Access", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Who has access" })).toBeVisible();
   await expect(page.getByText("Sent to a trainer")).toBeVisible();
   await page.getByRole("button", { name: "End access" }).click();
@@ -137,9 +137,9 @@ test("a pending claim unlocks view-only send without reloading the horse", async
   await expect(page.getByRole("button", { name: "Decline" })).toBeVisible();
 });
 
-for (const width of [390, 1280]) {
+for (const width of [390, 768, 1280, 1440]) {
   test(`care flows at ${width}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.setViewportSize({ width, height: width === 390 ? 844 : width === 768 ? 1024 : 900 });
     await signedIn(page);
     const frame = async (heading: string, file: string) => {
       const title = page.getByRole("heading", { name: heading });
@@ -150,26 +150,49 @@ for (const width of [390, 1280]) {
       await shot(page, file);
     };
     await page.goto(`/account/horses/${HORSE}/care?panel=claim`);
-    if (width === 390) {
-      await expect(page.locator(".gx-pagebar")).toBeHidden();
-      await expect(page.locator(".gx-mobile-back")).toBeVisible();
-      await expect(page.getByRole("link", { name: "Back to My horses" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to My horses" })).toHaveCount(0);
+    if (width <= 900) await expect(page.locator(".gx-mobile-back")).toBeVisible();
+    const tabs = page.locator(".care-tabs");
+    for (const name of ["Claim", "Transfer", "Send", "Records", "Access"]) {
+      const tab = tabs.getByRole("button", { name, exact: true });
+      await tab.evaluate((el) => el.scrollIntoView({ inline: "nearest", block: "nearest" }));
+      const fit = await tab.evaluate((el) => {
+        const host = el.parentElement!.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return el.scrollWidth <= el.clientWidth + 1 && box.left >= host.left - 1 && box.right <= host.right + 1;
+      });
+      expect(fit, `${name} tab is clipped at ${width}`).toBe(true);
     }
     await frame("Claim ownership", `care-claim-${width}`);
-    await page.getByRole("radio", { name: /Self-claim only/ }).check();
+    await page.getByRole("button", { name: /Self-claim only/ }).click();
     await page.getByRole("button", { name: "Submit self-claim" }).click();
     await expect(page.getByText("Claim pending").first()).toBeVisible();
 
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await frame("Send to trainer, vet or farrier", `care-send-${width}`);
+    if (width <= 900) {
+      const clears = async (locator: ReturnType<typeof page.locator>, label: string) => {
+        await locator.evaluate((el) => el.scrollIntoView({ block: "end", inline: "nearest" }));
+        const ok = await locator.evaluate((el) => {
+          const bar = document.querySelector(".gx-tabbar")?.getBoundingClientRect();
+          if (!bar) return false;
+          const box = el.getBoundingClientRect();
+          return box.bottom <= bar.top + 1 && box.top >= 0;
+        });
+        expect(ok, `${label} scrolls fully above the tab bar at ${width}`).toBe(true);
+      };
+      await clears(page.getByLabel("Or email"), "email");
+      await clears(page.locator("form").getByRole("button", { name: "Send" }), "send button");
+      await shot(page, `care-send-clear-${width}`);
+    }
 
-    await page.getByRole("button", { name: "Records" }).click();
+    await page.locator(".care-tabs").getByRole("button", { name: "Records", exact: true }).click();
     await frame("Records", `care-records-${width}`);
 
-    await page.getByRole("button", { name: "Access" }).click();
+    await page.locator(".care-tabs").getByRole("button", { name: "Access", exact: true }).click();
     await frame("Who has access", `care-access-${width}`);
 
-    await page.getByRole("button", { name: "Transfer" }).click();
+    await page.locator(".care-tabs").getByRole("button", { name: "Transfer", exact: true }).click();
     await frame("Transfer ownership", `care-transfer-${width}`);
   });
 }

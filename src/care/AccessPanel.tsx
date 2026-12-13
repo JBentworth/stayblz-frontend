@@ -16,7 +16,11 @@ export default function AccessPanel({ horseId, horseName }: { horseId: string; h
         setProviders(people.providers);
         setActivity(log.activity);
       })
-      .catch((e) => setError(errorText(e, "Access couldn't be loaded.")));
+      .catch((e) => {
+        setProviders([]);
+        setActivity([]);
+        setError(errorText(e, "Access couldn't be loaded."));
+      });
   }
   useEffect(() => {
     void load();
@@ -41,8 +45,12 @@ export default function AccessPanel({ horseId, horseName }: { horseId: string; h
         <p className="care-kicker">{horseName}</p>
         <h2>Who has access</h2>
       </div>
-      {error && <p className="cm-error" role="alert">{error}</p>}
-      {providers === null ? <p role="status">Loading…</p> : providers.length === 0 ? <p className="care-note">No one else has access yet.</p> : (
+      {error && (
+        <p className="cm-error" role="alert">
+          {error} <button type="button" className="cm-btn" onClick={() => void load()}>Try again</button>
+        </p>
+      )}
+      {providers === null ? <p role="status">Loading…</p> : providers.length === 0 ? <p className="care-note">No one else has access yet. Use Send to share this horse with a trainer, vet, or farrier.</p> : (
         <ul className="care-timeline">
           {providers.map((provider) => (
             <li key={provider.id}>
@@ -50,19 +58,20 @@ export default function AccessPanel({ horseId, horseName }: { horseId: string; h
               <small>{ACCESS_LABEL[provider.access]} · payer {provider.defaultPayer}{provider.billingEnabled ? "" : " · billing later"}</small>
               {provider.status !== "ended" && provider.status !== "declined" && (
                 <div className="care-actions">
-                  <label className="cm-field">
-                    <span>Change access</span>
-                    <select
-                      aria-label={`Access for ${PROVIDER_LABEL[provider.providerType]}`}
-                      value={provider.access}
-                      disabled={busy === provider.id}
-                      onChange={(e) => void change(provider, { access: e.target.value as CareAccess })}
-                    >
-                      {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => (
-                        <option key={value} value={value}>{ACCESS_LABEL[value]}</option>
-                      ))}
-                    </select>
-                  </label>
+                  <div className="care-options" role="group" aria-label={`Access for ${PROVIDER_LABEL[provider.providerType]}`}>
+                    {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`care-option${provider.access === value ? " is-on" : ""}`}
+                        aria-pressed={provider.access === value}
+                        disabled={busy === provider.id}
+                        onClick={() => { if (value !== provider.access) void change(provider, { access: value }); }}
+                      >
+                        {ACCESS_LABEL[value]}
+                      </button>
+                    ))}
+                  </div>
                   <button type="button" className="cm-btn" disabled={busy === provider.id} onClick={() => void change(provider, { end: true })}>
                     End access
                   </button>

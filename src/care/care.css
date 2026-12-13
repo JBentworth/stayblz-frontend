@@ -1,8 +1,13 @@
 /* Care network, phase 1. One column, phone first. No prices. */
-.care-page { width: min(720px, 100%); margin: 0 auto; display: grid; gap: 16px; padding-bottom: 32px; }
+.care-page { width: min(720px, 100%); margin: 0 auto; display: grid; gap: 16px; padding-bottom: 32px; min-width: 0; }
 @media (max-width: 900px) {
+  /* Room under the form, plus a scroll margin taller than the tab bar, so the
+     last field and the submit button can scroll fully above the nav. */
   .care-page {
-    padding-bottom: calc(32px + 96px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+  }
+  .care-page :is(input, textarea, button, .care-option, .care-seg, .cm-btn) {
+    scroll-margin-bottom: calc(128px + env(safe-area-inset-bottom, 0px));
   }
   /* The phone tab bar is fixed over the window. This profile is the scrollport
      in the gap above it, so a long filing form never runs underneath the bar. */
@@ -18,22 +23,57 @@
     background: var(--gx-bg, #f4f7f5);
     -webkit-overflow-scrolling: touch;
   }
-  /* Phones already have the header back button. The in-flow Back chip sat behind the hero,
-     and on Care it stacked with Back to My horses. */
+  /* Phones already have the header back arrow. The in-flow Back chip is hidden here. */
   .gx-content:has(.cm-horse-page) > .gx-pagebar,
   .gx-content:has(.care-page) > .gx-pagebar { display: none; }
   /* The page is the scrollport. The document footer would otherwise sit in that same band. */
   .gx-main:has(.cm-horse-page) > .gx-footer { display: none; }
 }
-.care-back { justify-self: start; }
 .care-head h1 { margin: 4px 0 0; font-size: 1.6rem; letter-spacing: -0.03em; }
 .care-kicker { font-size: 0.68rem; font-weight: 750; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gx-muted); }
-.care-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
-.care-tabs button {
-  flex: 0 0 auto; border: 1px solid var(--gx-line); background: var(--gx-surface); color: inherit;
-  border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 0.86rem; font-weight: 650; cursor: pointer;
+.care-tabs {
+  display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; width: 100%;
+  padding: 4px; border-radius: 16px;
+  background: color-mix(in srgb, var(--gx-accent, #0d9f74) 8%, var(--gx-surface-solid, #fff));
+  border: 1px solid var(--gx-line);
 }
-.care-tabs button[aria-pressed="true"] { background: var(--gx-accent); color: var(--gx-accent-ink); border-color: transparent; }
+.care-tabs button {
+  flex: 1 1 auto; min-width: max-content; min-height: 44px; border: 0; background: transparent; color: inherit;
+  border-radius: 12px; padding: 0 12px; font: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer;
+}
+.care-tabs button[aria-pressed="true"] {
+  background: var(--gx-surface-solid, #fff); color: var(--gx-text);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.22), inset 0 0 0 1px var(--gx-line);
+}
+.care-pick { display: grid; gap: 8px; min-width: 0; }
+.care-seg {
+  display: flex; gap: 4px; min-width: 0; padding: 4px; border-radius: 16px;
+  background: color-mix(in srgb, var(--gx-accent, #0d9f74) 8%, var(--gx-surface-solid, #fff));
+  border: 1px solid var(--gx-line);
+}
+.care-seg.is-wrap { flex-wrap: wrap; }
+.care-seg button {
+  flex: 1 1 0; min-width: 0; min-height: 44px; border: 0; border-radius: 12px;
+  background: transparent; color: inherit; font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer;
+}
+.care-seg.is-wrap button { flex: 1 1 calc(50% - 4px); min-width: max-content; }
+.care-seg button[aria-pressed="true"] {
+  background: var(--gx-surface-solid, #fff); color: var(--gx-text);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.22), inset 0 0 0 1px var(--gx-line);
+}
+.care-seg button:disabled, .care-option:disabled { opacity: 0.45; cursor: not-allowed; }
+.care-options { display: grid; gap: 8px; }
+.care-option {
+  display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 10px 14px; text-align: left;
+  border: 1px solid var(--gx-line); border-radius: 14px; background: var(--gx-surface-solid, #fff);
+  color: inherit; font: inherit; cursor: pointer;
+}
+.care-option.is-on, .care-option[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--gx-accent) 55%, transparent);
+  background: var(--gx-accent-soft);
+}
+.care-option strong { display: block; }
+.care-option small { color: var(--gx-muted); font-size: 0.8rem; }
 .care-card { display: grid; gap: 14px; padding: 16px; }
 /* The page entrance fades each block in from transparent. That fade is the blank
    panel under the tabs until the delay ends. Care cards stay painted. */

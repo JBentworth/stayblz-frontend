@@ -22,7 +22,10 @@ export default function CareRecords({ horseId, horseName }: { horseId: string; h
   const shoeing = kind === "shoeing";
 
   function load() {
-    return care.records(horseId).then((r) => setRecords(r.records)).catch((e) => setError(errorText(e, "Records couldn't be loaded.")));
+    return care.records(horseId).then((r) => setRecords(r.records)).catch((e) => {
+      setRecords([]);
+      setError(errorText(e, "Records couldn't be loaded."));
+    });
   }
   useEffect(() => {
     void load();
@@ -56,17 +59,16 @@ export default function CareRecords({ horseId, horseName }: { horseId: string; h
         <h2>Records</h2>
       </div>
       <form className="care-invite" onSubmit={(e) => void submit(e)}>
-        <label className="cm-field">
-          <span>Kind</span>
-          <select value={kind} onChange={(e) => setKind(e.target.value as RecordKind)}>
-            <optgroup label="Vet">
-              {VET.map((value) => <option key={value} value={value}>{RECORD_LABEL[value]}</option>)}
-            </optgroup>
-            <optgroup label="Farrier">
-              <option value="shoeing">Shoeing</option>
-            </optgroup>
-          </select>
-        </label>
+        <div className="care-pick">
+          <p className="care-kicker">Kind</p>
+          <div className="care-seg is-wrap" role="group" aria-label="Kind">
+            {[...VET, "shoeing" as const].map((value) => (
+              <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)}>
+                {RECORD_LABEL[value]}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="cm-field">
           <span>Date</span>
           <input type="date" required value={recordOn} onChange={(e) => setRecordOn(e.target.value)} />
@@ -90,11 +92,15 @@ export default function CareRecords({ horseId, horseName }: { horseId: string; h
           <span>File</span>
           <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
-        {error && <p className="cm-error" role="alert">{error}</p>}
+        {error && (
+          <p className="cm-error" role="alert">
+            {error} <button type="button" className="cm-btn" onClick={() => void load()}>Try again</button>
+          </p>
+        )}
         <button type="submit" className="cm-btn cm-btn-primary" disabled={busy || !recordOn}>{busy ? "Saving…" : "Add record"}</button>
       </form>
       <h3>Timeline</h3>
-      {records === null ? <p role="status">Loading…</p> : records.length === 0 ? <p className="care-note">No care records yet.</p> : (
+      {records === null ? <p role="status">Loading…</p> : records.length === 0 ? <p className="care-note">No care records yet. Add an exam, a vaccine, or a shoeing above.</p> : (
         <ol className="care-timeline">
           {records.map((record) => (
             <li key={record.id}>

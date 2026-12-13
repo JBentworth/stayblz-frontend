@@ -175,35 +175,35 @@ test("care network claim, send, records, access, and the admin queue", async ({ 
   await expect(page.getByText(horse.disclaimer!).first()).toBeVisible();
   await expect(page.getByText("Verified owner")).toHaveCount(0);
   await expect(page.getByText("A self-claim alone stays pending.")).toBeVisible();
-  await page.getByRole("radio", { name: /Self-claim only/ }).check();
+  await page.getByRole("button", { name: /Self-claim only/ }).click();
   await page.getByRole("button", { name: "Submit self-claim" }).click();
   await expect(page.getByText("A self-claim stays pending until a Jockey Club or AQHA filing matches.")).toBeVisible();
   await expect(page.getByText(/\$|Pay|price/i)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByRole("radio", { name: "View only" })).toBeEnabled();
-  await expect(page.getByRole("radio", { name: "Edit records", exact: true })).toBeDisabled();
-  await expect(page.getByRole("radio", { name: /Edit records and bill/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "View only" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Edit records", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Edit records and bill/ })).toBeDisabled();
   await expect(page.getByText("A pending claim can share View only.")).toBeVisible();
-  await page.getByLabel("Vet").check();
+  await page.getByRole("group", { name: "Who" }).getByRole("button", { name: "Vet" }).click();
   await page.getByLabel("Or phone").fill("4055550100");
   await page.locator("form").getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Share this link yourself")).toBeVisible();
   await expect(page.getByRole("link", { name: "Text it from my phone" })).toHaveAttribute("href", /sms:\?&body=/);
   await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Records" }).click();
+  await page.locator(".care-tabs").getByRole("button", { name: "Records", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Records" })).toBeVisible();
   await expect(page.getByText("Exam · Dec 12, 2026")).toBeVisible();
   await expect(page.getByText("Sound.")).toBeVisible();
   await expect(page.getByText(/\$|Pay|price/i)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Access" }).click();
+  await page.locator(".care-tabs").getByRole("button", { name: "Access", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Who has access" })).toBeVisible();
   await expect(page.getByText("Sent to a vet")).toBeVisible();
   await expect(page.getByRole("button", { name: "End access" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Transfer" }).click();
+  await page.locator(".care-tabs").getByRole("button", { name: "Transfer", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Transfer ownership" })).toBeVisible();
   await expect(page.getByText(horse.disclaimer!).first()).toBeVisible();
   await expect(page.getByRole("list", { name: "Transfer status" }).getByText("72-hour hold")).toBeVisible();
