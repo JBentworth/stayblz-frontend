@@ -47,6 +47,7 @@ export default function SignHere({
   const [png, setPng] = useState("");
   const [busy, setBusy] = useState(false);
   const [focusId, setFocusId] = useState("");
+  const [whole, setWhole] = useState(true);
   useEffect(() => { setShown(bytes); }, [bytes]);
 
   const ownerSpots = spots.filter((spot) => spot.owner);
@@ -68,7 +69,7 @@ export default function SignHere({
   }
 
   return (
-    <div className="fw-screen fw-sign">
+    <div className={`fw-screen fw-sign${mode === "digital" ? " is-pad" : ""}`}>
       <div className="fw-photo-head">
         <h3>Sign here</h3>
         <span className="fw-count" role="status">{signed} of {Math.max(spots.length, signed)} signed</span>
@@ -78,14 +79,20 @@ export default function SignHere({
       {!!spots.length && (
         <div className="fw-sign-labels" role="group" aria-label="Signature spots">
           {spots.map((spot) => (
-            <button key={spot.id} type="button" className="fw-card" aria-pressed={focusId === spot.id} onClick={() => setFocusId(spot.id)}>
+            <button key={spot.id} type="button" className="fw-card" aria-pressed={!whole && focusId === spot.id} onClick={() => { setWhole(false); setFocusId(spot.id); }}>
               <strong>{spot.who}</strong>
               <small>{spot.owner ? "Your spot" : "Someone else signs"}</small>
             </button>
           ))}
         </div>
       )}
-      {shown ? <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={focusId} onSpots={setSpots} /> : <div className="jc-skel" role="status">Preparing the form…</div>}
+      {shown ? (
+        <div className="fw-sign-frame">
+          <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={whole ? "" : focusId} onSpots={setSpots} />
+          <button type="button" className="fw-zoom-btn" aria-label={whole ? "Zoom to a signature" : "Show whole form"} onClick={() => { if (whole && spots[0]) { setWhole(false); setFocusId(spots[0].id); } else { setWhole(true); setFocusId(""); } }}>⌕</button>
+        </div>
+      ) : <div className="jc-skel" role="status">Preparing the form…</div>}
+      {!whole && <button type="button" className="cm-btn" onClick={() => { setWhole(true); setFocusId(""); }}>Show whole form</button>}
       {!!others.length && <p className="care-note">{others.join(" and ")} {others.length === 1 ? "signs" : "sign"} their own spots. Those stay blank.</p>}
       {mode === "digital" ? (
         <>
@@ -118,7 +125,16 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
   const hostRef = useRef<HTMLDivElement>(null);
   const spotsRef = useRef<Spot[]>([]);
   const onSpotsRef = useRef(onSpots);
+  const [box, setBox] = useState(0);
   onSpotsRef.current = onSpots;
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const watch = new ResizeObserver(() => setBox(Math.round(host.clientWidth)));
+    watch.observe(host);
+    return () => watch.disconnect();
+  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -137,15 +153,15 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
       const found: Spot[] = [];
       const style = getComputedStyle(host);
       const cssWidth = Math.max(240, host.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
-      const zoom = focusId ? 1.85 : 1;
+      const availH = Math.max(280, host.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom));
       const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
       for (let number = 1; number <= doc.numPages; number += 1) {
         const page = await doc.getPage(number);
         const unscaled = page.getViewport({ scale: 1 });
-        const fit = cssWidth / unscaled.width;
-        const viewport = page.getViewport({ scale: fit * zoom * pixelRatio });
+        const fit = focusId ? cssWidth / unscaled.width * 1.55 : Math.min(cssWidth / unscaled.width, availH / unscaled.height);
+        const viewport = page.getViewport({ scale: fit * pixelRatio });
         const canvas = document.createElement("canvas");
-        const displayWidth = cssWidth * zoom;
+        const displayWidth = unscaled.width * fit;
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
         canvas.style.width = `${displayWidth}px`;
@@ -194,7 +210,7 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
       await task.destroy();
     })().catch(() => undefined);
     return () => { cancel = true; };
-  }, [bytes, formKey, placed, focusId]);
+  }, [bytes, formKey, placed, focusId, box]);
 
   return <div className="pdf-pages gx-glass fw-sign-pages" ref={hostRef} aria-label="Signature spots" />;
 }
@@ -226,6 +242,8 @@ function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[], focus
     mark.style.top = `${(spot.top / spot.pageHeight) * 100}%`;
     mark.style.width = `${(spot.width / spot.pageWidth) * 100}%`;
     mark.style.height = `${(spot.height / spot.pageHeight) * 100}%`;
+    const boxH = (spot.height / spot.pageHeight) * (page.clientHeight || 1);
+    mark.style.fontSize = `${Math.max(8, Math.min(13, boxH * 0.62))}px`;
     const caption = document.createElement("span");
     caption.textContent = placed.includes(spot.id) ? `${spot.who} · signed` : spot.who;
     mark.appendChild(caption);

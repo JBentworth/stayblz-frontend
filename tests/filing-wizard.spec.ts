@@ -37,6 +37,16 @@ async function settle(page: import("@playwright/test").Page) {
   });
 }
 
+async function atWidths(page: import("@playwright/test").Page, shoot: (width: number) => Promise<void>) {
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width <= 390 ? 844 : width === 768 ? 1024 : 900 });
+    await page.waitForFunction((value) => window.innerWidth === value, width);
+    await settle(page);
+    await shoot(width);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
 const ME = "11111111-1111-4111-8111-111111111111";
 const QH = "22222222-2222-4222-8222-222222222222";
 const TB = "33333333-3333-4333-8333-333333333333";
@@ -82,6 +92,7 @@ const form = (key: string, title: string, category: string, extra: Record<string
 });
 
 test("AQHA registration wizard counts the taps and signs in ink", async ({ page }) => {
+  test.setTimeout(120_000);
   const statuses: string[] = [];
   const pdf = await samplePdf();
   expect(signerOf("SIGNATURE of owner of Dam at time of foaling", "aqha_registration_application").owner).toBe(true);
@@ -141,25 +152,29 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
   expect(await overflow()).toBeLessThanOrEqual(1);
   const camera = await page.getByRole("dialog").locator(".fw-tile").first().boundingBox();
   expect(camera?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await settle(page);
-  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-photos-390.png" });
+  await atWidths(page, async (width) => {
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-aqha-photos-${width}.png` });
+  });
   taps += 1;
   await page.getByRole("dialog").getByLabel("Upload from library").setInputFiles(["Front", "Rear", "Left side", "Right side"].map((label) => ({ name: `${label}.png`, mimeType: "image/png", buffer: PNG })));
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Mark the white markings" })).toBeVisible();
-  await settle(page);
-  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-markings-390.png" });
+  await atWidths(page, async (width) => {
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-aqha-markings-${width}.png` });
+  });
   await page.getByRole("dialog").getByRole("button", { name: "Star", exact: true }).click();
   await click("Looks right");
   await expect(page.getByRole("heading", { name: "Does this look right?" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Regular" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Rush" })).toBeVisible();
-  await settle(page);
-  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-details-390.png" });
-  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-options-390.png" });
+  await atWidths(page, async (width) => {
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-aqha-details-${width}.png` });
+    await page.locator(".fw-choice").screenshot({ path: `/opt/cursor/artifacts/fw-aqha-options-${width}.png` });
+  });
   await click("Regular");
-  await expect(page.getByText("Stayblz doesn't keep a card.")).toBeVisible();
-  await settle(page);
-  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-payment-390.png" });
+  await expect(page.getByRole("heading", { name: "How will you pay?" })).toBeVisible();
+  await atWidths(page, async (width) => {
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-aqha-payment-${width}.png` });
+  });
   await click("I'll write it by hand");
   await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Mare owner at foaling/ })).toBeVisible();
@@ -171,18 +186,21 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
     expect(await overflow()).toBeLessThanOrEqual(1);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await settle(page);
-  await page.screenshot({ path: "/opt/cursor/artifacts/fw-sign-fit-390.png" });
+  await atWidths(page, async (width) => {
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-sign-fit-${width}.png` });
+  });
   await page.getByRole("button", { name: /Mare owner at foaling/ }).click();
   await expect(page.locator(".fw-sign-spot.is-focus")).toBeVisible();
   await page.waitForTimeout(200);
-  await settle(page);
-  await page.screenshot({ path: "/opt/cursor/artifacts/fw-sign-here-390.png" });
+  await atWidths(page, async (width) => {
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-sign-here-${width}.png` });
+  });
   taps += 1;
   await page.getByLabel("Signed form").setInputFiles({ name: "signed.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByRole("heading", { name: "Send it yourself" })).toBeVisible();
-  await settle(page);
-  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-send-390.png" });
+  await atWidths(page, async (width) => {
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-aqha-send-${width}.png` });
+  });
   await click(/Email registration@aqha.org/);
   await expect(page.getByRole("heading", { name: "You sent Jes Golden's form" })).toBeVisible();
   await expect(page.getByText("Marked as sent")).toBeVisible();
@@ -211,8 +229,9 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
   await tap("Looks right");
   await expect(page.getByRole("button", { name: "Regular" })).toBeVisible();
   await shot("details");
-  await shot("options");
+  await page.locator(".fw-choice").screenshot({ path: "/opt/cursor/artifacts/fw-aqha-options-1280.png" });
   await tap("Regular");
+  await expect(page.getByRole("heading", { name: "How will you pay?" })).toBeVisible();
   await shot("payment");
   await tap("I'll write it by hand");
   await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
@@ -228,7 +247,7 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
 });
 
 test("Thoroughbred filing stays beside Interactive Registration", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await page.addInitScript(() => {
     localStorage.setItem("stayblz.theme", "light");
     window.open = () => null;
@@ -266,7 +285,9 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${TB}`);
   await expect(page.getByText("reg-0123456789abcdef0123456789abcdef@stayblz-app.com")).toBeVisible();
-  await page.locator(".jc-mail").screenshot({ path: "/opt/cursor/artifacts/jc-messages-390.png" });
+  await atWidths(page, async (width) => {
+    await page.locator(".jc-mail").screenshot({ path: `/opt/cursor/artifacts/jc-messages-${width}.png` });
+  });
   let taps = 0;
   const click = async (name: string | RegExp) => {
     taps += 1;
@@ -283,7 +304,9 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
   await expect(page.getByText("Opens in the browser")).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-  await page.getByRole("dialog").screenshot({ path: "/opt/cursor/artifacts/jc-390.png" });
+  await atWidths(page, async (width) => {
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/jc-${width}.png` });
+  });
   await click("Open Interactive Registration");
   await expect(page.getByText("In progress at the Jockey Club")).toBeVisible();
   await page.locator(".fw-jc-alert").screenshot({ path: "/opt/cursor/artifacts/fw-jc-alert-390.png" });
@@ -308,7 +331,7 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
 });
 
 test("signature pad stays on the device and fills only the owner's spots", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const pdf = await samplePdf();
   const posted: string[] = [];
   await page.addInitScript((id) => {
@@ -341,13 +364,15 @@ test("signature pad stays on the device and fills only the owner's spots", async
   await expect(page.getByRole("button", { name: "Remember on this device" })).toHaveAttribute("aria-pressed", "false");
   await page.getByLabel("Type my name").fill("Jason");
   await page.locator(".fw-pad").scrollIntoViewIfNeeded();
-  await page.locator(".fw-pad").screenshot({ path: "/opt/cursor/artifacts/fw-signature-pad-390.png" });
+  await atWidths(page, async (width) => {
+    await page.locator(".fw-pad").screenshot({ path: `/opt/cursor/artifacts/fw-signature-pad-${width}.png` });
+  });
   await page.getByRole("button", { name: "Sign all my spots" }).click();
   await expect(page.getByText("1 of 3 signed")).toBeVisible();
   await expect(page.getByText("Mare owner at foaling · signed")).toBeVisible();
-  await page.locator(".fw-sign-pages").screenshot({ path: "/opt/cursor/artifacts/fw-signed-preview-390.png" });
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole("dialog").screenshot({ path: "/opt/cursor/artifacts/fw-signed-preview-1280.png" });
+  await atWidths(page, async (width) => {
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-signed-preview-${width}.png` });
+  });
   expect(await page.evaluate(() => localStorage.getItem("stayblz.signature"))).toBeNull();
   expect(posted.filter((url) => url.includes("/api/"))).toEqual([]);
 });

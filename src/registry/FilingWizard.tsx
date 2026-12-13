@@ -326,7 +326,10 @@ export default function FilingWizard({
           <Send
             email={email}
             mail={mail}
-            horseName={horse.name}
+            horse={horse}
+            markings={photos.confirmed ? photos.draft : photos.chart.description}
+            speed={speed}
+            rush={doc.rush?.amountUsd}
             title={titleCase(doc.title)}
             checklist={checklist}
             note={note}
@@ -397,21 +400,38 @@ function CameraTile({ angle, preview, busy, onFile }: { angle: RegAngle; preview
 
 function AngleGuide({ angle }: { angle: RegAngle }) {
   const flip = angle === "right";
+  const side = angle === "left" || angle === "right";
   return (
-    <svg className="fw-guide is-fill" viewBox={angle === "left" || angle === "right" ? "0 0 140 96" : "0 0 80 96"} aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
+    <svg className="fw-guide is-line" viewBox={side ? "0 0 88 56" : "0 0 64 72"} aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
       {angle === "front" && (
         <>
-          <path d="M34 3 30 14 24 20 22 46 20 52 28 56 52 56 60 52 58 46 56 20 50 14 46 3 40 13Z" />
-          <path d="M28 54 18 66 14 92 26 92 28 70 36 74 44 70 52 92 64 92 62 66 52 54Z" />
-          <circle className="fw-eye" cx="30" cy="34" r="1.7" />
-          <circle className="fw-eye" cx="50" cy="34" r="1.7" />
-          <circle className="fw-eye" cx="36" cy="54" r="1.2" />
-          <circle className="fw-eye" cx="44" cy="54" r="1.2" />
+          <path d="M24 16c-1-8 5-12 7-5" />
+          <path d="M40 16c1-8-5-12-7-5" />
+          <path d="M22 22c-1 12 0 22 6 28 6 4 12 2 16-4 4-8 5-18 2-28" />
+          <path d="M26 48h12" />
+          <path d="M20 40c-3 8 0 14 6 16h12c6-2 9-8 6-16" />
+          <path d="M26 56v14M38 56v14" />
         </>
       )}
-      {angle === "rear" && <path d="M40 4 36 34 14 40C8 50 10 62 16 70L12 92h14l3-22h6l-2 22h16l2-22h6l3 22h14l-4-22c6-8 8-20 2-30L44 34Z" />}
-      {(angle === "left" || angle === "right") && (
-        <path d="M6 40 2 48 12 52 22 46 18 60 14 92 26 92 28 64 36 64 38 92 50 92 46 60 76 58 78 92 90 92 86 60 94 60 98 92 110 92 102 54 112 46 130 24 116 14 100 32 92 26 60 24 42 26 32 14 28 2 20 14 16 24 8 36Z" />
+      {angle === "rear" && (
+        <>
+          <path d="M32 8v22" />
+          <path d="M20 32c-10 6-12 18-6 26" />
+          <path d="M44 32c10 6 12 18 6 26" />
+          <path d="M18 52c6-6 10-8 14-6 4-2 8 0 14 6" />
+          <path d="M22 56v14M42 56v14" />
+        </>
+      )}
+      {side && (
+        <>
+          <path d="M16 28c1-8 8-14 16-13 1-6 8-9 12-4" />
+          <path d="M22 14c1-5 6-6 7-1" />
+          <path d="M18 22c-5 1-7 5-5 8" />
+          <path d="M28 18c-1 5 0 9 2 12" />
+          <path d="M30 30c12 1 22 4 30 12 3 4 1 8-4 8" />
+          <path d="M62 26c7-2 12 2 10 8" />
+          <path d="M22 34v14M32 35v13M46 36v12M58 34v14" />
+        </>
       )}
     </svg>
   );
@@ -446,7 +466,8 @@ function Markings({ photos, horseId, onAccept }: { photos: ReturnType<typeof use
           ))}
         </div>
       </div>
-      <div className="fw-legs" role="group" aria-label="Legs">
+      <p className="fw-leg-label" id="fw-leg-label">{LEG_NAME[leg]} marking</p>
+      <div className="fw-legs" role="group" aria-labelledby="fw-leg-label">
         {LEGS.map((name) => (
           <button key={name} type="button" aria-pressed={leg === name} onClick={() => setLeg(name)}>
             <strong>{LEG_NAME[name]}</strong>
@@ -454,7 +475,7 @@ function Markings({ photos, horseId, onAccept }: { photos: ReturnType<typeof use
           </button>
         ))}
       </div>
-      <div className="dc-chips" role="group" aria-label={`${LEG_NAME[leg]} marking`}>
+      <div className="dc-chips" role="group" aria-labelledby="fw-leg-label">
         {LEG_MARKS.map((mark) => (
           <button key={mark} type="button" aria-pressed={photos.chart.legs[leg] === mark} onClick={() => chooseLeg(mark)}>{LEG_LABEL[mark]}</button>
         ))}
@@ -503,7 +524,7 @@ function Details({
         {rows.map(([label, value]) => <li key={label}><span>{label}</span><strong>{value}</strong></li>)}
       </ul>
       {combined ? (
-        <div className="fw-dock is-tight">
+        <div className="fw-dock">
           <p className="care-note">Choose a speed. Nothing is selected until you tap.</p>
           <div className="fw-choice">
             <button type="button" className="fw-card" aria-pressed={speed === "regular"} onClick={() => onSpeed("regular")}><strong>Regular</strong><small>Standard handling</small></button>
@@ -632,18 +653,15 @@ function JcWorkspace({
           <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onOpen}>Open Interactive Registration</button>
         </div>
       </div>
-      <details className="jc-tools">
-        <summary>Copy values if you need them</summary>
-        <h3>Copy into Interactive Registration</h3>
-        <ul className="fw-summary">
-          {rows.map((row) => (
-            <li key={row.label}>
-              <span>{row.label}</span>
-              <strong>{row.value || "You fill this in"}</strong>
-              <button type="button" className="cm-btn" disabled={!row.value} onClick={() => { void navigator.clipboard.writeText(row.value).then(() => onCopy(row.label)); }}>{copied === row.label ? "Copied" : "Copy"}</button>
-            </li>
+      <section className="jc-tools">
+        <h3>Copy values if you need them</h3>
+        <div className="dc-chips" role="group" aria-label="Copy values">
+          {rows.filter((row) => row.value).map((row) => (
+            <button key={row.label} type="button" aria-pressed={copied === row.label} onClick={() => { void navigator.clipboard.writeText(row.value).then(() => onCopy(row.label)); }}>
+              {copied === row.label ? "Copied" : "Copy"} {row.label}: {row.value}
+            </button>
           ))}
-        </ul>
+        </div>
         <h3>Photos and markings</h3>
         <div className="jc-thumbs">
           {REG_ANGLES.map((angle) => (
@@ -653,7 +671,7 @@ function JcWorkspace({
         <p>{markings || "No confirmed markings yet."}</p>
         <button type="button" className="cm-btn" onClick={onSave}>Save photos to my phone</button>
         <button type="button" className="cm-btn" disabled={!markings} onClick={() => { if (markings) void navigator.clipboard.writeText(markings).then(() => onCopy("markings")); }}>{copied === "markings" ? "Copied" : "Copy markings"}</button>
-      </details>
+      </section>
     </div>
   );
 }
@@ -661,7 +679,10 @@ function JcWorkspace({
 function Send({
   email,
   mail,
-  horseName,
+  horse,
+  markings,
+  speed,
+  rush,
   title,
   checklist,
   note,
@@ -672,7 +693,10 @@ function Send({
 }: {
   email: string | null;
   mail: string;
-  horseName: string;
+  horse: HorseDetail;
+  markings: string;
+  speed: "" | "regular" | "rush";
+  rush?: number;
   title: string;
   checklist: string[];
   note: string;
@@ -681,6 +705,9 @@ function Send({
   onEmail: () => Promise<boolean>;
   onSent: (method: FilingMethod) => void;
 }) {
+  const horseName = horse.name;
+  const fee = speed === "rush" ? (rush ? `Rush · extra $${rush}` : "Rush") : "Regular";
+  const still = /transfer/i.test(title) ? "Seller and buyer" : "Mare owner at foaling and stallion owner";
   const [needConfirm, setNeedConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const subject = encodeURIComponent(`${horseName} ${title}`);
@@ -706,8 +733,16 @@ function Send({
     <div className="fw-screen">
       <h3>Send it yourself</h3>
       <p>Stayblz never submits this form. Tap email or mail.</p>
+      <ul className="fw-summary fw-packet">
+        <li><span>Horse</span><strong>{horse.name}</strong></li>
+        <li><span>Sire / dam</span><strong>{[horse.sire, horse.dam].filter(Boolean).join(" / ") || "Not listed"}</strong></li>
+        <li><span>Color</span><strong>{horse.color || "Not listed"}</strong></li>
+        <li><span>Markings</span><strong>{markings || "None noted"}</strong></li>
+        <li><span>Speed and fee</span><strong>{fee}</strong></li>
+        <li><span>Still to sign</span><strong>{still}</strong></li>
+        <li><span>Attached</span><strong>Signed form</strong></li>
+      </ul>
       <div className="fw-dock">
-        <p className="fw-send-line">{title} · {horseName} · signed form</p>
         <div className="fw-choice" role="group" aria-label="How to send it">
           {email && <button type="button" className="fw-card" aria-pressed={method === "email"} onClick={() => void chooseEmail()}><strong>Email</strong><small>{email}</small></button>}
           {mail && <button type="button" className="fw-card" aria-pressed={method === "mail"} onClick={() => void chooseMail()}><strong>Mark as mailed</strong><small>{mail}</small></button>}
