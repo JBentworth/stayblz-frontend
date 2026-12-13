@@ -35,6 +35,8 @@ async function mockTv(
     }
     if (path === "/api/tv/youtube") return route.fulfill(youtube);
     if (path === "/api/tv/replays") return route.fulfill(replays);
+    if (path === "/api/tv/rows") return route.fulfill({ json: { rows: [] } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutVideos: true } });
     return route.fulfill({ status: 403, json: { error: "Private workspace" } });
   });
   return { calls, state };
@@ -285,20 +287,20 @@ test("replays open on the track channels; the Channel menu groups them by breed;
   await expect(page.getByRole("region", { name: "Replays" }).locator(".tvg-card .tvg-thumb-top")).toContainText("Race replay");
 });
 
-test("race replays with results, once the server has them, come first with surfaces and tracks", async ({ page }) => {
-  const replay = { id: "r1", title: "Allowance", track: "Keeneland", raceNumber: 3, date: "2026-10-10T18:00:00Z", distance: "6f", surface: "Dirt", runners: [{ pos: 1, horse: "Fast One", odds: "2-1" }] };
-  await mockTv(page, { youtube: YT, replays: { status: 200, json: { replays: [replay] } } });
+test("replays come from the YouTube feed, not /api/tv/replays", async ({ page }) => {
+  const hits: string[] = [];
+  await mockTv(page, { youtube: YT });
+  await page.route("**/api/tv/replays", (route) => {
+    hits.push(route.request().url());
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
   await stubYouTube(page);
   await page.goto("/tv");
   const channel = page.getByRole("combobox", { name: /^Channel/ });
-  await expect(channel).toHaveValue("");
-  await expect(channel.locator("option").first()).toHaveText("Race replays with results");
-  await expect(page.getByRole("group", { name: "Surface" }).getByRole("button")).toHaveText(["All surfaces", "Dirt", "Turf", "Synthetic"]);
-  await expect(page.getByRole("combobox", { name: /^Track/ })).toBeVisible();
-  await expect(page.locator(".tvg-card")).toHaveCount(1);
-  await channel.selectOption("all");
-  await expect(page.getByRole("combobox", { name: /^Track/ })).toHaveCount(0);
-  await expect(page.locator(".tvg-card")).toHaveCount(1);
+  await expect(channel).toHaveValue("all");
+  await expect(page.getByRole("heading", { name: "Sunday night card" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Surface" })).toHaveCount(0);
+  expect(hits).toEqual([]);
 });
 
 test("YouTube: a replay takes over the screen as Replay; Back to live returns to the live feed", async ({ page }) => {

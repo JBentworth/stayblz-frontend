@@ -29,12 +29,29 @@
   cursor: pointer;
 }
 .wk-filters button[aria-pressed="true"], .wk-sheet button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--gx-accent) 55%, transparent);
-  background: var(--gx-accent-soft);
-  color: var(--gx-accent);
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink, #fff);
+  box-shadow: 0 8px 18px -12px var(--gx-accent);
 }
 .wk-sheet { display: flex; gap: 8px; overflow-x: auto; }
 .wk-row h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.wk-rail-wrap { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; min-width: 0; }
+.wk-rail-wrap:not(:has(.wk-arrow)) { grid-template-columns: minmax(0, 1fr); }
+.wk-arrow {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 86%, transparent);
+  color: inherit;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+.wk-arrow:disabled { opacity: 0.35; cursor: default; }
+.wk-empty { display: grid; gap: 8px; padding: 16px; border-radius: 18px; }
+.wk-empty h3, .wk-empty p { margin: 0; }
+.wk-empty .cm-btn { min-height: 48px; width: fit-content; }
 .wk-rail {
   display: grid;
   grid-auto-flow: column;

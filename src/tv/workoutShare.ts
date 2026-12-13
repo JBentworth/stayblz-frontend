@@ -19,6 +19,8 @@ export type Workout = {
   dam: string | null;
   horseId: string | null;
   horseName: string;
+  /** races, sales, shows, workouts, or handicapping, when the clip or its row says so. */
+  category: string;
   ownerId: string | null;
   following: boolean;
   /** The signed-in owner still has to confirm this clip is their horse. Never verified. */
@@ -108,6 +110,7 @@ export function parseWorkout(raw: unknown): Workout | null {
     dam: text(row.dam) || null,
     horseId: text(row.horseId) || null,
     horseName: text(row.horseName),
+    category: text(row.category).toLowerCase(),
     ownerId: text(row.ownerId) || null,
     following: row.following === true,
     suggested: row.suggested === true,

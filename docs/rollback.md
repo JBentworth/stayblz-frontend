@@ -2,7 +2,7 @@
 
 ## Workout videos
 
-`FEATURE_WORKOUT_VIDEOS` defaults on. A missing `workoutVideos` key stays on. Set it to `off` in `/api/features` and Stayblz TV hides the workout rows. The horse profile hides its Workouts section. Nothing is embedded except the standard YouTube player, and Stayblz does not draw on top of that player.
+`FEATURE_WORKOUT_VIDEOS` defaults on. A missing `workoutVideos` key stays on. Set it to `off` in `/api/features` and Stayblz TV hides the workout rows. The horse profile hides its Workouts section. Empty rows are hidden, including Your horses when there is no match. Replays use `GET /api/tv/youtube`. Nothing is embedded except the standard YouTube player, and Stayblz does not draw on top of that player.
 
 ## Stallion breeding report
 

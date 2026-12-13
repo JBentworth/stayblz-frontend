@@ -268,6 +268,14 @@ a.cm-btn.cm-btn-primary:hover,
 .cm-sk-c { height: 14px; width: 70%; }
 .cm-skeleton.is-card .cm-sk-a { width: 100%; height: 160px; border-radius: 0; }
 .cm-skeleton.is-card .cm-sk-b, .cm-skeleton.is-card .cm-sk-c { margin: 0 18px; }
+.cm-horse-skel { display: grid; gap: 12px; padding: 16px; min-height: 420px; }
+.cm-horse-skel .care-kicker { color: var(--gx-text); }
+.cm-horse-skel .cm-sk { background: #b7d9ce; border: 1px solid #7fbfae; }
+.cm-horse-skel-photo { display: block; height: 220px; border-radius: 18px; }
+.cm-horse-skel-title { display: block; height: 28px; width: 55%; }
+.cm-horse-skel-line { display: block; height: 14px; width: 40%; }
+.cm-horse-skel-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.cm-horse-skel-stats .cm-sk { height: 64px; border-radius: 16px; }
 @keyframes cm-shimmer { to { background-position: -200% 0; } }
 .cm-spinner { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--gx-border-strong); border-top-color: var(--gx-accent); animation: cm-spin 0.8s linear infinite; vertical-align: -3px; }
 @keyframes cm-spin { to { transform: rotate(360deg); } }

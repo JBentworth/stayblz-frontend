@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
 import { api, ApiError } from "../../api";
@@ -12,7 +12,43 @@ import {
 } from "../../tv/workoutShare";
 import "./workout-rows.css";
 
-const ROW_ORDER = ["your-horses", "yours", "los-alamitos", "workouts-of-the-day", "today", "sales", "shows"];
+const ROW_ORDER = ["your-horses", "yours", "workouts-of-the-day", "workouts", "today", "los-alamitos", "races", "sales", "shows", "handicapping"];
+
+const ROW_TITLE: Record<string, string> = {
+  "your-horses": "Your horses",
+  yours: "Your horses",
+  "workouts-of-the-day": "Workouts of the day",
+  workouts: "Workouts of the day",
+  today: "Workouts of the day",
+  "los-alamitos": "Los Alamitos morning works",
+  races: "Races",
+  sales: "Sales under tack",
+  shows: "Shows",
+  handicapping: "Handicapping",
+};
+
+const CATEGORY_LABEL: Record<string, string> = {
+  workouts: "Workouts",
+  races: "Races",
+  sales: "Sales",
+  shows: "Shows",
+  handicapping: "Handicapping",
+};
+
+function rowCategory(id: string) {
+  const key = id.toLowerCase();
+  if (key.includes("race")) return "races";
+  if (key.includes("sale")) return "sales";
+  if (key.includes("show")) return "shows";
+  if (key.includes("handicap")) return "handicapping";
+  if (key === "your-horses" || key === "yours") return "";
+  return "workouts";
+}
+
+function clipsOf(item: Record<string, unknown>) {
+  const raw = item.workouts ?? item.clips ?? item.videos;
+  return Array.isArray(raw) ? raw : [];
+}
 
 function sortRows(rows: WorkoutRow[]) {
   return [...rows].sort((a, b) => {
@@ -33,10 +69,15 @@ function readRows(body: unknown): WorkoutRow[] {
   if (!Array.isArray(raw)) return [];
   return sortRows(raw.flatMap((row) => {
     if (!row || typeof row !== "object") return [];
-    const item = row as { id?: unknown; title?: unknown; workouts?: unknown };
-    const workouts = Array.isArray(item.workouts) ? item.workouts.map(parseWorkout).filter((clip): clip is Workout => !!clip) : [];
-    if (!workouts.length) return [];
-    return [{ id: typeof item.id === "string" ? item.id : workouts[0].id, title: typeof item.title === "string" ? item.title : "Workouts", workouts }];
+    const item = row as Record<string, unknown>;
+    const id = typeof item.id === "string" ? item.id : typeof item.category === "string" ? item.category : "";
+    const category = rowCategory(id || (typeof item.category === "string" ? item.category : ""));
+    const workouts = clipsOf(item).map(parseWorkout).filter((clip): clip is Workout => !!clip).map((clip) => (
+      clip.category ? clip : { ...clip, category }
+    ));
+    if (!workouts.length || !id) return [];
+    const title = typeof item.title === "string" && item.title.trim() ? item.title : ROW_TITLE[id] ?? "Clips";
+    return [{ id, title, workouts }];
   }));
 }
 
@@ -99,8 +140,8 @@ export function WorkoutShelf() {
   return (
     <section className="wk" aria-labelledby="wk-title">
       <div className="wk-head">
-        <p className="tvg-kicker">Workouts</p>
-        <h2 id="wk-title">Morning works and shows</h2>
+        <p className="tvg-kicker">Stayblz TV</p>
+        <h2 id="wk-title">Workouts & clips</h2>
       </div>
       <div className="wk-filters" role="group" aria-label="Filter workouts">
         <button type="button" aria-pressed={date === todayISO()} onClick={() => { setDate(date === todayISO() ? "" : todayISO()); setDateOpen(false); }}>Today</button>
@@ -127,23 +168,60 @@ export function WorkoutShelf() {
       )}
       {error && <p role="alert">{error}</p>}
       {rows === null && !error && <p role="status">Loading workouts…</p>}
-      {filtered ? (
-        <WorkoutRail title="Matching workouts" workouts={filtered} onOpen={setOpen} />
-      ) : (
-        rows?.map((row) => <WorkoutRail key={row.id} title={row.title} workouts={row.workouts} onOpen={setOpen} />)
+      {filtered && !filtered.length && !error && (
+        <div className="wk-empty gx-glass">
+          <h3>Nothing matches those filters</h3>
+          <p>Try another track, breed, or date.</p>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={() => { setTrack(""); setBreed(""); setDate(""); setTrackOpen(false); setDateOpen(false); }}>Reset filters</button>
+        </div>
       )}
-      {rows && !shown.length && !error && <p>No workout videos for that filter.</p>}
+      {filtered && filtered.length > 0 && (
+        <WorkoutRail title="Matching clips" workouts={filtered} onOpen={setOpen} />
+      )}
+      {!filtered && rows?.map((row) => <WorkoutRail key={row.id} title={row.title} workouts={row.workouts} onOpen={setOpen} />)}
+      {rows && !filtered && !shown.length && !error && <p>No clips yet.</p>}
       {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );
 }
 
 function WorkoutRail({ title, workouts, onOpen }: { title: string; workouts: Workout[]; onOpen: (workout: Workout) => void }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const wide = useWide();
+  const [edges, setEdges] = useState({ start: false, end: true });
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const sync = () => setEdges({ start: el.scrollLeft > 8, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 8 });
+    sync();
+    el.addEventListener("scroll", sync, { passive: true });
+    const onWheel = (event: WheelEvent) => {
+      const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0;
+      if (!horizontal || el.scrollWidth <= el.clientWidth) return;
+      el.scrollLeft += horizontal;
+      event.preventDefault();
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("scroll", sync);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [workouts.length]);
   if (!workouts.length) return null;
+  function nudge(direction: number) {
+    const el = scroller.current;
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: direction * Math.max(180, el.clientWidth * 0.8), behavior: reduce ? "auto" : "smooth" });
+  }
   return (
     <div className="wk-row">
       <h3>{title}</h3>
-      <div className="wk-rail">
+      <div className="wk-rail-wrap">
+        {wide && (
+          <button type="button" className="wk-arrow" aria-label={`Previous ${title}`} disabled={!edges.start} onClick={() => nudge(-1)}>‹</button>
+        )}
+        <div className="wk-rail" ref={scroller}>
         {workouts.map((workout) => (
           <button key={workout.id} type="button" className="wk-card" onClick={() => onOpen(workout)}>
             <span className="wk-frame">
@@ -157,9 +235,24 @@ function WorkoutRail({ title, workouts, onOpen }: { title: string; workouts: Wor
             {workout.sourceName && <small>Video: {workout.sourceName}</small>}
           </button>
         ))}
+        </div>
+        {wide && (
+          <button type="button" className="wk-arrow" aria-label={`Next ${title}`} disabled={!edges.end} onClick={() => nudge(1)}>›</button>
+        )}
       </div>
     </div>
   );
+}
+
+function useWide() {
+  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 801px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 801px)");
+    const sync = () => setWide(media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  return wide;
 }
 
 function posterSrc(workout: Workout) {
@@ -257,8 +350,10 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
   }
 
   const [playing, setPlaying] = useState(false);
+  const workoutClip = !workout.category || workout.category === "workouts";
   const pedigree = [workout.sire, workout.dam].filter(Boolean).join(" x ");
   const credit = workout.sourceName ? `Video: ${workout.sourceName}` : "";
+  const categoryLabel = CATEGORY_LABEL[workout.category] ?? workout.category;
   const embed = workout.playback?.embedUrl || (workout.youtubeId ? youtubeEmbedUrl(workout.youtubeId) : "");
   return createPortal(
     <div className="wk-player gx-layer" role="dialog" aria-modal="true" aria-labelledby="wk-player-title" data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"}>
@@ -282,10 +377,19 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
         <div className="wk-info-card gx-glass">
           <strong>{workout.horseName || workout.title}</strong>
           <ul className="wk-facts">
-            {pedigree && <li><span>Sire x dam</span><strong>{pedigree}</strong></li>}
-            {workout.trainer && <li><span>Trainer</span><strong>{workout.trainer}</strong></li>}
-            {workout.time && <li><span>Time</span><strong>{timeBadge(workout.time)}</strong></li>}
-            {workout.gate && <li><span>Gate</span><strong>{workout.gate}</strong></li>}
+            {workoutClip ? (
+              <>
+                {pedigree && <li><span>Sire x dam</span><strong>{pedigree}</strong></li>}
+                {workout.trainer && <li><span>Trainer</span><strong>{workout.trainer}</strong></li>}
+                {workout.time && <li><span>Time</span><strong>{timeBadge(workout.time)}</strong></li>}
+                {workout.gate && <li><span>Gate</span><strong>{workout.gate}</strong></li>}
+              </>
+            ) : (
+              <>
+                {workout.date && <li><span>Date</span><strong>{workout.date}</strong></li>}
+                {categoryLabel && <li><span>Category</span><strong>{categoryLabel}</strong></li>}
+              </>
+            )}
           </ul>
           {credit && workout.sourceUrl.startsWith("https://") && (
             <a className="wk-credit" href={workout.sourceUrl} target="_blank" rel="noreferrer">
@@ -307,7 +411,7 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
         {note && <p role="status">{note}</p>}
       </aside>
       <div className="wk-dock">
-        {workout.ownerId && (
+        {workoutClip && workout.ownerId && (
           <button type="button" className={`cm-btn${following ? "" : " cm-btn-primary"}`} aria-pressed={following} disabled={busy === "follow"} onClick={() => void follow()}>
             {following ? "Unfollow" : "Follow"}
           </button>

@@ -9,7 +9,6 @@ import {
   formatDuration,
   normalize,
   ordinal,
-  useReplays,
   winnerOf,
   type Replay,
 } from "../components/tv/replays";
@@ -189,7 +188,9 @@ export default function StayblzTV() {
   const now = useClock(upcoming);
 
   /* ---------- Replays, search & filters (kept in the address) ---------- */
-  const { loading: replaysLoading, error: replaysError, replays, reload } = useReplays();
+  const replays: Replay[] = [];
+  const replaysLoading = false;
+  const replaysError = "";
   const [params, setParams] = useSearchParams();
   const urlHorse = (params.get("horse") ?? "").slice(0, 60);
   const [horse, setHorse] = useState(urlHorse);
@@ -201,9 +202,9 @@ export default function StayblzTV() {
   }, [horse]);
   const track = params.get("track") ?? "";
   const surface = params.get("surface") ?? "";
-  const hasRaceReplays = replays.length > 0;
-  /** "" = race replays (only when there are any); "all" = every YouTube channel; otherwise one channel id. */
-  const yt = params.get("yt") || (hasRaceReplays ? "" : "all");
+  const hasRaceReplays = false;
+  /** Replays are the track channels from GET /api/tv/youtube. There is no /api/tv/replays. */
+  const yt = params.get("yt") || "all";
   /** Broadcast type filter (?type=): "all" or a video kind. */
   const typeParam = params.get("type");
   const watchId = params.get("watch") ?? "";
@@ -819,7 +820,7 @@ export default function StayblzTV() {
           <div className="tvg-empty" role="alert">
             <h3>Replays could not be loaded.</h3>
             <p>{replaysError}</p>
-            <button type="button" className="tvg-btn" onClick={reload}>Try again</button>
+            <button type="button" className="tvg-btn" onClick={youtube.reload}>Try again</button>
           </div>
         ) : !shown.length ? (
           <div className="tvg-empty">
