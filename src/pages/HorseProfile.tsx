@@ -93,7 +93,7 @@ export default function HorseProfile() {
     return (
       <div className="cm cm-horse-page" role="status" aria-label="Loading this horse">
         <section className="cm-horse-hero gx-glass cm-horse-skel" aria-hidden="true">
-          <p className="care-kicker">Loading this horse</p>
+          <p className="care-kicker">Loading this horse…</p>
           <span className="cm-sk cm-horse-skel-photo" />
           <span className="cm-sk cm-horse-skel-title" />
           <span className="cm-sk cm-horse-skel-line" />
