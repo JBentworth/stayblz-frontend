@@ -139,8 +139,9 @@
   background: transparent;
   color: inherit;
   text-align: left;
-  cursor: pointer;
 }
+.wk-card > button { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; text-align: left; }
+.wk-card a { color: inherit; font-weight: 750; overflow-wrap: anywhere; }
 .wk-frame {
   position: relative;
   display: block;

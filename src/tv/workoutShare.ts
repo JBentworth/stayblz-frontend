@@ -26,6 +26,8 @@ export type Workout = {
   /** The signed-in owner still has to confirm this clip is their horse. Never verified. */
   suggested: boolean;
   verified: false;
+  /** Unclaimed workout-horse stub. Present only when the clip is indexed. */
+  indexHorseId?: string | null;
   playback?: { kind: "youtube" | "file" | "link"; embedUrl?: string; mediaPath?: string; posterPath?: string; url?: string };
 };
 
@@ -138,6 +140,7 @@ export function parseWorkout(raw: unknown): Workout | null {
     following: row.following === true,
     suggested: row.suggested === true,
     verified: false,
+    indexHorseId: text(row.indexHorseId) || text(row.workoutIndexHorseId) || null,
     playback: {
       kind,
       embedUrl: typeof playbackRaw?.embedUrl === "string" ? playbackRaw.embedUrl : undefined,

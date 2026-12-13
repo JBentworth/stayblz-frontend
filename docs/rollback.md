@@ -8,6 +8,10 @@
 
 `FEATURE_WORKOUT_VIDEOS` defaults on. A missing `workoutVideos` key stays on. Set it to `off` in `/api/features` and Stayblz TV hides the workout rows. The horse profile hides its Workouts section. Empty rows are hidden, including Your horses when there is no match. Replays use `GET /api/tv/youtube`. Nothing is embedded except the standard YouTube player, and Stayblz does not draw on top of that player.
 
+## Workout horse page
+
+`workoutHorseIndex` missing stays on. Set it to false in `/api/features` and `/workout-horses/:id` is not found. The page reads `GET /api/workout-horses/:id`. Follow and confirm use that same API. A clip on Stayblz TV opens this page when the clip has an index id. To remove the page, revert this pull request.
+
 ## Stallion breeding report
 
 `FEATURE_STALLION_BREEDING_REPORT` defaults on. Set it to `off` and restart the API so `/api/features` returns `stallionBreedingReport: false` and the breeding-report routes answer 404. The stallion page then hides the Breeding report card, the request-access form, and the staff decision form. A missing key stays on. Stayblz does not submit the report.

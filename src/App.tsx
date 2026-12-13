@@ -56,6 +56,7 @@ const Paddock = page(() => import("./pages/Paddock"));
 const GuestPaddock = page(() => import("./pages/Paddock").then((m) => ({ default: m.GuestPaddock })));
 const Stallions = page(() => import("./pages/Stallions"));
 const StayblzTV = page(() => import("./pages/StayblzTV"));
+const WorkoutHorsePage = page(() => import("./pages/WorkoutHorse"));
 const Billing = page(() => import("./pages/Billing"));
 const BillingInvoice = page(() => import("./pages/BillingInvoice"));
 const PayLink = page(() => import("./pages/PayLink"));
@@ -320,6 +321,7 @@ export default function App() {
         <Route path="/my-racing" element={<MyRacing />} />
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/stallions/*" element={<Stallions />} />
+        <Route path="/workout-horses/:id" element={<WorkoutHorsePage />} />
         <Route path="/tv/workouts/:workoutId" element={<StayblzTV />} />
         <Route path="/tv" element={<StayblzTV />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}
