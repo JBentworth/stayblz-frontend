@@ -252,9 +252,14 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
     await fullPageShot(page, `/opt/cursor/artifacts/catalog-v2-${width}.png`);
     if (width === 1280) {
       await page.emulateMedia({ media: "print" });
-      await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v2-print.png", fullPage: true, animations: "disabled" });
       await expect(page.locator(".sc-sheet-mark")).toBeVisible();
       await expect(page.locator(".sc-site")).toBeVisible();
+      await expect(page.locator(".sc-brand")).toBeVisible();
+      await expect(page.getByRole("button", { name: /Overview|Back/ })).toBeHidden();
+      await expect(page.getByText("Fixture catalog page")).toBeHidden();
+      await expect(page.getByText("Now racing as Fixture Palace")).toBeHidden();
+      await expect(page.getByText("How to read this page")).toBeHidden();
+      await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v2-print.png", fullPage: true, animations: "disabled" });
       await page.emulateMedia({ media: "screen" });
     }
   }

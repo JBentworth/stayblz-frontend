@@ -730,13 +730,48 @@ a.sc-entry-name {
 }
 
 @media print {
+  .gx-ambient,
+  .gx-header,
+  .gx-sidebar,
+  .gx-tabbar,
+  .gx-footer,
+  .gx-pagebar,
+  .gx-progress,
+  .gx-alert,
   .sc-no-print,
+  .sc-actions,
   .sc-tools,
+  .sc-key,
+  .sc-racing,
+  .auc-example,
   .sc-section .auc-example { display: none !important; }
+  .gx-shell,
+  .gx-main,
+  .gx-main.is-app,
+  .gx-content,
+  .gx-page,
+  .ws-page {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .sc-page {
+    max-width: none;
+    width: 100%;
+    gap: 10px;
+    padding: 0 !important;
+  }
   .sc-paper {
     background: #fff !important;
     color: #000 !important;
     box-shadow: none;
+    width: 100%;
+    max-width: none;
   }
   .sc-sheet-mark,
   .sc-foot .sc-site,

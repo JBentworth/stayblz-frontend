@@ -104,9 +104,11 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
   return (
     <>
       {example && (
-        <ExampleNote>
-          Fixture catalog page, copied from the Hip 155 yearling page (Omaha Beach x Blenheim Palace). The names and the race record on this sample are not this horse's record.
-        </ExampleNote>
+        <div className="sc-no-print">
+          <ExampleNote>
+            Fixture catalog page, copied from the Hip 155 yearling page (Omaha Beach x Blenheim Palace). The names and the race record on this sample are not this horse's record.
+          </ExampleNote>
+        </div>
       )}
       <div className="sc-actions sc-no-print">
         <ResultBadge status={page.result?.status} price={page.result?.price} currency={page.result?.currency} buyer={page.result?.buyer} />
@@ -335,7 +337,7 @@ function RacingCard({ page, example }: { page: SaleCatalogPage; example: boolean
   if (!racing || !record) return null;
   const line = [record.starts != null ? `${record.starts} starts` : "", [record.wins, record.places, record.shows].every((n) => n != null) ? `${record.wins}-${record.places}-${record.shows}` : "", record.earnings != null ? money(record.earnings, record.currency) : ""].filter(Boolean).join(" · ");
   return (
-    <section className="sc-racing gx-glass" aria-labelledby="sc-racing-title">
+    <section className="sc-racing gx-glass sc-no-print" aria-labelledby="sc-racing-title">
       <h2 id="sc-racing-title">
         Now racing as{" "}
         {racing.href ? <Link to={racing.href}>{racing.name}</Link> : racing.name}
