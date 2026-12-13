@@ -74,7 +74,7 @@ export default function HorsePapers({ horseId, horseName }: { horseId: string; h
       .list(horseId)
       .then((r) => {
         if (!live) return;
-        setList(r.papers);
+        setList(Array.isArray(r?.papers) ? r.papers : []);
       })
       .catch((e) => live && setError(errorText(e, "The papers couldn't be loaded.")))
       .finally(() => live && setLoading(false));

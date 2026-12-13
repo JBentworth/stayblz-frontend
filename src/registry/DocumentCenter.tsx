@@ -1,8 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useSearchParams } from "react-router-dom";
 import { ApiError } from "../api";
 import { OWNERSHIP_DISCLAIMER } from "../care/api";
 import Modal from "../components/Modal";
 import { community, errorText, type HorseDetail } from "../components/community/api";
+import { useFeatures } from "../features/flags";
+import { isJockeyClub, jcProgressKey, loadDraft, needsIdentity, nextFiling } from "./filingWizard";
 import {
   VAULT_TYPES,
   documentCenterApi,
@@ -25,6 +29,8 @@ import "../care/care.css";
 import "./document-center.css";
 
 const PdfPreview = lazy(() => import("./PdfPreview"));
+const FilingWizard = lazy(() => import("./FilingWizard"));
+const JockeyClubMessages = lazy(() => import("./FilingWizard").then((mod) => ({ default: mod.JockeyClubMessages })));
 
 /** Registry forms for this horse's breed, plus a private file vault. Hidden when the feature flag is off. */
 export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail; onBreed: (breed: string) => void }) {
@@ -35,6 +41,11 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
   const [open, setOpen] = useState<RegistryForm | null>(null);
   const [vault, setVault] = useState<VaultFile[] | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [wizard, setWizard] = useState<RegistryForm | null>(null);
+  const [jcTick, setJcTick] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const autoOpened = useRef(false);
+  const flags = useFeatures();
 
   function load() {
     let live = true;
@@ -45,8 +56,8 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
       .then((body) => {
         if (!live) return;
         setNeedBreed(false);
-        setRegistry(body.registry);
-        setGroups(body.groups ?? []);
+        setRegistry(typeof body?.registry === "string" ? body.registry : "");
+        setGroups(Array.isArray(body?.groups) ? body.groups.filter((group) => group && typeof group === "object") : []);
       })
       .catch((err) => {
         if (!live) return;
@@ -72,6 +83,18 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
 
   useEffect(() => load(), [horse.id, horse.breed]);
 
+  useEffect(() => {
+    if (autoOpened.current || !groups || params.get("file") !== "next") return;
+    const list = groups.flatMap((group) => group.documents.map((doc) => ({ ...doc, category: group.category })));
+    const next = nextFiling(list, horse);
+    if (!next) return;
+    autoOpened.current = true;
+    setWizard(next);
+    const copy = new URLSearchParams(params);
+    copy.delete("file");
+    setParams(copy, { replace: true });
+  }, [groups, horse, params, setParams]);
+
   if (hidden) return null;
 
   return (
@@ -96,19 +119,30 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
       {!needBreed && !open && groups && groups.length === 0 && !error && (
         <p className="care-note">No registry forms for this horse.</p>
       )}
+      {!needBreed && !open && groups && groups.length > 0 && flags.filingWizard && (
+        <>
+          <JcProgress horseId={horse.id} tick={jcTick} forms={groups.flatMap((group) => (Array.isArray(group.documents) ? group.documents : []).map((doc) => ({ ...doc, category: group.category })))} onConfirm={(doc) => {
+            localStorage.removeItem(jcProgressKey(horse.id, doc.key));
+            setJcTick((value) => value + 1);
+            void documentCenterApi.setStatus(horse.id, doc.key, { status: "submitted", method: "online" }).then(() => load());
+          }} />
+          <FileNext horse={horse} registry={registry} forms={groups.flatMap((group) => (Array.isArray(group.documents) ? group.documents : []).map((doc) => ({ ...doc, category: group.category })))} onStart={setWizard} />
+        </>
+      )}
       {!needBreed && !open && groups && groups.length > 0 && (
         <div className="dc-groups">
           {groups.map((group) => (
             <section key={group.category} aria-label={group.category}>
               <h3>{titleCase(group.category)}</h3>
               <ul className="dc-forms">
-                {group.documents.map((doc) => {
+                {(Array.isArray(group.documents) ? group.documents : []).map((doc) => {
                   const total = doc.prefill?.total ?? 0;
                   const filled = doc.prefill?.filled ?? 0;
                   const width = total ? Math.round((filled / total) * 100) : 0;
+                  const form = { ...doc, category: group.category };
                   return (
                     <li key={doc.key}>
-                      <button type="button" className="dc-form" onClick={() => setOpen(doc)}>
+                      <button type="button" className="dc-form" onClick={() => (flags.filingWizard ? setWizard(form) : setOpen(form))}>
                         <span className="dc-form-icon" aria-hidden="true">
                           <DocIcon />
                         </span>
@@ -128,9 +162,84 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
           ))}
         </div>
       )}
+      {flags.filingWizard && isJockeyClub(registry) && (
+        <Suspense fallback={null}>
+          <JockeyClubMessages horse={horse} />
+        </Suspense>
+      )}
       <Vault horseId={horse.id} files={vault} onChange={setVault} />
       <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
+      {wizard && (
+        <Suspense fallback={<p role="status">Opening the filing…</p>}>
+          <FilingWizard horse={horse} doc={wizard} registry={registry} onClose={() => setWizard(null)} onSubmitted={() => load()} onJcOpened={() => {
+            localStorage.setItem(jcProgressKey(horse.id, wizard.key), "1");
+            setWizard(null);
+            setJcTick((value) => value + 1);
+          }} />
+        </Suspense>
+      )}
     </section>
+  );
+}
+
+function FileNext({
+  horse,
+  registry,
+  forms,
+  onStart,
+}: {
+  horse: HorseDetail;
+  registry: string;
+  forms: RegistryForm[];
+  onStart: (doc: RegistryForm) => void;
+}) {
+  const next = nextFiling(forms, horse);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { setSlot(document.getElementById("file-next-slot")); }, [horse.id, next?.key]);
+  if (!next) return null;
+  const resume = !!loadDraft(horse.id, next.key);
+  const jc = isJockeyClub(registry);
+  const kind = /transfer/i.test(`${next.key} ${next.title}`)
+    ? "Transfer"
+    : needsIdentity(next)
+      ? (jc ? "Jockey Club registration" : "AQHA registration")
+      : titleCase(next.title);
+  const control = (
+    <div className="fw-next">
+      <button type="button" className="cm-btn cm-btn-primary" onClick={() => onStart(next)}>
+        <span>{resume ? "Continue filing" : "File next"}</span>
+        <small>{kind}</small>
+      </button>
+      <a href="#horse-documents">Other forms</a>
+    </div>
+  );
+  return slot ? createPortal(control, slot) : control;
+}
+
+function JcProgress({
+  horseId,
+  forms,
+  tick,
+  onConfirm,
+}: {
+  horseId: string;
+  forms: RegistryForm[];
+  tick: number;
+  onConfirm: (doc: RegistryForm) => void;
+}) {
+  const pending = forms.filter((doc) => localStorage.getItem(jcProgressKey(horseId, doc.key)) === "1" && doc.filing?.status !== "submitted" && doc.filing?.status !== "accepted");
+  if (!pending.length || tick < 0) return null;
+  return (
+    <div className="fw-jc-alert gx-glass">
+      {pending.map((doc) => (
+        <div key={doc.key}>
+          <p className="care-kicker">In progress at the Jockey Club</p>
+          <strong>{titleCase(doc.title)}</strong>
+          <p className="care-note">Stayblz does not show this form as verified.</p>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={() => onConfirm(doc)}>I submitted it</button>
+        </div>
+      ))}
+    </div>
   );
 }
 

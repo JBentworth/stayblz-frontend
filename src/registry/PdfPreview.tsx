@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { GlassDate } from "./DocumentCenter";
 import {
   applyFieldEdits,
   groupFields,
@@ -9,7 +11,7 @@ import {
   type FormField,
 } from "./pdfForm";
 
-type Spot = { name: string; page: number; left: number; top: number; width: number; height: number };
+type Spot = { name: string; page: number; left: number; top: number; width: number; height: number; pageWidth: number; pageHeight: number };
 
 /** Full-screen preview of a prefilled registry PDF, with the fillable boxes beside it. */
 export default function PdfPreview({
@@ -31,6 +33,9 @@ export default function PdfPreview({
   const [active, setActive] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [fieldsOpen, setFieldsOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const phone = usePhone();
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -80,8 +85,8 @@ export default function PdfPreview({
 
   const groups = groupFields(fields);
 
-  return (
-    <div className="pdf-preview" role="dialog" aria-modal="true" aria-labelledby="pdf-preview-title" ref={rootRef}>
+  return createPortal(
+    <div className={`pdf-preview gx-layer${phone && fieldsOpen ? " is-fields" : ""}`} data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"} role="dialog" aria-modal="true" aria-labelledby="pdf-preview-title" ref={rootRef}>
       <header className="pdf-preview-bar">
         <h2 id="pdf-preview-title">{title}</h2>
         <button type="button" className="pdf-icon" aria-label="Close" onClick={onClose}>
@@ -89,11 +94,11 @@ export default function PdfPreview({
         </button>
       </header>
       <div className="pdf-preview-body">
-        <div className="pdf-pages gx-glass" aria-label="Form preview">
-          {preview ? <PdfCanvas bytes={preview} active={active} /> : <p role="status">Preparing the form…</p>}
+        <div className="pdf-pages gx-glass pdf-zoom" aria-label="Form preview">
+          {preview ? <Pinch><PdfCanvas bytes={preview} active={active} /></Pinch> : <div className="jc-skel" role="status">Preparing the form…</div>}
         </div>
-        <aside className="pdf-fields gx-glass">
-          <p className="care-note">Your edits are on this copy only. Check every value before you sign.</p>
+        <aside className="pdf-fields gx-glass" hidden={phone && !fieldsOpen}>
+          {!phone && <p className="care-note">Your edits are on this copy only. Check every value before you sign.</p>}
           {error && <p className="cm-error" role="alert">{error}</p>}
           <div className="pdf-field-list">
             {groups.map((group) => (
@@ -138,12 +143,19 @@ export default function PdfPreview({
                       ) : (
                         <label className="dc-field">
                           <span className="pdf-sr">{field.label}</span>
+                          {field.kind === "date" ? (
+                            <GlassDate label={field.label} value={current.value} onChange={(value) => { setActive(field.name); setValues((prev) => ({ ...prev, [field.name]: { ...current, value } })); }} />
+                          ) : (
                           <input
                             value={current.value}
+                            type={/email/i.test(field.name) ? "email" : "text"}
+                            inputMode={/email/i.test(field.name) ? "email" : /phone|zip|member|microchip|id/i.test(field.name) ? "numeric" : "text"}
+                            autoComplete={/email/i.test(field.name) ? "email" : /phone/i.test(field.name) ? "tel" : "off"}
                             placeholder="You fill this in"
                             onFocus={() => setActive(field.name)}
                             onChange={(event) => setValues((prev) => ({ ...prev, [field.name]: { ...current, value: event.target.value } }))}
                           />
+                          )}
                           {!current.value && <small>You fill this in</small>}
                         </label>
                       )}
@@ -156,6 +168,7 @@ export default function PdfPreview({
           </div>
         </aside>
       </div>
+      {phone && <p className="pdf-preview-note">Your edits are on this copy only. Check every value before you sign.</p>}
       <footer className="pdf-preview-bar pdf-preview-actions">
         <button
           type="button"
@@ -169,20 +182,42 @@ export default function PdfPreview({
         >
           {busy === "download" ? "Saving…" : "Download PDF"}
         </button>
-        <button type="button" className="cm-btn" onClick={() => window.print()}>Print</button>
-        <button
-          type="button"
-          className="cm-btn"
-          onClick={() => {
-            setValues(baseline);
-            setActive("");
-          }}
-        >
-          Reset to Stayblz values
-        </button>
+        {phone && (
+          <button type="button" className="cm-btn pdf-fields-toggle" onClick={() => setFieldsOpen((open) => !open)}>
+            {fieldsOpen ? "Hide fields" : "Edit fields"}
+          </button>
+        )}
+        {phone ? (
+          <div className="pdf-more">
+            <button type="button" className="pdf-icon" aria-label="More actions" aria-expanded={more} onClick={() => setMore((open) => !open)}>•••</button>
+            {more && (
+              <div className="pdf-menu gx-glass" role="menu">
+                <button type="button" className="cm-btn" role="menuitem" onClick={() => { setMore(false); window.print(); }}>Print</button>
+                <button type="button" className="cm-btn" role="menuitem" onClick={() => { setValues(baseline); setActive(""); setMore(false); }}>Reset to Stayblz values</button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <button type="button" className="cm-btn" onClick={() => window.print()}>Print</button>
+            <button type="button" className="cm-btn" onClick={() => { setValues(baseline); setActive(""); }}>Reset to Stayblz values</button>
+          </>
+        )}
       </footer>
-    </div>
+    </div>,
+    document.body,
   );
+}
+
+function usePhone() {
+  const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 800px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 800px)");
+    const sync = () => setPhone(media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  return phone;
 }
 
 function PdfCanvas({ bytes, active }: { bytes: Uint8Array; active: string }) {
@@ -236,6 +271,8 @@ function PdfCanvas({ bytes, active }: { bytes: Uint8Array; active: string }) {
             top: Math.min(y1, y2),
             width: Math.abs(x2 - x1),
             height: Math.abs(y2 - y1),
+            pageWidth: viewport.width,
+            pageHeight: viewport.height,
           });
         }
       }
@@ -263,12 +300,38 @@ function mark(host: HTMLDivElement, spots: Spot[], active: string) {
   if (!page) return;
   const hot = document.createElement("div");
   hot.className = "pdf-hot";
-  hot.style.left = `${spot.left}px`;
-  hot.style.top = `${spot.top}px`;
-  hot.style.width = `${spot.width}px`;
-  hot.style.height = `${spot.height}px`;
+  hot.style.left = `${(spot.left / spot.pageWidth) * 100}%`;
+  hot.style.top = `${(spot.top / spot.pageHeight) * 100}%`;
+  hot.style.width = `${(spot.width / spot.pageWidth) * 100}%`;
+  hot.style.height = `${(spot.height / spot.pageHeight) * 100}%`;
   page.appendChild(hot);
   page.scrollIntoView({ block: "nearest" });
+}
+
+function Pinch({ children }: { children: ReactNode }) {
+  const [scale, setScale] = useState(1);
+  const start = useRef<{ dist: number; scale: number } | null>(null);
+  function distance(event: React.TouchEvent) {
+    const [a, b] = [event.touches[0], event.touches[1]];
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  }
+  return (
+    <div
+      className="pdf-pinch"
+      onTouchStart={(event) => {
+        if (event.touches.length === 2) start.current = { dist: distance(event), scale };
+      }}
+      onTouchMove={(event) => {
+        if (event.touches.length === 2 && start.current) {
+          const next = start.current.scale * (distance(event) / start.current.dist);
+          setScale(Math.min(3, Math.max(1, next)));
+        }
+      }}
+      onTouchEnd={() => { start.current = null; }}
+    >
+      <div style={{ transform: `scale(${scale})`, transformOrigin: "top center" }}>{children}</div>
+    </div>
+  );
 }
 
 function previewStamp(bytes: Uint8Array) {

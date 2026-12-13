@@ -230,6 +230,9 @@ export function HorseCard({
         {careHref && horse.role !== "coowner" && (
           <Link className="cm-btn cm-btn-sm" to={careHref}>Care</Link>
         )}
+        {showOwnerTools && horse.mine && flags.filingWizard && (
+          <Link className="cm-btn cm-btn-primary fw-card-next" to={`/community/horses/${horse.id}?file=next`}>File next</Link>
+        )}
         {showOwnerTools && !breedIsLocked(live) && (
           <BreedPicker horse={live} onSaved={(patch) => setLive((cur) => ({ ...cur, ...patch }))} />
         )}

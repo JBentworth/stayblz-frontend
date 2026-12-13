@@ -97,6 +97,8 @@
 .cm-btn:active { transform: scale(0.97); }
 .cm-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 .cm-btn-sm { height: 34px; padding: 0 12px; font-size: 0.8rem; border-radius: 10px; }
+a.fw-card-next { min-height: 48px; height: auto; width: 100%; margin-top: 8px; }
+.cm-horse-identity h1 { overflow-wrap: anywhere; }
 .cm-btn-primary { border-color: transparent; color: var(--gx-accent-ink); background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); box-shadow: 0 8px 22px -10px var(--gx-accent); }
 .cm-btn-primary:hover { background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); filter: brightness(1.08); }
 /* Link colors (.st-page a, .cm a) would otherwise paint this gradient button green or inherited text. */

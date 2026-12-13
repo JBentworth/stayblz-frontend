@@ -89,7 +89,7 @@ test("a prefilled PDF opens for editing, then download and reset", async ({ page
     if (path === "/api/auth/me" || path === "/api/auth/session") {
       return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
     }
-    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, aiMarkings: false } });
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, aiMarkings: false, filingWizard: false } });
     if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse } });
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
     if (path === `/api/my-horses/${QH}/registry-documents`) return route.fulfill({ json: docs });
@@ -150,5 +150,6 @@ test("a prefilled PDF opens for editing, then download and reset", async ({ page
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await dialog.screenshot({ path: "/opt/cursor/artifacts/pdf-preview-390.png" });
+  await dialog.getByRole("button", { name: "Edit fields" }).click();
   await dialog.locator(".pdf-fields").screenshot({ path: "/opt/cursor/artifacts/pdf-preview-390-fields.png" });
 });

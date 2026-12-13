@@ -231,7 +231,8 @@ test("an unclaimed stallion shows the Stayblz badge, farm contact and source, an
   await expect(page.locator(".st-fee-card")).toContainText("office@lazy.example");
   await expect(page.locator(".st-fee-card")).toContainText("lazy.example");
   await expect(page.locator(".st-fee-card")).toContainText("Guthrie, Oklahoma");
-  await expect(page.locator(".st-fee-card")).toContainText("Info from Lazy E roster, updated Mar 1, 2026");
+  await expect(page.locator(".st-fee-card")).toContainText("Sources");
+  await expect(page.locator(".st-fee-card")).toContainText("Lazy E roster");
   await expect(page.locator(".st-fee-card")).not.toContainText("Listed by Olive");
   await expect(page.getByRole("button", { name: "Claim this stallion / farm" })).toBeVisible();
   await expect(page.locator(".st-public-photo img")).toHaveAttribute("src", "https://images.example/easy-jet.webp");

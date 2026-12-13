@@ -33,6 +33,7 @@ export type SubmissionChannel = {
 export type RegistryForm = {
   key: string;
   title: string;
+  category?: string;
   officialPageUrl?: string | null;
   onlineUrl?: string | null;
   pdfUrl?: string | null;
@@ -118,7 +119,7 @@ export const STATUS_STEPS: { status: FilingStatus; label: string }[] = [
 const SMALL_WORDS = new Set(["of", "and", "the", "a", "an", "for", "to", "on"]);
 
 export function titleCase(title: string) {
-  return title
+  return String(title ?? "")
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean)
@@ -128,7 +129,7 @@ export function titleCase(title: string) {
 
 export function feeLine(doc: RegistryForm) {
   if (doc.feeNote) return doc.feeNote;
-  const fees = (doc.fees ?? []).filter((fee) => typeof fee.amountUsd === "number");
+  const fees = (Array.isArray(doc.fees) ? doc.fees : []).filter((fee) => fee && typeof fee.amountUsd === "number");
   if (!fees.length) return "Check current fee";
   const first = fees[0];
   const who = first.memberOrNot && first.memberOrNot !== "all" ? ` ${first.memberOrNot}` : "";

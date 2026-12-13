@@ -22,9 +22,9 @@ type Tab = "register" | "transfer" | "documents";
 const isTransfer = (doc: RegistryDocument) => /transfer/i.test(doc.category);
 
 /** My horses → horse profile → Register, Transfer, and Documents. One registry per breed. */
-export default function RegistrySection({ horse, onBreed }: { horse: HorseDetail; onBreed?: (patch: BreedPatch) => void }) {
+export default function RegistrySection({ horse, onBreed, documentsOnly = false }: { horse: HorseDetail; onBreed?: (patch: BreedPatch) => void; documentsOnly?: boolean }) {
   const breed = lockedBreed(horse.breed);
-  const [tab, setTab] = useState<Tab>(() => (window.location.hash === "#papers" ? "documents" : "register"));
+  const [tab, setTab] = useState<Tab>(() => (documentsOnly || window.location.hash === "#papers" ? "documents" : "register"));
   const [docs, setDocs] = useState<RegistryDocument[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<RegistryDocument | null>(null);
@@ -64,11 +64,13 @@ export default function RegistrySection({ horse, onBreed }: { horse: HorseDetail
       <BreedPicker horse={horse} withConfirm={false} onSaved={(patch) => onBreed?.(patch)} />
       <div className="cm-seg reg-seg" role="tablist" aria-label="Registry">
         {(
-          [
-            ["register", "Register"],
-            ["transfer", "Transfer"],
-            ["documents", "Documents"],
-          ] as const
+          (documentsOnly
+            ? [["documents", "Documents"]]
+            : [
+                ["register", "Register"],
+                ["transfer", "Transfer"],
+                ["documents", "Documents"],
+              ]) as ["register" | "transfer" | "documents", string][]
         ).map(([id, label]) => (
           <button
             key={id}
@@ -125,9 +127,11 @@ export default function RegistrySection({ horse, onBreed }: { horse: HorseDetail
 }
 
 function DocumentCard({ doc, months, onStart }: { doc: RegistryDocument; months: number | null; onStart: () => void }) {
+  const destination = doc.destination ?? {};
+  const attachments = Array.isArray(doc.attachments) ? doc.attachments : [];
   const href = officialUrl(doc.officialLink);
-  const email = filingEmail(doc.destination.email);
-  const mail = doc.destination.mail && !/unconfirmed/i.test(doc.destination.mail) ? doc.destination.mail : "";
+  const email = filingEmail(destination.email);
+  const mail = destination.mail && !/unconfirmed/i.test(destination.mail) ? destination.mail : "";
   const warning = deadlineWarning(doc, months);
   const fee = feeLine(doc);
   return (
@@ -142,11 +146,11 @@ function DocumentCard({ doc, months, onStart }: { doc: RegistryDocument; months:
       </div>
       {doc.notes?.[0] && <p>{doc.notes[0]}</p>}
       <p><strong>Who signs. </strong>{doc.whoSigns}</p>
-      {doc.attachments.length > 0 && (
+      {attachments.length > 0 && (
         <>
           <p className="care-kicker">Attachments</p>
           <ul>
-            {doc.attachments.map((item) => <li key={item}>{item}</li>)}
+            {attachments.map((item) => <li key={item}>{item}</li>)}
           </ul>
         </>
       )}
@@ -157,8 +161,8 @@ function DocumentCard({ doc, months, onStart }: { doc: RegistryDocument; months:
       {warning && <p className="care-note" role="status">{warning}</p>}
       <div className="reg-where">
         <p className="care-kicker">Where to send</p>
-        {doc.destination.portal && href && <p><a href={href}>{doc.destination.portal}</a></p>}
-        {doc.destination.portal && !href && <p>{doc.destination.portal}</p>}
+        {destination.portal && href && <p><a href={href}>{destination.portal}</a></p>}
+        {destination.portal && !href && <p>{destination.portal}</p>}
         {mail && <p>{mail}</p>}
         {email && <p><a href={`mailto:${email}`}>{email}</a></p>}
       </div>
