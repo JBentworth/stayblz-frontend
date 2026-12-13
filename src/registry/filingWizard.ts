@@ -72,11 +72,12 @@ export function wizardSteps(doc: RegistryForm, registry: string): WizardStep[] {
     steps.push({ id: "photos", label: "Photos" });
     steps.push({ id: "markings", label: "Markings" });
   }
-  steps.push({ id: "details", label: "Details" });
-  for (const label of doc.prefill?.missing ?? []) {
+  const missing = doc.prefill?.missing ?? [];
+  steps.push({ id: "details", label: missing.length ? "Details" : "Review" });
+  for (const label of missing) {
     steps.push({ id: "field", label, field: label, certificate: /breeder/i.test(label) });
   }
-  steps.push({ id: "options", label: "Options" });
+  if (missing.length) steps.push({ id: "options", label: "Options" });
   if (hasCardFields(doc, registry)) steps.push({ id: "payment", label: "Payment" });
   if (jc) {
     steps.push({ id: "workspace", label: "Jockey Club" });
@@ -136,11 +137,11 @@ export function tapCount(input: {
   let taps = 1;
   if (input.identity && !input.photosReady) taps += 1;
   if (input.identity && !input.markingsConfirmed) taps += 1;
-  taps += 1;
+  if (input.missing > 0) taps += 1;
   taps += input.missing;
   taps += 1;
   if (input.card) taps += 1;
-  taps += input.jc ? 2 : 3;
+  taps += 2;
   return taps;
 }
 

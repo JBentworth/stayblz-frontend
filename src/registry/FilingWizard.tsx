@@ -272,7 +272,17 @@ export default function FilingWizard({
         <div key={`${step.id}-${step.label}`} className="fw-step-pane">
         {step.id === "photos" && <Photos photos={photos} onFile={addPhoto} />}
         {step.id === "markings" && <Markings photos={photos} horseId={horse.id} onAccept={() => void acceptMarkings()} />}
-        {step.id === "details" && <Details horse={horse} markings={photos.confirmed ? photos.draft : ""} onYes={advance} />}
+        {step.id === "details" && (
+          <Details
+            horse={horse}
+            markings={photos.confirmed ? photos.draft : ""}
+            speed={(doc.prefill?.missing ?? []).length ? undefined : speed}
+            jc={jc}
+            rush={doc.rush?.amountUsd}
+            onYes={advance}
+            onSpeed={(next) => { setSpeed(next); holdThen(advance); }}
+          />
+        )}
         {step.id === "field" && (
           <FieldQuestion
             label={step.field || step.label}
@@ -349,20 +359,22 @@ function Photos({ photos, onFile }: { photos: ReturnType<typeof useRegistrationP
         <span className="fw-count" aria-label={`${done} of 4 photos`}>{done}/4</span>
       </div>
       <p className="care-note">Upload up to four at once. They land in order: Front, Rear, Left side, Right side. This step moves on when all four are in.</p>
-      <label className="cm-btn cm-btn-primary fw-library">
-        Upload from library
-        <input className="dc-file" type="file" accept="image/*" multiple aria-label="Upload from library" onChange={(event) => {
-          const files = [...(event.target.files ?? [])].slice(0, 4);
-          files.forEach((file, index) => onFile(REG_ANGLES[index], file));
-          event.target.value = "";
-        }} />
-      </label>
       <div className="fw-photos">
         {REG_ANGLES.map((angle) => (
           <CameraTile key={angle} angle={angle} preview={photos.slots[angle].preview} busy={photos.slots[angle].checking} onFile={(file) => onFile(angle, file)} />
         ))}
       </div>
       <p className="care-note">Tap a tile only if a side is in the wrong place, or to use the camera.</p>
+      <div className="fw-dock">
+        <label className="cm-btn cm-btn-primary fw-library">
+          Upload from library
+          <input className="dc-file" type="file" accept="image/*" multiple aria-label="Upload from library" onChange={(event) => {
+            const files = [...(event.target.files ?? [])].slice(0, 4);
+            files.forEach((file, index) => onFile(REG_ANGLES[index], file));
+            event.target.value = "";
+          }} />
+        </label>
+      </div>
     </div>
   );
 }
@@ -384,20 +396,34 @@ function CameraTile({ angle, preview, busy, onFile }: { angle: RegAngle; preview
 }
 
 function AngleGuide({ angle }: { angle: RegAngle }) {
-  const side = angle === "left" || angle === "right";
-  const flip = angle === "right" || angle === "rear";
+  const flip = angle === "right";
   return (
     <svg className="fw-guide" viewBox="0 0 80 56" aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
-      {side ? (
+      {angle === "front" && (
         <>
-          <path d="M14 34c8-2 16-8 22-8 4 0 6 2 10 2 6 0 10-6 16-6 4 0 6 2 8 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          <path d="M18 34c2 8 2 12 0 16M30 34c1 8 2 12 0 16M46 32c1 8 1 12-1 16M58 30c2 8 2 12 0 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          <circle cx="62" cy="18" r="5" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M28 18c2-8 8-12 12-12s10 4 12 12" />
+          <path d="M26 20c-4 2-6 8-4 14M54 20c4 2 6 8 4 14" />
+          <path d="M30 22h20" />
+          <path d="M32 28c2 8 4 16 2 22M48 28c-2 8-4 16-2 22" />
+          <circle className="fw-eye" cx="34" cy="16" r="1.1" />
+          <circle className="fw-eye" cx="46" cy="16" r="1.1" />
         </>
-      ) : (
+      )}
+      {angle === "rear" && (
         <>
-          <ellipse cx="40" cy="18" rx="10" ry="12" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M30 30h20M28 34c2 10 2 14 0 18M52 34c-2 10-2 14 0 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="M40 8c6 2 8 8 6 14" />
+          <path d="M30 24c-2 4 0 10 4 12h12c4-2 6-8 4-12" />
+          <path d="M28 34c-2 8-2 14 0 18M52 34c2 8 2 14 0 18" />
+          <path d="M36 36c0 8 1 12 0 16M44 36c0 8-1 12 0 16" />
+        </>
+      )}
+      {(angle === "left" || angle === "right") && (
+        <>
+          <path d="M14 30c8-1 14-8 22-9 5 0 8 2 12 2 7 0 12-7 18-6" />
+          <path d="M58 16c3 1 6 4 5 8" />
+          <circle cx="66" cy="14" r="3.2" />
+          <path d="M18 30c1 8 1 14-1 18M30 30c1 8 2 14 0 18M44 28c1 8 1 14-1 18M56 26c1 8 2 14 0 18" />
+          <path d="M62 18c4-6 8-8 12-6" />
         </>
       )}
     </svg>
@@ -450,12 +476,30 @@ function Markings({ photos, horseId, onAccept }: { photos: ReturnType<typeof use
         <span>Notes</span>
         <textarea rows={2} value={photos.chart.description} onChange={(event) => write({ ...photos.chart, description: event.target.value })} />
       </label>
-      <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onAccept}>Looks right</button>
+      <div className="fw-dock">
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onAccept}>Looks right</button>
+      </div>
     </div>
   );
 }
 
-function Details({ horse, markings, onYes }: { horse: HorseDetail; markings: string; onYes: () => void }) {
+function Details({
+  horse,
+  markings,
+  speed,
+  jc,
+  rush,
+  onYes,
+  onSpeed,
+}: {
+  horse: HorseDetail;
+  markings: string;
+  speed?: "" | "regular" | "rush";
+  jc?: boolean;
+  rush?: number;
+  onYes: () => void;
+  onSpeed?: (speed: "regular" | "rush") => void;
+}) {
   const rows = [
     ["Horse", horse.name],
     ["Color", horse.color],
@@ -464,13 +508,29 @@ function Details({ horse, markings, onYes }: { horse: HorseDetail; markings: str
     ["Foaled", horse.foaledYear ? String(horse.foaledYear) : ""],
     ["Markings", markings],
   ].filter(([, value]) => value);
+  const combined = speed !== undefined && onSpeed;
   return (
     <div className="fw-screen">
       <h3>Does this look right?</h3>
       <ul className="fw-summary">
         {rows.map(([label, value]) => <li key={label}><span>{label}</span><strong>{value}</strong></li>)}
       </ul>
-      <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onYes}>Looks right</button>
+      {combined ? (
+        <div className="fw-dock">
+          <p className="care-note">Choose a speed. Nothing is selected until you tap.</p>
+          <div className="fw-choice">
+            <button type="button" className="fw-card" aria-pressed={speed === "regular"} onClick={() => onSpeed("regular")}><strong>Regular</strong><small>Standard handling</small></button>
+            <button type="button" className="fw-card" aria-pressed={speed === "rush"} onClick={() => onSpeed("rush")}>
+              <strong>Rush</strong>
+              <small>{jc ? "Check the current fee" : rush ? `Extra $${rush}` : "Extra $100"}</small>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="fw-dock">
+          <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onYes}>Looks right</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -496,7 +556,9 @@ function FieldQuestion({ label, certificate, value, onChange, onNext }: { label:
           />
         </label>
       )}
-      <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!certificate && !value.trim()} onClick={onNext}>Next</button>
+      <div className="fw-dock">
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!certificate && !value.trim()} onClick={onNext}>Next</button>
+      </div>
     </div>
   );
 }
@@ -506,7 +568,7 @@ function Options({ speed, jc, rush, onChoose }: { speed: "" | "regular" | "rush"
     <div className="fw-screen">
       <h3>How fast should it go?</h3>
       <p className="care-note">Tap one. It moves on by itself. Nothing is checked until you choose.</p>
-      <div className="fw-choice">
+      <div className="fw-choice fw-dock">
         <button type="button" className="fw-card" aria-pressed={speed === "regular"} onClick={() => onChoose("regular")}><strong>Regular</strong><small>Standard handling</small></button>
         <button type="button" className="fw-card" aria-pressed={speed === "rush"} onClick={() => onChoose("rush")}>
           <strong>Rush</strong>
@@ -536,16 +598,16 @@ function Payment({
     <div className="fw-screen">
       <h3>How will you pay?</h3>
       <p className="care-note">Stayblz doesn't keep a card. A number is written only onto this PDF in your browser.</p>
-      <div className="fw-choice">
-        <button type="button" className="fw-card" aria-pressed={chosen === "hand"} onClick={onHand}><strong>I'll write it by hand</strong><small>Leave the card boxes blank</small></button>
-      </div>
       <label className="dc-field"><span>Name on card</span><input value={card.name} autoComplete="cc-name" onChange={(event) => onCard({ ...card, name: event.target.value })} /></label>
       <label className="dc-field"><span>Card number</span><input value={card.number} inputMode="numeric" autoComplete="cc-number" onChange={(event) => onCard({ ...card, number: formatCardNumber(event.target.value) })} /></label>
       <div className="fw-pay-row">
         <label className="dc-field"><span>Expiry</span><input value={card.expiry} inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" onChange={(event) => onCard({ ...card, expiry: formatExpiry(event.target.value) })} /></label>
         <label className="dc-field"><span>CVC</span><input value={card.cvc} inputMode="numeric" autoComplete="cc-csc" onChange={(event) => onCard({ ...card, cvc: event.target.value.replace(/\D/g, "").slice(0, 4) })} /></label>
       </div>
-      <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onUse}>Use this card on the PDF</button>
+      <div className="fw-dock">
+        <button type="button" className="fw-card" aria-pressed={chosen === "hand"} onClick={onHand}><strong>I'll write it by hand</strong><small>Leave the card boxes blank</small></button>
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onUse}>Use this card on the PDF</button>
+      </div>
     </div>
   );
 }
@@ -579,7 +641,9 @@ function JcWorkspace({
         <h3>Open Interactive Registration</h3>
         <p>{mode === "phone" ? "Opens in the browser. Your values stay here." : "Opens in its own window, beside Stayblz."}</p>
         <p className="care-note">You sign in at The Jockey Club. Stayblz does not submit this form. Confirm from this horse's documents after you have submitted it.</p>
-        <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onOpen}>Open Interactive Registration</button>
+        <div className="fw-dock">
+          <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onOpen}>Open Interactive Registration</button>
+        </div>
       </div>
       <details className="jc-tools">
         <summary>Copy values if you need them</summary>
@@ -655,7 +719,7 @@ function Send({
     <div className="fw-screen">
       <h3>Send it yourself</h3>
       <p>Stayblz never submits this form. Tap email or mail.</p>
-      <div className="fw-choice" role="group" aria-label="How to send it">
+      <div className="fw-choice fw-dock" role="group" aria-label="How to send it">
         {email && <button type="button" className="fw-card" aria-pressed={method === "email"} onClick={() => void chooseEmail()}><strong>Email</strong><small>{email}</small></button>}
         {mail && <button type="button" className="fw-card" aria-pressed={method === "mail"} onClick={() => void chooseMail()}><strong>Mark as mailed</strong><small>{mail}</small></button>}
       </div>
@@ -694,19 +758,21 @@ function Done({ jc, horseName, toast, onUndo, onClose }: { jc: boolean; horseNam
           <button type="button" className="cm-btn" onClick={onUndo}>Undo</button>
         </div>
       )}
-      <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onClose}>Done</button>
+      <div className="fw-dock">
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onClose}>Done</button>
+      </div>
     </div>
   );
 }
 
 function holdThen(run: () => void) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.setTimeout(run, reduce ? 0 : 200);
+  window.setTimeout(run, reduce ? 0 : 160);
 }
 
 function pause(ms: number) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  return new Promise((resolve) => window.setTimeout(resolve, reduce ? 0 : ms));
+  return new Promise((resolve) => window.setTimeout(resolve, reduce ? 0 : Math.min(160, ms)));
 }
 
 const TEMPLATES = [

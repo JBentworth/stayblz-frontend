@@ -46,6 +46,7 @@ export default function SignHere({
   const [shown, setShown] = useState<Uint8Array | null>(bytes);
   const [png, setPng] = useState("");
   const [busy, setBusy] = useState(false);
+  const [focusId, setFocusId] = useState("");
   useEffect(() => { setShown(bytes); }, [bytes]);
 
   const ownerSpots = spots.filter((spot) => spot.owner);
@@ -73,7 +74,17 @@ export default function SignHere({
         <span className="fw-count" role="status">{signed} of {Math.max(spots.length, signed)} signed</span>
       </div>
       <p className="care-note">{mode === "digital" ? "Tap Sign all my spots when the signature looks right. Other people's spots stay blank." : inkNote(formKey)}</p>
-      {shown ? <SignSheet bytes={shown} formKey={formKey} placed={placed} onSpots={setSpots} /> : <div className="jc-skel" role="status">Preparing the form…</div>}
+      {!!spots.length && (
+        <div className="fw-sign-labels" role="group" aria-label="Signature spots">
+          {spots.map((spot) => (
+            <button key={spot.id} type="button" className="fw-card" aria-pressed={focusId === spot.id} onClick={() => setFocusId(spot.id)}>
+              <strong>{spot.who}</strong>
+              <small>{spot.owner ? "Your spot" : "Someone else signs"}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {shown ? <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={focusId} onSpots={setSpots} /> : <div className="jc-skel" role="status">Preparing the form…</div>}
       {!!others.length && <p className="care-note">{others.join(" and ")} {others.length === 1 ? "signs" : "sign"} their own spots. Those stay blank.</p>}
       {mode === "digital" ? (
         <>
@@ -81,26 +92,28 @@ export default function SignHere({
             {ownerSpots.map((spot) => <li key={spot.id}>{spot.who}</li>)}
           </ul>
           <SignaturePad onChange={setPng} />
-          {signed < ownerSpots.length ? (
-            <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!png || busy || ownerSpots.length === 0} onClick={() => void placeAll()}>Sign all my spots</button>
-          ) : (
-            <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onContinue}>Continue</button>
-          )}
+          <div className="fw-dock">
+            {signed < ownerSpots.length ? (
+              <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!png || busy || ownerSpots.length === 0} onClick={() => void placeAll()}>Sign all my spots</button>
+            ) : (
+              <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onContinue}>Continue</button>
+            )}
+          </div>
         </>
       ) : (
-        <div className="fw-actions">
-          <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!bytes} onClick={onInk}>Print and sign in ink</button>
-          <label className="cm-btn">
+        <div className="fw-dock">
+          <label className="cm-btn cm-btn-primary">
             Snap or upload the signed form
             <input className="dc-file" type="file" accept="image/*,application/pdf" capture="environment" aria-label="Signed form" onChange={(event) => { if (event.target.files?.[0]) onUploaded(); }} />
           </label>
+          <button type="button" className="cm-btn" disabled={!bytes} onClick={onInk}>Print and sign in ink</button>
         </div>
       )}
     </div>
   );
 }
 
-function SignSheet({ bytes, formKey, placed, onSpots }: { bytes: Uint8Array; formKey: string; placed: string[]; onSpots: (spots: Spot[]) => void }) {
+function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8Array; formKey: string; placed: string[]; focusId: string; onSpots: (spots: Spot[]) => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const spotsRef = useRef<Spot[]>([]);
   const onSpotsRef = useRef(onSpots);
@@ -129,6 +142,8 @@ function SignSheet({ bytes, formKey, placed, onSpots }: { bytes: Uint8Array; for
         const canvas = document.createElement("canvas");
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
+        canvas.style.width = "100%";
+        canvas.style.height = "auto";
         const holder = document.createElement("div");
         holder.className = "pdf-page";
         holder.dataset.page = String(number);
@@ -166,25 +181,38 @@ function SignSheet({ bytes, formKey, placed, onSpots }: { bytes: Uint8Array; for
           spotsRef.current = found;
           onSpotsRef.current(found);
         }
-        paintSpots(host, spotsRef.current, placed);
-        const first = host.querySelector<HTMLElement>(".fw-sign-spot");
-        if (first) host.scrollTop = Math.max(0, first.offsetTop - 8);
+        paintSpots(host, spotsRef.current, placed, focusId);
+        zoomSpot(host, spotsRef.current, focusId);
       }
       await task.destroy();
     })().catch(() => undefined);
     return () => { cancel = true; };
-  }, [bytes, formKey, placed]);
+  }, [bytes, formKey, placed, focusId]);
 
   return <div className="pdf-pages gx-glass fw-sign-pages" ref={hostRef} aria-label="Signature spots" />;
 }
 
-function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[]) {
+function zoomSpot(host: HTMLDivElement, spots: Spot[], focusId: string) {
+  host.querySelectorAll<HTMLElement>(".pdf-page").forEach((page) => {
+    page.classList.remove("is-zoomed");
+    page.style.transform = "";
+  });
+  if (!focusId) return;
+  const spot = spots.find((item) => item.id === focusId);
+  const page = spot ? host.querySelector<HTMLElement>(`[data-page="${spot.page}"]`) : null;
+  const mark = host.querySelector<HTMLElement>(`.fw-sign-spot.is-focus`);
+  if (!spot || !page || !mark) return;
+  page.classList.add("is-zoomed");
+  mark.scrollIntoView({ block: "center", inline: "nearest" });
+}
+
+function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[], focusId: string) {
   host.querySelectorAll(".fw-sign-spot").forEach((node) => node.remove());
   for (const spot of spots) {
     const page = host.querySelector<HTMLElement>(`[data-page="${spot.page}"]`);
     if (!page) continue;
     const mark = document.createElement("div");
-    mark.className = `fw-sign-spot${spot.owner ? "" : " is-other"}${placed.includes(spot.id) ? " is-signed" : ""}`;
+    mark.className = `fw-sign-spot${spot.owner ? "" : " is-other"}${placed.includes(spot.id) ? " is-signed" : ""}${focusId === spot.id ? " is-focus" : ""}`;
     mark.style.left = `${(spot.left / spot.pageWidth) * 100}%`;
     mark.style.top = `${(spot.top / spot.pageHeight) * 100}%`;
     mark.style.width = `${(spot.width / spot.pageWidth) * 100}%`;
