@@ -91,10 +91,10 @@ export default function ShareSheet({
       </article>
       {notice && <p role="status">{notice}</p>}
       <div className="hub-share-actions">
-        <button type="button" className="btn btn-primary" onClick={() => void copy()}>
+        <button type="button" className="hub-copy" onClick={() => void copy()}>
           Copy link
         </button>
-        <button type="button" className="btn btn-quiet" onClick={() => void systemShare()}>
+        <button type="button" className="hub-share-secondary" onClick={() => void systemShare()}>
           Share
         </button>
       </div>

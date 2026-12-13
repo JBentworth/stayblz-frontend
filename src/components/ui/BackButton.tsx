@@ -14,6 +14,16 @@ export function parentOf(pathname: string, signedIn = true): { to: string; label
   if (/^\/workspace\/billing\/clients\/.+/.test(pathname)) return { to: "/workspace/billing/clients", label: "Clients" };
   if (pathname.startsWith("/workspace/billing/")) return { to: "/workspace/billing", label: "Barn office" };
   if (pathname === "/workspace/billing") return { to: "/workspace", label: "Workspace overview" };
+  if (/^\/auctions\/.+/.test(pathname)) {
+    let breed = "";
+    try {
+      breed = sessionStorage.getItem("stayblz.auction.breed") || "";
+    } catch {
+      /* The Auctions pill still opens the hub. */
+    }
+    const query = breed === "thoroughbred" || breed === "quarter_horse" ? `?breed=${breed}` : "";
+    return { to: `/auctions${query}`, label: "Auctions" };
+  }
   if (pathname.startsWith("/racing/")) return { to: "/entries", label: "Entries" };
   if (/^\/stallions\/manage\/.+/.test(pathname)) return signedIn ? { to: "/stallions/manage", label: "My stallions" } : { to: "/stallions", label: "Stallions" };
   if (/^\/stallions\/[0-9a-f-]{36}$/.test(pathname)) return rememberedDirectory() ?? { to: "/stallions", label: "Stallions" };
@@ -55,17 +65,19 @@ export default function BackButton({
   const idx = (window.history.state as { idx?: number } | null)?.idx;
   const hasHistory = typeof idx === "number" ? idx > 0 : location.key !== "default";
   const parent = fallback ?? parentOf(location.pathname, signedIn);
-  const label = hasHistory ? "Back" : `Back to ${parent.label}`;
+  const auctionSale = /^\/auctions\/[^/]+$/.test(location.pathname);
+  const label = auctionSale ? "Auctions" : hasHistory ? "Back" : `Back to ${parent.label}`;
+  const text = auctionSale ? "Auctions" : hasHistory ? "Back" : parent.label;
   return (
     <button
       type="button"
       className={`sb-back${iconOnly ? " is-icon" : ""}${className ? ` ${className}` : ""}`}
-      onClick={() => (hasHistory ? navigate(-1) : navigate(parent.to))}
-      aria-label={label}
-      title={label}
+      onClick={() => (auctionSale || !hasHistory ? navigate(parent.to) : navigate(-1))}
+      aria-label={auctionSale ? "Auctions" : label}
+      title={auctionSale ? "Auctions" : label}
     >
       <BackIcon />
-      {!iconOnly && <span>{hasHistory ? "Back" : parent.label}</span>}
+      {!iconOnly && <span>{text}</span>}
     </button>
   );
 }

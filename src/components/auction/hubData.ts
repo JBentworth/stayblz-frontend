@@ -1,3 +1,5 @@
+import photoA from "../../assets/horses/h1.jpg";
+import photoB from "../../assets/horses/h3.jpg";
 import { api, ApiError } from "../../api";
 import { auctionMissing } from "./api";
 import { catalogBreed, showDate, textOf } from "./format";
@@ -29,6 +31,8 @@ export interface FeaturedHorse {
   dam: string;
   seller: string;
   sponsored: boolean;
+  /** Same-origin or approved seller upload. Missing means the glass placeholder. */
+  photo?: string;
 }
 
 export interface HubHip {
@@ -53,6 +57,10 @@ const TB_LIVE = "example-tb-sale";
 const QH_LIVE = "example-qh-sale";
 const TB_LONG = "example-tb-long";
 const QH_NEXT = "example-qh-next";
+const TB_APRIL = "example-tb-april";
+const TB_WINTER = "example-tb-winter";
+const QH_FALL = "example-qh-fall";
+const QH_RANCH = "example-qh-ranch";
 
 export const hubSales: HubSale[] = [
   {
@@ -82,6 +90,32 @@ export const hubSales: HubSale[] = [
     sourceUrl: "https://example.test/long-sale",
   },
   {
+    id: TB_APRIL,
+    name: "Example April Two-Year-Old Sale",
+    house: "Example Thoroughbred House",
+    breed: "thoroughbred",
+    start: iso(40),
+    end: iso(42),
+    location: "Example Park",
+    format: "digital",
+    hips: 2,
+    biddingOpen: false,
+    sourceUrl: "https://example.test/april-sale",
+  },
+  {
+    id: TB_WINTER,
+    name: "Example Winter Mixed Sale",
+    house: "Example Thoroughbred House",
+    breed: "thoroughbred",
+    start: iso(70),
+    end: iso(72),
+    location: "Example Park",
+    format: "live",
+    hips: 2,
+    biddingOpen: false,
+    sourceUrl: "https://example.test/winter-sale",
+  },
+  {
     id: QH_LIVE,
     name: "Example Western Yearling Sale",
     house: "Example Quarter Horse House",
@@ -107,12 +141,38 @@ export const hubSales: HubSale[] = [
     biddingOpen: false,
     sourceUrl: "https://example.test/qh-summer",
   },
+  {
+    id: QH_FALL,
+    name: "Example Fall Yearling Sale",
+    house: "Example Quarter Horse House",
+    breed: "quarter_horse",
+    start: iso(48),
+    end: iso(50),
+    location: "Example Arena",
+    format: "live",
+    hips: 2,
+    biddingOpen: false,
+    sourceUrl: "https://example.test/qh-fall",
+  },
+  {
+    id: QH_RANCH,
+    name: "Example Ranch Reduction Sale",
+    house: "Example Quarter Horse House",
+    breed: "quarter_horse",
+    start: iso(80),
+    end: iso(81),
+    location: "Example Arena",
+    format: "digital",
+    hips: 2,
+    biddingOpen: false,
+    sourceUrl: "https://example.test/qh-ranch",
+  },
 ];
 
 export const featuredHorses: FeaturedHorse[] = [
-  { id: "feat-tb", saleId: TB_LIVE, breed: "thoroughbred", hip: 214, name: "Example Star", sire: "Example Sire", dam: "Example Dam", seller: "Example Consignor", sponsored: true },
+  { id: "feat-tb", saleId: TB_LIVE, breed: "thoroughbred", hip: 214, name: "Example Star", sire: "Example Sire", dam: "Example Dam", seller: "Example Consignor", sponsored: true, photo: photoA },
   { id: "feat-tb-2", saleId: TB_LONG, breed: "thoroughbred", hip: 18, name: "Example Moon", sire: "Example Sire", dam: "Example Moon Dam", seller: "Long Name Example Seller of Example Park", sponsored: true },
-  { id: "feat-qh", saleId: QH_LIVE, breed: "quarter_horse", hip: 88, name: "Unnamed", sire: "Example Dash", dam: "Example Melody", seller: "Example Ranch", sponsored: true },
+  { id: "feat-qh", saleId: QH_LIVE, breed: "quarter_horse", hip: 88, name: "Unnamed", sire: "Example Dash", dam: "Example Melody", seller: "Example Ranch", sponsored: true, photo: photoB },
   { id: "feat-qh-2", saleId: QH_NEXT, breed: "quarter_horse", hip: 12, name: "Example Melody", sire: "Example Dash", dam: "Example Song", seller: "Example Ranch", sponsored: true },
 ];
 
@@ -133,6 +193,19 @@ export const hubHips: Record<string, HubHip[]> = {
   [QH_NEXT]: [
     { id: "example-qh-next-1", hip: 12, name: "Example Melody", sex: "mare", sire: "Example Dash", dam: "Example Song", consignor: "Example Ranch" },
     { id: "example-qh-next-2", hip: 13, name: "Example Dutch", sex: "gelding", sire: "Example Dutch", dam: "Example Song", consignor: "Example Moon Barn" },
+  ],
+  [TB_APRIL]: [
+    { id: "example-tb-april-1", hip: 4, name: "Example April", sex: "colt", sire: "Example Sire", dam: "Example April Dam", consignor: "Example Consignor" },
+    { id: "example-tb-april-2", hip: 5, name: "Example Breeze", sex: "filly", sire: "Example Verse Sire", dam: "Example Breeze Dam", consignor: "Example Moon Barn" },
+  ],
+  [TB_WINTER]: [
+    { id: "example-tb-winter-1", hip: 7, name: "Example Frost", sex: "colt", sire: "Example Sire", dam: "Example Frost Dam", consignor: "Example Consignor" },
+  ],
+  [QH_FALL]: [
+    { id: "example-qh-fall-1", hip: 30, name: "Example Autumn", sex: "filly", sire: "Example Dash", dam: "Example Autumn Dam", consignor: "Example Ranch" },
+  ],
+  [QH_RANCH]: [
+    { id: "example-qh-ranch-1", hip: 2, name: "Example Remuda", sex: "gelding", sire: "Example Jet", dam: "Example Remuda Dam", consignor: "Example Ranch" },
   ],
 };
 
@@ -287,6 +360,7 @@ export async function loadHub(breed: CatalogBreed, signal?: AbortSignal): Promis
           dam: textOf(row.dam),
           seller: textOf(row.seller ?? row.consignor) || "Seller",
           sponsored: row.sponsored !== false,
+          photo: safePhoto(row.photo ?? row.seller_photo ?? row.image),
         };
         return horse.id ? horse : null;
       })
@@ -302,4 +376,55 @@ export async function loadHub(breed: CatalogBreed, signal?: AbortSignal): Promis
 
 export function hipsForSale(saleId: string): HubHip[] {
   return hubHips[saleId] ?? [];
+}
+
+function safePhoto(value: unknown): string | undefined {
+  const raw = textOf(value);
+  if (!raw) return undefined;
+  if (raw.startsWith("/") || raw.startsWith("data:image/") || raw.startsWith("blob:")) return raw;
+  try {
+    const url = new URL(raw);
+    if (url.protocol === "https:" && url.hostname.endsWith(".supabase.co")) return url.toString();
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function asHip(raw: unknown): HubHip | null {
+  if (!raw || typeof raw !== "object") return null;
+  const bag = raw as Record<string, unknown>;
+  const id = textOf(bag.id ?? bag.hip_id);
+  if (!id) return null;
+  const match = bag.match && typeof bag.match === "object" ? (bag.match as Record<string, unknown>) : bag.horse && typeof bag.horse === "object" ? (bag.horse as Record<string, unknown>) : null;
+  const href = textOf(match?.href ?? bag.match_href ?? bag.profile_url);
+  return {
+    id,
+    hip: Number(bag.hip) || 0,
+    name: textOf(bag.name ?? bag.horse_name) || "Unnamed",
+    sex: textOf(bag.sex),
+    sire: textOf(bag.sire),
+    dam: textOf(bag.dam),
+    consignor: textOf(bag.consignor),
+    matchName: textOf(match?.name ?? bag.match_name) || undefined,
+    matchHref: href.startsWith("/") && !href.startsWith("//") ? href : undefined,
+  };
+}
+
+/** Real sale when the hub API has it. Example rows only when that sale is one of the samples and the API has nothing. */
+export async function loadSale(id: string, signal?: AbortSignal): Promise<{ sale: HubSale | null; hips: HubHip[]; example: boolean }> {
+  try {
+    const body = await api.get<unknown>(`/api/auction/sales/${encodeURIComponent(id)}`, { signal });
+    const bag = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    const sale = asSale(bag.sale ?? bag);
+    const list = Array.isArray(bag.hips) ? bag.hips : [];
+    const hips = list.map(asHip).filter((hip): hip is HubHip => !!hip);
+    if (sale) return { sale, hips, example: false };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (!(error instanceof ApiError) || (!auctionMissing(error) && error.status !== 404)) throw error;
+  }
+  const sample = saleById(id);
+  if (!sample) return { sale: null, hips: [], example: false };
+  return { sale: sample, hips: hipsForSale(id), example: true };
 }

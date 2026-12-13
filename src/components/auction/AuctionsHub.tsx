@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import Brand from "../Brand";
 import {
   alertsOn,
   countdown,
@@ -18,11 +19,6 @@ const TABS: { id: CatalogBreed; label: string }[] = [
   { id: "quarter_horse", label: "Quarter Horse" },
   { id: "thoroughbred", label: "Thoroughbred" },
 ];
-
-function initials(name: string): string {
-  const parts = name.split(/\s+/).filter(Boolean).slice(0, 2);
-  return parts.map((part) => part.charAt(0).toUpperCase()).join("") || "S";
-}
 
 function dayParts(iso: string): { month: string; day: string } {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
@@ -66,6 +62,11 @@ export default function AuctionsHub() {
   }, [breed]);
 
   function choose(next: CatalogBreed) {
+    try {
+      sessionStorage.setItem("stayblz.auction.breed", next);
+    } catch {
+      /* The tab still changes. */
+    }
     const copy = new URLSearchParams(params);
     copy.set("breed", next);
     setParams(copy, { replace: true });
@@ -133,7 +134,7 @@ export default function AuctionsHub() {
             const when = dayParts(sale.start);
             return (
               <li key={sale.id} className="hub-row">
-                <div className="hub-date">
+                <div className="hub-date" aria-hidden="true">
                   <span>{when.month}</span>
                   <strong>{when.day}</strong>
                 </div>
@@ -158,16 +159,27 @@ export default function AuctionsHub() {
         <div className="hub-shelf">
           {featured.map((horse) => (
             <Link key={horse.id} className="hub-card" to={`/auctions/${encodeURIComponent(horse.saleId)}`} data-featured={horse.id}>
-              <div className="hub-seller">
-                <span className="hub-seller-photo" aria-hidden="true">{initials(horse.seller)}</span>
-                <span>
-                  <strong>{horse.seller}</strong>
-                  <small>Seller</small>
-                </span>
+              <div className="hub-photo">
+                {horse.photo ? (
+                  <img src={horse.photo} alt="" />
+                ) : (
+                  <div className="hub-photo-empty">
+                    <Brand />
+                    <span>Seller photo coming</span>
+                  </div>
+                )}
+                {horse.sponsored && <span className="hub-sponsored">Sponsored</span>}
               </div>
-              <h3>Hip {horse.hip} · {horse.name}</h3>
-              <p>{horse.sire} × {horse.dam}</p>
-              {horse.sponsored && <span className="hub-sponsored">Sponsored</span>}
+              <div className="hub-card-body">
+                <div className="hub-seller">
+                  <span>
+                    <strong>{horse.seller}</strong>
+                    <small>Seller</small>
+                  </span>
+                </div>
+                <h3>Hip {horse.hip} · {horse.name}</h3>
+                <p>{horse.sire} × {horse.dam}</p>
+              </div>
             </Link>
           ))}
         </div>

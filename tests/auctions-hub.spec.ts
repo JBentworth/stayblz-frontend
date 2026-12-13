@@ -63,6 +63,9 @@ test("following a sale is one tap, and the hub keeps breeds apart", async ({ pag
   await expect(page.getByRole("heading", { name: "Example September Yearling Sale" })).toBeVisible();
   await expect(page.getByText(LONG)).toBeVisible();
   await expect(page.getByText("Example Western Yearling Sale")).toHaveCount(0);
+  const date = await page.locator(".hub-date").first().boundingBox();
+  expect(date?.width).toBeLessThanOrEqual(60);
+  expect(date?.height).toBeLessThanOrEqual(60);
   await expect(page.locator(".hub select")).toHaveCount(0);
 
   const alert = page.getByRole("button", { name: "Alert me about Example September Yearling Sale" });
@@ -87,10 +90,24 @@ test("the sale page filters with chips, watches in one tap, and shares a Stayblz
   await page.getByRole("link", { name: LONG }).click();
   expect(await taps(page)).toBe(beforeOpen + 1);
   await expect(page.getByRole("heading", { name: LONG, level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Auctions" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "All auctions" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Colt" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Filly" })).toBeVisible();
+  const saleAlert = page.getByRole("button", { name: `Alert me about ${LONG}` });
+  const beforeAlert = await taps(page);
+  await saleAlert.click();
+  expect(await taps(page)).toBe(beforeAlert + 1);
+  await expect(saleAlert).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("link", { name: "View official catalog" })).toHaveAttribute("href", "https://example.test/long-sale");
   await expect(page.getByRole("link", { name: "On Stayblz: Example Harbor" })).toHaveAttribute("href", "/racing/horses/h0000001-0000-4000-8000-0000000000aa");
 
   const watch = page.getByRole("button", { name: "Watch hip 18" });
+  const watchBox = await watch.boundingBox();
+  expect(watchBox?.width).toBeGreaterThanOrEqual(44);
+  expect(watchBox?.height).toBeGreaterThanOrEqual(44);
+  const matchBox = await page.getByRole("link", { name: /On Stayblz: Example Harbor/ }).boundingBox();
+  expect(matchBox?.height).toBeGreaterThanOrEqual(44);
   const beforeWatch = await taps(page);
   await watch.click();
   expect(await taps(page)).toBe(beforeWatch + 1);
@@ -127,37 +144,36 @@ test("hip share uses a Stayblz preview", async ({ page }) => {
 test("hub pages do not overflow at 390, 768, 1280, or 1440", async ({ page }) => {
   await mockApp(page, true);
   await mkdir("/opt/cursor/artifacts", { recursive: true });
-  const pages = [
-    { width: 390, path: "/auctions?breed=thoroughbred", shot: "hub-tb" },
-    { width: 768, path: "/auctions?breed=thoroughbred", shot: "" },
-    { width: 1280, path: "/auctions?breed=thoroughbred", shot: "hub-tb" },
-    { width: 1440, path: "/auctions?breed=thoroughbred", shot: "" },
-    { width: 390, path: "/auctions?breed=quarter_horse", shot: "hub-qh" },
-    { width: 1280, path: "/auctions?breed=quarter_horse", shot: "hub-qh" },
-    { width: 390, path: "/auctions/example-tb-long", shot: "sale" },
-    { width: 768, path: "/auctions/example-tb-long", shot: "" },
-    { width: 1280, path: "/auctions/example-tb-long", shot: "sale" },
-    { width: 1440, path: "/auctions/example-tb-long", shot: "" },
+  const widths = [390, 768, 1280, 1440];
+  const screens = [
+    { name: "tb", path: "/auctions?breed=thoroughbred" },
+    { name: "qh", path: "/auctions?breed=quarter_horse" },
+    { name: "sale", path: "/auctions/example-tb-long" },
   ];
-  for (const item of pages) {
-    await page.setViewportSize({ width: item.width, height: item.width < 700 ? 844 : 900 });
-    await page.goto(item.path);
-    await expect(page.getByText("Example").first()).toBeVisible();
-    await noOverflow(page);
-    if (item.shot && (item.width === 390 || item.width === 1280)) {
-      if (item.shot.startsWith("hub")) {
-        await page.locator(".hub-card").first().screenshot({ path: `/opt/cursor/artifacts/auction-hub-featured-${item.shot === "hub-tb" ? "tb" : "qh"}-${item.width}.png` });
-      }
-      const height = await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 4200));
-      await page.setViewportSize({ width: item.width, height });
-      await page.screenshot({ path: `/opt/cursor/artifacts/auction-hub-${item.shot}-${item.width}.png`, animations: "disabled" });
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
+    for (const screen of screens) {
+      await page.goto(screen.path);
+      await expect(page.getByText("Example").first()).toBeVisible();
+      await noOverflow(page);
+      await page.screenshot({
+        path: `/opt/cursor/artifacts/auction-hub-${screen.name}-${width}.png`,
+        fullPage: true,
+        animations: "disabled",
+      });
     }
+    await page.goto("/auctions/example-tb-long");
+    await page.getByRole("button", { name: "Share this sale" }).click();
+    await expect(page.getByRole("dialog", { name: "Share on Stayblz" })).toBeVisible();
+    await noOverflow(page);
+    await page.screenshot({
+      path: `/opt/cursor/artifacts/auction-hub-share-${width}.png`,
+      fullPage: true,
+      animations: "disabled",
+    });
+    await page.keyboard.press("Escape");
   }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/auctions/example-tb-long");
-  await page.getByRole("button", { name: "Share this sale" }).click();
-  await page.locator(".modal").screenshot({ path: "/opt/cursor/artifacts/auction-hub-share-390.png" });
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.locator(".modal").screenshot({ path: "/opt/cursor/artifacts/auction-hub-share-1280.png" });
-  await noOverflow(page);
+  await page.goto("/auctions?breed=thoroughbred");
+  await expect(page.locator(".hub-photo img").first()).toBeVisible();
+  await expect(page.getByText("Seller photo coming").first()).toBeVisible();
 });
