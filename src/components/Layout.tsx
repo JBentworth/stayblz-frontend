@@ -964,6 +964,7 @@ export default function Layout() {
               <Link to="/status">Status</Link>
               <Link to="/terms">Terms</Link>
               <Link to="/privacy">Privacy</Link>
+              <Link to="/support">Support</Link>
             </span>
           </footer>
         )}

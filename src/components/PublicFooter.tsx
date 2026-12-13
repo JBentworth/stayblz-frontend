@@ -28,6 +28,7 @@ export default function PublicFooter() {
             <Link to="/updates">Updates & news</Link>
             <Link to="/terms">Terms of Use</Link>
             <Link to="/privacy">Privacy Notice</Link>
+            <Link to="/support">Support</Link>
             <Link to={user ? "/dashboard" : "/login"}>{user ? "Your account" : "Log in"}</Link>
             {!user && <Link to="/signup">Create an account</Link>}
           </nav>

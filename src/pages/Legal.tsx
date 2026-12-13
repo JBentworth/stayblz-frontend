@@ -42,9 +42,10 @@ export default function Legal({ kind }: { kind: LegalKind }) {
         <div className="faq-intro">
           <div>
             <span className="ld-kicker">STAYBLZ / {kind === "all" ? "TERMS & PRIVACY" : kind === "terms" ? "TERMS" : "PRIVACY"}</span>
+            <p className="draft-flag">DRAFT — for Jason to review. Not final legal text.</p>
             <h1>{title}</h1>
             <p>
-              Last updated {TERMS_UPDATED}. Written in plain English.
+              Last updated {TERMS_UPDATED}. Written in plain English. Stayblz LLC. Questions: <a href="mailto:jason@stayblz.com">jason@stayblz.com</a>.
             </p>
           </div>
         </div>

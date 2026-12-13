@@ -1,0 +1,71 @@
+.rpt-host { padding: 0 20px 8px; }
+.rpt-open, .rpt-reason, .rpt-send, .rpt-close {
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rpt-open {
+  padding: 0 14px;
+  border: 1px solid var(--gx-border-strong, rgba(11, 19, 36, 0.18));
+  background: transparent;
+  color: inherit;
+}
+.modal.rpt-sheet.gx-layer {
+  box-sizing: border-box;
+  padding: 20px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--gx-surface, rgba(255, 255, 255, 0.9));
+  color: var(--gx-text, #0b1324);
+  border: 1px solid var(--gx-border, rgba(15, 23, 42, 0.08));
+}
+.rpt-sheet h2 { margin: 0 0 8px; }
+.rpt-sheet p { margin: 0 0 12px; }
+.rpt-reasons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.rpt-reason {
+  padding: 0 14px;
+  border: 1px solid var(--gx-border-strong, rgba(11, 19, 36, 0.18));
+  background: transparent;
+  color: inherit;
+}
+.rpt-reason[aria-pressed="true"] {
+  background: var(--gx-accent, #0d9f74);
+  color: var(--gx-accent-ink, #fff);
+  border-color: transparent;
+}
+.rpt-note { display: flex; flex-direction: column; gap: 6px; font-weight: 700; margin-bottom: 12px; }
+.rpt-note span { font-weight: 500; color: var(--gx-muted, #64748b); }
+.rpt-note textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong, rgba(11, 19, 36, 0.18));
+  padding: 10px 12px;
+  font: inherit;
+  background: var(--gx-field, #fff);
+  color: inherit;
+}
+.rpt-send, .rpt-close { width: 100%; margin-top: 8px; }
+.rpt-send {
+  border: 0;
+  background: var(--gx-accent, #0d9f74);
+  color: var(--gx-accent-ink, #fff);
+}
+.rpt-send:disabled { opacity: 0.5; }
+.rpt-close {
+  border: 1px solid var(--gx-border-strong, rgba(11, 19, 36, 0.18));
+  background: transparent;
+  color: inherit;
+}
+@media (max-width: 767px) {
+  .modal-overlay:has(.rpt-sheet) { place-items: end stretch; padding: 0; }
+  .modal.rpt-sheet.gx-layer {
+    width: 100%;
+    max-width: none;
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+  }
+}

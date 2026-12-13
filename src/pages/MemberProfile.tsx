@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { community, errorText, money, type Horse, type Person, type PersonLite, type Post } from "../components/community/api";
 import { Avatar, Composer, Empty, FollowButton, HorseCard, Icon, PostCard, Skeletons } from "../components/community/ui";
 import { canUse } from "../components/account/roles";
+import ReportButton from "../components/safety/ReportButton";
 import { fmt } from "../appTime";
 
 type Tab = "horses" | "posts" | "followers" | "following";
@@ -101,6 +102,7 @@ export default function MemberProfile() {
                 <button type="button" className="cm-btn" onClick={message} disabled={messaging}>
                   <Icon.Comment /> {messaging ? "Opening…" : "Message"}
                 </button>
+                <ReportButton targetType="profile" targetId={person.id} />
               </>
             )}
           </div>

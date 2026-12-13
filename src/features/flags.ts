@@ -23,6 +23,10 @@ export type FeatureFlags = {
   catalogLookup: boolean;
   /** Pay-per-page unlock for a catalog hip. A missing key stays off. */
   catalogPaywall: boolean;
+  /** Settings > Account > Delete account. A missing key stays off. */
+  accountDeletion: boolean;
+  /** Report on posts, profiles, messages and listings. A missing key stays off. */
+  reports: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -39,6 +43,8 @@ const ON: FeatureFlags = {
   workoutHorseIndex: true,
   catalogLookup: false,
   catalogPaywall: false,
+  accountDeletion: false,
+  reports: false,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
@@ -63,6 +69,8 @@ function readFlags(body: unknown): FeatureFlags {
   alertsOnServer = source.tvAlerts === true;
   next.catalogLookup = source.catalogLookup === true || source.FEATURE_CATALOG_LOOKUP === true;
   next.catalogPaywall = source.catalogPaywall === true || source.FEATURE_CATALOG_PAYWALL === true;
+  next.accountDeletion = source.accountDeletion === true || source.FEATURE_ACCOUNT_DELETION === true;
+  next.reports = source.reports === true || source.FEATURE_REPORTS === true;
   return next;
 }
 
