@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { toBlob } from "html-to-image";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import Brand from "../Brand";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import { followsApi } from "../racing/follows";
-import { money, showDate } from "./format";
+import { money, resultPhrase, showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
 import { createCatalogHorse, loadCatalogPage, type CatalogBlock, type CatalogDam, type CatalogHorse, type CatalogRun, type SaleCatalogPage } from "./saleCatalog";
 import "./saleCatalog.css";
@@ -69,6 +70,7 @@ export default function SaleCatalogRoute() {
       <SaleCatalogSheet page={page} example={state.example} onShare={() => setSharing(true)} />
       {sharing && (
         <CatalogShare
+          page={page}
           title={`${page.title} | Stayblz`}
           description={description}
           path={`/auction/catalog/${horseId}/${pageId}`}
@@ -104,14 +106,16 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
   return (
     <>
       {example && (
-        <div className="sc-no-print">
+        <div className="sc-note-top sc-no-print">
           <ExampleNote>
             Fixture catalog page, copied from the Hip 155 yearling page (Omaha Beach x Blenheim Palace). The names and the race record on this sample are not this horse's record.
           </ExampleNote>
         </div>
       )}
       <div className="sc-actions sc-no-print">
-        <ResultBadge status={page.result?.status} price={page.result?.price} currency={page.result?.currency} buyer={page.result?.buyer} />
+        <div className="sc-result-top">
+          <ResultBadge status={page.result?.status} price={page.result?.price} currency={page.result?.currency} buyer={page.result?.buyer} />
+        </div>
         <div className="sc-tools gx-glass">
           <button type="button" className="sc-follow" aria-pressed={following} onClick={() => void follow()}>
             {following ? "Following" : "Follow"}
@@ -155,8 +159,8 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
         <MobilePedigree page={page} />
         <PedigreeBracket page={page} />
         {page.sireParagraph.runs.length > 0 && <Runs block={page.sireParagraph} className="sc-sire" />}
-        {page.dams.map((dam) => (
-          <DamBlock key={dam.label} dam={dam} />
+        {page.dams.map((dam, index) => (
+          <DamBlock key={dam.label} dam={dam} className={index > 0 ? "sc-later" : ""} />
         ))}
         <footer className="sc-foot">
           <div className="sc-flags">
@@ -168,6 +172,23 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           {page.dateCode && <p className="sc-datecode">{page.dateCode}</p>}
         </footer>
       </div>
+      <PhoneUnder page={page} example={example} />
+      {page.dams.length > 1 && (
+        <details className="sc-family gx-glass sc-phone-only">
+          <summary>
+            <span>Full family · 2nd & 3rd dam</span>
+            {page.dams.slice(1).some((dam) => dam.paragraphs.some((block) => block.updatedMarker)) && (
+              <span className="sc-family-flag"><span className="sc-arrow" aria-hidden="true">▸</span> Updated</span>
+            )}
+            <span className="sc-chevron" aria-hidden="true" />
+          </summary>
+          <div className="sc-family-body">
+            {page.dams.slice(1).map((dam) => (
+              <DamBlock key={dam.label} dam={dam} />
+            ))}
+          </div>
+        </details>
+      )}
       <details className="sc-key gx-glass sc-no-print">
         <summary>
           <span>How to read this page</span>
@@ -320,9 +341,19 @@ function Run({ run }: { run: CatalogRun }) {
   );
 }
 
-function DamBlock({ dam }: { dam: CatalogDam }) {
+function PhoneUnder({ page, example }: { page: SaleCatalogPage; example: boolean }) {
+  const sold = page.result ? resultPhrase(page.result.status, page.result.price, page.result.currency, page.result.buyer) : "";
+  if (!example && !sold) return null;
   return (
-    <section className="sc-dam-block" aria-label={dam.label}>
+    <p className="sc-under sc-no-print">
+      {example ? "Sample catalog." : ""}{example && sold ? " " : ""}{sold}
+    </p>
+  );
+}
+
+function DamBlock({ dam, className }: { dam: CatalogDam; className?: string }) {
+  return (
+    <section className={`sc-dam-block${className ? ` ${className}` : ""}`} aria-label={dam.label}>
       <h2>{dam.label}</h2>
       {dam.paragraphs.map((block, index) => (
         <Runs key={index} block={block} />
@@ -381,9 +412,46 @@ function setMeta(selector: string, value: string): () => void {
   return () => el.setAttribute("content", previous);
 }
 
-function CatalogShare({ title, description, path, onClose }: { title: string; description: string; path: string; onClose: () => void }) {
+function shortCatalogUrl(href: string): string {
+  try {
+    const url = new URL(href);
+    return `${url.host}${url.pathname}`;
+  } catch {
+    return href.replace(/^https?:\/\//, "");
+  }
+}
+
+function CatalogShare({ page, title, description, path, onClose }: { page: SaleCatalogPage; title: string; description: string; path: string; onClose: () => void }) {
   const [notice, setNotice] = useState("");
+  const exportRef = useRef<HTMLDivElement>(null);
   const url = `${window.location.origin}${path}`;
+  async function saveImage() {
+    const node = exportRef.current;
+    if (!node) return;
+    setNotice("");
+    try {
+      const blob = await toBlob(node, { width: 1080, height: 1350, pixelRatio: 1, cacheBust: true });
+      if (!blob) throw new Error("empty");
+      const file = new File([blob], "stayblz-catalog.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title, text: url });
+        setNotice("Image ready to share.");
+        return;
+      }
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = "stayblz-catalog.png";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(href);
+      setNotice("Image saved.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setNotice(error instanceof Error ? error.message : "That image could not be saved.");
+    }
+  }
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
@@ -413,8 +481,45 @@ function CatalogShare({ title, description, path, onClose }: { title: string; de
       <div className="sc-share-actions">
         <button type="button" className="sc-copy" onClick={() => void copy()}>Copy link</button>
         <button type="button" className="sc-share-secondary" onClick={() => void systemShare()}>Share</button>
+        <button type="button" className="sc-save-image" onClick={() => void saveImage()}>Save as image</button>
       </div>
       {notice && <p className="sc-notice" role="status">{notice}</p>}
+      <div className="sc-export-host" aria-hidden="true">
+        <div className="sc-export" ref={exportRef}>
+          <CompactExport page={page} url={shortCatalogUrl(url)} />
+        </div>
+      </div>
     </Modal>
+  );
+}
+
+function CompactExport({ page, url }: { page: SaleCatalogPage; url: string }) {
+  const when = showDate(page.saleDate);
+  const first = page.dams[0];
+  return (
+    <>
+      <header className="sc-id">
+        <p className="sc-sheet-mark">
+          <Brand />
+          <span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span>
+        </p>
+        <p className="sc-barn">{page.barn}</p>
+        <p className="sc-hipno"><span>Hip No.</span><strong>{page.hip}</strong></p>
+        <p className="sc-consignor">{page.consignor}</p>
+        <h1 className="sc-title">{page.title}</h1>
+      </header>
+      {when && <p className="sc-export-sale">{page.saleName}{page.saleName ? " · " : ""}{when}</p>}
+      <MobilePedigree page={page} />
+      {page.sireParagraph.runs.length > 0 && <Runs block={page.sireParagraph} className="sc-sire" />}
+      {first && <DamBlock dam={first} />}
+      <footer className="sc-foot">
+        <div className="sc-flags">
+          {page.footerFlags.map((flag) => <p key={flag}>{flag}</p>)}
+        </div>
+        <p className="sc-site">stayblz-app.com</p>
+        {page.dateCode && <p className="sc-datecode">{page.dateCode}</p>}
+      </footer>
+      <p className="sc-export-url">{url}</p>
+    </>
   );
 }

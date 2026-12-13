@@ -144,7 +144,8 @@ test("a horse profile lists sale catalogs and the page reads the catalog payload
   await expect(page.locator(".sc-sire")).toContainText("EXAMPLE SIRE");
   await expect(page.locator(".sc-old")).toHaveText("$10,000");
   await expect(page.locator(".sc-new")).toHaveText("$12,500");
-  await expect(page.getByText("RNA", { exact: true })).toBeVisible();
+  await expect(page.locator(".sc-under")).toHaveText("RNA");
+  await expect(page.locator(".sc-result-top")).toBeHidden();
   await expect(page.getByRole("link", { name: "View official catalog" })).toHaveAttribute("href", "https://example.test/catalog/88");
   await expect(page.getByRole("heading", { name: /Now racing as/ })).toHaveCount(0);
   await expect(page.locator(".sc-page select")).toHaveCount(0);
@@ -185,8 +186,8 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
     await expect(page.getByRole("heading", { name: "Dark Bay or Brown Filly", level: 1 })).toBeVisible();
     await expect(page.getByText("Barn 2")).toBeVisible();
     await expect(page.getByText("Consigned by Indian Creek, Agent")).toBeVisible();
-    await expect(page.getByText("Omaha Beach").first()).toBeVisible();
-    await expect(page.getByText("Blenheim Palace").first()).toBeVisible();
+    await expect(page.locator(".sc-paper").locator("text=Omaha Beach").locator("visible=true").first()).toBeVisible();
+    await expect(page.locator(".sc-paper").locator("text=Blenheim Palace").locator("visible=true").first()).toBeVisible();
     await expect(page.getByText("Breeders' Cup nominated.")).toBeVisible();
     await expect(page.getByText("KTDF.")).toBeVisible();
     await expect(page.getByText("7-23")).toBeVisible();
@@ -204,7 +205,18 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
       await expect(page.getByText("Danzig").first()).toBeVisible();
       await expect(page.getByText("Our Country Place").first()).toBeVisible();
       await expect(page.locator(".sc-ped-scroll")).toBeHidden();
-      await expect(page.locator(".sc-arrow").first()).toBeVisible();
+      await expect(page.locator(".sc-family")).toBeVisible();
+      await expect(page.locator(".sc-family-flag")).toBeVisible();
+      await expect(page.locator(".sc-later").first()).toBeHidden();
+      await expect(page.getByText("Fixture catalog page")).toBeHidden();
+      const fit = await page.evaluate(() => {
+        const tools = document.querySelector(".sc-tools")!.getBoundingClientRect();
+        const paper = document.querySelector(".sc-paper")!.getBoundingClientRect();
+        const under = document.querySelector(".sc-under")!.getBoundingClientRect();
+        return { toolsTop: tools.top, paperBottom: paper.bottom, underTop: under.top, underBottom: under.bottom };
+      });
+      expect(fit.underTop).toBeGreaterThan(fit.paperBottom - 2);
+      expect(fit.underBottom).toBeLessThanOrEqual(fit.toolsTop + 6);
       const more = page.getByRole("button", { name: "More actions" });
       await expect(more).toBeVisible();
       const moreBox = await more.boundingBox();
@@ -237,19 +249,25 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
     await expect(forty).toHaveAttribute("data-caps", "false");
     await noOverflow(page);
     if (width === 390) {
-      await expect(page.getByText("Sold $240,000 to Kindred Stables")).toBeVisible();
+      await expect(page.locator(".sc-under")).toContainText("Sold $240,000 to Kindred Stables");
+      await expect(page.locator(".sc-result-top")).toBeHidden();
       const dateDisplay = await page.locator(".sc-ped-subject span").evaluate((el) => getComputedStyle(el).display);
       expect(dateDisplay).toBe("block");
-      await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v2-390-top.png", animations: "disabled" });
-      const subjectTop = await page.locator(".sc-ped-subject").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-      await page.evaluate((top) => window.scrollTo(0, Math.max(0, top - 88)), subjectTop);
+      await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v3-390-top.png", animations: "disabled" });
       const pinned = await page.getByRole("button", { name: "More actions" }).boundingBox();
       expect(pinned!.y).toBeGreaterThan(80);
       expect(pinned!.y + pinned!.height).toBeLessThan(820);
-      await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v2-390-pedigree.png", animations: "disabled" });
-      await page.evaluate(() => window.scrollTo(0, 0));
     }
-    await fullPageShot(page, `/opt/cursor/artifacts/catalog-v2-${width}.png`);
+    if (width === 390) {
+      await fullPageShot(page, "/opt/cursor/artifacts/catalog-v3-390.png");
+      await page.getByText("Full family · 2nd & 3rd dam").click();
+      await expect(page.locator(".sc-family .sc-run", { hasText: "Pleasant Home" }).first()).toBeVisible();
+      await expect(page.locator(".sc-family .sc-arrow").first()).toBeVisible();
+      await fullPageShot(page, "/opt/cursor/artifacts/catalog-v3-390-expanded.png");
+      await page.getByText("Full family · 2nd & 3rd dam").click();
+    } else {
+      await fullPageShot(page, `/opt/cursor/artifacts/catalog-v2-${width}.png`);
+    }
     if (width === 1280) {
       await page.emulateMedia({ media: "print" });
       await expect(page.locator(".sc-sheet-mark")).toBeVisible();
@@ -270,6 +288,15 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
   await expect(dialog).toContainText("Dark Bay or Brown Filly, hip 155");
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /hip 155/);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /icon-512\.png/);
+  await expect(page.getByRole("button", { name: "Save as image" })).toBeVisible();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save as image" }).click();
+  const download = await downloadPromise;
+  await download.saveAs("/opt/cursor/artifacts/catalog-v3-share-image.png");
+  const { readFile } = await import("node:fs/promises");
+  const png = await readFile("/opt/cursor/artifacts/catalog-v3-share-image.png");
+  expect(png.readUInt32BE(16)).toBe(1080);
+  expect(png.readUInt32BE(20)).toBe(1350);
 });
 
 test("search shows catalog matches, and an empty search can save a horse in three taps", async ({ page }) => {
