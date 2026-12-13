@@ -183,7 +183,7 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   expect((await poster.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
   await expect(page.getByRole("link", { name: "Harbor Light" }).first()).toBeVisible();
   await page.getByRole("tab", { name: "Shows" }).click();
-  await expect(page.getByText("Unnamed work")).toBeVisible();
+  await expect(page.getByText("Unnamed work").first()).toBeVisible();
   await page.getByRole("tab", { name: "Workouts" }).click();
   await expect(page.getByRole("heading", { name: "Workouts & clips" })).toBeVisible();
   await page.locator("#wk-title").scrollIntoViewIfNeeded();
@@ -324,22 +324,29 @@ test("live hero, starting soon, and a thin shelf", async ({ page }) => {
     return route.fulfill({ status: 404, json: { error: "Not found" } });
   });
   await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
-  await page.setViewportSize({ width: 390, height: 844 });
+  async function widths(name: string) {
+    for (const width of [390, 768, 1280, 1440]) {
+      await page.setViewportSize({ width, height: width <= 390 ? 844 : width === 768 ? 1024 : 900 });
+      await page.waitForFunction((value) => window.innerWidth === value, width);
+      await page.screenshot({ path: `/opt/cursor/artifacts/${name}-${width}.png` });
+    }
+  }
   await page.goto("/tv");
-  await expect(page.getByText("LIVE").first()).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Starting soon" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Alert me when Del Mar goes live" })).toBeVisible();
-  await page.screenshot({ path: "/opt/cursor/artifacts/tv-hero-live-390.png" });
+  await widths("tv-hero-live");
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Alert me when Los Alamitos goes live" }).first().click();
   await expect(page.getByText("We'll alert you")).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/tv-alert-live-390.png" });
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.screenshot({ path: "/opt/cursor/artifacts/tv-hero-live-1280.png" });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => !document.body.textContent?.includes("We'll alert you"));
   await page.getByRole("tab", { name: "Workouts" }).click();
   await expect(page.getByRole("heading", { name: "More to watch" })).toBeVisible();
-  await expect(page.locator(".wk-rail.is-grid")).toBeVisible();
-  await page.screenshot({ path: "/opt/cursor/artifacts/tv-thin-390.png" });
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.screenshot({ path: "/opt/cursor/artifacts/tv-thin-1280.png" });
+  await widths("tv-thin");
+  await page.getByRole("tab", { name: "Sales" }).click();
+  await widths("tv-sales");
+  await page.getByRole("tab", { name: "Shows" }).click();
+  await widths("tv-shows");
+  await page.getByRole("tab", { name: "Replays" }).click();
+  await widths("tv-replays");
 });

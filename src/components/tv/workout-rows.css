@@ -139,11 +139,21 @@
   aspect-ratio: 16 / 9;
   border-radius: 16px;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 30% 40%, rgba(95, 227, 169, 0.35), transparent 42%),
-    linear-gradient(145deg, #163423, #0b1f14 70%);
+  background: linear-gradient(165deg, #f7fffb 0%, #d7f3e6 48%, #e7eef8 100%);
+  color: #14332c;
 }
-.wk-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wk-frame img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.22; }
+.wk-brand-copy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: end;
+  gap: 2px;
+  padding: 12px;
+  text-align: left;
+}
+.wk-brand-copy strong, .wk-brand-copy small { color: #14332c; text-shadow: none; }
+.wk-brand-copy b { font-size: 0.68rem; letter-spacing: 0.12em; }
 .wk-play {
   position: absolute;
   left: 50%;
@@ -183,7 +193,9 @@
 }
 .wk-poster-fallback { display: grid; place-items: center; font-weight: 750; }
 .wk-card strong, .wk-card small, .wk-poster strong, .wk-poster small { display: block; min-width: 0; overflow-wrap: anywhere; }
-.wk-name, .wk-name a, .wk-player-title h2 { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
+.wk-name, .wk-name a, .wk-player-title h2 { display: block; max-width: 100%; overflow: visible; white-space: normal; overflow-wrap: anywhere; margin: 0; }
+.wk-upnext button span { display: grid; min-width: 0; }
+.wk-upnext small { display: block; }
 .wk-name a { color: inherit; font-weight: 750; text-decoration: none; }
 .wk-name .wk-chip { margin-top: 4px; }
 .wk-horses { display: grid; gap: 10px; }
@@ -305,7 +317,8 @@
   .wk-rail { grid-auto-columns: minmax(240px, 32%); }
   .wk-player { grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.7fr); grid-template-rows: auto auto auto; }
   .wk-player-bar, .wk-dock { grid-column: 1 / -1; }
-  .wk-stage { grid-column: 1; align-self: start; }
+  .wk-stage { grid-column: 1; align-self: start; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .wk-dock:not(:has(.cm-btn + .cm-btn)) { grid-template-columns: 1fr; }
   .wk-info { grid-column: 2; }
 }
 @media (min-width: 1280px) {

@@ -7,9 +7,9 @@
   min-width: 44px;
   padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid var(--gx-border);
-  background: color-mix(in srgb, var(--gx-surface) 82%, transparent);
-  color: var(--gx-text);
+  border: 1.5px solid var(--gx-text, #14332c);
+  background: var(--gx-surface-solid, #fff);
+  color: var(--gx-text, #14332c);
   font: inherit;
   font-weight: 750;
   cursor: pointer;
@@ -19,7 +19,16 @@
   background: var(--gx-accent-soft);
   color: var(--gx-accent);
 }
-.tv-bell.is-quiet { width: 44px; padding: 0; }
+.tv-bell.is-quiet {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--gx-surface-solid, #fff) 86%, transparent);
+  backdrop-filter: blur(10px);
+}
+.wk-horse .wk-head { flex-wrap: wrap; }
+.wk-horse .tv-bell { flex: 1 1 100%; width: 100%; justify-content: center; }
 .tv-alert-toast {
   position: fixed;
   left: 12px;

@@ -618,7 +618,7 @@ export default function StayblzTV() {
 
       <div className="tvg-tabs gx-glass" role="tablist" aria-label="What to watch">
         {TV_TABS.map((id) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => chooseTab(id)}>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} ref={tab === id ? (node) => node?.scrollIntoView({ inline: "nearest", block: "nearest" }) : undefined} onClick={() => chooseTab(id)}>
             {id === "live" ? "Live" : id === "replays" ? "Replays" : id === "workouts" ? "Workouts" : id === "sales" ? "Sales" : "Shows"}
           </button>
         ))}
@@ -740,7 +740,7 @@ export default function StayblzTV() {
               <h2 id="tvg-soon-title">Starting soon</h2>
             </div>
           </header>
-          <article className="tvg-card">
+          <article className="tvg-card tvg-soon-card">
             <h3>{status?.upcoming?.title || status?.title || "Next broadcast"}</h3>
             <p className="tvg-meta">
               {status?.upcoming?.channelName}
@@ -760,7 +760,7 @@ export default function StayblzTV() {
             {youtube.channels.slice(0, 8).map((channel) => (
               <div key={channel.id} className="tvg-shelf-card">
                 <button type="button" onClick={() => { localStorage.setItem(TAB_KEY, "replays"); setParam({ yt: channel.id, tab: "replays" }); }}>
-                  <span className="wk-brand" style={{ background: "linear-gradient(145deg, #146b52, #062016 70%)" }}>
+                  <span className="wk-brand" style={{ background: "linear-gradient(165deg, #f7fffb, #d7f3e6 60%, #e7eef8)", color: "#14332c" }}>
                     <small>{channel.breed || "Track"}</small>
                     <strong>{channel.name}</strong>
                     <b>STAYBLZ.</b>

@@ -262,6 +262,11 @@ function WorkoutRail({ title, workouts, onOpen, compact = false }: { title: stri
             <button type="button" aria-label={`Play ${clipHorseName(workout)}`} onClick={() => onOpen(workout)}>
               <span className="wk-frame">
                 <img src={posterSrc(workout)} alt="" />
+                <span className="wk-brand-copy">
+                  <b>STAYBLZ.</b>
+                  <strong>{workout.category === "races" ? workout.title || "Race" : clipHorseName(workout)}</strong>
+                  <small>{workout.track}</small>
+                </span>
                 <span className="wk-play" aria-hidden="true">▶</span>
                 {workout.time && <span className="wk-time">{timeBadge(workout.time)}</span>}
               </span>
@@ -281,11 +286,12 @@ function WorkoutRail({ title, workouts, onOpen, compact = false }: { title: stri
 }
 
 function ClipName({ workout }: { workout: Workout }) {
-  const name = clipHorseName(workout);
+  const race = workout.category === "races";
+  const name = race ? workout.title || "Race" : clipHorseName(workout);
   return (
     <span className="wk-name">
-      {workout.horseId ? <Link to={`/community/horses/${workout.horseId}`}>{name}</Link> : <strong>{name}</strong>}
-      {workout.horseId && <span className="wk-chip">Suggested match · Not verified</span>}
+      {!race && workout.horseId ? <Link to={`/community/horses/${workout.horseId}`}>{name}</Link> : <strong>{name}</strong>}
+      {!race && workout.suggested && workout.horseId && <span className="wk-chip">Suggested match · Not verified</span>}
     </span>
   );
 }
@@ -303,7 +309,7 @@ function HorsesToWatch({ selected, onPick }: { selected: string; onPick: (id: st
     }).catch(() => live && setHorses([]));
     return () => { live = false; };
   }, [flags.workoutVideos]);
-  if (!flags.workoutVideos) return null;
+  if (!flags.workoutVideos || (horses && horses.length === 0)) return null;
   const shown = (horses ?? []).filter((horse) => horse.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <section className="wk-horses" aria-labelledby="wk-horses-title">
@@ -499,7 +505,7 @@ function WorkoutPlayer({ workout, queue, onClose, onChange }: { workout: Workout
             </a>
           )}
         </div>
-        {workout.suggested && workout.horseId && (
+        {workout.category !== "races" && workout.suggested && workout.horseId && (
           <div className="wk-match gx-glass" role="status">
             <p><strong>Suggested match</strong></p>
             <p className="care-note">This is not verified.</p>
@@ -539,7 +545,7 @@ function WorkoutPlayer({ workout, queue, onClose, onChange }: { workout: Workout
 }
 
 /** Workouts tab on a horse profile. */
-export function HorseWorkouts({ horseId, horseName, mine }: { horseId: string; horseName: string; mine: boolean }) {
+export function HorseWorkouts({ horseId, horseName }: { horseId: string; horseName: string; mine?: boolean }) {
   const [clips, setClips] = useState<Workout[] | null>(null);
   const [open, setOpen] = useState<Workout | null>(null);
   useEffect(() => {
@@ -549,25 +555,17 @@ export function HorseWorkouts({ horseId, horseName, mine }: { horseId: string; h
     }).catch(() => live && setClips([]));
     return () => { live = false; };
   }, [horseId]);
-  const [alerts, setAlerts] = useState(false);
   return (
     <section className="wk wk-horse gx-glass" id="horse-workouts" aria-labelledby="horse-workouts-title">
       <AlertHost />
       <div className="wk-head">
         <h2 id="horse-workouts-title">Workouts</h2>
-        <AlertBell kind="horse" targetId={horseId} label={horseName}>Alert me when {horseName} has a new workout</AlertBell>
         <Link to="/tv?tab=workouts">All workouts</Link>
-        {mine && (
-          <button type="button" className="cm-btn" aria-pressed={alerts} onClick={() => {
-            const next = !alerts;
-            setAlerts(next);
-            void community.setRaceAlerts(horseId, next).catch(() => setAlerts(!next));
-          }}>{alerts ? "Alerts on" : "Alert me"}</button>
-        )}
+        <AlertBell kind="horse" targetId={horseId} label={horseName}>Alert me when {horseName} has a new workout</AlertBell>
       </div>
       {clips === null && <p role="status">Loading workouts…</p>}
       {clips && !clips.length && <p>No workouts yet. We'll alert you when one posts.</p>}
-      {!!clips?.length && <WorkoutRail title={`${horseName}'s works`} workouts={clips} onOpen={setOpen} />}
+      {!!clips?.length && <WorkoutRail title={`${horseName}'s works`} workouts={clips.filter((clip) => !clip.horseName || clip.horseName === horseName)} onOpen={setOpen} />}
       {open && <WorkoutPlayer workout={open} queue={clips ?? []} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );

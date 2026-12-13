@@ -32,6 +32,7 @@ let store: Store = { enabled: true, alerts: [], loaded: false, toast: "", undo: 
 const listeners = new Set<() => void>();
 let started = false;
 
+let toastTimer = 0;
 function emit(next: Store) {
   store = next;
   listeners.forEach((fn) => fn());
@@ -40,6 +41,8 @@ function emit(next: Store) {
   } catch {
     /* Private mode: the optimistic list still lives in memory. */
   }
+  window.clearTimeout(toastTimer);
+  if (next.toast) toastTimer = window.setTimeout(() => emit({ ...store, toast: "", undo: null }), 3000);
 }
 
 function readLocal(): { enabled: boolean; alerts: TvAlert[] } {
