@@ -212,7 +212,7 @@ export default function WorkoutHorsePage() {
             <div className="wh-detail">
               {clip.date && <p><span>Date</span> {clip.date}</p>}
               <p><span>Track</span> {track}</p>
-              {clip.time && <p><span>Time</span> {clip.time}</p>}
+              {clip.time && <p><span>Time</span> <strong>{clip.time.startsWith(":") ? clip.time : `:${clip.time}`}</strong></p>}
               <a href={CREDIT_URL}>Watch on YouTube</a>
             </div>
           </li>

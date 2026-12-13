@@ -85,13 +85,27 @@
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
   box-shadow: none;
 }
-@media (max-width: 700px) {
-  .wh-watch { margin-top: 160px; }
-}
 .wh-detail { display: grid; gap: 6px; align-content: center; min-width: 0; }
 .wh-detail p { margin: 0; }
+.wh-detail strong { font-size: 1rem; font-weight: 750; }
 .wh-detail span { display: block; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gx-muted); }
-.wh-detail a { min-height: 44px; display: inline-flex; align-items: center; color: var(--gx-accent); font-weight: 750; }
+.wh-detail a {
+  min-height: 44px;
+  height: 44px;
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface-solid, #fff) 72%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: var(--gx-accent);
+  font-weight: 750;
+  text-decoration: none;
+}
 @media (min-width: 700px) and (max-width: 1099px) {
   .wh-clips { justify-items: center; }
   .wh-clips li { width: min(100%, 640px); }

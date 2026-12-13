@@ -69,7 +69,7 @@ test("an unclaimed workout horse can be followed and claimed", async ({ page }) 
     await expect(page.getByText("Seen in 1 Los Alamitos workout")).toBeVisible();
     await expect(page.getByText("Suggested match")).toHaveCount(0);
     await expect(page.getByText("2026-12-12")).toBeVisible();
-    await expect(page.getByText("21.4")).toBeVisible();
+    await expect(page.getByText(":21.4", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Watch on YouTube" })).toHaveAttribute("href", "https://losalamitos.com/");
     await expect(page.getByRole("heading", { name: "Horses to watch" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Follow" })).toHaveCount(4);
@@ -88,11 +88,6 @@ test("an unclaimed workout horse can be followed and claimed", async ({ page }) 
       await expect(page.locator(".wh-detail")).toBeVisible();
     }
     if (width === 390) {
-      const start = await page.evaluate(() => {
-        const top = document.querySelector(".wh-watch")?.getBoundingClientRect().top ?? 0;
-        return top >= window.innerHeight - 2;
-      });
-      expect(start).toBe(true);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       const covered = await page.evaluate(() => {
         const bar = document.querySelector(".gx-tabbar")?.getBoundingClientRect();
