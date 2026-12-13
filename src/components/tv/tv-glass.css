@@ -268,7 +268,10 @@
   backdrop-filter: blur(16px);
 }
 .tvg-screen-bar .tvg-onscreen { position: static; flex: none; }
-.tvg-bar-title { flex: 1; min-width: 0; font-size: 0.84rem; font-weight: 650; color: var(--gx-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvg-bar-title { flex: 1; min-width: 0; font-size: 0.84rem; font-weight: 650; color: var(--gx-text); }
+.tvg-screen-bar { background: color-mix(in srgb, var(--gx-surface-solid, #fff) 88%, transparent); }
+.tvg-back-live.tvg-icon-btn { width: 44px; height: 44px; }
+.tvg-race-bar .tvg-icon-btn { width: 44px; height: 44px; }
 .tvg-screen.has-bar .tvg-player { position: relative; inset: auto; width: 100%; aspect-ratio: 16 / 9; }
 .tvg-screen-bar .tvg-btn { width: auto; flex: none; }
 .tvg-back-live { flex: none; height: 44px; padding: 0 14px; }
@@ -816,6 +819,106 @@
 }
 .tvg-brand-poster small, .tvg-brand-poster b { font-size: 0.68rem; letter-spacing: 0.08em; font-weight: 800; }
 .tvg-brand-poster strong { font-size: 1rem; }
+.tvg-races-btn, .tvg-watch-pill, .tvg-race-jump { min-height: 44px; }
+.tvg-race-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+.tvg-race-layer .tvg-scrim { position: absolute; inset: 0; border: 0; background: rgba(8, 16, 14, 0.35); }
+.tvg-race-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  max-height: min(78dvh, 720px);
+  overflow: auto;
+  border-radius: 22px 22px 0 0;
+  color: var(--gx-text);
+  background: var(--gx-surface-solid, #fff);
+  padding-bottom: 8px;
+}
+.tvg-race-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  background: var(--gx-surface-solid, #fff);
+}
+.tvg-race-bar h2 { margin: 0; font-size: 1rem; }
+.tvg-race-list { list-style: none; margin: 0; padding: 0 12px 12px; display: grid; gap: 8px; }
+.tvg-race-card { padding: 8px; border-radius: 16px; }
+.tvg-race-row { display: flex; align-items: center; gap: 8px; }
+.tvg-race-jump {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  min-height: 48px;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tvg-race-jump small { color: var(--gx-muted); font-size: 0.84rem; }
+.tvg-watch-pill.is-solid {
+  width: 100%;
+  justify-content: center;
+  border: 0;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink, #fff);
+  cursor: pointer;
+}
+.tvg-race-body .tv-bell { width: 100%; justify-content: center; background: transparent; }
+.tvg-race-jump em {
+  flex: none;
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gx-warn, #8a5a12);
+}
+.tvg-race-body { display: grid; gap: 8px; padding: 0 8px 8px; }
+.tvg-race-runner { display: grid; gap: 4px; }
+.tvg-match {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 80%, transparent);
+  font-size: 0.75rem;
+  color: var(--gx-muted);
+}
+.tvg-horse-races { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tvg-horse-races li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tvg-horse-races small, .tvg-horse-races span { display: block; color: var(--gx-muted); font-size: 0.78rem; }
+.tvg-watch-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink, #fff);
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
 .tvg-card.is-playing { border-color: color-mix(in srgb, var(--gx-accent) 60%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gx-accent) 35%, transparent); }
 .tvg-duration.is-playing { font-family: inherit; font-weight: 700; color: var(--gx-accent-ink); background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); }
 .tvg-thumb-art {

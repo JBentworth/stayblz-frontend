@@ -59,10 +59,11 @@ const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 export const isVideoId = (id: string) => VIDEO_ID.test(id);
 
 /** Replays start with sound: the viewer clicked to watch, which lets YouTube autoplay unmuted. */
-export const replayEmbedUrl = (id: string) =>
-  `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0`;
+export const replayEmbedUrl = (id: string, startSec = 0) =>
+  `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${startSec > 0 ? `&start=${Math.floor(startSec)}` : ""}`;
 export const thumbnailUrl = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+export const watchUrl = (id: string, startSec = 0) =>
+  `https://www.youtube.com/watch?v=${id}${startSec > 0 ? `&t=${Math.floor(startSec)}` : ""}`;
 
 /** The race day ("Sun, Nov 15, 2026") when the title names one, else the publish date. */
 export function broadcastDate(v: YouTubeVideo) {
