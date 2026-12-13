@@ -62,10 +62,10 @@ export default function CarePage() {
             {lead && <button type="button" aria-pressed={panel === "access"} onClick={() => setParams({ panel: "access" })}>Access</button>}
           </div>
           {panel === "claim" && lead && flags.ownershipStates && (
-            <ClaimOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} />
+            <ClaimOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} confirmed={!!horse.breedConfirmed || horse.breedConfirmStatus === "confirmed" || !!horse.registryDocumented} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />
           )}
           {panel === "transfer" && lead && flags.transfers && (
-            <TransferOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} frozen={horse.ownershipFrozen} />
+            <TransferOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} frozen={horse.ownershipFrozen} confirmed={!!horse.breedConfirmed || horse.breedConfirmStatus === "confirmed" || !!horse.registryDocumented} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />
           )}
           {panel === "send" && lead && <SendPanel horseId={horse.id} horseName={horse.name} ownership={ownership} frozen={horse.ownershipFrozen} />}
           {panel === "records" && <CareRecords horseId={horse.id} horseName={horse.name} />}
