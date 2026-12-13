@@ -23,6 +23,8 @@ export type FeatureFlags = {
   catalogLookup: boolean;
   /** Pay-per-page unlock for a catalog hip. A missing key stays off. */
   catalogPaywall: boolean;
+  /** Native push in the Capacitor app. A missing key stays off. Web push is unchanged. */
+  nativePush: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -39,6 +41,7 @@ const ON: FeatureFlags = {
   workoutHorseIndex: true,
   catalogLookup: false,
   catalogPaywall: false,
+  nativePush: false,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
@@ -63,6 +66,7 @@ function readFlags(body: unknown): FeatureFlags {
   alertsOnServer = source.tvAlerts === true;
   next.catalogLookup = source.catalogLookup === true || source.FEATURE_CATALOG_LOOKUP === true;
   next.catalogPaywall = source.catalogPaywall === true || source.FEATURE_CATALOG_PAYWALL === true;
+  next.nativePush = source.nativePush === true || source.FEATURE_NATIVE_PUSH === true;
   return next;
 }
 

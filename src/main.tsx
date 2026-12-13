@@ -14,6 +14,8 @@ import { registerServiceWorker } from './pwa';
 import { listenForInstall } from './install/installState';
 import { startViewportWatch } from './viewport';
 import { watchStaleBuild } from './staleBuild';
+import { isNativeApp } from './native/platform';
+import './native/touch.css';
 
 // Before React starts: the browser can offer "Install app" straight away.
 listenForInstall();
@@ -22,6 +24,7 @@ startViewportWatch();
 // After a release, an old tab reloads once instead of failing to open a page.
 watchStaleBuild();
 
+function mount() {
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
@@ -36,5 +39,12 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </BrowserRouter>
   </React.StrictMode>
 );
+}
+
+if (isNativeApp()) {
+  void import('./native/session').then((mod) => mod.hydrateNativeSession()).finally(mount);
+} else {
+  mount();
+}
 
 registerServiceWorker();

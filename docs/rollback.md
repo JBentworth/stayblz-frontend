@@ -1,5 +1,9 @@
 # Rollback
 
+## Native app
+
+`FEATURE_NATIVE_PUSH` defaults off. A missing key stays off, and the website never asks for a native push permission or calls `POST /api/push/native-token`. Set `nativePush` to false and the installed app stops registering tokens; web push is unchanged. To remove the Capacitor shell, revert this pull request. No schema is written.
+
 ## Stayblz TV
 
 `/tv` leads with the live player, then Live, Replays, Workouts, Sales, and Shows. Alert bells follow `tvAlerts`. The alerts API is called only when `/api/features` sets `tvAlerts` to true. A missing key keeps the button and stores the choice on this device. Set `tvAlerts` to false and the bells stay off. Workout rows still follow `workoutVideos`. Replays load from `GET /api/tv/youtube`. The picture is YouTube's player. To take the redesign down, revert this pull request. This change does not write a schema.

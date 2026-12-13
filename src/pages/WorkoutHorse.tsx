@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
+import { isNativeApp } from "../native/platform";
 import { community, type Horse } from "../components/community/api";
 import StatusPage from "../components/status/StatusPage";
 import { WorkoutPlayer } from "../components/tv/WorkoutRows";
@@ -158,8 +159,13 @@ export default function WorkoutHorsePage() {
     const next = !stub.following;
     setStub({ ...stub, following: next, followerCount: stub.followerCount + (next ? 1 : -1) });
     try {
-      if (next) await api.post(`/api/workout-horses/${stub.id}/follow`, {});
-      else await api.delete(`/api/workout-horses/${stub.id}/follow`);
+      if (next) {
+        await api.post(`/api/workout-horses/${stub.id}/follow`, {});
+        if (isNativeApp()) {
+          const { askNativePush } = await import("../native/push");
+          void askNativePush();
+        }
+      } else await api.delete(`/api/workout-horses/${stub.id}/follow`);
     } catch {
       setStub(stub);
     } finally {

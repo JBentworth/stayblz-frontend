@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isNativeApp } from "../../native/platform";
 import { Link } from "react-router-dom";
 import { isInstalledApp } from "../../pwa";
 import { InstallButton } from "../../install/InstallGuide";
@@ -16,6 +17,10 @@ const message = (reason: unknown, fallback: string) => (reason instanceof Error 
  */
 export default function AccountNotifications() {
   const n = useNotifications();
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    void import("../../native/push").then((mod) => mod.askNativePush());
+  }, []);
   const { settings, permission, pushState } = n;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -77,9 +82,9 @@ export default function AccountNotifications() {
           <>
             <section className="panel account-profile acct-section" aria-labelledby="nt-main">
               <h2 id="nt-main">Notifications</h2>
-              <label className="acct-toggle">
+              <label className="acct-toggle nt-switch">
                 <input
-                  type="checkbox"
+                  type="checkbox" role="switch"
                   checked={settings.enabled}
                   disabled={busy}
                   onChange={(e) =>
@@ -112,9 +117,9 @@ export default function AccountNotifications() {
                   </button>
                 )}
               </div>
-              <label className="acct-toggle">
+              <label className="acct-toggle nt-switch">
                 <input
-                  type="checkbox"
+                  type="checkbox" role="switch"
                   checked={pushState === "on"}
                   disabled={busy || pushState === "unsupported" || pushState === "unavailable" || !settings.enabled}
                   onChange={(e) => void run(() => n.setPush(e.target.checked), e.target.checked ? "Alerts when closed are on for this device." : "Off for this device.")}
@@ -147,43 +152,43 @@ export default function AccountNotifications() {
             <section className="panel account-profile acct-section" aria-labelledby="nt-chat">
               <h2 id="nt-chat">Stayblz Chat</h2>
               <fieldset className="nt-fieldset" disabled={!settings.enabled || busy}>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.chatMessages} onChange={(e) => void save({ chatMessages: e.target.checked })} />
+                <label className="acct-toggle nt-switch">
+                  <input type="checkbox" role="switch" checked={settings.chatMessages} onChange={(e) => void save({ chatMessages: e.target.checked })} />
                   <span>
                     New messages
                     <small>From your chats and groups, and when someone adds you to a group. Muted chats stay quiet.</small>
                   </span>
                 </label>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.chatMentions !== false} onChange={(e) => void save({ chatMentions: e.target.checked })} />
+                <label className="acct-toggle nt-switch">
+                  <input type="checkbox" role="switch" checked={settings.chatMentions !== false} onChange={(e) => void save({ chatMentions: e.target.checked })} />
                   <span>
                     Mentions and replies
                     <small>When someone writes @your name in a group, or replies to your message. These reach you even in muted chats.</small>
                   </span>
                 </label>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.chatReactions !== false} onChange={(e) => void save({ chatReactions: e.target.checked })} />
+                <label className="acct-toggle nt-switch">
+                  <input type="checkbox" role="switch" checked={settings.chatReactions !== false} onChange={(e) => void save({ chatReactions: e.target.checked })} />
                   <span>
                     Reactions
                     <small>When someone reacts to one of your messages.</small>
                   </span>
                 </label>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.chatRequests} onChange={(e) => void save({ chatRequests: e.target.checked })} />
+                <label className="acct-toggle nt-switch">
+                  <input type="checkbox" role="switch" checked={settings.chatRequests} onChange={(e) => void save({ chatRequests: e.target.checked })} />
                   <span>
                     Requests and friends
                     <small>Message requests from people you aren't friends with, friend requests, and when someone accepts yours.</small>
                   </span>
                 </label>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.previews} onChange={(e) => void save({ previews: e.target.checked })} />
+                <label className="acct-toggle nt-switch">
+                  <input type="checkbox" role="switch" checked={settings.previews} onChange={(e) => void save({ previews: e.target.checked })} />
                   <span>
                     Show message text
                     <small>Off: alerts just say "New message", handy on a shared screen or a locked phone.</small>
                   </span>
                 </label>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.sound} onChange={(e) => void save({ sound: e.target.checked })} />
+                <label className="acct-toggle nt-switch">
+                  <input type="checkbox" role="switch" checked={settings.sound} onChange={(e) => void save({ sound: e.target.checked })} />
                   <span>
                     Play a sound
                     <small>Your device's notification sound (a soft chime inside Stayblz where the browser can't show notifications).</small>
@@ -198,8 +203,8 @@ export default function AccountNotifications() {
             <section className="panel account-profile acct-section" aria-labelledby="nt-paddock">
               <h2 id="nt-paddock">Stayblz Paddock</h2>
               <fieldset className="nt-fieldset" disabled={busy}>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.paddockCalls} onChange={(e) => void save({ paddockCalls: e.target.checked })} />
+                <label className="acct-toggle nt-switch">
+                  <input type="checkbox" role="switch" checked={settings.paddockCalls} onChange={(e) => void save({ paddockCalls: e.target.checked })} />
                   <span>
                     Calls and meetings
                     <small>
