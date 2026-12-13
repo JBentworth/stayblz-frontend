@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isNativeApp } from "../../native/platform";
 import { Link } from "react-router-dom";
 import { isInstalledApp } from "../../pwa";
 import { InstallButton } from "../../install/InstallGuide";
@@ -16,6 +17,10 @@ const message = (reason: unknown, fallback: string) => (reason instanceof Error 
  */
 export default function AccountNotifications() {
   const n = useNotifications();
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    void import("../../native/push").then((mod) => mod.askNativePush());
+  }, []);
   const { settings, permission, pushState } = n;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");

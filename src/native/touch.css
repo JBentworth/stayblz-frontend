@@ -1,0 +1,14 @@
+/* Native shell: controls that were hover-only stay tappable, and the smallest ones meet 44px. */
+html.is-native .gx-icon-btn {
+  width: 44px;
+  height: 44px;
+}
+html.is-native .pd-tile-more,
+html.is-native .mx-item-more,
+html.is-native .tk-move,
+html.is-native .mkm-tool {
+  min-width: 44px;
+  min-height: 44px;
+  opacity: 1;
+  pointer-events: auto;
+}

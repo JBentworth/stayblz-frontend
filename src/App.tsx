@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from "react";
-import { Navigate, Route, Routes, useLocation, useParams, Link } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams, Link } from "react-router-dom";
+import { isNativeApp } from "./native/platform";
 import { canonicalPPPath } from "./components/pps/legacyRoutes";
 import { isPPDestination } from "./components/pps/catalog";
 import { useAuth } from "./auth";
@@ -129,9 +130,30 @@ function SignedOutFallback() {
   return isAppPath(pathname) ? <AskToLogIn /> : <StatusPage kind="not-found" standalone />;
 }
 
+function useNativeShell(userId: string | undefined) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    let cancel = false;
+    void import("./native/runtime").then((mod) => {
+      if (cancel) return;
+      mod.bindNativeRouter((path) => navigate(path));
+      return mod.startNativeRuntime();
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [navigate]);
+  useEffect(() => {
+    if (!isNativeApp() || !userId) return;
+    void import("./native/push").then((mod) => mod.syncNativePush());
+  }, [userId]);
+}
+
 export default function App() {
   const { user, loading } = useAuth();
   const { pathname } = useLocation();
+  useNativeShell(user?.id);
 
   // Once the first screen is up, fetch the other pages quietly so moving around doesn't wait.
   useEffect(() => {

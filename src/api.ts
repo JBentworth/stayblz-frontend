@@ -1,4 +1,5 @@
 import { netStatus } from "./netStatus";
+import { isNativeApp } from "./native/platform";
 import { markPass } from "./passClock";
 
 const TOKEN_KEY = "stayblz.token";
@@ -15,6 +16,10 @@ export function getToken(): string | null {
 
 export function setToken(token: string | null): void {
   memoryToken = token;
+  if (isNativeApp()) {
+    void import("./native/session").then((mod) => mod.persistNativeSession(token));
+    return;
+  }
   try {
     if (token && import.meta.env.DEV) localStorage.setItem(TOKEN_KEY, token);
     else localStorage.removeItem(TOKEN_KEY);
@@ -122,8 +127,14 @@ export function renewPass(): Promise<boolean> {
       credentials: "include",
       headers: { "Content-Type": "application/json" },
     })
-      .then((response) => {
-        if (response.ok) markPass();
+      .then(async (response) => {
+        if (response.ok) {
+          markPass();
+          if (isNativeApp()) {
+            const body = (await response.json().catch(() => null)) as { token?: unknown } | null;
+            if (body && typeof body.token === "string" && body.token) setToken(body.token);
+          }
+        }
         renewRefused = response.status === 401;
         return response.ok;
       })

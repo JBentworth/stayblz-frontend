@@ -1,4 +1,5 @@
 import { api } from "../../api";
+import { isNativeApp } from "../../native/platform";
 import type { Start } from "./types";
 
 /**
@@ -32,5 +33,12 @@ export const followsApi = {
   list: (signal?: AbortSignal) => api.get<{ follows: Follow[] }>("/api/my-racing/follows", { signal }),
   state: (id: string, signal?: AbortSignal) =>
     api.get<{ state: FollowState }>(`/api/my-racing/follows/state?id=${encodeURIComponent(id)}`, { signal }),
-  set: (kind: FollowKind, id: string, on: boolean) => api.post<{ state: FollowState }>("/api/my-racing/follows", { kind, id, on }),
+  set: async (kind: FollowKind, id: string, on: boolean) => {
+    const result = await api.post<{ state: FollowState }>("/api/my-racing/follows", { kind, id, on });
+    if (kind === "horse" && on && isNativeApp()) {
+      const { askNativePush } = await import("../../native/push");
+      void askNativePush();
+    }
+    return result;
+  },
 };
