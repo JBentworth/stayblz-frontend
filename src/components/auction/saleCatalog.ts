@@ -749,7 +749,9 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
   const source: CatalogSource = bag.source === "index" ? "index" : "stayblz";
   const sire = str(bag.sire);
   const dam = str(bag.dam);
-  const catalogPageId = str(bag.catalogPageId ?? bag.catalog_page_id ?? bag.hipId ?? bag.hip_id ?? bag.id);
+  const pageId = str(bag.catalogPageId ?? bag.catalog_page_id);
+  const indexId = str(bag.hipIndexId ?? bag.hip_index_id);
+  const catalogPageId = pageId || indexId || str(bag.hipId ?? bag.hip_id ?? bag.id);
   const displayName = str(bag.displayName ?? bag.display_name ?? bag.name) || (sire && dam ? `${sire} × ${dam}` : "");
   if (!catalogPageId || !displayName) return null;
   const horseId = str(bag.horseId ?? bag.horse_id);
@@ -844,16 +846,29 @@ export function fixtureCatalogSearch(q: string): CatalogSearchHit[] {
 }
 
 export async function searchCatalog(q: string, signal?: AbortSignal): Promise<CatalogSearchHit[]> {
+  const found = await searchCatalogQuery({ q }, signal);
+  return found.results;
+}
+
+export type CatalogQuery = { q?: string; name?: string; sire?: string; dam?: string; year?: string };
+
+/** Name, sire, and dam travel as their own fields. A mashed line matches nothing useful. */
+export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSignal): Promise<{ results: CatalogSearchHit[]; suggestions: string[] }> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(fields)) {
+    const text = value?.trim() ?? "";
+    if (text) params.set(key, text);
+  }
+  const phrase = [fields.name, fields.sire, fields.dam, fields.q].map((part) => part?.trim() ?? "").filter(Boolean).join(" ");
   try {
-    const body = await api.get<unknown>(`/api/search/catalog?q=${encodeURIComponent(q)}`, { signal });
-    const hits = catalogSearchFrom(body).results;
-    if (hits.length) return hits;
-    if (auctionExamplesEnabled()) return fixtureCatalogSearch(q);
-    return [];
+    const body = await api.get<unknown>(`/api/search/catalog?${params.toString()}`, { signal });
+    const parsed = catalogSearchFrom(body);
+    if (parsed.results.length || !auctionExamplesEnabled()) return parsed;
+    return { results: fixtureCatalogSearch(phrase), suggestions: parsed.suggestions };
   } catch (error) {
     if (signal?.aborted) throw error;
-    if (auctionExamplesEnabled() && auctionMissing(error)) return fixtureCatalogSearch(q);
-    return [];
+    if (auctionExamplesEnabled() && auctionMissing(error)) return { results: fixtureCatalogSearch(phrase), suggestions: [] };
+    return { results: [], suggestions: [] };
   }
 }
 

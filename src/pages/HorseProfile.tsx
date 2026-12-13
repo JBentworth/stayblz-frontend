@@ -306,7 +306,7 @@ export default function HorseProfile() {
             <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
           </SectionBoundary>
           <SectionBoundary label="Sale catalog">
-            <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} />
+            <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} />
           </SectionBoundary>
           {horse.mine && flags.registryFilings && (
             <SectionBoundary label="Registry filing">
