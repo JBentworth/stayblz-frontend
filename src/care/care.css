@@ -18,6 +18,8 @@
     background: var(--gx-bg, #f4f7f5);
     -webkit-overflow-scrolling: touch;
   }
+  /* Phones already have the header back button. The in-flow Back chip sat behind the hero. */
+  .gx-content:has(.cm-horse-page) > .gx-pagebar { display: none; }
   /* The page is the scrollport. The document footer would otherwise sit in that same band. */
   .gx-main:has(.cm-horse-page) > .gx-footer { display: none; }
 }

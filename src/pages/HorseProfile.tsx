@@ -40,6 +40,7 @@ export default function HorseProfile() {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -53,6 +54,7 @@ export default function HorseProfile() {
         if (!live) return;
         setHorse(r.horse);
         const cover = (r.horse.images ?? []).findIndex((i) => i.id === r.horse.coverImageId);
+        setBrokenPhoto(null);
         setActive(cover > 0 ? cover : 0);
       })
       .catch((e) => live && setError(errorText(e, "This horse isn't available.")));
@@ -114,6 +116,8 @@ export default function HorseProfile() {
   const stats = horse.stats ?? { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: null, lastRace: null };
   const urls = images.map((i) => horseImageUrl(i.id));
   const current = images[active];
+  const photoUrl = current ? urls[active] : "";
+  const showPhoto = !!current && brokenPhoto !== photoUrl;
   const age = horse.foaledYear ? zoneParts().year - horse.foaledYear : null;
   const winRate = stats.starts ? Math.round((stats.wins / stats.starts) * 100) : 0;
   const itm = stats.starts ? Math.round(((stats.wins + stats.places + stats.shows) / stats.starts) * 100) : 0;
@@ -140,7 +144,7 @@ export default function HorseProfile() {
             </div>
           ) : (
             <button type="button" className="cm-gallery-main" onClick={() => current && setViewer(current.id)} disabled={!current} aria-label="Open photo viewer">
-              {current ? <img src={urls[active]} alt={`${horse.name}`} /> : <span className="cm-horse-placeholder is-large"><Icon.Horse /></span>}
+              {showPhoto ? <img src={photoUrl} alt="" onError={() => setBrokenPhoto(photoUrl)} /> : <span className="cm-horse-placeholder is-large" aria-hidden="true"><Icon.Horse /></span>}
               {urls.length > 1 && <span className="cm-photo-count"><Icon.Photo /> {active + 1} / {urls.length}</span>}
             </button>
           )}
@@ -302,7 +306,7 @@ export default function HorseProfile() {
             <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
           </SectionBoundary>
           <SectionBoundary label="Sale catalog">
-            <SaleCatalogSection horseId={horse.id} horseName={horse.name} />
+            <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} />
           </SectionBoundary>
           {horse.mine && flags.registryFilings && (
             <SectionBoundary label="Registry filing">
