@@ -34,11 +34,14 @@ test("every page is sent with the protective headers", () => {
   expect(h["x-frame-options"]).toBe("DENY");
   expect(h["referrer-policy"]).toBe("no-referrer");
   expect(h["cross-origin-opener-policy"]).toBe("same-origin");
-  // Calls need camera/mic/screen for Stayblz itself only; card details never go through the browser Payment API.
+  // Calls need camera/mic/screen for Stayblz itself. Catalog checkout may use the browser Payment Request API
+  // for Apple Pay and Google Pay. Card numbers still stay inside Stripe's frame.
   expect(h["permissions-policy"]).toContain("camera=(self)");
-  expect(h["permissions-policy"]).toContain("payment=()");
-  // The page may only talk to its own /api: injected code couldn't send data anywhere else.
-  expect(h["content-security-policy"]).toMatch(/connect-src 'self'(;|$)/);
+  expect(h["permissions-policy"]).toContain("payment=(self)");
+  // Stayblz talks to its own /api, plus Stripe for the catalog Payment Element. No other hosts.
+  expect(h["content-security-policy"]).toMatch(/connect-src 'self' https:\/\/api\.stripe\.com https:\/\/js\.stripe\.com(;|$)/);
+  expect(h["content-security-policy"]).toContain("https://js.stripe.com");
+  expect(h["content-security-policy"]).not.toMatch(/connect-src[^;]*\*/);
   // Stallion roster photos are rehosted on this project's public Storage bucket. img-src is otherwise
   // same-origin only, so farm and Wikimedia links never painted.
   expect(h["content-security-policy"]).toContain("https://sxeienenawvnysnrtgyd.supabase.co");

@@ -924,6 +924,9 @@ a.sc-entry-name {
   .sc-tools,
   .sc-key,
   .sc-racing,
+  .sc-lookup,
+  .sc-kept,
+  .sc-pay,
   .auc-example,
   .sc-section .auc-example { display: none !important; }
   .gx-shell,
@@ -968,4 +971,71 @@ a.sc-entry-name {
   .sc-stack { display: none !important; }
   .sc-ped-scroll { display: block !important; overflow: visible; }
   .sc-ped { width: 100%; min-width: 0; }
+}
+
+.sc-suggest { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.sc-suggest-flag {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gx-accent, #0d9f74);
+}
+.sc-suggest .sc-card { width: 100%; box-sizing: border-box; }
+.sc-suggest-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sc-suggest-price { margin: 0; font-weight: 700; }
+.sc-official {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  font-weight: 700;
+}
+.sc-tap {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--gx-accent, #0d9f74);
+  color: var(--gx-accent-ink, #fff);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sc-tap:disabled { opacity: 0.6; cursor: default; }
+.sc-tap.is-quiet {
+  background: transparent;
+  color: inherit;
+  border-color: var(--gx-border-strong, rgba(11, 19, 36, 0.2));
+}
+.sc-lookup, .sc-kept {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+}
+.sc-lookup h1, .sc-kept h2 { margin: 0; }
+.sc-lookup p, .sc-kept p, .sc-preview-facts p { margin: 0; }
+.sc-lookup-status { font-size: 1.15rem; font-weight: 700; }
+.sc-pay-title { margin: 0 0 8px; font-size: 1.25rem; }
+.sc-pay-note, .sc-pay-fee, .sc-pay-status, .sc-pay-test p { margin: 0 0 10px; }
+.sc-pay-element, .sc-pay-test { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; }
+.sc-pay .sc-tap { width: 100%; }
+@media (max-width: 767px) {
+  .modal-overlay:has(.sc-pay) {
+    place-items: end stretch;
+    padding: var(--safe-top) 0 0;
+  }
+  .sc-pay.modal {
+    width: 100%;
+    max-width: none;
+    max-height: min(88dvh, calc(100dvh - var(--safe-top) - 8px));
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+    padding-bottom: var(--safe-bottom);
+  }
 }
