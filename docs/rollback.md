@@ -1,5 +1,9 @@
 # Rollback
 
+## Stayblz TV
+
+`/tv` leads with the live player, then Live, Replays, Workouts, Sales, and Shows. Alert bells follow `tvAlerts`. A missing key stays on. Set `tvAlerts` to false in `/api/features` and the bells stay off. Workout rows still follow `workoutVideos`. Replays load from `GET /api/tv/youtube`. The picture is YouTube's player. To take the redesign down, revert this pull request. This change does not write a schema.
+
 ## Workout videos
 
 `FEATURE_WORKOUT_VIDEOS` defaults on. A missing `workoutVideos` key stays on. Set it to `off` in `/api/features` and Stayblz TV hides the workout rows. The horse profile hides its Workouts section. Empty rows are hidden, including Your horses when there is no match. Replays use `GET /api/tv/youtube`. Nothing is embedded except the standard YouTube player, and Stayblz does not draw on top of that player.
