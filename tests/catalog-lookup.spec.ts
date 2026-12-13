@@ -212,7 +212,8 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   await expect(page.getByText("Suggested match · Not verified")).toHaveCount(0);
   await fullPageShot(page, "catalog-lookup-confirmed-1280.png");
   await page.setViewportSize({ width: 390, height: 844 });
-  await fullPageShot(page, "catalog-lookup-confirmed-390.png");
+  await page.locator("#sc-section-title").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.screenshot({ path: `${SHOTS}/catalog-lookup-confirmed-390.png`, animations: "disabled" });
 
   script.paywall = false;
   script.holdPage = true;
