@@ -153,6 +153,7 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
   const spotsRef = useRef<Spot[]>([]);
   const onSpotsRef = useRef(onSpots);
   const [box, setBox] = useState(0);
+  const widthRef = useRef(0);
   onSpotsRef.current = onSpots;
 
   useEffect(() => {
@@ -161,7 +162,9 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
     const frame = host.closest(".fw-sign-frame") ?? host;
     const watch = new ResizeObserver(() => {
       const next = Math.round(frame.clientWidth);
-      setBox((current) => (current && Math.abs(current - next) < 24 ? current : next));
+      if (Math.abs(next - widthRef.current) < 2) return;
+      widthRef.current = next;
+      setBox(next);
     });
     watch.observe(frame);
     return () => watch.disconnect();
@@ -180,18 +183,29 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
         await task.destroy();
         return;
       }
-      host.replaceChildren();
-      const found: Spot[] = [];
       const frame = host.closest(".fw-sign-frame") ?? host;
       const frameStyle = getComputedStyle(frame);
       const cssWidth = Math.max(240, frame.clientWidth - parseFloat(frameStyle.paddingLeft) - parseFloat(frameStyle.paddingRight));
+      host.replaceChildren();
+      const found: Spot[] = [];
       const pixelRatio = window.devicePixelRatio || 1;
       host.classList.toggle("is-zoomed", !!focusId);
+      let displayWidth = cssWidth;
       for (let number = 1; number <= doc.numPages; number += 1) {
         const page = await doc.getPage(number);
         const unscaled = page.getViewport({ scale: 1 });
-        const zoom = focusId ? 1.8 : 1;
-        const displayWidth = cssWidth * zoom;
+        const aspect = unscaled.height / unscaled.width;
+        displayWidth = cssWidth;
+        if (focusId) displayWidth = cssWidth * 1.8;
+        else if (window.innerWidth >= 1100) {
+          const dialog = host.closest(".fw");
+          const limit = dialog ? dialog.getBoundingClientRect().bottom : window.innerHeight;
+          const caption = frame.querySelector(".fw-sign-caption");
+          const top = (caption?.getBoundingClientRect().bottom ?? frame.getBoundingClientRect().top) + 8;
+          const availH = Math.max(220, limit - top - 28);
+          displayWidth = Math.min(cssWidth, availH / aspect);
+        }
+        const zoom = displayWidth / cssWidth;
         const fit = displayWidth / unscaled.width;
         const cssViewport = page.getViewport({ scale: fit });
         const viewport = page.getViewport({ scale: fit * pixelRatio });
@@ -208,7 +222,9 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
         const holder = document.createElement("div");
         holder.className = "pdf-page";
         holder.dataset.page = String(number);
-        holder.style.width = `${zoom * 100}%`;
+        holder.style.width = focusId ? `${zoom * 100}%` : `${displayWidth}px`;
+        holder.style.marginLeft = "auto";
+        holder.style.marginRight = "auto";
         holder.appendChild(sheet);
         host.appendChild(holder);
         await page.render({ canvas, viewport }).promise;
@@ -245,6 +261,17 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
         }
         paintSpots(host, spotsRef.current, placed, focusId);
         zoomSpot(host, spotsRef.current, focusId);
+        const now = Math.round(frame.clientWidth);
+        const dialog = host.closest(".fw");
+        const limit = dialog ? dialog.getBoundingClientRect().bottom : window.innerHeight;
+        const caption = frame.querySelector(".fw-sign-caption");
+        const top = (caption?.getBoundingClientRect().bottom ?? frame.getBoundingClientRect().top) + 8;
+        const availH = Math.max(220, limit - top - 28);
+        const fitted = window.innerWidth >= 1100 && !focusId ? Math.min(now, availH / (792 / 612)) : now;
+        if (Math.abs(now - cssWidth) > 8 || (window.innerWidth >= 1100 && !focusId && displayWidth - fitted > 12)) {
+          widthRef.current = 0;
+          setBox((value) => value + 1);
+        }
       }
       await task.destroy();
     })().catch(() => undefined);

@@ -236,7 +236,23 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
     await expect(page.locator(".fw-sign-spot").nth(2)).toBeVisible();
     const frame = await page.locator(".fw-sign-frame").boundingBox();
     const canvas = await page.locator(".fw-sign-pages canvas").boundingBox();
-    expect(canvas!.width).toBeGreaterThan((frame?.width ?? 0) * 0.85);
+    const viewH = page.viewportSize()?.height ?? 900;
+    if (width >= 1100) {
+      await expect.poll(async () => {
+        const box = await page.locator(".fw-sign-pages canvas").boundingBox();
+        return Math.round((box?.y ?? 0) + (box?.height ?? 9999));
+      }).toBeLessThanOrEqual(viewH - 4);
+      const lastLine = await page.locator(".fw-sign-spot").nth(2).boundingBox();
+      expect(lastLine!.y + lastLine!.height).toBeLessThan(canvas!.y + canvas!.height);
+      await expect(page.getByText("Snap or upload the signed form")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Print and sign in ink" })).toBeVisible();
+    } else {
+      await expect.poll(async () => {
+        const card = await page.locator(".fw-sign-frame").boundingBox();
+        const sheet = await page.locator(".fw-sign-pages canvas").boundingBox();
+        return (sheet?.width ?? 0) / (card?.width ?? 1);
+      }).toBeGreaterThan(0.85);
+    }
     await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-sign-fit-${width}.png` });
     if (width < 1100) {
       await page.getByRole("button", { name: "Zoom to my line" }).click();
