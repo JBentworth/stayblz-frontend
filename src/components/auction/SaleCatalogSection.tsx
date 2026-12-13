@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { useFeatures } from "../../features/flags";
@@ -85,7 +86,7 @@ export default function SaleCatalogSection({
   }
 
   return (
-    <section className="sc-catalog-block" aria-labelledby="sc-section-title">
+    <section className="sc-catalog-block cm-card gx-glass" aria-labelledby="sc-section-title">
       <div className="sc-section-head">
         <h2 id="sc-section-title" className="rc-section-title">Sale catalog</h2>
         <p>{lookupEmpty && pages.length === 0 ? "Pull a past-sale page for this horse." : "Newest sale first. Each card opens the catalog page."}</p>
@@ -182,8 +183,9 @@ function FindCatalogSheet({ query: initial, onClose }: { query: string; onClose:
 
   const yearOf = (hit: CatalogSearchHit) => hit.foalingYear || (/^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "");
 
-  return (
-    <div className="sc-find-layer">
+  const theme = document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  return createPortal(
+    <div className="sc-find-layer gx-layer" data-theme={theme}>
       <button type="button" className="sc-find-backdrop" aria-label="Close catalog search" onClick={onClose} />
       <div className="sc-find-sheet gx-glass" role="dialog" aria-labelledby="sc-find-title">
         <div className="sc-find-head">
@@ -232,7 +234,8 @@ function FindCatalogSheet({ query: initial, onClose }: { query: string; onClose:
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

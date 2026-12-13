@@ -39,6 +39,7 @@ export default function HorseProfile() {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -51,7 +52,8 @@ export default function HorseProfile() {
       .then((r) => {
         if (!live) return;
         setHorse(r.horse);
-        const cover = r.horse.images.findIndex((i) => i.id === r.horse.coverImageId);
+        const cover = (r.horse.images ?? []).findIndex((i) => i.id === r.horse.coverImageId);
+        setBrokenPhoto(null);
         setActive(cover > 0 ? cover : 0);
       })
       .catch((e) => live && setError(errorText(e, "This horse isn't available.")));
@@ -108,8 +110,11 @@ export default function HorseProfile() {
 
   // Owners are listed for everyone; shares stay private to the owners (not shown here).
   const coOwners = (horse.owners ?? []).filter((o) => !o.lead && (o.status ?? "accepted") === "accepted");
-  const urls = horse.images.map((i) => horseImageUrl(i.id));
-  const current = horse.images[active];
+  const images = Array.isArray(horse.images) ? horse.images : [];
+  const urls = images.map((i) => horseImageUrl(i.id));
+  const current = images[active];
+  const photoUrl = current ? urls[active] : "";
+  const showPhoto = !!current && brokenPhoto !== photoUrl;
   const age = horse.foaledYear ? zoneParts().year - horse.foaledYear : null;
   const winRate = horse.stats.starts ? Math.round((horse.stats.wins / horse.stats.starts) * 100) : 0;
   const itm = horse.stats.starts ? Math.round(((horse.stats.wins + horse.stats.places + horse.stats.shows) / horse.stats.starts) * 100) : 0;
@@ -136,13 +141,13 @@ export default function HorseProfile() {
             </div>
           ) : (
             <button type="button" className="cm-gallery-main" onClick={() => current && setViewer(current.id)} disabled={!current} aria-label="Open photo viewer">
-              {current ? <img src={urls[active]} alt={`${horse.name}`} /> : <span className="cm-horse-placeholder is-large"><Icon.Horse /></span>}
+              {showPhoto ? <img src={photoUrl} alt="" onError={() => setBrokenPhoto(photoUrl)} /> : <span className="cm-horse-placeholder is-large" aria-hidden="true"><Icon.Horse /></span>}
               {urls.length > 1 && <span className="cm-photo-count"><Icon.Photo /> {active + 1} / {urls.length}</span>}
             </button>
           )}
           {urls.length > 1 && (
             <div className="cm-thumbs" role="list">
-              {horse.images.map((img, i) => (
+              {images.map((img, i) => (
                 <button key={img.id} type="button" role="listitem" className={`${i === active ? "is-active" : ""}${img.kind === "video" ? " is-video" : ""}`.trim() || undefined} onClick={() => setActive(i)} aria-label={`Show ${img.kind === "video" ? "video" : "photo"} ${i + 1}`}>
                   {horseMediaPicture(img) ? <img src={horseMediaPicture(img)!} alt="" loading="lazy" /> : <span className="cm-hshare-blank" />}
                   {img.kind === "video" && <span className="cm-hv-thumb-play" aria-hidden="true"><Icon.Play /></span>}

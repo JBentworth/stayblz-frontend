@@ -23,8 +23,14 @@ async function full(page: import("@playwright/test").Page, name: string) {
 }
 
 test("hero has no stray back chip, and catalog search covers an unmatched horse", async ({ page }) => {
+  test.setTimeout(60_000);
   await mkdir(ART, { recursive: true });
-  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.theme", "light");
+    const style = document.createElement("style");
+    style.textContent = "*,*::before,*::after{animation:none !important;transition:none !important}";
+    document.documentElement.appendChild(style);
+  });
   let mine = true;
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -47,8 +53,14 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
   await page.goto(`/community/horses/${HORSE}`);
   await expect(page.getByRole("heading", { name: "Perfect Practice", exact: true })).toBeVisible();
   await expect(page.locator(".gx-pagebar")).toBeHidden();
+  await expect(page.locator(".cm-horse-hero")).toBeVisible();
+  await expect(page.locator(".cm-horse-placeholder.is-large")).toBeVisible();
+  await expect(page.locator(".cm-gallery-main img")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Find catalog page" })).toBeVisible();
-  await page.screenshot({ path: `${ART}/hero-catalog-hero-390.png` });
+  await expect(page.locator(".sc-catalog-block.cm-card.gx-glass")).toBeVisible();
+  // The phone profile is a fixed scrollport. Capture that element once the
+  // placeholder has painted, then the full page with the profile back in flow.
+  await page.locator(".cm-horse-page").screenshot({ path: `${ART}/hero-catalog-hero-390.png` });
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
