@@ -20,12 +20,15 @@ export default function MareFields({
   disabled,
   idPrefix = "mare",
   showGenetics = true,
+  onChooseFromStayblz,
 }: {
   value: MareDraft;
   onChange: (next: MareDraft) => void;
   disabled?: boolean;
   idPrefix?: string;
   showGenetics?: boolean;
+  /** When set, "Fill in from Stayblz" opens the mare picker instead of a pedigree lookup. */
+  onChooseFromStayblz?: () => void;
 }) {
   const [more, setMore] = useState(() => MORE.some((p) => value.pedigree[p]));
   const [genes, setGenes] = useState(() => Object.keys(value.genetics).length > 0);
@@ -127,7 +130,12 @@ export default function MareFields({
         <button type="button" className="st-link" onClick={() => setMore((v) => !v)} aria-expanded={more}>
           {more ? "Hide the rest of her pedigree" : "Add more of her pedigree"}
         </button>
-        <button type="button" className="st-link" onClick={() => void fill()} disabled={disabled || filling}>
+        <button
+          type="button"
+          className="st-link"
+          onClick={() => (onChooseFromStayblz ? onChooseFromStayblz() : void fill())}
+          disabled={disabled || filling}
+        >
           {filling ? "Looking…" : "Fill in from Stayblz"}
         </button>
         {showGenetics && (

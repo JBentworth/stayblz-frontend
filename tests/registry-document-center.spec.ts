@@ -156,7 +156,7 @@ test("registry document center lists forms, a filing record, copy values, and a 
       return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
     }
     if (path === "/api/features") {
-      return route.fulfill({ json: { registryDocumentCenter: true, registryFilings: false, breedConfirmation: false } });
+      return route.fulfill({ json: { registryDocumentCenter: true, registryFilings: false, breedConfirmation: false, filingWizard: false } });
     }
     if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse: jes } });
     if (path === `/api/community/horses/${TB}`) return route.fulfill({ json: { horse: harbor } });
@@ -227,7 +227,7 @@ test("registry document center lists forms, a filing record, copy values, and a 
     await expect(page.getByRole("heading", { name: "Jockey Club forms" })).toBeVisible();
     await page.getByRole("button", { name: /Registration Application/ }).click();
     await expect(page.getByRole("link", { name: "Open on Jockey Club" })).toHaveAttribute("href", "https://registry.jockeyclub.com");
-    await expect(page.locator(".dc-values").getByText("Harbor Light")).toBeVisible();
+    await expect(page.locator(".dc-values").getByText("Harbor Light").first()).toBeVisible();
     await expect(page.getByText("Buyer address")).toHaveCount(0);
     await page.getByRole("heading", { name: "Copy onto the official form" }).scrollIntoViewIfNeeded();
     await settle();

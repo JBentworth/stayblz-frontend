@@ -189,8 +189,9 @@ export function historyTime(row: SalesHistoryRow): number {
   return 0;
 }
 
-export function newestFirst(rows: SalesHistoryRow[]): SalesHistoryRow[] {
-  return rows
+export function newestFirst(rows: SalesHistoryRow[] | null | undefined): SalesHistoryRow[] {
+  const list = Array.isArray(rows) ? rows : [];
+  return list
     .map((row, index) => ({ row, index }))
     .sort((a, b) => historyTime(b.row) - historyTime(a.row) || a.index - b.index)
     .map((item) => item.row);

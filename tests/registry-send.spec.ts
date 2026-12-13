@@ -47,8 +47,8 @@ const docs = {
           notarizationRequired: false,
           submission: {
             methods: [
-              { type: "email", to: "registration@aqha.org", mailto, notes: "Scanned application emailed to registration@aqha.org.", steps: ["Email the signed application to registration@aqha.org"] },
               { type: "mail", address: "AQHA, P.O. Box 200, Amarillo, TX 79168", notes: "Mail the signed application if you are not emailing it.", steps: ["Mail to AQHA, P.O. Box 200, Amarillo, TX 79168"] },
+              { type: "email", to: "registration@aqha.org", mailto, notes: "Scanned application emailed to registration@aqha.org.", steps: ["Email the signed application to registration@aqha.org"] },
             ],
             methodTypes: ["email", "mail"],
             steps: ["Email the signed application to registration@aqha.org", "Or mail it to AQHA, P.O. Box 200, Amarillo, TX 79168"],
@@ -101,7 +101,7 @@ test("AQHA email and mail-only send options fit and do not overflow", async ({ p
     if (path === "/api/auth/me" || path === "/api/auth/session") {
       return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
     }
-    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, registryFilings: false, breedConfirmation: false } });
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, registryFilings: false, breedConfirmation: false, filingWizard: false } });
     if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse } });
     if (path.startsWith(`/api/community/horses/${QH}/posts`)) return route.fulfill({ json: { posts: [], next: null } });
     if (path === `/api/my-horses/${QH}/registry-documents`) return route.fulfill({ json: docs });
@@ -123,6 +123,10 @@ test("AQHA email and mail-only send options fit and do not overflow", async ({ p
     await page.setViewportSize(size);
     await page.goto(`/community/horses/${QH}`);
     await page.getByRole("button", { name: /Registration Application/ }).click();
+    await expect(page.locator(".dc-send-card")).toHaveCount(2);
+    await expect(page.locator(".dc-send-card").nth(0)).toHaveAttribute("aria-label", "Email");
+    await expect(page.locator(".dc-send-card").nth(1)).toHaveAttribute("aria-label", "Mail");
+    await expect(page.locator(".dc-send-card[aria-pressed='true']")).toHaveCount(0);
     await page.getByRole("button", { name: "Email", exact: true }).click();
     await expect(page.getByRole("link", { name: "Open email" })).toHaveAttribute("href", mailto);
     await expect(page.getByRole("link", { name: "Open email" })).toHaveCSS("color", "rgb(255, 255, 255)");

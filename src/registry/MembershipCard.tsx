@@ -102,12 +102,14 @@ export default function MembershipCard() {
                 <input type="date" value={row.expiresOn ?? ""} onChange={(e) => setField(registry, "expiresOn", e.target.value)} />
               </label>
             </div>
-            <label className="cm-field">
-              <span>Type</span>
-              <select value={row.term} onChange={(e) => setField(registry, "term", e.target.value)}>
-                {MEMBERSHIP_TERMS.map((term) => <option key={term.value} value={term.value}>{term.label}</option>)}
-              </select>
-            </label>
+            <div className="cm-field">
+              <span id={`${registry}-term`}>Type</span>
+              <div className="cm-seg" role="group" aria-labelledby={`${registry}-term`}>
+                {MEMBERSHIP_TERMS.map((term) => (
+                  <button key={term.value} type="button" aria-pressed={row.term === term.value} onClick={() => setField(registry, "term", term.value)}>{term.label}</button>
+                ))}
+              </div>
+            </div>
             {showRenew && registry === "AQHA" && (
               <div className="breed-callout">
                 <p>Renew for $70 and save $70</p>

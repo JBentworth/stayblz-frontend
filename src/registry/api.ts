@@ -19,13 +19,43 @@ export type RegistryDocument = {
   officialLink: string;
   whoSigns: string;
   attachments: string[];
-  fees: string;
+  /** Confirmed amount text, or null when the registry has not published one. */
+  fees: string | null;
   deadlines: string;
   destination: RegistryDestination;
   prefillFields?: string[];
   notes?: string[];
   confidence?: string;
+  /** Present only when the registry document includes a rush price. Absent means Regular, and the owner checks the fee. */
+  rush?: {
+    usd?: number;
+    amount?: number;
+    surchargeUsd?: number;
+    shipping?: { id?: string; label?: string; usd?: number; amount?: number }[];
+  } | number | null;
 };
+
+export type RushOffer = {
+  usd: number;
+  shipping: { id: string; label: string; usd: number }[];
+};
+
+/** Rush only when the document names a price. A missing field is not a guess. */
+export function rushOffer(doc: RegistryDocument): RushOffer | null {
+  const raw = doc.rush;
+  if (raw == null) return null;
+  if (typeof raw === "number") return raw > 0 ? { usd: raw, shipping: [] } : null;
+  const usd = [raw.usd, raw.amount, raw.surchargeUsd].find((n): n is number => typeof n === "number" && n > 0);
+  if (usd === undefined) return null;
+  const shipping = (raw.shipping ?? []).flatMap((row) => {
+    const id = row?.id?.trim() ?? "";
+    const label = row?.label?.trim() ?? "";
+    const rowUsd = typeof row?.usd === "number" ? row.usd : row?.amount;
+    if (!id || !label || typeof rowUsd !== "number") return [];
+    return [{ id, label, usd: rowUsd }];
+  });
+  return { usd, shipping };
+}
 
 export type FilingStatus = "draft" | "ready_to_sign" | "submitted" | "confirmed";
 
@@ -92,7 +122,8 @@ export function feeHref(breed: string): string {
 }
 
 /** A confirmed age tier, otherwise the owner checks the live schedule. */
-export function feeLine(doc: RegistryDocument, months: number | null): string {
+export function feeLine(doc: RegistryDocument, months: number | null = null): string {
+  const feeText = typeof doc.fees === "string" ? doc.fees : "";
   const confirmed = (doc.confidence ?? "").toLowerCase().startsWith("confirmed");
   if (doc.id === "aqha-registration-application" && confirmed && months !== null) {
     if (months < 7) return "$50 member, from foaling through the 7-month date";
@@ -102,10 +133,10 @@ export function feeLine(doc: RegistryDocument, months: number | null): string {
     if (months < 48) return "$400 member, 37–48 months";
     return "$500 member, past 48 months";
   }
-  if (!confirmed || /unconfirmed|not stated|secondary/i.test(`${doc.fees} ${doc.confidence ?? ""}`) || !/\$\d/.test(doc.fees)) {
+  if (!confirmed || /unconfirmed|not stated|secondary/i.test(`${feeText} ${doc.confidence ?? ""}`) || !/\$\d/.test(feeText)) {
     return "Check current fee";
   }
-  const sentence = doc.fees.split(". ")[0] ?? "";
+  const sentence = feeText.split(". ")[0] ?? "";
   return sentence.length > 120 ? "Check current fee" : sentence;
 }
 
@@ -126,7 +157,8 @@ export function deadlineWarning(doc: RegistryDocument, months: number | null): s
 }
 
 export function wantsPhotos(doc: RegistryDocument): boolean {
-  return doc.attachments.some((line) => /photo/i.test(line)) || /registration/i.test(doc.category);
+  const attachments = Array.isArray(doc.attachments) ? doc.attachments : [];
+  return attachments.some((line) => /photo/i.test(line)) || /registration/i.test(doc.category);
 }
 
 export const registryFilings = {
@@ -143,17 +175,26 @@ export const registryFilings = {
    * Looks at one photo. A 404 means the checker is not shipped yet: the caller keeps the photo and shows nothing.
    * Any other failure is returned so the tile can say the check did not run.
    */
-  checkPhoto: async (horseId: string, slot: string, file: Blob, type: string): Promise<{ issues: string[] } | { skipped: true } | { failed: true }> => {
-    const slotQuery = new URLSearchParams({ slot });
+  checkPhoto: async (
+    horseId: string,
+    slot: string,
+    file: Blob,
+    type: string,
+  ): Promise<{ issues: string[]; markings?: { description: string; status: string } | null } | { skipped: true; markings?: { description: string; status: string } | null } | { failed: true }> => {
     try {
-      const body = await apiUpload<{ ok?: boolean; issues?: unknown }>(
-        `/api/my-horses/${horseId}/filing-photos/check?${slotQuery}`,
+      const angle = slot === "three-quarter" ? "three_quarter" : slot;
+      const body = await apiUpload<{ ok?: boolean; issues?: unknown; skipped?: boolean; markings?: { description?: string; status?: string } | null }>(
+        `/api/my-horses/${horseId}/filing-photos/check?angle=${encodeURIComponent(angle)}`,
         file,
         { "Content-Type": type || "application/octet-stream" },
       );
       const issues = Array.isArray(body?.issues) ? body.issues.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
-      if (body?.ok === false && issues.length === 0) return { issues: ["retake"] };
-      return { issues };
+      const markings = body?.markings && typeof body.markings.description === "string"
+        ? { description: body.markings.description, status: body.markings.status || "needs_owner_confirmation" }
+        : null;
+      if (body?.skipped) return { skipped: true as const, markings };
+      if (body?.ok === false && issues.length === 0) return { issues: ["retake"], markings };
+      return { issues, markings };
     } catch (error) {
       if (error instanceof ApiError && (error.status === 404 || error.status === 405)) return { skipped: true };
       return { failed: true };

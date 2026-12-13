@@ -5,6 +5,32 @@ const ME = "11111111-1111-4111-8111-111111111111";
 const HORSE = "22222222-2222-4222-8222-222222222222";
 const ART = "/opt/cursor/artifacts";
 
+function formDoc(key: string, title: string, category: string, extra: Record<string, unknown> = {}) {
+  return {
+    key, title, category, fillable: category === "registration", whoSigns: "The recorded owner signs.",
+    fees: [], feeNote: null, rush: category === "registration" ? { amountUsd: 100, label: "$100 rush" } : null,
+    prefill: { total: 8, filled: 0, missing: [] }, filing: { status: "draft" },
+    submission: {
+      methods: [{ type: "mail", address: "AQHA, PO Box 200, Amarillo, TX 79168" }, { type: "email", address: "registration@aqha.org" }],
+      methodTypes: ["mail", "email"],
+      mailAddress: "AQHA, PO Box 200, Amarillo, TX 79168",
+    },
+    ...extra,
+  };
+}
+
+function aqhaDocuments() {
+  return {
+    breed: "Quarter Horse",
+    registry: "AQHA",
+    groups: [
+      { category: "registration", documents: [formDoc("aqha_registration_application", "REGISTRATION APPLICATION", "registration", { whoSigns: "The owner of the dam at foaling signs box 6. The stallion owner signs the breeder's certificate." })] },
+      { category: "membership", documents: [formDoc("aqha_membership", "AQHA MEMBERSHIP", "membership", { whoSigns: "The owner.", feeNote: "Check the current membership fee.", rush: null })] },
+      { category: "breeding", documents: [formDoc("aqha_stallion_breeding_report", "STALLION BREEDING REPORT", "breeding", { whoSigns: "The stallion owner.", rush: null })] },
+    ],
+  };
+}
+
 const horse = {
   id: HORSE,
   ownerId: ME,
@@ -287,6 +313,7 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
               destination: { portal: "myAQHA online registration", mail: "AQHA, PO Box 200, Amarillo, TX 79168", email: "registration@aqha.org" },
               notes: ["The dam owner files this for a foal."],
               confidence: "confirmed",
+              rush: { usd: 100, shipping: [{ id: "none", label: "No rush shipping", usd: 0 }, { id: "two-day", label: "2-day, US", usd: 20 }, { id: "overnight-us", label: "Overnight, US", usd: 35 }, { id: "overnight-intl", label: "Overnight, international", usd: 75 }] },
             },
             {
               id: "aqha-membership",
@@ -336,6 +363,7 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
       });
     if (path === `/api/my-horses/${foal}/registry-inbox`)
       return route.fulfill({ json: { address: "reg-" + "ab".repeat(16) + "@stayblz-app.com" } });
+    if (path === `/api/my-horses/${foal}/registry-documents`) return route.fulfill({ json: aqhaDocuments() });
     if (path === "/api/registry-memberships")
       return route.fulfill({
         json: {
@@ -355,55 +383,30 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
   await identity.getByRole("button", { name: "Breed not yet confirmed by registry" }).click();
   const sheet = page.getByRole("dialog", { name: "Confirm April Foal's breed" });
   await expect(sheet.getByText("Stayblz does not establish legal ownership.")).toBeVisible();
-  await expect(sheet.getByLabel("Upload certificate")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Upload certificate" })).toBeVisible();
   await expect(sheet.getByText("reg-" + "ab".repeat(16) + "@stayblz-app.com")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Copy" })).toBeVisible();
   await expect(sheet.getByText("Forward the registry's confirmation to this address from your own mail.")).toBeVisible();
   await sheet.getByRole("button", { name: "Close" }).click();
 
-  const registry = page.locator("#reg-title").locator("xpath=ancestor::section[1]");
-  await expect(registry.getByRole("heading", { name: "AQHA", exact: true })).toBeVisible();
-  await expect(registry.getByRole("tab", { name: "Register", selected: true })).toBeVisible();
-  await expect(registry.getByRole("heading", { name: "Registration Application" })).toBeVisible();
-  await expect(registry.getByRole("heading", { name: "AQHA Membership" })).toBeVisible();
-  await expect(registry.getByRole("heading", { name: "Stallion Breeding Report" })).toBeVisible();
-  await expect(registry.getByText("Foal Registration Application")).toHaveCount(0);
-  await expect(registry.getByText(/past 7 months and still inside the first year/)).toBeVisible();
-  await expect(registry.getByText("AQHA, PO Box 200, Amarillo, TX 79168").first()).toBeVisible();
-  await registry.getByRole("article").filter({ hasText: "Registration Application" }).getByRole("button", { name: "Start filing" }).click();
-  const draft = page.locator("form.care-card");
-  await expect(draft.getByRole("list", { name: "Filing status" }).getByText("Draft")).toBeVisible();
-  await expect(draft.getByRole("textbox", { name: "Horse" })).toHaveValue("April Foal");
-  await expect(draft.getByRole("textbox", { name: "Sire" })).toHaveValue("Khozan");
-  await expect(draft.getByRole("textbox", { name: "Dam" })).toHaveValue("Shes Got the Look");
-  await expect(draft.getByRole("textbox", { name: "AQHA ID" })).toBeVisible();
-  await expect(draft.getByRole("checkbox", { name: "Markings match this horse" })).toBeVisible();
-  await expect(draft.getByLabel("Front photo")).toBeVisible();
-  await expect(draft.getByLabel("Rear photo")).toBeVisible();
-  await expect(draft.getByLabel("Left side photo")).toBeVisible();
-  await expect(draft.getByLabel("Right side photo")).toBeVisible();
-  await expect(draft.getByLabel("Three-quarter photo")).toBeVisible();
-  await expect(draft.getByText("Photo tips")).toBeVisible();
-  await expect(draft.getByText("The AI draws the markings from these photos. You confirm them.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Register" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Registration Application/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /AQHA Membership/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Stallion Breeding Report/i })).toBeVisible();
+  await expect(page.getByText("Foal Registration Application")).toHaveCount(0);
+  await expect(page.getByText("Jockey Club forms")).toHaveCount(0);
+  await expect(page.getByText("Check current fee").first()).toBeVisible();
+  await expect(page.getByText("$75", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("$145", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /Registration Application/i }).click();
+  const draft = page.getByRole("dialog");
+  await expect(draft.getByRole("heading", { name: "Registration Application" })).toBeVisible();
+  await expect(draft.getByRole("heading", { name: "Four photos" })).toBeVisible();
   await expect(draft.getByText("0/4")).toBeVisible();
-  await expect(draft.getByText("Required")).toHaveCount(4);
-  await expect(draft.getByText("Optional", { exact: true })).toBeVisible();
-  await expect(draft.getByRole("button", { name: "Mark submitted" })).toBeDisabled();
-  for (const name of ["Front photo", "Rear photo", "Left side photo", "Right side photo"]) {
-    await draft.locator(`input[aria-label="${name}"]`).setInputFiles("tests/fixtures/front-photo.png");
-  }
-  await expect(draft.getByText("4/4")).toBeVisible();
-  await expect(draft.getByRole("button", { name: "Mark submitted" })).toBeDisabled();
-  await draft.getByRole("checkbox", { name: "Markings match this horse" }).check();
-  await expect(draft.getByRole("button", { name: "Mark submitted" })).toBeEnabled();
-  await expect(draft.getByText("Member", { exact: true })).toBeVisible();
-  await expect(draft.getByText("$75", { exact: true })).toBeVisible();
-  await expect(draft.getByText("$145", { exact: true })).toBeVisible();
-  await expect(draft.getByText("Renew for $70 and save $70")).toBeVisible();
-  await draft.getByRole("radio", { name: /Rush/ }).check();
-  await expect(draft.getByText("Overnight, US")).toBeVisible();
-  await expect(draft.getByRole("radio", { name: /Rush/ })).toBeVisible();
-  await expect(draft.getByRole("link", { name: "Renew on AQHA" })).toHaveAttribute("href", "https://www.aqha.com/aqha-fees");
+  await expect(draft.getByRole("button", { name: "Regular" })).toHaveCount(0);
+  await expect(draft.getByRole("button", { name: "Mark submitted" })).toHaveCount(0);
+  await expect(page.getByText("Verified owner")).toHaveCount(0);
 
   await page.goto("/account/preferences");
   const card = page.locator("#registry-memberships-title").locator("xpath=ancestor::section[1]");
@@ -446,7 +449,8 @@ test("mobile screenshot set", async ({ page }) => {
     if (path === `/api/my-horses/${HORSE}/transfers`)
       return route.fulfill({ json: { transfer: { id: "abababab-abab-4aba-8aba-abababababab", horseId: HORSE, sellerId: ME, buyerId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "staff_approved", documentType: "jc_transfer", registry: "JC", registrationNumber: "TB50", documentName: "Ben Bishop", hasFile: true, sellerConfirmedAt: "2026-12-12T00:00:00.000Z", buyerConfirmedAt: "2026-12-12T01:00:00.000Z", holdUntil: new Date(Date.now() + 71 * 60 * 60 * 1000).toISOString(), completedAt: null, createdAt: "2026-12-12T00:00:00.000Z" }, disclaimer } });
     if (path === `/api/my-horses/${cardHorse}/filings/documents`)
-      return route.fulfill({ json: { documents: [{ id: "aqha-registration-application", registry: "AQHA", breed: "Quarter Horse", document: "Registration Application", category: "foal registration", officialLink: "https://www.aqha.com/registration", whoSigns: "The owner of the dam at foaling signs.", attachments: ["Photos: front, rear, both sides, and a three-quarter view"], fees: "Member fees step up with the foal's age.", deadlines: "The fee tier is the horse's age when AQHA receives the application.", destination: { portal: "myAQHA online registration", mail: "AQHA, PO Box 200, Amarillo, TX 79168", email: "registration@aqha.org" }, notes: ["The dam owner files this for a foal."], confidence: "confirmed" }] } });
+      return route.fulfill({ json: { documents: [{ id: "aqha-registration-application", registry: "AQHA", breed: "Quarter Horse", document: "Registration Application", category: "foal registration", officialLink: "https://www.aqha.com/registration", whoSigns: "The owner of the dam at foaling signs.", attachments: ["Photos: front, rear, both sides, and a three-quarter view"], fees: "Member fees step up with the foal's age.", deadlines: "The fee tier is the horse's age when AQHA receives the application.", destination: { portal: "myAQHA online registration", mail: "AQHA, PO Box 200, Amarillo, TX 79168", email: "registration@aqha.org" }, notes: ["The dam owner files this for a foal."], confidence: "confirmed", rush: { usd: 100, shipping: [{ id: "none", label: "No rush shipping", usd: 0 }, { id: "overnight-us", label: "Overnight, US", usd: 35 }] } }] } });
+    if (path === `/api/my-horses/${cardHorse}/registry-documents`) return route.fulfill({ json: aqhaDocuments() });
     if (path === `/api/my-horses/${cardHorse}/registry-inbox`)
       return route.fulfill({ json: { address: "reg-" + "ab".repeat(16) + "@stayblz-app.com" } });
     if (path === "/api/registry-memberships")
@@ -478,12 +482,22 @@ test("mobile screenshot set", async ({ page }) => {
   await shot(page, "admin-queue", page.locator("#care-admin"));
 
   await page.goto(`/community/horses/${cardHorse}`);
-  await page.getByRole("tab", { name: "Register" }).click();
-  await page.getByRole("button", { name: "Start filing" }).click();
-  const draft = page.locator("form.care-card");
-  await draft.getByRole("radio", { name: /Rush/ }).check();
-  await expect(draft.getByText("Overnight, US")).toBeVisible();
-  await expect(draft.getByText("Member", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Register" })).toHaveCount(0);
+  if (existsSync(ART)) {
+    mkdirSync(ART, { recursive: true });
+    await page.addStyleTag({ content: ".gx-header,.gx-sidebar,.gx-tabbar,.gx-shell.has-tabbar::after{position:static !important}.cm-horse-page{position:static !important;inset:auto !important;height:auto !important;overflow:visible !important}" });
+    await page.screenshot({ path: `${ART}/registry-register-390.png`, fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.screenshot({ path: `${ART}/registry-register-1280.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  await page.getByRole("button", { name: /Registration Application/i }).click();
+  const draft = page.getByRole("dialog");
+  await expect(draft.getByRole("heading", { name: "Four photos" })).toBeVisible();
+  await expect(draft.getByRole("button", { name: /Rush/ })).toHaveCount(0);
+  await expect(draft.getByRole("button", { name: "Mark submitted" })).toHaveCount(0);
   await shot(page, "register-filing-rush", draft);
 
   await page.goto("/account/horses");
@@ -493,7 +507,7 @@ test("mobile screenshot set", async ({ page }) => {
 
   await horseCard.getByRole("button", { name: "Breed not yet confirmed by registry" }).click();
   const sheet = page.getByRole("dialog", { name: "Confirm April Foal's breed" });
-  await expect(sheet.getByLabel("Upload certificate")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Upload certificate" })).toBeVisible();
   await expect(sheet.getByText("reg-" + "ab".repeat(16) + "@stayblz-app.com")).toBeVisible();
   await shot(page, "breed-confirm-sheet", sheet);
 
@@ -533,6 +547,7 @@ test("filing screen at phone width", async ({ page }) => {
     if (path.startsWith(`/api/community/horses/${cardHorse}/posts`)) return route.fulfill({ json: { posts: [], next: null } });
     if (path === `/api/my-horses/${cardHorse}/filings/documents`)
       return route.fulfill({ json: { documents: [{ id: "aqha-registration-application", registry: "AQHA", breed: "Quarter Horse", document: "Registration Application", category: "foal registration", officialLink: "https://www.aqha.com/registration", whoSigns: "The owner of the dam at foaling signs.", attachments: ["Photos: front, rear, both sides, and a three-quarter view"], fees: "Member fees step up with the foal's age.", deadlines: "The fee tier is the horse's age when AQHA receives the application.", destination: { portal: "myAQHA", mail: "AQHA, PO Box 200, Amarillo, TX 79168", email: null }, confidence: "confirmed" }] } });
+    if (path === `/api/my-horses/${cardHorse}/registry-documents`) return route.fulfill({ json: aqhaDocuments() });
     if (path === "/api/registry-memberships")
       return route.fulfill({ json: { memberships: [{ id: "m1", registry: "AQHA", memberId: "841122", expiresOn: "2024-01-01", term: "12-month", status: "lapsed", renewal: { href: "https://www.aqha.com/aqha-fees" } }] } });
     if (path === `/api/my-horses/${cardHorse}/filing-photos/check`) {
@@ -543,50 +558,29 @@ test("filing screen at phone width", async ({ page }) => {
     return route.fulfill({ json: {} });
   });
   await page.goto(`/community/horses/${cardHorse}`);
-  await page.getByRole("tab", { name: "Register" }).click();
-  await page.getByRole("button", { name: "Start filing" }).click();
-  await expect(page.getByRole("heading", { name: "Registration Application" })).toBeVisible();
-  await expect(page.getByText("Photo tips")).toBeVisible();
-  await expect(page.getByText("0/4")).toBeVisible();
-  await expect(page.getByText("Required")).toHaveCount(4);
-  await expect(page.getByText("Optional", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "April Foal", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
   const sheet = await page.locator(".cm-horse-page").boundingBox();
   const bar = await page.locator(".gx-tabbar").boundingBox();
   const header = await page.locator(".gx-header").boundingBox();
   expect(sheet && bar && sheet.y + sheet.height).toBeLessThanOrEqual((bar?.y ?? 0) + 1);
   expect(sheet && header && sheet.y).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0) - 1);
-  await page.locator(".reg-photos").evaluate((el) => el.scrollIntoView({ block: "start" }));
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  const tiles = await page.locator(".reg-photo-grid").first().locator(".reg-photo").all();
+  await page.getByRole("button", { name: /Registration Application/i }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Four photos" })).toBeVisible();
+  await expect(dialog.getByText("0/4")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Mark submitted" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: /Rush/ })).toHaveCount(0);
+  const tiles = await dialog.locator(".fw-tile").all();
   const heights = await Promise.all(tiles.map((tile) => tile.evaluate((el) => Math.round(el.getBoundingClientRect().height))));
   expect(heights).toHaveLength(4);
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
   if (existsSync(ART)) {
     mkdirSync(ART, { recursive: true });
-    await page.screenshot({ path: `${ART}/register-photo-checklist.png` });
+    await page.screenshot({ path: `${ART}/register-photo-checklist.png`, fullPage: true });
+    await page.screenshot({ path: `${ART}/registry-register-390.png`, fullPage: true });
   }
-  photoCheck = "issue";
-  await page.locator('input[aria-label="Front photo"]').setInputFiles("tests/fixtures/front-photo.png");
-  const front = page.locator(".reg-photo").filter({ has: page.getByText("Front", { exact: true }) });
-  await expect(front.getByText("Legs or hooves are cut off")).toBeVisible();
-  await expect(front.getByText("Too dark")).toBeVisible();
-  await expect(front.getByText("Retake this photo")).toBeVisible();
-  await expect(front.getByRole("button", { name: "Remove" })).toBeVisible();
-  const rearTile = page.locator(".reg-photo").filter({ has: page.getByText("Rear", { exact: true }) });
-  const leftTile = page.locator(".reg-photo").filter({ has: page.getByText("Left side", { exact: true }) });
-  const rearBox = await rearTile.boundingBox();
-  const leftBox = await leftTile.boundingBox();
-  const frontBox = await front.boundingBox();
-  expect(rearBox && leftBox && frontBox).toBeTruthy();
-  expect(Math.abs((rearBox?.height ?? 0) - (leftBox?.height ?? 0))).toBeLessThanOrEqual(2);
-  expect((frontBox?.height ?? 0)).toBeGreaterThan((rearBox?.height ?? 0) + 8);
-  photoCheck = "missing";
-  await page.locator('input[aria-label="Rear photo"]').setInputFiles("tests/fixtures/front-photo.png");
-  const rear = page.locator(".reg-photo").filter({ has: page.getByText("Rear", { exact: true }) });
-  await expect(rear.getByRole("button", { name: "Remove" })).toBeVisible();
-  await expect(rear.getByText("Legs or hooves are cut off")).toHaveCount(0);
-  await expect(rear.getByText("This photo couldn't be checked.")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Mark submitted" })).toBeDisabled();
 });
 
 test("a feature flag off hides that feature, and a failed features read leaves them on", async ({ page }) => {
@@ -625,7 +619,9 @@ test("a feature flag off hides that feature, and a failed features read leaves t
   await install(up, "down");
   await up.goto(`/community/horses/${cardHorse}`);
   await expect(up.getByRole("heading", { name: "April Foal", exact: true })).toBeVisible();
-  await expect(up.getByRole("tab", { name: "Register" })).toBeVisible();
+  await expect(up.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+  await expect(up.getByRole("heading", { name: "Registry forms" })).toBeVisible();
+  await expect(up.getByRole("tab", { name: "Register" })).toHaveCount(0);
   await expect(up.getByText("Breed not yet confirmed by registry")).toBeVisible();
   await expect(up.getByText("Stayblz does not establish legal ownership.").first()).toBeVisible();
   await up.close();
