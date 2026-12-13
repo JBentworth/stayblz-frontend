@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
-import { useFeatures } from "../features/flags";
+import { tvAlertsOnServer, useFeatures } from "../features/flags";
 import "../components/tv/tv-alerts.css";
 
 export type AlertKind = "any" | "track" | "horse" | "live";
@@ -77,6 +77,8 @@ export function ensureTvAlerts() {
   if (started) return;
   started = true;
   const local = readLocal();
+  emit({ ...store, ...local, loaded: true });
+  if (!tvAlertsOnServer()) return;
   api.get<unknown>("/api/tv/alerts/mine").then((body) => {
     emit({ ...store, ...parseMine(body), loaded: true, toast: store.toast, undo: store.undo, sheet: store.sheet });
   }).catch((error) => {
@@ -123,6 +125,7 @@ export function useTvAlertToggle() {
         toast: "Alert off",
         undo: () => { void toggle(kind, targetId, label); },
       });
+      if (!tvAlertsOnServer()) return;
       try {
         await api.delete(`/api/tv/alerts?kind=${encodeURIComponent(kind)}&targetId=${encodeURIComponent(targetId)}`);
       } catch (error) {
@@ -137,6 +140,7 @@ export function useTvAlertToggle() {
       toast: "We'll alert you",
       undo: () => { void toggle(kind, targetId, label); },
     });
+    if (!tvAlertsOnServer()) return;
     try {
       const body = await api.post<{ alert?: unknown }>("/api/tv/alerts", { kind, targetId, label });
       const saved = isAlert(body.alert) ? body.alert : optimistic;
@@ -155,6 +159,7 @@ export function useTvAlertToggle() {
     if (!flags.tvAlerts) return;
     const previous = store.enabled;
     emit({ ...store, enabled, toast: enabled ? "We'll alert you" : "TV alerts are off", undo: () => { void setEnabled(previous); } });
+    if (!tvAlertsOnServer()) return;
     try {
       await api.post("/api/tv/alerts", { kind: "master", enabled });
     } catch (error) {

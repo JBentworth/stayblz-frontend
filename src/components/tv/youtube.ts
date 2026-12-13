@@ -45,14 +45,15 @@ export type YouTubeVideo = {
 /** Channel groups in the Channel menu, in this order; channels without a breed go last. */
 export const BREEDS: Breed[] = ["Thoroughbred", "Quarter Horse", "Harness"];
 
-/** "4:02:10" / "12:05". */
+/** h:mm:ss once the clip is an hour or longer ("1:30:00"), otherwise m:ss ("8:05"). */
 export function videoLength(sec: number | null | undefined) {
   if (!sec || sec <= 0) return null;
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const s = Math.floor(sec % 60);
-  const mm = h ? String(m).padStart(2, "0") : String(m);
-  return `${h ? `${h}:` : ""}${mm}:${String(s).padStart(2, "0")}`;
+  const ss = String(s).padStart(2, "0");
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${ss}`;
+  return `${m}:${ss}`;
 }
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;

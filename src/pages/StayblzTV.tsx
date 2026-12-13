@@ -6,7 +6,6 @@ import TvPassOffer from "../components/billing/TvPassOffer";
 import VolumeControl, { withPlayerApi } from "../components/tv/VolumeControl";
 import { TV_NAME } from "../components/tv/brand";
 import {
-  formatDuration,
   normalize,
   ordinal,
   winnerOf,
@@ -17,7 +16,6 @@ import {
   broadcastDate,
   isVideoId,
   replayEmbedUrl,
-  thumbnailUrl,
   useYouTubeReplays,
   videoLength,
   viewCount,
@@ -30,6 +28,7 @@ import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
 import { fmt, fmtDate, fmtDay } from "../appTime";
 import { WorkoutShelf } from "../components/tv/WorkoutRows";
+import { TilePreview } from "../components/tv/TilePreview";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
 
 /** A track that is live on its YouTube channel right now. */
@@ -207,7 +206,8 @@ export default function StayblzTV() {
   const live = status?.state === "live";
   const locked = !!status?.access && !status.access.allowed;
   const upcoming = status?.state === "upcoming" && !!status.startsAt;
-  const badge = live ? "Live" : status?.state === "upcoming" ? "Coming up" : status ? "Off air" : null;
+  const preview = !live && status?.state !== "upcoming" && status?.latest && isVideoId(status.latest.videoId) ? status.latest : null;
+  const badge = live ? "Live" : status?.state === "upcoming" ? "Coming up" : preview ? null : status ? "Off air" : null;
   const now = useClock(upcoming);
 
   /* ---------- Replays, search & filters (kept in the address) ---------- */
@@ -404,15 +404,15 @@ export default function StayblzTV() {
       <div className="tvg-stage">
         <section
           ref={screenRef}
-          className={`tvg-screen${watching ? " is-replay has-bar" : live ? " is-live has-bar" : " is-billboard"}`}
+          className={`tvg-screen${watching || preview ? " is-replay has-bar" : live ? " is-live has-bar" : " is-billboard"}`}
           aria-label={`${TV_NAME} player`}
         >
           <span className="tvg-scan" aria-hidden="true" />
-          {watching || live ? (
+          {watching || live || preview ? (
             // A strip above the video, not on it: YouTube's player keeps its own controls at the
             // top corners (unmute top left, volume/captions/settings top right).
             <div className="tvg-screen-bar">
-              {watching ? (
+              {watching || preview ? (
                 <span className="tvg-onscreen is-replay">
                   <ReplayIcon />
                   Replay
@@ -424,7 +424,7 @@ export default function StayblzTV() {
                 </span>
               )}
                 <span className="tvg-bar-title">
-                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
+                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : preview ? `${preview.channelName} · ${fmtDay(preview.endedAt)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
               </span>
               {(watching || (current && !passNeeded)) && <VolumeControl key={watching?.id ?? current?.id} screen={screenRef} />}
               {watching && (
@@ -441,13 +441,13 @@ export default function StayblzTV() {
               </span>
             )
           )}
-          {watching ? (
+          {watching || preview ? (
               <div className="tvg-player">
                 <iframe
-                  key={watching.id}
+                  key={watching?.id ?? preview?.videoId}
                   className="tv-video tv-embed"
-                  src={withPlayerApi(replayEmbedUrl(watching.id))}
-                  title={`Replay: ${watching.heading}, ${broadcastDate(watching)}`}
+                  src={withPlayerApi(replayEmbedUrl(watching?.id ?? preview?.videoId ?? ""))}
+                  title={watching ? `Replay: ${watching.heading}, ${broadcastDate(watching)}` : `Replay: ${preview?.channelName}, ${preview ? fmtDay(preview.endedAt) : ""}`}
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                   allowFullScreen
                   // The site sends no referrer; YouTube's player refuses to start without one.
@@ -471,9 +471,11 @@ export default function StayblzTV() {
                 />
               )}
               {!status && !error && (
-                <p role="status" className="tvg-checking">
-                  <span className="tvg-spinner" aria-hidden="true" /> Checking what's on…
-                </p>
+                <div className="tvg-load" role="status" aria-label="Checking what's on">
+                  <span />
+                  <span />
+                  <span />
+                </div>
               )}
               {!status && error && (
                 <>
@@ -532,7 +534,7 @@ export default function StayblzTV() {
           )}
         </section>
 
-        <aside className={`tvg-side gx-glass${watching || live || upcoming ? "" : " is-quiet"}`} aria-label={watching ? "Now playing" : "On air"}>
+        <aside className={`tvg-side gx-glass${watching || preview || live || upcoming ? "" : " is-quiet"}`} aria-label={watching || preview ? "Now playing" : "On air"}>
           {watching ? (
             <WatchingPanel
               video={watching}
@@ -540,6 +542,12 @@ export default function StayblzTV() {
               backLabel={backLabel}
               onBack={() => watch("")}
             />
+          ) : preview ? (
+            <>
+              <div className="tvg-side-head"><span className="tvg-label">Replay</span></div>
+              <h2 className="tvg-now">{preview.title || preview.channelName}</h2>
+              <p className="tvg-side-time">{preview.channelName} · <time dateTime={preview.endedAt}>{fmtDay(preview.endedAt)}</time></p>
+            </>
           ) : (
           <>
           {(live || upcoming) && (
@@ -1036,32 +1044,22 @@ function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVi
   ];
   return (
     <article className={`tvg-card${playing ? " is-playing" : ""}`}>
-      <button
-        type="button"
-        className="tvg-thumb"
-        onClick={onWatch}
-        aria-label={`Watch replay: ${v.heading}, ${broadcastDate(v)}`}
-        aria-current={playing || undefined}
-      >
-        <img className="tvg-thumb-img" src={thumbnailUrl(v.id)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-        <span className="tvg-brand-poster">
-          <small>{channel}</small>
-          <strong>{v.heading}</strong>
-          <b>STAYBLZ.</b>
-        </span>
-        <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
-        <span className="tvg-thumb-top" aria-hidden="true">
-          <span className="tvg-chip">{channel}</span>
-          {v.kind === "card" && <span className="tvg-chip is-grade">Full card</span>}
-          {v.kind === "race" && <span className="tvg-chip">Race replay</span>}
-          {v.kind === "preview" && <span className="tvg-chip">Preview</span>}
-        </span>
-        {playing ? (
-          <span className="tvg-duration is-playing" aria-hidden="true">Now playing</span>
-        ) : (
-          videoLength(v.durationSec) && <span className="tvg-duration" aria-hidden="true">{videoLength(v.durationSec)}</span>
+      <TilePreview
+        youtubeId={v.id}
+        title={v.heading}
+        detail={channel}
+        duration={playing ? "Now playing" : videoLength(v.durationSec) || ""}
+        label={`Watch replay: ${v.heading}, ${broadcastDate(v)}`}
+        onPlay={onWatch}
+        top={(
+          <>
+            <span className="tvg-chip">{channel}</span>
+            {v.kind === "card" && <span className="tvg-chip is-grade">Full card</span>}
+            {v.kind === "race" && <span className="tvg-chip">Race replay</span>}
+            {v.kind === "preview" && <span className="tvg-chip">Preview</span>}
+          </>
         )}
-      </button>
+      />
       <div className="tvg-card-body">
         <div className="tvg-card-title">
           <h3>{v.heading}</h3>
@@ -1139,7 +1137,7 @@ function ReplayCard({ replay: r, query, onOpen }: { replay: Replay; query: strin
           <span className="tvg-chip">{r.track}</span>
           {r.grade && <span className="tvg-chip is-grade">{r.grade}</span>}
         </span>
-        {r.duration !== undefined && <span className="tvg-duration" aria-hidden="true">{formatDuration(r.duration)}</span>}
+        {videoLength(r.duration) && <span className="tvg-duration" aria-hidden="true">{videoLength(r.duration)}</span>}
       </button>
       <div className="tvg-card-body">
         <div className="tvg-card-title">

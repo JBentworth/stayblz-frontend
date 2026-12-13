@@ -150,7 +150,7 @@ test("live: the player asks for playback; a failure offers Try again", async ({ 
   });
   await page.goto("/tv");
   await expect(page.locator(".tvg-onscreen")).toHaveText("Live");
-  await expect(page.getByRole("heading", { name: "Keeneland – Race 7" })).toBeVisible();
+  await expect(page.getByText("Keeneland – Race 7")).toBeVisible();
   await expect(page.locator("video")).toHaveCount(1);
   await expect(page.getByRole("alert")).toContainText("unavailable");
   const before = calls.playback;
@@ -290,7 +290,7 @@ test("replays open on the track channels; the Channel menu groups them by breed;
   await expect(card).toContainText("Paul Jones sets an all-time Quarter Horse win record!");
   await expect(card.locator(".tvg-podium")).toContainText("First post5:10 PM");
   await expect(card.locator(".tvg-duration")).toHaveText("4:02:00");
-  await expect(card.locator("img")).toHaveAttribute("src", "https://i.ytimg.com/vi/cJA4RJ5teuw/hqdefault.jpg");
+  await expect(card.locator(".tile-still")).toHaveAttribute("data-poster", "https://i.ytimg.com/vi/cJA4RJ5teuw/maxresdefault.jpg");
 
   await page.getByRole("button", { name: "Race cards", exact: true }).click();
   await expect(page).toHaveURL(/type=card/);
@@ -511,10 +511,10 @@ test("off air: the latest finished broadcast plays in the screen", async ({ page
   });
   await stubYouTube(page);
   await page.goto("/tv");
-  await expect(page.locator(".tvg-latest-note")).toContainText("Los Alamitos · ended");
-  await page.getByRole("button", { name: "Watch the latest broadcast" }).click();
-  await expect(page).toHaveURL(/watch=cJA4RJ5teuw/);
-  await expect(page.locator(".tvg-onscreen")).toHaveText("Replay");
+  await expect(page.locator(".tvg-screen.is-replay iframe")).toHaveAttribute("src", /cJA4RJ5teuw/);
+  await expect(page.locator(".tvg-onscreen")).toContainText("Replay");
+  await expect(page.locator(".tvg-bar-title")).toContainText("Los Alamitos");
+  await expect(page.getByRole("heading", { name: "No live broadcast right now" })).toHaveCount(0);
 });
 
 test("upcoming track stream: countdown names the channel", async ({ page }) => {

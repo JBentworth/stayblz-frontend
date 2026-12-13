@@ -247,7 +247,17 @@
 }
 .tvg-onscreen.is-live { color: #fff; background: var(--tvg-live); border-color: transparent; }
 .tvg-onscreen.is-live .tvg-dot { animation: tvg-pulse 1.6s ease-out infinite; }
-.tvg-onscreen.is-replay { color: var(--gx-accent-ink); background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); border-color: transparent; }
+.tvg-onscreen.is-replay {
+  max-width: calc(100% - 28px);
+  height: auto;
+  min-height: 26px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--gx-accent-ink);
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  border-color: transparent;
+}
 .tvg-onscreen svg { width: 12px; height: 12px; }
 /* Playing (live or replay): badge, title and Back to live sit in a strip above the video, never
    on it — YouTube's player has its unmute button top left and volume/settings top right. */
@@ -267,7 +277,7 @@
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
-.tvg-screen-bar .tvg-onscreen { position: static; flex: none; }
+.tvg-screen-bar .tvg-onscreen { position: static; flex: none; max-width: none; overflow: visible; white-space: nowrap; }
 .tvg-bar-title { flex: 1; min-width: 0; font-size: 0.84rem; font-weight: 650; color: var(--gx-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tvg-screen.has-bar .tvg-player { position: relative; inset: auto; width: 100%; aspect-ratio: 16 / 9; }
 .tvg-screen-bar .tvg-btn { width: auto; flex: none; }
@@ -327,6 +337,17 @@
 .tvg-screen-inner .tvg-btn { margin-top: 6px; }
 .tvg-icon { color: var(--gx-accent); opacity: 0.9; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--gx-accent) 60%, transparent)); }
 .tvg-checking { display: inline-flex; align-items: center; gap: 10px; }
+.tvg-load { display: grid; gap: 10px; width: min(280px, 100%); }
+.tvg-load span {
+  display: block;
+  height: 14px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gx-accent) 18%, #fff), color-mix(in srgb, var(--gx-accent) 36%, #fff), color-mix(in srgb, var(--gx-accent) 18%, #fff));
+  background-size: 200% 100%;
+  animation: tvg-shimmer 1.2s linear infinite;
+}
+.tvg-load span:first-child { height: 72px; border-radius: 16px; }
+@media (prefers-reduced-motion: reduce) { .tvg-load span { animation: none; } }
 .tvg-spinner {
   width: 18px;
   height: 18px;
@@ -1050,7 +1071,7 @@
   .tvg-search .tvg-btn { padding: 0 12px; }
   .tvg-screen { aspect-ratio: auto; min-height: 300px; border-radius: 16px; }
   .tvg-screen.has-bar { min-height: 0; }
-  .tvg-screen-bar { min-height: 44px; padding: 4px 8px; }
+  .tvg-screen-bar { min-height: 44px; padding: 8px 12px; gap: 10px; }
   .tvg-back-live { min-height: 48px; height: 48px; padding: 0 12px; font-size: 0.8rem; }
   .tvg-volume-btn { width: 48px; height: 48px; }
   .tvg-screen-inner .tvg-icon { width: 40px; height: 40px; }
@@ -1112,15 +1133,19 @@
   .tvg-seg button { flex: 0 0 auto; }
   .tvg-screen-bar {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: max-content minmax(0, 1fr) auto auto;
+    align-items: center;
     width: 100%;
     min-width: 0;
+    padding: 8px 12px;
+    gap: 10px;
     overflow: hidden;
   }
+  .tvg-screen-bar .tvg-onscreen { min-width: max-content; }
   .tvg-volume { flex: none; }
-  .tvg-volume-range { width: 48px; height: 44px; }
+  .tvg-volume-range { width: 48px; height: 44px; min-height: 44px; }
   .tvg-screen-bar:has(.tvg-back-live) .tvg-volume-range { display: none; }
-  .tvg-back-live { max-width: 7.5rem; padding: 0 8px; }
+  .tvg-back-live { max-width: 7.5rem; min-width: 0; padding: 0 8px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .tvg-screen.is-live,

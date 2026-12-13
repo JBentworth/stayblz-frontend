@@ -70,7 +70,7 @@ test("an unclaimed workout horse can be followed and claimed", async ({ page }) 
     await expect(page.getByText("Suggested match")).toHaveCount(0);
     await expect(page.getByText("2026-12-12")).toBeVisible();
     await expect(page.getByText(":21.4", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Watch on YouTube" })).toHaveAttribute("href", "https://losalamitos.com/");
+    await expect(page.getByRole("link", { name: "Source: Los Alamitos" })).toHaveAttribute("href", "https://losalamitos.com/");
     await expect(page.getByRole("heading", { name: "Horses to watch" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Follow" })).toHaveCount(4);
     expect(await overflow()).toBeLessThanOrEqual(1);
@@ -113,6 +113,88 @@ test("an unclaimed workout horse can be followed and claimed", async ({ page }) 
   await page.getByRole("button", { name: "My Cowboy" }).click();
   await expect(page).toHaveURL(new RegExp(`/community/horses/${MINE}`));
   expect(calls).toContain("confirm");
+});
+
+test("every clip on the horse is listed, even when the spelling differs", async ({ page }) => {
+  const other = "55555555-5555-4555-8555-555555555556";
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutHorseIndex: true, workoutVideos: true } });
+    if (path === `/api/workout-horses/${STUB}`) {
+      return route.fulfill({ json: { horse: { ...horse, name: "Golden Warfighter", clips: [
+        { ...horse.clips[0], horse_name: "GOLDEN WARFIGHTER", credit: "Video: Los Alamitos Race Course" },
+        { ...horse.clips[0], id: other, title: "Second work", date: "2026-12-11", horse_name: "Golden  Warfighter" },
+      ] } } });
+    }
+    if (path === "/api/tv/horses") return route.fulfill({ json: { horses: [] } });
+    if (path === `/api/tv/workouts/${CLIP}`) {
+      return route.fulfill({ json: { workout: {
+        id: CLIP, title: "Morning work", horseName: "Golden Warfighter", sourceName: "Los Alamitos Race Course", sourceUrl: "https://losalamitos.com/work",
+        track: "Los Alamitos", date: "2026-12-12", time: "21.4", category: "workouts",
+        playback: { kind: "file", mediaPath: `/api/tv/workouts/${CLIP}/media`, posterPath: `/api/tv/workouts/${CLIP}/poster` },
+      } } });
+    }
+    if (path === `/api/tv/workouts/${CLIP}/media`) return route.fulfill({ status: 200, contentType: "video/mp4", body: Buffer.from([]) });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.goto(`/workout-horses/${STUB}`);
+  await expect(page.getByText("Seen in 2 Los Alamitos Race Course workouts")).toBeVisible();
+  await expect(page.locator(".wh-clip")).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Source: Los Alamitos Race Course" })).toBeVisible();
+  await page.locator(".wh-clip").first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Play workout" }).click();
+  const video = dialog.locator("video");
+  await expect(video).toHaveAttribute("src", new RegExp(`/api/tv/workouts/${CLIP}/media`));
+  await expect(video).not.toHaveAttribute("controls", "");
+  await expect(dialog.locator(".wk-controls").getByRole("button", { name: /Play|Pause/ })).toBeVisible();
+  await expect(dialog.getByRole("slider", { name: "Scrub" })).toBeVisible();
+  const share = await dialog.getByRole("button", { name: "Share" }).boundingBox();
+  expect(share!.width).toBeLessThanOrEqual(48);
+  expect(share!.height).toBeGreaterThanOrEqual(44);
+});
+
+test("playback on the horse payload plays without a second workout request", async ({ page }) => {
+  const detail: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutHorseIndex: true, workoutVideos: true } });
+    if (path === `/api/workout-horses/${STUB}`) {
+      return route.fulfill({ json: { horse: { ...horse, clips: [{
+        ...horse.clips[0],
+        posterUrl: `/api/tv/workouts/${CLIP}/poster`,
+        playback: { kind: "file", mediaPath: `/api/tv/workouts/${CLIP}/media`, posterPath: `/api/tv/workouts/${CLIP}/poster` },
+      }] } } });
+    }
+    if (path === "/api/tv/horses") return route.fulfill({ json: { horses: [] } });
+    if (path === `/api/tv/workouts/${CLIP}`) { detail.push(path); return route.fulfill({ status: 500, json: { error: "should not be called" } }); }
+    if (path === `/api/tv/workouts/${CLIP}/media`) return route.fulfill({ status: 200, contentType: "video/mp4", body: Buffer.from([]) });
+    if (path === `/api/tv/workouts/${CLIP}/poster`) return route.fulfill({ contentType: "image/jpeg", body: Buffer.from([]) });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.goto(`/workout-horses/${STUB}`);
+  await expect(page.locator(".wh-frame img")).toHaveAttribute("src", `/api/tv/workouts/${CLIP}/poster`);
+  await page.locator(".wh-clip").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Play workout" }).click();
+  await expect(dialog.locator("video")).toHaveAttribute("src", `/api/tv/workouts/${CLIP}/media`);
+  expect(detail).toEqual([]);
+});
+
+test("a horse with no clips says so", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutHorseIndex: true } });
+    if (path === `/api/workout-horses/${STUB}`) return route.fulfill({ json: { horse: { ...horse, clips: [] } } });
+    if (path === "/api/tv/horses") return route.fulfill({ json: { horses: [] } });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.goto(`/workout-horses/${STUB}`);
+  await expect(page.getByText("Seen in 0 Los Alamitos workouts")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No clips yet" })).toBeVisible();
 });
 
 test("the workout horse page is not found when the flag is off", async ({ page }) => {

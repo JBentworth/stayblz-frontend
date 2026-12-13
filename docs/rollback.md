@@ -2,7 +2,7 @@
 
 ## Stayblz TV
 
-`/tv` leads with the live player, then Live, Replays, Workouts, Sales, and Shows. Alert bells follow `tvAlerts`. A missing key stays on. Set `tvAlerts` to false in `/api/features` and the bells stay off. Workout rows still follow `workoutVideos`. Replays load from `GET /api/tv/youtube`. The picture is YouTube's player. To take the redesign down, revert this pull request. This change does not write a schema.
+`/tv` leads with the live player, then Live, Replays, Workouts, Sales, and Shows. Alert bells follow `tvAlerts`. The alerts API is called only when `/api/features` sets `tvAlerts` to true. A missing key keeps the button and stores the choice on this device. Set `tvAlerts` to false and the bells stay off. Workout rows still follow `workoutVideos`. Replays load from `GET /api/tv/youtube`. The picture is YouTube's player. To take the redesign down, revert this pull request. This change does not write a schema.
 
 ## Workout videos
 
