@@ -9,7 +9,6 @@ import {
   formatDuration,
   normalize,
   ordinal,
-  useReplays,
   winnerOf,
   type Replay,
 } from "../components/tv/replays";
@@ -31,6 +30,7 @@ import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
 import { fmt, fmtDate, fmtDay } from "../appTime";
 import { WorkoutShelf } from "../components/tv/WorkoutRows";
+import { AlertBell, AlertHost } from "../tv/tvAlerts";
 
 /** A track that is live on its YouTube channel right now. */
 type LiveTrack = {
@@ -64,6 +64,28 @@ type TvStatus = {
 /** What can play under Live: the featured broadcast and each live track. */
 type LiveSource = { id: string; name: string; title: string; track: string | null; viewers: number | null; videoId?: string; startedAt?: string | null };
 const FEATURED = "featured";
+const TV_TABS = ["live", "replays", "workouts", "sales", "shows"] as const;
+type TvTab = (typeof TV_TABS)[number];
+const TAB_KEY = "stayblz.tv-tab";
+
+function parseTab(value: string | null): TvTab | null {
+  return TV_TABS.includes(value as TvTab) ? value as TvTab : null;
+}
+
+function liveHeading(source: { track?: string | null; name?: string | null; title?: string | null }) {
+  const place = (source.track || source.name || "").trim();
+  const title = (source.title ?? "").trim();
+  const match = title.match(/race\s*#?\s*(\d+)/i);
+  if (place && match) return `${place} · Race ${match[1]}`;
+  if (match) return `Race ${match[1]}`;
+  return title;
+}
+
+function different(value: string | null | undefined, other: string | null | undefined) {
+  const text = (value ?? "").trim();
+  if (!text || text.toLowerCase() === (other ?? "").trim().toLowerCase()) return "";
+  return text;
+}
 
 /** How often the page re-checks what's on, so it switches to live (or back) without a reload. */
 const REFRESH_MS = 60_000;
@@ -189,7 +211,9 @@ export default function StayblzTV() {
   const now = useClock(upcoming);
 
   /* ---------- Replays, search & filters (kept in the address) ---------- */
-  const { loading: replaysLoading, error: replaysError, replays, reload } = useReplays();
+  const replays: Replay[] = [];
+  const replaysLoading = false;
+  const replaysError = "";
   const [params, setParams] = useSearchParams();
   const urlHorse = (params.get("horse") ?? "").slice(0, 60);
   const [horse, setHorse] = useState(urlHorse);
@@ -201,9 +225,8 @@ export default function StayblzTV() {
   }, [horse]);
   const track = params.get("track") ?? "";
   const surface = params.get("surface") ?? "";
-  const hasRaceReplays = replays.length > 0;
-  /** "" = race replays (only when there are any); "all" = every YouTube channel; otherwise one channel id. */
-  const yt = params.get("yt") || (hasRaceReplays ? "" : "all");
+  /** Replays are the track channels from GET /api/tv/youtube. There is no /api/tv/replays. */
+  const yt = params.get("yt") || "all";
   /** Broadcast type filter (?type=): "all" or a video kind. */
   const typeParam = params.get("type");
   const watchId = params.get("watch") ?? "";
@@ -212,6 +235,23 @@ export default function StayblzTV() {
     for (const [k, v] of Object.entries(changes)) (v ? next.set(k, v) : next.delete(k));
     setParams(next, { replace: true });
   }
+  const asked = parseTab(params.get("tab"));
+  const somethingLive = status?.state === "live" || (status?.live?.length ?? 0) > 0;
+  const tab: TvTab = asked
+    ?? (params.get("watch") || params.get("yt") ? "replays" : null)
+    ?? (status == null || somethingLive ? "live" : parseTab(localStorage.getItem(TAB_KEY)) ?? "live");
+  function chooseTab(next: TvTab) {
+    localStorage.setItem(TAB_KEY, next);
+    setParam({ tab: next });
+  }
+  useEffect(() => {
+    if (window.innerWidth > 700) return;
+    const selected = document.querySelector<HTMLElement>(".tvg-tabs button[aria-selected='true']");
+    const row = selected?.parentElement;
+    if (!selected || !row) return;
+    const left = selected.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2;
+    row.scrollTo({ left: Math.max(0, left) });
+  }, [tab]);
 
   const q = normalize(urlHorse);
   const tracks = useMemo(() => [...new Set(replays.map((r) => r.track))].sort(), [replays]);
@@ -319,7 +359,7 @@ export default function StayblzTV() {
 
   return (
     <div className="tvg">
-      <WorkoutShelf />
+      <AlertHost />
       {/* ---------- Header ---------- */}
       <header className="tvg-hero gx-glass">
         <div className="tvg-hero-main">
@@ -332,12 +372,6 @@ export default function StayblzTV() {
           </h1>
           <p>Watch races live from the track, catch up on replays, and find any horse's races.</p>
         </div>
-        {badge && (
-          <span className={`tvg-status is-${status?.state ?? "off_air"}`} role="status">
-            <span className="tvg-dot" aria-hidden="true" />
-            {badge}
-          </span>
-        )}
         <form
           className="tvg-search"
           role="search"
@@ -352,7 +386,7 @@ export default function StayblzTV() {
             type="search"
             value={horse}
             maxLength={60}
-            placeholder="Find a horse — e.g. Midnight Ledger"
+            placeholder="Find a horse, track or sale"
             aria-label="Search for a horse in live races and replays"
             onChange={(e) => setHorse(e.target.value)}
             enterKeyHint="search"
@@ -370,7 +404,7 @@ export default function StayblzTV() {
       <div className="tvg-stage">
         <section
           ref={screenRef}
-          className={`tvg-screen${watching ? " is-replay has-bar" : live ? " is-live has-bar" : ""}`}
+          className={`tvg-screen${watching ? " is-replay has-bar" : live ? " is-live has-bar" : " is-billboard"}`}
           aria-label={`${TV_NAME} player`}
         >
           <span className="tvg-scan" aria-hidden="true" />
@@ -389,8 +423,8 @@ export default function StayblzTV() {
                   Live
                 </span>
               )}
-              <span className="tvg-bar-title">
-                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : current && current.id !== FEATURED ? `${current.name} · ${current.title}` : status?.title ?? ""}
+                <span className="tvg-bar-title">
+                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
               </span>
               {(watching || (current && !passNeeded)) && <VolumeControl key={watching?.id ?? current?.id} screen={screenRef} />}
               {watching && (
@@ -423,9 +457,19 @@ export default function StayblzTV() {
           ) : live && current && !passNeeded ? (
             <div className="tvg-player">
               <TvPlayer key={current.id} channel={current.id === FEATURED ? undefined : current.id} onOffAir={load} />
+              <LivePoster title={current.title} track={current.track || current.name} />
             </div>
           ) : (
             <div className="tvg-screen-inner">
+              {status?.latest?.videoId && isVideoId(status.latest.videoId) && (
+                <iframe
+                  className="tvg-preview"
+                  title="Muted preview"
+                  src={`https://www.youtube-nocookie.com/embed/${status.latest.videoId}?autoplay=1&mute=1&playsinline=1&rel=0`}
+                  allow="autoplay; encrypted-media"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              )}
               {!status && !error && (
                 <p role="status" className="tvg-checking">
                   <span className="tvg-spinner" aria-hidden="true" /> Checking what's on…
@@ -455,11 +499,15 @@ export default function StayblzTV() {
                         Starts <time dateTime={status.startsAt!}>{startTime(status.startsAt!)}</time>. This screen
                         switches to the live race when it begins.
                       </p>
+                      <AlertBell kind="track" targetId={status.upcoming?.channelId || status.title || "next"} label={status.upcoming?.channelName || status.title || "the next track"}>
+                        Alert me when {status.upcoming?.channelName || status.title || "the next track"} goes live
+                      </AlertBell>
                     </>
                   ) : (
                     <>
                       <h2>No live broadcast right now</h2>
                       <p>When a track goes live on YouTube, its races play here. This screen checks every minute.</p>
+                      <AlertBell kind="any" targetId="any" label="anything">Alert me when anything goes live</AlertBell>
                       {status.latest ? (
                         <>
                           <button type="button" className="tvg-btn tvg-btn-primary" onClick={() => watch(status.latest!.videoId)}>
@@ -484,7 +532,7 @@ export default function StayblzTV() {
           )}
         </section>
 
-        <aside className="tvg-side gx-glass" aria-label={watching ? "Now playing" : "On air"}>
+        <aside className={`tvg-side gx-glass${watching || live || upcoming ? "" : " is-quiet"}`} aria-label={watching ? "Now playing" : "On air"}>
           {watching ? (
             <WatchingPanel
               video={watching}
@@ -494,13 +542,16 @@ export default function StayblzTV() {
             />
           ) : (
           <>
+          {(live || upcoming) && (
+          <>
           <div className="tvg-side-head">
-            <span className="tvg-label">{live ? "Now on air" : upcoming ? "Up next" : "Schedule"}</span>
-            {live && <span className="tvg-chip is-live">Live</span>}
+            <span className="tvg-label">{live ? (current?.track || current?.name || "On air") : "Up next"}</span>
           </div>
           <h2 className="tvg-now">
-            {live && current ? current.title : status?.title ?? (live ? "Live race" : upcoming ? "Next broadcast" : "Nothing scheduled")}
+            {live && current ? (liveHeading(current) || current.title) : status?.title ?? "Next broadcast"}
           </h2>
+          </>
+          )}
           {live && current && current.id !== FEATURED && (
             <p className="tvg-side-time">
               {current.track ?? current.name}
@@ -523,7 +574,7 @@ export default function StayblzTV() {
                       <span className="tvg-dot" aria-hidden="true" />
                       <span className="tvg-live-text">
                         <strong>{x.name}</strong>
-                        <small>{x.track && x.track !== x.name ? x.track : x.title}</small>
+                        <small>{different(x.track, x.name) || different(x.title, x.name)}</small>
                       </span>
                       {x.viewers !== null && <small className="tvg-live-viewers">{watchers(x.viewers)}</small>}
                     </button>
@@ -550,13 +601,11 @@ export default function StayblzTV() {
               </ol>
             </>
           ) : (
-            sources.length <= 1 && (
+            sources.length <= 1 && (live || upcoming) && (
               <p className="tvg-side-note">
                 {live && current && current.id !== FEATURED
                   ? `Streaming live from ${current.name}'s YouTube channel. Free for every member.`
-                  : status?.state === "off_air" || !status
-                    ? "Track broadcasts appear here as soon as one is scheduled."
-                    : "The field for this race will appear here when it's published."}
+                  : "The field for this race will appear here when it's published."}
               </p>
             )
           )}
@@ -569,6 +618,14 @@ export default function StayblzTV() {
           </>
           )}
         </aside>
+      </div>
+
+      <div className="tvg-tabs gx-glass" role="tablist" aria-label="What to watch">
+        {TV_TABS.map((id) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => chooseTab(id)}>
+            {id === "live" ? "Live" : id === "replays" ? "Replays" : id === "workouts" ? "Workouts" : id === "sales" ? "Sales" : "Shows"}
+          </button>
+        ))}
       </div>
 
       {/* ---------- Horse finder ---------- */}
@@ -630,7 +687,7 @@ export default function StayblzTV() {
       )}
 
       {/* ---------- Live now: every track streaming on YouTube ---------- */}
-      {tracksLive.length > 0 && (
+      {tab === "live" && tracksLive.length > 0 && (
         <section className="tvg-replays tvg-live-now gx-glass" aria-labelledby="tvg-live-title">
           <header className="tvg-section-head">
             <span className="tvg-num" aria-hidden="true"><LiveIcon /></span>
@@ -640,34 +697,42 @@ export default function StayblzTV() {
                 {tracksLive.length === 1 ? "1 track is" : `${tracksLive.length} tracks are`} racing live on YouTube. Pick one to watch it in the screen above.
               </p>
             </div>
-            <span className="tvg-chip is-live">Live</span>
           </header>
           <ul className="tvg-grid">
             {tracksLive.map((x) => {
               const on = !watching && current?.id === x.id;
+              const heading = liveHeading(x) || "Live race";
+              const place = (x.track || x.name || "").trim();
+              const headPlace = heading.split(" · ")[0].trim().toLowerCase();
+              const trackName = place.toLowerCase();
+              const eyebrow = place && !heading.toLowerCase().startsWith(trackName) && !trackName.startsWith(headPlace) ? place : "";
               return (
                 <li key={x.id}>
                   <article className={`tvg-card${on ? " is-playing" : ""}`}>
                     <button type="button" className="tvg-thumb" onClick={() => playLive(x.id)} aria-label={`Watch live: ${x.name}`} aria-current={on || undefined}>
-                      {x.videoId && isVideoId(x.videoId) && (
-                        <img className="tvg-thumb-img" src={`https://i.ytimg.com/vi/${x.videoId}/hqdefault_live.jpg`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true; }} />
-                      )}
+                      <span className="tvg-brand-poster">
+                        {eyebrow ? <small>{eyebrow}</small> : null}
+                        <strong>{heading}</strong>
+                        <b>STAYBLZ.</b>
+                      </span>
                       <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
                       <span className="tvg-thumb-top" aria-hidden="true">
-                        <span className="tvg-chip">{x.name}</span>
-                        <span className="tvg-chip is-live">Live</span>
+                        <span className="tvg-chip">{heading}</span>
                       </span>
                       {on && <span className="tvg-duration is-playing" aria-hidden="true">Now playing</span>}
                     </button>
                     <div className="tvg-card-body">
                       <div className="tvg-card-title">
-                        <h3>{x.title}</h3>
+                        <h3>{heading}</h3>
                       </div>
                       <p className="tvg-meta">
-                        {x.track ?? x.name}
-                        {x.startedAt && <> · started <time dateTime={x.startedAt}>{startTime(x.startedAt)}</time></>}
-                        {x.viewers !== null && <> · {watchers(x.viewers)}</>}
+                        {[
+                          different(x.track, x.name),
+                          x.startedAt ? startTime(x.startedAt) : "",
+                          x.viewers !== null ? watchers(x.viewers) : "",
+                        ].filter(Boolean).join(" · ")}
                       </p>
+                      <AlertBell kind="track" targetId={x.id} label={x.name}>Alert me</AlertBell>
                     </div>
                   </article>
                 </li>
@@ -677,7 +742,59 @@ export default function StayblzTV() {
         </section>
       )}
 
+      {tab === "live" && !(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
+        <section className="tvg-replays gx-glass" aria-labelledby="tvg-none-title">
+          <article className="tvg-card tvg-soon-card">
+            <h2 id="tvg-none-title">Nothing scheduled</h2>
+            <p className="tvg-meta">No track has a start time yet.</p>
+            <button type="button" className="tvg-btn" onClick={() => chooseTab("replays")}>See replays</button>
+          </article>
+        </section>
+      )}
+
+      {tab === "live" && !!(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
+        <section className="tvg-replays gx-glass" aria-labelledby="tvg-soon-title">
+          <header className="tvg-section-head">
+            <div>
+              <p className="tvg-label">Up next</p>
+              <h2 id="tvg-soon-title">Starting soon</h2>
+            </div>
+          </header>
+          <article className="tvg-card tvg-soon-card">
+            <h3>{status?.upcoming?.title || status?.title || "Next broadcast"}</h3>
+            <p className="tvg-meta">
+              {status?.upcoming?.channelName}
+              {status?.startsAt && <> · <time dateTime={status.startsAt}>{startTime(status.startsAt)}</time></>}
+            </p>
+            <AlertBell kind="track" targetId={status?.upcoming?.channelId || "next"} label={status?.upcoming?.channelName || "the next track"}>
+              Alert me when {status?.upcoming?.channelName || "the next track"} goes live
+            </AlertBell>
+          </article>
+        </section>
+      )}
+
+      {tab === "live" && youtube.channels.length > 0 && (
+        <section className="tvg-shelf" aria-labelledby="tvg-tracks-title">
+          <h2 id="tvg-tracks-title">Top tracks</h2>
+          <div className={`tvg-shelf-row${youtube.channels.length === 1 ? " is-lone" : ""}`}>
+            {youtube.channels.slice(0, 8).map((channel) => (
+              <div key={channel.id} className="tvg-shelf-card">
+                <button type="button" className="tvg-track-tile" onClick={() => { localStorage.setItem(TAB_KEY, "replays"); setParam({ yt: channel.id, tab: "replays" }); }}>
+                  <span className="wk-brand" style={{ background: "linear-gradient(165deg, #f7fffb, #d7f3e6 60%, #e7eef8)", color: "#14332c" }}>
+                    <small>{channel.breed || "Track"}</small>
+                    <strong>{channel.name}</strong>
+                    <b>STAYBLZ.</b>
+                  </span>
+                  <AlertBell quiet={youtube.channels.length !== 1} kind="track" targetId={channel.id} label={channel.name}>Alert me</AlertBell>
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* ---------- Replays ---------- */}
+      {(tab === "replays" || tab === "live") && (
       <section className="tvg-replays gx-glass" aria-labelledby="tvg-replays-title">
         <header className="tvg-section-head">
           <span className="tvg-num" aria-hidden="true"><ReplayIcon /></span>
@@ -694,35 +811,25 @@ export default function StayblzTV() {
 
         <div className="tvg-toolbar">
           <div className="tvg-filters">
-            <label className="tvg-select tvg-channel">
-              <span>Channel</span>
-              <select value={yt} onChange={(e) => setParam({ yt: e.target.value, surface: "", track: "", type: "" })}>
-                {hasRaceReplays && <option value="">Race replays with results</option>}
-                <option value="all">All channels</option>
-                {groups.map((g) => (
-                  <optgroup key={g.label} label={g.label}>
-                    {g.channels.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                        {liveIds.has(c.id) ? " · Live" : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-                {yt && yt !== "all" && !youtube.channels.some((c) => c.id === yt) && <option value={yt}>{channelName(yt)}</option>}
-              </select>
-            </label>
+            <ChannelPicker
+              value={yt}
+              label={yt === "all" ? "All channels" : channelName(yt)}
+              groups={groups}
+              liveIds={liveIds}
+              onChange={(id) => setParam({ yt: id, surface: "", track: "", type: "" })}
+            />
             {yt && (
-              <label className="tvg-select">
-                <span>Show</span>
-                <select value={typeValue} onChange={(e) => setParam({ type: e.target.value })}>
-                  <option value="all">Everything</option>
-                  <option value="card">Race cards</option>
-                  <option value="race">Single races</option>
-                  <option value="preview">Preview shows</option>
-                  <option value="video">Other videos</option>
-                </select>
-              </label>
+              <div className="tvg-seg" role="group" aria-label="Show">
+                {([
+                  ["all", "Everything"],
+                  ["card", "Race cards"],
+                  ["race", "Single races"],
+                  ["preview", "Preview shows"],
+                  ["video", "Other videos"],
+                ] as const).map(([id, label]) => (
+                  <button key={id} type="button" aria-pressed={typeValue === id} onClick={() => setParam({ type: id })}>{label}</button>
+                ))}
+              </div>
             )}
           </div>
           {!yt && (
@@ -819,7 +926,7 @@ export default function StayblzTV() {
           <div className="tvg-empty" role="alert">
             <h3>Replays could not be loaded.</h3>
             <p>{replaysError}</p>
-            <button type="button" className="tvg-btn" onClick={reload}>Try again</button>
+            <button type="button" className="tvg-btn" onClick={youtube.reload}>Try again</button>
           </div>
         ) : !shown.length ? (
           <div className="tvg-empty">
@@ -851,8 +958,70 @@ export default function StayblzTV() {
           </>
         )}
       </section>
+      )}
+
+      {tab === "workouts" && <WorkoutShelf pane="workouts" />}
+      {tab === "sales" && <WorkoutShelf pane="sales" />}
+      {tab === "shows" && <WorkoutShelf pane="shows" />}
 
       {open && <ReplayDialog replay={open} query={q} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function LivePoster({ title, track }: { title: string; track: string }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (String(event.origin).includes("youtube")) setReady(true);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+  if (ready) return null;
+  return (
+    <div className="tvg-live-poster">
+      <strong>{track}</strong>
+      <span>{title}</span>
+      <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
+    </div>
+  );
+}
+
+function ChannelPicker({
+  value,
+  label,
+  groups,
+  liveIds,
+  onChange,
+}: {
+  value: string;
+  label: string;
+  groups: { label: string; channels: YouTubeChannel[] }[];
+  liveIds: Set<string>;
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="tvg-picker">
+      <button type="button" className="tvg-picker-btn" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+        Channel · {label}
+      </button>
+      {open && (
+        <div className="tvg-picker-sheet gx-glass" role="group" aria-label="Channel">
+          <button type="button" aria-pressed={value === "all"} onClick={() => { onChange("all"); setOpen(false); }}>All channels</button>
+          {groups.map((group) => (
+            <div key={group.label}>
+              <p>{group.label}</p>
+              {group.channels.map((channel) => (
+                <button key={channel.id} type="button" aria-pressed={value === channel.id} onClick={() => { onChange(channel.id); setOpen(false); }}>
+                  {channel.name}{liveIds.has(channel.id) ? " · Live" : ""}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -875,6 +1044,11 @@ function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVi
         aria-current={playing || undefined}
       >
         <img className="tvg-thumb-img" src={thumbnailUrl(v.id)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+        <span className="tvg-brand-poster">
+          <small>{channel}</small>
+          <strong>{v.heading}</strong>
+          <b>STAYBLZ.</b>
+        </span>
         <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
         <span className="tvg-thumb-top" aria-hidden="true">
           <span className="tvg-chip">{channel}</span>

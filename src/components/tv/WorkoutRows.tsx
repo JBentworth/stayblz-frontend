@@ -1,18 +1,68 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../../api";
 import { community } from "../community/api";
 import { useFeatures } from "../../features/flags";
 import {
+  clipHorseName,
+  parseTvHorse,
   parseWorkout,
   youtubeEmbedUrl,
+  type TvHorse,
   type Workout,
   type WorkoutRow,
 } from "../../tv/workoutShare";
+import { AlertBell, AlertHost } from "../../tv/tvAlerts";
 import "./workout-rows.css";
 
-const ROW_ORDER = ["your-horses", "yours", "los-alamitos", "workouts-of-the-day", "today", "sales", "shows"];
+function PlayIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M8 5.5v13l11-6.5-11-6.5z" />
+    </svg>
+  );
+}
+
+type ShelfPane = "workouts" | "sales" | "shows";
+
+const ROW_ORDER = ["your-horses", "yours", "workouts-of-the-day", "workouts", "today", "los-alamitos", "races", "sales", "shows", "handicapping"];
+
+const ROW_TITLE: Record<string, string> = {
+  "your-horses": "Your horses",
+  yours: "Your horses",
+  "workouts-of-the-day": "Workouts of the day",
+  workouts: "Workouts of the day",
+  today: "Workouts of the day",
+  "los-alamitos": "Los Alamitos morning works",
+  races: "Races",
+  sales: "Sales under tack",
+  shows: "Shows",
+  handicapping: "Handicapping",
+};
+
+const CATEGORY_LABEL: Record<string, string> = {
+  workouts: "Workouts",
+  races: "Races",
+  sales: "Sales",
+  shows: "Shows",
+  handicapping: "Handicapping",
+};
+
+function rowCategory(id: string) {
+  const key = id.toLowerCase();
+  if (key.includes("race")) return "races";
+  if (key.includes("sale")) return "sales";
+  if (key.includes("show")) return "shows";
+  if (key.includes("handicap")) return "handicapping";
+  if (key === "your-horses" || key === "yours") return "";
+  return "workouts";
+}
+
+function clipsOf(item: Record<string, unknown>) {
+  const raw = item.workouts ?? item.clips ?? item.videos;
+  return Array.isArray(raw) ? raw : [];
+}
 
 function sortRows(rows: WorkoutRow[]) {
   return [...rows].sort((a, b) => {
@@ -33,15 +83,39 @@ function readRows(body: unknown): WorkoutRow[] {
   if (!Array.isArray(raw)) return [];
   return sortRows(raw.flatMap((row) => {
     if (!row || typeof row !== "object") return [];
-    const item = row as { id?: unknown; title?: unknown; workouts?: unknown };
-    const workouts = Array.isArray(item.workouts) ? item.workouts.map(parseWorkout).filter((clip): clip is Workout => !!clip) : [];
-    if (!workouts.length) return [];
-    return [{ id: typeof item.id === "string" ? item.id : workouts[0].id, title: typeof item.title === "string" ? item.title : "Workouts", workouts }];
+    const item = row as Record<string, unknown>;
+    const id = typeof item.id === "string" ? item.id : typeof item.category === "string" ? item.category : "";
+    const category = rowCategory(id || (typeof item.category === "string" ? item.category : ""));
+    const workouts = clipsOf(item).map(parseWorkout).filter((clip): clip is Workout => !!clip).map((clip) => (
+      clip.category ? clip : { ...clip, category }
+    ));
+    if (!workouts.length || !id) return [];
+    const title = typeof item.title === "string" && item.title.trim() ? item.title : ROW_TITLE[id] ?? "Clips";
+    return [{ id, title, workouts }];
   }));
 }
 
-/** Netflix-style workout rows on Stayblz TV. Hidden when workoutVideos is off. */
-export function WorkoutShelf() {
+function paneOf(row: WorkoutRow): ShelfPane | "races" {
+  const cat = rowCategory(row.id);
+  if (cat === "sales") return "sales";
+  if (cat === "shows") return "shows";
+  if (cat === "races") return "races";
+  return "workouts";
+}
+
+function packShelves(rows: WorkoutRow[]) {
+  const kept: WorkoutRow[] = [];
+  const more: Workout[] = [];
+  for (const row of rows) {
+    if (row.workouts.length >= 4) kept.push(row);
+    else more.push(...row.workouts);
+  }
+  if (more.length) kept.push({ id: "more", title: "More to watch", workouts: more });
+  return kept;
+}
+
+/** Shelves for one tab. Hidden when workoutVideos is off. */
+export function WorkoutShelf({ pane = "workouts" }: { pane?: ShelfPane }) {
   const flags = useFeatures();
   const { workoutId = "" } = useParams();
   const [rows, setRows] = useState<WorkoutRow[] | null>(null);
@@ -50,6 +124,7 @@ export function WorkoutShelf() {
   const [track, setTrack] = useState("");
   const [breed, setBreed] = useState("");
   const [date, setDate] = useState("");
+  const [horseId, setHorseId] = useState("");
   const [trackOpen, setTrackOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [open, setOpen] = useState<Workout | null>(null);
@@ -72,7 +147,7 @@ export function WorkoutShelf() {
   }, [flags.workoutVideos]);
 
   useEffect(() => {
-    if (!flags.workoutVideos || (!track && !breed && !date)) {
+    if (!flags.workoutVideos || (!track && !breed && !date && !horseId)) {
       setFiltered(null);
       return;
     }
@@ -80,12 +155,13 @@ export function WorkoutShelf() {
     if (track) query.set("track", track);
     if (breed) query.set("breed", breed);
     if (date) query.set("date", date);
+    if (horseId) query.set("horseId", horseId);
     let live = true;
     api.get<unknown>(`/api/tv/workouts?${query}`).then((body) => {
       if (live) setFiltered(readList(body));
     }).catch(() => live && setFiltered([]));
     return () => { live = false; };
-  }, [flags.workoutVideos, track, breed, date]);
+  }, [flags.workoutVideos, track, breed, date, horseId]);
 
   useEffect(() => {
     if (!workoutId || !rows) return;
@@ -95,21 +171,25 @@ export function WorkoutShelf() {
 
   if (!flags.workoutVideos) return null;
 
-  const shown = filtered ?? rows?.flatMap((row) => row.workouts) ?? [];
+  const mine = rows?.filter((row) => pane === "workouts" ? paneOf(row) === "workouts" || paneOf(row) === "races" : paneOf(row) === pane) ?? [];
+  const shelves = packShelves(mine);
+  const shown = filtered ?? mine.flatMap((row) => row.workouts);
+  const title = pane === "sales" ? "Sales clips" : pane === "shows" ? "Show clips" : "Workouts & clips";
+  const bare = !!rows && !filtered && shelves.length === 0;
   return (
     <section className="wk" aria-labelledby="wk-title">
       <div className="wk-head">
-        <p className="tvg-kicker">Workouts</p>
-        <h2 id="wk-title">Morning works and shows</h2>
+        <p className="tvg-kicker">Stayblz TV</p>
+        <h2 id="wk-title">{title}</h2>
       </div>
-      <div className="wk-filters" role="group" aria-label="Filter workouts">
+      {!bare && <div className="wk-filters" role="group" aria-label="Filter workouts">
         <button type="button" aria-pressed={date === todayISO()} onClick={() => { setDate(date === todayISO() ? "" : todayISO()); setDateOpen(false); }}>Today</button>
         <button type="button" aria-pressed={date === yesterdayISO()} onClick={() => { setDate(date === yesterdayISO() ? "" : yesterdayISO()); setDateOpen(false); }}>Yesterday</button>
         <button type="button" aria-pressed={dateOpen} onClick={() => setDateOpen((open) => !open)}>Date</button>
         <button type="button" aria-pressed={!!track || trackOpen} onClick={() => setTrackOpen((open) => !open)}>{track || "Track"}</button>
         <button type="button" aria-pressed={breed === "Quarter Horse"} onClick={() => setBreed(breed === "Quarter Horse" ? "" : "Quarter Horse")}>QH</button>
         <button type="button" aria-pressed={breed === "Thoroughbred"} onClick={() => setBreed(breed === "Thoroughbred" ? "" : "Thoroughbred")}>TB</button>
-      </div>
+      </div>}
       {dateOpen && (
         <div className="wk-sheet" role="group" aria-label="Pick a date">
           {recentDates().map((day) => (
@@ -126,40 +206,175 @@ export function WorkoutShelf() {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      {rows === null && !error && <p role="status">Loading workouts…</p>}
-      {filtered ? (
-        <WorkoutRail title="Matching workouts" workouts={filtered} onOpen={setOpen} />
-      ) : (
-        rows?.map((row) => <WorkoutRail key={row.id} title={row.title} workouts={row.workouts} onOpen={setOpen} />)
+      {rows && !filtered && shelves.length === 0 && !error && (
+        <div className="wk-empty gx-glass">
+          <span className="wk-empty-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 10l-.85 8.507a1.357 1.357 0 0 0 1.35 1.493h.146a2 2 0 0 0 1.857 -1.257l.994 -2.486a2 2 0 0 1 1.857 -1.257h1.292a2 2 0 0 1 1.857 1.257l.994 2.486a2 2 0 0 0 1.857 1.257h.146a1.37 1.37 0 0 0 1.364 -1.494l-.864 -9.506h-8c0 -3 -3 -5 -6 -5l-3 6l2 2l3 -2" /><path d="M22 14v-2a3 3 0 0 0 -3 -3" /></svg>
+          </span>
+          <p>No {pane} clips yet.</p>
+          <AlertBell kind="any" targetId={pane} label={pane}>Alert me when a {pane} clip posts</AlertBell>
+          {pane !== "workouts" && <Link className="cm-btn" to="/tv?tab=workouts">See workouts</Link>}
+        </div>
       )}
-      {rows && !shown.length && !error && <p>No workout videos for that filter.</p>}
-      {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
+      {rows === null && !error && (
+        <div className="wk-rail" role="status" aria-label="Loading workouts">
+          {Array.from({ length: 3 }, (_, index) => <span key={index} className="wk-skel" />)}
+        </div>
+      )}
+      {filtered && !filtered.length && !error && (
+        <div className="wk-empty gx-glass">
+          <h3>Nothing matches those filters</h3>
+          <p>Try another track, breed, or date.</p>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={() => { setTrack(""); setBreed(""); setDate(""); setHorseId(""); setTrackOpen(false); setDateOpen(false); }}>Reset filters</button>
+        </div>
+      )}
+      {filtered && filtered.length > 0 && (
+        <WorkoutRail title="Matching clips" workouts={filtered} onOpen={setOpen} />
+      )}
+      {!filtered && shelves.map((row) => <WorkoutRail key={row.id} title={row.title} workouts={row.workouts} onOpen={setOpen} compact={shown.length < 4} />)}
+      {pane === "workouts" && <HorsesToWatch selected={horseId} onPick={setHorseId} />}
+      {open && <WorkoutPlayer workout={open} queue={rows ? relatedClips(open, rows) : []} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );
 }
 
-function WorkoutRail({ title, workouts, onOpen }: { title: string; workouts: Workout[]; onOpen: (workout: Workout) => void }) {
+function WorkoutRail({ title, workouts, onOpen, compact = false }: { title: string; workouts: Workout[]; onOpen: (workout: Workout) => void; compact?: boolean }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const wide = useWide();
+  const [edges, setEdges] = useState({ start: false, end: true });
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const sync = () => setEdges({ start: el.scrollLeft > 8, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 8 });
+    sync();
+    el.addEventListener("scroll", sync, { passive: true });
+    const onWheel = (event: WheelEvent) => {
+      const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0;
+      if (!horizontal || el.scrollWidth <= el.clientWidth) return;
+      el.scrollLeft += horizontal;
+      event.preventDefault();
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("scroll", sync);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [workouts.length]);
   if (!workouts.length) return null;
+  function nudge(direction: number) {
+    const el = scroller.current;
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: direction * Math.max(180, el.clientWidth * 0.8), behavior: reduce ? "auto" : "smooth" });
+  }
   return (
     <div className="wk-row">
       <h3>{title}</h3>
-      <div className="wk-rail">
+      <div className="wk-rail-wrap">
+        {wide && !compact && workouts.length > 1 && (
+          <button type="button" className="wk-arrow" aria-label={`Previous ${title}`} disabled={!edges.start} onClick={() => nudge(-1)}>‹</button>
+        )}
+        <div className={`wk-rail${compact ? " is-grid" : ""}`} ref={scroller}>
         {workouts.map((workout) => (
-          <button key={workout.id} type="button" className="wk-card" onClick={() => onOpen(workout)}>
-            <span className="wk-frame">
-              <img src={posterSrc(workout)} alt="" />
-              <span className="wk-play" aria-hidden="true">▶</span>
-              {workout.time && <span className="wk-time">{timeBadge(workout.time)}</span>}
-            </span>
-            <strong>{workout.horseName || workout.title}</strong>
-            {workout.suggested && <span className="wk-chip">Suggested match · Not verified</span>}
+          <article key={workout.id} className="wk-card">
+            <button type="button" aria-label={`Play ${clipHorseName(workout)}`} onClick={() => onOpen(workout)}>
+              <span className="wk-frame">
+                <img src={posterSrc(workout)} alt="" />
+                <span className="wk-brand-copy">
+                  <b>STAYBLZ.</b>
+                  <strong>{workout.category === "races" ? workout.title || "Race" : clipHorseName(workout)}</strong>
+                  <small>{workout.track}</small>
+                </span>
+                <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
+                {workout.time && <span className="wk-time">{timeBadge(workout.time)}</span>}
+              </span>
+            </button>
+            <ClipName workout={workout} />
             <small>{[workout.track, workout.date].filter(Boolean).join(" · ")}{workout.gate ? ` · Gate ${workout.gate}` : ""}</small>
             {workout.sourceName && <small>Video: {workout.sourceName}</small>}
-          </button>
+          </article>
         ))}
+        </div>
+        {wide && !compact && workouts.length > 1 && (
+          <button type="button" className="wk-arrow" aria-label={`Next ${title}`} disabled={!edges.end} onClick={() => nudge(1)}>›</button>
+        )}
       </div>
     </div>
   );
+}
+
+function ClipName({ workout }: { workout: Workout }) {
+  const race = workout.category === "races";
+  const name = race ? workout.title || "Race" : clipHorseName(workout);
+  return (
+    <span className="wk-name">
+      {!race && workout.horseId ? <Link to={`/community/horses/${workout.horseId}`}>{name}</Link> : <strong>{name}</strong>}
+      {!race && workout.suggested && workout.horseId && <span className="wk-chip">Suggested</span>}
+    </span>
+  );
+}
+
+function HorsesToWatch({ selected, onPick }: { selected: string; onPick: (id: string) => void }) {
+  const flags = useFeatures();
+  const [horses, setHorses] = useState<TvHorse[] | null>(null);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (!flags.workoutVideos) return;
+    let live = true;
+    api.get<unknown>("/api/tv/horses").then((body) => {
+      const raw = body && typeof body === "object" ? (body as { horses?: unknown }).horses : [];
+      if (live) setHorses(Array.isArray(raw) ? raw.map(parseTvHorse).filter((horse): horse is TvHorse => !!horse) : []);
+    }).catch(() => live && setHorses([]));
+    return () => { live = false; };
+  }, [flags.workoutVideos]);
+  if (!flags.workoutVideos || (horses && horses.length === 0)) return null;
+  const shown = (horses ?? []).filter((horse) => horse.name.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <section className="wk-horses" aria-labelledby="wk-horses-title">
+      <div className="wk-head">
+        <h3 id="wk-horses-title">Horses to watch</h3>
+      </div>
+      <label className="wk-search">
+        <span>Search horses</span>
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Horse name" />
+      </label>
+      {horses === null && (
+        <div className="wk-horse-grid" aria-hidden="true">
+          {Array.from({ length: 3 }, (_, index) => <span key={index} className="wk-horse-skel" />)}
+        </div>
+      )}
+      {horses && !horses.length && <p className="wk-empty gx-glass">No horses with clips yet.</p>}
+      {horses && horses.length > 0 && !shown.length && <p>No horses match that search.</p>}
+      {!!shown.length && (
+        <ul className="wk-horse-grid">
+          {shown.map((horse) => (
+            <li key={horse.id}>
+              <button type="button" aria-pressed={selected === horse.id} onClick={() => onPick(selected === horse.id ? "" : horse.id)}>
+                <span className="wk-frame">
+                  {horse.posterUrl ? <img src={horse.posterUrl} alt="" /> : <span className="wk-horse-blank" aria-hidden="true" />}
+                  <span className="wk-brand-copy"><b>STAYBLZ.</b><strong>{horse.name}</strong></span>
+                </span>
+                <strong>{horse.name}</strong>
+                {(horse.clipCount >= 3 || horse.latest) && <small>{horse.clipCount >= 3 ? `${horse.clipCount} clips` : ""}{horse.clipCount >= 3 && horse.latest ? " · " : ""}{horse.latest ?? ""}</small>}
+              </button>
+              <AlertBell quiet kind="horse" targetId={horse.id} label={horse.name} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function useWide() {
+  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 801px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 801px)");
+    const sync = () => setWide(media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  return wide;
 }
 
 function posterSrc(workout: Workout) {
@@ -191,7 +406,11 @@ function recentDates() {
   });
 }
 
-function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClose: () => void; onChange: (workout: Workout) => void }) {
+function relatedClips(workout: Workout, rows: WorkoutRow[]) {
+  return rows.flatMap((row) => row.workouts).filter((clip) => clip.id !== workout.id && ((workout.horseId && clip.horseId === workout.horseId) || (workout.track && clip.track === workout.track))).slice(0, 6);
+}
+
+function WorkoutPlayer({ workout, queue, onClose, onChange }: { workout: Workout; queue: Workout[]; onClose: () => void; onChange: (workout: Workout) => void }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
   const [following, setFollowing] = useState(workout.following);
@@ -257,13 +476,17 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
   }
 
   const [playing, setPlaying] = useState(false);
+  const workoutClip = !workout.category || workout.category === "workouts";
   const pedigree = [workout.sire, workout.dam].filter(Boolean).join(" x ");
   const credit = workout.sourceName ? `Video: ${workout.sourceName}` : "";
+  const categoryLabel = CATEGORY_LABEL[workout.category] ?? workout.category;
   const embed = workout.playback?.embedUrl || (workout.youtubeId ? youtubeEmbedUrl(workout.youtubeId) : "");
   return createPortal(
     <div className="wk-player gx-layer" role="dialog" aria-modal="true" aria-labelledby="wk-player-title" data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"}>
       <header className="wk-player-bar">
-        <h2 id="wk-player-title">{workout.horseName || workout.title}</h2>
+        <div className="wk-player-title">
+          <h2 id="wk-player-title"><ClipName workout={workout} /></h2>
+        </div>
         <button type="button" className="wk-icon" aria-label="Close" onClick={onClose}><span aria-hidden="true">×</span></button>
       </header>
       <div className="wk-stage">
@@ -273,19 +496,28 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
             <span className="wk-play" aria-hidden="true">▶</span>
           </button>
         ) : workout.playback?.kind === "file" && workout.playback.mediaPath ? (
-          <video src={workout.playback.mediaPath} poster={posterSrc(workout)} controls playsInline autoPlay />
+          <video src={workout.playback.mediaPath} poster={posterSrc(workout)} controls playsInline autoPlay onEnded={() => { const next = queue.find((clip) => clip.id !== workout.id); if (next) { setPlaying(false); onChange(next); } }} />
         ) : (
           <iframe title={workout.title || "Workout video"} src={embed || "about:blank"} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
         )}
       </div>
       <aside className="wk-info">
         <div className="wk-info-card gx-glass">
-          <strong>{workout.horseName || workout.title}</strong>
+          <strong className="wk-name">{clipHorseName(workout)}</strong>
           <ul className="wk-facts">
-            {pedigree && <li><span>Sire x dam</span><strong>{pedigree}</strong></li>}
-            {workout.trainer && <li><span>Trainer</span><strong>{workout.trainer}</strong></li>}
-            {workout.time && <li><span>Time</span><strong>{timeBadge(workout.time)}</strong></li>}
-            {workout.gate && <li><span>Gate</span><strong>{workout.gate}</strong></li>}
+            {workoutClip ? (
+              <>
+                {pedigree && <li><span>Sire x dam</span><strong>{pedigree}</strong></li>}
+                {workout.trainer && <li><span>Trainer</span><strong>{workout.trainer}</strong></li>}
+                {workout.time && <li><span>Time</span><strong>{timeBadge(workout.time)}</strong></li>}
+                {workout.gate && <li><span>Gate</span><strong>{workout.gate}</strong></li>}
+              </>
+            ) : (
+              <>
+                {workout.date && <li><span>Date</span><strong>{workout.date}</strong></li>}
+                {categoryLabel && <li><span>Category</span><strong>{categoryLabel}</strong></li>}
+              </>
+            )}
           </ul>
           {credit && workout.sourceUrl.startsWith("https://") && (
             <a className="wk-credit" href={workout.sourceUrl} target="_blank" rel="noreferrer">
@@ -294,7 +526,7 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
             </a>
           )}
         </div>
-        {workout.suggested && workout.horseId && (
+        {workout.category !== "races" && workout.suggested && workout.horseId && (
           <div className="wk-match gx-glass" role="status">
             <p><strong>Suggested match</strong></p>
             <p className="care-note">This is not verified.</p>
@@ -305,9 +537,23 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
           </div>
         )}
         {note && <p role="status">{note}</p>}
+        {queue.some((clip) => clip.id !== workout.id) && (
+          <div className="wk-upnext">
+            <h3>Up next</h3>
+            {queue.filter((clip) => clip.id !== workout.id).map((clip) => (
+              <button key={clip.id} type="button" onClick={() => { setPlaying(false); onChange(clip); }}>
+                <span className="wk-frame wk-mini"><img src={posterSrc(clip)} alt="" /><span className="wk-brand-copy"><strong>{clipHorseName(clip)}</strong></span></span>
+                <span>
+                  <strong>{clipHorseName(clip)}</strong>
+                  <small>{clip.track}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </aside>
       <div className="wk-dock">
-        {workout.ownerId && (
+        {workoutClip && workout.ownerId && (
           <button type="button" className={`cm-btn${following ? "" : " cm-btn-primary"}`} aria-pressed={following} disabled={busy === "follow"} onClick={() => void follow()}>
             {following ? "Unfollow" : "Follow"}
           </button>
@@ -320,7 +566,7 @@ function WorkoutPlayer({ workout, onClose, onChange }: { workout: Workout; onClo
 }
 
 /** Workouts tab on a horse profile. */
-export function HorseWorkouts({ horseId, horseName, mine }: { horseId: string; horseName: string; mine: boolean }) {
+export function HorseWorkouts({ horseId, horseName }: { horseId: string; horseName: string; mine?: boolean }) {
   const [clips, setClips] = useState<Workout[] | null>(null);
   const [open, setOpen] = useState<Workout | null>(null);
   useEffect(() => {
@@ -330,23 +576,18 @@ export function HorseWorkouts({ horseId, horseName, mine }: { horseId: string; h
     }).catch(() => live && setClips([]));
     return () => { live = false; };
   }, [horseId]);
-  const [alerts, setAlerts] = useState(false);
   return (
     <section className="wk wk-horse gx-glass" id="horse-workouts" aria-labelledby="horse-workouts-title">
+      <AlertHost />
       <div className="wk-head">
         <h2 id="horse-workouts-title">Workouts</h2>
-        {mine && (
-          <button type="button" className="cm-btn" aria-pressed={alerts} onClick={() => {
-            const next = !alerts;
-            setAlerts(next);
-            void community.setRaceAlerts(horseId, next).catch(() => setAlerts(!next));
-          }}>{alerts ? "Alerts on" : "Alert me"}</button>
-        )}
+        <Link to="/tv?tab=workouts">All workouts</Link>
+        <AlertBell kind="horse" targetId={horseId} label={horseName}>Alert me when {horseName} has a new workout</AlertBell>
       </div>
       {clips === null && <p role="status">Loading workouts…</p>}
       {clips && !clips.length && <p>No workouts yet. We'll alert you when one posts.</p>}
-      {!!clips?.length && <WorkoutRail title={`${horseName}'s works`} workouts={clips} onOpen={setOpen} />}
-      {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
+      {!!clips?.length && <WorkoutRail title={`${horseName}'s works`} workouts={clips.filter((clip) => !clip.horseName || clip.horseName === horseName)} onOpen={setOpen} />}
+      {open && <WorkoutPlayer workout={open} queue={clips ?? []} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );
 }
