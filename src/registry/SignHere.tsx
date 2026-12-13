@@ -20,6 +20,15 @@ type Spot = {
 
 const MEMORY_KEY = "stayblz.signature";
 
+function ZoomInIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3M11 8v6M8 11h6" />
+    </svg>
+  );
+}
+
 /**
  * Highlights every signature box on the owner's PDF copy.
  * A drawn or typed signature stays in memory unless they opt in to this device.
@@ -31,6 +40,7 @@ export default function SignHere({
   onInk,
   onUploaded,
   onStamped,
+  onRoster,
   onContinue,
 }: {
   formKey: string;
@@ -38,6 +48,7 @@ export default function SignHere({
   onInk: () => void;
   onUploaded: () => void;
   onStamped: (bytes: Uint8Array) => void;
+  onRoster?: (rows: { who: string; signed: boolean }[]) => void;
   onContinue: () => void;
 }) {
   const mode = signatureMode(formKey, "AQHA");
@@ -51,6 +62,9 @@ export default function SignHere({
   useEffect(() => { setShown(bytes); }, [bytes]);
 
   const ownerSpots = spots.filter((spot) => spot.owner);
+  useEffect(() => {
+    onRoster?.(spots.map((spot) => ({ who: spot.who, signed: placed.includes(spot.id) })));
+  }, [spots, placed, onRoster]);
   const others = [...new Set(spots.filter((spot) => !spot.owner).map((spot) => spot.who))];
   const signed = placed.length;
 
@@ -89,10 +103,10 @@ export default function SignHere({
       {shown ? (
         <div className="fw-sign-frame">
           <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={whole ? "" : focusId} onSpots={setSpots} />
-          <button type="button" className="fw-zoom-btn" aria-label={whole ? "Zoom to a signature" : "Show whole form"} onClick={() => { if (whole && spots[0]) { setWhole(false); setFocusId(spots[0].id); } else { setWhole(true); setFocusId(""); } }}>⌕</button>
+          <button type="button" className="fw-zoom-btn" aria-label={whole ? "Zoom to a signature" : "Show whole form"} onClick={() => { if (whole && spots[0]) { setWhole(false); setFocusId(spots[0].id); } else { setWhole(true); setFocusId(""); } }}><ZoomInIcon /></button>
         </div>
       ) : <div className="jc-skel" role="status">Preparing the form…</div>}
-      {!whole && <button type="button" className="cm-btn" onClick={() => { setWhole(true); setFocusId(""); }}>Show whole form</button>}
+      <button type="button" className="cm-btn" aria-pressed={whole} onClick={() => { setWhole(true); setFocusId(""); }}>Show whole form</button>
       {!!others.length && <p className="care-note">{others.join(" and ")} {others.length === 1 ? "signs" : "sign"} their own spots. Those stay blank.</p>}
       {mode === "digital" ? (
         <>
@@ -158,7 +172,7 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
       for (let number = 1; number <= doc.numPages; number += 1) {
         const page = await doc.getPage(number);
         const unscaled = page.getViewport({ scale: 1 });
-        const fit = focusId ? cssWidth / unscaled.width * 1.55 : Math.min(cssWidth / unscaled.width, availH / unscaled.height);
+        const fit = focusId ? Math.min(cssWidth / unscaled.width, 1.15) : Math.min(cssWidth / unscaled.width, availH / unscaled.height);
         const viewport = page.getViewport({ scale: fit * pixelRatio });
         const canvas = document.createElement("canvas");
         const displayWidth = unscaled.width * fit;
@@ -243,7 +257,7 @@ function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[], focus
     mark.style.width = `${(spot.width / spot.pageWidth) * 100}%`;
     mark.style.height = `${(spot.height / spot.pageHeight) * 100}%`;
     const boxH = (spot.height / spot.pageHeight) * (page.clientHeight || 1);
-    mark.style.fontSize = `${Math.max(8, Math.min(13, boxH * 0.62))}px`;
+    mark.style.fontSize = `${Math.max(8, Math.min(12, boxH * 0.7))}px`;
     const caption = document.createElement("span");
     caption.textContent = placed.includes(spot.id) ? `${spot.who} · signed` : spot.who;
     mark.appendChild(caption);

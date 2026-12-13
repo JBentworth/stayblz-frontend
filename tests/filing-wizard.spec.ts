@@ -50,7 +50,7 @@ async function atWidths(page: import("@playwright/test").Page, shoot: (width: nu
 const ME = "11111111-1111-4111-8111-111111111111";
 const QH = "22222222-2222-4222-8222-222222222222";
 const TB = "33333333-3333-4333-8333-333333333333";
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAHgAAABQCAIAAABd+SbeAAAAqElEQVR4nO3QsQkAIADAMP+/1MnN3S8UaqAHlIy5ly40nh98EmjQrUCDbgUadCvQoFuBBt0KNOhWoEG3Ag26FWjQrUCDbgUadCvQoFuBBt0KNOhWoEG3Ag26FWjQrUCDbgUadCvQoFuBBt0KNOhWoEG3Ag26FWjQrUCDbgUadCvQoFuBBt0KNOhWoEG3Ag26FWjQrUCDbgUadCvQoFuBBt0KNOhWoEG3OmDOwpmCWOYHAAAAAElFTkSuQmCC", "base64");
 
 const base = {
   ownerId: ME,
@@ -137,7 +137,7 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
     await page.getByRole("button", { name }).click();
   };
   await expect(page.getByRole("button", { name: "File next" })).toBeVisible();
-  await page.locator(".cm-horse-identity").screenshot({ path: "/opt/cursor/artifacts/fw-file-next-390.png" });
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-file-next-390.png" });
   await page.evaluate(() => {
     const title = document.querySelector(".cm-horse-identity h1");
     if (title) title.textContent = "Jes Golden With A Very Long Registered Name That Must Stay On The Phone";
@@ -168,7 +168,7 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
   await expect(page.getByRole("button", { name: "Rush" })).toBeVisible();
   await atWidths(page, async (width) => {
     await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-aqha-details-${width}.png` });
-    await page.locator(".fw-choice").screenshot({ path: `/opt/cursor/artifacts/fw-aqha-options-${width}.png` });
+    await page.screenshot({ path: `/opt/cursor/artifacts/fw-aqha-options-${width}.png` });
   });
   await click("Regular");
   await expect(page.getByRole("heading", { name: "How will you pay?" })).toBeVisible();
@@ -229,7 +229,7 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
   await tap("Looks right");
   await expect(page.getByRole("button", { name: "Regular" })).toBeVisible();
   await shot("details");
-  await page.locator(".fw-choice").screenshot({ path: "/opt/cursor/artifacts/fw-aqha-options-1280.png" });
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-aqha-options-1280.png" });
   await tap("Regular");
   await expect(page.getByRole("heading", { name: "How will you pay?" })).toBeVisible();
   await shot("payment");
@@ -309,7 +309,7 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
   });
   await click("Open Interactive Registration");
   await expect(page.getByText("In progress at the Jockey Club")).toBeVisible();
-  await page.locator(".fw-jc-alert").screenshot({ path: "/opt/cursor/artifacts/fw-jc-alert-390.png" });
+  await page.screenshot({ path: "/opt/cursor/artifacts/fw-jc-alert-390.png" });
   await click("I submitted it");
   await expect(page.getByText("Stayblz does not show this form as verified.")).toHaveCount(0);
   expect(taps).toBe(tapCount({ jc: true, identity: true, photosReady: false, markingsConfirmed: false, missing: 0, card: false }));
@@ -365,7 +365,7 @@ test("signature pad stays on the device and fills only the owner's spots", async
   await page.getByLabel("Type my name").fill("Jason");
   await page.locator(".fw-pad").scrollIntoViewIfNeeded();
   await atWidths(page, async (width) => {
-    await page.locator(".fw-pad").screenshot({ path: `/opt/cursor/artifacts/fw-signature-pad-${width}.png` });
+    await page.screenshot({ path: `/opt/cursor/artifacts/fw-signature-pad-${width}.png` });
   });
   await page.getByRole("button", { name: "Sign all my spots" }).click();
   await expect(page.getByText("1 of 3 signed")).toBeVisible();

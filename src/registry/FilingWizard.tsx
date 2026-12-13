@@ -77,6 +77,7 @@ export default function FilingWizard({
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [signedBytes, setSignedBytes] = useState<Uint8Array | null>(null);
   const [toast, setToast] = useState("");
+  const [roster, setRoster] = useState<{ who: string; signed: boolean }[]>([]);
   const [sendMethod, setSendMethod] = useState<"" | "email" | "mail">("");
   const jc = isJockeyClub(registry);
   const step = steps[index] ?? steps[0];
@@ -309,6 +310,7 @@ export default function FilingWizard({
             onInk={downloadForInk}
             onUploaded={advance}
             onStamped={setSignedBytes}
+            onRoster={setRoster}
             onContinue={advance}
           />
         )}
@@ -330,6 +332,7 @@ export default function FilingWizard({
             markings={photos.confirmed ? photos.draft : photos.chart.description}
             speed={speed}
             rush={doc.rush?.amountUsd}
+            roster={roster}
             title={titleCase(doc.title)}
             checklist={checklist}
             note={note}
@@ -398,42 +401,18 @@ function CameraTile({ angle, preview, busy, onFile }: { angle: RegAngle; preview
   );
 }
 
+/** Tabler "horse" (MIT). Side profile; front and rear reuse it with a viewing cue. */
 function AngleGuide({ angle }: { angle: RegAngle }) {
   const flip = angle === "right";
-  const side = angle === "left" || angle === "right";
   return (
-    <svg className="fw-guide is-line" viewBox={side ? "0 0 88 56" : "0 0 64 72"} aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
-      {angle === "front" && (
-        <>
-          <path d="M24 16c-1-8 5-12 7-5" />
-          <path d="M40 16c1-8-5-12-7-5" />
-          <path d="M22 22c-1 12 0 22 6 28 6 4 12 2 16-4 4-8 5-18 2-28" />
-          <path d="M26 48h12" />
-          <path d="M20 40c-3 8 0 14 6 16h12c6-2 9-8 6-16" />
-          <path d="M26 56v14M38 56v14" />
-        </>
-      )}
-      {angle === "rear" && (
-        <>
-          <path d="M32 8v22" />
-          <path d="M20 32c-10 6-12 18-6 26" />
-          <path d="M44 32c10 6 12 18 6 26" />
-          <path d="M18 52c6-6 10-8 14-6 4-2 8 0 14 6" />
-          <path d="M22 56v14M42 56v14" />
-        </>
-      )}
-      {side && (
-        <>
-          <path d="M16 28c1-8 8-14 16-13 1-6 8-9 12-4" />
-          <path d="M22 14c1-5 6-6 7-1" />
-          <path d="M18 22c-5 1-7 5-5 8" />
-          <path d="M28 18c-1 5 0 9 2 12" />
-          <path d="M30 30c12 1 22 4 30 12 3 4 1 8-4 8" />
-          <path d="M62 26c7-2 12 2 10 8" />
-          <path d="M22 34v14M32 35v13M46 36v12M58 34v14" />
-        </>
-      )}
-    </svg>
+    <span className="fw-angle">
+      <svg className="fw-guide is-line" viewBox="0 0 24 24" aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
+        <path d="M7 10l-.85 8.507a1.357 1.357 0 0 0 1.35 1.493h.146a2 2 0 0 0 1.857 -1.257l.994 -2.486a2 2 0 0 1 1.857 -1.257h1.292a2 2 0 0 1 1.857 1.257l.994 2.486a2 2 0 0 0 1.857 1.257h.146a1.37 1.37 0 0 0 1.364 -1.494l-.864 -9.506h-8c0 -3 -3 -5 -6 -5l-3 6l2 2l3 -2" />
+        <path d="M22 14v-2a3 3 0 0 0 -3 -3" />
+      </svg>
+      {angle === "front" && <span className="fw-angle-cue" aria-hidden="true">Eye · facing you</span>}
+      {angle === "rear" && <span className="fw-angle-cue" aria-hidden="true">Arrow · from behind</span>}
+    </span>
   );
 }
 
@@ -475,7 +454,8 @@ function Markings({ photos, horseId, onAccept }: { photos: ReturnType<typeof use
           </button>
         ))}
       </div>
-      <div className="dc-chips" role="group" aria-labelledby="fw-leg-label">
+      <p className="fw-leg-label">White on {LEG_NAME[leg].toLowerCase()}</p>
+      <div className="dc-chips" role="group" aria-label={`White on ${LEG_NAME[leg]}`}>
         {LEG_MARKS.map((mark) => (
           <button key={mark} type="button" aria-pressed={photos.chart.legs[leg] === mark} onClick={() => chooseLeg(mark)}>{LEG_LABEL[mark]}</button>
         ))}
@@ -649,9 +629,7 @@ function JcWorkspace({
         <h3>Open Interactive Registration</h3>
         <p>{mode === "phone" ? "Opens in the browser. Your values stay here." : "Opens in its own window, beside Stayblz."}</p>
         <p className="care-note">You sign in at The Jockey Club. Stayblz does not submit this form. Confirm from this horse's documents after you have submitted it.</p>
-        <div className="fw-dock">
-          <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onOpen}>Open Interactive Registration</button>
-        </div>
+        <button type="button" className="cm-btn cm-btn-primary jc-open" onClick={onOpen}>Open Interactive Registration</button>
       </div>
       <section className="jc-tools">
         <h3>Copy values if you need them</h3>
@@ -665,7 +643,15 @@ function JcWorkspace({
         <h3>Photos and markings</h3>
         <div className="jc-thumbs">
           {REG_ANGLES.map((angle) => (
-            <figure key={angle}>{photos.slots[angle].preview ? <img src={photos.slots[angle].preview!} alt="" /> : <span>{ANGLE_LABEL[angle]}</span>}<figcaption>{ANGLE_LABEL[angle]}</figcaption></figure>
+            <figure key={angle} className="jc-thumb">
+              {photos.slots[angle].preview ? <img src={photos.slots[angle].preview!} alt="" /> : (
+                <span className="jc-add">
+                  <AngleGuide angle={angle} />
+                  Add photo
+                </span>
+              )}
+              <figcaption>{ANGLE_LABEL[angle]}</figcaption>
+            </figure>
           ))}
         </div>
         <p>{markings || "No confirmed markings yet."}</p>
@@ -683,6 +669,7 @@ function Send({
   markings,
   speed,
   rush,
+  roster,
   title,
   checklist,
   note,
@@ -697,6 +684,7 @@ function Send({
   markings: string;
   speed: "" | "regular" | "rush";
   rush?: number;
+  roster: { who: string; signed: boolean }[];
   title: string;
   checklist: string[];
   note: string;
@@ -707,7 +695,8 @@ function Send({
 }) {
   const horseName = horse.name;
   const fee = speed === "rush" ? (rush ? `Rush · extra $${rush}` : "Rush") : "Regular";
-  const still = /transfer/i.test(title) ? "Seller and buyer" : "Mare owner at foaling and stallion owner";
+  const unsigned = roster.filter((row) => !row.signed).map((row) => row.who);
+  const still = unsigned.length ? unsigned.join(", ") : roster.length ? "Everyone has signed" : "Mare owner at foaling, stallion owner, buyer";
   const [needConfirm, setNeedConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const subject = encodeURIComponent(`${horseName} ${title}`);

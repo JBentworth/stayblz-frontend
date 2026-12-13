@@ -11,6 +11,8 @@ Existing application source remains in place; this setup does not rebuild the ap
 - 2026-11-01: User requested a new public landing/login/sign-up design using forest green, warm gold, and cream, with racing summaries inspired by the supplied Equibase content reference. Design and interactions first; auth implementation follows separately.
 
 ## Verified implementation
+2026-12-13: Photo tiles use the Tabler horse icon (MIT) with a front or rear viewing cue. Signature names sit above the line. The phone and tablet wizard card is only as tall as its contents. Jockey Club copy values sit under the open button, not under it. Send lists every role that has not signed, including the buyer.
+
 2026-12-13: Filing wizard cards sit under the progress bar. Phone actions stay in a sticky bar. Desktop cards hug their content. Photo guides are one-weight line horses. Signature labels sit inside the highlight, chips wrap, and Show whole form returns to the full page. Send lists horse, parents, color, markings, speed, who still signs, and the attached form. Jockey Club copy values are visible chips. The leg marking row is labeled.
 
 2026-12-13: Filing photo tiles use filled teal horse silhouettes (front, rear, left, and a mirrored right). Signature highlights sit on the AcroForm line, the page fits the card width, and tapping a name zooms to that line. The sign bar is opaque. On a phone the wizard card sits at the bottom so Review and Send stay in the thumb zone; Send names the form, horse, and signed attachment on one line.

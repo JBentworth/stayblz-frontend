@@ -321,9 +321,10 @@
 .fw-sign > .fw-primary { position: static; }
 .fw-screen > .fw-actions:last-child { position: sticky; bottom: 0; z-index: 2; padding-top: 8px; background: color-mix(in srgb, var(--gx-surface-solid, #fff) 94%, transparent); }
 .fw-body { margin: 0 12px 8px; overflow: auto; border-radius: 20px; padding: 16px; min-width: 0; max-width: 100%; min-height: 0; display: flex; flex-direction: column; align-self: start; height: auto; max-height: 100%; }
-@media (max-width: 800px) {
-  .fw-body { align-self: stretch; height: 100%; max-height: 100%; }
-  .fw-step-pane, .fw-screen { flex: 1 1 auto; min-height: 0; }
+@media (max-width: 1024px) {
+  .fw-body { align-self: start; height: auto; max-height: none; }
+  .fw-step-pane, .fw-screen { flex: 0 0 auto; min-height: 0; }
+  .fw-dock { position: static; margin-top: 16px; }
 }
 .fw-screen, .fw-actions, .fw-choice, .fw-split { display: grid; gap: 10px; min-width: 0; }
 .fw-screen { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; padding-bottom: 8px; }
@@ -365,8 +366,11 @@
   cursor: pointer;
 }
 .fw-tile strong { color: var(--gx-text); }
-.fw-guide { width: 100%; height: 84px; }
-.fw-guide.is-line path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.fw-angle { display: grid; justify-items: center; gap: 4px; width: 100%; }
+.fw-guide { width: 72px; height: 72px; }
+.fw-guide.is-line { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fw-guide.is-line path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fw-angle-cue { font-size: 0.68rem; font-weight: 750; color: var(--gx-text); letter-spacing: 0.02em; }
 .fw-leg-label { margin: 4px 0 0; font-size: 0.84rem; font-weight: 750; }
 .fw-tile img, .jc-thumbs img { width: 100%; height: 88px; object-fit: cover; border-radius: 12px; }
 .fw-check {
@@ -428,8 +432,8 @@
 .fw-sign-pages { max-height: 42vh; overflow: auto; background: var(--gx-surface-solid, #f6f7f6); scroll-behavior: smooth; max-width: 100%; min-width: 0; }
 .fw-sign.is-pad .fw-sign-pages { max-height: 30vh; }
 .fw-sign { overflow: hidden; max-width: 100%; }
-.fw-sign-pages .pdf-page { position: relative; width: max-content; max-width: none; margin: 0 auto 8px; overflow: visible; }
-.fw-sign-pages canvas { display: block; max-width: none; height: auto; }
+.fw-sign-pages .pdf-page { position: relative; width: 100%; max-width: 100%; margin: 0 auto 8px; overflow: visible; padding-top: 18px; }
+.fw-sign-pages canvas { display: block; max-width: 100%; height: auto; }
 .fw-zoom-hint { margin: 0; color: var(--gx-accent); font-size: 0.84rem; font-weight: 750; }
 .fw-zoom-btn {
   position: absolute;
@@ -445,7 +449,7 @@
   font-size: 1.1rem;
   cursor: pointer;
 }
-.fw-packet { padding: 12px; border-radius: 16px; border: 1px solid var(--gx-border); background: color-mix(in srgb, var(--gx-surface) 78%, transparent); }
+.fw-packet { padding: 16px; border-radius: 16px; border: 1px solid var(--gx-border); background: color-mix(in srgb, var(--gx-surface) 78%, transparent); }
 .fw-sign .fw-dock { box-shadow: 0 -12px 0 var(--gx-surface-solid, #f6f7f6); }
 .fw-sign.is-pad { padding-bottom: 8px; }
 .fw-sign-labels {
@@ -467,15 +471,16 @@
 }
 .fw-sign-spot span {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  padding: 0 4px;
-  background: color-mix(in srgb, var(--gx-surface-solid, #fff) 82%, transparent);
+  left: 0;
+  bottom: calc(100% + 5px);
+  display: block;
+  max-width: 100%;
+  padding: 0 2px;
+  background: var(--gx-surface-solid, #fff);
   color: var(--gx-text);
   font-size: 1em;
   font-weight: 650;
-  line-height: 1;
+  line-height: 1.1;
   white-space: nowrap;
   overflow: hidden;
   pointer-events: none;
@@ -504,8 +509,22 @@
 .jc-tools .fw-summary .cm-btn { width: auto; min-width: 76px; }
 .fw-summary strong { overflow-wrap: anywhere; }
 .jc-split { display: grid; grid-template-columns: 1fr; gap: 12px; min-width: 0; }
-.jc-pane { min-height: 0; border-radius: 16px; overflow: visible; padding: 16px; }
-.jc-pane .fw-dock { position: static; margin-top: 12px; }
+.jc-pane { min-height: 0; height: auto; align-self: start; border-radius: 16px; overflow: hidden; padding: 16px; max-width: 100%; }
+.jc-pane .cm-btn, .jc-open { position: static; width: 100%; max-width: 100%; box-sizing: border-box; }
+.jc-thumb { margin: 0; display: grid; gap: 6px; justify-items: center; }
+.jc-add {
+  width: 100%;
+  min-height: 88px;
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  border-radius: 12px;
+  border: 1px dashed var(--gx-border);
+  background: linear-gradient(165deg, #f7fffb, #e7eef8);
+  color: var(--gx-accent);
+  font-size: 0.75rem;
+  font-weight: 750;
+}
 .jc-pane h3 { margin: 0; }
 .jc-tools { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 .jc-tools > .cm-btn-primary { position: static; margin-top: 4px; }
