@@ -515,13 +515,14 @@ export interface CatalogSearchHit {
   sire: string;
   dam: string;
   matchReason: CatalogMatchReason;
+  foalingYear?: string;
 }
 
 const FIXTURE_HITS: CatalogSearchHit[] = [
   {
     catalogPageId: FIXTURE_CATALOG_ID,
     horseId: null,
-    displayName: "Dark Bay or Brown Filly",
+    displayName: "Omaha Beach – Blenheim Palace filly, 2022",
     hip: "155",
     sale: "Kentucky October Yearlings",
     saleDate: "2023-10-23",
@@ -555,6 +556,7 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
     sire: str(bag.sire),
     dam: str(bag.dam),
     matchReason: reasonOf(bag.matchReason ?? bag.match_reason),
+    foalingYear: str(bag.foalingYear ?? bag.foaling_year ?? bag.year) || undefined,
   };
 }
 
@@ -571,6 +573,18 @@ export function catalogHitLine(hit: CatalogSearchHit): string {
 
 export function catalogPedigreeLine(hit: CatalogSearchHit): string {
   return `by ${hit.sire} – ${hit.dam}`;
+}
+
+const UNNAMED_TITLE = /^(?:dark |light )?(?:bay or brown |bay\/br\.? )?(?:filly|colt|mare|gelding|horse|ridgling)$|^(?:bay|brown|chestnut|gray|grey|black|roan|sorrel)\s+(?:filly|colt|mare|gelding)$/i;
+
+/** Registered name when the catalog has one. A color-and-sex title becomes "Sire – Dam filly, 2022". */
+export function catalogDisplayTitle(hit: CatalogSearchHit): string {
+  const given = hit.displayName.trim();
+  if (given && !UNNAMED_TITLE.test(given)) return given;
+  const sex = (/\b(filly|colt|mare|gelding|ridgling)\b/i.exec(given)?.[1] ?? "horse").toLowerCase();
+  const year = hit.foalingYear && /^\d{4}$/.test(hit.foalingYear) ? hit.foalingYear : "";
+  const titled = `${hit.sire} – ${hit.dam} ${sex}`;
+  return year ? `${titled}, ${year}` : titled;
 }
 
 export function catalogReasonLabel(reason: CatalogMatchReason): string {

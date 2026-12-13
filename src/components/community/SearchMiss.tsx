@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api } from "../../api";
+import { auctionExamplesEnabled } from "../auction/api";
 import { community, type HorseInput } from "./api";
 import "./search-miss.css";
 
@@ -13,11 +14,34 @@ export async function didYouMean(query: string, signal?: AbortSignal): Promise<N
   if (relaxed.length < 3 || relaxed.toLowerCase() === text.toLowerCase()) return [];
   try {
     const body = await api.get<unknown>(`/api/community/search?q=${encodeURIComponent(relaxed)}`, { signal });
-    return hintsFrom(body).slice(0, 4);
+    return [...fixtureNameHints(text), ...hintsFrom(body)].slice(0, 4);
   } catch (error) {
     if (signal?.aborted) throw error;
-    return [];
+    return fixtureNameHints(text);
   }
+}
+
+const FIXTURE_NAMES = ["Zephyr Moonbeam", "Omaha Beach", "Blenheim Palace"];
+
+function fixtureNameHints(query: string): NameHint[] {
+  if (!auctionExamplesEnabled()) return [];
+  const typed = query.trim().toLowerCase();
+  return FIXTURE_NAMES.filter((name) => {
+    const target = name.toLowerCase();
+    return target !== typed && editDistance(typed, target) <= 2;
+  }).map((name) => ({ label: name, to: `/community?q=${encodeURIComponent(name)}` }));
+}
+
+function editDistance(a: string, b: string): number {
+  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 0; j <= b.length; j += 1) rows[0][j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost);
+    }
+  }
+  return rows[a.length][b.length];
 }
 
 function hintsFrom(body: unknown): NameHint[] {
@@ -160,7 +184,7 @@ export default function SearchMiss({ query }: { query: string }) {
       )}
       {alertOn && !alerted && (
         <button type="button" className="sm-secondary" onClick={() => void alertMe()}>
-          Alert me when {text} is added
+          Alert me when it's added
         </button>
       )}
       {alerted && <p className="sm-saved" role="status">We’ll alert you when {text} is added.</p>}

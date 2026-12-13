@@ -39,6 +39,7 @@
   border: 1px solid var(--gx-border-strong, var(--line));
   background: var(--gx-field, transparent);
   color: var(--gx-text, var(--ink));
+  white-space: nowrap;
 }
 .sm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .sm-chip {

@@ -13,6 +13,7 @@ import {
   type VirtualHit,
 } from "./quickSearchSources";
 import {
+  catalogDisplayTitle,
   catalogHitLine,
   catalogHitPath,
   catalogPedigreeLine,
@@ -196,7 +197,7 @@ export function SearchSuggestions({
     <div className="gx-suggest gx-glass" id={id} role="listbox" aria-label="Search suggestions" ref={listRef}>
       {!empty && (
         <div className="gx-suggest-status" aria-live="polite">
-          {loading ? (
+          {loading && total === 0 ? (
             <><span className="gx-suggest-spinner" aria-hidden="true" /> Searching members, horses and race data…</>
           ) : failed ? (
             "Suggestions are unavailable. Press Enter to search the racing overview."
@@ -319,7 +320,7 @@ export function SearchSuggestions({
               <div key={`${hit.catalogPageId}:${hit.matchReason}`} {...row(i)}>
                 <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Horse /></span>
                 <span className="gx-suggest-text gx-catalog-lines">
-                  <strong><Highlight text={hit.displayName} query={text} /></strong>
+                  <strong><Highlight text={catalogDisplayTitle(hit)} query={text} /></strong>
                   <small>{catalogHitLine(hit)}</small>
                   <small>{catalogPedigreeLine(hit)}</small>
                 </span>

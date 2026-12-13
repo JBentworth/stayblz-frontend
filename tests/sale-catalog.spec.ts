@@ -207,6 +207,10 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
       await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
     }
     await noOverflow(page);
+    if (width === 390) {
+      await expect(page.getByText("Sold $240,000 to Kindred Stables")).toBeVisible();
+      await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-page-390-top.png", animations: "disabled" });
+    }
     if (width === 390 || width === 768) {
       await fullPageShot(page, `/opt/cursor/artifacts/sale-catalog-page-${width}.png`);
     }
@@ -256,9 +260,11 @@ test("search shows catalog matches, and an empty search can save a horse in thre
   await searchFor(390, "omaha beach blenheim");
   const catalogs = page.getByRole("group", { name: "From sale catalogs" });
   await expect(catalogs).toBeVisible();
+  await expect(catalogs).toContainText("Omaha Beach – Blenheim Palace filly, 2022");
   await expect(catalogs).toContainText("Hip 155 · Kentucky October Yearlings 2023");
   await expect(catalogs).toContainText("by Omaha Beach – Blenheim Palace");
   await expect(catalogs.getByText("Sire & dam")).toBeVisible();
+  await expect(page.getByText("Searching members, horses and race data…")).toHaveCount(0);
   const row = catalogs.getByRole("option").first();
   const rowBox = await row.boundingBox();
   expect(rowBox?.height).toBeGreaterThanOrEqual(44);
@@ -270,20 +276,22 @@ test("search shows catalog matches, and an empty search can save a horse in thre
   await expect(page.getByRole("group", { name: "From sale catalogs" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-search-1280.png", animations: "disabled" });
 
-  await searchFor(390, "Zephyr Moonbeam");
+  await searchFor(390, "Zephyr Moonbem");
   await expect(page.getByRole("region", { name: "Not found yet" })).toBeVisible();
+  await expect(page.getByText("Did you mean")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Zephyr Moonbeam" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Alert me when it's added" })).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
-  await expect(page.getByText("Try sire and dam, e.g. Omaha Beach Blenheim Palace")).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-miss-390.png", animations: "disabled" });
   const before = await page.evaluate(() => (window as unknown as { __taps: number }).__taps || 0);
-  await page.getByRole("button", { name: "Add Zephyr Moonbeam to Stayblz" }).click();
+  await page.getByRole("button", { name: "Add Zephyr Moonbem to Stayblz" }).click();
   await page.getByRole("button", { name: "Thoroughbred" }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   const after = await page.evaluate(() => (window as unknown as { __taps: number }).__taps || 0);
   expect(after - before).toBeLessThanOrEqual(3);
 
-  await searchFor(1280, "Zephyr Moonbeam");
+  await searchFor(1280, "Zephyr Moonbem");
   await expect(page.getByRole("region", { name: "Not found yet" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-miss-1280.png", animations: "disabled" });
 });

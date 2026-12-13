@@ -441,12 +441,17 @@ a.sc-entry-name {
   }
   a.sc-bt,
   a.sc-entry-name { min-height: 0; display: inline; }
-  .sc-tools { flex-wrap: nowrap; gap: 6px; max-width: 100%; min-width: 0; }
+  .sc-tools { flex-wrap: wrap; gap: 6px; max-width: 100%; min-width: 0; }
   .sc-tools .auc-result {
-    max-width: 42%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    flex: 1 0 100%;
+    max-width: 100%;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    text-overflow: unset;
+    white-space: normal;
+    justify-content: flex-start;
+    line-height: 1.3;
   }
   .sc-long { display: none; }
   .sc-short { display: inline; }

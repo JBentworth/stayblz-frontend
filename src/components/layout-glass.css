@@ -1191,6 +1191,7 @@ html[data-theme="dark"] .gx-layer,
 .gx-suggest-status-chip.is-retired,
 .gx-suggest-status-chip.is-resting { color: var(--gx-muted); background: var(--gx-field-strong); }
 .gx-suggest-status-chip.is-injured { color: var(--gx-danger); background: color-mix(in srgb, var(--gx-danger) 12%, transparent); }
+.gx-catalog-lines strong,
 .gx-catalog-lines small { white-space: normal; overflow: visible; text-overflow: unset; }
 .gx-catalog-reason {
   flex: none;
