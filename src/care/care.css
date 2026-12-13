@@ -202,8 +202,8 @@
   border: 1px solid var(--gx-border, var(--gx-line));
   background: var(--gx-field, color-mix(in srgb, var(--gx-accent, #0d9f74) 6%, var(--gx-surface-solid, #fff)));
 }
-.breed-seg button {
-  flex: 1; min-width: 0; height: 40px; padding: 0 8px; border: 0; border-radius: 11px;
+.cm-seg.breed-seg button {
+  flex: 1; min-width: 0; height: 44px; padding: 0 8px; border: 0; border-radius: 11px;
   background: transparent; color: var(--gx-muted); font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer;
 }
 .breed-seg button[aria-pressed="true"] {
