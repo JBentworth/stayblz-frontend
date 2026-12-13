@@ -159,8 +159,9 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await page.goto("/tv");
   await expect(page.getByRole("heading", { name: "No live broadcast right now" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workouts & clips" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Alert me when anything goes live" })).toBeVisible();
-  await page.getByRole("button", { name: "Alert me when anything goes live" }).click();
+  await expect(page.getByRole("button", { name: "Alert me when anything goes live" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Alert me when anything goes live" }).first().click();
+  await expect(page.getByRole("button", { name: "Alert me when anything goes live" }).first()).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("We'll alert you")).toBeVisible();
   await page.waitForFunction(() => !document.body.innerText.includes("We'll alert you"));
   await shoot(page, "/opt/cursor/artifacts/tv-alert-390.png");
@@ -179,9 +180,9 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await expect(page.getByRole("heading", { name: "Shows", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Handicapping" })).toHaveCount(0);
   await page.getByRole("tab", { name: "Live" }).click();
-  await expect(page.getByRole("heading", { name: "Replays" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Top tracks" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Starting soon" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Replays" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Top tracks" })).toBeVisible();
+  await expect(page.locator("#tvg-none-title")).toBeVisible();
   await page.getByRole("tab", { name: "Replays" }).click();
   await expect(page.getByRole("heading", { name: "Replays" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Saturday card" })).toBeVisible();
@@ -204,8 +205,8 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await page.getByRole("button", { name: "TB", exact: true }).click();
   await expect(page.getByRole("button", { name: "TB", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Nothing matches those filters" })).toBeVisible();
-  await page.screenshot({ path: "/opt/cursor/artifacts/wk-empty-390.png" });
   await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(page.getByRole("button", { name: "TB", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("tab", { name: "Workouts" }).click();
   await page.getByRole("button", { name: /Harbor Light/ }).filter({ hasText: "clips" }).click();
   await expect(page.getByRole("heading", { name: "Matching clips" })).toBeVisible();
@@ -326,7 +327,7 @@ test("live hero, starting soon, and a thin shelf", async ({ page }) => {
       upcoming: { channelId: "UCsoon0000000000000001", channelName: "Del Mar", title: "Saturday at Del Mar", startsAt: "2099-01-03T18:30:00Z" },
     } });
     if (path === "/api/tv/playback") return route.fulfill({ json: { url: "https://www.youtube-nocookie.com/embed/LIVEvideo01?autoplay=1", title: "Live", kind: "embed", embeddable: true, watchUrl: "https://www.youtube.com/watch?v=LIVEvideo01" } });
-    if (path === "/api/tv/youtube") return route.fulfill({ json: { channels: [{ id: "UCnyra0000000000000001", name: "Los Alamitos", url: "https://www.youtube.com/@la", breed: "Quarter Horse" }], videos: [] } });
+    if (path === "/api/tv/youtube") return route.fulfill({ json: { channels: [{ id: "UCnyra0000000000000001", name: "NYRA", url: "https://www.youtube.com/@nyra", breed: "Thoroughbred" }], videos: [{ id: "abcdefghijk", channelId: "UCnyra0000000000000001", title: "Saturday card", kind: "card", heading: "Saturday card", publishedAt: "2026-12-12T18:00:00Z", raceDay: "2026-12-12", races: 8, firstPost: null, highlight: null, description: "The card from NYRA.", views: 12 }] } });
     if (path === "/api/tv/replays") return route.fulfill({ status: 404, json: { error: "Not found" } });
     if (path === "/api/tv/rows") return route.fulfill({ json: { rows: [{ id: "workouts", title: "Recent workouts", workouts: pack(1, "Thin").slice(0, 2) }] } });
     if (path === "/api/tv/horses") return route.fulfill({ json: { horses: [] } });
@@ -356,7 +357,10 @@ test("live hero, starting soon, and a thin shelf", async ({ page }) => {
   await widths("tv-thin");
   await page.getByRole("tab", { name: "Sales" }).click();
   await expect(page.getByText("No sales clips yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "TB", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "See workouts" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shoot(page, "/opt/cursor/artifacts/wk-empty-390.png");
   await widths("tv-sales");
   await page.getByRole("tab", { name: "Shows" }).click();
   await widths("tv-shows");

@@ -149,7 +149,7 @@ test("live: the player asks for playback; a failure offers Try again", async ({ 
     playback: { status: 503, json: { error: "The broadcast is unavailable right now." } },
   });
   await page.goto("/tv");
-  await expect(page.locator(".tvg-status")).toHaveText("Live");
+  await expect(page.locator(".tvg-onscreen")).toHaveText("Live");
   await expect(page.getByRole("heading", { name: "Keeneland – Race 7" })).toBeVisible();
   await expect(page.locator("video")).toHaveCount(1);
   await expect(page.getByRole("alert")).toContainText("unavailable");
@@ -440,7 +440,7 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
   expect(box.y).toBeLessThan(replays.y);
   await expect(liveNow.locator(".tvg-card")).toHaveCount(2);
   await expect(liveNow.locator(".tvg-card.is-playing")).toContainText("Los Alamitos NIGHTTIME Full Card");
-  await expect(liveNow.locator("img").first()).toHaveAttribute("src", "https://i.ytimg.com/vi/LIVEvideo01/hqdefault_live.jpg");
+  await expect(liveNow.locator(".tvg-brand-poster").first()).toContainText("Los Alamitos");
   await liveNow.getByRole("button", { name: "Watch live: Del Mar" }).click();
   await expect(page).toHaveURL(new RegExp(`live=${CH3}`));
   await expect(page.locator(".tvg-screen iframe")).toHaveAttribute("src", /DMlive00001/);

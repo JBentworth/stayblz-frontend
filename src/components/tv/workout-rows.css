@@ -206,6 +206,8 @@
 .wk-upnext small { display: block; }
 .wk-name a { color: inherit; font-weight: 750; text-decoration: none; }
 .wk-name .wk-chip { margin-top: 4px; }
+.wk-rail.is-grid .wk-chip { font-size: 0; line-height: 1.2; }
+.wk-rail.is-grid .wk-chip::before { content: "Suggested"; font-size: 0.72rem; font-weight: 750; }
 .wk-horses { display: grid; gap: 10px; }
 .wk-search { display: grid; gap: 4px; }
 .wk-search span { font-size: 0.78rem; font-weight: 750; color: var(--gx-muted); }
@@ -293,6 +295,7 @@
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   background: var(--gx-surface-solid, #f6f7f6);
 }
+.wk-dock:not(:has(.cm-btn + .cm-btn)) { grid-template-columns: 1fr; }
 .wk-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .wk-facts li { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
 .wk-facts strong { overflow-wrap: anywhere; text-align: right; }
