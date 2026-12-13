@@ -586,7 +586,7 @@ export function HorseWorkouts({ horseId, horseName }: { horseId: string; horseNa
       </div>
       {clips === null && <p role="status">Loading workouts…</p>}
       {clips && !clips.length && <p>No workouts yet. We'll alert you when one posts.</p>}
-      {!!clips?.length && <WorkoutRail title={`${horseName}'s works`} workouts={clips.filter((clip) => !clip.horseName || clip.horseName === horseName)} onOpen={setOpen} />}
+      {!!clips?.length && <WorkoutRail title={`${horseName}'s works`} workouts={clips.filter((clip) => (!clip.horseName || clip.horseName === horseName) && (!clip.horseId || clip.horseId === horseId))} onOpen={setOpen} />}
       {open && <WorkoutPlayer workout={open} queue={clips ?? []} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );

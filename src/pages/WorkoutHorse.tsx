@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { community, type Horse } from "../components/community/api";
 import StatusPage from "../components/status/StatusPage";
@@ -91,6 +91,7 @@ function asWorkout(clip: Clip, horseName: string): Workout {
     dam: null,
     horseId: null,
     horseName: clip.horseName || horseName,
+    category: "workouts",
     ownerId: null,
     following: false,
     suggested: !!clip.matchLabel,
@@ -171,19 +172,21 @@ export default function WorkoutHorsePage() {
   if (!flags.workoutHorseIndex || missing) return <StatusPage kind="not-found" />;
   if (!stub) return <p className="wh-loading" role="status">Loading this horse…</p>;
 
-  const suggested = stub.clips.some((clip) => clip.matchLabel);
-  const count = stub.clips.length;
+  const clips = stub.clips.filter((clip) => !clip.horseName || clip.horseName === stub.name);
+  const match = clips.find((clip) => clip.matchLabel)?.matchLabel;
+  const count = clips.length;
+  const track = clips[0]?.credit || "Los Alamitos";
   return (
     <article className="wh">
       <header className="wh-head gx-glass">
-        <p className="wh-kicker">Stayblz</p>
+        <p className="wh-kicker">Workout horse · {track}</p>
         <h1>{stub.name}</h1>
         <div className="wh-pills">
           {stub.breed && <span className="wh-chip">{breedLabel(stub.breed)}</span>}
           {stub.claimCta && <span className="wh-chip is-open">Unclaimed</span>}
         </div>
-        <p className="wh-seen">Seen in {count} Los Alamitos workout{count === 1 ? "" : "s"}</p>
-        {suggested && <p className="wh-suggest">Suggested match · Not verified</p>}
+        <p className="wh-seen">Seen in {count} {track} workout{count === 1 ? "" : "s"}</p>
+        {match && <p className="wh-suggest">{match}</p>}
         <div className="wh-actions">
           <button type="button" className={`wh-follow${stub.following ? " is-on" : ""}`} aria-pressed={stub.following} disabled={busy === "follow"} onClick={() => void follow()}>
             <Bell filled={stub.following} />
@@ -192,24 +195,23 @@ export default function WorkoutHorsePage() {
           {stub.claimCta && <button type="button" className="cm-btn cm-btn-primary" onClick={() => void openClaim()}>Is this your horse? Claim it</button>}
         </div>
       </header>
-      <section className="wh-share gx-glass" aria-label="Share card">
-        <b>STAYBLZ.</b>
-        <strong>{stub.name}</strong>
-        <span>{breedLabel(stub.breed)} · {count} workouts</span>
-      </section>
       <ul className="wh-clips">
-        {stub.clips.map((clip) => (
+        {clips.map((clip) => (
           <li key={clip.id}>
             <button type="button" className="wh-clip" onClick={() => setOpen(asWorkout(clip, stub.name))}>
-              <span className="wh-frame" />
-              <span className="wh-play" aria-hidden="true">▶</span>
+              <span className="wh-frame">
+                <b>STAYBLZ.</b>
+                <strong>{stub.name}</strong>
+              </span>
+              <span className="tvg-play" aria-hidden="true">▶</span>
             </button>
-            <strong>{clip.horseName || clip.title || stub.name}</strong>
+            <strong>{stub.name}</strong>
             {clip.date && <small>{clip.date}</small>}
-            <a href={CREDIT_URL}>Video: {clip.credit || "Los Alamitos"}</a>
+            <a href={CREDIT_URL}>Video: {clip.credit || track}</a>
           </li>
         ))}
       </ul>
+      <HorsesToWatch currentId={stub.id} />
       {sheet && (
         <div className="wh-sheet" role="dialog" aria-modal="true" aria-labelledby="wh-claim-title">
           <button type="button" className="wh-scrim" aria-label="Close" onClick={() => setSheet(false)} />
@@ -231,6 +233,31 @@ export default function WorkoutHorsePage() {
       )}
       {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
     </article>
+  );
+}
+
+function HorsesToWatch({ currentId }: { currentId: string }) {
+  const [horses, setHorses] = useState<{ id: string; name: string }[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.get<{ horses?: { id?: string; name?: string }[] }>("/api/tv/horses").then((body) => {
+      const list = (body.horses ?? []).flatMap((horse) => (
+        horse.id && horse.name && horse.id !== currentId ? [{ id: horse.id, name: horse.name }] : []
+      ));
+      if (live) setHorses(list);
+    }).catch(() => live && setHorses([]));
+    return () => { live = false; };
+  }, [currentId]);
+  if (!horses?.length) return null;
+  return (
+    <aside className="wh-watch gx-glass" aria-labelledby="wh-watch-title">
+      <h2 id="wh-watch-title">Horses to watch</h2>
+      <ul>
+        {horses.map((horse) => (
+          <li key={horse.id}><Link to={`/workout-horses/${horse.id}`}>{horse.name}</Link></li>
+        ))}
+      </ul>
+    </aside>
   );
 }
 

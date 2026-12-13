@@ -32,6 +32,7 @@ test("an unclaimed workout horse can be followed and claimed", async ({ page }) 
     if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
     if (path === "/api/features") return route.fulfill({ json: { workoutHorseIndex: true, workoutVideos: true } });
     if (path === `/api/workout-horses/${STUB}` && request.method() === "GET") return route.fulfill({ json: { horse } });
+    if (path === "/api/tv/horses") return route.fulfill({ json: { horses: [{ id: "66666666-6666-4666-8666-666666666666", name: "Quiet Ribbon" }] } });
     if (path === `/api/workout-horses/${STUB}/follow` && request.method() === "POST") {
       calls.push("follow");
       return route.fulfill({ json: { following: true } });
@@ -54,16 +55,19 @@ test("an unclaimed workout horse can be followed and claimed", async ({ page }) 
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width <= 390 ? 844 : width === 768 ? 1024 : 900 });
     await page.goto(`/workout-horses/${STUB}`);
+    await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { name: "Cmhowaboutthemcowboy" })).toBeVisible();
+    await expect(page.getByText("Loading this horse…")).toHaveCount(0);
+    await expect(page.getByText("Workout horse · Los Alamitos")).toBeVisible();
     await expect(page.getByText("Quarter Horse", { exact: true })).toBeVisible();
     await expect(page.getByText("Unclaimed")).toBeVisible();
     await expect(page.getByText("Seen in 1 Los Alamitos workout")).toBeVisible();
     await expect(page.getByText("Suggested match · Not verified")).toBeVisible();
     await expect(page.getByRole("link", { name: "Video: Los Alamitos" })).toHaveAttribute("href", "https://losalamitos.com/");
+    await expect(page.getByRole("heading", { name: "Horses to watch" })).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(1);
-    if (width === 390 || width === 1280) {
-      await page.screenshot({ path: `/opt/cursor/artifacts/wh-horse-${width}.png`, fullPage: true });
-    }
+    await page.evaluate(() => { for (const animation of document.getAnimations()) animation.finish(); });
+    await page.screenshot({ path: `/opt/cursor/artifacts/wh-horse-${width}.png`, fullPage: true });
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
