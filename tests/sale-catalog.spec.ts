@@ -190,6 +190,12 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
     await expect(page.getByText("Breeders' Cup nominated.")).toBeVisible();
     await expect(page.getByText("KTDF.")).toBeVisible();
     await expect(page.getByText("7-23")).toBeVisible();
+    await expect(page.locator(".sc-sheet-mark")).toBeVisible();
+    await expect(page.locator(".sc-sheet-mark")).toContainText("STAYBLZ");
+    await expect(page.locator(".sc-site")).toHaveText("stayblz-app.com");
+    const markBox = await page.locator(".sc-sheet-mark").boundingBox();
+    const barnBox = await page.locator(".sc-barn").boundingBox();
+    expect((markBox?.y ?? 0) + (markBox?.height ?? 0)).toBeLessThanOrEqual((barnBox?.y ?? 0) + 1);
     await expect(page.getByText("Now racing as Fixture Palace")).toBeVisible();
     await expect(page.getByText("Stayblz does not load Equibase.")).toBeVisible();
     await expect(page.locator(".sc-page select")).toHaveCount(0);
@@ -244,6 +250,13 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
       await page.evaluate(() => window.scrollTo(0, 0));
     }
     await fullPageShot(page, `/opt/cursor/artifacts/catalog-v2-${width}.png`);
+    if (width === 1280) {
+      await page.emulateMedia({ media: "print" });
+      await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v2-print.png", fullPage: true, animations: "disabled" });
+      await expect(page.locator(".sc-sheet-mark")).toBeVisible();
+      await expect(page.locator(".sc-site")).toBeVisible();
+      await page.emulateMedia({ media: "screen" });
+    }
   }
   await page.getByRole("button", { name: "Share this catalog" }).click();
   const dialog = page.getByRole("dialog", { name: "Share on Stayblz" });

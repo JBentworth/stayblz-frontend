@@ -138,6 +138,10 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
       </div>
       <div className="sc-paper">
         <header className="sc-id">
+          <p className="sc-sheet-mark">
+            <Brand />
+            <span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span>
+          </p>
           <p className="sc-barn">{page.barn}</p>
           <p className="sc-hipno">
             <span>Hip No.</span>
@@ -153,11 +157,12 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           <DamBlock key={dam.label} dam={dam} />
         ))}
         <footer className="sc-foot">
-          <div>
+          <div className="sc-flags">
             {page.footerFlags.map((flag) => (
               <p key={flag}>{flag}</p>
             ))}
           </div>
+          <p className="sc-site">stayblz-app.com</p>
           {page.dateCode && <p className="sc-datecode">{page.dateCode}</p>}
         </footer>
       </div>

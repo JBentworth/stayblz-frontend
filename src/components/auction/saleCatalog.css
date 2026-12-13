@@ -188,6 +188,7 @@
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-areas:
+    "mark mark"
     "barn hip"
     "consignor consignor"
     "title title";
@@ -195,6 +196,24 @@
   align-items: start;
 }
 
+.sc-sheet-mark {
+  grid-area: mark;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  color: rgba(17, 17, 17, 0.6);
+  white-space: nowrap;
+}
+.sc-sheet-mark .ld-brand-symbol { width: 18px; height: 18px; flex: none; }
+.sc-sheet-mark .sc-word {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1;
+}
 .sc-barn { grid-area: barn; margin: 0; font-weight: 700; }
 .sc-consignor { grid-area: consignor; margin: 0; text-align: center; font-weight: 650; }
 .sc-hipno {
@@ -317,14 +336,23 @@
   line-height: 1;
 }
 .sc-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
   margin-top: 12px;
-  font-weight: 700;
 }
+.sc-flags { justify-self: start; }
 .sc-foot p { margin: 0; font-weight: 700; }
+.sc-foot .sc-site {
+  justify-self: center;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: rgba(17, 17, 17, 0.45);
+  white-space: nowrap;
+}
+.sc-datecode { justify-self: end; }
 .sc-key { margin-top: 12px; width: 100%; border-radius: 14px; padding: 0 14px; box-sizing: border-box; }
 .sc-key summary {
   list-style: none;
@@ -454,7 +482,7 @@ a.sc-entry-name {
   margin-top: 16px;
 }
 .sc-foot p { margin: 0; font-weight: 700; }
-.sc-datecode { margin-top: 8px !important; font-weight: 650; }
+.sc-datecode { margin-top: 0; font-weight: 700; justify-self: end; }
 
 .sc-racing h2 { margin: 0 0 6px; font-size: 1.15rem; }
 .sc-racing p { margin: 0 0 6px; }
@@ -530,6 +558,7 @@ a.sc-entry-name {
   .sc-id {
     grid-template-columns: 1fr auto;
     grid-template-areas:
+      "mark mark"
       "barn hip"
       "consignor consignor"
       "title title";
@@ -709,6 +738,15 @@ a.sc-entry-name {
     color: #000 !important;
     box-shadow: none;
   }
+  .sc-sheet-mark,
+  .sc-foot .sc-site,
+  .sc-sheet-mark .sc-dot {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sc-sheet-mark { color: rgba(0, 0, 0, 0.6) !important; }
+  .sc-sheet-mark .sc-dot { color: #0d9f74 !important; }
+  .sc-foot .sc-site { color: rgba(0, 0, 0, 0.45) !important; font-weight: 400 !important; }
   .sc-frame { box-shadow: none; background: transparent; }
   .sc-stack { display: none !important; }
   .sc-ped-scroll { display: block !important; overflow: visible; }
