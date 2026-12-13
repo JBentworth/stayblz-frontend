@@ -386,11 +386,23 @@ export function sendAccess(status: ClaimStatus, frozen: boolean): { allowed: Car
   if (status === "claim_pending") {
     return {
       allowed: ["view"],
-      note: "A claim that is still pending can only share View only. Edit access waits until registry papers are on file.",
+      note: "A pending claim can share View only. Edit access waits until registry papers are on file.",
+    };
+  }
+  if (status === "held") {
+    return {
+      allowed: [],
+      note: "This claim is held because another claim matches this horse. Sending waits until one filing is matched.",
+    };
+  }
+  if (status === "rejected") {
+    return {
+      allowed: [],
+      note: "This claim was rejected. Open Claim ownership and submit a registry filing before sending this horse.",
     };
   }
   return {
     allowed: [],
-    note: "View access needs a pending claim. Edit access needs a Jockey Club or AQHA filing.",
+    note: "Open Claim ownership and submit a claim before sending this horse. A pending claim can share View only.",
   };
 }

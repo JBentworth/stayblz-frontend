@@ -109,6 +109,7 @@ export default function SendPanel({
         <p className="care-kicker">{horseName}</p>
         <h2>Send to trainer, vet or farrier</h2>
       </div>
+      {grant.note ? <p className="care-note" role="status">{grant.note}</p> : <p className="care-note">Choose who should have this horse, and what they can do.</p>}
       <fieldset className="care-choices">
         <legend className="care-kicker">Who</legend>
         {(Object.keys(PROVIDER_LABEL) as ProviderType[]).map((value) => (
@@ -167,7 +168,6 @@ export default function SendPanel({
           );
         })}
       </fieldset>
-      {grant.note && <p className="care-note">{grant.note}</p>}
       {list.length > 0 && (
         <fieldset className="care-choices">
           <legend className="care-kicker">Papers to share</legend>

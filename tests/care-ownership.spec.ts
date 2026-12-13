@@ -110,7 +110,7 @@ test("a pending claim unlocks view-only send without reloading the horse", async
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByRole("radio", { name: "View only" })).toBeEnabled();
   await expect(page.getByRole("radio", { name: "Edit records", exact: true })).toBeDisabled();
-  await expect(page.getByText("A claim that is still pending can only share View only.")).toBeVisible();
+  await expect(page.getByText("A pending claim can share View only.")).toBeVisible();
   await page.getByRole("radio", { name: "Trainer", exact: true }).check();
   await page.getByLabel("Or email").fill("trainer@example.com");
   await page.locator("form").getByRole("button", { name: "Send" }).click();
@@ -142,11 +142,19 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await signedIn(page);
     const frame = async (heading: string, file: string) => {
-      await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+      const title = page.getByRole("heading", { name: heading });
+      await expect(title).toBeVisible();
+      await expect.poll(async () => page.locator(".care-card").evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+      await expect(page.locator(".care-card")).toContainText(heading);
       await page.evaluate(() => window.scrollTo(0, 0));
       await shot(page, file);
     };
     await page.goto(`/account/horses/${HORSE}/care?panel=claim`);
+    if (width === 390) {
+      await expect(page.locator(".gx-pagebar")).toBeHidden();
+      await expect(page.locator(".gx-mobile-back")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Back to My horses" })).toBeVisible();
+    }
     await frame("Claim ownership", `care-claim-${width}`);
     await page.getByRole("radio", { name: /Self-claim only/ }).check();
     await page.getByRole("button", { name: "Submit self-claim" }).click();

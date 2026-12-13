@@ -18,8 +18,10 @@
     background: var(--gx-bg, #f4f7f5);
     -webkit-overflow-scrolling: touch;
   }
-  /* Phones already have the header back button. The in-flow Back chip sat behind the hero. */
-  .gx-content:has(.cm-horse-page) > .gx-pagebar { display: none; }
+  /* Phones already have the header back button. The in-flow Back chip sat behind the hero,
+     and on Care it stacked with Back to My horses. */
+  .gx-content:has(.cm-horse-page) > .gx-pagebar,
+  .gx-content:has(.care-page) > .gx-pagebar { display: none; }
   /* The page is the scrollport. The document footer would otherwise sit in that same band. */
   .gx-main:has(.cm-horse-page) > .gx-footer { display: none; }
 }
@@ -33,6 +35,12 @@
 }
 .care-tabs button[aria-pressed="true"] { background: var(--gx-accent); color: var(--gx-accent-ink); border-color: transparent; }
 .care-card { display: grid; gap: 14px; padding: 16px; }
+/* The page entrance fades each block in from transparent. That fade is the blank
+   panel under the tabs until the delay ends. Care cards stay painted. */
+.ws-page > .care-page > .care-card {
+  animation: none;
+  opacity: 1;
+}
 /* A frosted card taller than the screen drops its text in screenshots. Keep the solid surface. */
 .care-card.gx-glass {
   background: var(--gx-surface-solid);

@@ -184,7 +184,7 @@ test("care network claim, send, records, access, and the admin queue", async ({ 
   await expect(page.getByRole("radio", { name: "View only" })).toBeEnabled();
   await expect(page.getByRole("radio", { name: "Edit records", exact: true })).toBeDisabled();
   await expect(page.getByRole("radio", { name: /Edit records and bill/ })).toBeDisabled();
-  await expect(page.getByText("A claim that is still pending can only share View only.")).toBeVisible();
+  await expect(page.getByText("A pending claim can share View only.")).toBeVisible();
   await page.getByLabel("Vet").check();
   await page.getByLabel("Or phone").fill("4055550100");
   await page.locator("form").getByRole("button", { name: "Send" }).click();
