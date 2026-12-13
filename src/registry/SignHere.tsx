@@ -20,15 +20,6 @@ type Spot = {
 
 const MEMORY_KEY = "stayblz.signature";
 
-function ZoomInIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3M11 8v6M8 11h6" />
-    </svg>
-  );
-}
-
 /**
  * Highlights every signature box on the owner's PDF copy.
  * A drawn or typed signature stays in memory unless they opt in to this device.
@@ -96,35 +87,38 @@ export default function SignHere({
 
   return (
     <div className={`fw-screen fw-sign${mode === "digital" ? " is-pad" : ""}`}>
-      <div className="fw-photo-head">
-        <h3>Sign here</h3>
-        <span className="fw-count" role="status">{signed} of {Math.max(spots.length, signed)} signed</span>
-      </div>
-      <p className="care-note">{mode === "digital" ? "Tap Sign all my spots when the signature looks right. Other people's spots stay blank." : inkNote(formKey)}</p>
-      <p className="fw-zoom-hint">Tap a name to zoom to that signature line.</p>
-      {!!spots.length && (
-        <div className="fw-sign-labels" role="group" aria-label="Signature spots">
-          {spots.map((spot) => (
-            <button key={spot.id} type="button" className="fw-card" aria-pressed={!whole && focusId === spot.id} onClick={() => { setWhole(false); setFocusId(spot.id); }}>
-              <strong>{spot.who}</strong>
-              <small>{spot.owner ? "Your spot" : "Someone else signs"}</small>
-            </button>
-          ))}
+      <div className="fw-sign-copy">
+        <div className="fw-photo-head">
+          <h3>Sign here</h3>
+          <span className="fw-count" role="status">{signed} of {Math.max(spots.length, signed)} signed</span>
         </div>
-      )}
+        <p className="care-note">{mode === "digital" ? "Tap Sign all my spots when the signature looks right. Other people's spots stay blank." : inkNote(formKey)}</p>
+        <p className="fw-zoom-hint">Tap a name to zoom to that signature line.</p>
+        {!!spots.length && (
+          <div className="fw-sign-labels" role="group" aria-label="Signature spots">
+            {spots.map((spot) => (
+              <button key={spot.id} type="button" className="fw-card" aria-pressed={!whole && focusId === spot.id} onClick={() => { setWhole(false); setFocusId(spot.id); }}>
+                <strong>{spot.who}</strong>
+                <small>{spot.owner ? "Your spot" : "Someone else signs"}</small>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {shown ? (
         <div className="fw-sign-frame">
+          <p className="fw-sign-caption">Each line below is a signature. The highlight sits on that line.</p>
           <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={whole ? "" : focusId} onSpots={setSpots} />
-          <button type="button" className="fw-zoom-btn" aria-label={whole ? "Zoom to my line" : "Show whole form"} onClick={() => zoomToggle()}><ZoomInIcon /></button>
         </div>
-      ) : <div className="jc-skel" role="status">Preparing the form…</div>}
-      <button type="button" className="cm-btn" aria-pressed={whole} onClick={() => zoomToggle()}>{whole ? "Zoom to my line" : "Show whole form"}</button>
+      ) : <div className="jc-skel fw-sign-frame" role="status">Preparing the form…</div>}
+      <div className="fw-sign-copy">
+      <button type="button" className="cm-btn fw-zoom-toggle" aria-pressed={whole} onClick={() => zoomToggle()}>{whole ? "Zoom to my line" : "Show whole form"}</button>
       {!!others.length && <p className="care-note">{others.join(" and ")} {others.length === 1 ? "signs" : "sign"} their own spots. Those stay blank.</p>}
       {mode === "digital" ? (
         <>
-          <ul className="fw-sign-list">
-            {ownerSpots.map((spot) => <li key={spot.id}>{spot.who}</li>)}
-          </ul>
+          <div className="fw-sign-list" role="list" aria-label="Your signature spots">
+            {ownerSpots.map((spot) => <span key={spot.id} className="fw-role-chip" role="listitem">{spot.who}</span>)}
+          </div>
           <SignaturePad onChange={setPng} />
           <div className="fw-dock">
             {signed < ownerSpots.length ? (
@@ -143,6 +137,7 @@ export default function SignHere({
           <button type="button" className="cm-btn" disabled={!bytes} onClick={onInk}>Print and sign in ink</button>
         </div>
       )}
+      </div>
     </div>
   );
 }
@@ -179,7 +174,10 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
       const found: Spot[] = [];
       const style = getComputedStyle(host);
       const cssWidth = Math.max(240, host.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
-      const availH = Math.max(320, host.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom));
+      const maxH = parseFloat(style.maxHeight);
+      const measured = host.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const room = (Number.isFinite(maxH) && maxH > 80 ? Math.min(maxH, measured || maxH) : measured) - 36;
+      const availH = room > 80 ? room : cssWidth * (792 / 612);
       const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
       for (let number = 1; number <= doc.numPages; number += 1) {
         const page = await doc.getPage(number);
@@ -193,11 +191,16 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
         canvas.height = Math.floor(viewport.height);
         canvas.style.width = `${displayWidth}px`;
         canvas.style.height = `${cssViewport.height}px`;
+        const sheet = document.createElement("div");
+        sheet.className = "pdf-sheet";
+        sheet.style.width = `${displayWidth}px`;
+        sheet.style.height = `${cssViewport.height}px`;
+        sheet.appendChild(canvas);
         const holder = document.createElement("div");
         holder.className = "pdf-page";
         holder.dataset.page = String(number);
         holder.style.width = canvas.style.width;
-        holder.appendChild(canvas);
+        holder.appendChild(sheet);
         host.appendChild(holder);
         await page.render({ canvas, viewport }).promise;
         const notes = await page.getAnnotations();
@@ -262,20 +265,34 @@ function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[], focus
   host.querySelectorAll(".fw-sign-spot").forEach((node) => node.remove());
   for (const spot of spots) {
     const page = host.querySelector<HTMLElement>(`[data-page="${spot.page}"]`);
-    if (!page) continue;
+    const sheet = page?.querySelector<HTMLElement>(".pdf-sheet");
+    const canvas = sheet?.querySelector("canvas");
+    if (!page || !sheet || !canvas) continue;
+    maskFormLine(canvas, spot);
     const mark = document.createElement("div");
     mark.className = `fw-sign-spot${spot.owner ? "" : " is-other"}${placed.includes(spot.id) ? " is-signed" : ""}${focusId === spot.id ? " is-focus" : ""}`;
     mark.style.left = `${(spot.left / spot.pageWidth) * 100}%`;
     mark.style.top = `${(spot.top / spot.pageHeight) * 100}%`;
     mark.style.width = `${(spot.width / spot.pageWidth) * 100}%`;
     mark.style.height = `${(spot.height / spot.pageHeight) * 100}%`;
-    const boxH = (spot.height / spot.pageHeight) * (page.clientHeight || 1);
+    const boxH = (spot.height / spot.pageHeight) * (sheet.clientHeight || 1);
     mark.style.fontSize = `${Math.max(8, Math.min(12, boxH * 0.7))}px`;
     const caption = document.createElement("span");
     caption.textContent = placed.includes(spot.id) ? `${spot.who} · signed` : spot.who;
     mark.appendChild(caption);
-    page.appendChild(mark);
+    sheet.appendChild(mark);
   }
+}
+
+/** Cover the form's own rule under the highlight so only one line shows. */
+function maskFormLine(canvas: HTMLCanvasElement, spot: Spot) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx || spot.pageWidth <= 0 || spot.pageHeight <= 0) return;
+  const scaleX = canvas.width / spot.pageWidth;
+  const scaleY = canvas.height / spot.pageHeight;
+  const band = Math.max(2, 2.5 * scaleY);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(spot.left * scaleX, (spot.top + spot.height) * scaleY - band / 2, spot.width * scaleX, band);
 }
 
 function SignaturePad({ onChange }: { onChange: (png: string) => void }) {
@@ -454,7 +471,7 @@ function cropInk(canvas: HTMLCanvasElement) {
     }
   }
   if (maxX <= minX || maxY <= minY) return "";
-  const pad = 12;
+  const pad = 2;
   const sx = Math.max(0, minX - pad);
   const sy = Math.max(0, minY - pad);
   const sw = Math.min(width - sx, maxX - minX + pad * 2);

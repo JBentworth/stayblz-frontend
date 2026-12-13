@@ -31,15 +31,16 @@ export async function drawSignatures(bytes: Uint8Array, rects: PdfRect[], png: U
   for (const rect of rects) {
     const page = pdf.getPages()[rect.page - 1];
     if (!page) continue;
-    const pad = 4;
-    const roomW = Math.max(8, rect.width - pad * 2);
-    const roomH = Math.max(8, rect.height - pad * 2);
+    const padX = 6;
+    const baseline = 1;
+    const roomW = Math.max(8, rect.width - padX * 2);
+    const roomH = Math.max(8, rect.height - baseline - 1);
     const scale = Math.min(roomW / image.width, roomH / image.height);
     const width = image.width * scale;
     const height = image.height * scale;
     page.drawImage(image, {
       x: rect.x + (rect.width - width) / 2,
-      y: rect.y + (rect.height - height) / 2,
+      y: rect.y + baseline,
       width,
       height,
     });

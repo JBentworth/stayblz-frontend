@@ -457,26 +457,15 @@
 .fw-library.cm-btn { width: 100%; justify-content: center; position: relative; color: var(--gx-accent-ink); }
 .fw-sign, .fw-sign-frame { min-width: 0; max-width: 100%; }
 .fw-sign-frame { position: relative; }
-.fw-sign-pages { max-height: 42vh; overflow: auto; background: var(--gx-surface-solid, #f6f7f6); scroll-behavior: smooth; max-width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; }
-.fw-sign.is-pad .fw-sign-pages { max-height: 30vh; }
+.fw-sign-pages { max-height: 34vh; overflow: auto; background: var(--gx-surface-solid, #f6f7f6); scroll-behavior: smooth; max-width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.fw-sign.is-pad .fw-sign-pages { max-height: 24vh; }
 .fw-sign { overflow: hidden; max-width: 100%; }
-.fw-sign-pages .pdf-page { position: relative; max-width: 100%; margin: 0 auto 8px; overflow: visible; padding-top: 22px; }
+.fw-sign-pages .pdf-page { position: relative; max-width: 100%; margin: 0 auto 8px; overflow: visible; padding-top: 28px; }
+.fw-sign-pages .pdf-sheet { position: relative; }
 .fw-sign-pages canvas { display: block; max-width: 100%; height: auto; }
+.fw-sign-caption { margin: 0 0 8px; color: var(--gx-muted); font-size: 0.84rem; font-weight: 650; }
 .fw-zoom-hint { margin: 0; color: var(--gx-accent); font-size: 0.84rem; font-weight: 750; }
-.fw-zoom-btn {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  z-index: 2;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  border: 1px solid var(--gx-border);
-  background: var(--gx-surface-solid, #fff);
-  color: var(--gx-accent);
-  font-size: 1.1rem;
-  cursor: pointer;
-}
+.fw-zoom-toggle { width: 100%; }
 .fw-packet { padding: 16px; border-radius: 16px; border: 1px solid var(--gx-border); background: color-mix(in srgb, var(--gx-surface) 78%, transparent); }
 .fw-sign .fw-dock { box-shadow: 0 -12px 0 var(--gx-surface-solid, #f6f7f6); }
 .fw-sign.is-pad { padding-bottom: 8px; }
@@ -503,7 +492,7 @@
   left: 0;
   bottom: calc(100% + 6px);
   display: block;
-  max-width: 100%;
+  max-width: none;
   padding: 0 2px;
   background: #fff;
   color: var(--gx-text);
@@ -511,12 +500,23 @@
   font-weight: 650;
   line-height: 1.1;
   white-space: nowrap;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
 }
 .fw-sign-spot.is-other { border-bottom-color: var(--gx-muted, #5d6b66); }
 .fw-sign-spot.is-signed { border-bottom-color: var(--gx-accent); }
-.fw-sign-list { margin: 0; padding-left: 18px; }
+.fw-sign-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.fw-role-chip {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 45%, transparent);
+  background: var(--gx-accent-soft);
+  color: var(--gx-text);
+  font-weight: 750;
+}
 .fw-pad { display: grid; gap: 8px; }
 @media (max-width: 800px) {
   .fw-pad { padding-bottom: 108px; }
@@ -534,7 +534,8 @@
 }
 .fw-summary { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .fw-summary.fw-packet { padding: 14px 16px; }
-.fw-summary li { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-width: 0; }
+.fw-summary li { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-width: 0; }
+.fw-summary li > span { flex: none; white-space: nowrap; }
 .jc-tools .fw-summary li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto; }
 .jc-tools .fw-summary .cm-btn { width: auto; min-width: 76px; }
 .fw-summary strong { overflow-wrap: anywhere; }
@@ -583,6 +584,17 @@
   .fw-sign-pages { max-height: none; height: min(72vh, 760px); min-height: 520px; overflow: auto; }
   .fw-sign { overflow: visible; }
   .fw-dock { position: static; margin-top: 12px; }
+}
+@media (min-width: 1100px) {
+  .fw-sign {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+    column-gap: 20px;
+    align-items: start;
+  }
+  .fw-sign-frame { grid-column: 1; grid-row: 1 / span 2; }
+  .fw-sign-copy { grid-column: 2; display: grid; gap: 10px; align-content: start; }
+  .fw-sign-pages { height: min(74vh, 780px); min-height: 560px; }
 }
 .jc-tools, .jc-fallback, .jc-mail { display: grid; gap: 10px; min-width: 0; align-content: start; }
 .jc-mail { margin: 12px 16px 16px; padding: 16px; border-radius: 20px; max-width: calc(100% - 32px); box-sizing: border-box; overflow: hidden; }
