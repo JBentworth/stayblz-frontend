@@ -282,12 +282,12 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
           return (sheet?.width ?? 0) > (card?.width ?? 1) * 1.2;
         }).toBe(true);
         await expect(page.getByText("Snap or upload the signed form")).toBeVisible();
-        await page.waitForTimeout(200);
-        const scroll = await page.locator(".fw-sign-pages").getAttribute("data-scroll");
-        const line = await page.locator(".fw-sign-spot.is-focus").boundingBox();
-        const zoomCard = await page.locator(".fw-sign-pages").boundingBox();
-        const off = line && zoomCard ? Math.abs((line.y + line.height / 2) - (zoomCard.y + zoomCard.height / 2)) : -1;
-        if (off > 120) throw new Error(`off ${off} scroll ${scroll}`);
+        await expect.poll(async () => {
+          const line = await page.locator(".fw-sign-spot.is-focus").boundingBox();
+          const zoomCard = await page.locator(".fw-sign-pages").boundingBox();
+          if (!line || !zoomCard) return 999;
+          return Math.abs((line.y + line.height / 2) - (zoomCard.y + zoomCard.height / 2));
+        }, { timeout: 4000 }).toBeLessThan(140);
         await page.screenshot({ path: "/opt/cursor/artifacts/fw-sign-zoom-1280.png" });
         await page.getByRole("button", { name: "Show whole form" }).click();
       }

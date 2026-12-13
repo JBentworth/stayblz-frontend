@@ -313,10 +313,15 @@ function zoomSpot(host: HTMLDivElement, spots: Spot[], focusId: string) {
     const markRect = mark.getBoundingClientRect();
     const boxRect = host.getBoundingClientRect();
     const delta = markRect.top - boxRect.top - host.clientHeight / 2 + markRect.height / 2;
-    host.scrollTop = Math.max(0, delta);
+    if (Math.abs(delta) > 20) host.scrollTop = Math.max(0, host.scrollTop + delta);
   };
-  requestAnimationFrame(() => requestAnimationFrame(center));
-  window.setTimeout(center, 80);
+  let tries = 0;
+  const tick = () => {
+    center();
+    tries += 1;
+    if (tries < 8) window.setTimeout(tick, 40);
+  };
+  tick();
 }
 
 function paintSpots(host: HTMLDivElement, spots: Spot[], placed: string[], focusId: string) {
