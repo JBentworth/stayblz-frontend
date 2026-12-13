@@ -39,9 +39,84 @@ export function sourceCredit(name: string) {
   return clean ? `Source: ${clean}` : "";
 }
 
-export function clipHorseName(workout: { horseName?: string }) {
-  const name = workout.horseName?.trim();
-  return name || "Unnamed work";
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/** A YouTube id from a video id, an embed or watch URL, or a ytimg poster URL. */
+export function youtubeIdFrom(input: { videoId?: string; youtubeId?: string; embedUrl?: string; url?: string; posterUrl?: string }) {
+  for (const raw of [input.videoId, input.youtubeId]) {
+    const id = raw?.trim() ?? "";
+    if (YOUTUBE_ID.test(id)) return id;
+  }
+  for (const raw of [input.embedUrl, input.url, input.posterUrl]) {
+    const id = youtubeIdInUrl(raw);
+    if (id) return id;
+  }
+  return "";
+}
+
+function youtubeIdInUrl(raw?: string) {
+  const value = raw?.trim() ?? "";
+  if (!value) return "";
+  const marked = value.match(/(?:v=|vi\/|embed\/|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/);
+  if (marked) return marked[1];
+  try {
+    const url = new URL(value, "https://stayblz-app.com");
+    const query = url.searchParams.get("v");
+    if (query && YOUTUBE_ID.test(query)) return query;
+  } catch {
+    /* Not a URL. */
+  }
+  return "";
+}
+
+/** maxresdefault first; callers fall back to hqdefault when that image errors. */
+export function youtubeThumbnailUrls(id: string) {
+  return {
+    maxres: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
+    hq: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+  };
+}
+
+/** Los Alamitos poster first, otherwise the YouTube thumbnail pair. */
+export function clipPosterSources(input: { posterUrl?: string; posterPath?: string; youtubeId?: string; embedUrl?: string; url?: string }) {
+  const id = youtubeIdFrom(input);
+  const own = [input.posterUrl, input.posterPath].filter((value): value is string => !!value && !/i\.ytimg\.com|img\.youtube\.com/i.test(value));
+  const thumbs = id ? [youtubeThumbnailUrls(id).maxres, youtubeThumbnailUrls(id).hq] : [];
+  return [...new Set([...own, ...thumbs])];
+}
+
+function tidy(value?: string) {
+  return (value ?? "").replace(/\s+/g, " ").trim();
+}
+
+function isUnnamed(value: string) {
+  return /^unnamed work$/i.test(value);
+}
+
+function hipMatch(title: string) {
+  return title.match(/\bhip\s*#?\s*(\d+)\b/i) || title.match(/\bH(\d{2,4})\b/);
+}
+
+/** Horse name, else Hip n · sale, else the video title, else "<source> under tack". Never "Unnamed work". */
+export function clipTitle(workout: { horseName?: string; title?: string; sourceName?: string }) {
+  const horse = tidy(workout.horseName);
+  if (horse && !isUnnamed(horse)) return horse;
+  const title = tidy(workout.title);
+  const hip = hipMatch(title);
+  if (hip?.index !== undefined) {
+    const rest = tidy(`${title.slice(0, hip.index)} ${title.slice(hip.index + hip[0].length)}`)
+      .replace(/\b(under\s+tack|youtube|workout|breeze)\b/gi, " ")
+      .replace(/\s+[|•–—]+\s+/g, " ");
+    const sale = tidy(rest) || tidy(workout.sourceName).replace(/^video:\s*/i, "");
+    return sale ? `Hip ${hip[1]} · ${sale}` : `Hip ${hip[1]}`;
+  }
+  if (title && !isUnnamed(title)) return title;
+  const source = tidy(workout.sourceName).replace(/^video:\s*/i, "");
+  return source ? `${source} under tack` : "Under tack";
+}
+
+export function clipHorseName(workout: { horseName?: string; title?: string; sourceName?: string }) {
+  return clipTitle(workout);
 }
 
 export type TvHorse = { id: string; name: string; clipCount: number; latest: string; posterUrl: string };
@@ -55,14 +130,12 @@ export function parseTvHorse(raw: unknown): TvHorse | null {
   const count = row.clipCount ?? row.clip_count;
   return {
     id,
-    name: text(row.name) || text(row.horse_name) || "Unnamed work",
+    name: text(row.name) || text(row.horse_name) || "Horse",
     clipCount: typeof count === "number" ? count : Number(count) || 0,
     latest: text(row.latest) || text(row.latestDate) || text(row.latest_date),
     posterUrl: text(row.posterUrl) || text(row.poster) || text(row.poster_url),
   };
 }
-
-const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 
 export function isYoutubeId(id: string) {
   return YOUTUBE_ID.test(id);

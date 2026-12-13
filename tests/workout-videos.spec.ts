@@ -59,7 +59,7 @@ const rows = [
   { id: "workouts-of-the-day", title: "Workouts of the day", workouts: pack(3, "Today") },
   { id: "races", title: "Races", workouts: [clip("44444444-4444-4444-8444-000000000099", "Saturday race", { horseName: "Race Day", time: null, gate: null, trainer: null, date: "2026-12-01", category: "races" })] },
   { id: "sales", title: "Sales under tack", workouts: pack(4, "Under tack") },
-  { id: "shows", title: "Shows", workouts: [...pack(5, "Show"), clip("44444444-4444-4444-8444-000000000088", "Blank", { horseName: "", horseId: null, suggested: false, horse_name: "" })] },
+  { id: "shows", title: "Shows", workouts: [...pack(5, "Show"), clip("44444444-4444-4444-8444-000000000088", "Blank", { horseName: "", horseId: null, suggested: false, title: "", horse_name: "" })] },
   { id: "handicapping", title: "Handicapping", workouts: [] },
 ];
 
@@ -200,7 +200,8 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   expect((await poster.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
   await expect(page.getByRole("link", { name: "Harbor Light" }).first()).toBeVisible();
   await page.getByRole("tab", { name: "Shows" }).click();
-  await expect(page.getByText("Unnamed work").first()).toBeVisible();
+  await expect(page.getByText("Los Alamitos Race Course under tack").first()).toBeVisible();
+  await expect(page.getByText("Unnamed work")).toHaveCount(0);
   await page.getByRole("tab", { name: "Workouts" }).click();
   await expect(page.getByRole("heading", { name: "Workouts & clips" })).toBeVisible();
   await page.locator("#wk-title").scrollIntoViewIfNeeded();

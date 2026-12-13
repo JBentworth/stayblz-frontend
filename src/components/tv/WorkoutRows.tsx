@@ -5,7 +5,8 @@ import { api, ApiError } from "../../api";
 import { community } from "../community/api";
 import { useFeatures } from "../../features/flags";
 import {
-  clipHorseName,
+  clipPosterSources,
+  clipTitle,
   sourceCredit,
   parseTvHorse,
   parseWorkout,
@@ -15,6 +16,7 @@ import {
   type WorkoutRow,
 } from "../../tv/workoutShare";
 import { AlertBell, AlertHost } from "../../tv/tvAlerts";
+import { TilePreview } from "./TilePreview";
 import "./workout-rows.css";
 
 function PlayIcon() {
@@ -294,21 +296,22 @@ function WorkoutRail({ title, workouts, onOpen, compact = false }: { title: stri
         <div className={`wk-rail${compact ? " is-grid" : ""}`} ref={scroller}>
         {workouts.map((workout) => (
           <article key={workout.id} className="wk-card">
-            <button type="button" aria-label={`Play ${clipHorseName(workout)}`} onClick={() => onOpen(workout)}>
-              <span className="wk-frame">
-                <img src={posterSrc(workout)} alt="" />
-                <span className="wk-brand-copy">
-                  <b>STAYBLZ.</b>
-                  <strong>{workout.category === "races" ? workout.title || "Race" : clipHorseName(workout)}</strong>
-                  <small>{workout.track}</small>
-                </span>
-                <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
-                {workout.time && <span className="wk-time">{timeBadge(workout.time)}</span>}
-              </span>
-            </button>
+            <TilePreview
+              posterUrl={workout.posterUrl}
+              posterPath={workout.playback?.posterPath}
+              youtubeId={workout.youtubeId}
+              embedUrl={workout.playback?.embedUrl}
+              url={workout.playback?.kind === "link" ? workout.playback.url : workout.sourceUrl}
+              mediaPath={workout.playback?.kind === "file" ? workout.playback.mediaPath : ""}
+              title={clipTitle(workout)}
+              detail={workout.track}
+              duration={workout.time ? timeBadge(workout.time) : ""}
+              label={`Play ${clipTitle(workout)}`}
+              onPlay={() => onOpen(workout)}
+            />
             <ClipName workout={workout} />
             <small>{[workout.track, workout.date].filter(Boolean).join(" · ")}{workout.gate ? ` · Gate ${workout.gate}` : ""}</small>
-            {workout.sourceName && <small>Video: {workout.sourceName}</small>}
+            {sourceCredit(workout.sourceName) && <small>{sourceCredit(workout.sourceName)}</small>}
           </article>
         ))}
         </div>
@@ -322,7 +325,7 @@ function WorkoutRail({ title, workouts, onOpen, compact = false }: { title: stri
 
 function ClipName({ workout }: { workout: Workout }) {
   const race = workout.category === "races";
-  const name = race ? workout.title || "Race" : clipHorseName(workout);
+  const name = clipTitle(workout);
   return (
     <span className="wk-name">
       {!race && workout.indexHorseId ? <Link to={`/workout-horses/${workout.indexHorseId}`}>{name}</Link> : !race && workout.horseId ? <Link to={`/community/horses/${workout.horseId}`}>{name}</Link> : <strong>{name}</strong>}
@@ -395,10 +398,13 @@ function useWide() {
 }
 
 function posterSrc(workout: Workout) {
-  if (workout.posterUrl.startsWith("http") || workout.posterUrl.startsWith("data:")) return workout.posterUrl;
-  if (workout.playback?.posterPath) return workout.playback.posterPath;
-  if (workout.youtubeId) return `https://i.ytimg.com/vi/${workout.youtubeId}/hqdefault.jpg`;
-  return `/api/tv/workouts/${workout.id}/poster`;
+  return clipPosterSources({
+    posterUrl: workout.posterUrl,
+    posterPath: workout.playback?.posterPath,
+    youtubeId: workout.youtubeId,
+    embedUrl: workout.playback?.embedUrl,
+    url: workout.playback?.url || workout.sourceUrl,
+  })[0] ?? "";
 }
 
 function timeBadge(time: string) {
@@ -612,7 +618,7 @@ export function WorkoutPlayer({ workout, queue = [], onClose, onChange }: { work
       />
       <aside className="wk-info">
         <div className="wk-info-card gx-glass">
-          <strong className="wk-name">{clipHorseName(workout)}</strong>
+          <strong className="wk-name">{clipTitle(workout)}</strong>
           <ul className="wk-facts">
             {workoutClip ? (
               <>
@@ -653,9 +659,9 @@ export function WorkoutPlayer({ workout, queue = [], onClose, onChange }: { work
             <h3>Up next</h3>
             {queue.filter((clip) => clip.id !== workout.id).map((clip) => (
               <button key={clip.id} type="button" onClick={() => { setPlaying(false); onChange(clip); }}>
-                <span className="wk-frame wk-mini"><img src={posterSrc(clip)} alt="" /><span className="wk-brand-copy"><strong>{clipHorseName(clip)}</strong></span></span>
+                <span className="wk-frame wk-mini">{posterSrc(clip) && <img src={posterSrc(clip)} alt="" />}<span className="wk-brand-copy"><strong>{clipTitle(clip)}</strong></span></span>
                 <span>
-                  <strong>{clipHorseName(clip)}</strong>
+                  <strong>{clipTitle(clip)}</strong>
                   <small>{clip.track}</small>
                 </span>
               </button>

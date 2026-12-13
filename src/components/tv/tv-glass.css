@@ -1143,7 +1143,7 @@
   }
   .tvg-screen-bar .tvg-onscreen { min-width: max-content; }
   .tvg-volume { flex: none; }
-  .tvg-volume-range { width: 48px; height: 44px; }
+  .tvg-volume-range { width: 48px; height: 44px; min-height: 44px; }
   .tvg-screen-bar:has(.tvg-back-live) .tvg-volume-range { display: none; }
   .tvg-back-live { max-width: 7.5rem; min-width: 0; padding: 0 8px; }
 }

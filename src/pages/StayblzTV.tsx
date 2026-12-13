@@ -16,7 +16,6 @@ import {
   broadcastDate,
   isVideoId,
   replayEmbedUrl,
-  thumbnailUrl,
   useYouTubeReplays,
   videoLength,
   viewCount,
@@ -29,6 +28,7 @@ import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
 import { fmt, fmtDate, fmtDay } from "../appTime";
 import { WorkoutShelf } from "../components/tv/WorkoutRows";
+import { TilePreview } from "../components/tv/TilePreview";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
 
 /** A track that is live on its YouTube channel right now. */
@@ -1044,32 +1044,22 @@ function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVi
   ];
   return (
     <article className={`tvg-card${playing ? " is-playing" : ""}`}>
-      <button
-        type="button"
-        className="tvg-thumb"
-        onClick={onWatch}
-        aria-label={`Watch replay: ${v.heading}, ${broadcastDate(v)}`}
-        aria-current={playing || undefined}
-      >
-        <img className="tvg-thumb-img" src={thumbnailUrl(v.id)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-        <span className="tvg-brand-poster">
-          <small>{channel}</small>
-          <strong>{v.heading}</strong>
-          <b>STAYBLZ.</b>
-        </span>
-        <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
-        <span className="tvg-thumb-top" aria-hidden="true">
-          <span className="tvg-chip">{channel}</span>
-          {v.kind === "card" && <span className="tvg-chip is-grade">Full card</span>}
-          {v.kind === "race" && <span className="tvg-chip">Race replay</span>}
-          {v.kind === "preview" && <span className="tvg-chip">Preview</span>}
-        </span>
-        {playing ? (
-          <span className="tvg-duration is-playing" aria-hidden="true">Now playing</span>
-        ) : (
-          videoLength(v.durationSec) && <span className="tvg-duration" aria-hidden="true">{videoLength(v.durationSec)}</span>
+      <TilePreview
+        youtubeId={v.id}
+        title={v.heading}
+        detail={channel}
+        duration={playing ? "Now playing" : videoLength(v.durationSec) || ""}
+        label={`Watch replay: ${v.heading}, ${broadcastDate(v)}`}
+        onPlay={onWatch}
+        top={(
+          <>
+            <span className="tvg-chip">{channel}</span>
+            {v.kind === "card" && <span className="tvg-chip is-grade">Full card</span>}
+            {v.kind === "race" && <span className="tvg-chip">Race replay</span>}
+            {v.kind === "preview" && <span className="tvg-chip">Preview</span>}
+          </>
         )}
-      </button>
+      />
       <div className="tvg-card-body">
         <div className="tvg-card-title">
           <h3>{v.heading}</h3>

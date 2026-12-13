@@ -290,7 +290,7 @@ test("replays open on the track channels; the Channel menu groups them by breed;
   await expect(card).toContainText("Paul Jones sets an all-time Quarter Horse win record!");
   await expect(card.locator(".tvg-podium")).toContainText("First post5:10 PM");
   await expect(card.locator(".tvg-duration")).toHaveText("4:02:00");
-  await expect(card.locator("img")).toHaveAttribute("src", "https://i.ytimg.com/vi/cJA4RJ5teuw/hqdefault.jpg");
+  await expect(card.locator(".tile-still")).toHaveAttribute("data-poster", "https://i.ytimg.com/vi/cJA4RJ5teuw/maxresdefault.jpg");
 
   await page.getByRole("button", { name: "Race cards", exact: true }).click();
   await expect(page).toHaveURL(/type=card/);
