@@ -271,6 +271,11 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await page.locator(".tv-alert-toast").waitFor({ state: "hidden" });
   await expect(page.getByRole("button", { name: "Alert me when anything goes live" })).toBeVisible();
   await shoot(page, "/opt/cursor/artifacts/tv-hero-off-1280.png");
+  for (const width of [768, 1440]) {
+    await page.setViewportSize({ width, height: width === 768 ? 1024 : 900 });
+    await shoot(page, `/opt/cursor/artifacts/tv-hero-off-${width}.png`);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "Alert me when anything goes live" }).click();
   await page.locator(".tv-alert-toast").waitFor({ state: "hidden" });
   await shoot(page, "/opt/cursor/artifacts/tv-alert-1280.png");
