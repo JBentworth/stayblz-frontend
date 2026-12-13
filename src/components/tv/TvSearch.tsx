@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 
@@ -70,6 +71,8 @@ export function TvSearch({ onHorse }: { onHorse: (name: string) => void }) {
   const [tracksOpen, setTracksOpen] = useState(false);
   const [settled, setSettled] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState({ top: 0, left: 0, width: 0, sheet: false });
 
   useEffect(() => {
     if (!open || query.trim().length >= 2) return;
@@ -111,8 +114,24 @@ export function TvSearch({ onHorse }: { onHorse: (name: string) => void }) {
   }, [query]);
 
   useEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const form = box.current?.querySelector("form");
+      if (!form) return;
+      const rect = form.getBoundingClientRect();
+      const sheet = window.innerWidth < 700;
+      setAnchor({ top: rect.bottom + 8, left: sheet ? 0 : rect.left, width: sheet ? window.innerWidth : rect.width, sheet });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open, query]);
+
+  useEffect(() => {
     function onDoc(event: MouseEvent) {
-      if (!box.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (box.current?.contains(target) || panel.current?.contains(target)) return;
+      setOpen(false);
     }
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
@@ -169,8 +188,15 @@ export function TvSearch({ onHorse }: { onHorse: (name: string) => void }) {
           <button type="button" className="tvg-icon-btn" aria-label="Clear search" onClick={() => { setQuery(""); setGroups({}); setOpen(true); }}>Clear</button>
         )}
       </form>
-      {open && (
-        <div className="tvg-suggest gx-glass" id={listId} role="listbox" aria-label="Search results">
+      {open && createPortal(
+        <div
+          ref={panel}
+          className={`tvg-search-sheet gx-glass${anchor.sheet ? " is-sheet" : ""}`}
+          id={listId}
+          role="listbox"
+          aria-label="Search results"
+          style={{ top: anchor.top, left: anchor.left, width: anchor.width }}
+        >
           {searching && (
             <div className="tvg-suggest-chips" role="group" aria-label="Filter results">
               <button type="button" aria-pressed={when === "today"} onClick={() => setWhen(when === "today" ? "" : "today")}>Today</button>
@@ -206,7 +232,8 @@ export function TvSearch({ onHorse }: { onHorse: (name: string) => void }) {
               <AirGroup title="What's live" rows={suggest.live ?? []} />
             </div>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

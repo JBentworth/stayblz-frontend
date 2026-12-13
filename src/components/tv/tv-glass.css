@@ -192,21 +192,28 @@
 .tvg-search input::-webkit-search-cancel-button { display: none; }
 .tvg-search-wrap { grid-column: 1 / -1; position: relative; z-index: 4; min-width: 0; }
 .tvg-search-wrap .tvg-search { grid-column: auto; }
-.tvg-suggest {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% + 8px);
+.tvg-search-sheet.gx-glass {
+  position: fixed;
+  z-index: 120;
+  background: var(--gx-surface-solid, #f7f8f7);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   display: grid;
   gap: 10px;
-  max-height: min(60vh, 420px);
+  max-height: min(70dvh, 640px);
   overflow: auto;
   padding: 12px;
   border-radius: 18px;
-  z-index: 5;
+  box-shadow: 0 18px 50px rgba(16, 24, 32, 0.18);
 }
-.tvg-suggest h3 { margin: 0; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gx-muted); }
-.tvg-suggest button, .tvg-suggest a, .tvg-suggest p {
+.tvg-search-sheet.is-sheet {
+  left: 0;
+  width: 100%;
+  border-radius: 0 0 22px 22px;
+  max-height: calc(100dvh - 96px);
+}
+.tvg-search-sheet h3 { margin: 0; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gx-muted); }
+.tvg-search-sheet button, .tvg-search-sheet a, .tvg-search-sheet p {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -224,8 +231,8 @@
   text-decoration: none;
   cursor: pointer;
 }
-.tvg-suggest button:hover, .tvg-suggest a:hover { background: color-mix(in srgb, var(--gx-accent) 12%, transparent); }
-.tvg-suggest small, .tvg-suggest span { color: var(--gx-muted); font-size: 0.78rem; }
+.tvg-search-sheet button:hover, .tvg-search-sheet a:hover { background: color-mix(in srgb, var(--gx-accent) 12%, transparent); }
+.tvg-search-sheet small, .tvg-search-sheet span { color: var(--gx-muted); font-size: 0.78rem; }
 .tvg-suggest-chips, .tvg-suggest-tracks { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .tvg-suggest-chips button, .tvg-suggest-tracks button {
   flex: 0 0 auto;
@@ -808,7 +815,6 @@
 .tvg-screen.is-billboard .tvg-screen-inner { background: transparent; }
 .tvg-screen.is-billboard .tvg-screen-inner h2,
 .tvg-screen.is-billboard .tvg-screen-inner p { color: #14332c; }
-.tvg-suggest { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .tvg-grid > li { display: flex; min-width: 0; }
 .tvg-card {
   display: flex;
