@@ -266,6 +266,17 @@ test("replays open on the track channels; the Channel menu groups them by breed;
   await expect(page.locator(".tvg-count")).toContainText("1 race card from all channels");
   await page.getByRole("button", { name: "Everything", exact: true }).click();
   await expect(page.locator(".tvg-count")).toContainText("3 videos from all channels");
+  if (await page.getByRole("button", { name: /^Channel/ }).getAttribute("aria-expanded") === "true") {
+    await page.getByRole("button", { name: /^Channel/ }).click();
+  }
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const pills = page.getByRole("group", { name: "Show" });
+    const tops = await pills.locator("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+    if (width === 390) expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(8);
+    await page.getByRole("region", { name: "Replays" }).screenshot({ path: `/opt/cursor/artifacts/tv-replay-filters-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   if (await page.getByRole("button", { name: /^Channel/ }).getAttribute("aria-expanded") !== "true") {
     await page.getByRole("button", { name: /^Channel/ }).click();
@@ -402,14 +413,14 @@ test("YouTube's player corners stay clear: the badge and Back to live sit above 
 
 const LIVE_TRACKS: Status = {
   state: "live",
-  title: "Los Alamitos NIGHTTIME Full Card",
+  title: "Race 4",
   startsAt: null,
   featured: false,
   // The featured broadcast's pass is missing, but tracks' YouTube streams are free.
   access: { allowed: false, reason: "required", plan: "tv_monthly" },
   // As the server sends them: the latest stream to start first.
   live: [
-    { channelId: CH, channelName: "Los Alamitos", track: "Los Alamitos Race Course", videoId: "LIVEvideo01", title: "Los Alamitos NIGHTTIME Full Card", startedAt: "2026-11-23T01:00:00Z", viewers: 500 },
+    { channelId: CH, channelName: "Los Alamitos", track: "Los Alamitos", videoId: "LIVEvideo01", title: "Race 4", startedAt: "2026-11-23T01:00:00Z", viewers: 500 },
     { channelId: CH3, channelName: "Del Mar", track: "Del Mar", videoId: "DMlive00001", title: "Sunday, November 22 at Del Mar", startedAt: "2026-11-22T20:00:00Z", viewers: 900 },
   ],
   upcoming: null,
@@ -430,7 +441,9 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
   expect(calls.playbackUrls[0]).toBe(`/api/tv/playback?channel=${CH}`);
   const side = page.getByRole("complementary", { name: "On air" });
   await expect(side).toContainText("Live now (2)");
-  await expect(side.locator(".tvg-side-time")).toContainText("Los Alamitos Race Course · 500 watching");
+  await expect(side.locator(".tvg-side-time")).toContainText("Los Alamitos · 500 watching");
+  await expect(page.locator(".tvg-bar-title")).toHaveText("Los Alamitos · Race 4");
+  await expect(side.locator(".tvg-now")).toHaveText("Los Alamitos · Race 4");
 
   // The Live now section sits above Replays, one card per live track.
   const liveNow = page.getByRole("region", { name: "Live now" });
@@ -439,7 +452,12 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
   const replays = (await page.getByRole("region", { name: "Replays" }).boundingBox())!;
   expect(box.y).toBeLessThan(replays.y);
   await expect(liveNow.locator(".tvg-card")).toHaveCount(2);
-  await expect(liveNow.locator(".tvg-card.is-playing")).toContainText("Los Alamitos NIGHTTIME Full Card");
+  await expect(liveNow.locator(".tvg-card.is-playing")).toContainText("Los Alamitos · Race 4");
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await liveNow.screenshot({ path: `/opt/cursor/artifacts/tv-live-title-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   await expect(liveNow.locator(".tvg-brand-poster").first()).toContainText("Los Alamitos");
   await liveNow.getByRole("button", { name: "Watch live: Del Mar" }).click();
   await expect(page).toHaveURL(new RegExp(`live=${CH3}`));

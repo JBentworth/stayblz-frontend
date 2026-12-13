@@ -1090,6 +1090,8 @@
 
 /* Phone turned sideways: the live video fits the screen height instead of running off it. */
 @media (max-width: 480px) {
+  .tvg-seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tvg-seg button { flex: 0 0 auto; }
   .tvg-screen-bar {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;

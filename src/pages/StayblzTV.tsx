@@ -72,9 +72,13 @@ function parseTab(value: string | null): TvTab | null {
   return TV_TABS.includes(value as TvTab) ? value as TvTab : null;
 }
 
-function raceLabel(title: string) {
+function liveHeading(source: { track?: string | null; name?: string | null; title?: string | null }) {
+  const place = (source.track || source.name || "").trim();
+  const title = (source.title ?? "").trim();
   const match = title.match(/race\s*#?\s*(\d+)/i);
-  return match ? `Race ${match[1]}` : "";
+  if (place && match) return `${place} · Race ${match[1]}`;
+  if (match) return `Race ${match[1]}`;
+  return title;
 }
 
 function different(value: string | null | undefined, other: string | null | undefined) {
@@ -420,7 +424,7 @@ export default function StayblzTV() {
                 </span>
               )}
                 <span className="tvg-bar-title">
-                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : current ? (raceLabel(current.title) || different(current.title, current.name) || current.title) : status?.title ?? ""}
+                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
               </span>
               {(watching || (current && !passNeeded)) && <VolumeControl key={watching?.id ?? current?.id} screen={screenRef} />}
               {watching && (
@@ -544,7 +548,7 @@ export default function StayblzTV() {
             <span className="tvg-label">{live ? (current?.track || current?.name || "On air") : "Up next"}</span>
           </div>
           <h2 className="tvg-now">
-            {live && current ? current.title : status?.title ?? "Next broadcast"}
+            {live && current ? (liveHeading(current) || current.title) : status?.title ?? "Next broadcast"}
           </h2>
           </>
           )}
@@ -703,18 +707,18 @@ export default function StayblzTV() {
                     <button type="button" className="tvg-thumb" onClick={() => playLive(x.id)} aria-label={`Watch live: ${x.name}`} aria-current={on || undefined}>
                       <span className="tvg-brand-poster">
                         <small>{x.track || x.name}</small>
-                        <strong>{raceLabel(x.title) || different(x.title, x.name) || different(x.title, x.track) || "Live race"}</strong>
+                        <strong>{liveHeading(x) || "Live race"}</strong>
                         <b>STAYBLZ.</b>
                       </span>
                       <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
                       <span className="tvg-thumb-top" aria-hidden="true">
-                        <span className="tvg-chip">{raceLabel(x.title) || "Live"}</span>
+                        <span className="tvg-chip">{liveHeading(x) || "Live"}</span>
                       </span>
                       {on && <span className="tvg-duration is-playing" aria-hidden="true">Now playing</span>}
                     </button>
                     <div className="tvg-card-body">
                       <div className="tvg-card-title">
-                        <h3>{raceLabel(x.title) || different(x.title, x.name) || x.title}</h3>
+                        <h3>{liveHeading(x) || x.title}</h3>
                       </div>
                       <p className="tvg-meta">
                         {[
