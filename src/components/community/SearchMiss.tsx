@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api } from "../../api";
 import { auctionExamplesEnabled } from "../auction/api";
+import { catalogSearchFrom } from "../auction/saleCatalog";
 import { community, type HorseInput } from "./api";
 import "./search-miss.css";
 
@@ -13,8 +14,11 @@ export async function didYouMean(query: string, signal?: AbortSignal): Promise<N
   const relaxed = text.length > 4 ? text.slice(0, Math.max(3, text.length - 2)).trim() : text.split(/\s+/)[0] ?? "";
   if (relaxed.length < 3 || relaxed.toLowerCase() === text.toLowerCase()) return [];
   try {
-    const body = await api.get<unknown>(`/api/community/search?q=${encodeURIComponent(relaxed)}`, { signal });
-    return [...fixtureNameHints(text), ...hintsFrom(body)].slice(0, 4);
+    const body = await api.get<unknown>(`/api/search/catalog?q=${encodeURIComponent(text)}`, { signal });
+    const fromCatalog = hintsFrom(body);
+    if (fromCatalog.length) return fromCatalog.slice(0, 5);
+    const communityBody = await api.get<unknown>(`/api/community/search?q=${encodeURIComponent(relaxed)}`, { signal });
+    return [...fixtureNameHints(text), ...hintsFrom(communityBody)].slice(0, 4);
   } catch (error) {
     if (signal?.aborted) throw error;
     return fixtureNameHints(text);
@@ -54,8 +58,12 @@ function hintsFrom(body: unknown): NameHint[] {
     seen.add(name.toLowerCase());
     out.push({ label: name, to });
   };
-  const suggestions = Array.isArray(bag.suggestions) ? bag.suggestions : [];
+  const suggestions = Array.isArray(bag.suggestions) ? bag.suggestions : catalogSearchFrom(body).suggestions;
   for (const item of suggestions) {
+    if (typeof item === "string") {
+      add(item, `/community?q=${encodeURIComponent(item)}`);
+      continue;
+    }
     if (!item || typeof item !== "object") continue;
     const row = item as Record<string, unknown>;
     const label = String(row.name ?? row.label ?? "").trim();
@@ -94,6 +102,7 @@ export default function SearchMiss({ query }: { query: string }) {
   const [error, setError] = useState("");
   const [alertOn, setAlertOn] = useState(true);
   const [alerted, setAlerted] = useState(false);
+  const [toast, setToast] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -141,6 +150,11 @@ export default function SearchMiss({ query }: { query: string }) {
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 404) {
         setAlertOn(false);
+        return;
+      }
+      if (reason instanceof ApiError && reason.status === 409) {
+        setToast(reason.message || "You can watch up to 20 searches.");
+        window.setTimeout(() => setToast(""), 5000);
         return;
       }
       setError(reason instanceof Error ? reason.message : "That alert could not be saved.");
@@ -203,6 +217,7 @@ export default function SearchMiss({ query }: { query: string }) {
         <li>Search a hip: Hip 155 Fasig</li>
       </ul>
       {error && <p className="form-error" role="alert">{error}</p>}
+      {toast && <p className="sm-toast" role="status">{toast}</p>}
     </section>
   );
 }

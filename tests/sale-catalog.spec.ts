@@ -267,6 +267,7 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
       await page.getByText("Full family · 2nd & 3rd dam").click();
     } else {
       await fullPageShot(page, `/opt/cursor/artifacts/catalog-v2-${width}.png`);
+      if (width === 1280) await fullPageShot(page, "/opt/cursor/artifacts/catalog-v3-1280.png");
     }
     if (width === 1280) {
       await page.emulateMedia({ media: "print" });
@@ -315,6 +316,27 @@ test("search shows catalog matches, and an empty search can save a horse in thre
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
+    if (path === "/api/search/catalog") {
+      const q = new URL(request.url()).searchParams.get("q") ?? "";
+      if (/zephyr/i.test(q)) return route.fulfill({ json: { q, results: [], suggestions: ["Zephyr Moonbeam"] } });
+      return route.fulfill({
+        json: {
+          q,
+          results: [{
+            catalogPageId: "fixture-ft-155",
+            horseId: null,
+            displayName: "Omaha Beach – Blenheim Palace filly, 2022",
+            hip: "155",
+            sale: "Kentucky October Yearlings",
+            saleDate: "2023-10-23",
+            sire: "Omaha Beach",
+            dam: "Blenheim Palace",
+            matchReason: "sire_dam",
+          }],
+          suggestions: [],
+        },
+      });
+    }
     if (path === "/api/community/search") return route.fulfill({ json: { people: [], horses: [] } });
     if (path === "/api/community/horses" && request.method() === "POST") {
       return route.fulfill({ json: { horse: { id: "new-horse", name: "Zephyr Moonbeam", ownerId: member.id }, shared: false } });
@@ -369,4 +391,55 @@ test("search shows catalog matches, and an empty search can save a horse in thre
   await searchFor(1280, "Zephyr Moonbem");
   await expect(page.getByRole("region", { name: "Not found yet" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-miss-1280.png", animations: "disabled" });
+
+  await page.route("**/api/search/alerts", (route) => route.fulfill({ status: 409, json: { error: "You can watch up to 20 searches." } }));
+  await page.getByRole("button", { name: "Alert me when it's added" }).click();
+  await expect(page.locator(".sm-toast")).toHaveText("You can watch up to 20 searches.");
+});
+
+test("an unknown-emphasis catalog stays plain and points at the official page", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
+    if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
+    if (path === `/api/horses/${HORSE}/catalog-pages`) {
+      return route.fulfill({
+        json: {
+          horseId: HORSE,
+          pages: [{
+            id: "page-unknown",
+            horseId: HORSE,
+            hip: "12",
+            barn: "Barn 4",
+            consignor: "Example Consignor",
+            title: "Chestnut Filly",
+            emphasis: "unknown",
+            officialCatalogUrl: "https://example.test/keeneland/12",
+            footerFlags: ["KTDF"],
+            dateCode: "9-24",
+            saleName: "Keeneland September",
+            saleDate: "2024-09-10",
+            sireParagraph: { indentLevel: 0, updatedMarker: false, runs: [{ text: "By Keeneland Star", bold: true, caps: true, emphasis: "unknown" }] },
+            dams: [{ label: "1st dam", paragraphs: [{ indentLevel: 0, updatedMarker: false, runs: [{ text: "Plain Dam", bold: true, caps: true, emphasis: "unknown" }] }] }],
+            pedigree: { subject: "Chestnut Filly", sire: { name: "Keeneland Star", year: 2018 }, dam: { name: "Plain Dam", year: 2014 }, grandparents: [], greatGrandparents: [] },
+            paragraphs: [{ kind: "sire", emphasis: "unknown", indentLevel: 0, updatedMarker: false, runs: [{ text: "By Keeneland Star", emphasis: "unknown", bold: null, caps: false, strike: false, updated: false }] }],
+          }],
+        },
+      });
+    }
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/auction/catalog/${HORSE}/page-unknown`);
+  await expect(page.getByText("Black type styling isn't available for this catalog.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "View the official catalog for stakes formatting." })).toHaveAttribute("href", "https://example.test/keeneland/12");
+  await expect(page.getByText("How to read this page")).toHaveCount(0);
+  await expect(page.locator(".sc-run", { hasText: "Keeneland Star" })).toHaveAttribute("data-bold", "false");
+  await expect(page.locator(".sc-run", { hasText: "Keeneland Star" })).toHaveAttribute("data-caps", "false");
+  await expect(page.getByText("Consigned by Example Consignor")).toBeVisible();
+  await noOverflow(page);
+  await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v3-unknown-390.png", animations: "disabled" });
 });

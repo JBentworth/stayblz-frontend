@@ -143,6 +143,16 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
         </div>
       </div>
       <div className="sc-paper">
+        {page.emphasis === "unknown" && (
+          <p className="sc-unknown">
+            Black type styling isn't available for this catalog.{" "}
+            {page.officialCatalogUrl ? (
+              <a href={page.officialCatalogUrl} target="_blank" rel="noreferrer">View the official catalog for stakes formatting.</a>
+            ) : (
+              "View the official catalog for stakes formatting."
+            )}
+          </p>
+        )}
         <header className="sc-id">
           <p className="sc-sheet-mark">
             <Brand />
@@ -153,7 +163,7 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
             <span>Hip No.</span>
             <strong>{page.hip}</strong>
           </p>
-          <p className="sc-consignor">{page.consignor}</p>
+          <p className="sc-consignor">{consignorLine(page.consignor)}</p>
           <h1 className="sc-title">{page.title}</h1>
         </header>
         <MobilePedigree page={page} />
@@ -189,7 +199,7 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           </div>
         </details>
       )}
-      <details className="sc-key gx-glass sc-no-print">
+      {page.emphasis !== "unknown" && <details className="sc-key gx-glass sc-no-print">
         <summary>
           <span>How to read this page</span>
           <span className="sc-chevron" aria-hidden="true" />
@@ -200,10 +210,16 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           <li><strong>[G1]</strong> — Grade 1</li>
           <li><span className="sc-arrow" aria-hidden="true">▸</span> arrow — updated since the sale</li>
         </ul>
-      </details>
+      </details>}
       {page.racingAs?.record && <RacingCard page={page} example={example} />}
     </>
   );
+}
+
+function consignorLine(value: string): string {
+  const text = value.trim();
+  if (!text) return "";
+  return /^consigned by\b/i.test(text) ? text : `Consigned by ${text}`;
 }
 
 function horseLabel(horse: CatalogHorse): string {
@@ -238,18 +254,21 @@ function MobilePedigree({ page }: { page: SaleCatalogPage }) {
 }
 
 function PhoneSide({ title, horse, lines }: { title: string; horse: CatalogHorse; lines: [CatalogHorse, CatalogHorse, CatalogHorse][] }) {
+  const shown = lines.filter(([mid, left, right]) => mid.name || left.name || right.name);
   return (
     <section className="sc-side" aria-label={title}>
       <p className="sc-side-kicker">{title}</p>
       <p className="sc-side-root">{horse.name}{horse.year ? <span className="sc-ped-year">({horse.year})</span> : null}</p>
-      <div className="sc-side-kids">
-        {lines.map(([mid, left, right]) => (
-          <p key={mid.name}>
-            <span className="sc-side-mid">{mid.name}</span>
-            <span className="sc-side-greats"> — {left.name} / {right.name}</span>
-          </p>
-        ))}
-      </div>
+      {shown.length > 0 && (
+        <div className="sc-side-kids">
+          {shown.map(([mid, left, right]) => (
+            <p key={mid.name || left.name || right.name}>
+              {mid.name && <span className="sc-side-mid">{mid.name}</span>}
+              {(left.name || right.name) && <span className="sc-side-greats">{mid.name ? " — " : ""}{left.name}{left.name && right.name ? " / " : ""}{right.name}</span>}
+            </p>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -505,7 +524,7 @@ function CompactExport({ page, url }: { page: SaleCatalogPage; url: string }) {
         </p>
         <p className="sc-barn">{page.barn}</p>
         <p className="sc-hipno"><span>Hip No.</span><strong>{page.hip}</strong></p>
-        <p className="sc-consignor">{page.consignor}</p>
+        <p className="sc-consignor">{consignorLine(page.consignor)}</p>
         <h1 className="sc-title">{page.title}</h1>
       </header>
       {when && <p className="sc-export-sale">{page.saleName}{page.saleName ? " · " : ""}{when}</p>}

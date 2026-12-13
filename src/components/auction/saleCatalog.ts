@@ -88,6 +88,8 @@ export interface SaleCatalogPage {
   saleName: string;
   saleDate: string;
   horseId: string | null;
+  /** known: render each run's bold and caps. unknown: the catalog has no font data, so the sheet stays plain. */
+  emphasis: "known" | "unknown";
   racingAs: { name: string; href?: string; record: CatalogRecord | null } | null;
 }
 
@@ -132,30 +134,60 @@ function at(root: Record<string, unknown> | null, path: string[]): CatalogHorse 
   return horseFrom(cur);
 }
 
+function listedHorse(bag: Record<string, unknown> | null, key: string, listName: string, index: number, path: string[]): CatalogHorse {
+  const direct = bag ? horseFrom(bag[key]) : EMPTY_HORSE;
+  if (direct.name) return direct;
+  const nested = at(bag, path);
+  if (nested.name) return nested;
+  const list = bag && Array.isArray(bag[listName]) ? bag[listName] : [];
+  return list[index] ? horseFrom(list[index]) : { ...EMPTY_HORSE };
+}
+
 function pedigreeFrom(value: unknown, title: string): CatalogPedigree {
   const bag = record(value);
-  const flat = (key: string, path: string[]) => {
-    const direct = bag ? horseFrom(bag[key]) : EMPTY_HORSE;
-    if (direct.name) return direct;
-    return at(bag, path);
-  };
   return {
     subject: str(bag?.subject ?? bag?.name) || title,
-    sire: flat("sire", ["sire"]),
-    dam: flat("dam", ["dam"]),
-    ss: flat("ss", ["sire", "sire"]),
-    sd: flat("sd", ["sire", "dam"]),
-    ds: flat("ds", ["dam", "sire"]),
-    dd: flat("dd", ["dam", "dam"]),
-    sss: flat("sss", ["sire", "sire", "sire"]),
-    ssd: flat("ssd", ["sire", "sire", "dam"]),
-    sds: flat("sds", ["sire", "dam", "sire"]),
-    sdd: flat("sdd", ["sire", "dam", "dam"]),
-    dss: flat("dss", ["dam", "sire", "sire"]),
-    dsd: flat("dsd", ["dam", "sire", "dam"]),
-    dds: flat("dds", ["dam", "dam", "sire"]),
-    ddd: flat("ddd", ["dam", "dam", "dam"]),
+    sire: listedHorse(bag, "sire", "grandparents", -1, ["sire"]),
+    dam: listedHorse(bag, "dam", "grandparents", -1, ["dam"]),
+    ss: listedHorse(bag, "ss", "grandparents", 0, ["sire", "sire"]),
+    sd: listedHorse(bag, "sd", "grandparents", 1, ["sire", "dam"]),
+    ds: listedHorse(bag, "ds", "grandparents", 2, ["dam", "sire"]),
+    dd: listedHorse(bag, "dd", "grandparents", 3, ["dam", "dam"]),
+    sss: listedHorse(bag, "sss", "greatGrandparents", 0, ["sire", "sire", "sire"]),
+    ssd: listedHorse(bag, "ssd", "greatGrandparents", 1, ["sire", "sire", "dam"]),
+    sds: listedHorse(bag, "sds", "greatGrandparents", 2, ["sire", "dam", "sire"]),
+    sdd: listedHorse(bag, "sdd", "greatGrandparents", 3, ["sire", "dam", "dam"]),
+    dss: listedHorse(bag, "dss", "greatGrandparents", 4, ["dam", "sire", "sire"]),
+    dsd: listedHorse(bag, "dsd", "greatGrandparents", 5, ["dam", "sire", "dam"]),
+    dds: listedHorse(bag, "dds", "greatGrandparents", 6, ["dam", "dam", "sire"]),
+    ddd: listedHorse(bag, "ddd", "greatGrandparents", 7, ["dam", "dam", "dam"]),
   };
+}
+
+function emphasisMarks(value: unknown, into: string[]) {
+  const bag = record(value);
+  if (!bag) return;
+  const mark = str(bag.emphasis).toLowerCase();
+  if (mark) into.push(mark);
+  if (Array.isArray(bag.runs)) bag.runs.forEach((run) => emphasisMarks(run, into));
+  if (Array.isArray(bag.paragraphs)) bag.paragraphs.forEach((paragraph) => emphasisMarks(paragraph, into));
+}
+
+/** A page is unknown when the catalog sent no font weights, not when every run happens to be plain. */
+function emphasisFrom(bag: Record<string, unknown>): "known" | "unknown" {
+  const top = str(bag.emphasis).toLowerCase();
+  if (top === "unknown") return "unknown";
+  if (top === "known") return "known";
+  const marks: string[] = [];
+  if (Array.isArray(bag.paragraphs)) bag.paragraphs.forEach((paragraph) => emphasisMarks(paragraph, marks));
+  emphasisMarks(bag.sireParagraph, marks);
+  if (Array.isArray(bag.dams)) bag.dams.forEach((dam) => emphasisMarks(dam, marks));
+  if (marks.length > 0 && marks.every((mark) => mark === "unknown")) return "unknown";
+  return "known";
+}
+
+function plainBlock(block: CatalogBlock): CatalogBlock {
+  return { ...block, runs: block.runs.map((run) => ({ ...run, bold: false, caps: false })) };
 }
 
 function entryFrom(value: unknown): CatalogEntry | null {
@@ -305,7 +337,9 @@ export function pageFrom(value: unknown): SaleCatalogPage | null {
   const racing = record(bag.racingAs ?? bag.racing_as ?? bag.nowRacingAs);
   const racingHref = str(racing?.href);
   const racingHorse = str(racing?.horseId ?? racing?.horse_id);
+  const emphasis = emphasisFrom(bag);
   const dams = (Array.isArray(bag.dams) ? bag.dams : []).map(damFrom).filter((dam): dam is CatalogDam => !!dam);
+  const sireParagraph = sireFrom(bag.sireParagraph ?? bag.sire_paragraph ?? bag.sireSummary);
   return {
     id,
     hip: str(bag.hip ?? bag.hipNo ?? bag.hip_no) || "—",
@@ -314,15 +348,16 @@ export function pageFrom(value: unknown): SaleCatalogPage | null {
     title,
     foalingDate: str(bag.foalingDate ?? bag.foaling_date),
     pedigree: pedigreeFrom(bag.pedigree, title),
-    sireParagraph: sireFrom(bag.sireParagraph ?? bag.sire_paragraph ?? bag.sireSummary),
-    dams,
-    footerFlags: flagsFrom(bag.footerFlags ?? bag.footer_flags ?? bag.footer),
-    dateCode: str(bag.dateCode ?? bag.date_code),
+    sireParagraph: emphasis === "unknown" ? plainBlock(sireParagraph) : sireParagraph,
+    dams: emphasis === "unknown" ? dams.map((dam) => ({ ...dam, paragraphs: dam.paragraphs.map(plainBlock) })) : dams,
+    footerFlags: flagsFrom(bag.footerFlags ?? bag.footer_flags ?? bag.flags ?? bag.footer),
+    dateCode: str(bag.dateCode ?? bag.date_code ?? bag.pageCode),
     result: resultFrom(bag.result ?? bag.saleResult ?? bag.sale_result),
     officialCatalogUrl: safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url ?? bag.catalogUrl) ?? "",
     saleName: str(bag.saleName ?? bag.sale_name ?? sale?.name),
     saleDate: str(bag.saleDate ?? bag.sale_date ?? sale?.date ?? sale?.start_date),
     horseId: str(bag.horseId ?? bag.horse_id) || null,
+    emphasis,
     racingAs: racing && str(racing.name)
       ? {
           name: str(racing.name),
@@ -590,6 +625,7 @@ export function fixtureCatalogPage(): SaleCatalogPage {
     footerFlags: ["Breeders' Cup nominated.", "KTDF."],
     result: { status: "sold", price: 240000, currency: "USD", buyer: "Kindred Stables" },
     horseId: null,
+    emphasis: "known",
     racingAs: {
       name: "Fixture Palace",
       record: { starts: 4, wins: 1, places: 1, shows: 0, earnings: 86400, currency: "USD" },
@@ -655,7 +691,7 @@ export async function loadCatalogPage(
   return { page: null, example: false, missing: true, error: "" };
 }
 
-export type CatalogMatchReason = "name" | "sire_dam" | "family";
+export type CatalogMatchReason = "name" | "sire_dam" | "family" | "hip" | "title" | "consignor" | "sale";
 
 export interface CatalogSearchHit {
   catalogPageId: string;
@@ -687,7 +723,7 @@ const FIXTURE_HITS: CatalogSearchHit[] = [
 function reasonOf(value: unknown): CatalogMatchReason {
   const raw = str(value).toLowerCase().replace(/&/g, "and").replace(/[\s-]+/g, "_");
   if (raw === "sire_dam" || raw === "sire_and_dam" || raw === "sireanddam") return "sire_dam";
-  if (raw === "family") return "family";
+  if (raw === "family" || raw === "hip" || raw === "title" || raw === "consignor" || raw === "sale" || raw === "name") return raw;
   return "name";
 }
 
@@ -742,7 +778,32 @@ export function catalogDisplayTitle(hit: CatalogSearchHit): string {
 export function catalogReasonLabel(reason: CatalogMatchReason): string {
   if (reason === "sire_dam") return "Sire & dam";
   if (reason === "family") return "Family";
+  if (reason === "hip") return "Hip";
+  if (reason === "title") return "Title";
+  if (reason === "consignor") return "Consignor";
+  if (reason === "sale") return "Sale";
   return "Name";
+}
+
+/** GET /api/search/catalog answers { q, results, suggestions }. Older lists are still read. */
+export function catalogSearchFrom(body: unknown): { results: CatalogSearchHit[]; suggestions: string[] } {
+  const bag = record(body);
+  const list = Array.isArray(body)
+    ? body
+    : Array.isArray(bag?.results)
+      ? bag.results
+      : Array.isArray(bag?.hits)
+        ? bag.hits
+        : Array.isArray(bag?.catalog)
+          ? bag.catalog
+          : [];
+  const suggestions = (Array.isArray(bag?.suggestions) ? bag.suggestions : [])
+    .map((item) => (typeof item === "string" ? item.trim() : str(record(item)?.name ?? record(item)?.label)))
+    .filter(Boolean);
+  return {
+    results: list.map(catalogHitFrom).filter((hit): hit is CatalogSearchHit => !!hit),
+    suggestions,
+  };
 }
 
 export function fixtureCatalogSearch(q: string): CatalogSearchHit[] {
@@ -757,9 +818,7 @@ export function fixtureCatalogSearch(q: string): CatalogSearchHit[] {
 export async function searchCatalog(q: string, signal?: AbortSignal): Promise<CatalogSearchHit[]> {
   try {
     const body = await api.get<unknown>(`/api/search/catalog?q=${encodeURIComponent(q)}`, { signal });
-    const bag = record(body);
-    const list = Array.isArray(body) ? body : Array.isArray(bag?.hits) ? bag.hits : Array.isArray(bag?.results) ? bag.results : Array.isArray(bag?.catalog) ? bag.catalog : [];
-    const hits = list.map(catalogHitFrom).filter((hit): hit is CatalogSearchHit => !!hit);
+    const hits = catalogSearchFrom(body).results;
     if (hits.length) return hits;
     if (auctionExamplesEnabled()) return fixtureCatalogSearch(q);
     return [];

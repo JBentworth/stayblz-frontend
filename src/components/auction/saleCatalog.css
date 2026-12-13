@@ -111,6 +111,13 @@
   padding: 12px;
 }
 
+.sc-unknown {
+  margin: 0 0 8px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(17, 17, 17, 0.72);
+}
+.sc-unknown a { color: inherit; font-weight: 700; }
 .sc-paper {
   min-width: 0;
   width: 100%;
