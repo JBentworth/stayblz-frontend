@@ -3,7 +3,6 @@
 name: Build and security
 on:
   push:
-    branches: [main]
   pull_request:
 permissions:
   contents: read
@@ -20,7 +19,9 @@ jobs:
       - run: npm ci
       - name: Known-vulnerable packages (production)
         run: npm audit --omit=dev --audit-level=high
+      - name: Typecheck
+        run: npx tsc -b --pretty false
       - name: Build
-        run: npm run build
-      - name: Website security rules
-        run: npx playwright test tests/security-headers.spec.ts
+        run: npx vite build
+      - name: Tests
+        run: npx playwright test tests/security-headers.spec.ts tests/filing-wizard.spec.ts

@@ -90,20 +90,9 @@ export default function SignHere({
       <div className="fw-sign-main">
         <div className="fw-photo-head">
           <h3>Sign here</h3>
-          <span className="fw-count" role="status">{signed} of {Math.max(spots.length, signed)} signed</span>
         </div>
         <p className="care-note">{mode === "digital" ? "Tap Sign all my spots when the signature looks right. Other people's spots stay blank." : inkNote(formKey)}</p>
         <p className="fw-zoom-hint">Tap a name to zoom to that signature line.</p>
-        {!!spots.length && (
-          <div className="fw-sign-labels" role="group" aria-label="Signature spots">
-            {spots.map((spot) => (
-              <button key={spot.id} type="button" className="fw-card" aria-pressed={!whole && focusId === spot.id} onClick={() => { setWhole(false); setFocusId(spot.id); }}>
-                <strong>{spot.who}</strong>
-                <small>{spot.owner ? "Your spot" : "Someone else signs"}</small>
-              </button>
-            ))}
-          </div>
-        )}
         {shown ? (
           <div className="fw-sign-frame">
             <p className="fw-sign-caption">Each line below is a signature. The highlight sits on that line.</p>
@@ -112,6 +101,17 @@ export default function SignHere({
         ) : <div className="jc-skel fw-sign-frame" role="status">Preparing the form…</div>}
       </div>
       <div className="fw-sign-side">
+      <span className="fw-count" role="status">{signed} of {Math.max(spots.length, signed)} signed</span>
+      {!!spots.length && (
+        <div className="fw-sign-labels" role="group" aria-label="Signature spots">
+          {spots.map((spot) => (
+            <button key={spot.id} type="button" className="fw-card" aria-pressed={!whole && focusId === spot.id} onClick={() => { setWhole(false); setFocusId(spot.id); }}>
+              <strong>{spot.who}</strong>
+              <small>{spot.owner ? "Your spot" : "Someone else signs"}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <button type="button" className="cm-btn fw-zoom-toggle" aria-pressed={whole} onClick={() => zoomToggle()}>{whole ? "Zoom to my line" : "Show whole form"}</button>
       {!!others.length && <p className="care-note">{others.join(" and ")} {others.length === 1 ? "signs" : "sign"} their own spots. Those stay blank.</p>}
       {mode === "digital" ? (
@@ -174,33 +174,43 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
       const found: Spot[] = [];
       const style = getComputedStyle(host);
       const cssWidth = Math.max(240, host.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
-      const maxH = parseFloat(style.maxHeight);
-      const measured = host.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-      const room = (Number.isFinite(maxH) && maxH > 80 ? Math.min(maxH, measured || maxH) : measured) - 36;
-      const availH = room > 80 ? room : cssWidth * (792 / 612);
-      const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+      const pixelRatio = window.devicePixelRatio || 1;
+      host.classList.toggle("is-zoomed", !!focusId);
       for (let number = 1; number <= doc.numPages; number += 1) {
         const page = await doc.getPage(number);
         const unscaled = page.getViewport({ scale: 1 });
-        const widthScale = cssWidth / unscaled.width;
-        const heightScale = availH / unscaled.height;
-        const fit = focusId ? Math.min(widthScale, 1.8) : Math.min(widthScale, Math.max(heightScale, widthScale * 0.7));
+        const aspect = unscaled.height / unscaled.width;
+        let displayWidth = cssWidth;
+        let displayHeight = cssWidth * aspect;
+        if (focusId) {
+          displayWidth = cssWidth * 2;
+          displayHeight = displayWidth * aspect;
+        } else if (window.innerWidth >= 1100) {
+          const dialog = host.closest(".fw");
+          const limit = dialog ? dialog.getBoundingClientRect().bottom : window.innerHeight;
+          const avail = Math.max(320, limit - host.getBoundingClientRect().top - 20);
+          if (displayHeight > avail) {
+            displayHeight = avail;
+            displayWidth = avail / aspect;
+          }
+        }
+        const fit = displayWidth / unscaled.width;
         const cssViewport = page.getViewport({ scale: fit });
         const viewport = page.getViewport({ scale: fit * pixelRatio });
         const canvas = document.createElement("canvas");
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
-        canvas.style.width = "100%";
-        canvas.style.height = "auto";
+        canvas.style.width = `${displayWidth}px`;
+        canvas.style.height = `${displayHeight}px`;
         const sheet = document.createElement("div");
         sheet.className = "pdf-sheet";
-        sheet.style.width = "100%";
-        sheet.style.height = "auto";
+        sheet.style.width = `${displayWidth}px`;
+        sheet.style.height = `${displayHeight}px`;
         sheet.appendChild(canvas);
         const holder = document.createElement("div");
         holder.className = "pdf-page";
         holder.dataset.page = String(number);
-        holder.style.width = "100%";
+        holder.style.width = `${displayWidth}px`;
         holder.appendChild(sheet);
         host.appendChild(holder);
         await page.render({ canvas, viewport }).promise;

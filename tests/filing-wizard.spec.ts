@@ -36,15 +36,32 @@ async function profileShot(page: import("@playwright/test").Page, path: string) 
   await page.screenshot({ path, fullPage: true });
 }
 
+async function showForm(page: import("@playwright/test").Page) {
+  await page.locator(".fw-body").evaluate((node) => { node.scrollTop = 0; });
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 async function formFits(page: import("@playwright/test").Page) {
-  await page.waitForFunction(() => {
-    const canvas = document.querySelector(".fw-sign-pages canvas");
-    const host = document.querySelector(".fw-sign-pages");
-    if (!canvas || !host) return false;
+  await expect.poll(async () => page.evaluate(() => {
+    const canvas = document.querySelector(".fw-sign-pages canvas") as HTMLCanvasElement | null;
+    if (!canvas || canvas.width < 200) return "no-canvas";
     const box = canvas.getBoundingClientRect();
-    const room = host.getBoundingClientRect();
-    return box.width > 40 && box.width <= room.width + 2 && box.width >= room.width * 0.65;
-  });
+    const ratio = box.height / Math.max(box.width, 1);
+    const sharp = canvas.width >= box.width * (window.devicePixelRatio || 1) * 0.9;
+    let painted = false;
+    try {
+      const data = canvas.getContext("2d")?.getImageData(0, 0, Math.min(canvas.width, 160), Math.min(canvas.height, 120)).data;
+      painted = !!data && [...data].some((value, index) => index % 4 !== 3 && value < 250);
+    } catch (error) {
+      return `tainted ${String(error)}`;
+    }
+    const inside = [...document.querySelectorAll(".fw-sign-spot")].filter((spot) => {
+      const mark = spot.getBoundingClientRect();
+      return mark.height > 2 && mark.top >= box.top - 8 && mark.bottom <= box.bottom + 8;
+    }).length;
+    if (box.width > 120 && ratio > 1.15 && ratio < 1.5 && sharp && painted && inside >= 3) return "ok";
+    return `w=${Math.round(box.width)} h=${Math.round(box.height)} ratio=${ratio.toFixed(2)} bmp=${canvas.width}x${canvas.height} sharp=${sharp} painted=${painted} inside=${inside}`;
+  }), { timeout: 20_000 }).toBe("ok");
 }
 
 async function settle(page: import("@playwright/test").Page) {
@@ -214,6 +231,7 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await atWidths(page, async (width) => {
+    await showForm(page);
     await formFits(page);
     await expect(page.locator(".fw-sign-spot").nth(2)).toBeVisible();
     await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-sign-fit-${width}.png` });
@@ -263,6 +281,7 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
   await tap("I'll write it by hand");
   await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Mare owner at foaling/ })).toBeVisible();
+  await showForm(page);
   await formFits(page);
   await page.getByRole("dialog").screenshot({ path: "/opt/cursor/artifacts/fw-sign-here-1280.png" });
   desktop += 1;
@@ -436,13 +455,15 @@ test("signature pad stays on the device and fills only the owner's spots", async
   await page.getByLabel("Type my name").fill("Jason");
   await page.locator(".fw-pad").scrollIntoViewIfNeeded();
   await atWidths(page, async (width) => {
+    await showForm(page);
     await formFits(page);
-    await page.screenshot({ path: `/opt/cursor/artifacts/fw-signature-pad-${width}.png` });
+    await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-signature-pad-${width}.png` });
   });
   await page.getByRole("button", { name: "Sign all my spots" }).click();
   await expect(page.getByText("1 of 3 signed")).toBeVisible();
   await expect(page.getByText("Mare owner at foaling · signed")).toBeVisible();
   await atWidths(page, async (width) => {
+    await showForm(page);
     await formFits(page);
     await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-signed-preview-${width}.png` });
   });
