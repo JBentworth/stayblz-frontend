@@ -5,7 +5,7 @@ import { auctionMissing } from "./api";
 import { catalogBreed, showDate, textOf } from "./format";
 import type { CatalogBreed } from "./types";
 
-export type SaleFormat = "digital" | "live";
+export type SaleFormat = "digital" | "live" | "mixed";
 
 export interface HubSale {
   id: string;
@@ -298,8 +298,20 @@ export function toggleWatch(id: string): string[] {
   return next;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 function asBreed(value: unknown): CatalogBreed | null {
+  const raw = textOf(value).toUpperCase().replace(/[\s-]+/g, "_");
+  if (raw === "TB" || raw === "THOROUGHBRED") return "thoroughbred";
+  if (raw === "QH" || raw === "QUARTER_HORSE" || raw === "QUARTERHORSE") return "quarter_horse";
   return catalogBreed(value);
+}
+
+function asFormat(value: unknown): SaleFormat {
+  const raw = textOf(value).toLowerCase();
+  if (raw === "live") return "live";
+  if (raw === "mixed") return "mixed";
+  return "digital";
 }
 
 function asSale(raw: unknown): HubSale | null {
@@ -308,20 +320,29 @@ function asSale(raw: unknown): HubSale | null {
   const id = textOf(bag.id);
   const breed = asBreed(bag.breed);
   if (!id || !breed) return null;
-  const format = textOf(bag.format ?? bag.mode).toLowerCase() === "live" ? "live" : "digital";
+  const status = textOf(bag.status).toLowerCase();
   return {
     id,
     name: textOf(bag.name) || "Sale",
-    house: textOf(bag.house ?? bag.auction_house),
+    house: textOf(bag.companyName ?? bag.company_name ?? bag.house ?? bag.company),
     breed,
-    start: textOf(bag.start ?? bag.start_date),
-    end: textOf(bag.end ?? bag.end_date),
+    start: textOf(bag.startDate ?? bag.start_date ?? bag.start),
+    end: textOf(bag.endDate ?? bag.end_date ?? bag.end),
     location: textOf(bag.location),
-    format,
-    hips: Number(bag.hips ?? bag.hip_count) || 0,
-    biddingOpen: bag.bidding_open === true || bag.biddingOpen === true,
-    sourceUrl: textOf(bag.source_url ?? bag.sourceUrl),
+    format: asFormat(bag.format ?? bag.mode),
+    hips: Number(bag.hipCount ?? bag.hip_count ?? bag.hips) || 0,
+    biddingOpen: bag.bidding_open === true || bag.biddingOpen === true || status === "bidding_open" || status === "in_progress",
+    sourceUrl: textOf(bag.catalogUrl ?? bag.catalog_url ?? bag.sourceUrl ?? bag.source_url),
   };
+}
+
+function splitHub(sales: HubSale[]): { live: HubSale | null; upcoming: HubSale[] } {
+  const now = Date.now();
+  const live = sales.find((sale) => sale.biddingOpen) ?? null;
+  const upcoming = sales
+    .filter((sale) => sale.id !== live?.id && (!sale.end || Date.parse(sale.end) >= now - DAY))
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  return { live, upcoming };
 }
 
 export interface HubLoad {
@@ -331,42 +352,70 @@ export interface HubLoad {
   example: boolean;
 }
 
-/** Prefer the auction service. Until it answers, labeled example sales fill the hub. */
+function localPhoto(value: unknown): string | undefined {
+  const raw = textOf(value);
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw, "https://stayblz-app.com");
+    if (url.pathname.startsWith("/api/auctions/hips/") && url.pathname.includes("/photos/")) return `${url.pathname}${url.search}`;
+  } catch {
+    return safePhoto(raw);
+  }
+  return safePhoto(raw);
+}
+
+function asFeatured(raw: unknown, breed: CatalogBreed, saleIds: Set<string>): FeaturedHorse | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const saleId = textOf(row.saleId ?? row.sale_id);
+  const rowBreed = asBreed(row.breed);
+  if (rowBreed && rowBreed !== breed) return null;
+  if (saleId && saleIds.size && !saleIds.has(saleId)) return null;
+  const photos = Array.isArray(row.photos) ? row.photos : [];
+  const photo = photos
+    .map((item) => (item && typeof item === "object" ? localPhoto((item as Record<string, unknown>).url) : undefined))
+    .find((item): item is string => !!item);
+  const id = textOf(row.id);
+  if (!id) return null;
+  return {
+    id,
+    saleId,
+    breed,
+    hip: Number(row.hip) || 0,
+    name: textOf(row.horseName ?? row.horse_name ?? row.name) || "Unnamed",
+    sire: textOf(row.sire),
+    dam: textOf(row.dam),
+    seller: textOf(row.consignor ?? row.seller) || "Seller",
+    sponsored: true,
+    photo,
+  };
+}
+
+/** Prefer GET /api/auctions (backend hub). Labeled examples only when that calendar is empty or missing. */
 export async function loadHub(breed: CatalogBreed, signal?: AbortSignal): Promise<HubLoad> {
   const fallback = (): HubLoad => {
     const sample = salesFor(breed);
     return { live: sample.live, upcoming: sample.upcoming, featured: featuredFor(breed), example: true };
   };
+  const code = breed === "quarter_horse" ? "QH" : "TB";
   try {
-    const body = await api.get<unknown>(`/api/auction/upcoming?breed=${breed}`, { signal });
+    const body = await api.get<unknown>(`/api/auctions?breed=${code}`, { signal });
     const bag = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-    const list = Array.isArray(bag.sales) ? bag.sales : Array.isArray(bag.upcoming) ? bag.upcoming : [];
-    const upcoming = list.map(asSale).filter((sale): sale is HubSale => !!sale && sale.breed === breed);
-    const live = asSale(bag.live);
-    const featuredRaw = Array.isArray(bag.featured) ? bag.featured : [];
-    const featured = featuredRaw
-      .map((item) => {
-        if (!item || typeof item !== "object") return null;
-        const row = item as Record<string, unknown>;
-        const rowBreed = asBreed(row.breed) ?? breed;
-        if (rowBreed !== breed) return null;
-        const horse: FeaturedHorse = {
-          id: textOf(row.id) || `${textOf(row.hip)}`,
-          saleId: textOf(row.sale_id ?? row.saleId),
-          breed: rowBreed,
-          hip: Number(row.hip) || 0,
-          name: textOf(row.name ?? row.horse_name) || "Unnamed",
-          sire: textOf(row.sire),
-          dam: textOf(row.dam),
-          seller: textOf(row.seller ?? row.consignor) || "Seller",
-          sponsored: row.sponsored !== false,
-          photo: safePhoto(row.photo ?? row.seller_photo ?? row.image),
-        };
-        return horse.id ? horse : null;
-      })
-      .filter((horse): horse is FeaturedHorse => !!horse);
-    if (upcoming.length || live) return { live: live?.breed === breed ? live : null, upcoming, featured, example: false };
-    return fallback();
+    const list = Array.isArray(bag.sales) ? bag.sales : [];
+    const sales = list.map(asSale).filter((sale): sale is HubSale => !!sale && sale.breed === breed);
+    if (!sales.length) return fallback();
+    const { live, upcoming } = splitHub(sales);
+    let featured: FeaturedHorse[] = [];
+    try {
+      const feat = await api.get<unknown>("/api/auctions/featured", { signal });
+      const rows = feat && typeof feat === "object" && Array.isArray((feat as Record<string, unknown>).featured) ? ((feat as Record<string, unknown>).featured as unknown[]) : [];
+      const saleIds = new Set(sales.map((sale) => sale.id));
+      featured = rows.map((row) => asFeatured(row, breed, saleIds)).filter((horse): horse is FeaturedHorse => !!horse);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      featured = [];
+    }
+    return { live, upcoming, featured, example: false };
   } catch (error) {
     if (signal?.aborted) throw error;
     if (error instanceof ApiError && !auctionMissing(error) && error.status !== 404) throw error;
@@ -391,34 +440,78 @@ function safePhoto(value: unknown): string | undefined {
   return undefined;
 }
 
+function matchFor(bag: Record<string, unknown>, name: string): { matchName?: string; matchHref?: string } {
+  const horseId = textOf(bag.horseId ?? bag.horse_id);
+  const stallionId = textOf(bag.stallionId ?? bag.stallion_id);
+  const ownerId = textOf(bag.ownerHorseId ?? bag.owner_horse_id);
+  const href = horseId
+    ? `/racing/horses/${horseId}`
+    : stallionId
+      ? `/stallions/${stallionId}`
+      : ownerId
+        ? `/community/horses/${ownerId}`
+        : textOf(bag.match_href);
+  if (!href.startsWith("/") || href.startsWith("//")) return {};
+  return { matchName: name || "This horse", matchHref: href };
+}
+
 function asHip(raw: unknown): HubHip | null {
   if (!raw || typeof raw !== "object") return null;
   const bag = raw as Record<string, unknown>;
   const id = textOf(bag.id ?? bag.hip_id);
   if (!id) return null;
-  const match = bag.match && typeof bag.match === "object" ? (bag.match as Record<string, unknown>) : bag.horse && typeof bag.horse === "object" ? (bag.horse as Record<string, unknown>) : null;
-  const href = textOf(match?.href ?? bag.match_href ?? bag.profile_url);
+  const name = textOf(bag.horseName ?? bag.horse_name ?? bag.name) || "Unnamed";
+  const match = matchFor(bag, name);
   return {
     id,
     hip: Number(bag.hip) || 0,
-    name: textOf(bag.name ?? bag.horse_name) || "Unnamed",
+    name,
     sex: textOf(bag.sex),
     sire: textOf(bag.sire),
     dam: textOf(bag.dam),
     consignor: textOf(bag.consignor),
-    matchName: textOf(match?.name ?? bag.match_name) || undefined,
-    matchHref: href.startsWith("/") && !href.startsWith("//") ? href : undefined,
+    ...match,
   };
 }
 
-/** Real sale when the hub API has it. Example rows only when that sale is one of the samples and the API has nothing. */
+function remember(key: string, id: string, on: boolean): string[] {
+  const next = readSet(key).filter((item) => item !== id);
+  if (on) next.push(id);
+  writeSet(key, next);
+  return next;
+}
+
+/** One tap. A real sale id tells the hub API; an example id is remembered on this device. */
+export async function setSaleAlert(id: string, on: boolean): Promise<string[]> {
+  if (UUID.test(id)) {
+    if (on) await api.post(`/api/auctions/${id}/watch`, { events: ["catalog_posted", "bidding_open", "starts_today", "results"] });
+    else await api.delete(`/api/auctions/${id}/watch`);
+  }
+  return remember(ALERTS, id, on);
+}
+
+export async function setHipWatch(id: string, on: boolean): Promise<string[]> {
+  if (UUID.test(id)) {
+    if (on) await api.post(`/api/auctions/hips/${id}/watch`, {});
+    else await api.delete(`/api/auctions/hips/${id}/watch`);
+  }
+  return remember(WATCHES, id, on);
+}
+
+/** Real sale from GET /api/auctions/:id. Example rows only when that call is missing and the id is a sample. */
 export async function loadSale(id: string, signal?: AbortSignal): Promise<{ sale: HubSale | null; hips: HubHip[]; example: boolean }> {
   try {
-    const body = await api.get<unknown>(`/api/auction/sales/${encodeURIComponent(id)}`, { signal });
-    const bag = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    const [detail, list] = await Promise.all([
+      api.get<unknown>(`/api/auctions/${encodeURIComponent(id)}`, { signal }),
+      api.get<unknown>(`/api/auctions/${encodeURIComponent(id)}/hips`, { signal }).catch((error) => {
+        if (signal?.aborted) throw error;
+        return { hips: [] };
+      }),
+    ]);
+    const bag = detail && typeof detail === "object" ? (detail as Record<string, unknown>) : {};
     const sale = asSale(bag.sale ?? bag);
-    const list = Array.isArray(bag.hips) ? bag.hips : [];
-    const hips = list.map(asHip).filter((hip): hip is HubHip => !!hip);
+    const rows = list && typeof list === "object" && Array.isArray((list as Record<string, unknown>).hips) ? ((list as Record<string, unknown>).hips as unknown[]) : [];
+    const hips = rows.map(asHip).filter((hip): hip is HubHip => !!hip);
     if (sale) return { sale, hips, example: false };
   } catch (error) {
     if (signal?.aborted) throw error;

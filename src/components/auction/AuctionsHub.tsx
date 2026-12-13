@@ -5,13 +5,12 @@ import {
   alertsOn,
   countdown,
   dateRange,
-  featuredFor,
   loadHub,
-  salesFor,
-  toggleAlert,
+  setSaleAlert,
   type FeaturedHorse,
   type HubSale,
 } from "./hubData";
+import { hipCount } from "./format";
 import type { CatalogBreed } from "./types";
 import "./hub.css";
 
@@ -34,18 +33,16 @@ export default function AuctionsHub() {
   const [params, setParams] = useSearchParams();
   const breed: CatalogBreed = params.get("breed") === "thoroughbred" ? "thoroughbred" : "quarter_horse";
   const [alerts, setAlerts] = useState<string[]>(() => alertsOn());
-  const [live, setLive] = useState<HubSale | null>(salesFor(breed).live);
-  const [upcoming, setUpcoming] = useState<HubSale[]>(salesFor(breed).upcoming);
-  const [featured, setFeatured] = useState<FeaturedHorse[]>(featuredFor(breed));
-  const [example, setExample] = useState(true);
+  const [live, setLive] = useState<HubSale | null>(null);
+  const [upcoming, setUpcoming] = useState<HubSale[]>([]);
+  const [featured, setFeatured] = useState<FeaturedHorse[]>([]);
+  const [example, setExample] = useState(false);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    const seed = salesFor(breed);
-    setLive(seed.live);
-    setUpcoming(seed.upcoming);
-    setFeatured(featuredFor(breed));
+    setReady(false);
     loadHub(breed, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
@@ -53,10 +50,14 @@ export default function AuctionsHub() {
         setUpcoming(result.upcoming);
         setFeatured(result.featured);
         setExample(result.example);
+        setReady(true);
         setError("");
       })
       .catch((reason) => {
-        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Auctions could not be loaded.");
+        if (!controller.signal.aborted) {
+          setReady(true);
+          setError(reason instanceof Error ? reason.message : "Auctions could not be loaded.");
+        }
       });
     return () => controller.abort();
   }, [breed]);
@@ -72,8 +73,14 @@ export default function AuctionsHub() {
     setParams(copy, { replace: true });
   }
 
-  function alertFor(id: string) {
-    setAlerts(toggleAlert(id));
+  async function alertFor(id: string) {
+    const on = !alerts.includes(id);
+    try {
+      setAlerts(await setSaleAlert(id, on));
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "That alert could not be saved.");
+    }
   }
 
   return (
@@ -93,6 +100,7 @@ export default function AuctionsHub() {
         ))}
       </div>
 
+      {!ready && !error && <p role="status">Loading auctions…</p>}
       {example && (
         <p className="hub-example" role="note">
           Example auctions. These sales, horses, and countdowns are sample data, not a real auction.
@@ -100,7 +108,7 @@ export default function AuctionsHub() {
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      {live ? (
+      {ready && live ? (
         <section className="hub-hero" aria-labelledby="hub-live-title">
           <p className="hub-kicker">
             <span className="hub-live-dot" aria-hidden="true" />
@@ -111,22 +119,22 @@ export default function AuctionsHub() {
             {live.house} · {dateRange(live)} · {live.location}
           </p>
           <p className="hub-count">
-            <span className="hub-chip is-format">{live.format}</span> {live.hips} hips · {countdown(live.start, live.end)}
+            <span className="hub-chip is-format">{live.format}</span> {hipCount(live.hips)} · {countdown(live.start, live.end)}
           </p>
           <div className="hub-hero-actions">
             <AlertButton on={alerts.includes(live.id)} onToggle={() => alertFor(live.id)} name={live.name} />
             <Link className="btn btn-quiet" to={`/auctions/${encodeURIComponent(live.id)}`}>Open sale</Link>
           </div>
         </section>
-      ) : (
+      ) : ready ? (
         <section className="hub-hero">
           <p className="hub-kicker">Happening now / Bidding open</p>
           <h1>No sale is open for bidding</h1>
           <p className="hub-meta">Upcoming sales for this breed are listed below.</p>
         </section>
-      )}
+      ) : null}
 
-      <section className="hub-block" aria-labelledby="hub-upcoming">
+      {ready && <section className="hub-block" aria-labelledby="hub-upcoming">
         <h2 id="hub-upcoming">Upcoming sales</h2>
         {upcoming.length === 0 && <p className="hub-meta">No upcoming sales for this breed.</p>}
         <ul className="hub-list">
@@ -144,7 +152,7 @@ export default function AuctionsHub() {
                     {sale.house} · {dateRange(sale)} · {sale.location}
                   </p>
                   <p className="hub-count">
-                    <span className="hub-chip is-format">{sale.format}</span> {sale.hips} hips · {countdown(sale.start, sale.end)}
+                    <span className="hub-chip is-format">{sale.format}</span> {hipCount(sale.hips)} · {countdown(sale.start, sale.end)}
                   </p>
                   <AlertButton on={alerts.includes(sale.id)} onToggle={() => alertFor(sale.id)} name={sale.name} />
                 </div>
@@ -152,9 +160,9 @@ export default function AuctionsHub() {
             );
           })}
         </ul>
-      </section>
+      </section>}
 
-      <section className="hub-block" aria-labelledby="hub-featured">
+      {featured.length > 0 && <section className="hub-block" aria-labelledby="hub-featured">
         <h2 id="hub-featured">Featured horses</h2>
         <div className="hub-shelf">
           {featured.map((horse) => (
@@ -183,7 +191,7 @@ export default function AuctionsHub() {
             </Link>
           ))}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

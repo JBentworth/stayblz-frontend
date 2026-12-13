@@ -25,6 +25,16 @@ export function horseName(name: unknown): string {
   return text || "Unnamed";
 }
 
+export function hipCount(count: number): string {
+  return count === 1 ? "1 hip" : `${count} hips`;
+}
+
+export function saleFormatLabel(format: string): string {
+  if (format === "live") return "Live";
+  if (format === "mixed") return "Mixed";
+  return "Digital";
+}
+
 export function textOf(value: unknown): string {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   if (typeof value !== "string") return "";

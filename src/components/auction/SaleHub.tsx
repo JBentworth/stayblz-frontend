@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { SaleHips } from "./AuctionsPages";
+import { hipCount, saleFormatLabel } from "./format";
 import ShareSheet, { stayblzPreviewTitle, usePagePreview } from "./ShareSheet";
 import {
   alertsOn,
@@ -8,8 +9,8 @@ import {
   dateRange,
   loadSale,
   saleById,
-  toggleAlert,
-  toggleWatch,
+  setHipWatch,
+  setSaleAlert,
   watchesOn,
   type HubHip,
   type HubSale,
@@ -49,8 +50,8 @@ function SaleView({ sale, hips, example }: { sale: HubSale; hips: HubHip[]; exam
 
   const title = stayblzPreviewTitle(sale.name);
   const description = example
-    ? `${sale.format === "live" ? "Live" : "Digital"} sale on Stayblz. ${sale.hips} hips. Example listing until auction records are loaded.`
-    : `${sale.format === "live" ? "Live" : "Digital"} sale on Stayblz. ${sale.hips} hips.`;
+    ? `${saleFormatLabel(sale.format)} sale on Stayblz. ${hipCount(sale.hips)}. Example listing until auction records are loaded.`
+    : `${saleFormatLabel(sale.format)} sale on Stayblz. ${hipCount(sale.hips)}.`;
   usePagePreview(title, description);
 
   const sires = unique(hips.map((hip) => hip.sire));
@@ -87,7 +88,7 @@ function SaleView({ sale, hips, example }: { sale: HubSale; hips: HubHip[]; exam
           {sale.house} · {dateRange(sale)} · {sale.location}
         </p>
         <p className="hub-count">
-          <span className="hub-chip is-format">{sale.format}</span> {sale.hips} hips · {countdown(sale.start, sale.end)}
+          <span className="hub-chip is-format">{sale.format}</span> {hipCount(sale.hips)} · {countdown(sale.start, sale.end)}
         </p>
         {example && <p className="hub-example" role="note">Example sale page. These hips are sample data, not a real catalog.</p>}
         <div className="hub-sale-actions">
@@ -101,7 +102,10 @@ function SaleView({ sale, hips, example }: { sale: HubSale; hips: HubHip[]; exam
             className="hub-alert"
             aria-pressed={alerts.includes(sale.id)}
             aria-label={`Alert me about ${sale.name}`}
-            onClick={() => setAlerts(toggleAlert(sale.id))}
+            onClick={() => {
+              const on = !alerts.includes(sale.id);
+              void setSaleAlert(sale.id, on).then(setAlerts).catch(() => undefined);
+            }}
           >
             <span className="hub-switch" aria-hidden="true" />
             Alert me
@@ -153,7 +157,10 @@ function SaleView({ sale, hips, example }: { sale: HubSale; hips: HubHip[]; exam
               key={hip.id}
               hip={hip}
               watched={watches.includes(hip.id)}
-              onWatch={() => setWatches(toggleWatch(hip.id))}
+              onWatch={() => {
+                const on = !watches.includes(hip.id);
+                void setHipWatch(hip.id, on).then(setWatches).catch(() => undefined);
+              }}
             />
           ))}
         </ul>
