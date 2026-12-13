@@ -431,18 +431,23 @@ export default function StayblzTV() {
                 </span>
               )}
                 <span className="tvg-bar-title">
-                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
+                {watching ? (jumpedTitle(watching.heading, params.get("race"), params.get("approx") === "1") || `${watching.heading} · ${broadcastDate(watching)}`) : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
               </span>
               {watching && (
                 <RaceSheet
                   races={videoRaces}
-                  onJump={(seconds) => setParam({ watch: watching.id, t: seconds > 0 ? String(seconds) : "" })}
+                  onJump={(race) => setParam({
+                    watch: watching.id,
+                    t: race.startSec ? String(race.startSec) : "",
+                    race: String(race.number),
+                    approx: race.label === "Approx" || race.confidence === "medium" ? "1" : "",
+                  })}
                 />
               )}
               {(watching || (current && !passNeeded)) && <VolumeControl key={watching?.id ?? current?.id} screen={screenRef} />}
               {watching && (
-                <button type="button" className="tvg-btn tvg-btn-primary tvg-back-live" onClick={() => watch("")}>
-                  {live ? <LiveIcon /> : <CloseIcon />} {backLabel}
+                <button type="button" className="tvg-icon-btn tvg-back-live" aria-label={backLabel} onClick={() => watch("")}>
+                  <CloseIcon />
                 </button>
               )}
             </div>
@@ -550,9 +555,8 @@ export default function StayblzTV() {
             <WatchingPanel
               video={watching}
               channel={channelName(watching.channelId)}
-              backLabel={backLabel}
               startSec={startSec}
-              onBack={() => watch("")}
+              jumped={jumpedTitle(watching.heading, params.get("race"), params.get("approx") === "1")}
             />
           ) : (
           <>
@@ -1102,7 +1106,13 @@ function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVi
 }
 
 /** Side panel while a YouTube replay plays in the main screen. */
-function WatchingPanel({ video: v, channel, backLabel, startSec, onBack }: { video: YouTubeVideo; channel: string; backLabel: string; startSec: number; onBack: () => void }) {
+function jumpedTitle(heading: string, race: string | null, approx: boolean) {
+  if (!race) return "";
+  const place = heading.split(" · ")[0] || heading;
+  return `${place} · Race ${race}${approx ? " · Approx start" : ""}`;
+}
+
+function WatchingPanel({ video: v, channel, startSec, jumped }: { video: YouTubeVideo; channel: string; startSec: number; jumped: string }) {
   const views = viewCount(v.views);
   return (
     <>
@@ -1110,7 +1120,7 @@ function WatchingPanel({ video: v, channel, backLabel, startSec, onBack }: { vid
         <span className="tvg-label">Now playing</span>
         <span className="tvg-chip is-replay">Replay</span>
       </div>
-      <h2 className="tvg-now">{v.heading}</h2>
+      <h2 className="tvg-now">{jumped || v.heading}</h2>
       <p className="tvg-side-time">{broadcastDate(v)}</p>
       <dl className="tvg-facts tvg-side-facts">
         <div><dt>Channel</dt><dd>{channel}</dd></div>
@@ -1124,9 +1134,6 @@ function WatchingPanel({ video: v, channel, backLabel, startSec, onBack }: { vid
         <p>
           <a href={watchUrl(v.id, startSec)} target="_blank" rel="noopener noreferrer">Open on YouTube</a> · {v.title}
         </p>
-        <button type="button" className="tvg-btn tvg-btn-primary" onClick={onBack}>
-          {backLabel}
-        </button>
       </div>
     </>
   );

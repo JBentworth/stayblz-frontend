@@ -81,8 +81,9 @@ test("a broadcast lists its races inside the player and a jump keeps the start t
     await page.screenshot({ path: `/opt/cursor/artifacts/tv-races-row-${width}.png` });
     await page.screenshot({ path: `/opt/cursor/artifacts/tv-races-alert-${width}.png` });
   }
-  await sheet.getByRole("button", { name: "Watch this race" }).click();
+  await sheet.getByRole("button", { name: "Watch this race", exact: true }).click();
   await expect(page).toHaveURL(/t=120/);
+  await expect(page.getByText("Los Alamitos · Race 4 · Approx start").first()).toBeVisible();
   await expect(page.locator(".tv-embed")).toHaveAttribute("src", /start=120/);
   await expect(page.getByRole("link", { name: "Open on YouTube" })).toHaveAttribute("href", /t=120/);
   for (const width of widths) {

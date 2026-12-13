@@ -34,37 +34,54 @@ export function useVideoRaces(videoId: string, enabled: boolean) {
   return races;
 }
 
-export function RaceSheet({ races, onJump }: { races: BroadcastRace[]; onJump: (startSec: number) => void }) {
+function shortBreed(breed?: string | null) {
+  if (!breed) return "";
+  if (/quarter/i.test(breed)) return "QH";
+  if (/thoroughbred/i.test(breed)) return "TB";
+  if (/harness|standard/i.test(breed)) return "SB";
+  return breed;
+}
+
+function shortDistance(distance?: string) {
+  return (distance ?? "").replace(/yards?/i, "yd").replace(/\s+/g, " ").trim();
+}
+
+export function RaceSheet({ races, onJump }: { races: BroadcastRace[]; onJump: (race: BroadcastRace) => void }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState("");
-  const host = typeof document === "undefined" ? null : document.querySelector(".tvg-screen");
-  if (!races.length) return null;
+  if (!races.length || typeof document === "undefined") return null;
   return (
     <>
       <button type="button" className="tvg-btn tvg-races-btn" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         Races · {races.length}
       </button>
-      {open && host && createPortal(
-        <div className="tvg-race-dock">
-          <div className="tvg-race-sheet gx-glass" role="dialog" aria-modal="false" aria-labelledby="tvg-races-title">
+      {open && createPortal(
+        <div className="tvg-race-layer">
+          <button type="button" className="tvg-scrim" aria-label="Close races" onClick={() => setOpen(false)} />
+          <div className="tvg-race-sheet gx-glass" role="dialog" aria-modal="true" aria-labelledby="tvg-races-title">
             <header className="tvg-race-bar">
               <h2 id="tvg-races-title">Races · {races.length}</h2>
-              <button type="button" className="tvg-icon-btn" aria-label="Close races" onClick={() => setOpen(false)}>Close</button>
+              <button type="button" className="tvg-icon-btn" aria-label="Close races" onClick={() => setOpen(false)}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+              </button>
             </header>
             <ul className="tvg-race-list">
               {races.map((race) => {
                 const approx = race.label === "Approx" || race.confidence === "medium";
-                const details = [race.postTime && `Post ${race.postTime}`, race.breed, race.distance].filter(Boolean).join(" · ");
                 const shown = expanded === race.id;
+                const detail = [race.postTime && `Post ${race.postTime}`, shortBreed(race.breed), shortDistance(race.distance)].filter(Boolean).join(" · ");
                 return (
                   <li key={race.id} className="tvg-race-card gx-glass">
-                    <button type="button" className="tvg-race-jump" aria-expanded={shown} onClick={() => setExpanded(shown ? "" : race.id)}>
-                      <strong>Race {race.number}</strong>
-                      <span>{details}</span>
-                      {approx && <em>Approx</em>}
-                    </button>
+                    <div className="tvg-race-row">
+                      <button type="button" className="tvg-race-jump" aria-expanded={shown} onClick={() => setExpanded(shown ? "" : race.id)}>
+                        <strong>Race {race.number}{approx ? " · Approx" : ""}</strong>
+                        <small>{detail}</small>
+                      </button>
+                      <button type="button" className="tvg-watch-pill" onClick={() => { onJump(race); setOpen(false); }}>Watch</button>
+                    </div>
                     {shown && (
                       <div className="tvg-race-body">
+                        <button type="button" className="tvg-watch-pill is-solid" onClick={() => { onJump(race); setOpen(false); }}>Watch this race</button>
                         {(race.runners ?? []).map((runner) => (
                           <div key={`${race.id}-${runner.program}-${runner.horse}`} className="tvg-race-runner">
                             <strong>{runner.horse}</strong>
@@ -72,7 +89,6 @@ export function RaceSheet({ races, onJump }: { races: BroadcastRace[]; onJump: (
                             {runner.horse && <AlertBell kind="horse" targetId={runner.horse} label={runner.horse}>Alert me when {runner.horse} runs</AlertBell>}
                           </div>
                         ))}
-                        <button type="button" className="tvg-watch-pill" onClick={() => { onJump(race.startSec ?? 0); setOpen(false); }}>Watch this race</button>
                       </div>
                     )}
                   </li>
@@ -81,7 +97,7 @@ export function RaceSheet({ races, onJump }: { races: BroadcastRace[]; onJump: (
             </ul>
           </div>
         </div>,
-        host,
+        document.body,
       )}
     </>
   );

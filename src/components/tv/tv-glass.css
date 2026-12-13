@@ -268,7 +268,10 @@
   backdrop-filter: blur(16px);
 }
 .tvg-screen-bar .tvg-onscreen { position: static; flex: none; }
-.tvg-bar-title { flex: 1; min-width: 0; font-size: 0.84rem; font-weight: 650; color: var(--gx-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvg-bar-title { flex: 1; min-width: 0; font-size: 0.84rem; font-weight: 650; color: var(--gx-text); }
+.tvg-screen-bar { background: color-mix(in srgb, var(--gx-surface-solid, #fff) 88%, transparent); }
+.tvg-back-live.tvg-icon-btn { width: 44px; height: 44px; }
+.tvg-race-bar .tvg-icon-btn { width: 44px; height: 44px; }
 .tvg-screen.has-bar .tvg-player { position: relative; inset: auto; width: 100%; aspect-ratio: 16 / 9; }
 .tvg-screen-bar .tvg-btn { width: auto; flex: none; }
 .tvg-back-live { flex: none; height: 44px; padding: 0 14px; }
@@ -799,23 +802,27 @@
 .tvg-brand-poster small, .tvg-brand-poster b { font-size: 0.68rem; letter-spacing: 0.08em; font-weight: 800; }
 .tvg-brand-poster strong { font-size: 1rem; }
 .tvg-races-btn, .tvg-watch-pill, .tvg-race-jump { min-height: 44px; }
-.tvg-race-dock {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 52px;
-  bottom: 0;
-  z-index: 4;
+.tvg-race-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
   display: flex;
   align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
+.tvg-race-layer .tvg-scrim { position: absolute; inset: 0; border: 0; background: rgba(8, 16, 14, 0.35); }
 .tvg-race-sheet {
-  width: 100%;
-  max-height: 100%;
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  max-height: min(78dvh, 720px);
   overflow: auto;
-  border-radius: 18px 18px 0 0;
+  border-radius: 22px 22px 0 0;
   color: var(--gx-text);
   background: var(--gx-surface-solid, #fff);
+  padding-bottom: 8px;
 }
 .tvg-race-bar {
   position: sticky;
@@ -832,13 +839,14 @@
 .tvg-race-bar h2 { margin: 0; font-size: 1rem; }
 .tvg-race-list { list-style: none; margin: 0; padding: 0 12px 12px; display: grid; gap: 8px; }
 .tvg-race-card { padding: 8px; border-radius: 16px; }
+.tvg-race-row { display: flex; align-items: center; gap: 8px; }
 .tvg-race-jump {
-  width: 100%;
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  min-height: 48px;
+  padding: 8px 4px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -846,7 +854,16 @@
   text-align: left;
   cursor: pointer;
 }
-.tvg-race-jump span { flex: 1; min-width: 0; color: var(--gx-muted); font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvg-race-jump small { color: var(--gx-muted); font-size: 0.84rem; }
+.tvg-watch-pill.is-solid {
+  width: 100%;
+  justify-content: center;
+  border: 0;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink, #fff);
+  cursor: pointer;
+}
+.tvg-race-body .tv-bell { width: 100%; justify-content: center; background: transparent; }
 .tvg-race-jump em {
   flex: none;
   font-style: normal;
