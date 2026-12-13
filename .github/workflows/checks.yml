@@ -23,5 +23,7 @@ jobs:
         run: npx tsc -b --pretty false
       - name: Build
         run: npx vite build
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
       - name: Tests
         run: npx playwright test tests/security-headers.spec.ts tests/filing-wizard.spec.ts
