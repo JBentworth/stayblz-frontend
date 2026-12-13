@@ -701,24 +701,27 @@ export default function StayblzTV() {
           <ul className="tvg-grid">
             {tracksLive.map((x) => {
               const on = !watching && current?.id === x.id;
+              const heading = liveHeading(x) || "Live race";
+              const place = (x.track || x.name || "").trim();
+              const eyebrow = place && !heading.toLowerCase().startsWith(place.toLowerCase()) ? place : "";
               return (
                 <li key={x.id}>
                   <article className={`tvg-card${on ? " is-playing" : ""}`}>
                     <button type="button" className="tvg-thumb" onClick={() => playLive(x.id)} aria-label={`Watch live: ${x.name}`} aria-current={on || undefined}>
                       <span className="tvg-brand-poster">
-                        <small>{x.track || x.name}</small>
-                        <strong>{liveHeading(x) || "Live race"}</strong>
+                        {eyebrow ? <small>{eyebrow}</small> : null}
+                        <strong>{heading}</strong>
                         <b>STAYBLZ.</b>
                       </span>
                       <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
                       <span className="tvg-thumb-top" aria-hidden="true">
-                        <span className="tvg-chip">{liveHeading(x) || "Live"}</span>
+                        <span className="tvg-chip">{heading}</span>
                       </span>
                       {on && <span className="tvg-duration is-playing" aria-hidden="true">Now playing</span>}
                     </button>
                     <div className="tvg-card-body">
                       <div className="tvg-card-title">
-                        <h3>{liveHeading(x) || x.title}</h3>
+                        <h3>{heading}</h3>
                       </div>
                       <p className="tvg-meta">
                         {[

@@ -274,7 +274,7 @@ test("replays open on the track channels; the Channel menu groups them by breed;
     const pills = page.getByRole("group", { name: "Show" });
     const tops = await pills.locator("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
     if (width === 390) expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(8);
-    await page.getByRole("region", { name: "Replays" }).screenshot({ path: `/opt/cursor/artifacts/tv-replay-filters-${width}.png` });
+    await page.screenshot({ path: `/opt/cursor/artifacts/tv-replay-filters-${width}.png` });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -455,7 +455,12 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
   await expect(liveNow.locator(".tvg-card.is-playing")).toContainText("Los Alamitos · Race 4");
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await liveNow.screenshot({ path: `/opt/cursor/artifacts/tv-live-title-${width}.png` });
+    if (width >= 1280) {
+      const section = await liveNow.boundingBox();
+      const boxes = await liveNow.locator(".tvg-card").evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().width));
+      expect(boxes.reduce((sum, width) => sum + width, 0)).toBeGreaterThan((section?.width ?? 0) * 0.8);
+    }
+    await page.screenshot({ path: `/opt/cursor/artifacts/tv-live-title-${width}.png` });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(liveNow.locator(".tvg-brand-poster").first()).toContainText("Los Alamitos");
