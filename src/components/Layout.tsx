@@ -119,6 +119,13 @@ const MarketIcon = () => (
     <circle cx="7.5" cy="7.5" r="1.5" />
   </svg>
 );
+/** A sale catalog (Auctions). */
+const AuctionIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M6 3h9a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z" />
+    <path d="M9 8h6M9 12h6" />
+  </svg>
+);
 /** A horse's head (Stayblz Stallions). */
 const StallionIcon = () => (
   <svg {...ICON_PROPS}>
@@ -261,6 +268,7 @@ const GROUPS = [
       { to: "/community", label: "Feeds", icon: <FeedIcon /> },
       { to: "/marketplace", label: "Marketplace", icon: <MarketIcon /> },
       { to: "/stallions", label: "Stallions", icon: <StallionIcon /> },
+      { to: "/auctions", label: "Auctions", icon: <AuctionIcon /> },
       { to: "/tv", label: TV_NAME, icon: <TvIcon /> },
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
     ],
@@ -702,7 +710,11 @@ export default function Layout() {
             value={query}
             autoComplete="off"
             onFocus={() => setSuggestOpen(true)}
-            onBlur={() => setSuggestOpen(false)}
+            onBlur={(e) => {
+              const next = e.relatedTarget;
+              if (next instanceof Node && e.currentTarget.closest("form")?.contains(next)) return;
+              setSuggestOpen(false);
+            }}
             onChange={(e) => {
               setQuery(e.target.value);
               setSuggestOpen(true);

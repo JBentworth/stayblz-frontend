@@ -12,6 +12,16 @@ import {
   type RaceHit,
   type VirtualHit,
 } from "./quickSearchSources";
+import {
+  catalogDisplayTitle,
+  catalogHitLine,
+  catalogHitPath,
+  catalogPedigreeLine,
+  catalogReasonLabel,
+  searchCatalog,
+  type CatalogSearchHit,
+} from "../auction/saleCatalog";
+import SearchMiss from "./SearchMiss";
 import { Avatar, Icon } from "./ui";
 
 export type Suggestion =
@@ -21,17 +31,18 @@ export type Suggestion =
   | { kind: "race-horse"; id: string; to: string; label: string }
   | { kind: "older-horse"; id: string; to: string; label: string }
   | { kind: "published-horse"; id: string; to: string; label: string }
+  | { kind: "catalog"; id: string; to: string; label: string }
   | { kind: "all-members"; id: string; to: string; label: string }
   | { kind: "records"; id: string; to: string; label: string };
 
 /** Opening one of these finds that exact horse or person (the rest are "see all" links). */
-export const DIRECT_KINDS: Suggestion["kind"][] = ["person", "horse", "virtual", "race-horse", "older-horse", "published-horse"];
+export const DIRECT_KINDS: Suggestion["kind"][] = ["person", "horse", "virtual", "race-horse", "older-horse", "published-horse", "catalog"];
 
 /**
  * Members and their horses, plus everywhere else a horse is found: your Virtual Stayblz list, US & Canada race data
  * (last 30 days), older US & Canada horses (race history and FormFav profiles) and the earlier published racing records.
  */
-export type QuickResults = SearchResults & { virtual: VirtualHit[]; raceHorses: RaceHit[]; older: OlderHit[]; published: PublishedHit[] };
+export type QuickResults = SearchResults & { virtual: VirtualHit[]; raceHorses: RaceHit[]; older: OlderHit[]; published: PublishedHit[]; catalog: CatalogSearchHit[] };
 
 const raceId = (h: RaceHit) => `${h.code}|${h.name}`;
 
@@ -57,8 +68,9 @@ export function useQuickSearch(query: string, enabled: boolean) {
     setLoading(true);
     const t = window.setTimeout(() => {
       // Each place shows as soon as it answers; "no results" / "unavailable" only once all have.
-      let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [], older: [], published: [] };
-      const parts = text.length >= 3 ? 5 : 3;
+      let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [], older: [], published: [], catalog: [] };
+      const withRaces = text.length >= 3;
+      const parts = (withRaces ? 5 : 3) + 1;
       let settled = 0;
       let answered = 0;
       const finish = (patch?: Partial<QuickResults>) => {
@@ -79,9 +91,10 @@ export function useQuickSearch(query: string, enabled: boolean) {
         }
       };
       community.search(text, c.signal).then((r) => finish({ people: r.people, horses: r.horses }), () => finish());
+      searchCatalog(text, c.signal).then((catalog) => finish({ catalog }), () => finish());
       (userId ? searchMyVirtual(text, userId, c.signal) : Promise.resolve([])).then((v) => finish({ virtual: v }), () => finish());
       searchPublishedHorses(text, c.signal).then((r) => finish({ published: r }), () => finish());
-      if (parts === 5) {
+      if (withRaces) {
         const race = window.setTimeout(() => searchRaceHorses(text, c.signal).then((r) => finish({ raceHorses: r }), () => finish()), 220);
         // Older horses also ask FormFav's own search: wait a little longer so fast typing doesn't spend the allowance.
         const older = window.setTimeout(() => searchOlderHorses(text, c.signal).then((r) => finish({ older: r }), () => finish()), 420);
@@ -105,6 +118,10 @@ export function useQuickSearch(query: string, enabled: boolean) {
     for (const h of results?.raceHorses ?? []) items.push({ kind: "race-horse", id: raceId(h), to: h.to, label: h.name });
     for (const h of results?.older ?? []) items.push({ kind: "older-horse", id: h.key, to: h.to, label: h.name });
     for (const h of results?.published ?? []) items.push({ kind: "published-horse", id: h.id, to: h.to, label: h.name });
+    const horseHits = (results?.horses.length ?? 0) + (results?.virtual.length ?? 0) + (results?.raceHorses.length ?? 0) + (results?.older.length ?? 0) + (results?.published.length ?? 0);
+    if (horseHits < 3) {
+      for (const h of results?.catalog ?? []) items.push({ kind: "catalog", id: `${h.catalogPageId}:${h.matchReason}`, to: catalogHitPath(h), label: h.displayName });
+    }
     items.push({ kind: "all-members", id: "all-members", to: `/community?tab=members&q=${encodeURIComponent(text)}`, label: "See all matching members" });
     items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
   }
@@ -159,7 +176,9 @@ export function SearchSuggestions({
   const raceHorses = results?.raceHorses ?? [];
   const older = results?.older ?? [];
   const published = results?.published ?? [];
-  const total = people.length + horses.length + virtual.length + raceHorses.length + older.length + published.length;
+  const horseHits = horses.length + virtual.length + raceHorses.length + older.length + published.length;
+  const catalog = horseHits < 3 ? (results?.catalog ?? []) : [];
+  const total = people.length + horseHits + catalog.length;
   const indexOf = (kind: Suggestion["kind"], itemId: string) => items.findIndex((i) => i.kind === kind && i.id === itemId);
   const empty = !loading && !failed && results && !total;
   const row = (index: number) => ({
@@ -176,17 +195,18 @@ export function SearchSuggestions({
 
   return (
     <div className="gx-suggest gx-glass" id={id} role="listbox" aria-label="Search suggestions" ref={listRef}>
-      <div className="gx-suggest-status" aria-live="polite">
-        {loading ? (
-          <><span className="gx-suggest-spinner" aria-hidden="true" /> Searching members, horses and race data…</>
-        ) : failed ? (
-          "Suggestions are unavailable. Press Enter to search the racing overview."
-        ) : empty ? (
-          <>No members or horses match “{text}”.</>
-        ) : (
-          <>{total} match{total === 1 ? "" : "es"}</>
-        )}
-      </div>
+      {!empty && (
+        <div className="gx-suggest-status" aria-live="polite">
+          {loading && total === 0 ? (
+            <><span className="gx-suggest-spinner" aria-hidden="true" /> Searching members, horses and race data…</>
+          ) : failed ? (
+            "Suggestions are unavailable. Press Enter to search the racing overview."
+          ) : (
+            <>{total} match{total === 1 ? "" : "es"}</>
+          )}
+        </div>
+      )}
+      {empty && <SearchMiss query={text} />}
 
       {people.length > 0 && (
         <div className="gx-suggest-group" role="group" aria-label="Members">
@@ -285,6 +305,26 @@ export function SearchSuggestions({
                   <strong><Highlight text={h.name} query={text} /></strong>
                   <small>{h.facts}</small>
                 </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {catalog.length > 0 && (
+        <div className="gx-suggest-group" role="group" aria-label="From sale catalogs">
+          <div className="gx-suggest-head"><Icon.Horse /> From sale catalogs</div>
+          {catalog.map((hit) => {
+            const i = indexOf("catalog", `${hit.catalogPageId}:${hit.matchReason}`);
+            return (
+              <div key={`${hit.catalogPageId}:${hit.matchReason}`} {...row(i)}>
+                <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Horse /></span>
+                <span className="gx-suggest-text gx-catalog-lines">
+                  <strong><Highlight text={catalogDisplayTitle(hit)} query={text} /></strong>
+                  <small>{catalogHitLine(hit)}</small>
+                  <small>{catalogPedigreeLine(hit)}</small>
+                </span>
+                <span className="gx-catalog-reason">{catalogReasonLabel(hit.matchReason)}</span>
               </div>
             );
           })}

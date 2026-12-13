@@ -79,6 +79,10 @@ const BillingAdmin = page(() => import("./pages/admin/BillingAdmin"));
 const CarePage = page(() => import("./care/CarePage"));
 const InvitesPage = page(() => import("./care/InvitesPage"));
 const InvitePage = page(() => import("./care/InvitePage"));
+const Auctions = page(() => import("./pages/Auctions"));
+const CatalogPage = page(() => import("./components/auction/CatalogPage"));
+const SaleCatalogRoute = page(() => import("./components/auction/SaleCatalogPage"));
+const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
 
 // Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
 if (sessionHint() === "in") Dashboard.preload();
@@ -323,6 +327,9 @@ export default function App() {
         <Route path="/stallions/*" element={<Stallions />} />
         <Route path="/workout-horses/:id" element={<WorkoutHorsePage />} />
         <Route path="/tv/workouts/:workoutId" element={<StayblzTV />} />
+        <Route path="/auctions/*" element={<Auctions />} />
+        <Route path="/auction/hips/:id" element={<CatalogPage />} />
+        <Route path="/auction/catalog/:horseId/:pageId" element={<SaleCatalogRoute />} />
         <Route path="/tv" element={<StayblzTV />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}
         <Route path="/subscription" element={<Navigate to="/billing/plans" replace />} />
@@ -398,6 +405,7 @@ export default function App() {
             <Route path="/admin/racing" element={<RacingAdmin />} />
             <Route path="/admin/racing/days/:id" element={<RaceDayEditor />} />
             <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
+            <Route path="/admin/auction" element={canUse(user, "superadmin") ? <AuctionAdmin /> : <StatusPage kind="not-found" />} />
           </>
         )}
         <Route

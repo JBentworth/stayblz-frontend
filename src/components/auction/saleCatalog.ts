@@ -1,0 +1,839 @@
+import { ApiError, api } from "../../api";
+import { auctionExamplesEnabled, auctionMissing } from "./api";
+import { safeHttp, textOf } from "./format";
+
+/** Fixture id for the labelled Hip 155 page (Omaha Beach x Blenheim Palace). */
+export const FIXTURE_CATALOG_ID = "fixture-ft-155";
+
+export interface CatalogHorse {
+  name: string;
+  href?: string;
+  year?: string;
+}
+
+export interface CatalogPedigree {
+  subject: string;
+  sire: CatalogHorse;
+  dam: CatalogHorse;
+  ss: CatalogHorse;
+  sd: CatalogHorse;
+  ds: CatalogHorse;
+  dd: CatalogHorse;
+  sss: CatalogHorse;
+  ssd: CatalogHorse;
+  sds: CatalogHorse;
+  sdd: CatalogHorse;
+  dss: CatalogHorse;
+  dsd: CatalogHorse;
+  dds: CatalogHorse;
+  ddd: CatalogHorse;
+}
+
+export interface CatalogEntry {
+  name: string;
+  sexSire: string;
+  blackType: boolean;
+  grades: string[];
+  indent: number;
+  earnings: string;
+  updated: { old: string; new: string } | null;
+  detail: string;
+  href?: string;
+}
+
+/** One span of catalog type. Emphasis comes from the data, not from guessing at the words. */
+export interface CatalogRun {
+  text: string;
+  bold?: boolean;
+  caps?: boolean;
+  strike?: boolean;
+  updated?: boolean;
+  grade?: boolean;
+}
+
+export interface CatalogBlock {
+  runs: CatalogRun[];
+  indentLevel: number;
+  updatedMarker?: boolean;
+}
+
+export interface CatalogDam {
+  label: string;
+  paragraphs: CatalogBlock[];
+}
+
+export interface CatalogRecord {
+  starts: number | null;
+  wins: number | null;
+  places: number | null;
+  shows: number | null;
+  earnings: number | null;
+  currency: string;
+}
+
+export interface SaleCatalogPage {
+  id: string;
+  hip: string;
+  barn: string;
+  consignor: string;
+  title: string;
+  foalingDate: string;
+  pedigree: CatalogPedigree;
+  sireParagraph: CatalogBlock;
+  dams: CatalogDam[];
+  footerFlags: string[];
+  dateCode: string;
+  result: { status: string; price: number | null; currency: string; buyer: string } | null;
+  officialCatalogUrl: string;
+  saleName: string;
+  saleDate: string;
+  horseId: string | null;
+  /** known: render each run's bold and caps. unknown: the catalog has no font data, so the sheet stays plain. */
+  emphasis: "known" | "unknown";
+  racingAs: { name: string; href?: string; record: CatalogRecord | null } | null;
+}
+
+const EMPTY_HORSE: CatalogHorse = { name: "" };
+
+function record(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function str(value: unknown): string {
+  return textOf(value);
+}
+
+function num(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+
+function horseFrom(value: unknown): CatalogHorse {
+  if (typeof value === "string") return { name: value.trim() };
+  const bag = record(value);
+  if (!bag) return { ...EMPTY_HORSE };
+  const horseId = str(bag.horseId ?? bag.horse_id);
+  const href = str(bag.href);
+  const safe = href.startsWith("/") && !href.startsWith("//") ? href : horseId ? `/racing/horses/${horseId}` : "";
+  return {
+    name: str(bag.name ?? bag.horseName) || "",
+    year: str(bag.year ?? bag.yob) || undefined,
+    href: safe || undefined,
+  };
+}
+
+function at(root: Record<string, unknown> | null, path: string[]): CatalogHorse {
+  let cur: unknown = root;
+  for (const key of path) {
+    const bag = record(cur);
+    if (!bag) return { ...EMPTY_HORSE };
+    cur = bag[key];
+  }
+  return horseFrom(cur);
+}
+
+function listedHorse(bag: Record<string, unknown> | null, key: string, listName: string, index: number, path: string[]): CatalogHorse {
+  const direct = bag ? horseFrom(bag[key]) : EMPTY_HORSE;
+  if (direct.name) return direct;
+  const nested = at(bag, path);
+  if (nested.name) return nested;
+  const list = bag && Array.isArray(bag[listName]) ? bag[listName] : [];
+  return list[index] ? horseFrom(list[index]) : { ...EMPTY_HORSE };
+}
+
+function pedigreeFrom(value: unknown, title: string): CatalogPedigree {
+  const bag = record(value);
+  return {
+    subject: str(bag?.subject ?? bag?.name) || title,
+    sire: listedHorse(bag, "sire", "grandparents", -1, ["sire"]),
+    dam: listedHorse(bag, "dam", "grandparents", -1, ["dam"]),
+    ss: listedHorse(bag, "ss", "grandparents", 0, ["sire", "sire"]),
+    sd: listedHorse(bag, "sd", "grandparents", 1, ["sire", "dam"]),
+    ds: listedHorse(bag, "ds", "grandparents", 2, ["dam", "sire"]),
+    dd: listedHorse(bag, "dd", "grandparents", 3, ["dam", "dam"]),
+    sss: listedHorse(bag, "sss", "greatGrandparents", 0, ["sire", "sire", "sire"]),
+    ssd: listedHorse(bag, "ssd", "greatGrandparents", 1, ["sire", "sire", "dam"]),
+    sds: listedHorse(bag, "sds", "greatGrandparents", 2, ["sire", "dam", "sire"]),
+    sdd: listedHorse(bag, "sdd", "greatGrandparents", 3, ["sire", "dam", "dam"]),
+    dss: listedHorse(bag, "dss", "greatGrandparents", 4, ["dam", "sire", "sire"]),
+    dsd: listedHorse(bag, "dsd", "greatGrandparents", 5, ["dam", "sire", "dam"]),
+    dds: listedHorse(bag, "dds", "greatGrandparents", 6, ["dam", "dam", "sire"]),
+    ddd: listedHorse(bag, "ddd", "greatGrandparents", 7, ["dam", "dam", "dam"]),
+  };
+}
+
+function emphasisMarks(value: unknown, into: string[]) {
+  const bag = record(value);
+  if (!bag) return;
+  const mark = str(bag.emphasis).toLowerCase();
+  if (mark) into.push(mark);
+  if (Array.isArray(bag.runs)) bag.runs.forEach((run) => emphasisMarks(run, into));
+  if (Array.isArray(bag.paragraphs)) bag.paragraphs.forEach((paragraph) => emphasisMarks(paragraph, into));
+}
+
+/** A page is unknown when the catalog sent no font weights, not when every run happens to be plain. */
+function emphasisFrom(bag: Record<string, unknown>): "known" | "unknown" {
+  const top = str(bag.emphasis).toLowerCase();
+  if (top === "unknown") return "unknown";
+  if (top === "known") return "known";
+  const marks: string[] = [];
+  if (Array.isArray(bag.paragraphs)) bag.paragraphs.forEach((paragraph) => emphasisMarks(paragraph, marks));
+  emphasisMarks(bag.sireParagraph, marks);
+  if (Array.isArray(bag.dams)) bag.dams.forEach((dam) => emphasisMarks(dam, marks));
+  if (marks.length > 0 && marks.every((mark) => mark === "unknown")) return "unknown";
+  return "known";
+}
+
+function plainBlock(block: CatalogBlock): CatalogBlock {
+  return { ...block, runs: block.runs.map((run) => ({ ...run, bold: false, caps: false })) };
+}
+
+function entryFrom(value: unknown): CatalogEntry | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const name = str(bag.name);
+  if (!name) return null;
+  const updatedBag = record(bag.updated);
+  const oldValue = str(updatedBag?.old);
+  const newValue = str(updatedBag?.new);
+  const href = str(bag.href);
+  const horseId = str(bag.horseId ?? bag.horse_id);
+  const safe = href.startsWith("/") && !href.startsWith("//") ? href : horseId ? `/racing/horses/${horseId}` : "";
+  const grades = Array.isArray(bag.grades) ? bag.grades.map((item) => str(item)).filter(Boolean) : [];
+  return {
+    name,
+    sexSire: str(bag.sexSire ?? bag.sex_sire ?? bag.by),
+    blackType: bag.blackType === true || bag.black_type === true,
+    grades,
+    indent: Math.max(0, Math.min(4, num(bag.indent) ?? 0)),
+    earnings: str(bag.earnings),
+    updated: oldValue && newValue ? { old: oldValue, new: newValue } : null,
+    detail: str(bag.detail ?? bag.text ?? bag.record),
+    href: safe || undefined,
+  };
+}
+
+function runFrom(value: unknown): CatalogRun | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const text = str(bag.text);
+  if (!text) return null;
+  return {
+    text,
+    bold: bag.bold === true,
+    caps: bag.caps === true,
+    strike: bag.strike === true,
+    updated: bag.updated === true,
+    grade: bag.grade === true,
+  };
+}
+
+function blockFrom(value: unknown): CatalogBlock | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const runs = (Array.isArray(bag.runs) ? bag.runs : []).map(runFrom).filter((run): run is CatalogRun => !!run);
+  if (!runs.length) return null;
+  return {
+    runs,
+    indentLevel: Math.max(0, num(bag.indentLevel ?? bag.indent) ?? 0),
+    updatedMarker: bag.updatedMarker === true || bag.updated_marker === true,
+  };
+}
+
+function sireFrom(value: unknown): CatalogBlock {
+  if (typeof value === "string" && value.trim()) return { indentLevel: 0, runs: [{ text: value.trim(), bold: true }] };
+  return blockFrom(value) ?? { indentLevel: 0, runs: [] };
+}
+
+/** Older payloads used a name plus blackType. Caps are not guessed from that flag. */
+function legacyBlocks(bag: Record<string, unknown>, entries: CatalogEntry[]): CatalogBlock[] {
+  const blocks: CatalogBlock[] = [];
+  const name = str(bag.name);
+  const by = str(bag.by ?? bag.sire);
+  const detail = str(bag.detail ?? bag.text ?? bag.summary);
+  const winner = bag.blackType === true || bag.black_type === true;
+  if (name || detail) {
+    const runs: CatalogRun[] = [];
+    if (name) runs.push({ text: name, caps: true, bold: winner });
+    if (by) runs.push({ text: `, by ${by}` });
+    if (detail) runs.push({ text: `${name || by ? ". " : ""}${detail}` });
+    blocks.push({ indentLevel: 0, runs });
+  }
+  for (const entry of entries) {
+    const runs: CatalogRun[] = [{ text: entry.name, bold: entry.blackType }];
+    if (entry.sexSire) runs.push({ text: ` (${entry.sexSire})` });
+    if (entry.detail) runs.push({ text: `. ${entry.detail}` });
+    if (entry.updated) {
+      runs.push({ text: " " }, { text: entry.updated.old, strike: true }, { text: " " }, { text: entry.updated.new, updated: true });
+    } else if (entry.earnings) runs.push({ text: `, ${entry.earnings}` });
+    blocks.push({ indentLevel: entry.indent, updatedMarker: !!entry.updated, runs });
+  }
+  return blocks;
+}
+
+function damFrom(value: unknown, index: number): CatalogDam | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const paragraphs = Array.isArray(bag.paragraphs)
+    ? bag.paragraphs.map(blockFrom).filter((block): block is CatalogBlock => !!block)
+    : legacyBlocks(bag, (Array.isArray(bag.entries) ? bag.entries : []).map(entryFrom).filter((entry): entry is CatalogEntry => !!entry));
+  if (!paragraphs.length) return null;
+  return {
+    label: str(bag.label) || `${index + 1}${index === 0 ? "st" : index === 1 ? "nd" : index === 2 ? "rd" : "th"} dam`,
+    paragraphs,
+  };
+}
+
+function resultFrom(value: unknown): SaleCatalogPage["result"] {
+  const bag = record(value);
+  if (!bag) return null;
+  const status = str(bag.status);
+  if (!status && num(bag.price) == null) return null;
+  return {
+    status,
+    price: num(bag.price),
+    currency: str(bag.currency) || "USD",
+    buyer: str(bag.buyer),
+  };
+}
+
+function recordFrom(value: unknown): CatalogRecord | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const starts = num(bag.starts);
+  const wins = num(bag.wins);
+  const places = num(bag.places);
+  const shows = num(bag.shows);
+  const earnings = num(bag.earnings);
+  if (starts == null && wins == null && places == null && shows == null && earnings == null) return null;
+  return {
+    starts,
+    wins,
+    places,
+    shows,
+    earnings,
+    currency: str(bag.currency) || "USD",
+  };
+}
+
+function flagsFrom(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    const one = str(value);
+    return one ? [one] : [];
+  }
+  return value.map((item) => str(item)).filter(Boolean);
+}
+
+export function pageFrom(value: unknown): SaleCatalogPage | null {
+  const outer = record(value);
+  if (!outer) return null;
+  const bag = record(outer.page) ?? record(outer.catalogPage) ?? outer;
+  const id = str(bag.id);
+  if (!id) return null;
+  const title = str(bag.title) || "Catalog page";
+  const sale = record(bag.sale);
+  const racing = record(bag.racingAs ?? bag.racing_as ?? bag.nowRacingAs);
+  const racingHref = str(racing?.href);
+  const racingHorse = str(racing?.horseId ?? racing?.horse_id);
+  const emphasis = emphasisFrom(bag);
+  const dams = (Array.isArray(bag.dams) ? bag.dams : []).map(damFrom).filter((dam): dam is CatalogDam => !!dam);
+  const sireParagraph = sireFrom(bag.sireParagraph ?? bag.sire_paragraph ?? bag.sireSummary);
+  return {
+    id,
+    hip: str(bag.hip ?? bag.hipNo ?? bag.hip_no) || "—",
+    barn: str(bag.barn),
+    consignor: str(bag.consignor),
+    title,
+    foalingDate: str(bag.foalingDate ?? bag.foaling_date),
+    pedigree: pedigreeFrom(bag.pedigree, title),
+    sireParagraph: emphasis === "unknown" ? plainBlock(sireParagraph) : sireParagraph,
+    dams: emphasis === "unknown" ? dams.map((dam) => ({ ...dam, paragraphs: dam.paragraphs.map(plainBlock) })) : dams,
+    footerFlags: flagsFrom(bag.footerFlags ?? bag.footer_flags ?? bag.flags ?? bag.footer),
+    dateCode: str(bag.dateCode ?? bag.date_code ?? bag.pageCode),
+    result: resultFrom(bag.result ?? bag.saleResult ?? bag.sale_result),
+    officialCatalogUrl: safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url ?? bag.catalogUrl) ?? "",
+    saleName: str(bag.saleName ?? bag.sale_name ?? sale?.name),
+    saleDate: str(bag.saleDate ?? bag.sale_date ?? sale?.date ?? sale?.start_date),
+    horseId: str(bag.horseId ?? bag.horse_id) || null,
+    emphasis,
+    racingAs: racing && str(racing.name)
+      ? {
+          name: str(racing.name),
+          href: racingHref.startsWith("/") && !racingHref.startsWith("//") ? racingHref : racingHorse ? `/racing/horses/${racingHorse}` : undefined,
+          record: recordFrom(racing.record),
+        }
+      : null,
+  };
+}
+
+export function pagesFrom(body: unknown): SaleCatalogPage[] {
+  const list = Array.isArray(body)
+    ? body
+    : Array.isArray(record(body)?.pages)
+      ? (record(body)?.pages as unknown[])
+      : Array.isArray(record(body)?.catalogPages)
+        ? (record(body)?.catalogPages as unknown[])
+        : record(body)?.page
+          ? [record(body)?.page]
+          : [];
+  return list.map(pageFrom).filter((page): page is SaleCatalogPage => !!page);
+}
+
+function horse(name: string, year?: string, href?: string): CatalogHorse {
+  return { name, year, href };
+}
+
+function run(text: string, flags: Partial<CatalogRun> = {}): CatalogRun {
+  return { text, ...flags };
+}
+const win = (name: string) => run(name, { bold: true, caps: true });
+const placed = (name: string) => run(name, { bold: true });
+const grade = (mark: "1" | "2" | "3") => run(`[G${mark}]`, { bold: true, grade: true });
+const listed = () => run("[L]");
+
+function fixtureSire(): CatalogBlock {
+  const b = (text: string) => run(text, { bold: true });
+  return {
+    indentLevel: 0,
+    runs: [
+      b("By "),
+      run("Omaha Beach", { bold: true, caps: true }),
+      b(" (2016), black type winner of 5 races, $1,651,800, Arkansas Derby "),
+      run("[G1]", { bold: true, grade: true }),
+      b(", Santa Anita Sprint Championship S. "),
+      run("[G1]", { bold: true, grade: true }),
+      b(", Malibu S. "),
+      run("[G1]", { bold: true, grade: true }),
+      b(", Rebel S. "),
+      run("[G2]", { bold: true, grade: true }),
+      b(", 2nd Breeders' Cup Dirt Mile "),
+      run("[G1]", { bold: true, grade: true }),
+      b(". His first foals are 2-year-olds of 2023. Sire of 8 wnrs, $636,018, including Hot Beach ($103,920, Ellis Park Debutante S.), black type-placed Pirate "),
+      run("[G1]", { bold: true, grade: true }),
+      b(", Launch "),
+      run("[G3]", { bold: true, grade: true }),
+      b(", etc."),
+    ],
+  };
+}
+
+function fixtureDams(): CatalogDam[] {
+  return [
+    {
+      label: "1st dam",
+      paragraphs: [{
+        indentLevel: 0,
+        runs: [
+          run("Blenheim Palace", { caps: true }),
+          run(", by Medaglia d'Oro. Winner at 4, $106,410. Sister to "),
+          placed("Hereditary"),
+          run(". Dam of 2 foals of racing age, including a 2-year-old of 2023, one to race, which is unplaced."),
+        ],
+      }],
+    },
+    {
+      label: "2nd dam",
+      paragraphs: [
+        {
+          indentLevel: 0,
+          runs: [
+            win("Pleasant Home"),
+            run(", by Seeking the Gold. 5 wins at 3 and 4, $1,378,070, Breeders' Cup Distaff "),
+            grade("1"),
+            run(" (BEL, $1,040,000), Bed o' Roses Breeders' Cup H. "),
+            grade("3"),
+            run(" (AQU, $95,220), 2nd Spinster S. "),
+            grade("1"),
+            run(" (KEE, $100,000), Ballerina S. "),
+            grade("1"),
+            run(" (SAR, $50,000). Sister to "),
+            win("Country Hideaway"),
+            run(". Dam of 9 foals to race, 8 winners, including--"),
+          ],
+        },
+        {
+          indentLevel: 1,
+          runs: [
+            placed("Pleasant Orb"),
+            run(" (f. by Orb). Winner at 3, $122,865, 2nd Longines Acorn S. "),
+            grade("1"),
+            run(" (BEL, $60,000), 3rd Hollywood Wildcat S. (GP, $7,425)."),
+          ],
+        },
+        {
+          indentLevel: 1,
+          runs: [
+            placed("Hereditary"),
+            run(" (g. by Medaglia d'Oro). 9 wins, 4 to 11, $302,005, 2nd Downs At Albuquerque H. (ALB, $40,000), Veterans S. (ZIA, $11,000), etc."),
+          ],
+        },
+        {
+          indentLevel: 1,
+          runs: [run("Magical World. Winner, $39,141. Dam of 4 foals to race, all winners, incl.--")],
+        },
+        {
+          indentLevel: 2,
+          runs: [
+            win("Guarana"),
+            run(" (f. by Ghostzapper). 5 wins in 6 starts to 4, $1,078,268, Acorn S. "),
+            grade("1"),
+            run(" (BEL, $375,000), CCA Oaks "),
+            grade("1"),
+            run(" (SAR, $275,000), Madison S. "),
+            grade("1"),
+            run(" (KEE, $150,000), 2nd Cotillion S. "),
+            grade("1"),
+            run(" (PRX, $182,000)."),
+          ],
+        },
+        {
+          indentLevel: 2,
+          updatedMarker: true,
+          runs: [
+            win("Beatbox"),
+            run(" (c. by Pioneerof the Nile). 5 wins, 3 to 5, 2023, "),
+            run("$244,536", { strike: true }),
+            run(" "),
+            run("$254,248", { updated: true }),
+            run(", Dust Commander S. (TP, $60,608), etc."),
+          ],
+        },
+        {
+          indentLevel: 2,
+          runs: [
+            win("Magic Dance"),
+            run(" (f. by More Than Ready). 3 wins at 2 and 4, $191,083, Debutante S. "),
+            listed(),
+            run(" (CD, $75,175), 3rd Adirondack S. "),
+            grade("2"),
+            run(" (SAR, $24,000)."),
+          ],
+        },
+        {
+          indentLevel: 1,
+          runs: [run("Trophy Wife. 3 wins at 3 and 4, $184,460. Dam of 4 winners, including--")],
+        },
+        {
+          indentLevel: 2,
+          runs: [
+            placed("High Tech"),
+            run(" (f. by Data Link). Winner at 2 and 3, $93,974, 2nd Indiana Grand S. "),
+            listed(),
+            run(" (IND, $37,600)."),
+          ],
+        },
+        {
+          indentLevel: 2,
+          runs: [
+            placed("Power Move"),
+            run(" (f. by More Than Ready). Winner at 2, $73,455, 2nd Tempted S. "),
+            listed(),
+            run(" (AQU, $30,000)."),
+          ],
+        },
+        {
+          indentLevel: 1,
+          runs: [
+            run("S' Avall. Unraced. Dam of "),
+            placed("Tale of S'avall"),
+            run(" (c. by Tale of Ekati) 4 wins, $364,517; "),
+            placed("Pleasant Tales"),
+            run(" (f. by Tale of Ekati) $216,818. Granddam of--"),
+          ],
+        },
+        {
+          indentLevel: 2,
+          updatedMarker: true,
+          runs: [
+            placed("Fortyfiveseventy"),
+            run(" (f. by Perfect Timber). to 3, 2023, "),
+            run("$145,349", { strike: true }),
+            run(" "),
+            run("$149,070", { updated: true }),
+            run("."),
+          ],
+        },
+      ],
+    },
+    {
+      label: "3rd dam",
+      paragraphs: [{
+        indentLevel: 0,
+        runs: [
+          run("Our Country Place", { caps: true }),
+          run(", by Pleasant Colony. Unraced. Half-sister to "),
+          win("Sky Beauty"),
+          run(" "),
+          grade("1"),
+          run(" ($1,336,000, champion, Filly Triple Crown, dam of "),
+          win("Hurricane Cat"),
+          run(" "),
+          grade("3"),
+          run("; granddam of "),
+          win("Growl"),
+          run("; great-granddam of "),
+          win("Quasar"),
+          run(", horse of the year, champion; "),
+          win("Violence"),
+          run(" "),
+          grade("1"),
+          run(", $623,000; etc.), Silence Beauty (JPN) (dam of "),
+          win("Tale of Ekati"),
+          run(" "),
+          grade("1"),
+          run(", $1,182,992, sire; etc.), etc. Dam of "),
+          win("Pleasant Home"),
+          run(" (above), "),
+          win("Country Hideaway"),
+          run(" "),
+          grade("2"),
+          run(" ($762,568, dam of "),
+          win("Boca Grande"),
+          run(" "),
+          grade("2"),
+          run(", $515,570; "),
+          win("Vacation"),
+          run(" "),
+          grade("3"),
+          run("), Matlacha Pass (2 wins, dam of "),
+          win("Point of Entry"),
+          run(" "),
+          grade("1"),
+          run(", $2,494,490; etc.)."),
+        ],
+      }],
+    },
+  ];
+}
+
+/** Hip 155 from the October 23, 2023 yearling catalog: Barn 2, Indian Creek, Omaha Beach x Blenheim Palace. */
+export function fixtureCatalogPage(): SaleCatalogPage {
+  const here = `/auction/catalog/fixture/${FIXTURE_CATALOG_ID}`;
+  return {
+    id: FIXTURE_CATALOG_ID,
+    hip: "155",
+    barn: "Barn 2",
+    consignor: "Consigned by Indian Creek, Agent",
+    title: "Dark Bay or Brown Filly",
+    foalingDate: "2022-04-26",
+    saleName: "Kentucky October Yearlings",
+    saleDate: "2023-10-23",
+    officialCatalogUrl: "https://www.fasigtipton.com/catalogs/2023/1023/155.pdf",
+    dateCode: "7-23",
+    footerFlags: ["Breeders' Cup nominated.", "KTDF."],
+    result: { status: "sold", price: 240000, currency: "USD", buyer: "Kindred Stables" },
+    horseId: null,
+    emphasis: "known",
+    racingAs: {
+      name: "Fixture Palace",
+      record: { starts: 4, wins: 1, places: 1, shows: 0, earnings: 86400, currency: "USD" },
+    },
+    sireParagraph: fixtureSire(),
+    pedigree: {
+      subject: "Dark Bay/Br. Filly",
+      sire: horse("Omaha Beach", undefined, `${here}#omaha-beach`),
+      dam: horse("Blenheim Palace", "2013"),
+      ss: horse("War Front", undefined, `${here}#war-front`),
+      sd: horse("Charming"),
+      ds: horse("Medaglia d'Oro"),
+      dd: horse("Pleasant Home", undefined, `${here}#pleasant-home`),
+      sss: horse("Danzig"),
+      ssd: horse("Starry Dreamer"),
+      sds: horse("Seeking the Gold"),
+      sdd: horse("Take Charge Lady"),
+      dss: horse("El Prado (IRE)"),
+      dsd: horse("Cappucino Bay"),
+      dds: horse("Seeking the Gold"),
+      ddd: horse("Our Country Place"),
+    },
+    dams: fixtureDams(),
+  };
+}
+
+function newest(pages: SaleCatalogPage[]): SaleCatalogPage[] {
+  return [...pages].sort((a, b) => Date.parse(b.saleDate || "") - Date.parse(a.saleDate || ""));
+}
+
+export async function loadCatalogPages(horseId: string, signal?: AbortSignal): Promise<{ pages: SaleCatalogPage[]; example: boolean }> {
+  try {
+    const body = await api.get<unknown>(`/api/horses/${encodeURIComponent(horseId)}/catalog-pages`, { signal });
+    const pages = newest(pagesFrom(body));
+    if (pages.length) return { pages, example: false };
+    if (auctionExamplesEnabled()) return { pages: [fixtureCatalogPage()], example: true };
+    return { pages: [], example: false };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (auctionExamplesEnabled() && auctionMissing(error)) return { pages: [fixtureCatalogPage()], example: true };
+    return { pages: [], example: false };
+  }
+}
+
+export async function loadCatalogPage(
+  horseId: string,
+  pageId: string,
+  signal?: AbortSignal,
+): Promise<{ page: SaleCatalogPage | null; example: boolean; missing: boolean; error: string }> {
+  const list = await loadCatalogPages(horseId, signal);
+  const found = list.pages.find((page) => page.id === pageId);
+  if (found) return { page: found, example: list.example, missing: false, error: "" };
+  try {
+    const body = await api.get<unknown>(`/api/auction/catalog-pages/${encodeURIComponent(pageId)}`, { signal });
+    const page = pageFrom(record(body)?.page ?? body);
+    if (page) return { page, example: false, missing: false, error: "" };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (!(error instanceof ApiError) || !auctionMissing(error)) {
+      return { page: null, example: false, missing: false, error: error instanceof Error ? error.message : "This catalog page could not be loaded." };
+    }
+  }
+  return { page: null, example: false, missing: true, error: "" };
+}
+
+export type CatalogMatchReason = "name" | "sire_dam" | "family" | "hip" | "title" | "consignor" | "sale";
+
+export interface CatalogSearchHit {
+  catalogPageId: string;
+  horseId: string | null;
+  displayName: string;
+  hip: string;
+  sale: string;
+  saleDate: string;
+  sire: string;
+  dam: string;
+  matchReason: CatalogMatchReason;
+  foalingYear?: string;
+}
+
+const FIXTURE_HITS: CatalogSearchHit[] = [
+  {
+    catalogPageId: FIXTURE_CATALOG_ID,
+    horseId: null,
+    displayName: "Omaha Beach – Blenheim Palace filly, 2022",
+    hip: "155",
+    sale: "Kentucky October Yearlings",
+    saleDate: "2023-10-23",
+    sire: "Omaha Beach",
+    dam: "Blenheim Palace",
+    matchReason: "sire_dam",
+  },
+];
+
+function reasonOf(value: unknown): CatalogMatchReason {
+  const raw = str(value).toLowerCase().replace(/&/g, "and").replace(/[\s-]+/g, "_");
+  if (raw === "sire_dam" || raw === "sire_and_dam" || raw === "sireanddam") return "sire_dam";
+  if (raw === "family" || raw === "hip" || raw === "title" || raw === "consignor" || raw === "sale" || raw === "name") return raw;
+  return "name";
+}
+
+export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const catalogPageId = str(bag.catalogPageId ?? bag.catalog_page_id ?? bag.id);
+  const displayName = str(bag.displayName ?? bag.display_name ?? bag.name);
+  if (!catalogPageId || !displayName) return null;
+  const horseId = str(bag.horseId ?? bag.horse_id);
+  return {
+    catalogPageId,
+    horseId: horseId || null,
+    displayName,
+    hip: str(bag.hip) || "—",
+    sale: str(bag.sale ?? bag.saleName ?? bag.sale_name),
+    saleDate: str(bag.saleDate ?? bag.sale_date),
+    sire: str(bag.sire),
+    dam: str(bag.dam),
+    matchReason: reasonOf(bag.matchReason ?? bag.match_reason),
+    foalingYear: str(bag.foalingYear ?? bag.foaling_year ?? bag.year) || undefined,
+  };
+}
+
+export function catalogHitPath(hit: CatalogSearchHit): string {
+  const horse = hit.horseId || "catalog";
+  return `/auction/catalog/${encodeURIComponent(horse)}/${encodeURIComponent(hit.catalogPageId)}`;
+}
+
+export function catalogHitLine(hit: CatalogSearchHit): string {
+  const year = /^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "";
+  const sale = year && !hit.sale.includes(year) ? `${hit.sale} ${year}` : hit.sale;
+  return `Hip ${hit.hip}${sale ? ` · ${sale}` : ""}`;
+}
+
+export function catalogPedigreeLine(hit: CatalogSearchHit): string {
+  return `by ${hit.sire} – ${hit.dam}`;
+}
+
+const UNNAMED_TITLE = /^(?:dark |light )?(?:bay or brown |bay\/br\.? )?(?:filly|colt|mare|gelding|horse|ridgling)$|^(?:bay|brown|chestnut|gray|grey|black|roan|sorrel)\s+(?:filly|colt|mare|gelding)$/i;
+
+/** Registered name when the catalog has one. A color-and-sex title becomes "Sire – Dam filly, 2022". */
+export function catalogDisplayTitle(hit: CatalogSearchHit): string {
+  const given = hit.displayName.trim();
+  if (given && !UNNAMED_TITLE.test(given)) return given;
+  const sex = (/\b(filly|colt|mare|gelding|ridgling)\b/i.exec(given)?.[1] ?? "horse").toLowerCase();
+  const year = hit.foalingYear && /^\d{4}$/.test(hit.foalingYear) ? hit.foalingYear : "";
+  const titled = `${hit.sire} – ${hit.dam} ${sex}`;
+  return year ? `${titled}, ${year}` : titled;
+}
+
+export function catalogReasonLabel(reason: CatalogMatchReason): string {
+  if (reason === "sire_dam") return "Sire & dam";
+  if (reason === "family") return "Family";
+  if (reason === "hip") return "Hip";
+  if (reason === "title") return "Title";
+  if (reason === "consignor") return "Consignor";
+  if (reason === "sale") return "Sale";
+  return "Name";
+}
+
+/** GET /api/search/catalog answers { q, results, suggestions }. Older lists are still read. */
+export function catalogSearchFrom(body: unknown): { results: CatalogSearchHit[]; suggestions: string[] } {
+  const bag = record(body);
+  const list = Array.isArray(body)
+    ? body
+    : Array.isArray(bag?.results)
+      ? bag.results
+      : Array.isArray(bag?.hits)
+        ? bag.hits
+        : Array.isArray(bag?.catalog)
+          ? bag.catalog
+          : [];
+  const suggestions = (Array.isArray(bag?.suggestions) ? bag.suggestions : [])
+    .map((item) => (typeof item === "string" ? item.trim() : str(record(item)?.name ?? record(item)?.label)))
+    .filter(Boolean);
+  return {
+    results: list.map(catalogHitFrom).filter((hit): hit is CatalogSearchHit => !!hit),
+    suggestions,
+  };
+}
+
+export function fixtureCatalogSearch(q: string): CatalogSearchHit[] {
+  const tokens = q.toLowerCase().split(/\s+/).filter((token) => token.length > 1);
+  if (!tokens.length) return [];
+  return FIXTURE_HITS.filter((hit) => {
+    const hay = `${hit.displayName} ${hit.sire} ${hit.dam} ${hit.hip} ${hit.sale}`.toLowerCase();
+    return tokens.every((token) => hay.includes(token));
+  });
+}
+
+export async function searchCatalog(q: string, signal?: AbortSignal): Promise<CatalogSearchHit[]> {
+  try {
+    const body = await api.get<unknown>(`/api/search/catalog?q=${encodeURIComponent(q)}`, { signal });
+    const hits = catalogSearchFrom(body).results;
+    if (hits.length) return hits;
+    if (auctionExamplesEnabled()) return fixtureCatalogSearch(q);
+    return [];
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (auctionExamplesEnabled() && auctionMissing(error)) return fixtureCatalogSearch(q);
+    return [];
+  }
+}
+
+/** Opens an unclaimed horse for a catalog page that is not linked yet. */
+export async function createCatalogHorse(pageId: string): Promise<string> {
+  const body = await api.post<unknown>(`/api/catalog-pages/${encodeURIComponent(pageId)}/horse`, {});
+  const bag = record(body);
+  const id = str(bag?.horseId ?? bag?.horse_id ?? record(bag?.horse)?.id ?? bag?.id);
+  if (!id) throw new Error("Stayblz could not open a horse for this catalog page.");
+  return id;
+}
