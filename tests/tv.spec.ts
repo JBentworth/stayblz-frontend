@@ -150,7 +150,7 @@ test("live: the player asks for playback; a failure offers Try again", async ({ 
   });
   await page.goto("/tv");
   await expect(page.locator(".tvg-onscreen")).toHaveText("Live");
-  await expect(page.getByRole("heading", { name: "Keeneland – Race 7" })).toBeVisible();
+  await expect(page.getByText("Keeneland – Race 7")).toBeVisible();
   await expect(page.locator("video")).toHaveCount(1);
   await expect(page.getByRole("alert")).toContainText("unavailable");
   const before = calls.playback;

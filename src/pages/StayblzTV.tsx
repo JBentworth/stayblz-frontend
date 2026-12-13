@@ -207,7 +207,8 @@ export default function StayblzTV() {
   const live = status?.state === "live";
   const locked = !!status?.access && !status.access.allowed;
   const upcoming = status?.state === "upcoming" && !!status.startsAt;
-  const badge = live ? "Live" : status?.state === "upcoming" ? "Coming up" : status ? "Off air" : null;
+  const preview = !live && status?.state !== "upcoming" && status?.latest && isVideoId(status.latest.videoId) ? status.latest : null;
+  const badge = live ? "Live" : status?.state === "upcoming" ? "Coming up" : preview ? null : status ? "Off air" : null;
   const now = useClock(upcoming);
 
   /* ---------- Replays, search & filters (kept in the address) ---------- */
@@ -434,7 +435,11 @@ export default function StayblzTV() {
               )}
             </div>
           ) : (
-            badge && (
+            preview ? (
+              <span className="tvg-onscreen is-replay">
+                Replay · {preview.channelName} · {fmtDay(preview.endedAt)}
+              </span>
+            ) : badge && (
               <span className={`tvg-onscreen is-${status?.state ?? "off_air"}`}>
                 <span className="tvg-dot" aria-hidden="true" />
                 {badge}
@@ -471,9 +476,11 @@ export default function StayblzTV() {
                 />
               )}
               {!status && !error && (
-                <p role="status" className="tvg-checking">
-                  <span className="tvg-spinner" aria-hidden="true" /> Checking what's on…
-                </p>
+                <div className="tvg-load" role="status" aria-label="Checking what's on">
+                  <span />
+                  <span />
+                  <span />
+                </div>
               )}
               {!status && error && (
                 <>

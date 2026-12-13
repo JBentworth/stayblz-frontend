@@ -33,6 +33,12 @@ export type Workout = {
 
 export type WorkoutRow = { id: string; title: string; workouts: Workout[] };
 
+/** "Video: Los Alamitos" is the track's own credit line. Say the source once. */
+export function sourceCredit(name: string) {
+  const clean = name.replace(/^video:\s*/i, "").trim();
+  return clean ? `Source: ${clean}` : "";
+}
+
 export function clipHorseName(workout: { horseName?: string }) {
   const name = workout.horseName?.trim();
   return name || "Unnamed work";

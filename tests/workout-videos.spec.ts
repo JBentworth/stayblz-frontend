@@ -236,7 +236,7 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
   await expect(dialog.getByText("Trainer", { exact: true })).toBeVisible();
   await expect(dialog.getByText("A. Smith")).toBeVisible();
   await expect(dialog.getByText("North Ledger x Quiet Ribbon")).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Video: Los Alamitos Race Course" })).toHaveAttribute("href", "https://losalamitos.com/");
+  await expect(dialog.getByRole("link", { name: "Source: Los Alamitos Race Course" })).toHaveAttribute("href", "https://losalamitos.com/");
   await page.screenshot({ path: "/opt/cursor/artifacts/wk-player-390.png" });
   await dialog.getByRole("button", { name: "Play workout" }).click();
   await expect(dialog.locator("iframe")).toHaveAttribute("src", /youtube\.com\/embed\/abcdefghijk/);
@@ -372,9 +372,9 @@ test("live hero, starting soon, and a thin shelf", async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, 0));
   await widths("tv-thin");
   await page.getByRole("tab", { name: "Sales" }).click();
-  await expect(page.getByText("No sales clips yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No sale clips yet" })).toBeVisible();
   await expect(page.getByRole("button", { name: "TB", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "See workouts" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "See the marketplace" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await widths("tv-sales");
   await page.getByRole("tab", { name: "Shows" }).click();

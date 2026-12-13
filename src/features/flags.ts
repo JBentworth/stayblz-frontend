@@ -37,6 +37,13 @@ const ON: FeatureFlags = {
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
 
+/** True only when /api/features says tvAlerts is on. A missing key must not call the alerts API. */
+let alertsOnServer = false;
+
+export function tvAlertsOnServer() {
+  return alertsOnServer;
+}
+
 let cache: FeatureFlags | null = null;
 let pending: Promise<FeatureFlags> | null = null;
 
@@ -47,6 +54,7 @@ function readFlags(body: unknown): FeatureFlags {
   for (const key of KEYS) {
     if (source[key] === false) next[key] = false;
   }
+  alertsOnServer = source.tvAlerts === true;
   return next;
 }
 
@@ -61,6 +69,7 @@ export function loadFeatures(): Promise<FeatureFlags> {
         return cache;
       })
       .catch(() => {
+        alertsOnServer = false;
         cache = ON;
         return cache;
       });

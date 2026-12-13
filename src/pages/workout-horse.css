@@ -1,5 +1,19 @@
 .wh { display: grid; gap: 14px; min-width: 0; max-width: 880px; padding-bottom: 24px; }
 .wh-loading { margin: 12px 0; font-weight: 700; }
+.wh-skel { display: grid; gap: 12px; }
+.wh-skel span {
+  display: block;
+  border-radius: 16px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gx-accent) 14%, #fff), color-mix(in srgb, var(--gx-accent) 32%, #fff), color-mix(in srgb, var(--gx-accent) 14%, #fff));
+  background-size: 200% 100%;
+  animation: wh-shimmer 1.2s linear infinite;
+}
+.wh-skel span:first-child { height: 120px; }
+.wh-skel span:nth-child(2), .wh-skel span:nth-child(3) { height: 180px; }
+@keyframes wh-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .wh-skel span { animation: none; } }
+.wh-empty { display: grid; gap: 8px; padding: 16px; border-radius: 20px; }
+.wh-empty h2, .wh-empty p { margin: 0; }
 .wh-head, .wh-share { display: grid; gap: 8px; padding: 16px; border-radius: 20px; min-width: 0; }
 .wh-kicker, .wh-share b { margin: 0; font-size: 0.72rem; letter-spacing: 0.14em; font-weight: 800; color: var(--gx-accent); }
 .wh h1 {

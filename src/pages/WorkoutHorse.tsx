@@ -5,7 +5,7 @@ import { community, type Horse } from "../components/community/api";
 import StatusPage from "../components/status/StatusPage";
 import { WorkoutPlayer } from "../components/tv/WorkoutRows";
 import { useFeatures } from "../features/flags";
-import type { Workout } from "../tv/workoutShare";
+import { parseWorkout, sourceCredit, type Workout } from "../tv/workoutShare";
 import "./workout-horse.css";
 
 type Clip = {
@@ -68,7 +68,7 @@ function readStub(body: unknown): Stub | { redirect: string } | null {
         credit: typeof clip.credit === "string" && clip.credit ? clip.credit : "Los Alamitos",
         date: typeof clip.date === "string" ? clip.date : "",
         time: typeof clip.time === "string" ? clip.time : "",
-        horseName: typeof clip.horse_name === "string" ? clip.horse_name : "",
+        horseName: typeof clip.horse_name === "string" ? clip.horse_name : typeof clip.horseName === "string" ? clip.horseName : "",
         matchLabel: typeof clip.matchLabel === "string" ? clip.matchLabel : null,
         matchedHorseId: typeof clip.matchedHorseId === "string" ? clip.matchedHorseId : null,
       }];
@@ -83,8 +83,9 @@ function asWorkout(clip: Clip, horseName: string): Workout {
     description: "",
     posterUrl: "",
     youtubeId: "",
-    sourceName: clip.credit || "Los Alamitos",
+    sourceName: clip.credit.replace(/^video:\s*/i, "").trim() || "Los Alamitos",
     sourceUrl: CREDIT_URL,
+    playback: { kind: "file", mediaPath: `/api/tv/workouts/${clip.id}/media`, posterPath: `/api/tv/workouts/${clip.id}/poster` },
     track: "Los Alamitos",
     breed: "",
     date: clip.date,
@@ -173,13 +174,33 @@ export default function WorkoutHorsePage() {
     }
   }
 
-  if (!flags.workoutHorseIndex || missing) return <StatusPage kind="not-found" />;
-  if (!stub) return <p className="wh-loading" role="status">Loading this horse…</p>;
+  async function openClip(clip: Clip) {
+    const fallback = asWorkout(clip, stub?.name || clip.horseName || "Workout");
+    setOpen(fallback);
+    try {
+      const body = await api.get<{ workout?: unknown }>(`/api/tv/workouts/${clip.id}`);
+      const full = parseWorkout(body.workout);
+      if (full) setOpen(full);
+    } catch {
+      /* Keep the file address so a linked Los Alamitos clip can still play. */
+    }
+  }
 
-  const clips = stub.clips.filter((clip) => !clip.horseName || clip.horseName === stub.name);
+  if (!flags.workoutHorseIndex || missing) return <StatusPage kind="not-found" />;
+  if (!stub) {
+    return (
+      <div className="wh-skel" role="status" aria-label="Loading this horse">
+        <span />
+        <span />
+        <span />
+      </div>
+    );
+  }
+
+  const clips = stub.clips;
   const match = clips.find((clip) => clip.matchedHorseId)?.matchLabel;
   const count = clips.length;
-  const track = clips[0]?.credit || "Los Alamitos";
+  const track = (clips[0]?.credit || "Los Alamitos").replace(/^video:\s*/i, "").trim() || "Los Alamitos";
   return (
     <article className="wh">
       <header className="wh-head gx-glass">
@@ -199,10 +220,16 @@ export default function WorkoutHorsePage() {
           {stub.claimCta && <button type="button" className="cm-btn cm-btn-primary" onClick={() => void openClaim()}>Is this your horse? Claim it</button>}
         </div>
       </header>
+      {clips.length === 0 && (
+        <div className="wh-empty gx-glass">
+          <h2>No clips yet</h2>
+          <p>When a workout is linked to {stub.name}, it will show up here.</p>
+        </div>
+      )}
       <ul className="wh-clips">
         {clips.map((clip) => (
           <li key={clip.id}>
-            <button type="button" className="wh-clip" onClick={() => setOpen(asWorkout(clip, stub.name))}>
+            <button type="button" className="wh-clip" onClick={() => void openClip(clip)}>
               <span className="wh-frame">
                 <b>STAYBLZ.</b>
                 <strong>{stub.name}</strong>
@@ -213,7 +240,9 @@ export default function WorkoutHorsePage() {
               {clip.date && <p><span>Date</span> {clip.date}</p>}
               <p><span>Track</span> {track}</p>
               {clip.time && <p><span>Time</span> <strong>{clip.time.startsWith(":") ? clip.time : `:${clip.time}`}</strong></p>}
-              <a href={CREDIT_URL}>Watch on YouTube</a>
+              {sourceCredit(clip.credit || "Los Alamitos") && (
+                <a href={CREDIT_URL}>{sourceCredit(clip.credit || "Los Alamitos")}</a>
+              )}
             </div>
           </li>
         ))}
