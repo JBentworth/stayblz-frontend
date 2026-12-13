@@ -56,8 +56,8 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
       .then((body) => {
         if (!live) return;
         setNeedBreed(false);
-        setRegistry(body.registry);
-        setGroups(body.groups ?? []);
+        setRegistry(typeof body?.registry === "string" ? body.registry : "");
+        setGroups(Array.isArray(body?.groups) ? body.groups.filter((group) => group && typeof group === "object") : []);
       })
       .catch((err) => {
         if (!live) return;
@@ -121,12 +121,12 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
       )}
       {!needBreed && !open && groups && groups.length > 0 && flags.filingWizard && (
         <>
-          <JcProgress horseId={horse.id} tick={jcTick} forms={groups.flatMap((group) => group.documents.map((doc) => ({ ...doc, category: group.category })))} onConfirm={(doc) => {
+          <JcProgress horseId={horse.id} tick={jcTick} forms={groups.flatMap((group) => (Array.isArray(group.documents) ? group.documents : []).map((doc) => ({ ...doc, category: group.category })))} onConfirm={(doc) => {
             localStorage.removeItem(jcProgressKey(horse.id, doc.key));
             setJcTick((value) => value + 1);
             void documentCenterApi.setStatus(horse.id, doc.key, { status: "submitted", method: "online" }).then(() => load());
           }} />
-          <FileNext horse={horse} registry={registry} forms={groups.flatMap((group) => group.documents.map((doc) => ({ ...doc, category: group.category })))} onStart={setWizard} />
+          <FileNext horse={horse} registry={registry} forms={groups.flatMap((group) => (Array.isArray(group.documents) ? group.documents : []).map((doc) => ({ ...doc, category: group.category })))} onStart={setWizard} />
         </>
       )}
       {!needBreed && !open && groups && groups.length > 0 && (
@@ -135,7 +135,7 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
             <section key={group.category} aria-label={group.category}>
               <h3>{titleCase(group.category)}</h3>
               <ul className="dc-forms">
-                {group.documents.map((doc) => {
+                {(Array.isArray(group.documents) ? group.documents : []).map((doc) => {
                   const total = doc.prefill?.total ?? 0;
                   const filled = doc.prefill?.filled ?? 0;
                   const width = total ? Math.round((filled / total) * 100) : 0;

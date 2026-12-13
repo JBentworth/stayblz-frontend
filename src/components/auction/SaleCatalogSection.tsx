@@ -36,10 +36,11 @@ export default function SaleCatalogSection({ horseId, horseName = "" }: { horseI
   }, [horseId]);
 
   if (!state) return null;
+  const pages = Array.isArray(state.pages) ? state.pages : [];
   const suggested = flags.catalogLookup
-    ? state.suggested.filter((item) => !catalogNamesSelf(horseName, item.sire, item.dam))
+    ? (Array.isArray(state.suggested) ? state.suggested : []).filter((item) => !catalogNamesSelf(horseName, item.sire, item.dam))
     : [];
-  if (state.pages.length === 0 && suggested.length === 0) return null;
+  if (pages.length === 0 && suggested.length === 0) return null;
 
   async function decide(item: CatalogSuggestion, accept: boolean) {
     if (busy) return;
@@ -85,7 +86,7 @@ export default function SaleCatalogSection({ horseId, horseName = "" }: { horseI
             />
           </li>
         ))}
-        {state.pages.map((page) => {
+        {pages.map((page) => {
           const when = showDate(page.saleDate);
           return (
             <li key={page.id}>

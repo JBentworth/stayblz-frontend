@@ -38,8 +38,8 @@ export const AQHA_FILING_EMAIL: Record<string, string> = {
 /** Paper forms whose official PDF has a card block. The number is typed into that copy in the browser only. */
 const CARD_FORMS = new Set(["aqha_registration_application", "aqha_transfer_report", "aqha_international_registration_application"]);
 
-export function isJockeyClub(registry: string) {
-  return /jockey|^jc$/i.test(registry.trim());
+export function isJockeyClub(registry: unknown) {
+  return typeof registry === "string" && /jockey|^jc$/i.test(registry.trim());
 }
 
 export function needsIdentity(doc: RegistryForm) {

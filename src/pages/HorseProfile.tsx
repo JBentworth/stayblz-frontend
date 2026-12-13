@@ -18,6 +18,7 @@ import AddToVirtualButton from "../components/virtual/AddToVirtualButton";
 import RaceDataLink from "../components/community/RaceDataLink";
 import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, claimStatusFromHorse, papersOnFile } from "../care/api";
 import { useFeatures } from "../features/flags";
+import SectionBoundary from "../components/status/SectionBoundary";
 import DocumentCenter from "../registry/DocumentCenter";
 import RegistrySection from "../registry/RegistrySection";
 import BreedConfirm from "../registry/BreedConfirm";
@@ -51,7 +52,7 @@ export default function HorseProfile() {
       .then((r) => {
         if (!live) return;
         setHorse(r.horse);
-        const cover = r.horse.images.findIndex((i) => i.id === r.horse.coverImageId);
+        const cover = (r.horse.images ?? []).findIndex((i) => i.id === r.horse.coverImageId);
         setActive(cover > 0 ? cover : 0);
       })
       .catch((e) => live && setError(errorText(e, "This horse isn't available.")));
@@ -108,11 +109,14 @@ export default function HorseProfile() {
 
   // Owners are listed for everyone; shares stay private to the owners (not shown here).
   const coOwners = (horse.owners ?? []).filter((o) => !o.lead && (o.status ?? "accepted") === "accepted");
-  const urls = horse.images.map((i) => horseImageUrl(i.id));
-  const current = horse.images[active];
+  const images = Array.isArray(horse.images) ? horse.images : [];
+  const records = Array.isArray(horse.records) ? horse.records : [];
+  const stats = horse.stats ?? { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: null, lastRace: null };
+  const urls = images.map((i) => horseImageUrl(i.id));
+  const current = images[active];
   const age = horse.foaledYear ? zoneParts().year - horse.foaledYear : null;
-  const winRate = horse.stats.starts ? Math.round((horse.stats.wins / horse.stats.starts) * 100) : 0;
-  const itm = horse.stats.starts ? Math.round(((horse.stats.wins + horse.stats.places + horse.stats.shows) / horse.stats.starts) * 100) : 0;
+  const winRate = stats.starts ? Math.round((stats.wins / stats.starts) * 100) : 0;
+  const itm = stats.starts ? Math.round(((stats.wins + stats.places + stats.shows) / stats.starts) * 100) : 0;
   const facts: [string, string][] = [
     ["Breed", horse.breed],
     ["Sex", horse.sex ? SEX_LABELS[horse.sex] : ""],
@@ -142,7 +146,7 @@ export default function HorseProfile() {
           )}
           {urls.length > 1 && (
             <div className="cm-thumbs" role="list">
-              {horse.images.map((img, i) => (
+              {images.map((img, i) => (
                 <button key={img.id} type="button" role="listitem" className={`${i === active ? "is-active" : ""}${img.kind === "video" ? " is-video" : ""}`.trim() || undefined} onClick={() => setActive(i)} aria-label={`Show ${img.kind === "video" ? "video" : "photo"} ${i + 1}`}>
                   {horseMediaPicture(img) ? <img src={horseMediaPicture(img)!} alt="" loading="lazy" /> : <span className="cm-hshare-blank" />}
                   {img.kind === "video" && <span className="cm-hv-thumb-play" aria-hidden="true"><Icon.Play /></span>}
@@ -174,12 +178,12 @@ export default function HorseProfile() {
           )}
           {horse.mine && flags.breedConfirmation && <BreedConfirm horse={horse} onConfirmed={() => setHorse((cur) => (cur ? { ...cur, breedConfirmed: true, breedConfirmationNeeded: false, breedConfirmStatus: "confirmed" } : cur))} />}
           <dl className="cm-big-stats">
-            <div><dt>Starts</dt><dd>{horse.stats.starts}</dd></div>
-            <div><dt>Record</dt><dd>{horse.stats.wins}-{horse.stats.places}-{horse.stats.shows}</dd></div>
+            <div><dt>Starts</dt><dd>{stats.starts}</dd></div>
+            <div><dt>Record</dt><dd>{stats.wins}-{stats.places}-{stats.shows}</dd></div>
             <div><dt>Win rate</dt><dd>{winRate}%</dd></div>
-            <div className="is-wide"><dt>Earnings</dt><dd className={horse.stats.earningsCents === null ? "is-hidden" : undefined}>{money(horse.stats.earningsCents)}</dd></div>
+            <div className="is-wide"><dt>Earnings</dt><dd className={stats.earningsCents === null ? "is-hidden" : undefined}>{money(stats.earningsCents)}</dd></div>
           </dl>
-          {horse.stats.starts > 0 && (
+          {stats.starts > 0 && (
             <div className="cm-itm" aria-label={`In the money ${itm}% of starts`}>
               <span>In the money</span>
               <span className="cm-meter"><span style={{ width: `${itm}%` }} /></span>
@@ -215,7 +219,11 @@ export default function HorseProfile() {
         </div>
       </section>
 
-      {flags.workoutVideos && <HorseWorkouts horseId={horse.id} horseName={horse.name} mine={horse.mine} />}
+      {flags.workoutVideos && (
+        <SectionBoundary label="Workouts">
+          <HorseWorkouts horseId={horse.id} horseName={horse.name} mine={horse.mine} />
+        </SectionBoundary>
+      )}
       <nav className="cm-jumps" aria-label="On this profile">
         {horse.mine && flags.registryDocumentCenter && <a href="#horse-documents">Documents</a>}
         <a href="#cm-history">Performance</a>
@@ -223,7 +231,9 @@ export default function HorseProfile() {
       </nav>
 
       {horse.mine && flags.registryDocumentCenter && (
-        <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
+        <SectionBoundary label="Registry forms">
+          <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
+        </SectionBoundary>
       )}
 
       <div className="cm-horse-layout">
@@ -238,9 +248,9 @@ export default function HorseProfile() {
           <section className="cm-card gx-glass" aria-labelledby="cm-history">
             <div className="cm-card-head">
               <h2 id="cm-history">Performance history</h2>
-              {horse.stats.lastRace && <small className="cm-muted">Last raced {fmtDay(horse.stats.lastRace)}</small>}
+              {stats.lastRace && <small className="cm-muted">Last raced {fmtDay(stats.lastRace)}</small>}
             </div>
-            {horse.records.length ? (
+            {records.length ? (
               <div className="cm-table">
                 <table>
                   <thead>
@@ -255,7 +265,7 @@ export default function HorseProfile() {
                     </tr>
                   </thead>
                   <tbody>
-                    {horse.records.map((r) => (
+                    {records.map((r) => (
                       <tr key={r.id}>
                         <td className="is-mono">{fmtDay(r.raceDate, { month: "short", day: "numeric", year: "2-digit" })}</td>
                         <th scope="row">
@@ -284,16 +294,26 @@ export default function HorseProfile() {
             )}
           </section>
 
-          <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
+          <SectionBoundary label="Race data">
+            <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
+          </SectionBoundary>
 
-          <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
-          <SaleCatalogSection horseId={horse.id} horseName={horse.name} />
+          <SectionBoundary label="Auction history">
+            <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
+          </SectionBoundary>
+          <SectionBoundary label="Sale catalog">
+            <SaleCatalogSection horseId={horse.id} horseName={horse.name} />
+          </SectionBoundary>
           {horse.mine && flags.registryDocumentCenter && (
             <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
           )}
+          {horse.mine && flags.registryFilings && !flags.registryDocumentCenter && (
+            <SectionBoundary label="Registry filing">
+              <RegistrySection horse={horse} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />
+            </SectionBoundary>
+          )}
 
-          {horse.mine && flags.registryFilings && <RegistrySection horse={horse} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />}
-
+          <SectionBoundary label="Updates">
           <section className="cm-stack" aria-labelledby="cm-horse-posts">
             <h2 id="cm-horse-posts" className="cm-section-title">Updates about {horse.name}</h2>
             {horse.mine && user && (
@@ -319,6 +339,7 @@ export default function HorseProfile() {
               <p className="cm-muted">No posts about {horse.name} yet.</p>
             )}
           </section>
+          </SectionBoundary>
         </div>
 
         <aside className="cm-horse-side">
