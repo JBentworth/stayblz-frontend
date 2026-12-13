@@ -1,7 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { tapCount } from "../src/registry/filingWizard";
 import { signerOf } from "../src/registry/signSpots";
+
+/** The profile keeps one File next control, in the identity slot. */
+function fileNext(page: Page) {
+  return page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ });
+}
+
+function jcMessages(page: Page) {
+  return page.locator(".jc-mail").getByRole("heading", { name: "Jockey Club messages" });
+}
 
 async function samplePdf() {
   const pdf = await PDFDocument.create();
@@ -171,7 +180,7 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
     taps += 1;
     await page.getByRole("button", { name }).click();
   };
-  await expect(page.getByRole("button", { name: "File next" })).toBeVisible();
+  await expect(fileNext(page)).toBeVisible();
   await page.evaluate(() => {
     const title = document.querySelector(".cm-horse-identity h1");
     if (title) title.textContent = "Jes Golden With A Very Long Registered Name That Must Stay On The Phone";
@@ -182,9 +191,10 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
     await profileShot(page, `/opt/cursor/artifacts/fw-file-next-${width}.png`);
   });
   expect(await overflow()).toBeLessThanOrEqual(1);
-  const fileNext = await page.getByRole("button", { name: "File next" }).boundingBox();
-  expect(fileNext?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await click("File next");
+  const fileNextBox = await fileNext(page).boundingBox();
+  expect(fileNextBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  taps += 1;
+  await fileNext(page).click();
   await expect(page.getByRole("heading", { name: "Four photos" })).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(1);
   const camera = await page.getByRole("dialog").locator(".fw-tile").first().boundingBox();
@@ -321,7 +331,8 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
     await settle(page);
     await page.getByRole("dialog").screenshot({ path: `/opt/cursor/artifacts/fw-aqha-${name}-1280.png` });
   };
-  await tap("File next");
+  desktop += 1;
+  await fileNext(page).click();
   await shot("photos");
   desktop += 1;
   await page.getByRole("dialog").getByLabel("Upload from library").setInputFiles(["Front", "Rear", "Left side", "Right side"].map((label) => ({ name: `${label}.png`, mimeType: "image/png", buffer: PNG })));
@@ -369,7 +380,7 @@ test("AQHA options is a speed screen of its own", async ({ page }) => {
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${QH}`);
-  await page.getByRole("button", { name: /File next|Continue filing/ }).click();
+  await fileNext(page).click();
   await expect(page.getByRole("heading", { name: "How fast should it go?" })).toBeVisible();
   await expect(page.getByText("Step 4 of 7 · Options")).toBeVisible();
   await expect(page.locator(".fw-progress li")).toHaveCount(7);
@@ -416,7 +427,7 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${TB}`);
-  await expect(page.getByRole("heading", { name: "Jockey Club messages" })).toBeVisible();
+  await expect(jcMessages(page)).toBeVisible();
   await expect(page.getByText("reg-0123456789abcdef0123456789abcdef@stayblz-app.com")).toBeVisible();
   await atWidths(page, async (width) => {
     await page.locator(".jc-mail").screenshot({ path: `/opt/cursor/artifacts/jc-messages-${width}.png` });
@@ -426,7 +437,8 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
     taps += 1;
     await page.getByRole("button", { name }).click();
   };
-  await click("File next");
+  taps += 1;
+  await fileNext(page).click();
   taps += 1;
   await page.getByRole("dialog").getByLabel("Upload from library").setInputFiles(["Front", "Rear", "Left side", "Right side"].map((label) => ({ name: `${label}.png`, mimeType: "image/png", buffer: PNG })));
   await page.getByRole("dialog").getByRole("button", { name: "Star", exact: true }).click();
@@ -451,13 +463,13 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/community/horses/${TB}`);
-  await expect(page.getByRole("heading", { name: "Jockey Club messages" })).toBeVisible();
+  await expect(jcMessages(page)).toBeVisible();
   await expect(page.getByText("reg-0123456789abcdef0123456789abcdef@stayblz-app.com")).toBeVisible();
   await settle(page);
   await page.locator(".jc-mail").screenshot({ path: "/opt/cursor/artifacts/jc-messages-1280.png" });
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await page.getByRole("button", { name: "File next" }).click();
+  await fileNext(page).click();
   await page.getByRole("dialog").getByLabel("Upload from library").setInputFiles(["Front", "Rear", "Left side", "Right side"].map((label) => ({ name: `${label}.png`, mimeType: "image/png", buffer: PNG })));
   await page.getByRole("dialog").getByRole("button", { name: "Star", exact: true }).click();
   await page.getByRole("button", { name: "Looks right" }).click();
@@ -505,7 +517,7 @@ test("signature pad stays on the device and fills only the owner's spots", async
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${QH}`);
-  await page.getByRole("button", { name: /Continue filing|File next/ }).click();
+  await fileNext(page).click();
   await expect(page.getByText("0 of 3 signed")).toBeVisible();
   await expect(page.getByRole("button", { name: "Remember on this device" })).toHaveAttribute("aria-pressed", "false");
   await page.getByLabel("Type my name").fill("Jason");
