@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import Brand from "../Brand";
 import Modal from "../Modal";
@@ -109,26 +109,25 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
         </ExampleNote>
       )}
       <div className="sc-actions sc-no-print">
-      <div className="sc-tools">
         <ResultBadge status={page.result?.status} price={page.result?.price} currency={page.result?.currency} buyer={page.result?.buyer} />
-        {page.officialCatalogUrl && (
-          <a className="sc-text-btn sc-tool-catalog" href={page.officialCatalogUrl} target="_blank" rel="noreferrer" aria-label="View official catalog"><span className="sc-long">View official catalog</span><span className="sc-short">Catalog</span></a>
-        )}
-        <button type="button" className="sc-text-btn sc-tool-share" aria-label="Share this catalog" onClick={onShare}><span className="sc-long">Share this catalog</span><span className="sc-short">Share</span></button>
-        <button type="button" className="sc-text-btn sc-print" onClick={printPage}>Print</button>
-        <div className="sc-overflow">
-          <button type="button" className="sc-text-btn sc-more-btn" aria-label="More actions" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((open) => !open)}>•••</button>
-          {more && (
-            <div className="sc-more-menu" role="menu">
-              <button type="button" role="menuitem" onClick={printPage}>Print</button>
-            </div>
+        <div className="sc-tools gx-glass">
+          <button type="button" className="sc-follow" aria-pressed={following} onClick={() => void follow()}>
+            {following ? "Following" : "Follow"}
+          </button>
+          {page.officialCatalogUrl && (
+            <a className="sc-text-btn sc-tool-catalog" href={page.officialCatalogUrl} target="_blank" rel="noreferrer" aria-label="View official catalog"><span className="sc-long">View official catalog</span><span className="sc-short">View catalog</span></a>
           )}
+          <button type="button" className="sc-text-btn sc-tool-share" aria-label="Share this catalog" onClick={onShare}>Share</button>
+          <div className="sc-overflow">
+            <button type="button" className="sc-text-btn sc-more-btn" aria-label="More actions" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((open) => !open)}>•••</button>
+            {more && (
+              <div className="sc-more-menu" role="menu">
+                <button type="button" role="menuitem" onClick={printPage}>Print</button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-      <button type="button" className="sc-follow sc-no-print" aria-pressed={following} onClick={() => void follow()}>
-        {following ? "Following" : "Follow"}
-      </button>
-      {followNote && <p className="sc-follow-note" role="status">{followNote}</p>}
+        {followNote && <p className="sc-follow-note" role="status">{followNote}</p>}
       </div>
       <div className="sc-brand">
         <Brand />
@@ -162,8 +161,11 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           {page.dateCode && <p className="sc-datecode">{page.dateCode}</p>}
         </footer>
       </div>
-      <details className="sc-key sc-no-print">
-        <summary>How to read this page</summary>
+      <details className="sc-key gx-glass sc-no-print">
+        <summary>
+          <span>How to read this page</span>
+          <span className="sc-chevron" aria-hidden="true" />
+        </summary>
         <ul>
           <li><strong className="is-caps">Bold caps</strong> — stakes winner</li>
           <li><strong>Bold</strong> — stakes placed</li>
@@ -200,39 +202,27 @@ function MobilePedigree({ page }: { page: SaleCatalogPage }) {
   const subject = ped.subject.endsWith(".") ? ped.subject : `${ped.subject} .`;
   return (
     <div className="sc-stack" role="group" aria-label="Three-generation pedigree">
-      <p className="sc-ped-subject"><strong>{subject}</strong><span>{foaled}</span></p>
-      <PedSide horse={ped.sire} sire={ped.ss} dam={ped.sd} greats={[ped.sss, ped.ssd, ped.sds, ped.sdd]} />
-      <PedSide horse={ped.dam} sire={ped.ds} dam={ped.dd} greats={[ped.dss, ped.dsd, ped.dds, ped.ddd]} />
+      <p className="sc-ped-subject"><strong>{subject}</strong>{foaled ? <span>{foaled}</span> : null}</p>
+      <PhoneSide title="Sire side" horse={ped.sire} lines={[[ped.ss, ped.sss, ped.ssd], [ped.sd, ped.sds, ped.sdd]]} />
+      <PhoneSide title="Dam side" horse={ped.dam} lines={[[ped.ds, ped.dss, ped.dsd], [ped.dd, ped.dds, ped.ddd]]} />
     </div>
   );
 }
 
-function PedSide({ horse, sire, dam, greats }: { horse: CatalogHorse; sire: CatalogHorse; dam: CatalogHorse; greats: CatalogHorse[] }) {
+function PhoneSide({ title, horse, lines }: { title: string; horse: CatalogHorse; lines: [CatalogHorse, CatalogHorse, CatalogHorse][] }) {
   return (
-    <div className="sc-side">
-      <PedName horse={horse} />
-      <div className="sc-join">
-        <span className="sc-curl" aria-hidden="true">{"{"}</span>
-        <div>
-          <PedName horse={sire} />
-          <div className="sc-join">
-            <span className="sc-curl" aria-hidden="true">{"{"}</span>
-            <div>
-              <PedName horse={greats[0]} />
-              <PedName horse={greats[1]} />
-            </div>
-          </div>
-          <PedName horse={dam} />
-          <div className="sc-join">
-            <span className="sc-curl" aria-hidden="true">{"{"}</span>
-            <div>
-              <PedName horse={greats[2]} />
-              <PedName horse={greats[3]} />
-            </div>
-          </div>
-        </div>
+    <section className="sc-side" aria-label={title}>
+      <p className="sc-side-kicker">{title}</p>
+      <p className="sc-side-root">{horse.name}{horse.year ? <span className="sc-ped-year">({horse.year})</span> : null}</p>
+      <div className="sc-side-kids">
+        {lines.map(([mid, left, right]) => (
+          <p key={mid.name}>
+            <span className="sc-side-mid">{mid.name}</span>
+            <span className="sc-side-greats"> — {left.name} / {right.name}</span>
+          </p>
+        ))}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -291,14 +281,27 @@ function Cell({ horse, row, col }: { horse: CatalogHorse; row: string; col: numb
   );
 }
 
+function Gutters({ level, children }: { level: number; children: ReactNode }) {
+  if (level <= 0) return children;
+  return (
+    <div className="sc-gutter">
+      <Gutters level={level - 1}>{children}</Gutters>
+    </div>
+  );
+}
+
 function Runs({ block, className }: { block: CatalogBlock; className?: string }) {
   return (
-    <p className={`sc-runs${block.updatedMarker ? " is-updated" : ""}${className ? ` ${className}` : ""}`} style={{ ["--indent" as string]: String(block.indentLevel) }}>
+    <div className={`sc-line${block.updatedMarker ? " is-updated" : ""}`}>
       {block.updatedMarker && <span className="sc-arrow" aria-label="Updated since the sale">▸</span>}
-      {block.runs.map((run, index) => (
-        <Run key={index} run={run} />
-      ))}
-    </p>
+      <Gutters level={block.indentLevel}>
+        <p className={`sc-runs${className ? ` ${className}` : ""}`}>
+          {block.runs.map((run, index) => (
+            <Run key={index} run={run} />
+          ))}
+        </p>
+      </Gutters>
+    </div>
   );
 }
 

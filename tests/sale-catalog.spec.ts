@@ -203,7 +203,10 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
     } else {
       await expect(page.locator(".sc-ped")).toBeVisible();
       await expect(page.locator(".sc-ped a")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
+      const ped = await page.locator(".sc-ped").boundingBox();
+      expect(ped?.height ?? 999).toBeLessThan(160);
+      await expect(page.getByRole("button", { name: "Print" })).toBeHidden();
+      await expect(page.getByRole("button", { name: "More actions" })).toBeVisible();
     }
     const palace = page.locator(".sc-run", { hasText: "Blenheim Palace" }).first();
     await expect(palace).toHaveAttribute("data-caps", "true");
@@ -214,10 +217,24 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
     const orb = page.locator(".sc-run", { hasText: "Pleasant Orb" }).first();
     await expect(orb).toHaveAttribute("data-bold", "true");
     await expect(orb).toHaveAttribute("data-caps", "false");
+    for (const name of ["Hurricane Cat", "Growl", "Quasar", "Boca Grande", "Vacation"]) {
+      const winner = page.locator(".sc-run", { hasText: name }).first();
+      await expect(winner).toHaveAttribute("data-bold", "true");
+      await expect(winner).toHaveAttribute("data-caps", "true");
+    }
+    const forty = page.locator(".sc-run", { hasText: "Fortyfiveseventy" }).first();
+    await expect(forty).toHaveAttribute("data-bold", "true");
+    await expect(forty).toHaveAttribute("data-caps", "false");
     await noOverflow(page);
     if (width === 390) {
       await expect(page.getByText("Sold $240,000 to Kindred Stables")).toBeVisible();
+      const dateDisplay = await page.locator(".sc-ped-subject span").evaluate((el) => getComputedStyle(el).display);
+      expect(dateDisplay).toBe("block");
       await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v2-390-top.png", animations: "disabled" });
+      const subjectTop = await page.locator(".sc-ped-subject").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      await page.evaluate((top) => window.scrollTo(0, Math.max(0, top - 88)), subjectTop);
+      await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v2-390-pedigree.png", animations: "disabled" });
+      await page.evaluate(() => window.scrollTo(0, 0));
     }
     await fullPageShot(page, `/opt/cursor/artifacts/catalog-v2-${width}.png`);
   }
