@@ -68,11 +68,16 @@ test("account deletion, report sheet, and draft legal pages", async ({ page }) =
     expect((await confirm.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await page.locator("#delete-title").scrollIntoViewIfNeeded();
     // Sticky bars paint twice in a stitched full-page shot. The live bar stays sticky.
-    await page.evaluate(() => {
+    await page.evaluate((phone) => {
       document.querySelectorAll<HTMLElement>(".del-bar").forEach((el) => {
         el.style.position = "static";
       });
-    });
+      if (phone) {
+        document.querySelectorAll<HTMLElement>(".gx-header, .gx-tabbar").forEach((el) => {
+          el.style.display = "none";
+        });
+      }
+    }, width === 390);
     await page.screenshot({ path: `${SHOTS}/appready-delete-${width}.png`, fullPage: true, animations: "disabled" });
     await confirm.click();
     await expect(page.getByText("Account deletion isn't available yet. Nothing was deleted.")).toBeVisible();
@@ -91,5 +96,20 @@ test("account deletion, report sheet, and draft legal pages", async ({ page }) =
       await expect(page.getByRole("link", { name: "jason@stayblz.com" })).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/appready-${name}-${width}.png`, fullPage: true, animations: "disabled" });
     }
+  }
+});
+
+test("delete confirmation stays on the glass field at every preview width", async ({ page }) => {
+  await signedIn(page);
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
+    await page.goto("/account/security");
+    await page.getByRole("button", { name: "Continue" }).click();
+    const input = page.getByLabel("Type DELETE to confirm");
+    await expect(input).toBeVisible();
+    expect((await input.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over).toBeLessThanOrEqual(1);
+    expect(await page.locator("section.acct-danger select").count()).toBe(0);
   }
 });

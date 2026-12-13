@@ -67,6 +67,36 @@
   background: linear-gradient(to top, var(--gx-bg-solid, #f7f9fc) 72%, transparent);
 }
 .del-bar .btn { min-height: 44px; width: 100%; }
+.del-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 12px 0 4px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.del-confirm input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: 600 16px/1.2 "Archivo", system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.del-confirm input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--gx-accent) 60%, transparent);
+  box-shadow: 0 0 0 3px var(--gx-accent-soft);
+  background: var(--gx-field-strong);
+}
 .acct-badge {
   display: inline-flex;
   align-items: center;

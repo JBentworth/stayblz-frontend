@@ -53,8 +53,8 @@ export default function DeleteAccount() {
       ) : (
         <>
           <p>Type DELETE to confirm. Your account is removed only after this step.</p>
-          <label>
-            Confirmation
+          <label className="del-confirm">
+            <span>Confirmation</span>
             <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" aria-label="Type DELETE to confirm" />
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
