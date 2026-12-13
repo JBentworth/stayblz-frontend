@@ -4,6 +4,7 @@ import { useFeatures } from "../../features/flags";
 import { showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
 import {
+  catalogNamesSelf,
   confirmCatalogHip,
   dollars,
   loadHorseCatalog,
@@ -15,7 +16,7 @@ import "./saleCatalog.css";
 type CatalogState = { pages: SaleCatalogPage[]; suggested: CatalogSuggestion[]; example: boolean };
 
 /** One card per sale catalog, newest first. Suggested index matches appear when catalog lookup is on. */
-export default function SaleCatalogSection({ horseId }: { horseId: string }) {
+export default function SaleCatalogSection({ horseId, horseName = "" }: { horseId: string; horseName?: string }) {
   const flags = useFeatures();
   const [state, setState] = useState<CatalogState | null>(null);
   const [busy, setBusy] = useState("");
@@ -35,7 +36,9 @@ export default function SaleCatalogSection({ horseId }: { horseId: string }) {
   }, [horseId]);
 
   if (!state) return null;
-  const suggested = flags.catalogLookup ? state.suggested : [];
+  const suggested = flags.catalogLookup
+    ? state.suggested.filter((item) => !catalogNamesSelf(horseName, item.sire, item.dam))
+    : [];
   if (state.pages.length === 0 && suggested.length === 0) return null;
 
   async function decide(item: CatalogSuggestion, accept: boolean) {
@@ -59,9 +62,9 @@ export default function SaleCatalogSection({ horseId }: { horseId: string }) {
   }
 
   return (
-    <section className="sc-section gx-glass" aria-labelledby="sc-section-title">
+    <section className="sc-catalog-block" aria-labelledby="sc-section-title">
       <div className="sc-section-head">
-        <h2 id="sc-section-title">Sale catalog</h2>
+        <h2 id="sc-section-title" className="rc-section-title">Sale catalog</h2>
         <p>Newest sale first. Each card opens the catalog page.</p>
       </div>
       {state.example && (
@@ -115,29 +118,35 @@ function SuggestionCard({
   onReject: () => void;
 }) {
   const price = dollars(item.priceCents, item.currency);
+  const open = `/auction/catalog/hip/${encodeURIComponent(item.id)}?horse=${encodeURIComponent(horseId)}`;
   return (
-    <article className="sc-suggest">
+    <article className="sc-suggest gx-glass">
       {item.status === "suggested" ? (
         <p className="sc-suggest-flag">Suggested match · Not verified</p>
       ) : item.purchased ? (
         <p className="sc-suggest-flag">Yours to keep</p>
       ) : null}
-      <Link className="sc-card" to={`/auction/catalog/hip/${encodeURIComponent(item.id)}?horse=${encodeURIComponent(horseId)}`}>
-        <span>{item.saleName}</span>
-        <strong>Hip {item.hip}</strong>
-        <span>{item.sire} × {item.dam}</span>
-        {item.year && <span>{item.year}</span>}
-      </Link>
-      {item.officialCatalogUrl && (
-        <a className="sc-official" href={item.officialCatalogUrl} target="_blank" rel="noreferrer">Official catalog</a>
-      )}
+      <p className="sc-suggest-sale">{item.saleName}</p>
+      <p className="sc-hip-badge">Hip {item.hip}</p>
+      <p className="sc-suggest-cross">{item.sire} × {item.dam}</p>
+      {item.year ? <p className="sc-suggest-year">{item.year}</p> : null}
       {item.status === "suggested" && item.canConfirm && (
         <div className="sc-suggest-actions">
           <button type="button" className="sc-tap" disabled={busy} onClick={onConfirm}>{busy ? "Saving…" : "Confirm"}</button>
           <button type="button" className="sc-tap is-quiet" disabled={busy} onClick={onReject}>Not this horse</button>
         </div>
       )}
-      {price && !item.purchased ? <p className="sc-suggest-price">Unlock catalog page · {price}</p> : null}
+      {price && !item.purchased ? (
+        <>
+          <Link className="sc-tap" to={open}>Unlock catalog page · {price}</Link>
+          <p className="sc-pay-note">You're only charged if the page is found.</p>
+        </>
+      ) : (
+        <Link className="sc-tap" to={open}>Open catalog page</Link>
+      )}
+      {item.officialCatalogUrl && (
+        <a className="sc-tap is-quiet" href={item.officialCatalogUrl} target="_blank" rel="noreferrer">Official catalog</a>
+      )}
     </article>
   );
 }

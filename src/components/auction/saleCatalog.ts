@@ -923,13 +923,36 @@ export function suggestionsFrom(body: unknown): CatalogSuggestion[] {
   return list.map((item) => suggestionFrom(item, canConfirm)).filter((item): item is CatalogSuggestion => !!item);
 }
 
+/** Stayblz card fee: 3.9% of the page price plus 30¢, rounded to the nearest cent. */
+export function catalogCardFeeCents(priceCents: number): number {
+  return Math.round(priceCents * 0.039) + 30;
+}
+
 export function dollars(cents: number | null, currency = "USD"): string {
   if (cents == null) return "";
+  const amount = cents / 100;
+  const whole = Number.isInteger(amount);
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(cents / 100);
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: whole ? 0 : 2,
+      maximumFractionDigits: whole ? 0 : 2,
+    }).format(amount);
   } catch {
-    return `$${(cents / 100).toFixed(2)}`;
+    return whole ? `$${amount.toFixed(0)}` : `$${amount.toFixed(2)}`;
   }
+}
+
+/** A hip is not a match for the horse when the horse is the sire or the dam on that page. */
+export function catalogNamesSelf(horseName: string, sire: string, dam: string): boolean {
+  const horse = catalogNameKey(horseName);
+  if (!horse) return false;
+  return catalogNameKey(sire) === horse || catalogNameKey(dam) === horse;
+}
+
+function catalogNameKey(value: string): string {
+  return value.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 /** Catalog pages plus suggested index matches. Suggested rows are ignored when the lookup flag is off. */

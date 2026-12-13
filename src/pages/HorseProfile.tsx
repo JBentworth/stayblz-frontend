@@ -277,7 +277,7 @@ export default function HorseProfile() {
           <RaceDataLink horse={horse} onChange={(h) => setHorse((cur) => (cur ? { ...cur, ...h } : h))} />
 
           <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
-          <SaleCatalogSection horseId={horse.id} />
+          <SaleCatalogSection horseId={horse.id} horseName={horse.name} />
 
           {horse.mine && flags.registryDocumentCenter && (
             <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />

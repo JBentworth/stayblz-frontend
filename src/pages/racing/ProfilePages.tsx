@@ -167,7 +167,7 @@ export function HorsePage() {
             )}
             {!!data.history?.length && <EarlierStarts history={data.history} />}
             <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
-            <SaleCatalogSection horseId={horse.id} />
+            <SaleCatalogSection horseId={horse.id} horseName={horse.name} />
           </section>
         </div>
       )}

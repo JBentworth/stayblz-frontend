@@ -130,7 +130,7 @@ export default function CatalogLookupPage() {
   const back = horseId ? `/racing/horses/${horseId}` : "/auctions";
 
   return (
-    <article className="sc-page">
+    <article className={`sc-page${phase === "failed" ? " is-stage" : ""}`}>
       {phase === "loading" && (
         <section className="sc-lookup gx-glass" aria-live="polite">
           <p className="sc-lookup-status" role="status">Finding catalog page…</p>
@@ -172,7 +172,7 @@ export default function CatalogLookupPage() {
           <h1>We couldn't open this catalog page</h1>
           <p>{failure.afterPay ? "No charge. Here's the official catalog." : (failure.message || "The official catalog is still available.")}</p>
           {(failure.officialCatalogUrl || hip?.officialCatalogUrl) && (
-            <a className="sc-official" href={failure.officialCatalogUrl || hip?.officialCatalogUrl} target="_blank" rel="noreferrer">Official catalog</a>
+            <a className="sc-tap is-quiet" href={failure.officialCatalogUrl || hip?.officialCatalogUrl} target="_blank" rel="noreferrer">Official catalog</a>
           )}
           <Link className="sc-text-btn" to={back}>Back</Link>
         </section>

@@ -40,17 +40,29 @@ export default function CatalogCheckout({
 }) {
   const price = dollars(quote.priceCents, quote.currency);
   const fee = dollars(quote.cardFeeCents, quote.currency);
+  const total = dollars(quote.priceCents + quote.cardFeeCents, quote.currency);
   const live = realQuote(quote);
   const stripe = useMemo(() => (live ? stripeFor(quote.publishableKey) : null), [live, quote.publishableKey]);
   const busy = phase !== "ready";
+  const payLabel = phase === "authorizing" ? "Authorizing…" : phase === "finding" ? "Finding catalog page…" : `Pay ${total}`;
 
-  const sheet = (
-    <Modal className="sc-pay gx-glass" label="Unlock catalog page" onClose={busy ? () => undefined : onClose}>
-      <h2 className="sc-pay-title">Unlock catalog page · {price}</h2>
+  const summary = (
+    <>
+      <h2 className="sc-pay-title">Unlock catalog page</h2>
+      <dl className="sc-pay-rows">
+        <div><dt>Catalog page</dt><dd>{price}</dd></div>
+        <div><dt>Card fee</dt><dd>{fee}</dd></div>
+        <div className="is-total"><dt>Total</dt><dd>{total}</dd></div>
+      </dl>
       <p className="sc-pay-note">You're only charged if the page is found.</p>
-      <p className="sc-pay-fee">Card fee {fee}</p>
       {phase === "authorizing" && <p className="sc-pay-status" role="status">Authorizing…</p>}
       {phase === "finding" && <p className="sc-pay-status" role="status">Finding catalog page…</p>}
+    </>
+  );
+
+  const sheet = (
+    <Modal className="sc-pay gx-glass gx-layer" label="Unlock catalog page" onClose={busy ? () => undefined : onClose}>
+      {summary}
       {live && stripe ? (
         <Elements
           stripe={stripe}
@@ -62,14 +74,15 @@ export default function CatalogCheckout({
             },
           }}
         >
-          <StripePay price={price} busy={busy} onAuthorizing={onAuthorizing} onPaid={onPaid} onError={onError} />
+          <StripePay price={total} busy={busy} onAuthorizing={onAuthorizing} onPaid={onPaid} onError={onError} />
         </Elements>
       ) : (
         <div className="sc-pay-test">
-          <p>Apple Pay and Google Pay appear here when this device offers them. Card details stay in Stripe test mode.</p>
-          <button type="button" className="sc-tap" disabled={busy} onClick={onPay}>
-            {phase === "authorizing" ? "Authorizing…" : phase === "finding" ? "Finding catalog page…" : `Pay ${price}`}
-          </button>
+          <div className="sc-pay-slot" aria-label="Payment">
+            <p>Apple Pay and Google Pay appear here when this device offers them.</p>
+            <p>Card details stay in Stripe test mode.</p>
+          </div>
+          <button type="button" className="sc-tap" disabled={busy} onClick={onPay}>{payLabel}</button>
         </div>
       )}
       <button type="button" className="sc-tap is-quiet" disabled={busy} onClick={onClose}>Close</button>

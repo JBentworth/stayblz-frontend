@@ -30,7 +30,7 @@ const preview = {
   officialCatalogUrl: OFFICIAL,
   priceCents: 1500,
   currency: "usd",
-  cardFeeCents: 59,
+  cardFeeCents: 89,
   purchased: false,
   canConfirm: true,
 };
@@ -109,7 +109,7 @@ async function mockApi(page: Page) {
     if (path === `/api/public/racing/horses/${HORSE}`) {
       return route.fulfill({
         json: {
-          horse: { id: HORSE, name: "Blenheim Palace", country: "US", foaled: 2022, sex: "filly", color: "bay", sire: "Omaha Beach", dam: "Blenheim Palace", damSire: "Medaglia d'Oro", breeder: "", breed: "thoroughbred" },
+          horse: { id: HORSE, name: "Sota Summers", country: "US", foaled: 2022, sex: "filly", color: "bay", sire: "Omaha Beach", dam: "Blenheim Palace", damSire: "Medaglia d'Oro", breeder: "", breed: "thoroughbred" },
           stats: { starts: 0, wins: 0, places: 0, shows: 0, earnings: 0, currency: "USD" },
           starts: [],
           workouts: [],
@@ -117,7 +117,16 @@ async function mockApi(page: Page) {
       });
     }
     if (path === `/api/horses/${HORSE}/catalog-pages`) {
-      return route.fulfill({ json: { pages: [], suggested: [{ ...preview, status: script.status }], canConfirm: true } });
+      return route.fulfill({
+        json: {
+          pages: [],
+          canConfirm: true,
+          suggested: [
+            { ...preview, status: script.status },
+            { ...preview, id: "hip-self", hip: "999", sire: "Tapit", dam: "Sota Summers", saleName: "Not this mare" },
+          ],
+        },
+      });
     }
     if (path === `/api/catalog-hips/${HIP}/confirm` && request.method() === "POST") {
       script.status = "confirmed";
@@ -127,7 +136,7 @@ async function mockApi(page: Page) {
       return route.fulfill({ json: { ...preview, status: script.status, purchased: false } });
     }
     if (path === `/api/catalog-hips/${HIP}/unlock` && request.method() === "POST") {
-      return route.fulfill({ json: { clientSecret: "mock_cs_test", publishableKey: "", priceCents: 1500, currency: "usd", cardFeeCents: 59 } });
+      return route.fulfill({ json: { clientSecret: "mock_cs_test", publishableKey: "", priceCents: 1500, currency: "usd", cardFeeCents: 89 } });
     }
     if (path === `/api/catalog-hips/${HIP}/settle` && request.method() === "POST") {
       await waitUntil(() => script.holdSettle, settleWaiters);
@@ -184,6 +193,9 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   await expect(page.getByText("Suggested match · Not verified")).toBeVisible();
   await expect(page.getByText("Fasig-Tipton Kentucky October Yearlings")).toBeVisible();
   await expect(page.getByText("Omaha Beach × Blenheim Palace")).toBeVisible();
+  await expect(page.getByText("Hip 999")).toHaveCount(0);
+  await expect(page.getByText("Not this mare")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Unlock catalog page · $15" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Official catalog" })).toHaveAttribute("href", OFFICIAL);
   const confirm = page.getByRole("button", { name: "Confirm" });
   await expect(confirm).toBeVisible();
@@ -209,9 +221,7 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   await page.goto(`/auction/catalog/hip/${HIP}?horse=${HORSE}`);
   await expect(page.getByRole("status")).toHaveText("Finding catalog page…");
   await expect(page.getByText("Fasig-Tipton Kentucky October Yearlings")).toBeVisible();
-  await fullPageShot(page, "catalog-lookup-loading-390.png");
   await page.setViewportSize({ width: 1280, height: 900 });
-  await fullPageShot(page, "catalog-lookup-loading-1280.png");
   releasePage();
 
   script.pageMiss = true;
@@ -231,7 +241,7 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   script.holdPage = false;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/auction/catalog/hip/${HIP}?horse=${HORSE}`);
-  await expect(page.getByRole("button", { name: "Unlock catalog page · $15.00" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unlock catalog page · $15" })).toBeVisible();
   await expect(page.getByText("You're only charged if the page is found.")).toBeVisible();
   await fullPageShot(page, "catalog-lookup-unlock-390.png");
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -244,11 +254,13 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   script.holdSettle = true;
   script.holdPage = true;
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Unlock catalog page · $15.00" }).click();
+  await page.getByRole("button", { name: "Unlock catalog page · $15" }).click();
   await expect(page.getByRole("dialog", { name: "Unlock catalog page" })).toBeVisible();
-  await expect(page.getByText("Card fee $0.59")).toBeVisible();
+  await expect(page.getByText("Card fee", { exact: true })).toBeVisible();
+  await expect(page.getByText("$0.89", { exact: true })).toBeVisible();
+  await expect(page.locator(".is-total")).toContainText("$15.89");
   await expect(page.getByText("Apple Pay and Google Pay appear here when this device offers them.")).toBeVisible();
-  await page.getByRole("button", { name: "Pay $15.00" }).click();
+  await page.getByRole("button", { name: "Pay $15.89" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Authorizing…" })).toBeVisible();
   await fullPageShot(page, "catalog-lookup-authorizing-390.png");
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -262,17 +274,15 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   releasePage();
   await expect(page.getByRole("region", { name: "My purchases" })).toBeVisible();
   await expect(page.getByText("Yours to keep")).toBeVisible();
-  await fullPageShot(page, "catalog-lookup-success-390.png");
   await page.setViewportSize({ width: 1280, height: 900 });
-  await fullPageShot(page, "catalog-lookup-success-1280.png");
 
   script.pageMiss = true;
   script.holdSettle = false;
   script.holdPage = false;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/auction/catalog/hip/${HIP}?horse=${HORSE}`);
-  await page.getByRole("button", { name: "Unlock catalog page · $15.00" }).click();
-  await page.getByRole("button", { name: "Pay $15.00" }).click();
+  await page.getByRole("button", { name: "Unlock catalog page · $15" }).click();
+  await page.getByRole("button", { name: "Pay $15.89" }).click();
   await expect(page.getByText("No charge. Here's the official catalog.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Official catalog" })).toBeVisible();
   await fullPageShot(page, "catalog-lookup-not-found-390.png");
@@ -296,9 +306,7 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   }
 
   await searchAt(390);
-  await page.screenshot({ path: `${SHOTS}/catalog-lookup-search-390.png`, animations: "disabled" });
   await searchAt(1280);
-  await page.screenshot({ path: `${SHOTS}/catalog-lookup-search-1280.png`, animations: "disabled" });
   await searchAt(768);
   await searchAt(1440);
 
