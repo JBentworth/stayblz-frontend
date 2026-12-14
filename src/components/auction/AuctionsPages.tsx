@@ -87,24 +87,26 @@ export function AuctionsBrowse() {
       )}
       {state.sales.length > 0 && (
         <>
-          <div className="auc-tabs" role="tablist" aria-label="Breed">
-            {TABS.filter((tab) => available.has(tab.id)).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`auc-tab-${tab.id}`}
-                aria-selected={active === tab.id}
-                aria-controls="auc-sale-list"
-                className={active === tab.id ? "is-active" : undefined}
-                onClick={() => choose(tab.id)}
-              >
-                {tab.label}
-                <span>{groups[tab.id].length}</span>
-              </button>
-            ))}
-          </div>
-          <ul className="auc-sales" id="auc-sale-list" role="tabpanel" aria-labelledby={`auc-tab-${active}`}>
+          {available.size > 1 && (
+            <div className="auc-tabs" role="tablist" aria-label="Breed">
+              {TABS.filter((tab) => available.has(tab.id)).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`auc-tab-${tab.id}`}
+                  aria-selected={active === tab.id}
+                  aria-controls="auc-sale-list"
+                  className={active === tab.id ? "is-active" : undefined}
+                  onClick={() => choose(tab.id)}
+                >
+                  {tab.label}
+                  <span>{groups[tab.id].length}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <ul className="auc-sales" id="auc-sale-list" role={available.size > 1 ? "tabpanel" : undefined} aria-labelledby={available.size > 1 ? `auc-tab-${active}` : undefined}>
             {shown.map((sale) => (
               <li key={sale.id}>
                 <article className="auc-sale gx-glass">

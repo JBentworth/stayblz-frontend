@@ -9,15 +9,21 @@ export default function RaceDays({ mode }: { mode: "entries" | "results" }) {
   const [search, setSearch] = useSearchParams();
   const [date, setDate] = useRacingDate(search, setSearch);
   const days = useRacing<{ days: DaySummary[] }>(`/api/public/racing/days?date=${date}`);
-  const calendar = useRacing<{ days: { date: string }[] }>(
+  const calendar = useRacing<{ days: { date: string; official?: number }[] }>(
     `/api/public/racing/calendar?from=${shiftDate(date, -21)}&to=${shiftDate(date, 21)}`,
   );
-  const racingDates = useMemo(() => new Set((calendar.data?.days ?? []).map((d) => d.date)), [calendar.data]);
+  const calendarDays = calendar.data?.days ?? [];
+  const racingDates = useMemo(() => new Set(calendarDays.map((d) => d.date)), [calendarDays]);
   const list = days.data?.days ?? [];
   const nearest = useMemo(() => {
     const dates = [...racingDates].sort();
-    return { before: dates.filter((d) => d < date).pop(), after: dates.find((d) => d > date) };
-  }, [racingDates, date]);
+    const latestResults = calendarDays
+      .filter((d) => d.date < date && (d.official ?? 0) > 0)
+      .map((d) => d.date)
+      .sort()
+      .pop();
+    return { before: dates.filter((d) => d < date).pop(), after: dates.find((d) => d > date), latestResults };
+  }, [calendarDays, racingDates, date]);
 
   return (
     <div className="rc-page">
@@ -35,12 +41,30 @@ export default function RaceDays({ mode }: { mode: "entries" | "results" }) {
       <LoadNotice loading={days.loading && !days.data} error={days.error} retry={days.retry} label={mode === "entries" ? "Loading race cards…" : "Loading results…"} />
       {!days.loading && !days.error && !list.length && (
         <Empty title={mode === "entries" ? `No race cards for ${dateLabel(date, "short")}` : `No results for ${dateLabel(date, "short")}`}>
-          {nearest.after ? (
-            <button type="button" className="rc-jump" onClick={() => setDate(nearest.after!)}>
-              Next cards · {dateLabel(nearest.after, "short")}
-            </button>
+          {mode === "entries" ? (
+            nearest.after ? (
+              <button type="button" className="rc-jump" onClick={() => setDate(nearest.after!)}>
+                Next cards · {dateLabel(nearest.after, "short")}
+              </button>
+            ) : (
+              "Cards appear here as our team publishes them."
+            )
+          ) : nearest.latestResults ? (
+            <>
+              <button type="button" className="rc-jump" onClick={() => setDate(nearest.latestResults!)}>
+                Latest results · {dateLabel(nearest.latestResults, "short")}
+              </button>
+              {nearest.after && (
+                <Link className="rc-see" to={`/entries?date=${nearest.after}`}>See entries</Link>
+              )}
+            </>
           ) : (
-            "Cards appear here as our team publishes them."
+            <>
+              No earlier day on Stayblz has results.
+              {nearest.after && (
+                <Link className="rc-see" to={`/entries?date=${nearest.after}`}>See entries</Link>
+              )}
+            </>
           )}
         </Empty>
       )}
