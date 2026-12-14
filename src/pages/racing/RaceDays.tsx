@@ -31,7 +31,7 @@ export default function RaceDays({ mode }: { mode: "entries" | "results" }) {
         }
       />
       <DateNav date={date} onChange={setDate} racingDates={racingDates} />
-      <h2 className="rc-date-title">{dateLabel(date)}</h2>
+      {list.length > 0 && <h2 className="rc-date-title">{dateLabel(date)}</h2>}
       <LoadNotice loading={days.loading && !days.data} error={days.error} retry={days.retry} label={mode === "entries" ? "Loading race cards…" : "Loading results…"} />
       {!days.loading && !days.error && !list.length && (
         <Empty title={mode === "entries" ? `No race cards for ${dateLabel(date, "short")}` : `No results for ${dateLabel(date, "short")}`}>

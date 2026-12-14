@@ -308,6 +308,16 @@ const MEASURE = (phase: "start" | "end") => {
       const alone = tops.filter((top) => top === last).length === 1 && tops.some((top) => top !== last);
       if (alone) problems.push(`last tab sits alone: ${labelOf(kids[kids.length - 1])}`);
     }
+    if (window.innerWidth <= 900 && !layerOpen) {
+      const chip = document.querySelector(".gx-pagebar");
+      const arrow = document.querySelector(".gx-mobile-back");
+      if (chip && shown(chip) && arrow && shown(arrow)) problems.push("page back chip duplicates the header arrow");
+    }
+    for (const el of document.querySelectorAll("h1, h2, h3, .eyebrow, .rc-date-title, .page-head .sub")) {
+      if (!shown(el)) continue;
+      const family = getComputedStyle(el).fontFamily;
+      if (/Georgia|Times New Roman|Liberation Serif|^serif\b/.test(family)) problems.push(`${labelOf(el)} uses a serif font (${family})`);
+    }
     for (const el of document.querySelectorAll(".gx-icon-btn")) {
       if (!shown(el)) continue;
       const r = el.getBoundingClientRect();

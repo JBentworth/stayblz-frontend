@@ -70,7 +70,7 @@
   opacity: 0.9;
 }
 .tv-screen h2 {
-  font: 400 clamp(20px, 3vw, 30px) / 1.2 Georgia, serif;
+  font: 400 clamp(20px, 3vw, 30px) / 1.2 Archivo, system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
 .tv-screen p {
@@ -169,7 +169,7 @@
 
 .tv-now {
   margin-top: 14px;
-  font: 400 22px / 1.25 Georgia, serif;
+  font: 400 22px / 1.25 Archivo, system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
 .tv-next {

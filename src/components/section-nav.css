@@ -7,6 +7,13 @@
   overflow-x: auto;
   scrollbar-width: thin;
 }
+.section-nav.has-more {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+@media (max-width: 900px) {
+  .section-nav { padding-right: 28px; }
+}
 .section-nav a {
   flex: none;
   padding: 13px 0 11px;

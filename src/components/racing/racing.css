@@ -202,7 +202,7 @@
 }
 .rc-date-title {
   margin: 14px 0 16px;
-  font: 400 clamp(20px, 2.2vw, 28px) / 1.2 Georgia, serif;
+  font: 400 clamp(20px, 2.2vw, 28px) / 1.2 Archivo, system-ui, sans-serif;
 }
 
 /* Loading / empty */
@@ -283,7 +283,7 @@
 }
 .rc-day-card h3 {
   margin: 0 0 4px;
-  font: 400 22px/1.2 Georgia, serif;
+  font: 400 22px/1.2 Archivo, system-ui, sans-serif;
 }
 .rc-day-card h3 a {
   color: inherit;
@@ -412,11 +412,11 @@
   border-radius: 10px;
   background: var(--gold);
   color: var(--on-accent);
-  font: 700 22px Georgia, serif;
+  font: 700 22px Archivo, system-ui, sans-serif;
 }
 .rc-race-head h2 {
   margin: 0 0 6px;
-  font: 400 clamp(20px, 2vw, 26px) / 1.25 Georgia, serif;
+  font: 400 clamp(20px, 2vw, 26px) / 1.25 Archivo, system-ui, sans-serif;
 }
 .rc-race-head h2 a {
   color: inherit;
@@ -551,7 +551,7 @@
 }
 .rc-stats dd {
   margin: 4px 0 0;
-  font: 400 24px Georgia, serif;
+  font: 400 24px Archivo, system-ui, sans-serif;
 }
 .rc-profile {
   display: grid;

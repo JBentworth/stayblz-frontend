@@ -929,6 +929,8 @@ html[data-theme="dark"] .gx-layer,
   }
   .gx-mobile-only { display: inline-grid !important; }
   .gx-sidebar { display: none; }
+  /* The header already has the back arrow. The in-page chip ("Overview") is the desktop control. */
+  .gx-pagebar { display: none; }
 
   .gx-header {
     top: 0;
