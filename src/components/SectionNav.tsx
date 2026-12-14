@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import "./section-nav.css";
 
@@ -15,8 +16,31 @@ export default function SectionNav({
   links: SectionLink[];
   linkState?: Record<string, string>;
 }) {
+  const bar = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    let alive = true;
+    const measure = () => {
+      if (!alive) return;
+      const overflow = el.scrollWidth > el.clientWidth + 1;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+      setMore(overflow && !atEnd);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    el.addEventListener("scroll", measure, { passive: true });
+    void document.fonts?.ready.then(measure);
+    return () => {
+      alive = false;
+      observer.disconnect();
+      el.removeEventListener("scroll", measure);
+    };
+  }, [links]);
   return (
-    <nav className="section-nav" aria-label={label}>
+    <nav ref={bar} className={`section-nav${more ? " has-more" : ""}`} aria-label={label}>
       {links.map((link) => (
         <NavLink key={link.to} to={link.to} end state={linkState}>
           {link.label}

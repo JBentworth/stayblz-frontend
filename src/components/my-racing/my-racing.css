@@ -36,8 +36,7 @@
 }
 .mr-intro h2 {
   font:
-    400 30px/1.2 Georgia,
-    serif;
+    400 30px/1.2 Archivo, system-ui, sans-serif;
   margin: 10px 0;
 }
 .mr-intro p {
@@ -112,8 +111,7 @@
 }
 .mr-empty h3 {
   font:
-    400 26px Georgia,
-    serif;
+    400 26px Archivo, system-ui, sans-serif;
   margin-bottom: 12px;
 }
 .mr-empty p {
@@ -133,8 +131,7 @@
 }
 .mr-note-editor h3 {
   font:
-    400 25px Georgia,
-    serif;
+    400 25px Archivo, system-ui, sans-serif;
   margin-bottom: 20px;
 }
 .mr-note-editor label,
@@ -191,8 +188,7 @@
 }
 .mr-note h3 {
   font:
-    400 24px Georgia,
-    serif;
+    400 24px Archivo, system-ui, sans-serif;
   margin: 12px 0;
 }
 .mr-note > p {
@@ -271,8 +267,7 @@
 }
 .mr-optional h2 {
   font:
-    400 26px Georgia,
-    serif;
+    400 26px Archivo, system-ui, sans-serif;
   margin: 10px 0;
 }
 .mr-optional p {
@@ -307,8 +302,7 @@
 }
 .ov-personal-grid strong {
   font:
-    400 38px Georgia,
-    serif;
+    400 38px Archivo, system-ui, sans-serif;
 }
 .ov-personal-grid small {
   font-size: 10px;
@@ -361,7 +355,7 @@
   justify-content: center;
 }
 .workspace .page-head h1 {
-  font-family: Georgia, serif;
+  font-family: Archivo, system-ui, sans-serif;
   font-size: clamp(30px, 3vw, 44px);
   font-weight: 400;
 }
@@ -420,8 +414,7 @@
 }
 .mr-accept-invite h2 {
   font:
-    400 26px Georgia,
-    serif;
+    400 26px Archivo, system-ui, sans-serif;
   margin-bottom: 12px;
 }
 .mr-accept-invite p {
@@ -450,8 +443,7 @@
 }
 .invitation-entry h1 {
   font:
-    400 40px Georgia,
-    serif;
+    400 40px Archivo, system-ui, sans-serif;
   margin: 16px 0;
 }
 .invitation-entry p {

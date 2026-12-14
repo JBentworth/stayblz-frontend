@@ -692,8 +692,10 @@ a.sc-entry-name {
 
 @media (max-width: 767px) {
   .sc-frame { padding: 0; }
-  .gx-main.is-app:has(.sc-page) {
-    padding-bottom: calc(64px + var(--gx-tabbar-space, calc(86px + env(safe-area-inset-bottom)))) !important;
+  /* The tools bar is fixed above the tab bar. The page needs that extra
+     band so the last links can scroll clear of it. */
+  .gx-main:has(.sc-page) {
+    padding-bottom: calc(128px + var(--gx-tabbar-space, calc(86px + env(safe-area-inset-bottom)))) !important;
   }
   .sc-page { padding: 0 12px 8px; max-width: none; gap: 4px; }
   .sc-brand { margin: 0; gap: 6px; }

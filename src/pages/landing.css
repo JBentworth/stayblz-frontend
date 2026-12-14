@@ -375,8 +375,7 @@
 }
 .ld-hero h1 {
   font:
-    400 clamp(44px, 4.8vw, 88px) / 1.04 Georgia,
-    serif;
+    400 clamp(44px, 4.8vw, 88px) / 1.04 Archivo, system-ui, sans-serif;
   letter-spacing: -2px;
   margin: 16px 0 20px;
   transition: font-size 0.6s 0.2s var(--ld-open-ease);
@@ -550,8 +549,7 @@
 }
 .ld-auth h2 {
   font:
-    400 29px/1.2 Georgia,
-    serif;
+    400 29px/1.2 Archivo, system-ui, sans-serif;
   letter-spacing: -0.6px;
   margin-top: 8px;
 }
@@ -684,8 +682,7 @@
   place-items: center;
   color: var(--ld-gold);
   font:
-    30px Georgia,
-    serif;
+    30px Archivo, system-ui, sans-serif;
   flex-shrink: 0;
 }
 .ld-welcome h2 {
@@ -726,8 +723,7 @@
   padding: 12px 22px;
   border-left: 1px solid var(--ld-line);
   font:
-    18px Georgia,
-    serif;
+    18px Archivo, system-ui, sans-serif;
   transition:
     color 0.2s,
     background 0.2s;
@@ -797,8 +793,7 @@
   align-items: center;
   gap: 12px;
   font:
-    400 27px/1.2 Georgia,
-    serif;
+    400 27px/1.2 Archivo, system-ui, sans-serif;
   letter-spacing: -0.4px;
 }
 .ld-section-title h2 > span {
@@ -1070,8 +1065,7 @@
 .ld-metric-grid strong {
   display: block;
   font:
-    40px Georgia,
-    serif;
+    40px Archivo, system-ui, sans-serif;
   color: #dcc18c;
   animation: ld-copy-in 0.5s ease-out;
 }
@@ -1155,8 +1149,7 @@
 }
 .ld-feature-horse-copy h3 {
   font:
-    28px/1.2 Georgia,
-    serif;
+    28px/1.2 Archivo, system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
 .ld-feature-horse-copy > p {
@@ -1184,8 +1177,7 @@
 .ld-horse-stats strong {
   display: block;
   font:
-    29px Georgia,
-    serif;
+    29px Archivo, system-ui, sans-serif;
   color: #e0c794;
 }
 .ld-horse-stats small {
@@ -1204,8 +1196,7 @@
 }
 .ld-rank {
   font:
-    24px Georgia,
-    serif;
+    24px Archivo, system-ui, sans-serif;
   color: #7b8a6b;
 }
 .ld-rank-first {
@@ -1246,8 +1237,7 @@
 }
 .ld-date-block strong {
   font:
-    30px/1.1 Georgia,
-    serif;
+    30px/1.1 Archivo, system-ui, sans-serif;
 }
 .ld-date-block small {
   display: block;
@@ -1281,8 +1271,7 @@
 }
 .ld-news-record h3 {
   font:
-    25px/1.2 Georgia,
-    serif;
+    25px/1.2 Archivo, system-ui, sans-serif;
   margin: 10px 0;
   overflow-wrap: anywhere;
 }
@@ -1338,8 +1327,7 @@
 }
 .ld-footer p {
   font:
-    italic 14px Georgia,
-    serif;
+    italic 14px Archivo, system-ui, sans-serif;
   color: #c3cbb4;
 }
 .ld-footer small {
