@@ -101,7 +101,82 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
-/** Previous/next day buttons plus a date picker. Dates with racing are highlighted in the strip. */
+function monthCells(month: string) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const first = new Date(Date.UTC(year, monthNumber - 1, 1));
+  const count = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const cells: (string | null)[] = Array.from({ length: first.getUTCDay() }, () => null);
+  for (let day = 1; day <= count; day++) cells.push(`${month}-${String(day).padStart(2, "0")}`);
+  return cells;
+}
+
+/** Glass date control. The browser's calendar input is not used. */
+function GlassDate({ date, onChange, racingDates }: { date: string; onChange: (date: string) => void; racingDates?: Set<string> }) {
+  const [open, setOpen] = useState(false);
+  const [month, setMonth] = useState(date.slice(0, 7));
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => setMonth(date.slice(0, 7)), [date]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const shiftMonth = (step: number) => {
+    const [year, monthNumber] = month.split("-").map(Number);
+    const next = new Date(Date.UTC(year, monthNumber - 1 + step, 1));
+    setMonth(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`);
+  };
+  const monthName = new Date(month + "-01T12:00:00Z").toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+  return (
+    <div className="rc-date-pick" ref={box}>
+      <button type="button" className="rc-date-btn" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((value) => !value)}>
+        {dateLabel(date, "short")}
+      </button>
+      {open && (
+        <div className="rc-cal" role="dialog" aria-label="Choose a date">
+          <div className="rc-cal-bar">
+            <button type="button" onClick={() => shiftMonth(-1)} aria-label="Previous month">‹</button>
+            <strong>{monthName}</strong>
+            <button type="button" onClick={() => shiftMonth(1)} aria-label="Next month">›</button>
+          </div>
+          <div className="rc-cal-grid">
+            {monthCells(month).map((day, index) =>
+              day ? (
+                <button
+                  key={day}
+                  type="button"
+                  className={`${day === date ? "is-current" : ""}${racingDates?.has(day) ? " has-racing" : ""}`}
+                  aria-pressed={day === date}
+                  aria-label={dateLabel(day)}
+                  onClick={() => {
+                    onChange(day);
+                    setOpen(false);
+                  }}
+                >
+                  {Number(day.slice(8))}
+                </button>
+              ) : (
+                <span key={`pad-${index}`} />
+              ),
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Previous/next day buttons plus a glass date button. Dates with racing are marked in the strip. */
 export function DateNav({ date, onChange, racingDates }: { date: string; onChange: (date: string) => void; racingDates?: Set<string> }) {
   const strip = Array.from({ length: 7 }, (_, i) => shiftDate(date, i - 3));
   return (
@@ -128,10 +203,7 @@ export function DateNav({ date, onChange, racingDates }: { date: string; onChang
       <button type="button" className="rc-day-step" onClick={() => onChange(shiftDate(date, 1))} aria-label="Next day">
         ›
       </button>
-      <label className="rc-date-pick">
-        <span className="sr-only">Choose a date</span>
-        <input type="date" value={date} onChange={(e) => e.target.value && onChange(e.target.value)} />
-      </label>
+      <GlassDate date={date} onChange={onChange} racingDates={racingDates} />
       {date !== todayISO() && (
         <button type="button" className="btn btn-quiet rc-today" onClick={() => onChange(todayISO())}>
           Today

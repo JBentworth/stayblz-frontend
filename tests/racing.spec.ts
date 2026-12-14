@@ -99,7 +99,7 @@ async function api(page: Page, me: Record<string, unknown>, extra?: (path: strin
 test("entries list cards by date and lead to the card, race chart and horse page", async ({ page }) => {
   await api(page, member);
   await page.goto(`/entries?date=2099-04-30`);
-  await expect(page.getByRole("heading", { name: /No racing published/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /No race cards for/ })).toBeVisible();
   await page.getByRole("button", { name: /Saturday|Friday|May 1|1 May/ }).last().click();
   await expect(page).toHaveURL(new RegExp(`date=${DATE}`));
   await expect(page.getByRole("link", { name: "Test Park" })).toBeVisible();

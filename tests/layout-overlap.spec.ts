@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 
 /**
  * Walks public and signed-in screens at phone, tablet, and desktop widths.
@@ -284,18 +284,29 @@ const MEASURE = (phase: "start" | "end") => {
 
   if (phase === "start") {
     const header = document.querySelector(".gx-header, .pg-header, .au-top");
-    if (header && shown(header) && !layerOpen) {
+    if (header && shown(header) && !layerOpen && window.scrollY < 2) {
       const hb = header.getBoundingClientRect().bottom;
-      for (const el of scope.querySelectorAll("a[href], button, input:not([type='hidden']), textarea, summary")) {
+      for (const el of scope.querySelectorAll(".eyebrow, h1, a[href], button, input:not([type='hidden']), textarea, summary")) {
         if (!shown(el) || header.contains(el)) continue;
         const r = el.getBoundingClientRect();
-        if (r.top > hb || r.bottom < 0) continue;
-        const x = Math.min(Math.max(r.left + r.width / 2, 1), vw - 1);
-        const y = Math.min(Math.max(r.top + 8, 1), vh - 1);
-        const top = document.elementFromPoint(x, y);
-        if (top && header.contains(top)) problems.push(`${labelOf(el)} starts underneath the header`);
+        if (r.bottom < hb + 1 || r.top >= hb) continue;
+        problems.push(`${labelOf(el)} is clipped under the header`);
         if (problems.length > 6) break;
       }
+    }
+    const panel = document.querySelector(".gx-page, .au-main, .sc-page");
+    if (panel && !layerOpen) {
+      const text = (panel.textContent || "").replace(/\s+/g, " ").trim();
+      if (text.length < 12) problems.push("main panel has no visible content");
+    }
+    for (const row of document.querySelectorAll(".section-nav, .auc-tabs, .care-tabs, .cm-seg, .gd-seg, [role='tablist']")) {
+      if (!shown(row)) continue;
+      const kids = [...row.children].filter((el) => shown(el) && el.getBoundingClientRect().width > 8);
+      if (kids.length < 3) continue;
+      const tops = kids.map((el) => Math.round(el.getBoundingClientRect().top / 4) * 4);
+      const last = tops[tops.length - 1];
+      const alone = tops.filter((top) => top === last).length === 1 && tops.some((top) => top !== last);
+      if (alone) problems.push(`last tab sits alone: ${labelOf(kids[kids.length - 1])}`);
     }
     for (const el of document.querySelectorAll(".gx-icon-btn")) {
       if (!shown(el)) continue;
@@ -567,9 +578,22 @@ test("screens stay inside the viewport and controls stay tappable", async ({ pag
         await page.goto("/login", { waitUntil: "commit" });
         await page.evaluate((mode) => localStorage.setItem("audit.mode", mode), auth);
       }
+      const pending = new Set<Request>();
+      const interesting = (request: Request) => !request.url().includes("/api/messages/unread");
+      const onRequest = (request: Request) => {
+        if (interesting(request)) pending.add(request);
+      };
+      const onDone = (request: Request) => pending.delete(request);
+      page.on("request", onRequest);
+      page.on("requestfinished", onDone);
+      page.on("requestfailed", onDone);
       await page.goto(screen.path, { waitUntil: "domcontentloaded" });
       await page.addStyleTag({ content: "*,*::before,*::after{animation:none!important;transition:none!important}" });
-      await page.locator("h1, h2, [role='dialog'], [role='alert']").first().waitFor({ timeout: 8000 }).catch(() => undefined);
+      await page.locator("h1, h2, [role='dialog'], [role='alert'], .rc-empty").first().waitFor({ timeout: 8000 }).catch(() => undefined);
+      await expect.poll(() => pending.size, { timeout: 8000 }).toBe(0).catch(() => undefined);
+      page.off("request", onRequest);
+      page.off("requestfinished", onDone);
+      page.off("requestfailed", onDone);
       if (screen.act === "menu") {
         await page.getByRole("button", { name: "Menu" }).click().catch(() => undefined);
         await page.locator(".gx-drawer").waitFor({ timeout: 4000 }).catch(() => undefined);

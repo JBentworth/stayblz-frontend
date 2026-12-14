@@ -956,29 +956,26 @@ html[data-theme="dark"] .gx-layer,
 
   .gx-main {
     grid-column: 1;
-    padding: 14px 12px var(--gx-tabbar-space);
+    /* Extra room past the tab bar so the footer links clear it after the page is scrolled to the end. */
+    padding: 14px 12px calc(var(--gx-tabbar-space) + 28px);
   }
   .gx-main.is-app {
     height: calc(100dvh - var(--gx-header-h) - 8px - env(safe-area-inset-top));
     padding: 8px 0 var(--gx-tabbar-space);
   }
-  /* Stuck just above the tab bar. A footer that ended in the bar hid Updates,
-     Help, Status, Terms and Privacy on short pages. */
+  /* Wordmark, then the links. The main padding keeps this whole block
+     above the tab bar instead of letting the links slide underneath it. */
   .gx-footer {
-    position: sticky;
-    bottom: calc(var(--gx-tabbar-space) + 8px);
-    z-index: 6;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-    padding: 8px 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 12px 12px;
     max-width: 100%;
   }
   .gx-footer-brand { flex: none; gap: 8px; }
   .gx-footer-brand span { display: none; }
   .gx-footer-links {
-    flex: 1 1 180px;
+    width: 100%;
     flex-wrap: wrap;
     min-width: 0;
   }
@@ -986,7 +983,7 @@ html[data-theme="dark"] .gx-layer,
     min-height: 44px;
     display: inline-flex;
     align-items: center;
-    padding: 0 10px;
+    padding: 0 8px;
   }
 
   .gx-tabbar {

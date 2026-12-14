@@ -32,25 +32,13 @@ export default function RaceDays({ mode }: { mode: "entries" | "results" }) {
       />
       <DateNav date={date} onChange={setDate} racingDates={racingDates} />
       <h2 className="rc-date-title">{dateLabel(date)}</h2>
-      <LoadNotice loading={days.loading && !days.data} error={days.error} retry={days.retry} />
-      {days.data && !list.length && (
-        <Empty title={`No racing published for ${dateLabel(date, "short")}`}>
-          {nearest.after || nearest.before ? (
-            <>
-              Try{" "}
-              {nearest.after && (
-                <button type="button" className="rc-linkish" onClick={() => setDate(nearest.after!)}>
-                  {dateLabel(nearest.after, "short")}
-                </button>
-              )}
-              {nearest.after && nearest.before && " or "}
-              {nearest.before && (
-                <button type="button" className="rc-linkish" onClick={() => setDate(nearest.before!)}>
-                  {dateLabel(nearest.before, "short")}
-                </button>
-              )}
-              .
-            </>
+      <LoadNotice loading={days.loading && !days.data} error={days.error} retry={days.retry} label={mode === "entries" ? "Loading race cards…" : "Loading results…"} />
+      {!days.loading && !days.error && !list.length && (
+        <Empty title={mode === "entries" ? `No race cards for ${dateLabel(date, "short")}` : `No results for ${dateLabel(date, "short")}`}>
+          {nearest.after ? (
+            <button type="button" className="rc-jump" onClick={() => setDate(nearest.after!)}>
+              Next cards · {dateLabel(nearest.after, "short")}
+            </button>
           ) : (
             "Cards appear here as our team publishes them."
           )}

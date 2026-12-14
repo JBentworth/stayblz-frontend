@@ -14,7 +14,11 @@ export default function CommunityPost() {
     let live = true;
     api
       .get<{ post: Post }>(`/api/community/posts/${id}`)
-      .then((r) => live && setPost(r.post))
+      .then((r) => {
+        if (!live) return;
+        if (!r?.post) setError("This post isn't available.");
+        else setPost(r.post);
+      })
       .catch((e) => live && setError(errorText(e, "This post isn't available.")));
     return () => {
       live = false;
