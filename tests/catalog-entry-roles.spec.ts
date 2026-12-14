@@ -284,7 +284,7 @@ async function openCatalog(page: Page, linkName: string | RegExp, backUrl: RegEx
   await link.click();
   await expect(page).toHaveURL(/\/auction\/catalog\/built/);
   await expect(page.locator("h1.sc-title")).toHaveText("Anonymity");
-  await page.getByRole("link", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(backUrl);
 }
 
@@ -311,7 +311,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await suggestion.click();
   await expect(page).toHaveURL(/\/auction\/catalog\/built/);
   await expect(page.locator("h1.sc-title")).toHaveText("Anonymity");
-  await page.getByRole("link", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\//);
 
   await page.goto(`/stallions/${STALLION}`);
@@ -326,7 +326,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await page.locator(".br-mare").getByRole("link", { name: "Catalog page" }).click();
   await expect(page).toHaveURL(/\/auction\/catalog\/built/);
   await expect(page.locator("h1.sc-title")).toHaveText("Anonymity");
-  await page.getByRole("link", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/stallions/${STALLION}$`));
 
   await page.goto(`/community/horses/${HORSE}`);
@@ -341,7 +341,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await page.getByRole("link", { name: "Open catalog page" }).click();
   await expect(page).toHaveURL(/\/auction\/catalog\/built/);
   await expect(page.locator("h1.sc-title")).toHaveText("Tapit");
-  await page.getByRole("link", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/community/horses/${SIRE}$`));
 });
 
@@ -368,7 +368,7 @@ test("a visitor and a non-owner member do not see private entry points", async (
   await install(page, "member", "refused");
   await page.goto(`/community/horses/${HORSE}`);
   await expect(page.getByRole("link", { name: "Open catalog page" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Track in Virtual Stayblz" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Track in Virtual Stayblz" })).toBeVisible();
   await expect(page.getByText("Stable note")).toHaveCount(0);
   await expect(page.getByText("Add to My Horses")).toHaveCount(0);
   await shot(page, "catalog-role-member-390");

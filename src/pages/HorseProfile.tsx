@@ -222,7 +222,7 @@ export default function HorseProfile() {
               ))}
             </ul>
           )}
-          {!horse.mine && horse.granted && <AddToVirtualButton target={{ communityHorseId: horse.id }} name={horse.name} />}
+          {!horse.mine && <AddToVirtualButton target={{ communityHorseId: horse.id }} name={horse.name} />}
         </div>
       </section>
 

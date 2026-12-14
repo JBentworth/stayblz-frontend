@@ -120,6 +120,19 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       await catalog.getByRole("link", { name: "Open catalog page" }).click();
       const sheet = page.locator(".sc-built");
       await expect(sheet.getByRole("heading", { name: horse.name, exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Back", exact: true })).toHaveCount(0);
+      if (width <= 900) {
+        await expect(page.locator(".gx-mobile-back")).toBeVisible();
+        await expect(page.locator(".gx-pagebar")).toBeHidden();
+      } else {
+        await expect(page.locator(".gx-pagebar")).toBeVisible();
+        await expect(page.locator(".gx-mobile-back")).toBeHidden();
+      }
+      const bodySize = await sheet.locator(".sc-built-block p").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(bodySize).toBeGreaterThanOrEqual(width < 768 ? 13 : 14);
+      const ink = await sheet.locator(".sc-built-block p").first().evaluate((el) => getComputedStyle(el).color);
+      expect(ink).toBe("rgb(17, 17, 17)");
+      if (!horse.built.sales[0]?.hip) await expect(sheet.getByText("Hip No.")).toHaveCount(0);
       if (horse.key !== "panther") {
         await sheet.locator(".sc-paper").scrollIntoViewIfNeeded();
         await expect(sheet.locator(".sc-stack, .sc-ped").getByText("A.P. Indy").filter({ visible: true }).first()).toBeVisible();

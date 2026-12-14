@@ -38,7 +38,7 @@ function Brace({ row, col }: { row: string; col: number }) {
   return (
     <div className="sc-brace" style={{ gridRow: row, gridColumn: col }} aria-hidden="true">
       <svg viewBox="0 0 20 100" preserveAspectRatio="none">
-        <path d="M16 4 C16 28 6 28 6 50 C6 72 16 72 16 96" fill="none" stroke="currentColor" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
+        <path d="M0 50 H10 M10 25 V75 M10 25 H20 M10 75 H20" fill="none" stroke="currentColor" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
       </svg>
     </div>
   );
@@ -77,10 +77,12 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
           <header className="sc-id">
             <p className="sc-sheet-mark"><span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span></p>
             <p className="sc-barn" />
-            <p className="sc-hipno">
-              <span>Hip No.</span>
-              <strong>{hip}</strong>
-            </p>
+            {hip ? (
+              <p className="sc-hipno">
+                <span>Hip No.</span>
+                <strong>{hip}</strong>
+              </p>
+            ) : null}
             <p className="sc-consignor">{sale?.consignor ? `Consigned by ${sale.consignor.replace(/^Consigned by\s+/i, "")}` : ""}</p>
             <h1 className="sc-title">{built.title}</h1>
           </header>
@@ -200,7 +202,6 @@ export default function StayblzCatalogRoute() {
   }, [params, seeded]);
   return (
     <div className="sc-page sc-built-page">
-      <p><Link to={from}>Back</Link></p>
       {built ? <StayblzCatalogSheet built={built} from={from} /> : <p>{missing ? "That catalog page isn't on file." : "Loading sale catalog…"}</p>}
     </div>
   );

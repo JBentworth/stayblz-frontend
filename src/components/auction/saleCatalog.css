@@ -1259,3 +1259,46 @@ a.sc-entry-name {
     padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Stayblz sheet: body size, full contrast, straight brackets, one Back control. */
+.sc-built .sc-paper {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #111;
+  background: #fff;
+  opacity: 1;
+}
+.sc-built .sc-paper h1,
+.sc-built .sc-paper h2,
+.sc-built .sc-paper p,
+.sc-built .sc-ped,
+.sc-built .sc-stack,
+.sc-built .sc-cell,
+.sc-built .sc-subject {
+  color: #111;
+  opacity: 1;
+}
+.sc-built .sc-title { font-size: 22px; }
+.sc-built .sc-built-block h2,
+.sc-built .sc-sources h2,
+.sc-built .sc-built-sales h2 { font-size: 18px; color: #111; }
+.sc-built .sc-missing { color: #5c6570; }
+.sc-built .sc-ped {
+  font-size: 14px;
+  line-height: 1.25;
+  grid-template-columns: 9rem 22px minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 1.05fr);
+  grid-template-rows: repeat(8, 24px);
+}
+.sc-built .sc-cell { overflow: visible; }
+.sc-built .sc-brace { color: #111; }
+@media (max-width: 900px) {
+  .gx-content:has(.sc-built-page) > .gx-pagebar { display: none; }
+}
+@media (max-width: 767px) {
+  .sc-built .sc-paper { font-size: 13px; }
+  .sc-built .sc-stack { font-size: 13px; line-height: 1.35; }
+  .sc-built .sc-title { font-size: 18px; }
+  .sc-built .sc-built-block h2,
+  .sc-built .sc-sources h2,
+  .sc-built .sc-built-sales h2 { font-size: 16px; }
+}
