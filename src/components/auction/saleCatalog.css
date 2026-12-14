@@ -482,7 +482,6 @@
 }
 @media (max-width: 767px) {
   .sc-provenance { margin: 2px 0 0; font-size: 10px; line-height: 1.2; }
-  .sc-provenance a { min-height: 0; margin: 0; }
 }
 .sc-stack { display: none; }
 .sc-join { display: flex; align-items: stretch; gap: 4px; }
@@ -1214,8 +1213,38 @@ a.sc-entry-name {
 .sc-home-houses h2,
 .sc-home-recent h2 { margin: 8px 0 0; font-size: 1rem; }
 @media (max-width: 900px) {
+  /* A 44px chip in the corner, not a card over the catalog while it scrolls. */
   body:has(.sc-page) .corner-notes {
-    bottom: calc(var(--gx-tabbar-space, 86px) + 68px);
+    left: auto;
+    right: 8px;
+    bottom: calc(var(--gx-tabbar-space, 86px) + 8px);
+    max-width: none;
+    align-items: flex-end;
+  }
+  body:has(.sc-page) .brief-notice {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    gap: 0;
+    border-radius: 999px;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+  body:has(.sc-page) .brief-notice p,
+  body:has(.sc-page) .brief-notice-timer {
+    display: none;
+  }
+  body:has(.sc-page) .brief-notice-icon {
+    width: 22px;
+    height: 22px;
+  }
+  body:has(.sc-page) .brief-notice-close {
+    position: absolute;
+    inset: 0;
+    width: 44px;
+    height: 44px;
+    margin: 0;
   }
 }
 .sc-find-links.is-catalogs .sc-tap { padding: 0 6px; font-size: 0.82rem; text-align: center; }
@@ -1491,4 +1520,23 @@ a.sc-entry-name {
   .sc-built .sc-hang { padding-left: 0.9em; text-indent: -0.9em; }
   .sc-built .sc-foal { margin-left: 0.9em; padding-left: 0.7em; text-indent: -0.7em; }
   .sc-built .sc-foal::before { left: 0.26em; }
+}
+
+/* 44px hit area. Negative margin keeps the printed line the same size. */
+.sc-hit {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: calc((1em - 44px) / 2);
+  vertical-align: baseline;
+}
+.sc-built sup .sc-hit {
+  margin: -16px -14px;
+  font-size: 0.75em;
+  line-height: 1;
+  text-decoration: none;
 }

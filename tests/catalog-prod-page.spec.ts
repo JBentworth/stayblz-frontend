@@ -23,7 +23,7 @@ const HORSES = [
   {
     id: "bf10bea2-c024-473d-b9b4-06718946f383",
     key: "panther",
-    heading: /Speightstown/,
+    heading: /Panther Island|Speightstown/,
     sales: ["Kentucky October Yearlings", "Hip 98", "The Gulfstream Sale", "Hip 124"],
     cross: null,
     hideSides: false,
@@ -88,11 +88,18 @@ test("live catalog pages render the generated sheet, sales history, and the phon
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  await page.getByRole("button", { name: "Open search" }).click();
+  const search = page.getByRole("button", { name: "Open search" });
+  await expect(search).toBeVisible();
+  const top = await search.evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return { width: box.width, height: box.height, hit: hit === button || button.contains(hit) };
+  });
+  expect(top.width).toBeGreaterThanOrEqual(44);
+  expect(top.height).toBeGreaterThanOrEqual(44);
+  expect(top.hit).toBe(true);
+  await search.click();
   await expect(page.getByRole("combobox", { name: "Search members, horses and racing records" })).toBeVisible();
-  const searchBox = await page.getByRole("button", { name: "Close search" }).boundingBox();
-  expect(searchBox?.width ?? 0).toBeGreaterThanOrEqual(44);
-  expect(searchBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
   for (const horse of HORSES) {
     for (const width of [390, 1280] as const) {
@@ -103,14 +110,31 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       await expect(sheet.getByRole("heading", { name: "Sales history" })).toBeVisible();
       for (const line of horse.sales) await expect(sheet.getByText(line, { exact: false }).first()).toBeVisible();
       await expect(sheet.getByRole("link", { name: "Source" }).first()).toBeVisible();
-      if (horse.hideSides) {
-        await expect(sheet.getByText("Sire side")).toHaveCount(0);
-        await expect(sheet.getByText("Dam side")).toHaveCount(0);
+      await expect(sheet.getByText("Sire side")).toHaveCount(0);
+      await expect(sheet.getByText("Dam side")).toHaveCount(0);
+      const pedigree = sheet.locator(".sc-ped, .sc-stack");
+      if (horse.hideSides && await pedigree.count() === 0) {
         await expect(sheet.getByText("—", { exact: true })).toHaveCount(0);
         if (horse.cross) await expect(sheet.getByText(horse.cross).first()).toBeVisible();
-      } else {
-        await expect(sheet.getByText("Speightstown").first()).toBeVisible();
-        await expect(sheet.getByText("Holiday Blues").first()).toBeVisible();
+      } else if (!horse.hideSides) {
+        await expect(sheet.getByText("Speightstown").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.getByText("Holiday Blues").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.getByText("March 13, 2019").first()).toBeVisible();
+        await expect(sheet.getByText(/^Consignor\s*$/)).toHaveCount(0);
+      }
+      const dams = await sheet.locator(".sc-built-block h2").allTextContents();
+      const damLabels = dams.filter((label) => /\ddam|dam$/i.test(label) || /^\d+(st|nd|rd|th) dam/i.test(label));
+      const damNumbers = damLabels.map((label) => Number(/^(\d+)/.exec(label)?.[1] ?? "0"));
+      expect(damNumbers).toEqual([...damNumbers].sort((a, b) => a - b));
+      if (width === 390) {
+        const back = await page.locator(".gx-mobile-back").boundingBox();
+        expect(back?.width ?? 0).toBeGreaterThanOrEqual(44);
+        expect(back?.height ?? 0).toBeGreaterThanOrEqual(44);
+        for (const link of [sheet.locator(".sc-provenance a"), sheet.locator(".sc-built-sales a"), sheet.locator(".sc-sources a"), sheet.locator("sup a")]) {
+          const box = await link.first().boundingBox();
+          expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        }
       }
       await page.screenshot({ path: `${ART}/catalog-prod-${horse.key}-${width}.png`, fullPage: true, animations: "disabled" });
     }

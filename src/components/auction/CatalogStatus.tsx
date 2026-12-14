@@ -76,7 +76,7 @@ export function ProvenanceLine({
     <p className="sc-provenance">
       {row.line ? <span>{row.line}</span> : null}
       {row.url ? (
-        <a href={row.url} target="_blank" rel="noreferrer">Source</a>
+        <a className="sc-hit" href={row.url} target="_blank" rel="noreferrer">Source</a>
       ) : null}
     </p>
   );

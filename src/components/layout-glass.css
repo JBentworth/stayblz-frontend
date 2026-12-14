@@ -953,15 +953,39 @@ html[data-theme="dark"] .gx-layer,
     margin: 0 0 8px;
     animation: gx-enter 0.25s var(--gx-ease) both;
   }
-  .gx-search.is-open { display: flex !important; }
+  .gx-search:not(.is-open) {
+    display: none !important;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    pointer-events: none;
+  }
+  .gx-search.is-open {
+    display: flex !important;
+    position: relative;
+    width: auto;
+    height: 44px;
+    margin: 0 0 8px;
+    overflow: visible;
+    clip: auto;
+    pointer-events: auto;
+  }
   .gx-search-toggle {
     position: relative;
-    z-index: 3;
+    z-index: 6;
+    order: -1;
     flex: none;
+    width: 44px;
+    height: 44px;
     min-width: 44px;
     min-height: 44px;
     touch-action: manipulation;
   }
+  .gx-search-toggle svg { pointer-events: none; }
   .gx-kbd { display: none; }
 
   .gx-main {

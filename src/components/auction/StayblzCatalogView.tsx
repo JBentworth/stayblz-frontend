@@ -86,6 +86,25 @@ function sourceKey(source: StayblzSource): string {
   return source.citation || source.sourceUrl || source.from;
 }
 
+/** Book order: sire, then 1st–4th dam, then produce and race, then the footer. */
+function sectionRank(section: { id: string; label: string }): number {
+  const id = section.id.trim().toLowerCase();
+  const label = section.label.trim().toLowerCase();
+  if (id === "sire" || label === "sire") return 0;
+  const dam = /^(?:dam-)?(\d+)$/.exec(id) || /^(\d+)(?:st|nd|rd|th)\s+dam\b/.exec(label);
+  if (dam) return Number(dam[1]);
+  if (id === "produce" || label.startsWith("produce")) return 60;
+  if (id === "race" || label.startsWith("race")) return 70;
+  if (id === "footer" || label === "eligibility") return 90;
+  return 50;
+}
+
+function saleBit(value: string | undefined): string {
+  const text = (value ?? "").replace(/\s+/g, " ").trim();
+  if (!text || text === "—" || text === "-" || text === "–") return "";
+  return text;
+}
+
 export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string }) {
   const found = built.identity === "exact";
   const sale = built.sales[0];
@@ -104,7 +123,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
   const mark = (source: StayblzSource) => {
     const n = noteNo(source);
     if (!n) return null;
-    return <sup><a href="#catalog-sources">{n}</a></sup>;
+    return <sup><a className="sc-hit" href="#catalog-sources">{n}</a></sup>;
   };
   const profile = built.profiles ?? {};
   const pedigreeNamed = built.bracket.some((row) => row.name.trim());
@@ -140,7 +159,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
           </header>
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
           {built.note ? <p>{built.note}</p> : null}
-          {idLine && (!pedigreeNamed || !printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
+          {idLine ? <p className="sc-built-id">{idLine}</p> : null}
           {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
             <p className="sc-built-id">{[fallbackSire, fallbackDam].filter(Boolean).join(" × ")}</p>
           ) : null}
@@ -189,7 +208,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
               </div>
             </>
           )}
-          {built.sections.map((section) => {
+          {[...built.sections].sort((a, b) => sectionRank(a) - sectionRank(b)).map((section) => {
             const lines = section.lines?.length ? section.lines : [{ text: section.text, caps: false, kind: "lead" as const }];
             const body = section.missing
               ? <p className="sc-missing">{section.missing}</p>
@@ -222,7 +241,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             <ol>
               {notes.map((row) => (
                 <li key={row.key}>
-                  {row.source.sourceUrl ? <a href={row.source.sourceUrl}>{row.source.citation || row.source.from}</a> : (row.source.citation || row.source.from)}
+                  {row.source.sourceUrl ? <a className="sc-hit" href={row.source.sourceUrl}>{row.source.citation || row.source.from}</a> : (row.source.citation || row.source.from)}
                   {row.source.fetchedAt ? ` · fetched ${when(row.source.fetchedAt)}` : ""}
                 </li>
               ))}
@@ -241,19 +260,21 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
         <section className="sc-built-sales gx-glass" aria-labelledby="built-sales">
           <h2 id="built-sales">Sales history</h2>
           {built.sales.map((row) => {
+            const consignor = saleBit(row.consignor);
+            const covering = saleBit(row.inFoalTo);
             const bits = [
-              row.sale || "Sale",
-              row.hip ? `Hip ${row.hip}` : "",
-              row.date,
-              row.price,
-              row.buyer,
-              row.consignor ? `Consignor ${row.consignor}` : "",
-              row.inFoalTo ? `In foal to ${row.inFoalTo}` : "",
+              saleBit(row.sale) || "Sale",
+              saleBit(row.hip) ? `Hip ${saleBit(row.hip)}` : "",
+              saleBit(row.date),
+              saleBit(row.price),
+              saleBit(row.buyer),
+              consignor ? `Consignor ${consignor}` : "",
+              covering ? `In foal to ${covering}` : "",
             ].filter(Boolean);
             return (
               <p key={`${row.hip}-${row.sale}-${row.sourceUrl}`}>
                 {bits.join(" · ")}
-                {row.sourceUrl ? <>{" · "}<a href={row.sourceUrl} target="_blank" rel="noreferrer">Source</a></> : null}
+                {row.sourceUrl ? <>{bits.length ? " · " : ""}<a className="sc-hit" href={row.sourceUrl} target="_blank" rel="noreferrer">Source</a></> : null}
               </p>
             );
           })}
