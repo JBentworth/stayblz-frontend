@@ -16,7 +16,7 @@ const cases = [
     dam: "Stormy Sunday",
     year: 2014,
     built: anonymity,
-    phrases: ["By TAPIT (2001), [G1], $557,300, leading sire.", "STORMY SUNDAY, by Sir Cat.", "HANSEN (c. by Tapit)", "earned $324,200.", "2021 Notoriety, g. by Quality Road."],
+    phrases: ["By TAPIT (2001), [G1], $557,300, leading sire.", "STORMY SUNDAY, by Sir Cat.", "HANSEN (c. by Tapit)", "at 4, unraced;", "Rancho Bernardo H.", "Horseshoe Indianapolis", "earned $324,200.", "2021 Notoriety, g. by Quality Road."],
     sales: "$11,000",
   },
   {

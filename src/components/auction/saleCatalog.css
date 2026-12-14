@@ -1267,6 +1267,7 @@ a.sc-entry-name {
   color: #111;
   background: #fff;
   opacity: 1;
+  overflow-wrap: break-word;
 }
 .sc-built .sc-paper h1,
 .sc-built .sc-paper h2,
