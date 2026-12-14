@@ -795,10 +795,7 @@ export default function Layout() {
             aria-label={searchOpen ? "Close search" : "Open search"}
             aria-expanded={searchOpen}
             aria-controls="gx-search"
-            onClick={(event) => {
-              event.preventDefault();
-              setSearchOpen((open) => !open);
-            }}
+            onClick={() => setSearchOpen((open) => !open)}
           >
             <SearchIcon />
           </button>
