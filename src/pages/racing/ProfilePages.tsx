@@ -137,6 +137,7 @@ export function HorsePage() {
       <LoadNotice loading={loading && !data} error={error} retry={retry} />
       {data && horse && (
         <div className="rc-profile">
+          <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaled ? String(horse.foaled) : ""} breed={horse.breed} />
           <section className="panel rc-pedigree-card" aria-label="Pedigree">
             <h2>Pedigree</h2>
             <dl>
@@ -166,7 +167,6 @@ export function HorsePage() {
               <p className="rc-muted">No published workouts yet.</p>
             )}
             {!!data.history?.length && <EarlierStarts history={data.history} />}
-            <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaled ? String(horse.foaled) : ""} />
             <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
           </section>
         </div>

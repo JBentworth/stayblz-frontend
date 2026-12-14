@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useFeatures } from "../../features/flags";
 import { auctionApi } from "./api";
 import { exampleSales } from "./fixtures";
 import { catalogBreed, horseName, resultPhrase, showDate, textOf } from "./format";
@@ -26,6 +27,8 @@ function tabFor(value: string | null, available: Set<string>): CatalogBreed | "u
 /** Sales grouped into separate Thoroughbred and Quarter Horse lists. */
 export function AuctionsBrowse() {
   const [params, setParams] = useSearchParams();
+  const featureFlags = useFeatures();
+  const catalogOn = featureFlags.catalogAnyHorse || featureFlags.catalogLookup;
   const [state, setState] = useState<{ sales: AuctionSale[]; example: boolean; error: string; loading: boolean }>({
     sales: [],
     example: false,
@@ -71,6 +74,12 @@ export function AuctionsBrowse() {
         <h1>Auctions</h1>
         <p className="sub">Public sale records. Thoroughbred and Quarter Horse sales stay on separate lists.</p>
       </header>
+      {catalogOn && (
+        <Link className="auc-catalog-link gx-glass" to="/auction/catalog/built">
+          <strong>Sale catalogs</strong>
+          <span>Look up a horse's catalog page by name, sire, or dam.</span>
+        </Link>
+      )}
       {state.example && (
         <ExampleNote>
           Example sales. These two sales are sample data so the page can be reviewed before auction records are loaded.

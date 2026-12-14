@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
-import { loadFeatures } from "../features/flags";
+import { loadFeatures, useFeatures } from "../features/flags";
 import {
   Link,
   NavLink,
@@ -120,6 +120,13 @@ const MarketIcon = () => (
   </svg>
 );
 /** A sale catalog (Auctions). */
+const CatalogIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+    <path d="M14 3v6h6" />
+    <path d="M8 13h8M8 17h6" />
+  </svg>
+);
 const AuctionIcon = () => (
   <svg {...ICON_PROPS}>
     <path d="M6 3h9a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z" />
@@ -310,6 +317,15 @@ export default function Layout() {
   const unreadCount = unreadUpdates.length;
   // Unread chat counts come from the notifications poll (one request feeds badges and alerts).
   const { counts: chats } = useNotifications();
+  const featureFlags = useFeatures();
+  const catalogOn = featureFlags.catalogAnyHorse || featureFlags.catalogLookup;
+  const navGroups = GROUPS.map((group) => {
+    if (group.label !== "Explore" || !catalogOn) return group;
+    const items = [...group.items];
+    const at = items.findIndex((item) => item.to === "/auctions");
+    items.splice(at + 1, 0, { to: "/auction/catalog/built", label: "Sale catalogs", icon: <CatalogIcon /> });
+    return { ...group, items };
+  });
   const navBadge: Record<string, number> = {
     "/messages": chats.personal + chats.requests,
     "/team-messages": chats.team,
@@ -519,7 +535,7 @@ export default function Layout() {
           onExpand={() => setCollapsed(false)}
         />
       )}
-      {GROUPS.map((g) => (
+      {navGroups.map((g) => (
         <Fragment key={g.label}>
           <div className="gx-nav-group">
             <span className="gx-label">{g.label}</span>
@@ -532,7 +548,9 @@ export default function Layout() {
                 ? path === "/community" || path.startsWith("/community/people")
                 : item.to === "/messages" || item.to === "/paddock"
                   ? path === item.to || path.startsWith(`${item.to}/`)
-                  : path === item.to;
+                  : item.to === "/auction/catalog/built"
+                    ? path.startsWith("/auction/catalog")
+                    : path === item.to;
             return (
             <Link
               key={item.to}

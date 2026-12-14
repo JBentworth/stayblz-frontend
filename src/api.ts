@@ -133,16 +133,42 @@ export function renewPass(): Promise<boolean> {
       });
   return refreshPending;
 }
+function pause(ms: number, signal?: AbortSignal | null) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 async function request<T>(
   path: string,
-  options: RequestInit & { longPoll?: boolean; timeoutMs?: number } = {},
+  options: RequestInit & { longPoll?: boolean; timeoutMs?: number; background?: boolean } = {},
   renewed = false,
+  quietPass = 0,
 ): Promise<T> {
   const token = getToken();
   // A long-poll waits on the server on purpose: it must never count as "slow" (the "Still working…" notice).
-  const { longPoll, timeoutMs, ...init } = options;
+  // A background call (alerts, unread) is the same: one blip must not raise the connection notice.
+  const { longPoll, timeoutMs, background, ...init } = options;
   options = init;
-  const settle = longPoll ? () => undefined : netStatus.track();
+  const quiet = background === true;
+  const settle = longPoll || quiet ? () => undefined : netStatus.track();
+  const again = async () => {
+    if (!quiet || quietPass > 0) return null;
+    await pause(700, options.signal);
+    return request<T>(path, { ...options, longPoll, timeoutMs, background: true }, renewed, 1);
+  };
   // Long-polls are held up to 15 s by the server; everything else should answer well inside the limit.
   const limit = timeoutSignal(timeoutMs ?? REQUEST_TIMEOUT_MS, options.signal);
   let res: Response;
@@ -159,27 +185,46 @@ async function request<T>(
     });
   } catch (error) {
     if (limit.timedOut()) {
-      netStatus.unreachable();
+      try {
+        const retried = await again();
+        if (retried) return retried;
+      } catch (retryError) {
+        if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
+      }
+      if (!quiet) netStatus.unreachable();
       throw new ApiError(0, friendly.timeout, "timeout");
     }
     // Cancelled on purpose: let callers see the abort as before.
     if (options.signal?.aborted || (error instanceof DOMException && error.name === "AbortError"))
       throw error;
-    netStatus.unreachable();
+    try {
+      const retried = await again();
+      if (retried) return retried;
+    } catch (retryError) {
+      if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
+    }
+    if (!quiet) netStatus.unreachable();
     throw new ApiError(0, friendly.network, "network");
   } finally {
     limit.done();
     settle();
   }
-  if ([502, 503, 504].includes(res.status)) netStatus.unreachable();
-  else netStatus.reachable();
+  if ([502, 503, 504].includes(res.status)) {
+    try {
+      const retried = await again();
+      if (retried) return retried;
+    } catch (retryError) {
+      if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
+    }
+    if (!quiet) netStatus.unreachable();
+  } else if (!quiet) netStatus.reachable();
   if (
     res.status === 401 &&
     !path.startsWith("/api/auth/") &&
     !renewed &&
     !options.signal?.aborted
   ) {
-    if (await renewPass()) return request<T>(path, { ...options, longPoll, timeoutMs }, true);
+    if (await renewPass()) return request<T>(path, { ...options, longPoll, timeoutMs, background }, true);
   }
   let data: unknown;
   try {
@@ -338,7 +383,7 @@ export const api = {
   /** `longPoll`: the server holds this request until something changes (not counted as a slow request). */
   get: <T>(
     path: string,
-    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number },
+    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean },
   ) => request<T>(path, options),
   /** `timeoutMs`: for the rare request that may run longer than REQUEST_TIMEOUT_MS (big admin imports). */
   post: <T>(

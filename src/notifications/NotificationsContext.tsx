@@ -407,7 +407,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         const query =
           `since=${encodeURIComponent(since ?? new Date().toISOString())}&racing=1&all=1&presence=${presenceState()}` +
           (longPoll ? `&uv=${uv}&wait=15` : "");
-        const data = await api.get<UnreadAnswer>(`/api/messages/unread?${query}`, { signal: controller.signal, longPoll });
+        const data = await api.get<UnreadAnswer>(`/api/messages/unread?${query}`, { signal: controller.signal, longPoll, background: true });
         if (stopped || controller.signal.aborted) return;
         if (!data || typeof data.personal !== "number") return schedule();
         failures = 0;

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useFeatureGate } from "../../features/flags";
 import { catalogBuiltPath } from "./CatalogEntry";
-import { api } from "../../api";
-import type { StayblzBuiltPage, StayblzSource } from "./saleCatalog";
+import CatalogLanding from "./CatalogLanding";
+import { CatalogGiveUp, CatalogWait, ProvenanceLine } from "./CatalogStatus";
+import { loadBuiltCatalog, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -186,6 +188,12 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
               </section>
             );
           })}
+          <ProvenanceLine
+            sale={sale?.sale}
+            hip={hip}
+            sourceDate={sale?.fetchedAt || built.header.source.fetchedAt}
+            url={sale?.sourceUrl || built.header.source.sourceUrl}
+          />
           <section id="catalog-sources" className="sc-sources">
             <h2>Sources</h2>
             <ol>
@@ -224,34 +232,100 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
 export default function StayblzCatalogRoute() {
   const location = useLocation();
   const [params] = useSearchParams();
+  const { flags, ready } = useFeatureGate();
   const from = params.get("from") || "/";
   const seeded = (location.state as { built?: StayblzBuiltPage } | null)?.built;
+  const name = params.get("name") || "";
+  const on = flags.catalogAnyHorse || flags.catalogLookup;
   const [built, setBuilt] = useState<StayblzBuiltPage | null>(seeded ?? null);
   const [missing, setMissing] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [slow, setSlow] = useState(false);
+
   useEffect(() => {
-    if (seeded) return;
-    const name = params.get("name") || "";
-    if (name.length < 2) {
-      setMissing(true);
-      return;
-    }
+    if (!ready || !on || seeded || name.length < 2) return;
     const query = new URLSearchParams({ name });
     for (const key of ["sire", "dam", "year"] as const) {
       const value = params.get(key);
       if (value) query.set(key, value);
     }
     const controller = new AbortController();
-    api.get<{ built?: StayblzBuiltPage }>(`/api/catalog/built?${query}`, { signal: controller.signal })
-      .then((body) => {
-        if (body.built?.title) setBuilt(body.built);
-        else setMissing(true);
+    setBuilt(null);
+    setMissing(false);
+    setError("");
+    setSlow(false);
+    const hint = window.setTimeout(() => setSlow(true), 8000);
+    loadBuiltCatalog(query, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setBuilt(result.built);
+        setMissing(result.missing);
+        setError(result.error);
       })
-      .catch(() => setMissing(true));
-    return () => controller.abort();
-  }, [params, seeded]);
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : "This catalog page could not be loaded.");
+      });
+    return () => {
+      window.clearTimeout(hint);
+      controller.abort();
+    };
+  }, [ready, on, seeded, name, params, attempt]);
+
+  if (!seeded && name.length < 2) {
+    if (!ready) {
+      return (
+        <div className="sc-page sc-built-page">
+          <CatalogWait detail="Opening sale catalogs." />
+        </div>
+      );
+    }
+    if (!on) {
+      return (
+        <div className="sc-page sc-built-page">
+          <section className="sc-lookup gx-glass">
+            <h1>Sale catalogs</h1>
+            <p>Sale catalogs aren't available on this account yet.</p>
+          </section>
+        </div>
+      );
+    }
+    return <CatalogLanding />;
+  }
+
+  if (!ready) {
+    return (
+      <div className="sc-page sc-built-page">
+        <CatalogWait detail={name ? `Looking up ${name}.` : ""} />
+      </div>
+    );
+  }
+
+  if (!on) {
+    return (
+      <div className="sc-page sc-built-page">
+        <section className="sc-lookup gx-glass">
+          <h1>Sale catalogs</h1>
+          <p>Sale catalogs aren't available on this account yet.</p>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="sc-page sc-built-page">
-      {built ? <StayblzCatalogSheet built={built} from={from} /> : <p>{missing ? "That catalog page isn't on file." : "Loading sale catalog…"}</p>}
+      {built ? <StayblzCatalogSheet built={built} from={from} /> : error ? (
+        <CatalogGiveUp message={error} onRetry={() => setAttempt((n) => n + 1)} />
+      ) : missing ? (
+        <section className="sc-lookup gx-glass">
+          <h1>Sale catalog</h1>
+          <p>That catalog page isn't on file.</p>
+          <Link className="sc-tap" to="/auction/catalog/built">Search catalog pages</Link>
+        </section>
+      ) : (
+        <CatalogWait slow={slow} detail={name ? `Looking up ${name}.` : ""} />
+      )}
     </div>
   );
 }

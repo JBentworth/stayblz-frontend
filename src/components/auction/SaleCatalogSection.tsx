@@ -8,6 +8,7 @@ import { ExampleNote, ResultBadge } from "./parts";
 import { closeCatalogNames } from "./catalogCloseNames";
 import {
   catalogHitPath,
+  catalogHousesForBreed,
   catalogNamesSelf,
   confirmCatalogHip,
   dollars,
@@ -23,24 +24,20 @@ import "./saleCatalog.css";
 type CatalogState = { pages: SaleCatalogPage[]; suggested: CatalogSuggestion[]; example: boolean };
 
 /** One card per sale catalog, newest first. Suggested index matches appear when catalog lookup is on. */
-const COVERED_SALES = [
-  { name: "Fasig-Tipton", href: "https://www.fasigtipton.com/catalogs" },
-  { name: "Keeneland", href: "https://www.keeneland.com/sales" },
-  { name: "OBS", href: "https://obssales.com/catalogs" },
-];
-
 export default function SaleCatalogSection({
   horseId,
   horseName = "",
   sire = "",
   dam = "",
   year = "",
+  breed = "",
 }: {
   horseId: string;
   horseName?: string;
   sire?: string;
   dam?: string;
   year?: string;
+  breed?: string;
 }) {
   const flags = useFeatures();
   const [state, setState] = useState<CatalogState | null>(null);
@@ -127,12 +124,12 @@ export default function SaleCatalogSection({
           );
         })}
       </ul>
-      {lookupEmpty && <CatalogAutoFind name={horseName} sire={sire} dam={dam} year={year} />}
+      {lookupEmpty && pages.length === 0 && <CatalogAutoFind name={horseName} sire={sire} dam={dam} year={year} breed={breed} />}
     </section>
   );
 }
 
-function CatalogAutoFind({ name, sire, dam, year }: { name: string; sire: string; dam: string; year: string }) {
+function CatalogAutoFind({ name, sire, dam, year, breed }: { name: string; sire: string; dam: string; year: string; breed: string }) {
   const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -199,14 +196,14 @@ function CatalogAutoFind({ name, sire, dam, year }: { name: string; sire: string
             <li><MatchLink hit={best} /></li>
           </ul>
           {rest.length > 0 && (
-            <>
-              <p className="sc-find-lead">Other possible pages</p>
+            <details className="sc-more-hits">
+              <summary>Other possible pages</summary>
               <ul className="sc-find-list">
                 {rest.map((hit) => (
                   <li key={hit.catalogPageId}><MatchLink hit={hit} /></li>
                 ))}
               </ul>
-            </>
+            </details>
           )}
         </div>
       )}
@@ -214,7 +211,7 @@ function CatalogAutoFind({ name, sire, dam, year }: { name: string; sire: string
         <div className="sc-find-empty">
           <p>No catalog page matched this horse.</p>
           <div className="sc-find-links is-catalogs">
-            {COVERED_SALES.map((sale) => (
+            {catalogHousesForBreed(breed).map((sale) => (
               <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer" aria-label={`${sale.name} catalogs`}>{sale.name}</a>
             ))}
           </div>
