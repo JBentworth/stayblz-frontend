@@ -153,18 +153,26 @@ function withoutLabel(value: string, label: string): string {
   return value.replace(new RegExp(`^\\s*${escapeRegExp(lab)}\\s*[:.]?\\s*`, "i"), "");
 }
 
-function formatSourceDate(value: string): string {
-  return value.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, year, month, day) => {
-    const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-  });
+/** Drop a trailing catalog date so the list can print that date once, from fetchedAt. */
+function peelSourceDate(label: string): { text: string; iso: string } {
+  const match = /\s*·\s*(\d{4}-\d{2}-\d{2})\s*$/.exec(label.trim());
+  if (!match) return { text: label.trim(), iso: "" };
+  return { text: label.trim().slice(0, match.index).trim(), iso: match[1] };
 }
 
-function formatSourceRelative(relative: string, own: boolean): string {
-  const parts = formatSourceDate(relative).split("·").map((part) => part.trim()).filter(Boolean);
-  if (!parts.length) return relative.trim();
-  if (own) parts[0] = "This horse's own catalog page";
-  return parts.join(" · ");
+function sourceWords(value: string): string {
+  return peelSourceDate(value).text.replace(/[·,]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function sourceLabel(relative: string, own: boolean): { text: string; iso: string } {
+  const peeled = peelSourceDate(relative);
+  const parts = peeled.text.split("·").map((part) => part.trim()).filter(Boolean);
+  if (own && parts.length) {
+    const next = (parts[1] || "").toLowerCase();
+    if (next === "own catalog page" || next === "this horse's own catalog page") parts.splice(0, 2, "This horse's own catalog page");
+    else parts[0] = "This horse's own catalog page";
+  }
+  return { text: parts.join(" · ") || peeled.text, iso: peeled.iso };
 }
 
 function saleBit(value: string | undefined): string {
@@ -200,10 +208,15 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
     const named = ownNames.some((name) => head.startsWith(name));
     const own = named || (!!url && saleUrls.has(url));
     const section = built.sections.find((item) => item.label === row.section || item.id === row.section);
-    const citation = section?.source?.citation || "";
-    let text = formatSourceRelative(row.relative, own);
-    if (citation && !text.toLowerCase().includes(citation.toLowerCase())) text = `${text} · ${citation}`;
-    addSource(url || text, url, text, section?.source?.fetchedAt || "");
+    const labeled = sourceLabel(row.relative, own);
+    const citation = peelSourceDate(section?.source?.citation || "").text;
+    const cited = sourceWords(citation);
+    const labeledWords = sourceWords(labeled.text);
+    let text = labeled.text;
+    if (cited && labeledWords && !labeledWords.includes(cited) && !cited.includes(labeledWords)) text = `${text} · ${citation}`;
+    const date = when(section?.source?.fetchedAt || "") || when(labeled.iso);
+    if (date && !text.toLowerCase().endsWith(date.toLowerCase())) text = `${text} · ${date}`;
+    addSource(url || text, url, text, "");
   }
   for (const section of built.sections) {
     const source = section.source;
@@ -250,7 +263,6 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             </div>
           </header>
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
-          {built.note ? <p>{built.note}</p> : null}
           {idLine ? <p className="sc-built-id">{idLine}</p> : null}
           {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
             <p className="sc-built-id">{[fallbackSire, fallbackDam].filter(Boolean).join(" × ")}</p>
@@ -336,15 +348,11 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
           <section id="catalog-sources" className="sc-sources">
             <h2>Sources</h2>
             <ol>
-              {sourceRows.map((row) => {
-                const dated = /\b(?:19|20)\d{2}\b/.test(row.text);
-                return (
-                  <li key={row.key}>
-                    {row.url ? <a className="sc-hit" href={row.url}>{row.text}</a> : row.text}
-                    {!dated && row.fetchedAt ? ` · fetched ${when(row.fetchedAt)}` : ""}
-                  </li>
-                );
-              })}
+              {sourceRows.map((row) => (
+                <li key={row.key}>
+                  {row.url ? <a className="sc-hit" href={row.url}>{row.text}</a> : row.text}
+                </li>
+              ))}
             </ol>
           </section>
         </div>

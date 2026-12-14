@@ -18,6 +18,16 @@
 .sc-built-block p { margin: 0 0 4px; }
 .sc-sources { margin-top: 16px; font-size: 0.85rem; }
 .sc-sources ol, .sc-sources ul { margin: 6px 0 0; padding-left: 1.2rem; }
+.sc-sources li { overflow-wrap: anywhere; }
+.sc-sources a.sc-hit {
+  display: inline-block;
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
 .sc-catalog-entry { display: inline-flex; align-items: center; min-height: 44px; }
 
 .sc-status { margin: 0; }
