@@ -366,8 +366,7 @@ function Runs({ block, className }: { block: CatalogBlock; className?: string })
 }
 
 function Run({ run }: { run: CatalogRun }) {
-  const style: CSSProperties = {};
-  if (run.bold) style.fontWeight = 700;
+  const style: CSSProperties = { fontWeight: run.bold ? 800 : 400 };
   if (run.italic) style.fontStyle = "italic";
   if (run.caps) style.textTransform = "uppercase";
   if (run.updated) style.color = "#c4161c";

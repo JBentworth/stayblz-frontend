@@ -60,16 +60,59 @@ function paint(value: string): string {
   return `${lead}${decoded}${tail}`.replace(/--/g, "\u2011\u2011").replace(/([A-Za-z])\(/g, "$1 (");
 }
 
-function LineBody({ line }: { line: { text: string; spans?: { text: string; bold: boolean; italic?: boolean }[] } }) {
-  if (!line.spans?.length) return <>{paint(line.text)}</>;
+type CatalogSpan = { text: string; bold?: boolean; italic?: boolean };
+
+/** A bold flag is only the boolean the catalog sent. A missing flag stays roman. */
+function markSpans(parts: CatalogSpan[] | undefined): CatalogSpan[] | null {
+  const spans = (parts ?? []).filter((part) => part.text);
+  if (!spans.length) return null;
+  return spans.map((part) => ({ text: part.text, bold: part.bold === true, italic: part.italic === true }));
+}
+
+function LineBody({ line }: { line: { text: string; spans?: CatalogSpan[]; runs?: CatalogSpan[] } }) {
+  const spans = markSpans(line.spans) ?? markSpans(line.runs);
+  if (!spans) return <>{paint(line.text)}</>;
   let previous = "";
-  return line.spans.map((span, index) => {
+  return spans.map((span, index) => {
     const joined = previous && /[A-Za-z]$/.test(previous) && /^\(/.test(span.text) ? ` ${span.text}` : span.text;
     previous = span.text;
     const text = paint(joined);
     const body = span.italic ? <em>{text}</em> : text;
-    return span.bold ? <strong key={index}>{body}</strong> : <span key={index}>{body}</span>;
+    if (span.bold) return <strong key={index} className="sc-black" data-bold="true">{body}</strong>;
+    return <span key={index} className="sc-roman" data-bold="false">{body}</span>;
   });
+}
+
+type MarkedLine = { text: string; caps: boolean; kind?: "lead" | "entry" | "footer"; spans?: CatalogSpan[]; runs?: CatalogSpan[] };
+
+function paragraphLines(paragraphs: { indentLevel?: number; runs?: CatalogSpan[] }[] | undefined): MarkedLine[] {
+  return (paragraphs ?? []).flatMap((block) => {
+    const spans = markSpans(block.runs);
+    if (!spans) return [];
+    return [{
+      text: spans.map((span) => span.text).join(""),
+      caps: false,
+      kind: (block.indentLevel ?? 0) > 0 ? "entry" as const : "lead" as const,
+      spans,
+    }];
+  });
+}
+
+/** Spans and dam runs keep their bold. Plain text is only the fallback when neither was sent. */
+function sectionLines(section: StayblzBuiltPage["sections"][number], built: StayblzBuiltPage): MarkedLine[] {
+  const lines = section.lines ?? [];
+  const marked = lines.map((line) => {
+    const spans = markSpans(line.spans) ?? markSpans(line.runs);
+    return spans ? { ...line, spans } : line;
+  });
+  if (marked.some((line) => line.spans?.length)) return marked;
+  const label = section.label.trim().toLowerCase();
+  const dam = built.dams?.find((row) => row.label.trim().toLowerCase() === label);
+  const sire = section.id === "sire" || label === "sire" ? built.sireParagraph : undefined;
+  const fromBook = paragraphLines(section.paragraphs?.length ? section.paragraphs : dam?.paragraphs ?? (sire?.runs ? [sire] : undefined));
+  if (fromBook.length) return fromBook;
+  if (lines.length) return lines;
+  return [{ text: section.text, caps: false, kind: "lead" }];
 }
 
 function Brace({ row, col }: { row: string; col: number }) {
@@ -258,7 +301,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             </>
           )}
           {[...built.sections].sort((a, b) => sectionRank(a) - sectionRank(b)).map((section) => {
-            const rawLines = section.lines?.length ? section.lines : [{ text: section.text, caps: false, kind: "lead" as const }];
+            const rawLines = sectionLines(section, built);
             const lines = rawLines.map((line, index) => index === 0 ? {
               ...line,
               text: withoutLabel(line.text, section.label),

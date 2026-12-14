@@ -350,11 +350,12 @@
 .sc-dots::before {
   content: ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .";
 }
-.sc-run[data-bold="true"] { font-weight: 700; }
+.sc-run[data-bold="true"] { font-weight: 800; }
+.sc-run[data-bold="false"] { font-weight: 400; }
 .sc-run[data-caps="true"] { text-transform: uppercase; }
 .sc-run.sc-old { text-decoration: line-through; }
-.sc-run.sc-new { color: #c4161c; font-weight: 700; text-decoration: none; background: none; }
-.sc-sire { font-weight: 700; text-align: justify; margin: 8px 0; border: 0; padding: 0; }
+.sc-run.sc-new { color: #c4161c; text-decoration: none; background: none; }
+.sc-sire { font-weight: 400; text-align: justify; margin: 8px 0; border: 0; padding: 0; }
 .sc-dam-block h2 {
   margin: 8px 0 2px;
   font-size: 1em;
@@ -1472,6 +1473,11 @@ a.sc-entry-name {
   line-height: 1.25;
   break-after: avoid;
 }
+.sc-built .sc-hang,
+.sc-built .sc-foal,
+.sc-built .sc-footline { font-weight: 400; }
+.sc-built .sc-roman { font-weight: 400; }
+.sc-built .sc-black { font-weight: 800; }
 .sc-built .sc-hang em,
 .sc-built .sc-foal em,
 .sc-built .sc-footline em { font-style: italic; }
