@@ -357,8 +357,8 @@ html[data-theme="dark"] .gx-layer,
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   border: 1px solid transparent;
   background: transparent;
@@ -962,7 +962,32 @@ html[data-theme="dark"] .gx-layer,
     height: calc(100dvh - var(--gx-header-h) - 8px - env(safe-area-inset-top));
     padding: 8px 0 var(--gx-tabbar-space);
   }
-  .gx-footer { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
+  /* Stuck just above the tab bar. A footer that ended in the bar hid Updates,
+     Help, Status, Terms and Privacy on short pages. */
+  .gx-footer {
+    position: sticky;
+    bottom: calc(var(--gx-tabbar-space) + 8px);
+    z-index: 6;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px 12px;
+    max-width: 100%;
+  }
+  .gx-footer-brand { flex: none; gap: 8px; }
+  .gx-footer-brand span { display: none; }
+  .gx-footer-links {
+    flex: 1 1 180px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .gx-footer-links a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 10px;
+  }
 
   .gx-tabbar {
     position: fixed;
@@ -1051,7 +1076,6 @@ html[data-theme="dark"] .gx-layer,
 
 @media (max-width: 380px) {
   .gx-brand-text { letter-spacing: 0.1em; }
-  .gx-icon-btn { width: 36px; }
 }
 
 /* Hover only where there is a pointer that hovers */
