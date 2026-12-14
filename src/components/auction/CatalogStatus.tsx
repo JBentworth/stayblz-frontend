@@ -21,6 +21,41 @@ export function CatalogGiveUp({ message, onRetry }: { message: string; onRetry: 
   );
 }
 
+/** How black type and updates are marked. The update sample is an icon, not a text triangle. */
+export function CatalogLegend() {
+  return (
+    <details className="sc-key gx-glass sc-no-print">
+      <summary>
+        <span>How to read this page</span>
+        <span className="sc-chevron" aria-hidden="true" />
+      </summary>
+      <ul className="sc-legend">
+        <li>
+          <span className="sc-legend-sample is-caps">Winner</span>
+          <span className="sc-legend-label">Stakes winner</span>
+        </li>
+        <li>
+          <span className="sc-legend-sample">Placed</span>
+          <span className="sc-legend-label">Stakes placed</span>
+        </li>
+        <li>
+          <span className="sc-legend-sample">[G1]</span>
+          <span className="sc-legend-label">Grade 1</span>
+        </li>
+        <li>
+          <span className="sc-legend-sample sc-legend-updated">
+            <svg className="sc-legend-mark" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 8h8M8 4.5 11.5 8 8 11.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <s>$100</s> <span className="sc-legend-new">$120</span>
+          </span>
+          <span className="sc-legend-label">Updated since the sale</span>
+        </li>
+      </ul>
+    </details>
+  );
+}
+
 /** Sale company, sale, hip, source date, and the official catalog. Omitted parts are skipped. */
 export function ProvenanceLine({
   company,
@@ -41,7 +76,7 @@ export function ProvenanceLine({
     <p className="sc-provenance">
       {row.line ? <span>{row.line}</span> : null}
       {row.url ? (
-        <a href={row.url} target="_blank" rel="noreferrer">Official catalog</a>
+        <a href={row.url} target="_blank" rel="noreferrer">Source</a>
       ) : null}
     </p>
   );

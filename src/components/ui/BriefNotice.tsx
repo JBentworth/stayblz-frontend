@@ -79,10 +79,28 @@ export default function BriefNotice({
   };
   useEffect(() => {
     if (!open) return;
-    document.documentElement.classList.add("has-corner-note");
+    const root = document.documentElement;
+    const measure = () => {
+      root.classList.add("has-corner-note");
+      const host = document.getElementById("corner-notes");
+      const box = host?.getBoundingClientRect();
+      if (!box || box.height < 8) return;
+      const covered = Math.max(0, Math.ceil(window.innerHeight - box.top + 12));
+      root.style.setProperty("--corner-cover", `${covered}px`);
+    };
+    measure();
+    const host = document.getElementById("corner-notes");
+    const observer = new ResizeObserver(measure);
+    if (host) observer.observe(host);
+    window.addEventListener("resize", measure);
     return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
       window.setTimeout(() => {
-        if (!document.querySelector(".brief-notice")) document.documentElement.classList.remove("has-corner-note");
+        if (!document.querySelector(".brief-notice")) {
+          root.classList.remove("has-corner-note");
+          root.style.removeProperty("--corner-cover");
+        }
       }, 220);
     };
   }, [open]);

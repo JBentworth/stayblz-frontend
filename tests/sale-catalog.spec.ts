@@ -146,7 +146,7 @@ test("a horse profile lists sale catalogs and the page reads the catalog payload
   await expect(page.locator(".sc-new")).toHaveText("$12,500");
   await expect(page.locator(".sc-under")).toHaveText("RNA");
   await expect(page.locator(".sc-result-top")).toBeHidden();
-  await expect(page.getByRole("link", { name: "View official catalog" })).toHaveAttribute("href", "https://example.test/catalog/88");
+  await expect(page.getByRole("link", { name: "Source" })).toHaveAttribute("href", "https://example.test/catalog/88");
   await expect(page.getByRole("heading", { name: /Now racing as/ })).toHaveCount(0);
   await expect(page.locator(".sc-page select")).toHaveCount(0);
   await expect(page.locator(".sc-stack")).toBeVisible();
@@ -369,7 +369,7 @@ test("search shows catalog matches, and an empty search can save a horse in thre
   expect(rowBox?.height).toBeGreaterThanOrEqual(44);
   await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-search-390.png", animations: "disabled" });
   await row.click();
-  await expect(page).toHaveURL(/\/auction\/catalog\/catalog\/fixture-ft-155/);
+  await expect(page).toHaveURL(/\/auction\/catalog\/hip\/fixture-ft-155/);
 
   await searchFor(1280, "omaha beach blenheim");
   await expect(page.getByRole("group", { name: "Sale catalogs" })).toBeVisible();
@@ -437,8 +437,9 @@ test("an unknown-emphasis catalog stays plain and points at the official page", 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/auction/catalog/${HORSE}/page-unknown`);
   await expect(page.getByText("Black type styling isn't available for this catalog.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "View the official catalog for stakes formatting." })).toHaveAttribute("href", "https://example.test/keeneland/12");
-  await expect(page.getByText("How to read this page")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Source" })).toHaveAttribute("href", "https://example.test/keeneland/12");
+  await expect(page.getByText("How to read this page")).toBeVisible();
+  await expect(page.locator(".sc-legend")).not.toContainText("▸");
   await expect(page.locator(".sc-run", { hasText: "Keeneland Star" })).toHaveAttribute("data-bold", "false");
   await expect(page.locator(".sc-run", { hasText: "Keeneland Star" })).toHaveAttribute("data-caps", "false");
   await expect(page.getByText("Consigned by Example Consignor")).toBeVisible();

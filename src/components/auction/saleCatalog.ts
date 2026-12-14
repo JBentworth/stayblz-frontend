@@ -1,4 +1,5 @@
 import { ApiError, api } from "../../api";
+import { catalogBuiltPath } from "./CatalogEntry";
 import { auctionExamplesEnabled, auctionMissing } from "./api";
 import { catalogBreed, safeHttp, showDate, textOf } from "./format";
 
@@ -785,6 +786,8 @@ export interface CatalogSearchHit {
   currency?: string;
   cardFeeCents?: number;
   purchased?: boolean;
+  /** When this page was last opened, when the recent list sent one. */
+  openedAt?: string;
 }
 
 const FIXTURE_HITS: CatalogSearchHit[] = [
@@ -842,24 +845,25 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
   if (!bag) return null;
   const sire = str(bag.sire);
   const dam = str(bag.dam);
-  const pageId = str(bag.catalogPageId ?? bag.catalog_page_id);
-  const indexId = str(bag.hipIndexId ?? bag.hip_index_id);
-  const official = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url);
+  const pageId = catalogRecordId(bag.catalogPageId ?? bag.catalog_page_id);
+  const indexId = catalogRecordId(bag.hipIndexId ?? bag.hip_index_id ?? bag.hipIndex ?? bag.indexId ?? bag.index_id);
+  const otherId = catalogRecordId(bag.hipId ?? bag.hip_id ?? bag.id);
+  const official = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url) || "";
   const prov = readProvenance(bag);
-  const catalogPageId = pageId || indexId || str(bag.hipId ?? bag.hip_id ?? bag.id) || official || prov.url;
+  const catalogPageId = pageId || otherId;
   const source: CatalogSource = bag.source === "catalog"
     ? "catalog"
     : bag.source === "index" || (!pageId && !!indexId)
       ? "index"
       : "stayblz";
   const displayName = str(bag.displayName ?? bag.display_name ?? bag.name) || (sire && dam ? `${sire} – ${dam}` : "");
-  if (!catalogPageId || !displayName) return null;
+  if (!displayName || (!catalogPageId && !indexId && !official && !prov.url)) return null;
   const horseId = str(bag.horseId ?? bag.horse_id);
   const price = centsOf(bag.priceCents ?? bag.price_cents);
   const fee = centsOf(bag.cardFeeCents ?? bag.card_fee_cents);
   const saleRec = record(bag.sale);
   return {
-    catalogPageId,
+    catalogPageId: catalogPageId || official || prov.url,
     horseId: horseId || null,
     displayName,
     hip: str(bag.hip ?? bag.hipNo ?? bag.hip_no ?? prov.hip) || "—",
@@ -881,13 +885,28 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
     currency: str(bag.currency) || undefined,
     cardFeeCents: fee ?? undefined,
     purchased: bag.purchased === true,
+    openedAt: str(bag.openedAt ?? bag.opened_at ?? bag.lastOpened ?? bag.last_opened ?? bag.viewedAt ?? bag.viewed_at ?? bag.fetchedAt ?? bag.fetched_at) || undefined,
   };
 }
 
-export function catalogHitPath(hit: CatalogSearchHit): string {
-  if (hit.source === "index") return `/auction/catalog/hip/${encodeURIComponent(hit.hipIndexId || hit.catalogPageId)}`;
-  const horse = hit.horseId || "catalog";
-  return `/auction/catalog/${encodeURIComponent(horse)}/${encodeURIComponent(hit.catalogPageId)}`;
+function isCatalogUrl(value: string): boolean {
+  return /^https?:\/\//i.test(value.trim());
+}
+
+/** A hip or page id. An official catalog URL is not an id. */
+function catalogRecordId(value: unknown): string {
+  const text = str(value);
+  return text && !isCatalogUrl(text) ? text : "";
+}
+
+/** Our generated page. hipIndexId, then catalogPageId. An official catalog URL is never the route. */
+export function catalogHitPath(hit: CatalogSearchHit, from = "/"): string {
+  const hip = hit.hipIndexId && !isCatalogUrl(hit.hipIndexId) ? hit.hipIndexId : "";
+  const page = hit.catalogPageId && !isCatalogUrl(hit.catalogPageId) ? hit.catalogPageId : "";
+  const id = hip || page;
+  if (id) return `/auction/catalog/hip/${encodeURIComponent(id)}`;
+  if (hit.built) return catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, from);
+  return "/auction/catalog/built";
 }
 
 export function catalogHitLine(hit: CatalogSearchHit): string {
@@ -936,7 +955,7 @@ export function catalogReasonLabel(reason: CatalogMatchReason): string {
   return "Name";
 }
 
-export type CatalogResolve = "pending" | "ready" | "miss" | "";
+export type CatalogResolve = "pending" | "ready" | "miss" | "error" | "";
 
 /** pending: still looking. miss: the lookup finished with nothing. ready: results are final. */
 export function catalogResolveStatus(body: unknown): CatalogResolve {
@@ -1007,7 +1026,8 @@ export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSig
   } catch (error) {
     if (signal?.aborted) throw error;
     if (auctionExamplesEnabled() && auctionMissing(error)) return { results: fixtureCatalogSearch(phrase), suggestions: [], resolveStatus: "" };
-    return { results: [], suggestions: [], resolveStatus: "" };
+    const missed = error instanceof ApiError && error.status === 404;
+    return { results: [], suggestions: [], resolveStatus: missed ? "miss" : "error" };
   }
 }
 
@@ -1021,10 +1041,11 @@ export async function followCatalogSearch(
   const deadline = Date.now() + deadlineMs;
   for (;;) {
     const found = await searchCatalogQuery(fields, signal);
-    const status: CatalogResolve = found.resolveStatus === "pending" && Date.now() >= deadline ? "miss" : found.resolveStatus;
+    const stalled = found.resolveStatus === "pending" || found.resolveStatus === "error";
+    const status: CatalogResolve = stalled ? (Date.now() >= deadline ? "error" : "pending") : found.resolveStatus;
     const next = { ...found, resolveStatus: status };
     onUpdate(next);
-    if (status !== "pending") return next;
+    if (next.resolveStatus !== "pending") return next;
     await waitFor(1500, signal);
   }
 }
@@ -1058,10 +1079,10 @@ export interface UnlockQuote {
 }
 
 export type HipPageResult =
-  | { ok: true; page: SaleCatalogPage }
-  | { ok: false; pending?: boolean; waitMs?: number; officialCatalogUrl: string; message: string; charged: boolean };
+  | { ok: true; page: SaleCatalogPage | null; built: StayblzBuiltPage | null }
+  | { ok: false; pending?: boolean; waitMs?: number; message: string; charged: boolean };
 
-const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background"]);
+const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);
 
 /** Milliseconds to wait before asking again, or null when this body is not a background resolve. */
 export function pendingWait(body: unknown): number | null {
@@ -1272,35 +1293,24 @@ export async function settleCatalogHip(id: string): Promise<void> {
   }
 }
 
-function officialFrom(error: unknown): string {
-  if (!(error instanceof ApiError)) return "";
-  return safeHttp(error.details.officialCatalogUrl ?? error.details.official_catalog_url) ?? "";
-}
-
-/** Fetches and parses one hip. A miss keeps the official link so the page is never blank. */
+/** Fetches our generated page for one hip or catalog page id. A building payload is polled, not replaced with the auction-house site. */
 export async function fetchCatalogHipPage(id: string, signal?: AbortSignal): Promise<HipPageResult> {
   try {
     const body = await api.get<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/page`, { signal, timeoutMs: 40_000 });
     const bag = record(body);
+    const built = builtFrom(bag?.built ?? (bag?.identity === "exact" || bag?.identity === "suggested" ? body : undefined));
+    if (built) return { ok: true, page: null, built };
     const page = pageFrom(body);
-    if (page) return { ok: true, page };
+    if (page) return { ok: true, page, built: null };
     const wait = pendingWait(body);
-    if (wait != null) {
-      return { ok: false, pending: true, waitMs: wait, officialCatalogUrl: "", message: "", charged: false };
-    }
+    if (wait != null) return { ok: false, pending: true, waitMs: wait, message: "", charged: false };
     const warnings = Array.isArray(bag?.warnings) ? bag.warnings.map((item) => str(item)).filter(Boolean).join(" ") : "";
-    return {
-      ok: false,
-      officialCatalogUrl: safeHttp(bag?.officialCatalogUrl ?? bag?.official_catalog_url ?? bag?.officialUrl ?? bag?.official_url) ?? "",
-      message: warnings || "We couldn't open this catalog page.",
-      charged: bag?.charged === true,
-    };
+    return { ok: false, message: warnings || "We couldn't open this catalog page.", charged: bag?.charged === true };
   } catch (error) {
     if (signal?.aborted) throw error;
     const timedOut = error instanceof ApiError && error.code === "timeout";
     return {
       ok: false,
-      officialCatalogUrl: officialFrom(error),
       message: timedOut ? "This catalog page is taking too long to open." : error instanceof Error && error.message ? error.message : "We couldn't open this catalog page.",
       charged: error instanceof ApiError && error.details.charged === true,
     };
@@ -1314,7 +1324,7 @@ export async function openCatalogHipPage(id: string, signal?: AbortSignal, deadl
     const result = await fetchCatalogHipPage(id, signal);
     if (result.ok || !result.pending) return result;
     if (Date.now() >= deadline) {
-      return { ok: false, officialCatalogUrl: "", message: "This catalog page is taking too long to open.", charged: false };
+      return { ok: false, pending: true, waitMs: result.waitMs, message: "", charged: false };
     }
     await waitFor(result.waitMs ?? 1500, signal);
   }
@@ -1365,7 +1375,13 @@ export async function loadRecentCatalogs(signal?: AbortSignal): Promise<{ hits: 
           : Array.isArray(bag?.results)
             ? bag.results
             : [];
-    return { hits: list.map(catalogHitFrom).filter((hit): hit is CatalogSearchHit => !!hit), unavailable: false };
+    const hits = list.map(catalogHitFrom).filter((hit): hit is CatalogSearchHit => !!hit);
+    const stamp = (hit: CatalogSearchHit) => {
+      const time = Date.parse(hit.openedAt || hit.saleDate || "");
+      return Number.isNaN(time) ? 0 : time;
+    };
+    hits.sort((a, b) => stamp(b) - stamp(a) || a.displayName.localeCompare(b.displayName) || a.hip.localeCompare(b.hip));
+    return { hits, unavailable: false };
   } catch (error) {
     if (signal?.aborted) throw error;
     return { hits: [], unavailable: error instanceof ApiError && error.status === 404 };

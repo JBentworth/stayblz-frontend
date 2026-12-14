@@ -131,6 +131,8 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       await catalog.getByRole("link", { name: "Open catalog page" }).click();
       const sheet = page.locator(".sc-built");
       await expect(sheet.getByRole("heading", { name: horse.name, exact: true })).toBeVisible();
+      await expect(sheet.getByText("How to read this page")).toBeVisible();
+      await expect(sheet.locator(".sc-key")).not.toContainText("▸");
       await expect(sheet.getByRole("heading", { name: "Sire", exact: true })).toHaveCount(0);
       await expect(sheet.getByRole("heading", { name: "Race record", exact: true })).toHaveCount(0);
       await expect(sheet.getByRole("heading", { name: "Produce record", exact: true })).toHaveCount(0);

@@ -1,34 +1,35 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useFeatures } from "../../features/flags";
 import CatalogCheckout from "./CatalogCheckout";
 import { CatalogGiveUp, CatalogWait } from "./CatalogStatus";
 import { SaleCatalogSheet } from "./SaleCatalogPage";
+import { StayblzCatalogSheet } from "./StayblzCatalogView";
 import {
   dollars,
+  fetchCatalogHipPage,
   loadCatalogHip,
-  openCatalogHipPage,
   settleCatalogHip,
   unlockCatalogHip,
   type CatalogSuggestion,
   type SaleCatalogPage,
+  type StayblzBuiltPage,
   type UnlockQuote,
 } from "./saleCatalog";
 import "./saleCatalog.css";
 
-type Phase = "preview" | "loading" | "authorizing" | "finding" | "ready" | "failed";
+type Phase = "preview" | "loading" | "building" | "authorizing" | "finding" | "ready" | "failed";
 
 /** On-demand catalog page. Paywalled hips show a free preview until the page is purchased. */
 export default function CatalogLookupPage() {
   const { hipId = "" } = useParams();
-  const [search] = useSearchParams();
-  const horseId = search.get("horse") || "";
   const flags = useFeatures();
   const [hip, setHip] = useState<CatalogSuggestion | null>(null);
   const [hipError, setHipError] = useState("");
   const [phase, setPhase] = useState<Phase>("loading");
   const [page, setPage] = useState<SaleCatalogPage | null>(null);
-  const [failure, setFailure] = useState({ message: "", officialCatalogUrl: "", afterPay: false });
+  const [built, setBuilt] = useState<StayblzBuiltPage | null>(null);
+  const [failure, setFailure] = useState({ message: "", afterPay: false });
   const [quote, setQuote] = useState<UnlockQuote | null>(null);
   const [sheet, setSheet] = useState(false);
   const [payError, setPayError] = useState("");
@@ -41,10 +42,11 @@ export default function CatalogLookupPage() {
     setHip(null);
     setHipError("");
     setPage(null);
+    setBuilt(null);
     setQuote(null);
     setSheet(false);
     setKept(false);
-    setFailure({ message: "", officialCatalogUrl: "", afterPay: false });
+    setFailure({ message: "", afterPay: false });
     loadCatalogHip(hipId, controller.signal)
       .then((preview) => {
         if (controller.signal.aborted) return;
@@ -69,24 +71,36 @@ export default function CatalogLookupPage() {
     setWaited("");
     const short = window.setTimeout(() => setWaited("short"), 8000);
     const long = window.setTimeout(() => setWaited("long"), 12_000);
-    openCatalogHipPage(hipId, controller.signal)
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        if (result.ok) {
-          setPage(result.page);
-          setKept(!!hip?.purchased);
-          setPhase("ready");
-        } else {
-          setFailure({ message: result.message, officialCatalogUrl: result.officialCatalogUrl || hip?.officialCatalogUrl || "", afterPay: false });
+    let stopped = false;
+    (async () => {
+      try {
+        for (;;) {
+          const result = await fetchCatalogHipPage(hipId, controller.signal);
+          if (stopped || controller.signal.aborted) return;
+          if (result.ok) {
+            setPage(result.page);
+            setBuilt(result.built);
+            setKept(!!hip?.purchased);
+            setPhase("ready");
+            return;
+          }
+          if (result.pending) {
+            setPhase("building");
+            await new Promise((resolve) => window.setTimeout(resolve, result.waitMs ?? 1500));
+            continue;
+          }
+          setFailure({ message: result.message, afterPay: false });
           setPhase("failed");
+          return;
         }
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) return;
-        setFailure({ message: error instanceof Error ? error.message : "We couldn't open this catalog page.", officialCatalogUrl: hip?.officialCatalogUrl || "", afterPay: false });
+      } catch (error) {
+        if (stopped || controller.signal.aborted) return;
+        setFailure({ message: error instanceof Error ? error.message : "We couldn't open this catalog page.", afterPay: false });
         setPhase("failed");
-      });
+      }
+    })();
     return () => {
+      stopped = true;
       window.clearTimeout(short);
       window.clearTimeout(long);
       controller.abort();
@@ -108,14 +122,18 @@ export default function CatalogLookupPage() {
     setPhase("finding");
     setWaited("");
     setSheet(true);
-    const result = await openCatalogHipPage(hipId);
+    const result = await fetchCatalogHipPage(hipId);
     setSheet(false);
     if (result.ok) {
       setPage(result.page);
+      setBuilt(result.built);
       setKept(true);
       setPhase("ready");
+    } else if (result.pending) {
+      setPhase("building");
+      setAttempt((n) => n + 1);
     } else {
-      setFailure({ message: "No charge. Here's the official catalog.", officialCatalogUrl: result.officialCatalogUrl || hip?.officialCatalogUrl || "", afterPay: true });
+      setFailure({ message: "No charge. This catalog page didn't open.", afterPay: true });
       setPhase("failed");
     }
   }
@@ -132,13 +150,11 @@ export default function CatalogLookupPage() {
       <div className="sc-page">
         <h1>Sale catalog</h1>
         <p>Catalog lookup isn't available on this account yet.</p>
-        <Link className="sc-text-btn" to={horseId ? `/community/horses/${horseId}` : "/auctions"}>Back</Link>
       </div>
     );
   }
 
   const price = dollars(hip?.priceCents ?? quote?.priceCents ?? null, hip?.currency || quote?.currency);
-  const back = horseId ? `/racing/horses/${horseId}` : "/auctions";
 
   return (
     <article className={`sc-page${phase === "failed" ? " is-stage" : ""}`}>
@@ -157,9 +173,6 @@ export default function CatalogLookupPage() {
         <section className="sc-lookup gx-glass" aria-labelledby="sc-lookup-title">
           <h1 id="sc-lookup-title">Sale catalog</h1>
           <PreviewFacts hip={hip} />
-          {hip.officialCatalogUrl && (
-            <a className="sc-official" href={hip.officialCatalogUrl} target="_blank" rel="noreferrer">Official catalog</a>
-          )}
           <button type="button" className="sc-tap" onClick={() => void openSheet()}>
             Unlock catalog page{price ? ` · ${price}` : ""}
           </button>
@@ -172,7 +185,6 @@ export default function CatalogLookupPage() {
         <section className="sc-lookup gx-glass" role="alert">
           <h1>Sale catalog</h1>
           <p>{hipError || "We couldn't open this catalog page."}</p>
-          <Link className="sc-text-btn" to={back}>Back</Link>
         </section>
       )}
 
@@ -183,21 +195,22 @@ export default function CatalogLookupPage() {
         </section>
       )}
 
+      {phase === "building" && (
+        <section className="sc-lookup gx-glass" aria-live="polite">
+          <p className="sc-lookup-status" role="status">Building catalog page…</p>
+          <p>Stayblz is writing this page from the catalog. This usually takes a few seconds.</p>
+        </section>
+      )}
+
       {waited === "long" && (phase === "loading" || phase === "finding") && (
         <CatalogGiveUp message="This catalog page is taking too long to open." onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
       {phase === "failed" && (
-        <section className="sc-lookup gx-glass" role="alert">
-          <h1>{/taking too long/i.test(failure.message) ? "This catalog page is taking too long" : "We couldn't open this catalog page"}</h1>
-          <p>{failure.afterPay ? "No charge. Here's the official catalog." : (failure.message || "The official catalog is still available.")}</p>
-          {(failure.officialCatalogUrl || hip?.officialCatalogUrl) && (
-            <a className="sc-tap is-quiet" href={failure.officialCatalogUrl || hip?.officialCatalogUrl} target="_blank" rel="noreferrer">Official catalog</a>
-          )}
-          <button type="button" className="sc-tap" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
-          <Link className="sc-text-btn" to={back}>Back</Link>
-        </section>
+        <CatalogGiveUp message={failure.message || "This catalog page didn't open."} onRetry={() => setAttempt((n) => n + 1)} />
       )}
+
+      {phase === "ready" && built && <StayblzCatalogSheet built={built} />}
 
       {phase === "ready" && page && (
         <>
