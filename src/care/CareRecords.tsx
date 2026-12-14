@@ -2,11 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { fmtDay } from "../appTime";
 import { errorText } from "../components/community/api";
 import { RECORD_LABEL, care, type CareRecord, type RecordKind } from "./api";
+import { CareDate, CareFile } from "./CareFields";
 
 const VET: RecordKind[] = ["exam", "procedure", "xray", "vaccine", "coggins", "health"];
 
 /** Visit records for a vet, and a shoeing form for a farrier, plus the horse's timeline. */
-export default function CareRecords({ horseId, horseName }: { horseId: string; horseName: string }) {
+export default function CareRecords({ horseId, horseName, readOnly = false, readOnlyNote }: { horseId: string; horseName: string; readOnly?: boolean; readOnlyNote?: string }) {
   const [records, setRecords] = useState<CareRecord[] | null>(null);
   const [error, setError] = useState("");
   const [kind, setKind] = useState<RecordKind>("exam");
@@ -22,7 +23,10 @@ export default function CareRecords({ horseId, horseName }: { horseId: string; h
   const shoeing = kind === "shoeing";
 
   function load() {
-    return care.records(horseId).then((r) => setRecords(r.records)).catch((e) => setError(errorText(e, "Records couldn't be loaded.")));
+    return care.records(horseId).then((r) => setRecords(r.records)).catch((e) => {
+      setRecords([]);
+      setError(errorText(e, "Records couldn't be loaded."));
+    });
   }
   useEffect(() => {
     void load();
@@ -55,22 +59,19 @@ export default function CareRecords({ horseId, horseName }: { horseId: string; h
         <p className="care-kicker">{horseName}</p>
         <h2>Records</h2>
       </div>
+      {readOnly ? <p className="care-note">{readOnlyNote ?? "You can read the records named on your invite."}</p> : (
       <form className="care-invite" onSubmit={(e) => void submit(e)}>
-        <label className="cm-field">
-          <span>Kind</span>
-          <select value={kind} onChange={(e) => setKind(e.target.value as RecordKind)}>
-            <optgroup label="Vet">
-              {VET.map((value) => <option key={value} value={value}>{RECORD_LABEL[value]}</option>)}
-            </optgroup>
-            <optgroup label="Farrier">
-              <option value="shoeing">Shoeing</option>
-            </optgroup>
-          </select>
-        </label>
-        <label className="cm-field">
-          <span>Date</span>
-          <input type="date" required value={recordOn} onChange={(e) => setRecordOn(e.target.value)} />
-        </label>
+        <div className="care-pick">
+          <p className="care-kicker">Kind</p>
+          <div className="care-kinds" role="group" aria-label="Kind">
+            {[...VET, "shoeing" as const].map((value) => (
+              <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)}>
+                {RECORD_LABEL[value]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <CareDate label="Date" value={recordOn} onChange={setRecordOn} required />
         {shoeing ? (
           <>
             <label className="cm-field"><span>Shoe type</span><input value={shoeType} onChange={(e) => setShoeType(e.target.value)} /></label>
@@ -78,23 +79,28 @@ export default function CareRecords({ horseId, horseName }: { horseId: string; h
               <label className="cm-field"><span>Front</span><input value={front} onChange={(e) => setFront(e.target.value)} /></label>
               <label className="cm-field"><span>Hind</span><input value={hind} onChange={(e) => setHind(e.target.value)} /></label>
             </div>
-            <label className="cm-field"><span>Next due</span><input type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} /></label>
+            <CareDate label="Next due" value={nextDue} onChange={setNextDue} />
           </>
         ) : (
           (kind === "coggins" || kind === "health") && (
-            <label className="cm-field"><span>Expires</span><input type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} /></label>
+            <CareDate label="Expires" value={expiresOn} onChange={setExpiresOn} />
           )
         )}
-        <label className="cm-field"><span>Notes</span><textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <label className="cm-field">
-          <span>File</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <span>Notes</span>
+          <textarea className="care-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
-        {error && <p className="cm-error" role="alert">{error}</p>}
+        <CareFile label="File" file={file} onFile={setFile} />
+        {error && (
+          <p className="cm-error" role="alert">
+            {error} <button type="button" className="cm-btn" onClick={() => void load()}>Try again</button>
+          </p>
+        )}
         <button type="submit" className="cm-btn cm-btn-primary" disabled={busy || !recordOn}>{busy ? "Saving…" : "Add record"}</button>
       </form>
+      )}
       <h3>Timeline</h3>
-      {records === null ? <p role="status">Loading…</p> : records.length === 0 ? <p className="care-note">No care records yet.</p> : (
+      {records === null ? <p role="status">Loading…</p> : records.length === 0 ? <p className="care-note">{readOnly ? "No care records have been shared with you." : "No care records yet. Add an exam, a vaccine, or a shoeing above."}</p> : (
         <ol className="care-timeline">
           {records.map((record) => (
             <li key={record.id}>

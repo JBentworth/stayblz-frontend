@@ -229,7 +229,7 @@ export function HorseCard({
         </div>
         <p className="cm-horse-meta">{[live.breed, age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
         <CatalogEntry show={horse.catalog} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear }} from="/account/horses" />
-        {careHref && horse.role !== "coowner" && (
+        {careHref && (
           <Link className="cm-btn cm-btn-sm" to={careHref}>Care</Link>
         )}
         {showOwnerTools && horse.mine && flags.filingWizard && (

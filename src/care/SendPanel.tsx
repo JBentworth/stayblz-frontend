@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { community, errorText, type Person } from "../components/community/api";
 import { papers, type HorsePaper } from "../components/community/papers";
-import { ACCESS_LABEL, PROVIDER_LABEL, care, sendAccess, type CareAccess, type ClaimStatus, type DefaultPayer, type ProviderType } from "./api";
+import { ACCESS_LABEL, PROVIDER_LABEL, RECORD_LABEL, care, sendAccess, type CareAccess, type CareRecord, type ClaimStatus, type DefaultPayer, type ProviderType } from "./api";
 
 /** Send the horse to a trainer, vet or farrier. A pending claim can only grant View only. */
 export default function SendPanel({
@@ -27,6 +27,8 @@ export default function SendPanel({
   const [payer, setPayer] = useState<DefaultPayer>("owner");
   const [list, setList] = useState<HorsePaper[]>([]);
   const [paperIds, setPaperIds] = useState<string[]>([]);
+  const [records, setRecords] = useState<CareRecord[]>([]);
+  const [recordIds, setRecordIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [link, setLink] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export default function SendPanel({
   useEffect(() => {
     let live = true;
     papers.list(horseId).then((r) => live && setList(r.papers)).catch(() => live && setList([]));
+    care.records(horseId).then((r) => live && setRecords(Array.isArray(r.records) ? r.records : [])).catch(() => live && setRecords([]));
     return () => {
       live = false;
     };
@@ -64,6 +67,9 @@ export default function SendPanel({
   function togglePaper(id: string) {
     setPaperIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   }
+  function toggleRecord(id: string) {
+    setRecordIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -81,6 +87,7 @@ export default function SendPanel({
         phone: providerId ? "" : phone.trim(),
         access,
         paperIds,
+        recordIds,
         defaultPayer: payer,
       });
       setLink(result.link);
@@ -109,15 +116,17 @@ export default function SendPanel({
         <p className="care-kicker">{horseName}</p>
         <h2>Send to trainer, vet or farrier</h2>
       </div>
-      <fieldset className="care-choices">
-        <legend className="care-kicker">Who</legend>
-        {(Object.keys(PROVIDER_LABEL) as ProviderType[]).map((value) => (
-          <label key={value} className={`care-choice${providerType === value ? " is-on" : ""}`}>
-            <input type="radio" name="providerType" checked={providerType === value} onChange={() => setProviderType(value)} />
-            <span><strong>{PROVIDER_LABEL[value]}</strong></span>
-          </label>
-        ))}
-      </fieldset>
+      {grant.note ? <p className="care-note" role="status">{grant.note}</p> : <p className="care-note">Choose who should have this horse, and what they can do.</p>}
+      <div className="care-pick">
+        <p className="care-kicker">Who</p>
+        <div className="care-seg" role="group" aria-label="Who">
+          {(Object.keys(PROVIDER_LABEL) as ProviderType[]).map((value) => (
+            <button key={value} type="button" aria-pressed={providerType === value} onClick={() => setProviderType(value)}>
+              {PROVIDER_LABEL[value]}
+            </button>
+          ))}
+        </div>
+      </div>
       <label className="cm-field">
         <span>Search Stayblz</span>
         <input value={query} onChange={(e) => { setQuery(e.target.value); setProviderId(""); setPicked(""); }} placeholder="Name" aria-label="Search Stayblz users" />
@@ -152,42 +161,63 @@ export default function SendPanel({
         </div>
       )}
       {picked && <p className="care-note" role="status">Sending to {picked}.</p>}
-      <fieldset className="care-choices">
-        <legend className="care-kicker">Access</legend>
-        {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => {
-          const locked = !grant.allowed.includes(value);
-          return (
-            <label key={value} className={`care-choice${access === value ? " is-on" : ""}${locked ? " is-locked" : ""}`}>
-              <input type="radio" name="access" checked={access === value} disabled={locked} onChange={() => setAccess(value)} />
-              <span>
+      <div className="care-pick">
+        <p className="care-kicker">Access</p>
+        <div className="care-levels" role="group" aria-label="Access">
+          {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => {
+            const locked = !grant.allowed.includes(value);
+            return (
+              <button
+                key={value}
+                type="button"
+                className={`care-option${access === value ? " is-on" : ""}`}
+                aria-pressed={access === value}
+                disabled={locked}
+                onClick={() => setAccess(value)}
+              >
                 <strong>{ACCESS_LABEL[value]}</strong>
                 {value === "edit_records_and_bill" && <small>Billing comes later. Nothing is charged now.</small>}
-              </span>
-            </label>
-          );
-        })}
-      </fieldset>
-      {grant.note && <p className="care-note">{grant.note}</p>}
-      {list.length > 0 && (
-        <fieldset className="care-choices">
-          <legend className="care-kicker">Papers to share</legend>
-          {list.map((paper) => (
-            <label key={paper.id} className={`care-choice${paperIds.includes(paper.id) ? " is-on" : ""}`}>
-              <input type="checkbox" checked={paperIds.includes(paper.id)} onChange={() => togglePaper(paper.id)} />
-              <span><strong>{paper.label || paper.kind}</strong></span>
-            </label>
-          ))}
-        </fieldset>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {records.length > 0 && (
+        <div className="care-pick">
+          <p className="care-kicker">Records to share</p>
+          <div className="care-options" role="group" aria-label="Records to share">
+            {records.map((record) => (
+              <button key={record.id} type="button" className="care-option" aria-pressed={recordIds.includes(record.id)} onClick={() => toggleRecord(record.id)}>
+                <strong>{RECORD_LABEL[record.kind]}</strong>
+                {record.notes && <small>{record.notes}</small>}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
-      <fieldset className="care-choices">
-        <legend className="care-kicker">Default payer</legend>
-        {(["owner", "trainer"] as const).map((value) => (
-          <label key={value} className={`care-choice${payer === value ? " is-on" : ""}`}>
-            <input type="radio" name="payer" checked={payer === value} onChange={() => setPayer(value)} />
-            <span><strong>{value === "owner" ? "Owner" : "Trainer"}</strong><small>Saved for later. There is no bill in this step.</small></span>
-          </label>
-        ))}
-      </fieldset>
+      {list.length > 0 && (
+        <div className="care-pick">
+          <p className="care-kicker">Papers to share</p>
+          <div className="care-options" role="group" aria-label="Papers to share">
+            {list.map((paper) => (
+              <button key={paper.id} type="button" className="care-option" aria-pressed={paperIds.includes(paper.id)} onClick={() => togglePaper(paper.id)}>
+                <strong>{paper.label || paper.kind}</strong>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="care-pick">
+        <p className="care-kicker">Default payer</p>
+        <div className="care-seg" role="group" aria-label="Default payer">
+          {(["owner", "trainer"] as const).map((value) => (
+            <button key={value} type="button" aria-pressed={payer === value} onClick={() => setPayer(value)}>
+              {value === "owner" ? "Owner" : "Trainer"}
+            </button>
+          ))}
+        </div>
+        <p className="care-note">Saved for later. There is no bill in this step.</p>
+      </div>
       {error && <p className="cm-error" role="alert">{error}</p>}
       {sentNote && <p className="care-note" role="status">{sentNote}</p>}
       {link && text && (

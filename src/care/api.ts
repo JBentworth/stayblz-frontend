@@ -230,6 +230,7 @@ export const care = {
       phone?: string;
       access: CareAccess;
       paperIds: string[];
+      recordIds?: string[];
       defaultPayer: DefaultPayer;
     },
   ) =>
@@ -240,6 +241,7 @@ export const care = {
       phone: body.phone ?? "",
       access: body.access,
       paperIds: body.paperIds,
+      recordIds: body.recordIds ?? [],
       defaultPayer: body.defaultPayer,
     }),
   providers: (horseId: string) => api.get<{ providers: CareProvider[] }>(`/api/my-horses/${horseId}/providers`),
@@ -253,6 +255,20 @@ export const care = {
       `/api/horses/${horseId}/records/${recordId}/files`,
       file,
       { "Content-Type": type },
+    ),
+  door: (horseId: string) =>
+    api.get<{
+      role: "lead" | "coowner" | "provider";
+      access: "owner" | CareAccess;
+      canWrite: boolean;
+      canTransfer: boolean;
+      canSend: boolean;
+      canClaim: boolean;
+      horse: { id: string; name: string; breed: string };
+    }>(`/api/horses/${horseId}/care`),
+  caring: () =>
+    api.get<{ horses: { horseId: string; name: string; breed: string; providerType: ProviderType; access: CareAccess }[] }>(
+      "/api/provider-invites/horses",
     ),
   invites: () => api.get<{ invites: ProviderInvite[] }>("/api/provider-invites"),
   acceptInvite: (id: string) => api.post<{ ok: true; horseId?: string; providerType?: ProviderType }>(`/api/provider-invites/${id}/accept`, {}),
@@ -386,11 +402,23 @@ export function sendAccess(status: ClaimStatus, frozen: boolean): { allowed: Car
   if (status === "claim_pending") {
     return {
       allowed: ["view"],
-      note: "A claim that is still pending can only share View only. Edit access waits until registry papers are on file.",
+      note: "A pending claim can share View only. Edit access waits until registry papers are on file.",
+    };
+  }
+  if (status === "held") {
+    return {
+      allowed: [],
+      note: "This claim is held because another claim matches this horse. Sending waits until one filing is matched.",
+    };
+  }
+  if (status === "rejected") {
+    return {
+      allowed: [],
+      note: "This claim was rejected. Open Claim ownership and submit a registry filing before sending this horse.",
     };
   }
   return {
     allowed: [],
-    note: "View access needs a pending claim. Edit access needs a Jockey Club or AQHA filing.",
+    note: "Open Claim ownership and submit a claim before sending this horse. A pending claim can share View only.",
   };
 }

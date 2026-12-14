@@ -8,6 +8,7 @@ import {
   type CareBreed,
   type ClaimStatus,
 } from "./api";
+import { CareFile } from "./CareFields";
 
 const BREEDS: { value: CareBreed; label: string }[] = [
   { value: "quarter_horse", label: "Quarter Horse" },
@@ -23,6 +24,7 @@ export default function ClaimOwnership({
   breed,
   status: initial,
   onBreed,
+  onClaimed,
   confirmed = false,
 }: {
   horseId: string;
@@ -30,6 +32,7 @@ export default function ClaimOwnership({
   breed: string;
   status: ClaimStatus;
   onBreed?: (patch: BreedPatch) => void;
+  onClaimed?: (status: ClaimStatus) => void;
   confirmed?: boolean;
 }) {
   const fixed = lockedBreed(breed);
@@ -56,6 +59,7 @@ export default function ClaimOwnership({
       if (evidence === "self") {
         const result = await care.claimNote(horseId, { evidence: "transfer", breed: choice });
         setStatus(result.claim.status);
+        onClaimed?.(result.claim.status);
         setNote(
           result.claim.status === "held"
             ? "Another claim matches this horse. Neither person has registry papers on file until one filing is matched."
@@ -75,6 +79,7 @@ export default function ClaimOwnership({
         file.type || "application/octet-stream",
       );
       setStatus(result.claim.status);
+      onClaimed?.(result.claim.status);
       setNote(
         result.claim.status === "held"
           ? "Another claim matches this horse. Neither person has registry papers on file until one filing is matched."
@@ -106,46 +111,52 @@ export default function ClaimOwnership({
         />
       )}
       {sealed && (
-      <fieldset className="care-choices" disabled={done}>
-        <legend className="care-kicker">Breed · locked</legend>
-        {BREEDS.map((item) => (
-          <label key={item.value} className={`care-choice${choice === item.value ? " is-on" : ""}`}>
-            <input
-              type="radio"
-              name="breed"
-              checked={choice === item.value}
-              disabled={item.value !== fixed}
-              onChange={() => setChoice(item.value)}
-            />
-            <span>
+      <div className="care-pick">
+        <p className="care-kicker">Breed · locked</p>
+        <div className="care-options" role="group" aria-label="Breed · locked">
+          {BREEDS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              className={`care-option${choice === item.value ? " is-on" : ""}`}
+              aria-pressed={choice === item.value}
+              disabled={done || item.value !== fixed}
+              onClick={() => setChoice(item.value)}
+            >
               <strong>{item.label}</strong>
               <small>{item.value === "thoroughbred" ? "The Jockey Club" : "AQHA"}</small>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+            </button>
+          ))}
+        </div>
+      </div>
       )}
       <p className="care-note" role="status">
         {registry === "JC" ? "Registry: JC · The Jockey Club" : registry === "AQHA" ? "Registry: AQHA" : "Registry: choose a breed"}
       </p>
-      <fieldset className="care-choices" disabled={done}>
-        <legend className="care-kicker">Evidence</legend>
-        {(
-          [
-            ["registration", "Registration certificate"],
-            ["filed_transfer", choice === "thoroughbred" ? "Filed Jockey Club transfer" : choice === "quarter_horse" ? "Filed AQHA transfer" : "Filed transfer"],
-            ["self", "Self-claim only"],
-          ] as const
-        ).map(([value, label]) => (
-          <label key={value} className={`care-choice${evidence === value ? " is-on" : ""}`}>
-            <input type="radio" name="evidence" checked={evidence === value} onChange={() => setEvidence(value)} />
-            <span>
+      <div className="care-pick">
+        <p className="care-kicker">Evidence</p>
+        <div className="care-options" role="group" aria-label="Evidence">
+          {(
+            [
+              ["registration", "Registration certificate"],
+              ["filed_transfer", choice === "thoroughbred" ? "Filed Jockey Club transfer" : choice === "quarter_horse" ? "Filed AQHA transfer" : "Filed transfer"],
+              ["self", "Self-claim only"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={`care-option${evidence === value ? " is-on" : ""}`}
+              aria-pressed={evidence === value}
+              disabled={done}
+              onClick={() => setEvidence(value)}
+            >
               <strong>{label}</strong>
               {value === "self" && <small>Stays pending. A note on Stayblz is not a registry filing.</small>}
-            </span>
-          </label>
-        ))}
-      </fieldset>
+            </button>
+          ))}
+        </div>
+      </div>
       {evidence !== "self" && !done && (
         <>
           <div className="care-row two">
@@ -158,14 +169,7 @@ export default function ClaimOwnership({
               <input value={number} maxLength={40} required onChange={(e) => setNumber(e.target.value)} />
             </label>
           </div>
-          <label className="cm-field">
-            <span>Document</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,application/pdf"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
+          <CareFile label="Document" file={file} onFile={setFile} />
         </>
       )}
       {error && <p className="cm-error" role="alert">{error}</p>}

@@ -283,7 +283,7 @@ async function openCatalog(page: Page, linkName: string | RegExp, backUrl: RegEx
   await shot(page, shotName);
   await link.click();
   await expect(page).toHaveURL(/\/auction\/catalog\/built/);
-  await expect(page.locator("h1.sc-title")).toHaveText("Anonymity");
+  await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(backUrl);
 }
@@ -305,14 +305,31 @@ test("catalog entry points open the same page and Back returns", async ({ page }
 
   await page.getByRole("button", { name: "Open search" }).click();
   await page.getByRole("combobox", { name: "Search members, horses and racing records" }).fill("Anonymity");
-  const suggestion = page.getByRole("option", { name: /Anonymity/ }).first();
+  // The "see all members" row also contains the query. Wait for the catalog hit itself.
+  const suggestion = page.getByRole("group", { name: "From sale catalogs" }).getByRole("option", { name: /Anonymity/ });
   await expect(suggestion).toBeVisible();
   await shot(page, "catalog-entry-search-390");
   await suggestion.click();
   await expect(page).toHaveURL(/\/auction\/catalog\/built/);
-  await expect(page.locator("h1.sc-title")).toHaveText("Anonymity");
+  await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
+  await shot(page, "catalog-entry-built-390");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\//);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/auctions/${SALE}`);
+  const search = page.getByRole("combobox", { name: "Search members, horses and racing records" });
+  await search.click();
+  await search.fill("Anonymity");
+  const suggestionWide = page.getByRole("group", { name: "From sale catalogs" }).getByRole("option", { name: /Anonymity/ });
+  await expect(suggestionWide).toBeVisible();
+  await shot(page, "catalog-entry-search-1280");
+  await suggestionWide.click();
+  await expect(page).toHaveURL(/\/auction\/catalog\/built/);
+  await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
+  await shot(page, "catalog-entry-built-1280");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(new RegExp(`/auctions/${SALE}$`));
 
   await page.goto(`/stallions/${STALLION}`);
   await openCatalog(page, "Catalog page", new RegExp(`/stallions/${STALLION}$`), "catalog-entry-offspring-390");
@@ -325,7 +342,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await shot(page, "catalog-entry-breeding-390");
   await page.locator(".br-mare").getByRole("link", { name: "Catalog page" }).click();
   await expect(page).toHaveURL(/\/auction\/catalog\/built/);
-  await expect(page.locator("h1.sc-title")).toHaveText("Anonymity");
+  await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/stallions/${STALLION}$`));
 
@@ -340,7 +357,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await expect(page.locator("h1").filter({ hasText: "Tapit" })).toBeVisible();
   await page.getByRole("link", { name: "Open catalog page" }).click();
   await expect(page).toHaveURL(/\/auction\/catalog\/built/);
-  await expect(page.locator("h1.sc-title")).toHaveText("Tapit");
+  await expect(page.locator(".sc-title h1")).toHaveText("Tapit");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/community/horses/${SIRE}$`));
 });
@@ -351,7 +368,7 @@ test("a visitor and a non-owner member do not see private entry points", async (
 
   await install(page, "visitor", "refused");
   await page.goto("/auction/catalog/built?name=Anonymity&sire=Tapit&dam=Stormy%20Sunday&year=2014");
-  await expect(page.locator("h1.sc-title")).toHaveText("Anonymity");
+  await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
   await expect(page.getByText("$11,000")).toBeVisible();
   await expect(page.getByText("J Bentworth")).toBeVisible();
   await expect(page.getByText("Stable note")).toHaveCount(0);

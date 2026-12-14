@@ -634,7 +634,9 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-thumbs button.is-active { opacity: 1; border-color: var(--gx-accent); }
 .cm-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cm-horse-identity { display: flex; flex-direction: column; gap: 14px; padding: 6px 6px 6px 0; min-width: 0; }
-.cm-horse-identity-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cm-horse-identity-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cm-horse-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cm-horse-actions .cm-btn { height: 44px; min-height: 44px; }
 .cm-horse-identity h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1; overflow-wrap: anywhere; }
 .cm-horse-sub { font-size: 0.95rem; color: var(--gx-text-2); }
 .cm-big-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

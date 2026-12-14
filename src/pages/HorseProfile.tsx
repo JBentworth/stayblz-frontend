@@ -113,7 +113,18 @@ export default function HorseProfile() {
   const coOwners = (horse.owners ?? []).filter((o) => !o.lead && (o.status ?? "accepted") === "accepted");
   const images = Array.isArray(horse.images) ? horse.images : [];
   const records = Array.isArray(horse.records) ? horse.records : [];
-  const stats = horse.stats ?? { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: null, lastRace: null };
+  // The headline and the history are the same races. A separate stats total cannot disagree with an empty list.
+  const stats = records.reduce(
+    (sum, race) => {
+      if (race.finish === 1) sum.wins += 1;
+      else if (race.finish === 2) sum.places += 1;
+      else if (race.finish === 3) sum.shows += 1;
+      if (race.earningsCents != null) sum.earningsCents = (sum.earningsCents ?? 0) + race.earningsCents;
+      if (race.raceDate > (sum.lastRace ?? "")) sum.lastRace = race.raceDate;
+      return sum;
+    },
+    { starts: records.length, wins: 0, places: 0, shows: 0, earningsCents: null as number | null, lastRace: null as string | null },
+  );
   const urls = images.map((i) => horseImageUrl(i.id));
   const current = images[active];
   const photoUrl = current ? urls[active] : "";
@@ -162,10 +173,17 @@ export default function HorseProfile() {
         <div className="cm-horse-identity">
           <div className="cm-horse-identity-top">
             <StatusBadge status={horse.status} />
-            {horse.mine && (
-              <Link className="cm-btn cm-btn-sm" to={`/account/horses?edit=${horse.id}${horse.pendingChanges ? "&tab=owners" : ""}`}>
-                <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
-              </Link>
+            {(horse.mine || (flags.ownershipStates && horse.careAccess === "provider")) && (
+              <div className="cm-horse-actions">
+                {flags.ownershipStates && (horse.mine || horse.careAccess === "provider") && (
+                  <Link className="cm-btn" to={`/account/horses/${horse.id}/care`}>Care</Link>
+                )}
+                {horse.mine && (
+                  <Link className="cm-btn" to={`/account/horses?edit=${horse.id}${horse.pendingChanges ? "&tab=owners" : ""}`}>
+                    <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
+                  </Link>
+                )}
+              </div>
             )}
           </div>
           <h1>{horse.name}</h1>
