@@ -23,8 +23,7 @@
   line-height: 1.8;
   margin: 12px 0;
 }
-.team-card label,
-.horse-editor label {
+.team-card label {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -33,7 +32,6 @@
   min-width: 0;
 }
 .team-card :is(input, select),
-.horse-editor :is(input, select),
 .message-new :is(input, select, textarea) {
   width: 100%;
   min-width: 0;
@@ -113,10 +111,37 @@
   font:
     26px Archivo, system-ui, sans-serif;
 }
+/* Spacing comes from the grid gap, not label margins (grid items' margins don't collapse, which doubled them). */
 .horse-editor-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 20px;
+  gap: 14px 20px;
+  margin-top: 16px;
+}
+.horse-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  margin: 0;
+  min-width: 0;
+}
+/* Text boxes and drop-downs. The --ws-* colours only exist under the old .workspace wrapper, which no page uses now,
+   so the --gx-* shell tokens come first. :where() keeps this at one class of specificity, so the Inventory page's
+   .sg-page control styles (stable-glass.css) still win there whatever order the stylesheets load in.
+   Radios (the client choice) keep their own .hec-option styles. */
+.horse-editor :where(input:not([type="checkbox"]):not([type="radio"]), select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: var(--gx-field-strong, var(--ws-paper, #fff));
+  color: var(--gx-text, var(--ws-ink, inherit));
+  border: 1px solid var(--gx-border-strong, var(--ws-line, #d9d9cc));
+  border-radius: 10px;
+  font:
+    16px "Archivo",
+    sans-serif;
 }
 .horse-editor-actions {
   display: flex;
@@ -127,10 +152,14 @@
 .horse-editor-client {
   grid-column: 1 / -1;
   min-width: 0;
-  margin: 14px 0 0;
+  margin: 0;
   padding: 12px 14px 4px;
   border: 1px solid var(--gx-border-strong, var(--ws-line));
   border-radius: var(--gx-radius-sm, 10px);
+}
+/* The name / team-member field inside the client box keeps its earlier spacing. */
+.horse-editor-client > label {
+  margin: 14px 0;
 }
 .horse-editor-client legend {
   padding: 0 6px;

@@ -6,7 +6,7 @@ import { OWNERSHIP_DISCLAIMER } from "../care/api";
 import Modal from "../components/Modal";
 import { community, errorText, type HorseDetail } from "../components/community/api";
 import { useFeatures } from "../features/flags";
-import { isJockeyClub, jcProgressKey, loadDraft, needsIdentity, nextFiling } from "./filingWizard";
+import { isJockeyClub, jcProgressKey, loadDraft, needsIdentity, nextFiling } from "./filingWizardUtils";
 import {
   VAULT_TYPES,
   documentCenterApi,

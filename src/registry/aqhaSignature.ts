@@ -1,4 +1,4 @@
-import { isJockeyClub } from "./filingWizard";
+import { isJockeyClub } from "./filingWizardUtils";
 
 /**
  * Whether AQHA has said an owner may sign that emailed form electronically.
