@@ -30,11 +30,16 @@ function horse(extra: Record<string, unknown>) {
     careAccess: "lead",
     visibility: "members",
     coverImageId: null,
-    stats: { starts: 4, wins: 1, places: 0, shows: 1, earningsCents: 1200000, lastRace: null },
+    stats: { starts: 4, wins: 1, places: 0, shows: 1, earningsCents: 1200000, lastRace: "2026-11-01" },
+    records: [
+      { id: "r1", raceDate: "2026-03-01", track: "Santa Anita", raceName: "Allowance", distance: "6f", surface: "dirt", finish: 1, fieldSize: 8, earningsCents: 800000, notes: "" },
+      { id: "r2", raceDate: "2026-06-01", track: "Churchill", raceName: "Allowance", distance: "1mi", surface: "turf", finish: 3, fieldSize: 10, earningsCents: 400000, notes: "" },
+      { id: "r3", raceDate: "2026-08-01", track: "Del Mar", raceName: "Claiming", distance: "6f", surface: "dirt", finish: 5, fieldSize: 9, earningsCents: 0, notes: "" },
+      { id: "r4", raceDate: "2026-11-01", track: "Keeneland", raceName: "Allowance", distance: "7f", surface: "dirt", finish: 8, fieldSize: 11, earningsCents: 0, notes: "" },
+    ],
     createdAt: "2026-12-01T00:00:00.000Z",
     updatedAt: "2026-12-01T00:00:00.000Z",
     images: [],
-    records: [],
     owner: { id: extra.mine === false ? OTHER : ME, name: extra.mine === false ? "Ann Archer" : "Jason Berry", headline: "Owner", isFollowing: false, me: extra.mine !== false },
     ...extra,
   };
@@ -60,15 +65,18 @@ async function boot(page: Page, current: Record<string, unknown>, caring: unknow
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse: current } });
     if (path === `/api/community/horses/${HORSE}/posts`) return route.fulfill({ json: { posts: [], next: null } });
     if (path === `/api/horses/${HORSE}/care`) {
-      if (current.careAccess === "lead" || current.careAccess === "coowner" || current.careAccess === "provider") {
+      const grant = (caring as { access?: string }[])[0];
+      const role = grant ? "provider" : current.careAccess;
+      if (role === "lead" || role === "coowner" || role === "provider") {
+        const viewOnly = role === "provider" && grant?.access !== "edit_records" && grant?.access !== "edit_records_and_bill";
         return route.fulfill({
           json: {
-            role: current.careAccess,
-            access: current.careAccess === "provider" ? "view" : "owner",
-            canWrite: current.careAccess === "lead",
-            canTransfer: current.careAccess === "lead",
-            canSend: current.careAccess === "lead",
-            canClaim: current.careAccess === "lead",
+            role,
+            access: role === "provider" ? (viewOnly ? "view" : "edit_records") : "owner",
+            canWrite: role === "lead" || (role === "provider" && !viewOnly),
+            canTransfer: role === "lead",
+            canSend: role === "lead",
+            canClaim: role === "lead",
             horse: { id: HORSE, name: "Avant Glory", breed: "Thoroughbred" },
           },
         });
@@ -102,7 +110,10 @@ for (const width of [390, 768, 1280, 1440]) {
     const careLink = page.getByRole("link", { name: "Care", exact: true });
     await expect(careLink).toBeVisible();
     await expect(page.getByRole("heading", { name: "Avant Glory", exact: true })).toBeVisible();
-    await top(page);
+    await expect(page.getByRole("link", { name: "Performance" })).toBeVisible();
+    await expect(page.getByText("Allowance").first()).toBeVisible();
+    if (width >= 1280) await page.locator("#cm-history").evaluate((el) => el.scrollIntoView({ block: "end" }));
+    else await top(page);
     await shot(page, `care-entry-profile-${width}`);
 
     const coowner = horse({ careAccess: "coowner", role: "coowner", mine: true });
@@ -110,6 +121,7 @@ for (const width of [390, 768, 1280, 1440]) {
     await page.goto(`/community/horses/${HORSE}?as=coowner`);
     await expect(page.getByRole("heading", { name: "Avant Glory", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Care", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Edit horse/ })).toBeVisible();
     await page.locator(".cm-horse-page").screenshot({ path: `${ART}/care-entry-coowner-${width}.png` });
     await page.goto(`/account/horses/${HORSE}/care`);
     await expect(page.getByText("Transfer stays with the lead owner.")).toBeVisible();
@@ -122,10 +134,16 @@ for (const width of [390, 768, 1280, 1440]) {
     await page.goto("/account/horses");
     const caringTitle = page.getByRole("heading", { name: "Horses I care for" });
     await expect(caringTitle).toBeVisible();
-    await expect(page.getByRole("link", { name: /Avant Glory/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Open care/ })).toBeVisible();
     await page.locator(".care-caring").screenshot({ path: `${ART}/care-entry-caring-${width}.png` });
+    await page.getByRole("link", { name: /Open care/ }).click();
+    await expect(page.getByText("You can read the records named on your invite.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Transfer", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add record" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Claim", exact: true })).toHaveCount(0);
 
-    await page.goto(`/community/horses/${HORSE}`);
+    await boot(page, horse({ mine: false, role: null, careAccess: null }));
+    await page.goto(`/community/horses/${HORSE}?as=member`);
     await expect(page.getByRole("link", { name: "Care", exact: true })).toHaveCount(0);
     await page.goto(`/account/horses/${HORSE}/care`);
     await expect(page.getByText("You don't have access to this horse's care.")).toBeVisible();

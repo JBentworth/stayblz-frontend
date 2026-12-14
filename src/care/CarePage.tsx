@@ -23,19 +23,23 @@ export default function CarePage() {
   const requested: Panel = PANELS.includes(asked as Panel) ? (asked as Panel) : "claim";
   const [horse, setHorse] = useState<HorseDetail | null>(null);
   const [error, setError] = useState("");
-  const [canWrite, setCanWrite] = useState<boolean | null>(null);
+  const [door, setDoor] = useState<{ role: "lead" | "coowner" | "provider"; canWrite: boolean } | null | "pending">("pending");
 
   useEffect(() => {
     let live = true;
-    setCanWrite(null);
+    setDoor("pending");
     community
       .horse(horseId)
       .then((r) => live && setHorse(r.horse))
       .catch((e) => live && setError(errorText(e, "This horse isn't available.")));
     care
       .door(horseId)
-      .then((door) => live && setCanWrite(door.canWrite))
-      .catch(() => live && setCanWrite(null));
+      .then((row) => {
+        if (!live) return;
+        if (row?.role === "lead" || row?.role === "coowner" || row?.role === "provider") setDoor({ role: row.role, canWrite: row.canWrite === true });
+        else setDoor(null);
+      })
+      .catch(() => live && setDoor(null));
     return () => {
       live = false;
     };
@@ -48,10 +52,11 @@ export default function CarePage() {
       : horse?.mine
         ? "lead"
         : null;
-  const role = fromHorse;
+  const role = fromHorse ?? (door !== "pending" ? door?.role ?? null : null);
   const lead = role === "lead";
   const allowed = !!flags.ownershipStates && (role === "lead" || role === "coowner" || role === "provider");
-  const write = role === "lead" || (role === "provider" && canWrite === true);
+  const write = role === "lead" || (role === "provider" && door !== "pending" && door?.canWrite === true);
+  const waitingOnDoor = !fromHorse && door === "pending";
   const panel: Panel = horse && !lead
     ? "records"
     : (requested === "claim" && !flags.ownershipStates) || (requested === "transfer" && !flags.transfers)
@@ -66,8 +71,8 @@ export default function CarePage() {
 
   return (
     <div className="cm care-page">
-      {!horse && !error && <p role="status">Loading…</p>}
-      {horse && !allowed && (
+      {(!horse && !error || (horse && waitingOnDoor)) && <p role="status">Loading…</p>}
+      {horse && !waitingOnDoor && !allowed && (
         <section className="care-card gx-glass care-denied">
           <h1>Care</h1>
           <p>You don't have access to this horse's care.</p>

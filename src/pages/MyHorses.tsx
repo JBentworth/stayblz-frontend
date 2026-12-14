@@ -143,8 +143,11 @@ export default function MyHorses() {
             {caring.map((row) => (
               <li key={row.horseId}>
                 <Link to={`/account/horses/${row.horseId}/care`}>
-                  <strong>{row.name}</strong>
-                  <small>{[row.breed, PROVIDER_LABEL[row.providerType], ACCESS_LABEL[row.access]].filter(Boolean).join(" · ")}</small>
+                  <span>
+                    <strong>{row.name}</strong>
+                    <small>{[row.breed, PROVIDER_LABEL[row.providerType], ACCESS_LABEL[row.access]].filter(Boolean).join(" · ")}</small>
+                  </span>
+                  <span className="care-caring-open">Open care</span>
                 </Link>
               </li>
             ))}
