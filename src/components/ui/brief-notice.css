@@ -74,9 +74,9 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  margin: -3px 0 -3px;
+  width: 44px;
+  height: 44px;
+  margin: -10px -4px -10px 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -113,12 +113,25 @@
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
 }
+/* Desktop: clear the sidebar so the note does not sit on the navigation. */
+@media (min-width: 901px) {
+  .corner-notes {
+    left: calc(268px + 16px);
+    bottom: 16px;
+  }
+}
 /* Phones and tablets: just above the bottom tab bar, still small (never full width). */
 @media (max-width: 900px) {
   .corner-notes {
     left: 10px;
     bottom: calc(92px + var(--safe-bottom, 0px));
-    max-width: min(320px, calc(100vw - 20px));
+    max-width: min(280px, calc(100vw - 20px));
+  }
+  html.has-corner-note .gx-main {
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 132px);
+  }
+  html.has-corner-note .gx-main:has(.sc-page) {
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 210px) !important;
   }
   /* Typing: nothing floats over the keyboard or the message box. */
   html.kb-open .corner-notes {

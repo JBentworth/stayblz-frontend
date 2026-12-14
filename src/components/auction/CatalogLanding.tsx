@@ -5,8 +5,8 @@ import { catalogBuiltPath } from "./CatalogEntry";
 import {
   catalogHitLine,
   catalogHitPath,
+  followCatalogSearch,
   loadRecentCatalogs,
-  searchCatalogQuery,
   THOROUGHBRED_HOUSES,
   QUARTER_HORSE_HOUSES,
   type CatalogSearchHit,
@@ -21,14 +21,18 @@ export default function CatalogLanding() {
   const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState("");
   const [recent, setRecent] = useState<CatalogSearchHit[] | null>(null);
+  const [recentHidden, setRecentHidden] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [searchError, setSearchError] = useState("");
 
   useEffect(() => {
     if (!user) return;
     const controller = new AbortController();
     loadRecentCatalogs(controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted) setRecent(rows);
+      .then((found) => {
+        if (controller.signal.aborted) return;
+        setRecentHidden(found.unavailable);
+        setRecent(found.hits);
       })
       .catch(() => {
         if (!controller.signal.aborted) setRecent([]);
@@ -40,13 +44,19 @@ export default function CatalogLanding() {
     const name = text.trim();
     if (name.length < 2) return;
     setBusy(true);
+    setChecking(false);
+    setHits(null);
     setSearchError("");
     setSearched(name);
     try {
-      const found = await searchCatalogQuery({ q: name });
-      setHits(found.results);
+      await followCatalogSearch({ q: name }, undefined, (found) => {
+        const still = found.resolveStatus === "pending";
+        setChecking(still);
+        if (!still) setHits(found.results);
+      });
     } catch (error) {
       setHits([]);
+      setChecking(false);
       setSearchError(error instanceof Error ? error.message : "That search could not be finished.");
     } finally {
       setBusy(false);
@@ -110,29 +120,32 @@ export default function CatalogLanding() {
           ))}
         </ul>
       )}
-      {hits && !hits.length && !busy && !searchError && (
+      {checking && <p className="sc-lookup-status" role="status">Checking sale catalogs…</p>}
+      {hits && !hits.length && !busy && !checking && !searchError && (
         <section className="sc-lookup gx-glass">
           <h2>Nothing matched</h2>
           <p>Check the spelling, or search by the dam. A catalog page may use the sale name instead of the horse's name.</p>
         </section>
       )}
-      <section className="sc-home-recent" aria-labelledby="sc-recent-title">
-        <h2 id="sc-recent-title">Recent catalog pages</h2>
-        {recent === null && <p role="status">Loading recent pages…</p>}
-        {recent && recent.length === 0 && <p>Pages you open will be listed here.</p>}
-        {recent && recent.length > 0 && (
-          <ul className="sc-home-hits">
-            {recent.map((hit) => (
-              <li key={`recent-${hit.catalogPageId}:${hit.hip}`}>
-                <Link className="sc-home-hit gx-glass" to={hit.built || hit.sire ? catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, "/auction/catalog/built") : catalogHitPath(hit)}>
-                  <strong>{hit.displayName}</strong>
-                  <span>{catalogHitLine(hit)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {!recentHidden && (
+        <section className="sc-home-recent" aria-labelledby="sc-recent-title">
+          <h2 id="sc-recent-title">Recent catalog pages</h2>
+          {recent === null && <p role="status">Loading recent pages…</p>}
+          {recent && recent.length === 0 && <p>Pages you open will be listed here.</p>}
+          {recent && recent.length > 0 && (
+            <ul className="sc-home-hits">
+              {recent.map((hit) => (
+                <li key={`recent-${hit.catalogPageId}:${hit.hip}`}>
+                  <Link className="sc-home-hit gx-glass" to={hit.built || hit.sire ? catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, "/auction/catalog/built") : catalogHitPath(hit)}>
+                    <strong>{hit.displayName}</strong>
+                    <span>{catalogHitLine(hit)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <section className="sc-home-houses" aria-label="Sale companies">
         <h2>Sale companies</h2>
         <p>Thoroughbred</p>

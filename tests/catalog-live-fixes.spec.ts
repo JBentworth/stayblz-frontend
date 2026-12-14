@@ -13,11 +13,13 @@ const catalogPage = {
   hip: "124",
   consignor: "James Layden, Agent",
   title: "Dark Bay or Brown Colt",
-  saleName: "Kentucky October Yearlings",
-  saleCompany: "Fasig-Tipton",
-  saleDate: "2020-10-26",
-  sourceDate: "2026-12-13",
-  officialCatalogUrl: "https://www.fasigtipton.com/catalogs/2020/1026/124.pdf",
+  provenance: {
+    company: "Fasig-Tipton",
+    sale: "Kentucky October Yearlings",
+    hip: "124",
+    fetchedAt: "2026-12-13",
+    url: "https://www.fasigtipton.com/catalogs/2020/1026/124.pdf",
+  },
   dateCode: "1-21",
   footerFlags: ["Breeders' Cup nominated", "KTDF"],
   emphasis: "known",
@@ -135,6 +137,7 @@ test("catalog legend, provenance, landing, menu, and auctions link", async ({ pa
     await expect(legend.getByText("Grade 1")).toBeVisible();
     await expect(legend.getByText("Updated since the sale")).toBeVisible();
     await expect(legend.locator(".sc-legend-mark")).toBeVisible();
+    await expect(legend.locator(".sc-legend-updated")).not.toContainText("▸");
     await expect(page.getByText("arrow — updated since the sale")).toHaveCount(0);
     await expect(legend.locator(".sc-arrow")).toHaveCount(0);
     if (width === 390) {
@@ -193,8 +196,8 @@ test("recent catalog pages stay empty when the server has none", async ({ page }
   await install(page, true, "missing");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/auction/catalog/built");
-  await expect(page.getByRole("heading", { name: "Recent catalog pages" })).toBeVisible();
-  await expect(page.getByText("Pages you open will be listed here.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent catalog pages" })).toHaveCount(0);
+  await expect(page.getByText("Pages you open will be listed here.")).toHaveCount(0);
   await expect(page.getByText("Panther Island")).toHaveCount(0);
   await expect(page.getByText(/Hip 98|Hip 124|Hip 155/)).toHaveCount(0);
   await expect(page.getByText("Omaha Beach")).toHaveCount(0);

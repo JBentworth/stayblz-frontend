@@ -9,11 +9,12 @@ import { closeCatalogNames } from "./catalogCloseNames";
 import {
   catalogHitPath,
   catalogHousesForBreed,
+  catalogMatchTitle,
   catalogNamesSelf,
   confirmCatalogHip,
   dollars,
+  followCatalogSearch,
   loadHorseCatalog,
-  searchCatalogQuery,
   type CatalogQuery,
   type CatalogSearchHit,
   type CatalogSuggestion,
@@ -139,6 +140,7 @@ function CatalogAutoFind({ name, sire, dam, year, breed }: { name: string; sire:
   const [draftDam, setDraftDam] = useState(dam);
   const [alerted, setAlerted] = useState("");
   const [alertError, setAlertError] = useState("");
+  const [checking, setChecking] = useState(false);
 
   async function search(next: CatalogQuery, signal?: AbortSignal) {
     const text = [next.name, next.sire, next.dam].map((part) => part?.trim() ?? "").join("");
@@ -148,16 +150,22 @@ function CatalogAutoFind({ name, sire, dam, year, breed }: { name: string; sire:
       return;
     }
     setBusy(true);
+    setChecking(false);
     setAlerted("");
     try {
-      const found = await searchCatalogQuery({ ...next, year }, signal);
-      if (signal?.aborted) return;
-      setHits(found.results);
-      setSuggestions(found.suggestions);
+      await followCatalogSearch({ ...next, year }, signal, (found) => {
+        if (signal?.aborted) return;
+        const still = found.resolveStatus === "pending";
+        setChecking(still);
+        if (still) return;
+        setHits(found.results);
+        setSuggestions(found.suggestions);
+      });
     } catch {
       if (signal?.aborted) return;
       setHits([]);
       setSuggestions([]);
+      setChecking(false);
     } finally {
       if (!signal?.aborted) setBusy(false);
     }
@@ -188,26 +196,26 @@ function CatalogAutoFind({ name, sire, dam, year, breed }: { name: string; sire:
   const closeNames = manual ? closeCatalogNames(suggestions, [draftName, draftSire, draftDam]) : [];
   return (
     <div className="sc-auto">
-      {busy && hits === null && <p role="status">Looking up the catalog page…</p>}
+      {(checking || (busy && hits === null)) && <p role="status">Checking sale catalogs…</p>}
       {best && (
         <div className="sc-find-list-wrap">
           <p className="sc-find-lead">{best.identity === "exact" ? "Found on the sale catalog." : "A match is a suggestion, not a confirmed pedigree."}</p>
           <ul className="sc-find-list">
-            <li><MatchLink hit={best} /></li>
+            <li><MatchLink hit={best} horseName={name} /></li>
           </ul>
           {rest.length > 0 && (
             <details className="sc-more-hits">
               <summary>Other possible pages</summary>
               <ul className="sc-find-list">
                 {rest.map((hit) => (
-                  <li key={hit.catalogPageId}><MatchLink hit={hit} /></li>
+                  <li key={hit.catalogPageId}><MatchLink hit={hit} horseName={name} /></li>
                 ))}
               </ul>
             </details>
           )}
         </div>
       )}
-      {hits && !best && !busy && (
+      {hits && !best && !busy && !checking && (
         <div className="sc-find-empty">
           <p>No catalog page matched this horse.</p>
           <div className="sc-find-links is-catalogs">
@@ -285,7 +293,23 @@ function sourceHouse(url: string): string {
   }
 }
 
-function MatchLink({ hit }: { hit: CatalogSearchHit }) {
+function MatchLink({ hit, horseName = "" }: { hit: CatalogSearchHit; horseName?: string }) {
+  const [confirmed, setConfirmed] = useState("");
+  const [confirmError, setConfirmError] = useState("");
+  async function confirm() {
+    const id = hit.hipIndexId || (hit.source === "index" ? hit.catalogPageId : "");
+    setConfirmError("");
+    if (!id) {
+      setConfirmed(horseName ? `Yes, this is ${horseName}.` : "Yes.");
+      return;
+    }
+    try {
+      await confirmCatalogHip(id, true);
+      setConfirmed(horseName ? `Yes, this is ${horseName}.` : "Saved.");
+    } catch (error) {
+      setConfirmError(error instanceof Error ? error.message : "That match could not be saved.");
+    }
+  }
   const loc = useLocation();
   const from = loc.pathname + loc.search;
   const year = hit.foalingYear || "";
@@ -301,12 +325,18 @@ function MatchLink({ hit }: { hit: CatalogSearchHit }) {
   return (
     <article className="sc-find-card gx-glass">
       <p className="sc-suggest-flag">{found ? "Found" : "Suggested match · Not verified"}</p>
-      <h3>{hit.displayName}</h3>
+      <h3>{catalogMatchTitle(hit, horseName)}</h3>
       {subtitle ? <p className="sc-find-sub">{subtitle}</p> : null}
       {(hit.sire || hit.dam) ? <p className="sc-find-cross">{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</p> : null}
       {foaled ? <p className="sc-find-foaled">{foaled}</p> : null}
       {stats ? <p className="sc-find-stats">{stats}</p> : null}
       {note ? <p className="sc-find-note">{note}</p> : null}
+      {horseName ? (
+        <button type="button" className="sc-tap is-quiet" onClick={() => void confirm()}>
+          {confirmed || `Is this ${horseName}?`}
+        </button>
+      ) : null}
+      {confirmError ? <p className="form-error" role="alert">{confirmError}</p> : null}
       {hit.built ? (
         <Link className="sc-tap sc-open" to={catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, from)} state={{ built: hit.built }}>Open catalog page</Link>
       ) : (

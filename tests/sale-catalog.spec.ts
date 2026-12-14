@@ -357,7 +357,7 @@ test("search shows catalog matches, and an empty search can save a horse in thre
   }
 
   await searchFor(390, "omaha beach blenheim");
-  const catalogs = page.getByRole("group", { name: "From sale catalogs" });
+  const catalogs = page.getByRole("group", { name: "Sale catalogs" });
   await expect(catalogs).toBeVisible();
   await expect(catalogs).toContainText("Omaha Beach – Blenheim Palace filly, 2022");
   await expect(catalogs).toContainText("Hip 155 · Kentucky October Yearlings 2023");
@@ -372,7 +372,7 @@ test("search shows catalog matches, and an empty search can save a horse in thre
   await expect(page).toHaveURL(/\/auction\/catalog\/catalog\/fixture-ft-155/);
 
   await searchFor(1280, "omaha beach blenheim");
-  await expect(page.getByRole("group", { name: "From sale catalogs" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Sale catalogs" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-search-1280.png", animations: "disabled" });
 
   await searchFor(390, "Zephyr Moonbem");

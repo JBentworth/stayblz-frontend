@@ -19,7 +19,8 @@ import {
   catalogHitPath,
   catalogPedigreeLine,
   catalogReasonLabel,
-  searchCatalog,
+  followCatalogSearch,
+  type CatalogResolve,
   type CatalogSearchHit,
 } from "../auction/saleCatalog";
 import { catalogBuiltPath } from "../auction/CatalogEntry";
@@ -60,6 +61,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
   const [results, setResults] = useState<QuickResults | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [catalogStatus, setCatalogStatus] = useState<CatalogResolve>("");
   const text = query.trim();
   const userId = user?.id ?? "";
   useEffect(() => {
@@ -70,6 +72,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
     }
     const c = new AbortController();
     setLoading(true);
+    setCatalogStatus("");
     const t = window.setTimeout(() => {
       // Each place shows as soon as it answers; "no results" / "unavailable" only once all have.
       let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [], older: [], published: [], catalog: [] };
@@ -95,7 +98,25 @@ export function useQuickSearch(query: string, enabled: boolean) {
         }
       };
       community.search(text, c.signal).then((r) => finish({ people: r.people, horses: r.horses }), () => finish());
-      if (catalogOn) searchCatalog(text, c.signal).then((catalog) => finish({ catalog }), () => finish());
+      if (catalogOn) {
+        void (async () => {
+          let reported = false;
+          try {
+            await followCatalogSearch({ q: text }, c.signal, (found) => {
+              if (c.signal.aborted) return;
+              setCatalogStatus(found.resolveStatus === "pending" ? "pending" : found.resolveStatus === "miss" ? "miss" : "ready");
+              if (!reported) {
+                reported = true;
+                finish({ catalog: found.results });
+              } else {
+                setResults((prev) => (prev ? { ...prev, catalog: found.results } : prev));
+              }
+            });
+          } catch {
+            if (!c.signal.aborted && !reported) finish();
+          }
+        })();
+      }
       (userId ? searchMyVirtual(text, userId, c.signal) : Promise.resolve([])).then((v) => finish({ virtual: v }), () => finish());
       searchPublishedHorses(text, c.signal).then((r) => finish({ published: r }), () => finish());
       if (withRaces) {
@@ -128,7 +149,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
     items.push({ kind: "all-members", id: "all-members", to: `/community?tab=members&q=${encodeURIComponent(text)}`, label: "See all matching members" });
     items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
   }
-  return { results, items, loading, failed };
+  return { results, items, loading, failed, catalogStatus };
 }
 
 /** Wraps the matched part of a name in <mark>. */
@@ -151,6 +172,7 @@ export function SearchSuggestions({
   items,
   loading,
   failed,
+  catalogStatus = "",
   active,
   onHover,
   onPick,
@@ -161,6 +183,7 @@ export function SearchSuggestions({
   items: Suggestion[];
   loading: boolean;
   failed: boolean;
+  catalogStatus?: CatalogResolve;
   active: number;
   onHover: (index: number) => void;
   onPick: (item: Suggestion) => void;
@@ -316,9 +339,12 @@ export function SearchSuggestions({
         </div>
       )}
 
-      {catalog.length > 0 && (
-        <div className="gx-suggest-group" role="group" aria-label="From sale catalogs">
-          <div className="gx-suggest-head"><Icon.Horse /> From sale catalogs</div>
+      {(catalog.length > 0 || catalogStatus === "pending") && (
+        <div className="gx-suggest-group" role="group" aria-label="Sale catalogs">
+          <div className="gx-suggest-head"><Icon.Horse /> Sale catalogs</div>
+          {catalogStatus === "pending" && (
+            <p className="gx-suggest-pending" role="status">Checking sale catalogs…</p>
+          )}
           {catalog.map((hit) => {
             const i = indexOf("catalog", `${hit.catalogPageId}:${hit.matchReason}`);
             return (

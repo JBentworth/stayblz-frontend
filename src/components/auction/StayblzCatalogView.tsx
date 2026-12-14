@@ -4,7 +4,7 @@ import { useFeatureGate } from "../../features/flags";
 import { catalogBuiltPath } from "./CatalogEntry";
 import CatalogLanding from "./CatalogLanding";
 import { CatalogGiveUp, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { loadBuiltCatalog, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import { loadBuiltCatalog, readProvenance, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -189,10 +189,11 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
             );
           })}
           <ProvenanceLine
-            sale={sale?.sale}
-            hip={hip}
-            sourceDate={sale?.fetchedAt || built.header.source.fetchedAt}
-            url={sale?.sourceUrl || built.header.source.sourceUrl}
+            company={readProvenance(built).company}
+            sale={readProvenance(built).sale || sale?.sale}
+            hip={readProvenance(built).hip || hip}
+            sourceDate={readProvenance(built).sourceDate || sale?.fetchedAt || built.header.source.fetchedAt}
+            url={readProvenance(built).url || sale?.sourceUrl || built.header.source.sourceUrl}
           />
           <section id="catalog-sources" className="sc-sources">
             <h2>Sources</h2>
