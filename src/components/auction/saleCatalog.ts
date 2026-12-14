@@ -751,7 +751,7 @@ export type StayblzBuiltPage = {
   identity: "exact" | "suggested";
   note: string;
   title: string;
-  header: { name: string; sex: string; color: string; foaled: string; state: string; printed?: string[]; bookTitle?: string; registration?: string; breed?: "TB" | "QH"; source: StayblzSource };
+  header: { name: string; sex: string; color: string; foaled: string; state: string; printed?: string[]; bookTitle?: string; registration?: string; breed?: "TB" | "QH"; sire?: string; dam?: string; source: StayblzSource };
   bracket: { role: string; name: string; year?: string }[];
   sections: { id: string; label: string; text: string; lines?: { text: string; caps: boolean; kind?: "lead" | "entry" | "footer"; spans?: { text: string; bold: boolean; italic?: boolean }[] }[]; missing?: string; asOf?: string; source: StayblzSource }[];
   profiles?: { sire?: string; dam?: string };
@@ -822,7 +822,13 @@ function builtFrom(value: unknown): StayblzBuiltPage | undefined {
   const bag = record(value);
   if (!bag || (bag.identity !== "exact" && bag.identity !== "suggested") || !str(bag.title)) return undefined;
   if (!Array.isArray(bag.sections) || !Array.isArray(bag.sales)) return undefined;
-  return bag as unknown as StayblzBuiltPage;
+  const page = bag as unknown as StayblzBuiltPage;
+  if (!Array.isArray(page.bracket)) page.bracket = [];
+  const header = record(bag.header);
+  if (header) {
+    page.header = { ...page.header, sire: str(header.sire), dam: str(header.dam) };
+  }
+  return page;
 }
 
 function linesFrom(value: unknown): CatalogLine[] | undefined {
@@ -863,7 +869,7 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
   const fee = centsOf(bag.cardFeeCents ?? bag.card_fee_cents);
   const saleRec = record(bag.sale);
   return {
-    catalogPageId: catalogPageId || official || prov.url,
+    catalogPageId: catalogPageId || indexId || "",
     horseId: horseId || null,
     displayName,
     hip: str(bag.hip ?? bag.hipNo ?? bag.hip_no ?? prov.hip) || "—",
@@ -890,7 +896,13 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
 }
 
 function isCatalogUrl(value: string): boolean {
-  return /^https?:\/\//i.test(value.trim());
+  let text = value.trim();
+  try {
+    text = decodeURIComponent(text);
+  } catch {
+    /* Keep the raw value when it is not percent-encoded. */
+  }
+  return /^https?:\/\//i.test(text.trim());
 }
 
 /** A hip or page id. An official catalog URL is not an id. */
@@ -1170,7 +1182,7 @@ function suggestionFrom(value: unknown, canConfirm: boolean): CatalogSuggestion 
   const bag = record(value);
   if (!bag) return null;
   if (bag.status === "rejected" || bag.match === "rejected") return null;
-  const id = str(bag.id ?? bag.hipIndexId ?? bag.hip_index_id ?? bag.hipId ?? bag.hip_id);
+  const id = catalogRecordId(bag.hipIndexId ?? bag.hip_index_id) || catalogRecordId(bag.id) || catalogRecordId(bag.hipId ?? bag.hip_id);
   const sire = str(bag.sire);
   const dam = str(bag.dam);
   if (!id || !sire || !dam) return null;
@@ -1252,6 +1264,7 @@ export async function loadHorseCatalog(
 }
 
 export async function loadCatalogHip(id: string, signal?: AbortSignal): Promise<CatalogSuggestion | null> {
+  if (!id || isCatalogUrl(id)) return null;
   const body = await api.get<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}`, { signal });
   const bag = record(body);
   return suggestionFrom(record(bag?.hip) ?? record(bag?.preview) ?? body, false);
@@ -1296,9 +1309,10 @@ export async function settleCatalogHip(id: string): Promise<void> {
 /** Fetches our generated page for one hip or catalog page id. A building payload is polled, not replaced with the auction-house site. */
 export async function fetchCatalogHipPage(id: string, signal?: AbortSignal): Promise<HipPageResult> {
   try {
+    if (!id || isCatalogUrl(id)) return { ok: false, message: "This catalog page didn't open.", charged: false };
     const body = await api.get<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/page`, { signal, timeoutMs: 40_000 });
     const bag = record(body);
-    const built = builtFrom(bag?.built ?? (bag?.identity === "exact" || bag?.identity === "suggested" ? body : undefined));
+    const built = builtFrom(bag?.built) ?? builtFrom(bag?.page) ?? builtFrom(bag?.identity === "exact" || bag?.identity === "suggested" ? body : undefined);
     if (built) return { ok: true, page: null, built };
     const page = pageFrom(body);
     if (page) return { ok: true, page, built: null };

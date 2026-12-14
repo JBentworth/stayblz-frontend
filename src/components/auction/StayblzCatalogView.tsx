@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useFeatureGate } from "../../features/flags";
-import { catalogBuiltPath } from "./CatalogEntry";
 import CatalogLanding from "./CatalogLanding";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
 import { loadBuiltCatalog, readProvenance, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
@@ -47,7 +46,18 @@ function Cell({ name, year, row, col, href }: { name: string; year?: string; row
 }
 
 function paint(value: string): string {
-  return value.replace(/--/g, "\u2011\u2011").replace(/([A-Za-z])\(/g, "$1 (");
+  const lead = /^\s/.test(value) ? " " : "";
+  const tail = /\s$/.test(value) ? " " : "";
+  const decoded = value
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, "\"")
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return `${lead}${decoded}${tail}`.replace(/--/g, "\u2011\u2011").replace(/([A-Za-z])\(/g, "$1 (");
 }
 
 function LineBody({ line }: { line: { text: string; spans?: { text: string; bold: boolean; italic?: boolean }[] } }) {
@@ -76,11 +86,10 @@ function sourceKey(source: StayblzSource): string {
   return source.citation || source.sourceUrl || source.from;
 }
 
-export function StayblzCatalogSheet({ built, from = "/", sire = "", dam = "" }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string }) {
+export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string }) {
   const found = built.identity === "exact";
   const sale = built.sales[0];
   const hip = sale?.hip ?? "";
-  const described = [built.header.color, built.header.sex].filter(Boolean).join(" ");
   const notes: { key: string; source: StayblzSource }[] = [];
   const noteNo = (source: StayblzSource) => {
     const key = sourceKey(source);
@@ -99,8 +108,12 @@ export function StayblzCatalogSheet({ built, from = "/", sire = "", dam = "" }: 
   };
   const profile = built.profiles ?? {};
   const pedigreeNamed = built.bracket.some((row) => row.name.trim());
-  const fallbackSire = pedigreeNamed ? "" : sire.trim() || (profile.sire || "").trim();
-  const fallbackDam = pedigreeNamed ? "" : dam.trim() || (profile.dam || "").trim();
+  const fallbackSire = pedigreeNamed ? "" : (built.header.sire || "").trim() || sire.trim() || (profile.sire || "").trim();
+  const fallbackDam = pedigreeNamed ? "" : (built.header.dam || "").trim() || dam.trim() || (profile.dam || "").trim();
+  const printed = (built.header.printed ?? []).map((line) => line.trim()).filter(Boolean);
+  const idLine = printed.length
+    ? printed.join(" · ")
+    : [[built.header.color, built.header.sex].filter(Boolean).join(" "), built.header.foaled ? `foaled ${built.header.foaled}` : ""].filter(Boolean).join(" · ");
   return (
     <article className="sc-built">
       <div className="sc-frame gx-glass">
@@ -127,7 +140,10 @@ export function StayblzCatalogSheet({ built, from = "/", sire = "", dam = "" }: 
           </header>
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
           {built.note ? <p>{built.note}</p> : null}
-          {!built.header.printed?.length && described ? <p className="sc-built-id">{described}{built.header.foaled ? ` · foaled ${built.header.foaled}` : ""}</p> : null}
+          {idLine && (!pedigreeNamed || !printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
+          {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
+            <p className="sc-built-id">{[fallbackSire, fallbackDam].filter(Boolean).join(" × ")}</p>
+          ) : null}
           {pedigreeNamed && (
             <>
               <div className="sc-stack" aria-label="Three-generation pedigree">
@@ -172,12 +188,6 @@ export function StayblzCatalogSheet({ built, from = "/", sire = "", dam = "" }: 
                 </div>
               </div>
             </>
-          )}
-          {!pedigreeNamed && (fallbackSire || fallbackDam) && (
-            <div className="sc-built-block" aria-label="Pedigree">
-              {fallbackSire ? <p className="sc-ped-subject"><strong>{fallbackSire}</strong></p> : null}
-              {fallbackDam ? <p>{fallbackDam}</p> : null}
-            </div>
           )}
           {built.sections.map((section) => {
             const lines = section.lines?.length ? section.lines : [{ text: section.text, caps: false, kind: "lead" as const }];
@@ -230,12 +240,23 @@ export function StayblzCatalogSheet({ built, from = "/", sire = "", dam = "" }: 
       {built.sales.length > 0 && (
         <section className="sc-built-sales gx-glass" aria-labelledby="built-sales">
           <h2 id="built-sales">Sales history</h2>
-          {built.sales.map((row) => (
-            <p key={`${row.hip}-${row.sourceUrl}`}>
-              <Link to={catalogBuiltPath({ name: built.title, sire: horse(built, "sire"), dam: horse(built, "dam"), year: built.header.foaled }, from)}>{row.sale || "Sale"}</Link>
-              {" · "}{[row.hip ? `Hip ${row.hip}` : "", row.date, row.price, row.buyer].filter(Boolean).join(" · ")}
-            </p>
-          ))}
+          {built.sales.map((row) => {
+            const bits = [
+              row.sale || "Sale",
+              row.hip ? `Hip ${row.hip}` : "",
+              row.date,
+              row.price,
+              row.buyer,
+              row.consignor ? `Consignor ${row.consignor}` : "",
+              row.inFoalTo ? `In foal to ${row.inFoalTo}` : "",
+            ].filter(Boolean);
+            return (
+              <p key={`${row.hip}-${row.sale}-${row.sourceUrl}`}>
+                {bits.join(" · ")}
+                {row.sourceUrl ? <>{" · "}<a href={row.sourceUrl} target="_blank" rel="noreferrer">Source</a></> : null}
+              </p>
+            );
+          })}
         </section>
       )}
       <CatalogLegend />

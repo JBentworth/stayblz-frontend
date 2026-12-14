@@ -791,11 +791,14 @@ export default function Layout() {
           <HeaderClock />
           <button
             type="button"
-            className="gx-icon-btn gx-mobile-only"
+            className="gx-icon-btn gx-search-toggle gx-mobile-only"
             aria-label={searchOpen ? "Close search" : "Open search"}
             aria-expanded={searchOpen}
             aria-controls="gx-search"
-            onClick={() => setSearchOpen((v) => !v)}
+            onClick={(event) => {
+              event.preventDefault();
+              setSearchOpen((open) => !open);
+            }}
           >
             <SearchIcon />
           </button>
