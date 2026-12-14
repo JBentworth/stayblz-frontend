@@ -157,6 +157,13 @@ test("live catalog pages render the generated sheet, sales history, and the phon
         expect(sireLabel.match(/Kentucky October Yearlings Hip 945/g)).toHaveLength(1);
         expect(sireLabel.match(/Oct 20, 2025/g)).toHaveLength(1);
       }
+      if (horse.key === "anonymity") {
+        const damSource = sheet.locator('.sc-sources a[href*="maroverl/85.pdf"]');
+        await expect(damSource).toHaveCount(1);
+        const damLabel = (await damSource.innerText()).replace(/\s+/g, " ").trim();
+        expect(damLabel).toBe("Into Mischief – Stormy Sunday, 2021 · maternal half sibling · OBS March 2023 Hip 85 · March 2023");
+        expect(damLabel).not.toMatch(/Mar 1, 2023/);
+      }
       const dams = await sheet.locator(".sc-built-block h2").allTextContents();
       const damLabels = dams.filter((label) => /\ddam|dam$/i.test(label) || /^\d+(st|nd|rd|th) dam/i.test(label));
       const damNumbers = damLabels.map((label) => Number(/^(\d+)/.exec(label)?.[1] ?? "0"));

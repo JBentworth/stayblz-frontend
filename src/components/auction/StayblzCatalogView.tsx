@@ -214,7 +214,8 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
     const labeledWords = sourceWords(labeled.text);
     let text = labeled.text;
     if (cited && labeledWords && !labeledWords.includes(cited) && !cited.includes(labeledWords)) text = `${text} · ${citation}`;
-    const date = when(section?.source?.fetchedAt || "") || when(labeled.iso);
+    const stamp = (value: string) => (/^\d{4}-\d{2}-\d{2}/.test(value.trim()) ? when(value) : "");
+    const date = stamp(section?.source?.fetchedAt || "") || stamp(labeled.iso);
     if (date && !text.toLowerCase().endsWith(date.toLowerCase())) text = `${text} · ${date}`;
     addSource(url || text, url, text, "");
   }
