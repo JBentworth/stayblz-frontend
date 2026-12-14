@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
-import { catalogBuiltPath } from "./CatalogEntry";
 import {
   catalogHitLine,
   catalogHitPath,
@@ -23,6 +22,7 @@ export default function CatalogLanding() {
   const [recent, setRecent] = useState<CatalogSearchHit[] | null>(null);
   const [recentHidden, setRecentHidden] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [trouble, setTrouble] = useState(false);
   const [searchError, setSearchError] = useState("");
 
   useEffect(() => {
@@ -44,15 +44,17 @@ export default function CatalogLanding() {
     const name = text.trim();
     if (name.length < 2) return;
     setBusy(true);
-    setChecking(false);
+    setChecking(true);
+    setTrouble(false);
     setHits(null);
     setSearchError("");
     setSearched(name);
     try {
       await followCatalogSearch({ q: name }, undefined, (found) => {
-        const still = found.resolveStatus === "pending";
-        setChecking(still);
-        if (!still) setHits(found.results);
+        const waiting = found.resolveStatus === "pending" || found.resolveStatus === "error";
+        setChecking(waiting);
+        setTrouble(found.resolveStatus === "error");
+        if (!waiting) setHits(found.results);
       });
     } catch (error) {
       setHits([]);
@@ -112,7 +114,7 @@ export default function CatalogLanding() {
         <ul className="sc-home-hits">
           {hits.map((hit) => (
             <li key={`${hit.catalogPageId}:${hit.hip}`}>
-              <Link className="sc-home-hit gx-glass" to={hit.built || hit.sire ? catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, "/auction/catalog/built") : catalogHitPath(hit)} state={hit.built ? { built: hit.built } : undefined}>
+              <Link className="sc-home-hit gx-glass" to={catalogHitPath(hit, "/auction/catalog/built")} state={hit.built ? { built: hit.built } : undefined}>
                 <strong>{hit.displayName}</strong>
                 <span>{catalogHitLine(hit)}</span>
               </Link>
@@ -120,8 +122,9 @@ export default function CatalogLanding() {
           ))}
         </ul>
       )}
-      {checking && <p className="sc-lookup-status" role="status">Checking sale catalogs…</p>}
-      {hits && !hits.length && !busy && !checking && !searchError && (
+      {(checking || trouble) && <p className="sc-lookup-status" role="status">Checking sale catalogs…</p>}
+      {trouble && <button type="button" className="sc-tap" onClick={() => void search(searched || q)}>Try again</button>}
+      {hits && !hits.length && !busy && !checking && !trouble && !searchError && (
         <section className="sc-lookup gx-glass">
           <h2>Nothing matched</h2>
           <p>Check the spelling, or search by the dam. A catalog page may use the sale name instead of the horse's name.</p>
@@ -136,7 +139,7 @@ export default function CatalogLanding() {
             <ul className="sc-home-hits">
               {recent.map((hit) => (
                 <li key={`recent-${hit.catalogPageId}:${hit.hip}`}>
-                  <Link className="sc-home-hit gx-glass" to={hit.built || hit.sire ? catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, "/auction/catalog/built") : catalogHitPath(hit)}>
+                  <Link className="sc-home-hit gx-glass" to={catalogHitPath(hit, "/auction/catalog/built")}>
                     <strong>{hit.displayName}</strong>
                     <span>{catalogHitLine(hit)}</span>
                   </Link>

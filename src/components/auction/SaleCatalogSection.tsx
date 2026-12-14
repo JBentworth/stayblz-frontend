@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { catalogBuiltPath } from "./CatalogEntry";
 import { api } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { showDate } from "./format";
@@ -141,6 +140,7 @@ function CatalogAutoFind({ name, sire, dam, year, breed }: { name: string; sire:
   const [alerted, setAlerted] = useState("");
   const [alertError, setAlertError] = useState("");
   const [checking, setChecking] = useState(false);
+  const [trouble, setTrouble] = useState(false);
 
   async function search(next: CatalogQuery, signal?: AbortSignal) {
     const text = [next.name, next.sire, next.dam].map((part) => part?.trim() ?? "").join("");
@@ -150,22 +150,23 @@ function CatalogAutoFind({ name, sire, dam, year, breed }: { name: string; sire:
       return;
     }
     setBusy(true);
-    setChecking(false);
+    setChecking(true);
+    setTrouble(false);
     setAlerted("");
     try {
       await followCatalogSearch({ ...next, year }, signal, (found) => {
         if (signal?.aborted) return;
-        const still = found.resolveStatus === "pending";
-        setChecking(still);
-        if (still) return;
+        const waiting = found.resolveStatus === "pending" || found.resolveStatus === "error";
+        setChecking(waiting);
+        setTrouble(found.resolveStatus === "error");
+        if (waiting) return;
         setHits(found.results);
         setSuggestions(found.suggestions);
       });
     } catch {
       if (signal?.aborted) return;
-      setHits([]);
-      setSuggestions([]);
-      setChecking(false);
+      setChecking(true);
+      setTrouble(true);
     } finally {
       if (!signal?.aborted) setBusy(false);
     }
@@ -196,7 +197,8 @@ function CatalogAutoFind({ name, sire, dam, year, breed }: { name: string; sire:
   const closeNames = manual ? closeCatalogNames(suggestions, [draftName, draftSire, draftDam]) : [];
   return (
     <div className="sc-auto">
-      {(checking || (busy && hits === null)) && <p role="status">Checking sale catalogs…</p>}
+      {(checking || trouble || (busy && hits === null)) && <p role="status">Checking sale catalogs…</p>}
+      {trouble && <button type="button" className="sc-tap" onClick={() => void search({ name: manual ? draftName : name, sire: manual ? draftSire : sire, dam: manual ? draftDam : dam })}>Try again</button>}
       {best && (
         <div className="sc-find-list-wrap">
           <p className="sc-find-lead">{best.identity === "exact" ? "Found on the sale catalog." : "A match is a suggestion, not a confirmed pedigree."}</p>
@@ -215,7 +217,7 @@ function CatalogAutoFind({ name, sire, dam, year, breed }: { name: string; sire:
           )}
         </div>
       )}
-      {hits && !best && !busy && !checking && (
+      {hits && !best && !busy && !checking && !trouble && (
         <div className="sc-find-empty">
           <p>No catalog page matched this horse.</p>
           <div className="sc-find-links is-catalogs">
@@ -337,11 +339,7 @@ function MatchLink({ hit, horseName = "" }: { hit: CatalogSearchHit; horseName?:
         </button>
       ) : null}
       {confirmError ? <p className="form-error" role="alert">{confirmError}</p> : null}
-      {hit.built ? (
-        <Link className="sc-tap sc-open" to={catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, from)} state={{ built: hit.built }}>Open catalog page</Link>
-      ) : (
-        <Link className="sc-tap sc-open" to={catalogHitPath(hit)}>Open catalog page</Link>
-      )}
+      <Link className="sc-tap sc-open" to={catalogHitPath(hit, from)} state={hit.built && catalogHitPath(hit, from).startsWith("/auction/catalog/built") ? { built: hit.built } : undefined}>Open catalog page</Link>
       {hit.officialCatalogUrl ? (
         <a className="sc-source-link" href={hit.officialCatalogUrl} target="_blank" rel="noreferrer">
           Source: {sourceHouse(hit.officialCatalogUrl)}{fetched ? ` · fetched ${fetched}` : ""}
@@ -392,7 +390,7 @@ function SuggestionCard({
         <Link className="sc-tap" to={open}>Open catalog page</Link>
       )}
       {item.officialCatalogUrl && (
-        <a className="sc-tap is-quiet" href={item.officialCatalogUrl} target="_blank" rel="noreferrer">Official catalog</a>
+        <a className="sc-source-link" href={item.officialCatalogUrl} target="_blank" rel="noreferrer">Source</a>
       )}
     </article>
   );

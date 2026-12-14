@@ -126,7 +126,7 @@ test("catalog legend, provenance, landing, menu, and auctions link", async ({ pa
     await expect(page.getByRole("heading", { name: "Dark Bay or Brown Colt" })).toBeVisible();
     await expect(page.getByText("Fasig-Tipton")).toBeVisible();
     await expect(page.getByText(/Hip 124/)).toBeVisible();
-    await expect(page.getByRole("link", { name: "Official catalog", exact: true })).toHaveAttribute("href", /fasigtipton\.com/);
+    await expect(page.getByRole("link", { name: "Source", exact: true })).toHaveAttribute("href", /fasigtipton\.com/);
     await page.getByText("How to read this page").click();
     const legend = page.locator(".sc-legend");
     await expect(legend.getByText("Winner", { exact: true })).toBeVisible();

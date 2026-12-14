@@ -24,6 +24,7 @@ export function parentOf(pathname: string, signedIn = true): { to: string; label
   if (/^\/p\/[A-Za-z0-9_-]{1,80}$/.test(pathname)) return signedIn ? { to: "/community", label: "Feeds" } : home;
   if (/^\/account\/horses\/.+\/care\/?$/.test(pathname)) return { to: "/account/horses", label: "My horses" };
   if (pathname.startsWith("/account/")) return { to: "/account", label: "My account" };
+  if (pathname.startsWith("/auction/catalog")) return { to: "/auction/catalog/built", label: "Back" };
   if (pathname.startsWith("/pps/")) return { to: "/pps", label: "Past performances" };
   return home;
 }
@@ -57,7 +58,8 @@ export default function BackButton({
   const idx = (window.history.state as { idx?: number } | null)?.idx;
   const hasHistory = typeof idx === "number" ? idx > 0 : location.key !== "default";
   const parent = fallback ?? parentOf(location.pathname, signedIn);
-  const label = hasHistory ? "Back" : `Back to ${parent.label}`;
+  const plain = parent.label === "Back";
+  const label = hasHistory || plain ? "Back" : `Back to ${parent.label}`;
   return (
     <button
       type="button"
@@ -67,7 +69,7 @@ export default function BackButton({
       title={label}
     >
       <BackIcon />
-      {!iconOnly && <span>{hasHistory ? "Back" : parent.label}</span>}
+      {!iconOnly && <span>{hasHistory || plain ? "Back" : parent.label}</span>}
     </button>
   );
 }

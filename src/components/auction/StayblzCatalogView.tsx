@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useFeatureGate } from "../../features/flags";
 import { catalogBuiltPath } from "./CatalogEntry";
 import CatalogLanding from "./CatalogLanding";
-import { CatalogGiveUp, CatalogWait, ProvenanceLine } from "./CatalogStatus";
+import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
 import { loadBuiltCatalog, readProvenance, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
@@ -47,13 +47,16 @@ function Cell({ name, year, row, col, href }: { name: string; year?: string; row
 }
 
 function paint(value: string): string {
-  return value.replace(/--/g, "\u2011\u2011");
+  return value.replace(/--/g, "\u2011\u2011").replace(/([A-Za-z])\(/g, "$1 (");
 }
 
 function LineBody({ line }: { line: { text: string; spans?: { text: string; bold: boolean; italic?: boolean }[] } }) {
   if (!line.spans?.length) return <>{paint(line.text)}</>;
+  let previous = "";
   return line.spans.map((span, index) => {
-    const text = paint(span.text);
+    const joined = previous && /[A-Za-z]$/.test(previous) && /^\(/.test(span.text) ? ` ${span.text}` : span.text;
+    previous = span.text;
+    const text = paint(joined);
     const body = span.italic ? <em>{text}</em> : text;
     return span.bold ? <strong key={index}>{body}</strong> : <span key={index}>{body}</span>;
   });
@@ -73,7 +76,7 @@ function sourceKey(source: StayblzSource): string {
   return source.citation || source.sourceUrl || source.from;
 }
 
-export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuiltPage; from?: string }) {
+export function StayblzCatalogSheet({ built, from = "/", sire = "", dam = "" }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string }) {
   const found = built.identity === "exact";
   const sale = built.sales[0];
   const hip = sale?.hip ?? "";
@@ -95,6 +98,9 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
     return <sup><a href="#catalog-sources">{n}</a></sup>;
   };
   const profile = built.profiles ?? {};
+  const pedigreeNamed = built.bracket.some((row) => row.name.trim());
+  const fallbackSire = pedigreeNamed ? "" : sire.trim() || (profile.sire || "").trim();
+  const fallbackDam = pedigreeNamed ? "" : dam.trim() || (profile.dam || "").trim();
   return (
     <article className="sc-built">
       <div className="sc-frame gx-glass">
@@ -122,7 +128,7 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
           {built.note ? <p>{built.note}</p> : null}
           {!built.header.printed?.length && described ? <p className="sc-built-id">{described}{built.header.foaled ? ` · foaled ${built.header.foaled}` : ""}</p> : null}
-          {built.bracket.length > 0 && (
+          {pedigreeNamed && (
             <>
               <div className="sc-stack" aria-label="Three-generation pedigree">
                 <p className="sc-ped-subject">
@@ -166,6 +172,12 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
                 </div>
               </div>
             </>
+          )}
+          {!pedigreeNamed && (fallbackSire || fallbackDam) && (
+            <div className="sc-built-block" aria-label="Pedigree">
+              {fallbackSire ? <p className="sc-ped-subject"><strong>{fallbackSire}</strong></p> : null}
+              {fallbackDam ? <p>{fallbackDam}</p> : null}
+            </div>
           )}
           {built.sections.map((section) => {
             const lines = section.lines?.length ? section.lines : [{ text: section.text, caps: false, kind: "lead" as const }];
@@ -226,6 +238,7 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
           ))}
         </section>
       )}
+      <CatalogLegend />
     </article>
   );
 }
@@ -316,7 +329,7 @@ export default function StayblzCatalogRoute() {
 
   return (
     <div className="sc-page sc-built-page">
-      {built ? <StayblzCatalogSheet built={built} from={from} /> : error ? (
+      {built ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} /> : error ? (
         <CatalogGiveUp message={error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : missing ? (
         <section className="sc-lookup gx-glass">

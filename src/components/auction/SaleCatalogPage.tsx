@@ -7,7 +7,7 @@ import DialogHead from "../ui/DialogHead";
 import { followsApi } from "../racing/follows";
 import { money, resultPhrase, showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
-import { CatalogGiveUp, CatalogWait, ProvenanceLine } from "./CatalogStatus";
+import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
 import { createCatalogHorse, loadCatalogPage, type CatalogBlock, type CatalogDam, type CatalogHorse, type CatalogRun, type SaleCatalogPage } from "./saleCatalog";
 import "./saleCatalog.css";
 
@@ -136,9 +136,6 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           <button type="button" className="sc-follow" aria-pressed={following} onClick={() => void follow()}>
             {following ? "Following" : "Follow"}
           </button>
-          {page.officialCatalogUrl && (
-            <a className="sc-text-btn sc-tool-catalog" href={page.officialCatalogUrl} target="_blank" rel="noreferrer" aria-label="View official catalog"><span className="sc-long">View official catalog</span><span className="sc-short">View catalog</span></a>
-          )}
           <button type="button" className="sc-text-btn sc-tool-share" aria-label="Share this catalog" onClick={onShare}>Share</button>
           <div className="sc-overflow">
             <button type="button" className="sc-text-btn sc-more-btn" aria-label="More actions" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((open) => !open)}>•••</button>
@@ -161,12 +158,7 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
       <div className="sc-paper">
         {page.emphasis === "unknown" && (
           <p className="sc-unknown">
-            Black type styling isn't available for this catalog.{" "}
-            {page.officialCatalogUrl ? (
-              <a href={page.officialCatalogUrl} target="_blank" rel="noreferrer">View the official catalog for stakes formatting.</a>
-            ) : (
-              "View the official catalog for stakes formatting."
-            )}
+            Black type styling isn't available for this catalog.
           </p>
         )}
         <header className="sc-id">
@@ -216,35 +208,7 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           </div>
         </details>
       )}
-      {page.emphasis !== "unknown" && <details className="sc-key gx-glass sc-no-print">
-        <summary>
-          <span>How to read this page</span>
-          <span className="sc-chevron" aria-hidden="true" />
-        </summary>
-        <ul className="sc-legend">
-          <li>
-            <span className="sc-legend-sample is-caps">Winner</span>
-            <span className="sc-legend-label">Stakes winner</span>
-          </li>
-          <li>
-            <span className="sc-legend-sample">Placed</span>
-            <span className="sc-legend-label">Stakes placed</span>
-          </li>
-          <li>
-            <span className="sc-legend-sample">[G1]</span>
-            <span className="sc-legend-label">Grade 1</span>
-          </li>
-          <li>
-            <span className="sc-legend-sample sc-legend-updated">
-              <svg className="sc-legend-mark" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M3 8h8M8 4.5 11.5 8 8 11.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <s>$100</s> <span className="sc-legend-new">$120</span>
-            </span>
-            <span className="sc-legend-label">Updated since the sale</span>
-          </li>
-        </ul>
-      </details>}
+      <CatalogLegend />
       {page.racingAs?.record && <RacingCard page={page} example={example} />}
     </>
   );

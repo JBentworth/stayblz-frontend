@@ -119,6 +119,10 @@
     left: calc(268px + 16px);
     bottom: 16px;
   }
+  html.has-corner-note .gx-main,
+  html.has-corner-note .cm-horse-page {
+    padding-bottom: var(--corner-cover, 96px) !important;
+  }
 }
 /* Phones and tablets: just above the bottom tab bar, still small (never full width). */
 @media (max-width: 900px) {
@@ -127,11 +131,12 @@
     bottom: calc(92px + var(--safe-bottom, 0px));
     max-width: min(280px, calc(100vw - 20px));
   }
-  html.has-corner-note .gx-main {
-    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 132px);
+  html.has-corner-note .gx-main,
+  html.has-corner-note .cm-horse-page {
+    padding-bottom: var(--corner-cover, calc(var(--gx-tabbar-space, 86px) + 120px)) !important;
   }
   html.has-corner-note .gx-main:has(.sc-page) {
-    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 210px) !important;
+    padding-bottom: max(var(--corner-cover, 180px), calc(128px + var(--gx-tabbar-space, 86px))) !important;
   }
   /* Typing: nothing floats over the keyboard or the message box. */
   html.kb-open .corner-notes {

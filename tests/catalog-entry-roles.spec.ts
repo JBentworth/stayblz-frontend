@@ -169,6 +169,7 @@ async function fulfill(route: Route, body: unknown, status = 200) {
 
 async function install(page: Page, who: "visitor" | "member" | "owner", breeding: "open" | "refused") {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  let catalogName = "Anonymity";
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -185,7 +186,16 @@ async function install(page: Page, who: "visitor" | "member" | "owner", breeding
       if (url.searchParams.get("private") === "notes") return fulfill(route, { error: "Only the owner can see private catalog notes." }, 403);
       return fulfill(route, { built: builtFor(name) });
     }
-    if (path === "/api/search/catalog") return fulfill(route, catalogHit(url.searchParams.get("name") || url.searchParams.get("q") || "Anonymity"));
+    if (path === "/api/search/catalog") {
+      catalogName = url.searchParams.get("name") || url.searchParams.get("q") || catalogName;
+      return fulfill(route, catalogHit(catalogName));
+    }
+    if (/^\/api\/catalog-hips\/[^/]+$/.test(path)) {
+      return fulfill(route, { id: "page-1", hip: "659", saleName: "December Digital Sale 2026", purchased: true, sire: "Tapit", dam: "Stormy Sunday" });
+    }
+    if (/^\/api\/catalog-hips\/[^/]+\/page$/.test(path)) {
+      return fulfill(route, { built: builtFor(catalogName) });
+    }
     if (path === `/api/community/horses/${HORSE}`) return fulfill(route, { horse: horseJson(HORSE, "Anonymity", { mine: who === "owner", granted: false }) });
     if (path === `/api/community/horses/${SIRE}`) return fulfill(route, { horse: horseJson(SIRE, "Tapit", { mine: false, granted: false }) });
     if (path === "/api/community/me") return fulfill(route, { person: who === "visitor" ? null : { id: who === "owner" ? ME : OTHER, name: "Member", followers: 0 }, settings: {} });
@@ -277,12 +287,12 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${ART}/${name}.png`, fullPage: true });
 }
 
-async function openCatalog(page: Page, linkName: string | RegExp, backUrl: RegExp, shotName: string) {
+async function openCatalog(page: Page, linkName: string | RegExp, backUrl: RegExp, shotName: string, url: RegExp = /\/auction\/catalog\/built/) {
   const link = page.getByRole("link", { name: linkName }).first();
   await expect(link).toBeVisible();
   await shot(page, shotName);
   await link.click();
-  await expect(page).toHaveURL(/\/auction\/catalog\/built/);
+  await expect(page).toHaveURL(url);
   await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(backUrl);
@@ -294,7 +304,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await install(page, "owner", "open");
 
   await page.goto(`/community/horses/${HORSE}`);
-  await openCatalog(page, "Open catalog page", new RegExp(`/community/horses/${HORSE}$`), "catalog-entry-profile-390");
+  await openCatalog(page, "Open catalog page", new RegExp(`/community/horses/${HORSE}$`), "catalog-entry-profile-390", /\/auction\/catalog\/hip\/page-1/);
 
   await page.goto("/account/horses");
   await expect(page.getByRole("link", { name: "Catalog page" })).toHaveCount(1);
@@ -310,7 +320,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await expect(suggestion).toBeVisible();
   await shot(page, "catalog-entry-search-390");
   await suggestion.click();
-  await expect(page).toHaveURL(/\/auction\/catalog\/built/);
+  await expect(page).toHaveURL(/\/auction\/catalog\/hip\/page-1/);
   await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
   await shot(page, "catalog-entry-built-390");
   await page.getByRole("button", { name: "Back" }).click();
@@ -325,7 +335,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await expect(suggestionWide).toBeVisible();
   await shot(page, "catalog-entry-search-1280");
   await suggestionWide.click();
-  await expect(page).toHaveURL(/\/auction\/catalog\/built/);
+  await expect(page).toHaveURL(/\/auction\/catalog\/hip\/page-1/);
   await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
   await shot(page, "catalog-entry-built-1280");
   await page.getByRole("button", { name: "Back" }).click();
@@ -356,7 +366,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await sire.click();
   await expect(page.locator("h1").filter({ hasText: "Tapit" })).toBeVisible();
   await page.getByRole("link", { name: "Open catalog page" }).click();
-  await expect(page).toHaveURL(/\/auction\/catalog\/built/);
+  await expect(page).toHaveURL(/\/auction\/catalog\/hip\/page-1/);
   await expect(page.locator(".sc-title h1")).toHaveText("Tapit");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/community/horses/${SIRE}$`));
