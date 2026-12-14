@@ -167,6 +167,9 @@ export default function HorseProfile() {
                 <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
               </Link>
             )}
+            {flags.ownershipStates && (horse.mine || horse.careAccess === "provider") && (
+              <Link className="cm-btn cm-btn-sm" to={`/account/horses/${horse.id}/care`}>Care</Link>
+            )}
           </div>
           <h1>{horse.name}</h1>
           <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>

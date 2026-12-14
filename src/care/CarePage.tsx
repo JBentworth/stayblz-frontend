@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { community, errorText, type HorseDetail } from "../components/community/api";
 import AccessPanel from "./AccessPanel";
-import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, claimStatusFromHorse, papersOnFile, type ClaimStatus } from "./api";
+import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, care, claimStatusFromHorse, papersOnFile, type ClaimStatus } from "./api";
 import ClaimOwnership from "./ClaimOwnership";
 import CareRecords from "./CareRecords";
 import SendPanel from "./SendPanel";
@@ -23,19 +23,35 @@ export default function CarePage() {
   const requested: Panel = PANELS.includes(asked as Panel) ? (asked as Panel) : "claim";
   const [horse, setHorse] = useState<HorseDetail | null>(null);
   const [error, setError] = useState("");
+  const [canWrite, setCanWrite] = useState<boolean | null>(null);
 
   useEffect(() => {
     let live = true;
+    setCanWrite(null);
     community
       .horse(horseId)
       .then((r) => live && setHorse(r.horse))
       .catch((e) => live && setError(errorText(e, "This horse isn't available.")));
+    care
+      .door(horseId)
+      .then((door) => live && setCanWrite(door.canWrite))
+      .catch(() => live && setCanWrite(null));
     return () => {
       live = false;
     };
   }, [horseId]);
 
-  const lead = !!horse?.mine && horse.role !== "coowner";
+  const fromHorse = horse?.careAccess === "provider"
+    ? "provider"
+    : horse?.mine && horse.role === "coowner"
+      ? "coowner"
+      : horse?.mine
+        ? "lead"
+        : null;
+  const role = fromHorse;
+  const lead = role === "lead";
+  const allowed = !!flags.ownershipStates && (role === "lead" || role === "coowner" || role === "provider");
+  const write = role === "lead" || (role === "provider" && canWrite === true);
   const panel: Panel = horse && !lead
     ? "records"
     : (requested === "claim" && !flags.ownershipStates) || (requested === "transfer" && !flags.transfers)
@@ -50,9 +66,22 @@ export default function CarePage() {
 
   return (
     <div className="cm care-page">
-      {error && <p className="cm-error" role="alert">{error}</p>}
       {!horse && !error && <p role="status">Loading…</p>}
-      {horse && (
+      {horse && !allowed && (
+        <section className="care-card gx-glass care-denied">
+          <h1>Care</h1>
+          <p>You don't have access to this horse's care.</p>
+          <Link className="cm-btn" to="/account/horses">Back to My horses</Link>
+        </section>
+      )}
+      {!horse && error && (
+        <section className="care-card gx-glass care-denied">
+          <h1>Care</h1>
+          <p className="cm-error" role="alert">{error}</p>
+          <Link className="cm-btn" to="/account/horses">Back to My horses</Link>
+        </section>
+      )}
+      {horse && allowed && (
         <>
           <header className="care-head">
             <p className="care-kicker">Care</p>
@@ -75,7 +104,14 @@ export default function CarePage() {
             <TransferOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} frozen={horse.ownershipFrozen} confirmed={!!horse.breedConfirmed || horse.breedConfirmStatus === "confirmed" || !!horse.registryDocumented} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />
           )}
           {panel === "send" && lead && <SendPanel horseId={horse.id} horseName={horse.name} ownership={ownership} frozen={horse.ownershipFrozen} />}
-          {panel === "records" && <CareRecords horseId={horse.id} horseName={horse.name} />}
+          {panel === "records" && (
+            <CareRecords
+              horseId={horse.id}
+              horseName={horse.name}
+              readOnly={!write}
+              readOnlyNote={role === "coowner" ? "You can read every care record. Transfer stays with the lead owner." : undefined}
+            />
+          )}
           {panel === "access" && lead && <AccessPanel horseId={horse.id} horseName={horse.name} />}
         </>
       )}

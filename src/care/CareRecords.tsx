@@ -7,7 +7,7 @@ import { CareDate, CareFile } from "./CareFields";
 const VET: RecordKind[] = ["exam", "procedure", "xray", "vaccine", "coggins", "health"];
 
 /** Visit records for a vet, and a shoeing form for a farrier, plus the horse's timeline. */
-export default function CareRecords({ horseId, horseName }: { horseId: string; horseName: string }) {
+export default function CareRecords({ horseId, horseName, readOnly = false, readOnlyNote }: { horseId: string; horseName: string; readOnly?: boolean; readOnlyNote?: string }) {
   const [records, setRecords] = useState<CareRecord[] | null>(null);
   const [error, setError] = useState("");
   const [kind, setKind] = useState<RecordKind>("exam");
@@ -59,6 +59,7 @@ export default function CareRecords({ horseId, horseName }: { horseId: string; h
         <p className="care-kicker">{horseName}</p>
         <h2>Records</h2>
       </div>
+      {readOnly ? <p className="care-note">{readOnlyNote ?? "You can read the records named on your invite."}</p> : (
       <form className="care-invite" onSubmit={(e) => void submit(e)}>
         <div className="care-pick">
           <p className="care-kicker">Kind</p>
@@ -97,8 +98,9 @@ export default function CareRecords({ horseId, horseName }: { horseId: string; h
         )}
         <button type="submit" className="cm-btn cm-btn-primary" disabled={busy || !recordOn}>{busy ? "Saving…" : "Add record"}</button>
       </form>
+      )}
       <h3>Timeline</h3>
-      {records === null ? <p role="status">Loading…</p> : records.length === 0 ? <p className="care-note">No care records yet. Add an exam, a vaccine, or a shoeing above.</p> : (
+      {records === null ? <p role="status">Loading…</p> : records.length === 0 ? <p className="care-note">{readOnly ? "No care records have been shared with you." : "No care records yet. Add an exam, a vaccine, or a shoeing above."}</p> : (
         <ol className="care-timeline">
           {records.map((record) => (
             <li key={record.id}>

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { community, errorText, type Person } from "../components/community/api";
 import { papers, type HorsePaper } from "../components/community/papers";
-import { ACCESS_LABEL, PROVIDER_LABEL, care, sendAccess, type CareAccess, type ClaimStatus, type DefaultPayer, type ProviderType } from "./api";
+import { ACCESS_LABEL, PROVIDER_LABEL, RECORD_LABEL, care, sendAccess, type CareAccess, type CareRecord, type ClaimStatus, type DefaultPayer, type ProviderType } from "./api";
 
 /** Send the horse to a trainer, vet or farrier. A pending claim can only grant View only. */
 export default function SendPanel({
@@ -27,6 +27,8 @@ export default function SendPanel({
   const [payer, setPayer] = useState<DefaultPayer>("owner");
   const [list, setList] = useState<HorsePaper[]>([]);
   const [paperIds, setPaperIds] = useState<string[]>([]);
+  const [records, setRecords] = useState<CareRecord[]>([]);
+  const [recordIds, setRecordIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [link, setLink] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export default function SendPanel({
   useEffect(() => {
     let live = true;
     papers.list(horseId).then((r) => live && setList(r.papers)).catch(() => live && setList([]));
+    care.records(horseId).then((r) => live && setRecords(Array.isArray(r.records) ? r.records : [])).catch(() => live && setRecords([]));
     return () => {
       live = false;
     };
@@ -64,6 +67,9 @@ export default function SendPanel({
   function togglePaper(id: string) {
     setPaperIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   }
+  function toggleRecord(id: string) {
+    setRecordIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -81,6 +87,7 @@ export default function SendPanel({
         phone: providerId ? "" : phone.trim(),
         access,
         paperIds,
+        recordIds,
         defaultPayer: payer,
       });
       setLink(result.link);
@@ -175,6 +182,19 @@ export default function SendPanel({
           })}
         </div>
       </div>
+      {records.length > 0 && (
+        <div className="care-pick">
+          <p className="care-kicker">Records to share</p>
+          <div className="care-options" role="group" aria-label="Records to share">
+            {records.map((record) => (
+              <button key={record.id} type="button" className="care-option" aria-pressed={recordIds.includes(record.id)} onClick={() => toggleRecord(record.id)}>
+                <strong>{RECORD_LABEL[record.kind]}</strong>
+                {record.notes && <small>{record.notes}</small>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {list.length > 0 && (
         <div className="care-pick">
           <p className="care-kicker">Papers to share</p>

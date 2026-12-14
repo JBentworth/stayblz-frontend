@@ -97,6 +97,8 @@ export type Horse = {
   breedConfirmReason?: string;
   /** Owners only: lead owner (added the horse) or co-owner. */
   role?: HorseRole | null;
+  /** Who may open Care. Null for a member with no grant. Present when ownership states are on. */
+  careAccess?: "lead" | "coowner" | "provider" | null;
   /** Owners only: co-owners' edits to details and races wait for another owner's OK. */
   requireApproval?: boolean;
   /** Owners only: how many accepted co-owners besides the lead owner. */

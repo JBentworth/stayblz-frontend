@@ -230,6 +230,7 @@ export const care = {
       phone?: string;
       access: CareAccess;
       paperIds: string[];
+      recordIds?: string[];
       defaultPayer: DefaultPayer;
     },
   ) =>
@@ -240,6 +241,7 @@ export const care = {
       phone: body.phone ?? "",
       access: body.access,
       paperIds: body.paperIds,
+      recordIds: body.recordIds ?? [],
       defaultPayer: body.defaultPayer,
     }),
   providers: (horseId: string) => api.get<{ providers: CareProvider[] }>(`/api/my-horses/${horseId}/providers`),
@@ -253,6 +255,20 @@ export const care = {
       `/api/horses/${horseId}/records/${recordId}/files`,
       file,
       { "Content-Type": type },
+    ),
+  door: (horseId: string) =>
+    api.get<{
+      role: "lead" | "coowner" | "provider";
+      access: "owner" | CareAccess;
+      canWrite: boolean;
+      canTransfer: boolean;
+      canSend: boolean;
+      canClaim: boolean;
+      horse: { id: string; name: string; breed: string };
+    }>(`/api/horses/${horseId}/care`),
+  caring: () =>
+    api.get<{ horses: { horseId: string; name: string; breed: string; providerType: ProviderType; access: CareAccess }[] }>(
+      "/api/provider-invites/horses",
     ),
   invites: () => api.get<{ invites: ProviderInvite[] }>("/api/provider-invites"),
   acceptInvite: (id: string) => api.post<{ ok: true; horseId?: string; providerType?: ProviderType }>(`/api/provider-invites/${id}/accept`, {}),

@@ -184,6 +184,17 @@
   padding: 0 4px 0 12px; border-radius: 14px; border: 1px solid var(--gx-line); background: var(--gx-surface-solid, #fff);
 }
 .care-file-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.care-denied { display: grid; gap: 12px; }
+.care-denied a { justify-self: start; }
+.care-caring { display: grid; gap: 12px; }
+.care-caring h2 { margin: 0; }
+.care-caring-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.care-caring-list a {
+  display: grid; gap: 2px; min-height: 44px; align-content: center; padding: 8px 12px;
+  border-radius: 14px; border: 1px solid var(--gx-line); text-decoration: none; color: inherit;
+  background: color-mix(in srgb, var(--gx-accent, #0d9f74) 8%, var(--gx-surface-solid, #fff));
+}
+.care-caring-list small { color: var(--gx-muted); }
 .care-file-name button {
   flex: 0 0 44px; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent;
   color: inherit; font: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer;

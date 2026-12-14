@@ -15,7 +15,10 @@ import {
   type Settings,
   type Visibility,
 } from "../components/community/api";
+import { useFeatures } from "../features/flags";
+import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import "../components/account/account.css";
+import "../care/care.css";
 
 const AUDIENCE: { value: Visibility; label: string; hint: string }[] = [
   { value: "members", label: "Everyone on Stayblz", hint: "Any signed-in member can see your horses." },
@@ -25,7 +28,9 @@ const AUDIENCE: { value: Visibility; label: string; hint: string }[] = [
 
 /** Account → My horses: the member's own horse inventory, with privacy settings. */
 export default function MyHorses() {
+  const flags = useFeatures();
   const [params, setParams] = useSearchParams();
+  const [caring, setCaring] = useState<{ horseId: string; name: string; breed: string; providerType: "trainer" | "vet" | "farrier"; access: "view" | "edit_records" | "edit_records_and_bill" }[]>([]);
   const [horses, setHorses] = useState<Horse[] | null>(null);
   const [me, setMe] = useState<Person | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -46,12 +51,16 @@ export default function MyHorses() {
         const r = await community.personHorses(mine.person.id);
         setHorses(r.horses);
       } else setHorses([]);
+      if (flags.ownershipStates && mine.person) {
+        const granted = await care.caring().catch(() => ({ horses: [] }));
+        setCaring(Array.isArray(granted.horses) ? granted.horses : []);
+      } else setCaring([]);
       setError("");
     } catch (e) {
       setError(errorText(e, "Your horses couldn't be loaded."));
       setHorses((h) => h ?? []);
     }
-  }, []);
+  }, [flags.ownershipStates]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -127,6 +136,22 @@ export default function MyHorses() {
 
       <HorseInvites onAccepted={() => void load()} />
 
+      {flags.ownershipStates && caring.length > 0 && (
+        <section className="cm-card gx-glass care-caring" aria-labelledby="care-caring-title">
+          <h2 id="care-caring-title">Horses I care for</h2>
+          <ul className="care-caring-list">
+            {caring.map((row) => (
+              <li key={row.horseId}>
+                <Link to={`/account/horses/${row.horseId}/care`}>
+                  <strong>{row.name}</strong>
+                  <small>{[row.breed, PROVIDER_LABEL[row.providerType], ACCESS_LABEL[row.access]].filter(Boolean).join(" · ")}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="cm-my-layout">
         <section className="cm-my-main" aria-labelledby="cm-inventory-title">
           <header className="cm-section-head">
@@ -159,7 +184,7 @@ export default function MyHorses() {
                   showOwnerTools
                   onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
                   onShare={() => setSharing(h)}
-                  careHref={h.role === "coowner" ? undefined : `/account/horses/${h.id}/care`}
+                  careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
                 />
               ))}
             </div>
