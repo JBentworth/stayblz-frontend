@@ -121,14 +121,41 @@ test("live catalog pages render the generated sheet, sales history, and the phon
         await expect(sheet.getByText("Speightstown").filter({ visible: true }).first()).toBeVisible();
         await expect(sheet.getByText("Holiday Blues").filter({ visible: true }).first()).toBeVisible();
         await expect(sheet.getByText("March 13, 2019").first()).toBeVisible();
-        await expect(sheet.getByText(/This horse's own catalog page · Kentucky October Yearlings · Hip 98/).first()).toBeVisible();
+        await expect(sheet.getByText(/This horse's own catalog page · Kentucky October Yearlings Hip 98 · Oct 26, 2020/).first()).toBeVisible();
         await expect(sheet.getByText(/^Consignor\s*$/)).toHaveCount(0);
+      }
+      await expect(sheet.getByText("black type from all-caps names; no font weight in the file")).toHaveCount(0);
+      await expect(sheet.getByText("Sold as an unnamed yearling")).toHaveCount(0);
+      const sourceText = await sheet.locator(".sc-sources").innerText();
+      expect(sourceText).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+      const sourceLinks = sheet.locator(".sc-sources a");
+      const sourceCount = await sourceLinks.count();
+      for (let index = 0; index < sourceCount; index += 1) {
+        const link = sourceLinks.nth(index);
+        const full = (await link.innerText()).replace(/\s+/g, " ").trim();
+        expect(full.length).toBeGreaterThan(12);
+        const box = await link.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return {
+            clipped: node.scrollWidth > node.clientWidth + 2,
+            ellipsis: style.textOverflow === "ellipsis",
+            nowrap: style.whiteSpace === "nowrap",
+          };
+        });
+        expect(box.clipped, full).toBe(false);
+        expect(box.ellipsis, full).toBe(false);
+        expect(box.nowrap, full).toBe(false);
       }
       if (horse.key === "truge") {
         const third = sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) });
         await expect(third.locator("p").first()).toHaveText(/GRECIAN VICTORY/i);
         await expect(third.locator("p").first()).not.toHaveText(/^\s*3rd dam/i);
         await expect(sheet.locator('.sc-sources a[href*="1015/159.pdf"]')).toHaveCount(1);
+        const sireSource = sheet.locator('.sc-sources a[href*="1020/945.pdf"]');
+        await expect(sireSource).toHaveCount(1);
+        const sireLabel = (await sireSource.innerText()).replace(/\s+/g, " ");
+        expect(sireLabel.match(/Kentucky October Yearlings Hip 945/g)).toHaveLength(1);
+        expect(sireLabel.match(/Oct 20, 2025/g)).toHaveLength(1);
       }
       const dams = await sheet.locator(".sc-built-block h2").allTextContents();
       const damLabels = dams.filter((label) => /\ddam|dam$/i.test(label) || /^\d+(st|nd|rd|th) dam/i.test(label));
