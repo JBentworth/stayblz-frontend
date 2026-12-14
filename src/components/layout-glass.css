@@ -357,8 +357,8 @@ html[data-theme="dark"] .gx-layer,
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   border: 1px solid transparent;
   background: transparent;
@@ -929,6 +929,8 @@ html[data-theme="dark"] .gx-layer,
   }
   .gx-mobile-only { display: inline-grid !important; }
   .gx-sidebar { display: none; }
+  /* The header already has the back arrow. The in-page chip ("Overview") is the desktop control. */
+  .gx-pagebar { display: none; }
 
   .gx-header {
     top: 0;
@@ -956,13 +958,35 @@ html[data-theme="dark"] .gx-layer,
 
   .gx-main {
     grid-column: 1;
-    padding: 14px 12px var(--gx-tabbar-space);
+    /* Extra room past the tab bar so the footer links clear it after the page is scrolled to the end. */
+    padding: 14px 12px calc(var(--gx-tabbar-space) + 28px);
   }
   .gx-main.is-app {
     height: calc(100dvh - var(--gx-header-h) - 8px - env(safe-area-inset-top));
     padding: 8px 0 var(--gx-tabbar-space);
   }
-  .gx-footer { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
+  /* Wordmark, then the links. The main padding keeps this whole block
+     above the tab bar instead of letting the links slide underneath it. */
+  .gx-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 12px 12px;
+    max-width: 100%;
+  }
+  .gx-footer-brand { flex: none; gap: 8px; }
+  .gx-footer-brand span { display: none; }
+  .gx-footer-links {
+    width: 100%;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .gx-footer-links a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 8px;
+  }
 
   .gx-tabbar {
     position: fixed;
@@ -1051,7 +1075,6 @@ html[data-theme="dark"] .gx-layer,
 
 @media (max-width: 380px) {
   .gx-brand-text { letter-spacing: 0.1em; }
-  .gx-icon-btn { width: 36px; }
 }
 
 /* Hover only where there is a pointer that hovers */

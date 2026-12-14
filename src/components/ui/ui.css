@@ -116,7 +116,7 @@
   color: var(--gold-ink);
 }
 .dlg-title {
-  font: 400 clamp(21px, 2.6vw, 26px) / 1.25 Georgia, serif;
+  font: 400 clamp(21px, 2.6vw, 26px) / 1.25 Archivo, system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
 .dlg-close {
@@ -168,7 +168,7 @@
   border-radius: 50%;
   background: var(--gold-tint);
   color: var(--gold-ink);
-  font: 700 19px/1 Georgia, serif;
+  font: 700 19px/1 Archivo, system-ui, sans-serif;
   animation: sb-pop var(--dur-slow) var(--ease-pop) 60ms both;
 }
 .dlg-confirm.is-danger .dlg-confirm-icon {

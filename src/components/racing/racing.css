@@ -54,13 +54,14 @@
   margin: 18px 0 6px;
 }
 .rc-day-step {
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--line);
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--gx-border-strong, var(--line));
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 20px;
+  background: var(--gx-surface-solid, var(--surface));
+  color: var(--gx-text, var(--ink));
+  font-size: 22px;
+  font-weight: 700;
   cursor: pointer;
   transition: border-color 160ms ease, transform 160ms ease;
 }
@@ -86,10 +87,10 @@
   width: 54px;
   min-height: 52px;
   padding: 4px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--gx-border-strong, #94a3b8);
   border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--gx-surface-solid, #fff);
+  color: var(--gx-text, #0b1324);
   cursor: pointer;
   transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
@@ -97,7 +98,7 @@
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: var(--gx-text-2, #334155);
 }
 .rc-strip-day strong {
   font-size: 18px;
@@ -116,9 +117,9 @@
   background: var(--gold);
 }
 .rc-strip-day.is-current {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: var(--on-accent);
+  background: var(--gx-accent, var(--gold));
+  border-color: var(--gx-accent, var(--gold));
+  color: var(--gx-accent-ink, var(--on-accent));
 }
 .rc-strip-day.is-current small {
   color: inherit;
@@ -126,23 +127,82 @@
 .rc-strip-day.is-current.has-racing::after {
   background: var(--on-accent);
 }
-.rc-date-pick input,
-.rc-filters :is(input, select) {
-  min-height: 40px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--input-bg);
-  color: var(--ink);
-  font: inherit;
-}
+.rc-date-pick { position: relative; }
+.rc-date-btn,
 .rc-today {
-  width: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--gx-border-strong, var(--line));
+  border-radius: 14px;
+  background: var(--gx-surface-solid, #fff);
+  color: var(--gx-text, var(--ink));
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rc-today { width: auto; }
+.rc-cal {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(320px, calc(100vw - 32px));
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--gx-border-strong, var(--line));
+  background: var(--gx-surface-solid, #fff);
+  box-shadow: var(--gx-shadow-lg, 0 16px 40px rgba(15, 23, 42, 0.16));
+  color: var(--gx-text, var(--ink));
+}
+.rc-cal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.rc-cal-bar button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--gx-field, rgba(15, 23, 42, 0.05));
+  color: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+.rc-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.rc-cal-grid button {
   min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.rc-cal-grid button.has-racing { box-shadow: inset 0 -3px 0 var(--gx-accent, var(--gold)); }
+.rc-cal-grid button.is-current {
+  background: var(--gx-accent, var(--gold));
+  color: var(--gx-accent-ink, #fff);
+}
+.rc-filters :is(input, select) {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--gx-border-strong, var(--line));
+  border-radius: 12px;
+  background: var(--gx-surface-solid, var(--input-bg));
+  color: var(--gx-text, var(--ink));
+  font: inherit;
 }
 .rc-date-title {
   margin: 14px 0 16px;
-  font: 400 clamp(20px, 2.2vw, 28px) / 1.2 Georgia, serif;
+  font: 400 clamp(20px, 2.2vw, 28px) / 1.2 Archivo, system-ui, sans-serif;
 }
 
 /* Loading / empty */
@@ -161,24 +221,51 @@
 .rc-empty {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  margin: 12px 0;
-  padding: clamp(28px, 6vw, 64px) 16px;
+  gap: 8px;
+  margin: 12px 0 20px;
+  padding: 28px 16px;
   text-align: center;
-  border: 1px dashed var(--line);
-  border-radius: 10px;
+  border: 1px solid var(--gx-border-strong, var(--line));
+  border-radius: 18px;
+  background: var(--gx-surface-solid, var(--surface));
+  color: var(--gx-text, var(--ink));
 }
 .rc-empty > span {
   font-size: 26px;
-  color: var(--gold);
+  color: var(--gx-accent, var(--gold));
 }
 .rc-empty h2 {
   margin: 0;
-  font: 400 22px Georgia, serif;
+  font: 750 1.15rem/1.3 Archivo, system-ui, sans-serif;
+  color: var(--gx-text, var(--ink));
 }
 .rc-empty p {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  color: var(--ink-soft);
+  color: var(--gx-text-2, var(--ink-soft));
+}
+.rc-see {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--gx-text, var(--ink));
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rc-jump {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gx-accent, var(--gold));
+  color: var(--gx-accent-ink, #fff);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 /* Day cards */
@@ -209,7 +296,7 @@
 }
 .rc-day-card h3 {
   margin: 0 0 4px;
-  font: 400 22px/1.2 Georgia, serif;
+  font: 400 22px/1.2 Archivo, system-ui, sans-serif;
 }
 .rc-day-card h3 a {
   color: inherit;
@@ -338,11 +425,11 @@
   border-radius: 10px;
   background: var(--gold);
   color: var(--on-accent);
-  font: 700 22px Georgia, serif;
+  font: 700 22px Archivo, system-ui, sans-serif;
 }
 .rc-race-head h2 {
   margin: 0 0 6px;
-  font: 400 clamp(20px, 2vw, 26px) / 1.25 Georgia, serif;
+  font: 400 clamp(20px, 2vw, 26px) / 1.25 Archivo, system-ui, sans-serif;
 }
 .rc-race-head h2 a {
   color: inherit;
@@ -477,7 +564,7 @@
 }
 .rc-stats dd {
   margin: 4px 0 0;
-  font: 400 24px Georgia, serif;
+  font: 400 24px Archivo, system-ui, sans-serif;
 }
 .rc-profile {
   display: grid;
@@ -776,6 +863,18 @@
   background: var(--gold-tint);
 }
 
+@media (max-width: 900px) {
+  .rc-head, .page-head { margin-bottom: 8px; }
+  .rc-page .section-nav { margin-bottom: 10px; }
+  .rc-datenav { margin: 8px 0 4px; }
+  .rc-date-title { margin: 8px 0 10px; }
+  .rc-empty { margin: 0 0 12px; padding: 16px; }
+  /* These blocks are direct page children, so the entrance animation holds
+     them at opacity 0 during its delay. Keep the date row and the empty day visible. */
+  .ws-page .rc-datenav,
+  .ws-page .rc-empty,
+  .ws-page .rc-date-title { animation: none; }
+}
 @media (max-width: 640px) {
   .rc-strip {
     order: -1;
@@ -784,9 +883,7 @@
   .rc-date-pick {
     flex: 1 1 auto;
   }
-  .rc-date-pick input {
-    width: 100%;
-  }
+  .rc-date-btn { width: 100%; }
   .rc-race-head {
     gap: 10px;
   }
