@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { tapCount } from "../src/registry/filingWizard";
+import { tapCount } from "../src/registry/filingWizardUtils";
 import { signerOf } from "../src/registry/signSpots";
 
 /** The profile keeps one File next control, in the identity slot. */

@@ -1145,7 +1145,8 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-dropzone small { font-size: 0.74rem; color: var(--gx-muted); text-align: center; }
 .cm-ed-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .cm-ed-photos li { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; border: 1px solid var(--gx-border); background: var(--gx-field); }
-.cm-ed-photos li.is-cover { border: 2px solid var(--gx-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gx-accent) 15%, transparent); }
+/* Cover photo: a slightly stronger neutral edge plus the COVER tag. No accent ring or glow, so it doesn't read as "selected". */
+.cm-ed-photos li.is-cover { border-color: var(--gx-border-strong); }
 .cm-ed-photos li.is-uploading { display: grid; place-items: center; border-style: dashed; }
 .cm-ed-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cm-ed-photo-n { position: absolute; top: 8px; right: 8px; padding: 2px 7px; border-radius: 6px; font-family: var(--gx-mono); font-size: 0.66rem; color: #fff; background: rgba(0, 0, 0, 0.55); }

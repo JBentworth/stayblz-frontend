@@ -104,7 +104,7 @@
   justify-content: space-between;
 }
 .mk-filters-head h2 {
-  font: 400 21px/1.2 Georgia, serif;
+  font: 400 21px/1.2 Archivo, system-ui, sans-serif;
 }
 .mk-link {
   border: 0;
@@ -196,7 +196,7 @@
   min-width: 0;
 }
 .mk-card h3 {
-  font: 400 20px/1.2 Georgia, serif;
+  font: 400 20px/1.2 Archivo, system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
 .mk-price {
@@ -282,7 +282,7 @@
   gap: 10px;
 }
 .mk-empty h3 {
-  font: 400 22px/1.25 Georgia, serif;
+  font: 400 22px/1.25 Archivo, system-ui, sans-serif;
 }
 .mk-empty p {
   font-size: 13px;

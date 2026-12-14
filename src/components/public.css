@@ -14,8 +14,7 @@
 }
 .ld-public-footer-top > p {
   font:
-    30px/1.25 Georgia,
-    serif;
+    30px/1.25 Archivo, system-ui, sans-serif;
   text-align: center;
 }
 .ld-public-footer-top em {

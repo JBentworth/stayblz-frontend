@@ -1,17 +1,28 @@
 .section-nav {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px 20px;
   border-bottom: 1px solid var(--ws-line);
   margin: 0 0 26px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.section-nav.has-more {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+@media (max-width: 900px) {
+  .section-nav { padding-right: 28px; }
 }
 .section-nav a {
+  flex: none;
   padding: 13px 0 11px;
   border-bottom: 2px solid transparent;
   color: var(--ws-muted);
   text-decoration: none;
   font-size: 12px;
   line-height: 1.5;
+  white-space: nowrap;
   transition:
     color 130ms ease,
     border-color 130ms ease;
