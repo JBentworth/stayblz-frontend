@@ -159,6 +159,7 @@ export default function MyHorses() {
                   showOwnerTools
                   onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
                   onShare={() => setSharing(h)}
+                  careHref={h.role === "coowner" ? undefined : `/account/horses/${h.id}/care`}
                 />
               ))}
             </div>

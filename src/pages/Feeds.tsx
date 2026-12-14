@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
 import { community, errorText, money, type Person, type Post } from "../components/community/api";
+import { exampleFeedPost, shareExamplesOn } from "../share/examples";
 import { Avatar, Composer, Empty, FollowButton, Icon, PersonCard, PostCard, Skeletons } from "../components/community/ui";
 
 type Scope = "all" | "following";
@@ -105,14 +106,27 @@ function FeedList({ scope, renderComposer }: { scope: Scope; renderComposer: (on
   const sentinel = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
+    const examples = shareExamplesOn();
+    const withExample = (list: Post[]) => {
+      if (!examples) return list;
+      const sample = exampleFeedPost();
+      return [sample, ...list.filter((item) => item.id !== sample.id)];
+    };
     try {
       const r = await community.feed(scope);
-      setPosts(r.posts);
+      const posts = withExample(r.posts);
+      setPosts(posts);
       setNext(r.next);
       setFresh(0);
-      newest.current = r.posts[0]?.createdAt ?? new Date().toISOString();
+      newest.current = posts.find((item) => !item.example)?.createdAt ?? posts[0]?.createdAt ?? new Date().toISOString();
       setError("");
     } catch (e) {
+      if (examples) {
+        setPosts([exampleFeedPost()]);
+        setNext(null);
+        setError("");
+        return;
+      }
       setError(errorText(e, "The feed couldn't be loaded."));
       setPosts((p) => p ?? []);
     }
@@ -172,9 +186,9 @@ function FeedList({ scope, renderComposer }: { scope: Scope; renderComposer: (on
           <div ref={sentinel} />
           {next ? (
             <button type="button" className="cm-btn cm-more" onClick={() => void more()} disabled={loadingMore}>{loadingMore ? "Loading…" : "Show more"}</button>
-          ) : (
+          ) : posts.some((item) => !item.example) ? (
             <p className="cm-end">You're all caught up.</p>
-          )}
+          ) : null}
         </>
       ) : scope === "following" ? (
         <Empty icon={<Icon.Users />} title="Your Following feed is empty">

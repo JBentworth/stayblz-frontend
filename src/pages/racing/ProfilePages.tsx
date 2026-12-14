@@ -6,6 +6,8 @@ import StatusPage from "../../components/status/StatusPage";
 import FollowButtons from "../../components/racing/FollowButtons";
 import AddToVirtualButton from "../../components/virtual/AddToVirtualButton";
 import { isNorthAmerica } from "../../components/virtual/api";
+import AuctionHistory from "../../components/auction/AuctionHistory";
+import SaleCatalogSection from "../../components/auction/SaleCatalogSection";
 
 export function StatTiles({ stats }: { stats: Stats }) {
   const tiles = [
@@ -154,16 +156,18 @@ export function HorsePage() {
           </section>
           <section className="rc-profile-main" aria-label="Record">
             <h2 className="rc-section-title">Record on Stayblz</h2>
-            <StatTiles stats={data.stats} />
+            {data.stats && <StatTiles stats={data.stats} />}
             <h2 className="rc-section-title">Starts</h2>
-            <StartsTable starts={data.starts} show="horse" />
+            <StartsTable starts={Array.isArray(data.starts) ? data.starts : []} show="horse" />
             <h2 className="rc-section-title">Workouts</h2>
-            {data.workouts.length ? (
+            {Array.isArray(data.workouts) && data.workouts.length ? (
               <WorkoutTable workouts={data.workouts} showHorse={false} />
             ) : (
               <p className="rc-muted">No published workouts yet.</p>
             )}
             {!!data.history?.length && <EarlierStarts history={data.history} />}
+            <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
+            <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} />
           </section>
         </div>
       )}
@@ -182,21 +186,21 @@ export function PersonPage() {
   const { id = "" } = useParams();
   const { data, loading, error, missing, retry } = useRacing<PersonData>(`/api/public/racing/people/${encodeURIComponent(id)}`);
   if (missing) return notPublished("person");
-  const kind = data?.person.kind ?? "";
+  const kind = data?.person?.kind ?? "";
   return (
     <div className="rc-page">
       <RacingHead
         eyebrow={kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "Connections"}
-        title={data?.person.name ?? "Profile"}
-        sub={data?.person.country}
-        actions={data ? <FollowButtons target="person" id={data.person.id} name={data.person.name} /> : undefined}
+        title={data?.person?.name ?? "Profile"}
+        sub={data?.person?.country}
+        actions={data?.person ? <FollowButtons target="person" id={data.person.id} name={data.person.name} /> : undefined}
       />
       <LoadNotice loading={loading && !data} error={error} retry={retry} />
-      {data && (
+      {data?.person && (
         <div className="rc-profile-main">
           <h2 className="rc-section-title">Record on Stayblz</h2>
-          <StatTiles stats={data.stats} />
-          {data.byYear.length > 1 && (
+          {data.stats && <StatTiles stats={data.stats} />}
+          {Array.isArray(data.byYear) && data.byYear.length > 1 && (
             <div className="table-wrap rc-table-wrap">
               <table className="data rc-table">
                 <caption className="sr-only">Record by year</caption>
@@ -228,9 +232,9 @@ export function PersonPage() {
             </div>
           )}
           <h2 className="rc-section-title">Upcoming</h2>
-          {data.upcoming.length ? <StartsTable starts={data.upcoming} show="person" /> : <p className="rc-muted">No published entries ahead.</p>}
+          {Array.isArray(data.upcoming) && data.upcoming.length ? <StartsTable starts={data.upcoming} show="person" /> : <p className="rc-muted">No published entries ahead.</p>}
           <h2 className="rc-section-title">Recent results</h2>
-          <StartsTable starts={data.recent} show="person" />
+          <StartsTable starts={Array.isArray(data.recent) ? data.recent : []} show="person" />
         </div>
       )}
     </div>

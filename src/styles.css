@@ -101,7 +101,15 @@
 .profile-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 18px; }
 .profile-fields label { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
 .profile-fields :is(input,select) { width: 100%; min-width: 0; padding: 12px; background: var(--input-bg); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; font-size: 16px; }
-html, body, #root { height: 100%; }
+html, body, #root {
+  height: 100%;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+}
+/* Same colour as the splash, so the home-indicator strip is never the browser's white. */
+html { background-color: #08170f; }
+html[data-theme="light"] { background-color: #eef2f9; }
 
 body {
   margin: 0;
@@ -137,6 +145,8 @@ input, select { font: inherit; }
 .login-cover {
   position: relative;
   min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
   display: grid;
   align-items: center;
   justify-items: end;
@@ -261,7 +271,12 @@ input, select { font: inherit; }
 
 /* ————— App shell ————— */
 
-.shell { display: flex; min-height: 100vh; }
+.shell {
+  display: flex;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+}
 
 .sidebar {
   width: var(--sidebar-w);
@@ -274,6 +289,7 @@ input, select { font: inherit; }
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   overflow-y: auto;
 }
 

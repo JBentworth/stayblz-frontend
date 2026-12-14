@@ -124,7 +124,7 @@ export const FOALED_COUNTRIES: Option[] = [{ value: "US", label: "United States"
 
 /* ---------- Formatting ---------- */
 export const labelOf = (list: Option[], value: string) => list.find((o) => o.value === value)?.label ?? value;
-export const breedLabel = (v: string) => labelOf(BREEDS, v);
+export const breedLabel = (v: string) => (v ? labelOf(BREEDS, v) : "Breed not set");
 
 export function money(cents: number | null | undefined, currency = "USD", digits = 0) {
   if (cents === null || cents === undefined) return "";
@@ -144,6 +144,13 @@ export const hands = (inches: number | null | undefined) => (inches ? `${Math.fl
 export const HEIGHTS: Option[] = Array.from({ length: 33 }, (_, i) => 48 + i).map((n) => ({ value: String(n), label: hands(n) }));
 
 export const ageOf = (foaled: number | null) => (foaled ? new Date().getFullYear() - foaled : null);
+
+/** "1 yr", "12 yrs", or nothing when the year is missing. */
+export function ageLabel(foaled: number | null) {
+  const years = ageOf(foaled);
+  if (years === null || years < 0) return "";
+  return years === 1 ? "1 yr" : `${years} yrs`;
+}
 
 export function recordText(r: RaceRecord | null | undefined) {
   if (!r || r.starts === undefined) return "";

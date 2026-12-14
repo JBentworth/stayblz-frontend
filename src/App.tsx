@@ -48,6 +48,7 @@ const StayblzData = page(() => import("./pages/StayblzData"));
 const MemberProfile = page(() => import("./pages/MemberProfile"));
 const HorseProfile = page(() => import("./pages/HorseProfile"));
 const CommunityPost = page(() => import("./pages/CommunityPost"));
+const PublicPost = page(() => import("./pages/PublicPost"));
 const AccountSecurity = page(() => import("./pages/account/AccountSecurity"));
 const AccountPreferences = page(() => import("./pages/account/AccountPreferences"));
 const AccountNotifications = page(() => import("./pages/account/AccountNotifications"));
@@ -55,6 +56,7 @@ const Paddock = page(() => import("./pages/Paddock"));
 const GuestPaddock = page(() => import("./pages/Paddock").then((m) => ({ default: m.GuestPaddock })));
 const Stallions = page(() => import("./pages/Stallions"));
 const StayblzTV = page(() => import("./pages/StayblzTV"));
+const WorkoutHorsePage = page(() => import("./pages/WorkoutHorse"));
 const Billing = page(() => import("./pages/Billing"));
 const BillingInvoice = page(() => import("./pages/BillingInvoice"));
 const PayLink = page(() => import("./pages/PayLink"));
@@ -74,6 +76,14 @@ const UpdatesAdmin = page(() => import("./pages/admin/UpdatesAdmin"));
 const RacingAdmin = page(() => import("./pages/admin/RacingAdmin"));
 const RaceDayEditor = page(() => import("./pages/admin/RaceDayEditor"));
 const BillingAdmin = page(() => import("./pages/admin/BillingAdmin"));
+const CarePage = page(() => import("./care/CarePage"));
+const InvitesPage = page(() => import("./care/InvitesPage"));
+const InvitePage = page(() => import("./care/InvitePage"));
+const Auctions = page(() => import("./pages/Auctions"));
+const CatalogPage = page(() => import("./components/auction/CatalogPage"));
+const SaleCatalogRoute = page(() => import("./components/auction/SaleCatalogPage"));
+const CatalogLookupRoute = page(() => import("./components/auction/CatalogLookupPage"));
+const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
 
 // Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
 if (sessionHint() === "in") Dashboard.preload();
@@ -107,14 +117,16 @@ function SignedInHome() {
   return <Navigate to={signedInDestination(state)} replace />;
 }
 
+/** Log in, then open the page that was asked for (a shared horse, a bill, TV, and so on). */
+function AskToLogIn() {
+  const { pathname, search } = useLocation();
+  return <Navigate to="/login" replace state={{ destination: `${pathname}${search}` }} />;
+}
+
 /** Signed out: known app pages go to log in; anything else is a real "not found". */
 function SignedOutFallback() {
   const { pathname } = useLocation();
-  return isAppPath(pathname) ? (
-    <Navigate to="/login" replace />
-  ) : (
-    <StatusPage kind="not-found" standalone />
-  );
+  return isAppPath(pathname) ? <AskToLogIn /> : <StatusPage kind="not-found" standalone />;
 }
 
 export default function App() {
@@ -156,7 +168,7 @@ export default function App() {
         <Route path="/legal" element={<Legal kind="all" />} />
         <Route path="/updates" element={<Updates />} />
         <Route path="/updates/:slug" element={<UpdatePost />} />
-        <Route path="/updates/manage/*" element={<Navigate to="/login" replace />} />
+        <Route path="/updates/manage/*" element={<AskToLogIn />} />
         <Route path="/bulletin" element={<Navigate to="/updates" replace />} />
         <Route path="/auth/confirm" element={<AuthConfirm />} />
         <Route path="/auth/not-me" element={<NotMe />} />
@@ -182,6 +194,10 @@ export default function App() {
             <GuestPaddock />
           }
         />
+        {/* A feed post shared outside Stayblz. Logged-out visitors can read it. */}
+        <Route path="/p/:id" element={<PublicPost />} />
+        <Route path="/care/invite/:token" element={<InvitePage />} />
+        <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="*" element={<SignedOutFallback />} />
       </Routes>
       </Suspense>
@@ -233,11 +249,16 @@ export default function App() {
         <Route path="/account/preferences" element={<AccountPreferences />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
         <Route path="/account/horses" element={<MyHorses />} />
+        <Route path="/account/horses/:horseId/care" element={<CarePage />} />
+        <Route path="/care/invites" element={<InvitesPage />} />
+        <Route path="/care/invite/:token" element={<InvitePage />} />
+        <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
         <Route path="/stayblz-data" element={<StayblzData />} />
         <Route path="/community/people/:id" element={<MemberProfile />} />
         <Route path="/community/horses/:id" element={<HorseProfile />} />
         <Route path="/community/posts/:id" element={<CommunityPost />} />
+        <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/updates" element={<Updates />} />
         <Route path="/updates/:slug" element={<UpdatePost />} />
         {/* Admin tools for posts live inside Updates (one menu entry). The API checks the role again. */}
@@ -305,6 +326,12 @@ export default function App() {
         <Route path="/my-racing" element={<MyRacing />} />
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/stallions/*" element={<Stallions />} />
+        <Route path="/workout-horses/:id" element={<WorkoutHorsePage />} />
+        <Route path="/tv/workouts/:workoutId" element={<StayblzTV />} />
+        <Route path="/auctions/*" element={<Auctions />} />
+        <Route path="/auction/hips/:id" element={<CatalogPage />} />
+        <Route path="/auction/catalog/hip/:hipId" element={<CatalogLookupRoute />} />
+        <Route path="/auction/catalog/:horseId/:pageId" element={<SaleCatalogRoute />} />
         <Route path="/tv" element={<StayblzTV />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}
         <Route path="/subscription" element={<Navigate to="/billing/plans" replace />} />
@@ -380,6 +407,7 @@ export default function App() {
             <Route path="/admin/racing" element={<RacingAdmin />} />
             <Route path="/admin/racing/days/:id" element={<RaceDayEditor />} />
             <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
+            <Route path="/admin/auction" element={canUse(user, "superadmin") ? <AuctionAdmin /> : <StatusPage kind="not-found" />} />
           </>
         )}
         <Route

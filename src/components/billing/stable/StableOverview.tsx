@@ -8,6 +8,9 @@ const rateText = (r: { bps: number; fixed: number; cap: number }) =>
 /** The stable's money at a glance: balance, what's owed, what's waiting to be billed, recent payments. */
 export default function StableOverview({ data }: { data: StableOverviewData }) {
   const { balance, invoices, charges, merchant, settings } = data;
+  if (!balance || !invoices || !charges) {
+    return <p className="bl-muted">Billing details couldn't be read. Refresh the page to try again.</p>;
+  }
   return (
     <>
       {!merchant && (

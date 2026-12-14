@@ -10,6 +10,8 @@
   --ws-header: #153e2e;
   --ws-sidebar: 218px;
   min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
   background: var(--ws-bg);
   color: var(--ws-ink);
   display: block;
@@ -425,7 +427,7 @@
   margin: 0 0 15px 12px;
 }
 .ws-dialog h2 {
-  font-family: Georgia, serif;
+  font-family: Archivo, system-ui, sans-serif;
   font-size: 30px;
   line-height: 1.2;
   margin: 20px 0;

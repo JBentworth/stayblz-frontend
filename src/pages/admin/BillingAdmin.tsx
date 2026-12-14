@@ -47,12 +47,12 @@ export default function BillingAdmin() {
       )}
       {section === "" && (data ? <AdminOverview summary={data.summary} onRun={async () => { await adminApi.run(); await summary.reload(); }} /> : !summary.error && <p className="bl-muted" role="status">Loading…</p>)}
       {section === "payments" && <AdminPayments />}
-      {section === "subscriptions" && <AdminSubscriptions testMode={data?.settings.mode !== "live"} />}
+      {section === "subscriptions" && <AdminSubscriptions testMode={data?.settings?.mode !== "live"} />}
       {section === "plans" && <AdminCatalog />}
       {section === "codes" && <AdminCoupons />}
       {section === "access" && <AdminGrants />}
       {section === "settings" &&
-        (data ? (
+        (data?.settings ? (
           <AdminSettings key={data.settings.updatedAt} settings={data.settings} provider={data.provider} superadmin={user?.role === "superadmin"} onSaved={() => void summary.reload()} />
         ) : (
           !summary.error && <p className="bl-muted" role="status">Loading…</p>

@@ -6,6 +6,9 @@ import { useTheme } from "../../theme";
 import { useUpdates } from "../../components/updates/UpdatesContext";
 import type { User } from "../../types";
 import AccountHeader from "./AccountNav";
+import MembershipCard from "../../registry/MembershipCard";
+import { useFeatures } from "../../features/flags";
+import { AlertHost, useTvAlertToggle } from "../../tv/tvAlerts";
 
 export default function AccountPreferences() {
   const { user, acceptUser } = useAuth();
@@ -14,6 +17,8 @@ export default function AccountPreferences() {
   const [marketing, setMarketing] = useState(!!user?.preferences?.marketingOptIn);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const features = useFeatures();
+  const alerts = useTvAlertToggle();
 
   async function saveMarketing(next: boolean) {
     setMarketing(next);
@@ -31,6 +36,7 @@ export default function AccountPreferences() {
 
   return (
     <>
+      <AlertHost />
       <AccountHeader title="Preferences" intro="How Stayblz looks and what it tells you about." />
       <div className="acct-sections">
       <section className="panel account-profile acct-section" aria-labelledby="look-title">
@@ -64,6 +70,15 @@ export default function AccountPreferences() {
             </small>
           </span>
         </label>
+        {features.tvAlerts && (
+          <label className="acct-toggle">
+            <input type="checkbox" checked={alerts.enabled} onChange={(event) => void alerts.setEnabled(event.target.checked)} />
+            <span>
+              TV alerts
+              <small>Bells on Stayblz TV and horse pages. Turn this off to pause every TV alert.</small>
+            </span>
+          </label>
+        )}
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -71,6 +86,7 @@ export default function AccountPreferences() {
         )}
         {notice && <p role="status">{notice}</p>}
       </section>
+      {features.registryMemberships && <MembershipCard />}
       </div>
     </>
   );

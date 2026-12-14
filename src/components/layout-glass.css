@@ -46,7 +46,8 @@
 
 .gx-shell[data-theme="dark"],
 .gx-drawer[data-theme="dark"],
-html[data-theme="dark"] .gx-layer {
+html[data-theme="dark"] .gx-layer,
+.gx-layer[data-theme="dark"] {
   /* Deep forest green: #15321f at the top fading to #08170f at the bottom */
   --gx-bg: #08170f;
   --gx-bg-solid: #0d2318;
@@ -88,6 +89,7 @@ html[data-theme="dark"] .gx-layer {
   position: relative;
   isolation: isolate;
   min-height: 100vh;
+  min-height: -webkit-fill-available;
   min-height: 100dvh;
   display: grid;
   grid-template-columns: var(--gx-side-w) minmax(0, 1fr);
@@ -355,8 +357,8 @@ html[data-theme="dark"] .gx-layer {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   border: 1px solid transparent;
   background: transparent;
@@ -583,13 +585,14 @@ html[data-theme="dark"] .gx-layer {
   box-shadow: 0 4px 12px -4px rgba(244, 63, 94, 0.8);
 }
 
-/* Stable workspace disclosure */
+/* Stable workspace disclosure. It is the first item in the menu, so it does not need the gap that separated it from the group above. */
 .gx-workspace {
   margin: 10px 0 2px;
   border-radius: 14px;
   border: 1px solid var(--gx-border);
   background: var(--gx-field);
 }
+.gx-nav > .gx-workspace:first-child { margin-top: 0; }
 .gx-workspace summary {
   display: flex;
   align-items: center;
@@ -912,8 +915,22 @@ html[data-theme="dark"] .gx-layer {
     row-gap: 0;
   }
   .gx-shell.has-tabbar { --gx-tabbar-space: calc(86px + env(safe-area-inset-bottom)); }
+  /* Paint the home-indicator strip in the app colour. The tab bar floats above it. */
+  .gx-shell.has-tabbar::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--gx-bg);
+    z-index: 44;
+    pointer-events: none;
+  }
   .gx-mobile-only { display: inline-grid !important; }
   .gx-sidebar { display: none; }
+  /* The header already has the back arrow. The in-page chip ("Overview") is the desktop control. */
+  .gx-pagebar { display: none; }
 
   .gx-header {
     top: 0;
@@ -941,13 +958,35 @@ html[data-theme="dark"] .gx-layer {
 
   .gx-main {
     grid-column: 1;
-    padding: 14px 12px var(--gx-tabbar-space);
+    /* Extra room past the tab bar so the footer links clear it after the page is scrolled to the end. */
+    padding: 14px 12px calc(var(--gx-tabbar-space) + 28px);
   }
   .gx-main.is-app {
     height: calc(100dvh - var(--gx-header-h) - 8px - env(safe-area-inset-top));
     padding: 8px 0 var(--gx-tabbar-space);
   }
-  .gx-footer { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
+  /* Wordmark, then the links. The main padding keeps this whole block
+     above the tab bar instead of letting the links slide underneath it. */
+  .gx-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 12px 12px;
+    max-width: 100%;
+  }
+  .gx-footer-brand { flex: none; gap: 8px; }
+  .gx-footer-brand span { display: none; }
+  .gx-footer-links {
+    width: 100%;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .gx-footer-links a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 8px;
+  }
 
   .gx-tabbar {
     position: fixed;
@@ -1036,7 +1075,6 @@ html[data-theme="dark"] .gx-layer {
 
 @media (max-width: 380px) {
   .gx-brand-text { letter-spacing: 0.1em; }
-  .gx-icon-btn { width: 36px; }
 }
 
 /* Hover only where there is a pointer that hovers */
@@ -1176,6 +1214,21 @@ html[data-theme="dark"] .gx-layer {
 .gx-suggest-status-chip.is-retired,
 .gx-suggest-status-chip.is-resting { color: var(--gx-muted); background: var(--gx-field-strong); }
 .gx-suggest-status-chip.is-injured { color: var(--gx-danger); background: color-mix(in srgb, var(--gx-danger) 12%, transparent); }
+.gx-catalog-lines strong,
+.gx-catalog-lines small { white-space: normal; overflow: visible; text-overflow: unset; }
+.gx-catalog-reason {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  font-size: 0.72rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
 .gx-suggest-foot { padding: 4px 0 2px; border-top: 1px solid var(--gx-border); }
 .gx-suggest-foot .gx-suggest-row { min-height: 46px; }
 .gx-suggest-foot .gx-suggest-icon { width: 32px; height: 32px; background: var(--gx-field-strong); color: var(--gx-text-2); }

@@ -64,7 +64,7 @@ export default function Stables() {
           signal: controller.signal,
         })
         .then((d) => {
-          if (!controller.signal.aborted) setMembers(d.members);
+          if (!controller.signal.aborted) setMembers(Array.isArray(d.members) ? d.members : []);
         }),
       canManage
         ? stableApi
@@ -73,7 +73,7 @@ export default function Stables() {
               { signal: controller.signal },
             )
             .then((d) => {
-              if (!controller.signal.aborted) setInvites(d.invitations);
+              if (!controller.signal.aborted) setInvites(Array.isArray(d.invitations) ? d.invitations : []);
             })
         : Promise.resolve(),
     ]).catch((reason) => {

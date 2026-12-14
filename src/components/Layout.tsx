@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { loadFeatures } from "../features/flags";
 import {
   Link,
   NavLink,
@@ -116,6 +117,13 @@ const MarketIcon = () => (
   <svg {...ICON_PROPS}>
     <path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" />
     <circle cx="7.5" cy="7.5" r="1.5" />
+  </svg>
+);
+/** A sale catalog (Auctions). */
+const AuctionIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M6 3h9a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z" />
+    <path d="M9 8h6M9 12h6" />
   </svg>
 );
 /** A horse's head (Stayblz Stallions). */
@@ -260,6 +268,7 @@ const GROUPS = [
       { to: "/community", label: "Feeds", icon: <FeedIcon /> },
       { to: "/marketplace", label: "Marketplace", icon: <MarketIcon /> },
       { to: "/stallions", label: "Stallions", icon: <StallionIcon /> },
+      { to: "/auctions", label: "Auctions", icon: <AuctionIcon /> },
       { to: "/tv", label: TV_NAME, icon: <TvIcon /> },
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
     ],
@@ -325,6 +334,10 @@ export default function Layout() {
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [scrolled, setScrolled] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    void loadFeatures();
+  }, []);
 
   // Press "/" anywhere (outside a text field) to jump to search.
   useEffect(() => {
@@ -450,39 +463,6 @@ export default function Layout() {
 
   const navigation = (
     <nav className="gx-nav" aria-label="Main">
-      {SHOW_PP_NAV && (
-        <PPNavigation
-          collapsed={collapsed}
-          onNavigate={closeMenu}
-          onExpand={() => setCollapsed(false)}
-        />
-      )}
-      {GROUPS.map((g) => (
-        <Fragment key={g.label}>
-          <div className="gx-nav-group">
-            <span className="gx-label">{g.label}</span>
-          </div>
-          {g.items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to !== "/messages" && item.to !== "/community" && item.to !== "/paddock"}
-              aria-label={
-                navBadge[item.to]
-                  ? `${item.label} (${navBadge[item.to]} unread)`
-                  : item.label
-              }
-              title={collapsed ? item.label : undefined}
-              className={itemClass}
-              onClick={closeMenu}
-            >
-              <span className="gx-nav-icon">{item.icon}</span>
-              <span className="gx-label">{item.label}</span>
-              {badge(navBadge[item.to])}
-            </NavLink>
-          ))}
-        </Fragment>
-      ))}
       <details
         className="gx-workspace"
         open={WORKSPACE_ITEMS.some((item) => item.to === path || (item.to === "/workspace/billing" && path.startsWith("/workspace/billing/"))) || undefined}
@@ -532,6 +512,49 @@ export default function Layout() {
           ))}
         </div>
       </details>
+      {SHOW_PP_NAV && (
+        <PPNavigation
+          collapsed={collapsed}
+          onNavigate={closeMenu}
+          onExpand={() => setCollapsed(false)}
+        />
+      )}
+      {GROUPS.map((g) => (
+        <Fragment key={g.label}>
+          <div className="gx-nav-group">
+            <span className="gx-label">{g.label}</span>
+          </div>
+          {g.items.map((item) => {
+            const horseProfile = path.startsWith("/community/horses/");
+            const active = item.to === "/account/horses"
+              ? path === item.to || path.startsWith("/account/horses/") || horseProfile
+              : item.to === "/community"
+                ? path === "/community" || path.startsWith("/community/people")
+                : item.to === "/messages" || item.to === "/paddock"
+                  ? path === item.to || path.startsWith(`${item.to}/`)
+                  : path === item.to;
+            return (
+            <Link
+              key={item.to}
+              to={item.to}
+              aria-current={active ? "page" : undefined}
+              aria-label={
+                navBadge[item.to]
+                  ? `${item.label} (${navBadge[item.to]} unread)`
+                  : item.label
+              }
+              title={collapsed ? item.label : undefined}
+              className={itemClass({ isActive: active })}
+              onClick={closeMenu}
+            >
+              <span className="gx-nav-icon">{item.icon}</span>
+              <span className="gx-label">{item.label}</span>
+              {badge(navBadge[item.to])}
+            </Link>
+            );
+          })}
+        </Fragment>
+      ))}
       <div className="gx-nav-group">
         <span className="gx-label">Support</span>
       </div>
@@ -697,7 +720,11 @@ export default function Layout() {
             value={query}
             autoComplete="off"
             onFocus={() => setSuggestOpen(true)}
-            onBlur={() => setSuggestOpen(false)}
+            onBlur={(e) => {
+              const next = e.relatedTarget;
+              if (next instanceof Node && e.currentTarget.closest("form")?.contains(next)) return;
+              setSuggestOpen(false);
+            }}
             onChange={(e) => {
               setQuery(e.target.value);
               setSuggestOpen(true);
@@ -958,7 +985,7 @@ export default function Layout() {
             <NavLink
               key={tab.to}
               to={tab.to}
-              end={tab.to !== "/messages" && tab.to !== "/community"}
+              end={tab.to !== "/messages"}
               className={({ isActive }) => `gx-tab${isActive ? " active" : ""}`}
               aria-label={
                 navBadge[tab.to] ? `${tab.label} (${navBadge[tab.to]} unread)` : tab.label

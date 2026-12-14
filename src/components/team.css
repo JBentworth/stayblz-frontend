@@ -10,8 +10,7 @@
 }
 .team-card h2 {
   font:
-    26px Georgia,
-    serif;
+    26px Archivo, system-ui, sans-serif;
   margin-bottom: 16px;
 }
 .team-card h3 {
@@ -112,8 +111,7 @@
 }
 .horse-editor h2 {
   font:
-    26px Georgia,
-    serif;
+    26px Archivo, system-ui, sans-serif;
 }
 .horse-editor-fields {
   display: grid;

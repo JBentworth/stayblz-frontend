@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { stallionsApi } from "./api";
+import { FarmContactList } from "./listing";
 import { MARE_STATUS, METHODS, REQUEST_STATUS, dateText, labelOf } from "./options";
 import { StallionPhoto } from "./StallionCard";
 import StallionsNav from "./StallionsNav";
@@ -110,6 +111,7 @@ function RequestRow({ r, side, onChange }: { r: BreedingRequest; side: "received
   const [note, setNote] = useState(r.ownerNote ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const held = r.status === "held" || r.held === true;
   const status = REQUEST_STATUS.find((s) => s.value === r.status);
 
   async function save(change: { status?: string; ownerNote?: string }) {
@@ -135,12 +137,12 @@ function RequestRow({ r, side, onChange }: { r: BreedingRequest; side: "received
             {!r.stallionId && <small> (no longer listed)</small>}
           </h2>
           <p className="st-muted">
-            {side === "received" ? `From ${r.senderName}` : `To ${r.ownerName ?? "the owner"}`} · {dateText(r.createdAt)}
+            {side === "received" ? `From ${r.senderName}` : `To ${r.ownerName || (held ? "the farm" : "the owner")}`} · {dateText(r.createdAt)}
             {r.seasonYear ? ` · ${r.seasonYear} season` : ""}
             {r.method ? ` · ${labelOf(METHODS, r.method)}` : ""}
           </p>
         </div>
-        <span className={`st-tag is-${tone(r.status)}`}>{side === "sent" ? status?.sender : status?.label}</span>
+        <span className={`st-tag is-${held ? "warn" : tone(r.status)}`}>{held ? "Waiting on the farm" : side === "sent" ? status?.sender : status?.label}</span>
       </div>
       <dl className="st-request-mare">
         <div>
@@ -172,6 +174,12 @@ function RequestRow({ r, side, onChange }: { r: BreedingRequest; side: "received
         )}
       </dl>
       {r.message && <blockquote className="st-request-message">{r.message}</blockquote>}
+      {held && (
+        <div>
+          <p className="st-muted">This wasn't sent as a chat. Contact the farm directly. They'll see the request if they claim the listing.</p>
+          <FarmContactList contact={r.farmContact} />
+        </div>
+      )}
       <div className="st-request-actions">
         {r.conversationId && (
           <Link to={`/messages/${r.conversationId}`} className="btn btn-quiet">
@@ -183,7 +191,7 @@ function RequestRow({ r, side, onChange }: { r: BreedingRequest; side: "received
             Check the mating
           </Link>
         )}
-        {side === "received" && (
+        {side === "received" && !held && (
           <label className="st-field st-inline">
             <span>Status</span>
             <select value={r.status} disabled={saving} onChange={(e) => void save({ status: e.target.value })}>
@@ -196,7 +204,7 @@ function RequestRow({ r, side, onChange }: { r: BreedingRequest; side: "received
           </label>
         )}
       </div>
-      {side === "received" && (
+      {side === "received" && !held && (
         <div className="st-request-note">
           <label className="st-field">
             <span>
@@ -211,7 +219,7 @@ function RequestRow({ r, side, onChange }: { r: BreedingRequest; side: "received
           )}
         </div>
       )}
-      {side === "received" && <p className="st-muted">The breeder sees the status (as “{status?.sender}”), never your note.</p>}
+      {side === "received" && !held && <p className="st-muted">The breeder sees the status (as “{status?.sender}”), never your note.</p>}
       {error && (
         <p className="st-alert is-error" role="alert">
           {error}

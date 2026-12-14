@@ -27,16 +27,20 @@ export class ApiError extends Error {
   status: number;
   code?: string;
   retryAfterSeconds: number;
+  /** The JSON body, when the API sent one. Empty when the response was not JSON. */
+  details: Record<string, unknown>;
   constructor(
     status: number,
     message: string,
     code?: string,
     retryAfterSeconds = 0,
+    details: Record<string, unknown> = {},
   ) {
     super(message);
     this.status = status;
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.details = details;
   }
 }
 
@@ -221,6 +225,7 @@ async function request<T>(
             ? "rate_limited"
             : undefined,
       Math.ceil(retry),
+      details,
     );
   }
   return data as T;
@@ -269,6 +274,7 @@ export async function apiRaw(path: string, init: RequestInit = {}, renewed = fal
         : wordsFor(res.status, Math.ceil(retry)),
       typeof details.code === "string" ? details.code : undefined,
       Math.ceil(retry),
+      details,
     );
   }
   return res;

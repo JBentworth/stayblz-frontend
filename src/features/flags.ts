@@ -1,0 +1,104 @@
+/**
+ * Feature switches from GET /api/features. Each care-network feature can be
+ * turned off without a deploy. A missing key, or a failed request, stays on.
+ */
+import { useEffect, useState } from "react";
+import { api } from "../api";
+
+export type FeatureFlags = {
+  ownershipStates: boolean;
+  transfers: boolean;
+  breedConfirmation: boolean;
+  registryMemberships: boolean;
+  registryFilings: boolean;
+  matingMareInventory: boolean;
+  registryDocumentCenter: boolean;
+  stallionBreedingReport: boolean;
+  workoutVideos: boolean;
+  /** Upcoming GET/POST/DELETE /api/tv/alerts. A missing key stays on. */
+  tvAlerts: boolean;
+  /** GET /api/workout-horses. Off means the page is not found. A missing key stays on. */
+  workoutHorseIndex: boolean;
+  /** On-demand sale catalog lookup. A missing key stays off until the backend sends true. */
+  catalogLookup: boolean;
+  /** Pay-per-page unlock for a catalog hip. A missing key stays off. */
+  catalogPaywall: boolean;
+  aiMarkings: boolean;
+  filingWizard: boolean;
+};
+
+const ON: FeatureFlags = {
+  ownershipStates: true,
+  transfers: true,
+  breedConfirmation: true,
+  registryMemberships: true,
+  registryFilings: true,
+  matingMareInventory: true,
+  registryDocumentCenter: true,
+  stallionBreedingReport: true,
+  workoutVideos: true,
+  tvAlerts: true,
+  workoutHorseIndex: true,
+  catalogLookup: false,
+  catalogPaywall: false,
+  aiMarkings: true,
+  filingWizard: true,
+};
+
+const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
+
+/** True only when /api/features says tvAlerts is on. A missing key must not call the alerts API. */
+let alertsOnServer = false;
+
+export function tvAlertsOnServer() {
+  return alertsOnServer;
+}
+
+let cache: FeatureFlags | null = null;
+let pending: Promise<FeatureFlags> | null = null;
+
+function readFlags(body: unknown): FeatureFlags {
+  const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  const source = raw.features && typeof raw.features === "object" ? (raw.features as Record<string, unknown>) : raw;
+  const next = { ...ON };
+  for (const key of KEYS) {
+    if (source[key] === false) next[key] = false;
+  }
+  alertsOnServer = source.tvAlerts === true;
+  next.catalogLookup = source.catalogLookup === true || source.FEATURE_CATALOG_LOOKUP === true;
+  next.catalogPaywall = source.catalogPaywall === true || source.FEATURE_CATALOG_PAYWALL === true;
+  return next;
+}
+
+/** One request for the whole app. Later callers share the same result. */
+export function loadFeatures(): Promise<FeatureFlags> {
+  if (cache) return Promise.resolve(cache);
+  if (!pending) {
+    pending = api
+      .get<Record<string, unknown>>("/api/features")
+      .then((body) => {
+        cache = readFlags(body);
+        return cache;
+      })
+      .catch(() => {
+        alertsOnServer = false;
+        cache = ON;
+        return cache;
+      });
+  }
+  return pending;
+}
+
+export function useFeatures(): FeatureFlags {
+  const [flags, setFlags] = useState<FeatureFlags>(cache ?? ON);
+  useEffect(() => {
+    let live = true;
+    loadFeatures().then((next) => {
+      if (live) setFlags(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return flags;
+}

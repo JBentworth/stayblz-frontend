@@ -7,6 +7,8 @@ const prefixes = [
   "/racing-records",
   "/racing",
   "/admin",
+  "/auction",
+  "/auctions",
   "/messages",
   "/team-messages",
   "/paddock",
@@ -27,9 +29,14 @@ const prefixes = [
   "/marketplace",
   "/stallions",
   "/tv",
+  "/workout-horses",
   "/stayblz-data",
   "/subscription",
   "/billing",
+  "/community",
+  "/tasks",
+  "/welcome",
+  "/care/invites",
 ];
 
 export const isAppPath = (pathname: string) =>

@@ -99,7 +99,7 @@ async function api(page: Page, me: Record<string, unknown>, extra?: (path: strin
 test("entries list cards by date and lead to the card, race chart and horse page", async ({ page }) => {
   await api(page, member);
   await page.goto(`/entries?date=2099-04-30`);
-  await expect(page.getByRole("heading", { name: /No racing published/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /No race cards for/ })).toBeVisible();
   await page.getByRole("button", { name: /Saturday|Friday|May 1|1 May/ }).last().click();
   await expect(page).toHaveURL(new RegExp(`date=${DATE}`));
   await expect(page.getByRole("link", { name: "Test Park" })).toBeVisible();
@@ -120,6 +120,12 @@ test("entries list cards by date and lead to the card, race chart and horse page
 
 test("results only list official races; unpublished pages say so plainly", async ({ page }) => {
   await api(page, member);
+  await page.goto("/results?date=2099-06-01");
+  await expect(page.getByRole("button", { name: /Latest results/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Next cards/ })).toHaveCount(0);
+  await page.goto("/results?date=2099-04-30");
+  await expect(page.getByText("No earlier day on Stayblz has results.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "See entries" })).toBeVisible();
   await page.goto(`/results?date=${DATE}`);
   await expect(page.getByText("1st Alpha Fixture")).toBeVisible();
   await expect(page.getByText("Fixture Stakes")).toHaveCount(0);

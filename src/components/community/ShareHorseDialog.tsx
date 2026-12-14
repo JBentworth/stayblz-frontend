@@ -9,7 +9,7 @@ import { TopLayer } from "./HorseShare";
 /**
  * My horses → Share: posts one horse to the Feed with an optional caption. The post shows the
  * horse's name, breed and current photos and videos. A private horse is shared only after the
- * owner agrees to make it visible to everyone; a followers-only horse is shared to followers.
+ * owner agrees to make it visible to everyone. The post itself can be shared with a public link.
  */
 export default function ShareHorseDialog({
   horse,
@@ -26,9 +26,7 @@ export default function ShareHorseDialog({
 }) {
   const level: Visibility = !horse.visibility || horse.visibility === "inherit" ? inventoryVisibility : horse.visibility;
   const isPrivate = level === "private";
-  const followersOnly = level === "followers";
   const [body, setBody] = useState("");
-  const [audience, setAudience] = useState<"members" | "followers">(followersOnly ? "followers" : "members");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -40,7 +38,7 @@ export default function ShareHorseDialog({
     try {
       await community.shareHorse(horse.id, {
         body: body.trim(),
-        visibility: followersOnly ? "followers" : audience,
+        visibility: "members",
         makeVisible: isPrivate || undefined,
       });
       setDone(true);
@@ -97,18 +95,7 @@ export default function ShareHorseDialog({
             />
           </label>
 
-          <label className="cm-field">
-            <span>Who can see this post</span>
-            <select
-              value={followersOnly ? "followers" : audience}
-              disabled={followersOnly}
-              onChange={(e) => setAudience(e.target.value as "members" | "followers")}
-            >
-              <option value="members">Everyone</option>
-              <option value="followers">Followers</option>
-            </select>
-            {followersOnly && <small className="cm-hint">This horse is visible to your followers only, so the post is too.</small>}
-          </label>
+          <p className="cm-hint">Posts can be shared with a public link.</p>
 
           {error && <p className="cm-error" role="alert">{error}</p>}
 

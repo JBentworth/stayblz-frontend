@@ -77,6 +77,24 @@ export type Horse = {
   stats: HorseStats;
   /** The viewer owns it: as its lead owner or as a co-owner. */
   mine: boolean;
+  /** True only when a Jockey Club or AQHA filing is on file. `owned` is the old name for the same flag. */
+  registryDocumented?: boolean;
+  /** Same boolean as `registryDocumented`. A listing is not ownership. */
+  owned?: boolean;
+  /** Shown with every ownership response. */
+  disclaimer?: string;
+  /** Present when the horse payload includes the care-network state. */
+  ownershipStatus?: "unverified" | "claim_pending" | "held" | "registry_documented" | "rejected";
+  /** JC or AQHA, when a filing is on the horse. */
+  registry?: string;
+  registrationNumber?: string;
+  ownershipFrozen?: boolean;
+  /** True only when the registry filing matched the breed. An unconfirmed breed stays editable. */
+  breedConfirmed?: boolean;
+  /** True when a breed is filled in and the registry has not confirmed it. */
+  breedConfirmationNeeded?: boolean;
+  breedConfirmStatus?: "in_review" | "confirmed" | "no_match" | null;
+  breedConfirmReason?: string;
   /** Owners only: lead owner (added the horse) or co-owner. */
   role?: HorseRole | null;
   /** Owners only: co-owners' edits to details and races wait for another owner's OK. */
@@ -195,10 +213,19 @@ export type Post = {
     fieldSize: number | null;
     earningsCents?: number;
   } | null;
-  visibility: "members" | "followers";
+  visibility: "members" | "followers" | "public";
+  /**
+   * The server says this post may be shared outside Stayblz. Absent on older feeds:
+   * only an explicit true, or visibility "public", turns the share button on.
+   */
+  shareable?: boolean;
+  /** Some responses use this name instead of `shareable`. */
+  public?: boolean;
   createdAt: string;
   editedAt: string | null;
   mine: boolean;
+  /** Labeled sample row for local screenshots. Never set by the API. */
+  example?: boolean;
   author: { id: string; name: string; headline: string };
   horse: {
     id: string;
@@ -211,9 +238,12 @@ export type Post = {
     mediaCount?: number;
   } | null;
   images: { id: string; width: number | null; height: number | null }[];
+  /** Ready-to-show image addresses (public posts). Used instead of `images` when present. */
+  imageUrls?: string[];
   likes: number;
   liked: boolean;
   comments: number;
+  shares?: number;
 };
 export type Comment = { id: string; body: string; createdAt: string; author: { id: string; name: string }; canRemove: boolean };
 export type SearchResults = {
@@ -294,6 +324,9 @@ export const community = {
   createHorse: (input: HorseInput & { share?: boolean; shareText?: string }) =>
     api.post<{ horse: Horse; shared: boolean }>(`${BASE}/horses`, input),
   updateHorse: (id: string, input: HorseInput) => api.patch<{ horse: Horse; pending?: PendingChange }>(`${BASE}/horses/${id}`, input),
+  /** Owner typed the breed. `breed_source` stays owner_entered until a registry filing confirms it. */
+  setOwnerBreed: (id: string, breed: string) =>
+    api.patch<{ horse: Horse; pending?: PendingChange }>(`${BASE}/horses/${id}`, { breed, breed_source: "owner_entered" }),
   removeHorse: (id: string) => api.post<{ ok: true }>(`${BASE}/horses/${id}/remove`, {}),
   removeHorseImage: (horseId: string, imageId: string) =>
     api.post<{ ok: true; coverImageId: string | null }>(`${BASE}/horses/${horseId}/images/${imageId}/remove`, {}),
@@ -338,7 +371,7 @@ export const community = {
   feed: (scope: "all" | "following", before?: string | null, signal?: AbortSignal) =>
     api.get<FeedPage>(`${BASE}/feed${q({ scope, before })}`, { signal }),
   newCount: (scope: "all" | "following", since: string) => api.get<{ count: number }>(`${BASE}/feed/new${q({ scope, since })}`),
-  createPost: (input: { body: string; kind?: "update" | "announcement"; horseId?: string | null; visibility?: "members" | "followers"; imageIds?: string[] }) =>
+  createPost: (input: { body: string; kind?: "update" | "announcement"; horseId?: string | null; visibility?: "members" | "followers"; shareable?: boolean; imageIds?: string[] }) =>
     api.post<{ post: Post }>(`${BASE}/posts`, input),
   editPost: (id: string, body: string) => api.patch<{ post: Post }>(`${BASE}/posts/${id}`, { body }),
   removePost: (id: string) => api.post<{ ok: true }>(`${BASE}/posts/${id}/remove`, {}),

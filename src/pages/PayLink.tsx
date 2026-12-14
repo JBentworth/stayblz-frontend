@@ -40,9 +40,15 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   const load = useCallback(async () => {
     try {
       const r = await api.get<{ invoice: Invoice; canPayOnline?: boolean; processor?: unknown }>(`/api/pay/${encodeURIComponent(token)}`);
+      if (!r.invoice) {
+        setMissing(true);
+        setInvoice(null);
+        return;
+      }
       rememberProcessor(r.processor);
       setOnline(r.canPayOnline !== false);
       setInvoice(r.invoice);
+      setMissing(false);
       setLoadError("");
       setCard((c) => (r.invoice.allowCard ? c : { ...c, kind: "bank" }));
     } catch (e) {

@@ -77,7 +77,7 @@ function PostBody({ slug, signedIn }: { slug: string; signedIn: boolean }) {
   const { user } = useAuth();
   const { data, loading, error, missing, retry } = usePost(slug);
   const articleRef = useRef<HTMLElement>(null);
-  const headings = useMemo(() => headingsOf(data?.update.body ?? ""), [data]);
+  const headings = useMemo(() => headingsOf(data?.update?.body ?? ""), [data]);
   if (loading)
     return (
       <div className="up-post up-skeleton-post" aria-busy="true">
@@ -113,7 +113,7 @@ function PostBody({ slug, signedIn }: { slug: string; signedIn: boolean }) {
         }
       />
     );
-  if (error || !data)
+  if (error || !data?.update)
     return (
       <div className="form-error" role="alert">
         {error || "This post could not be loaded."}{" "}

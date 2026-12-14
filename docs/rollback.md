@@ -1,0 +1,39 @@
+# Rollback
+
+## Stayblz TV
+
+`/tv` leads with the live player, then Live, Replays, Workouts, Sales, and Shows. Alert bells follow `tvAlerts`. The alerts API is called only when `/api/features` sets `tvAlerts` to true. A missing key keeps the button and stores the choice on this device. Set `tvAlerts` to false and the bells stay off. Workout rows still follow `workoutVideos`. Replays load from `GET /api/tv/youtube`. The picture is YouTube's player. To take the redesign down, revert this pull request. This change does not write a schema.
+
+## Workout videos
+
+`FEATURE_WORKOUT_VIDEOS` defaults on. A missing `workoutVideos` key stays on. Set it to `off` in `/api/features` and Stayblz TV hides the workout rows. The horse profile hides its Workouts section. Empty rows are hidden, including Your horses when there is no match. Replays use `GET /api/tv/youtube`. Nothing is embedded except the standard YouTube player, and Stayblz does not draw on top of that player.
+
+## Workout horse page
+
+`workoutHorseIndex` missing stays on. Set it to false in `/api/features` and `/workout-horses/:id` is not found. The page reads `GET /api/workout-horses/:id`. Follow and confirm use that same API. A clip on Stayblz TV opens this page when the clip has an index id. To remove the page, revert this pull request.
+
+## Stallion breeding report
+
+`FEATURE_STALLION_BREEDING_REPORT` defaults on. Set it to `off` and restart the API so `/api/features` returns `stallionBreedingReport: false` and the breeding-report routes answer 404. The stallion page then hides the Breeding report card, the request-access form, and the staff decision form. A missing key stays on. Stayblz does not submit the report.
+
+## Filing wizard
+
+`FEATURE_FILING_WIZARD` defaults on. A missing `filingWizard` key stays on. Set it to `off` in `/api/features` and the horse's Documents section keeps the current form list. Signature images stay on the device and are drawn only onto the owner's PDF in the browser. Digital signing stays off unless AQHA has said that form accepts an electronic signature. The wizard does not submit anything to AQHA or The Jockey Club. Interactive Registration opens in a browser window. It is not embedded: Log In is on auth.equineline.com, which sends `X-Frame-Options: DENY`. Jockey Club questions open the owner's own email to inquiries@jockeyclub.com. Replies show up only if they are forwarded to the horse's `reg-<token>@stayblz-app.com` inbox from `GET /api/my-horses/:id/registry-inbox`.
+
+## Registry document center
+
+`FEATURE_REGISTRY_DOCUMENT_CENTER` defaults on. Set it to `off` and restart the API so `/api/features` returns `registryDocumentCenter: false` and the document routes answer 404. The horse profile then hides Registry forms and the private document vault. A missing key stays on. No registry filing is sent, and Stayblz does not mark a form verified.
+
+## Mating check: mares from inventory
+
+`FEATURE_MATING_MARE_INVENTORY` defaults on. Set it to `off` and restart the API so `/api/features` returns `matingMareInventory: false`. The mating check then hides the inventory picker and keeps the typed-in mare form (and the saved My mares list, when the owner has one). No horse records are written from this screen.
+
+## Facebook share card
+
+`/api/og/post/:id/:imageId` stays on the edge runtime and serves a 1200×630 JPEG. The Vercel CDN keeps that response for a year (`Cache-Control`, `CDN-Cache-Control`, `Vercel-CDN-Cache-Control` with `s-maxage`). The preview tags on `/p/:id` use `image/jpeg`, width, height, and `og:image:secure_url`.
+
+To serve the previous PNG without reverting code, set `STAYBLZ_OG_JPEG=0` on the Vercel project and redeploy. The tags follow that flag. The composer also requests the card as soon as a post with a photo is saved (and again if a saved post comes back with a different photo). That request is skipped when a build sets `VITE_STAYBLZ_OG_JPEG` to `0`, `false`, or `off`. It is on when that variable is unset.
+
+To remove the change, revert this pull request. The card address stays `/api/og/post/:id/:imageId`.
+
+This frontend has no Supabase or Vercel Blob credentials (see `.env.example`), so the JPEG is not written to a file bucket. The CDN copy is the cache. There is no Facebook app id in the repo, so `fb:app_id` is not set.

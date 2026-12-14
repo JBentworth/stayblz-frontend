@@ -6,9 +6,10 @@ import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import { accountDraftKey, useDraft } from "../ui/useDraft";
 import { stallionsApi } from "./api";
+import { FarmContactList, HELD_NOTICE, isUnclaimed } from "./listing";
 import MareFields, { emptyMare } from "./MareFields";
 import { MARE_STATUS, METHODS, labelOf } from "./options";
-import type { MareDraft, SavedMare, StallionProfile } from "./types";
+import type { FarmContact, MareDraft, SavedMare, StallionProfile } from "./types";
 
 const thisYear = new Date().getFullYear();
 // The season to ask for: his listed season, never one in the past, never past what the list offers (this year + 2).
@@ -34,7 +35,8 @@ export default function RequestDialog({ stallion, onClose }: { stallion: Stallio
   const [source, setSource] = useState("typed");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [sent, setSent] = useState<{ conversationId: string } | null>(null);
+  const [sent, setSent] = useState<{ conversationId: string | null; held: boolean; notice?: string; farm?: FarmContact | null } | null>(null);
+  const unclaimed = isUnclaimed(stallion);
   const clientId = useRef(createRequestId());
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export default function RequestDialog({ stallion, onClose }: { stallion: Stallio
         mare: { name: mare.name, breed: mare.breed, foaled: mare.foaled, registration: mare.registration, pedigree: mare.pedigree, status: form.status },
       });
       clearDraft();
-      setSent({ conversationId: r.conversationId });
+      setSent({ conversationId: r.conversationId, held: r.held === true, notice: r.notice, farm: r.farm });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your request couldn't be sent. Please try again.");
       // Trying again reuses the id, so a request that did arrive is never sent twice.
@@ -74,6 +76,22 @@ export default function RequestDialog({ stallion, onClose }: { stallion: Stallio
       setBusy(false);
     }
   }
+
+  if (sent?.held)
+    return (
+      <Modal onClose={onClose} label="Request saved" className="gx-layer">
+        <DialogHead kicker="Stayblz Stallions" title="Request saved" onClose={onClose} />
+        <div className="dlg">
+          <p className="dlg-text">{sent.notice || HELD_NOTICE}</p>
+          <FarmContactList contact={sent.farm ?? stallion.farmContact} />
+          <div className="dlg-actions">
+            <Link to="/stallions/requests?side=sent" className="btn btn-primary" onClick={onClose}>
+              My requests
+            </Link>
+          </div>
+        </div>
+      </Modal>
+    );
 
   if (sent)
     return (
@@ -88,9 +106,11 @@ export default function RequestDialog({ stallion, onClose }: { stallion: Stallio
             <Link to="/stallions/requests?side=sent" className="btn btn-quiet" onClick={onClose}>
               My requests
             </Link>
-            <Link to={`/messages/${sent.conversationId}`} className="btn btn-primary">
-              Open the chat
-            </Link>
+            {sent.conversationId && (
+              <Link to={`/messages/${sent.conversationId}`} className="btn btn-primary">
+                Open the chat
+              </Link>
+            )}
           </div>
         </div>
       </Modal>
@@ -159,13 +179,14 @@ export default function RequestDialog({ stallion, onClose }: { stallion: Stallio
           </div>
         </fieldset>
         <label className="st-field">
-          <span>Message to the owner</span>
+          <span>{unclaimed ? "Message" : "Message to the owner"}</span>
           <textarea rows={5} maxLength={1000} value={form.message} disabled={busy} onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))} />
           <small className="st-muted">{1000 - form.message.length} characters left</small>
         </label>
         <p className="st-muted">
-          The owner sees your name, this message and your mare's details. Bookings, contracts and payments are agreed between you and the owner, not by
-          Stayblz.
+          {unclaimed
+            ? "If this farm isn't on Stayblz yet, the request is saved and you get the farm's phone, email and website instead of a chat."
+            : "The owner sees your name, this message and your mare's details. Bookings, contracts and payments are agreed between you and the owner, not by Stayblz."}
         </p>
         {error && (
           <p className="st-alert is-error" role="alert">

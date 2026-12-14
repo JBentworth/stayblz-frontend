@@ -3,6 +3,7 @@ import AuthLayout from "../components/auth/AuthLayout";
 import AuthForm from "../components/auth/AuthForm";
 import Brand from "../components/Brand";
 import { allowedDestination } from "../authDestination";
+import { attributionSearch } from "../share/links";
 
 /**
  * The signed-out front door: log in (/, /login) or sign up (/signup), nothing else (boss + senior dev, 2026-11-19).
@@ -37,7 +38,10 @@ export default function Login() {
             destination={destination}
             intent={intent}
             onModeChange={(next) =>
-              navigate(next === "signup" ? "/signup" : "/login", { replace: true, state: { destination, intent } })
+              navigate(
+                { pathname: next === "signup" ? "/signup" : "/login", search: attributionSearch(location.search) },
+                { replace: true, state: { destination, intent } },
+              )
             }
           />
         </div>

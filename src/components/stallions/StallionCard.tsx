@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { stallionPicture } from "./api";
-import { AVAILABILITY, ageOf, breedLabel, breedingLine, feeText, hands, recordText, regionLabel } from "./options";
+import { isKnownBreed } from "./breeds";
+import { FarmContactBrief, FarmName, ListedByBadge, PhotoCredit, SourceLine, farmLabel, safeImage, sourcedStallionPhoto } from "./listing";
+import { AVAILABILITY, METHODS, ageOf, breedLabel, breedingLine, feeText, hands, labelOf, recordText, regionLabel } from "./options";
 import type { StallionCard as Card } from "./types";
 
 export const CrestIcon = ({ size = 34 }: { size?: number }) => (
@@ -15,9 +17,11 @@ const HeartIcon = ({ on }: { on: boolean }) => (
   </svg>
 );
 
-export function StallionPhoto({ stallion, className = "" }: { stallion: Pick<Card, "cover" | "name">; className?: string }) {
+export function StallionPhoto({ stallion, className = "" }: { stallion: Pick<Card, "cover" | "name" | "photo">; className?: string }) {
   const [broken, setBroken] = useState(false);
-  const src = !broken ? stallionPicture(stallion.cover) : null;
+  const owned = stallionPicture(stallion.cover);
+  const sourced = sourcedStallionPhoto(stallion);
+  const src = broken ? null : owned || (sourced ? safeImage(sourced.url) : null);
   return (
     <span className={`st-photo ${className}`}>
       {src ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} /> : <CrestIcon />}
@@ -38,6 +42,7 @@ export default function StallionCard({
   onCompare,
   onSave,
   saving,
+  inBreedList = false,
 }: {
   stallion: Card;
   compared: boolean;
@@ -46,19 +51,28 @@ export default function StallionCard({
   /** Missing for signed-out visitors (Save needs an account). */
   onSave?: () => void;
   saving?: boolean;
+  /** Inside one breed's directory the breed name is the page title, so the card skips it. */
+  inBreedList?: boolean;
 }) {
   const age = ageOf(s.foaled);
-  const facts = [breedLabel(s.breed), age !== null ? `${age} yrs` : "", s.color, hands(s.heightIn)].filter(Boolean).join(" · ");
+  const facts = [inBreedList && isKnownBreed(s.breed) ? "" : breedLabel(s.breed), age !== null && age >= 0 ? (age === 1 ? "1 yr" : `${age} yrs`) : "", s.color, hands(s.heightIn)].filter(Boolean).join(" · ");
   const record = recordText(s.raceRecord);
+  const farm = farmLabel(s);
+  const place = s.location || s.farmContact?.location || "";
+  const sourced = sourcedStallionPhoto(s);
   return (
     <article className={`st-card gx-glass${s.featured ? " is-featured" : ""}`}>
+      <div className="st-card-media">
       <Link to={`/stallions/${s.id}`} className="st-card-link" aria-label={`${s.name}, ${feeText(s)}. Open his page`}>
         <StallionPhoto stallion={s} className="st-card-photo" />
         <span className="st-card-badges">
           {s.featured && <span className="st-tag is-featured">Featured</span>}
+          <ListedByBadge listedBy={s.listedBy} />
           {s.videoCount > 0 && <span className="st-tag is-dark">Video</span>}
         </span>
       </Link>
+      {sourced && <PhotoCredit photo={sourced} />}
+      </div>
       <div className="st-card-body">
         <div className="st-card-title">
           <h3>
@@ -72,13 +86,27 @@ export default function StallionCard({
         {breedingLine(s) && <p className="st-card-line">{breedingLine(s)}</p>}
         <p className="st-card-facts">{facts}</p>
         <p className="st-card-where">
-          {[s.farm, s.location].filter(Boolean).join(", ") || regionLabel(s.region)}
+          {farm || place ? (
+            <>
+              {farm && <FarmName name={farm} farmId={s.farmContact?.id} />}
+              {farm && place ? ", " : ""}
+              {place}
+            </>
+          ) : (
+            regionLabel(s.region)
+          )}
         </p>
+        <FarmContactBrief contact={s.farmContact} />
+        <SourceLine source={s.source} sourceUrl={s.sourceUrl} sourceUpdatedAt={s.sourceUpdatedAt} className="st-card-source" />
         <div className="st-card-meta">
           <AvailabilityTag value={s.availability} />
           {record && <span className="st-chip" title="Starts: wins-seconds-thirds (owner's figures)">{record}</span>}
           {!!s.runners && <span className="st-chip is-data" title="Offspring on Stayblz racing pages">{s.runners} {s.runners === 1 ? "runner" : "runners"}</span>}
-          {s.methods.length > 0 && s.methods[0] !== "live_cover" && <span className="st-chip">{s.methods.includes("frozen") ? "Frozen" : "Shipped"}</span>}
+          {s.breed === "quarter_horse" && s.methods.length > 0 ? (
+            <span className="st-chip">{s.methods.map((m) => labelOf(METHODS, m)).join(", ")}</span>
+          ) : (
+            s.methods.some((m) => m !== "live_cover") && <span className="st-chip">{s.methods.includes("frozen") ? "Frozen" : "Shipped"}</span>
+          )}
         </div>
       </div>
       <div className="st-card-actions">

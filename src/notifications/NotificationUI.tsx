@@ -210,6 +210,7 @@ export function NotificationBell() {
                   Mark all as read
                 </button>
               )}
+              <Link to="/care/invites">Invites</Link>
               <Link to="/account/notifications">Settings</Link>
             </span>
           </div>

@@ -4,6 +4,8 @@ import { test, expect, type Page } from "@playwright/test";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 const ID_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const ID_C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const ID_D = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const CONVO = "c0ffee00-0000-4000-8000-000000000001";
 
 const card = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
@@ -86,7 +88,7 @@ const report = {
   notes: ["Thoroughbred foals are only registered from live cover, so the mare goes to the stallion."],
 };
 
-async function mockApp(page: Page, { signedIn = true } = {}) {
+async function mockApp(page: Page, { signedIn = true, mine = [] as Record<string, unknown>[] } = {}) {
   const state = { queries: [] as string[], requests: [] as any[], created: [] as any[], patches: [] as any[], saves: [] as any[], views: 0 };
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
@@ -103,14 +105,26 @@ async function mockApp(page: Page, { signedIn = true } = {}) {
     if (path === "/api/public/stallions" && method === "GET") {
       state.queries.push(url.search);
       const breed = url.searchParams.get("breed");
-      const all = [card(ID_A, "Ledger Line"), card(ID_B, "Quick Sprinter", { breed: "quarter_horse", fee: null, region: "US-TX", location: "Weatherford, Texas", farm: "", methods: ["cooled"] })];
-      const list = all.filter((s) => !breed || s.breed === breed);
+      const region = url.searchParams.get("region");
+      const all = [
+        card(ID_A, "Ledger Line"),
+        card(ID_C, "Night Watch"),
+        card(ID_B, "Quick Sprinter", { breed: "quarter_horse", fee: null, region: "US-TX", location: "Weatherford, Texas", farm: "", methods: ["cooled"] }),
+      ];
+      const list = all.filter((s) => (!breed || s.breed === breed) && (!region || s.region === region || String(s.region).startsWith(`${region}-`)));
       return route.fulfill({
-        json: { stallions: list, total: list.length, page: 0, more: false, facets: { total: 2, breeds: [{ value: "thoroughbred", count: 1 }, { value: "quarter_horse", count: 1 }], regions: [{ value: "US-KY", count: 1 }, { value: "US-TX", count: 1 }] } },
+        json: { stallions: list, total: list.length, page: 0, more: false, facets: { total: 3, breeds: [{ value: "thoroughbred", count: 2 }, { value: "quarter_horse", count: 1 }], regions: [{ value: "US-KY", count: 2 }, { value: "US-TX", count: 1 }] } },
       });
     }
-    if (path === "/api/public/stallions/compare")
-      return route.fulfill({ json: { stallions: [profile(ID_A, "Ledger Line"), profile(ID_B, "Quick Sprinter", { breed: "quarter_horse", fee: null })] } });
+    if (path === "/api/public/stallions/compare") {
+      const ids = new Set((url.searchParams.get("ids") ?? "").split(","));
+      const stallions = [
+        profile(ID_A, "Ledger Line"),
+        profile(ID_C, "Night Watch"),
+        profile(ID_B, "Quick Sprinter", { breed: "quarter_horse", fee: null }),
+      ].filter((s) => ids.has(s.id));
+      return route.fulfill({ json: { stallions } });
+    }
     if (path === "/api/public/stallions/lookup") return route.fulfill({ json: { horses: [] } });
     if (path === "/api/public/stallions/pedigree-fill") return route.fulfill({ json: { pedigree: {}, filled: [], sources: [] } });
     if (path === `/api/public/stallions/${ID_A}/mating`) return route.fulfill({ json: { report } });
@@ -121,10 +135,11 @@ async function mockApp(page: Page, { signedIn = true } = {}) {
       if (url.searchParams.get("view") === "1") state.views++;
       if (one[1] === ID_A) return route.fulfill({ json: { stallion: profile(ID_A, "Ledger Line") } });
       if (one[1] === ID_B) return route.fulfill({ json: { stallion: profile(ID_B, "New Star", { mine: true, status: "published", owner: { views30: 9, requests: 1, newRequests: 1 } }) } });
+      if (one[1] === ID_D) return route.fulfill({ json: { stallion: profile(ID_D, "Unfiled", { breed: "", mine: true, media: [], documents: [], offspring: null }) } });
       return route.fulfill({ status: 404, json: { error: "This stallion isn't listed any more." } });
     }
     if (!signedIn) return route.fulfill({ status: 401, json: { error: "Not signed in." } });
-    if (path === "/api/stallions/mine") return route.fulfill({ json: { stallions: [], access: { allowed: true }, writer: false } });
+    if (path === "/api/stallions/mine") return route.fulfill({ json: { stallions: mine, access: { allowed: true }, writer: false } });
     if (path === "/api/stallions/mares") return route.fulfill({ json: { mares: [] } });
     if (path === "/api/stallions/limits") return route.fulfill({ json: { videoBytes: 50 * 1024 * 1024, videoSeconds: 180, photos: 8, videos: 3, documents: 5 } });
     if (path === "/api/billing/overview") return route.fulfill({ json: { catalog: [] } });
@@ -165,48 +180,63 @@ async function mockApp(page: Page, { signedIn = true } = {}) {
   return state;
 }
 
-test("Stallions is in the sidebar and the directory shows stallions with fee, breeding and region", async ({ page }) => {
+test("Stallions is in the sidebar and each breed has its own directory", async ({ page }) => {
   await mockApp(page);
   await page.goto("/dashboard");
   await page.getByRole("link", { name: "Stallions", exact: true }).first().click();
   await expect(page).toHaveURL(/\/stallions$/);
   await expect(page.getByRole("heading", { name: "Stallions", level: 1 })).toBeVisible();
+  await expect(page.locator(".st-card")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Quarter Horses/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Thoroughbreds/ }).first()).toBeVisible();
+  await page.getByRole("link", { name: /Thoroughbreds/ }).first().click();
+  await expect(page).toHaveURL(/\/stallions\/thoroughbreds$/);
   const first = page.locator(".st-card").filter({ hasText: "Ledger Line" });
   await expect(first).toContainText("$7,500");
   await expect(first).toContainText("by Northern Ledger out of Quiet Line");
   await expect(first).toContainText("Taking bookings");
-  await expect(page.locator(".st-card").filter({ hasText: "Quick Sprinter" })).toContainText("Private fee");
+  await expect(page.locator(".st-card").filter({ hasText: "Quick Sprinter" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Stayblz Stallions" }).getByRole("link", { name: "My stallions" })).toBeVisible();
   // What isn't finished says so.
   await expect(page.getByRole("note").filter({ hasText: "Under work" })).toContainText("until US results arrive");
 });
 
-test("filters live in the address and reach the API; Save updates the count", async ({ page }) => {
+test("filters, sort and save stay inside the selected breed", async ({ page }) => {
   const state = await mockApp(page);
-  await page.goto("/stallions");
-  await page.getByLabel("Breed").selectOption("quarter_horse");
-  await expect(page).toHaveURL(/breed=quarter_horse/);
+  await page.goto("/stallions?breed=quarter_horse");
+  await expect(page).toHaveURL(/\/stallions\/quarter-horses$/);
   await expect(page.locator(".st-card")).toHaveCount(1);
+  await expect(page.locator(".st-card").filter({ hasText: "Quick Sprinter" })).toContainText("Private fee");
+  await expect(page.locator(".st-card").filter({ hasText: "Quick Sprinter" })).toContainText("Cooled shipped semen");
   expect(state.queries.some((q) => q.includes("breed=quarter_horse"))).toBe(true);
-  await expect(page.getByRole("button", { name: /Remove filter Quarter Horse/ })).toBeVisible();
-  await page.getByRole("button", { name: /Remove filter Quarter Horse/ }).click();
+  await page.getByLabel("Stands in").selectOption("US-KY");
+  await expect(page).toHaveURL(/\/stallions\/quarter-horses\?region=US-KY/);
+  await expect(page.locator(".st-card")).toHaveCount(0);
+  expect(state.queries.some((q) => q.includes("breed=quarter_horse") && q.includes("region=US-KY"))).toBe(true);
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(page).toHaveURL(/\/stallions\/quarter-horses$/);
+  await expect(page.locator(".st-card").filter({ hasText: "Ledger Line" })).toHaveCount(0);
+  await page.getByRole("link", { name: /Thoroughbreds/ }).first().click();
+  await expect(page).toHaveURL(/\/stallions\/thoroughbreds$/);
   await expect(page.locator(".st-card")).toHaveCount(2);
+  await expect(page.locator(".st-card").filter({ hasText: "Quick Sprinter" })).toHaveCount(0);
   await page.getByRole("button", { name: "Save Ledger Line" }).click();
   await expect(page.getByRole("button", { name: "Remove Ledger Line from saved" })).toContainText("4");
   expect(state.saves).toEqual([{ on: true }]);
 });
 
-test("pick two stallions to compare them side by side", async ({ page }) => {
+test("pick two stallions of one breed to compare them side by side", async ({ page }) => {
   await mockApp(page);
-  await page.goto("/stallions");
+  await page.goto("/stallions/thoroughbreds");
   await page.locator(".st-card").filter({ hasText: "Ledger Line" }).getByLabel("Compare").check();
   await expect(page.getByRole("region", { name: "Compare stallions" })).toContainText("1 of 3");
-  await page.locator(".st-card").filter({ hasText: "Quick Sprinter" }).getByLabel("Compare").check();
+  await page.locator(".st-card").filter({ hasText: "Night Watch" }).getByLabel("Compare").check();
   await page.getByRole("region", { name: "Compare stallions" }).getByRole("button", { name: "Compare" }).click();
-  await expect(page).toHaveURL(/\/stallions\/compare\?ids=/);
+  await expect(page).toHaveURL(/\/stallions\/compare\?breed=thoroughbred&ids=/);
   const table = page.locator(".st-compare");
   await expect(table).toContainText("Ledger Line");
-  await expect(table).toContainText("Quick Sprinter");
+  await expect(table).toContainText("Night Watch");
+  await expect(table).not.toContainText("Quick Sprinter");
   await expect(table.getByRole("row", { name: /Fee/ }).first()).toContainText("$7,500");
   await expect(table).toContainText("Offspring in Stayblz racing data");
 });
@@ -215,7 +245,9 @@ test("a stallion's page: fee, pedigree, offspring from racing data; a breeding r
   const state = await mockApp(page);
   await page.goto(`/stallions/${ID_A}`);
   await expect(page.getByRole("heading", { name: "Ledger Line", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Thoroughbred", exact: true })).toHaveAttribute("href", "/stallions/thoroughbreds");
   await expect(page.locator(".st-fee-card")).toContainText("$7,500");
+  await expect(page.locator(".st-fee-card")).toContainText("only registered from live cover");
   await expect(page.locator(".st-fee-card")).toContainText("Live foal (stands and nurses)");
   await expect(page.getByRole("figure", { name: "Ledger Line's pedigree" })).toContainText("Old Ledger");
   await expect(page.locator(".st-offspring")).toContainText("Ledger Kid");
@@ -266,7 +298,7 @@ test("signed out: stallion pages are public (to share them); asking and listing 
   await expect(page.getByRole("heading", { name: "Ledger Line", level: 1 })).toBeVisible();
   await expect(page.locator(".st-fee-card").getByRole("link", { name: "Log in to ask about a breeding" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Stayblz Stallions" }).getByRole("link", { name: "My stallions" })).toHaveCount(0);
-  await page.goto("/stallions");
+  await page.goto("/stallions/thoroughbreds");
   await expect(page.locator(".st-card")).toHaveCount(2);
   await expect(page.getByRole("link", { name: "Log in to save Ledger Line" })).toBeVisible();
   await page.goto("/stallions/manage");
@@ -298,6 +330,12 @@ test("listing a stallion: the form sends whole-amount fees, live cover for Thoro
   await page.goto("/stallions/manage/new");
   await expect(page.getByRole("heading", { name: "List a stallion" })).toBeVisible();
   await page.getByLabel("Name", { exact: true }).fill("New Star");
+  await expect(page.getByLabel("Cooled shipped semen")).toBeEnabled();
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByRole("alert")).toContainText("Choose his breed");
+  await page.getByRole("combobox", { name: "Breed", exact: true }).selectOption("Quarter Horse");
+  await expect(page.getByLabel("Cooled shipped semen")).toBeEnabled();
+  await page.getByRole("combobox", { name: "Breed", exact: true }).selectOption("Thoroughbred");
   await page.getByLabel("Town and state").fill("Ocala, Florida");
   await page.getByLabel("Region (for search)").selectOption("US-FL");
   await page.locator("#st-fee").fill("5000");
@@ -312,7 +350,33 @@ test("listing a stallion: the form sends whole-amount fees, live cover for Thoro
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page).toHaveURL(new RegExp(`/stallions/${ID_B}$`));
   expect(state.created).toHaveLength(1);
-  expect(state.created[0]).toMatchObject({ name: "New Star", fee: 5000, region: "US-FL", methods: ["live_cover"], confirm: true, publish: true, pedigree: { s: "Big Sire", d: "Star Dam" } });
+  expect(state.created[0]).toMatchObject({ name: "New Star", breed: "thoroughbred", fee: 5000, region: "US-FL", methods: ["live_cover"], confirm: true, publish: true, pedigree: { s: "Big Sire", d: "Star Dam" } });
+});
+
+test("a stallion with no breed is kept out of both lists and the owner can set it", async ({ page }) => {
+  const unfiled = {
+    ...card(ID_D, "Unfiled", { breed: "", mine: true }),
+    hiddenReason: "",
+    featuredUntil: null,
+    inquiriesOpen: true,
+    views30: 0,
+    daily: Array.from({ length: 30 }, () => 0),
+    requests: 0,
+    newRequests: 0,
+  };
+  await mockApp(page, { mine: [unfiled] });
+  await page.goto("/stallions/quarter-horses");
+  await expect(page.locator(".st-card").filter({ hasText: "Unfiled" })).toHaveCount(0);
+  await page.goto("/stallions/thoroughbreds");
+  await expect(page.locator(".st-card").filter({ hasText: "Unfiled" })).toHaveCount(0);
+  await page.goto("/stallions/manage");
+  const group = page.getByRole("region", { name: "Breed not set" });
+  await expect(group).toContainText("Unfiled");
+  await expect(group.getByRole("link", { name: "Set the breed" })).toHaveAttribute("href", `/stallions/manage/${ID_D}`);
+  await group.getByRole("link", { name: "Set the breed" }).click();
+  await expect(page.getByRole("heading", { name: /Edit Unfiled/ })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("no breed");
+  await expect(page.getByRole("combobox", { name: "Breed", exact: true })).toHaveValue("");
 });
 
 test("the requests board: the owner sees the mare and sets a status", async ({ page }) => {
@@ -331,7 +395,7 @@ test("the requests board: the owner sees the mare and sets a status", async ({ p
 test("phones: the directory, a stallion page and the mating check fit 375px without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await mockApp(page);
-  for (const path of ["/stallions", `/stallions/${ID_A}`, "/stallions/mating"]) {
+  for (const path of ["/stallions", "/stallions/quarter-horses", `/stallions/${ID_A}`, "/stallions/mating"]) {
     await page.goto(path);
     await expect(page.locator(".st-page").first()).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

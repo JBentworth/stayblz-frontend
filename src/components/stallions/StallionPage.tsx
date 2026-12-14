@@ -6,11 +6,15 @@ import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import { useConfirm } from "../ui/Confirm";
 import { stallionMediaUrl, stallionsApi } from "./api";
+import { directoryPath, isKnownBreed } from "./breeds";
+import ClaimDialog, { ClaimOffer } from "./ClaimDialog";
+import BreedingReport from "./BreedingReport";
 import FeatureStallion from "./FeatureStallion";
 import Gallery from "./Gallery";
 import OffspringPanel, { OwnRecord } from "./OffspringPanel";
 import PedigreeChart from "./PedigreeChart";
 import RequestDialog from "./RequestDialog";
+import { FarmContactList, FarmName, ListedByBadge, RosterSources, claimConflictMessage, farmLabel, isUnclaimed, safeWeb, sourcedStallionPhoto } from "./listing";
 import { AvailabilityTag } from "./StallionCard";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
 import {
@@ -33,6 +37,18 @@ import {
   takesRequests,
 } from "./options";
 import type { StallionProfile } from "./types";
+import AuctionHistory from "../auction/AuctionHistory";
+
+function videoLabel(href: string) {
+  try {
+    const host = new URL(href).hostname.replace(/^www\./, "");
+    if (host.includes("youtu")) return "YouTube video";
+    if (host.includes("vimeo")) return "Vimeo video";
+    return `Video on ${host}`;
+  } catch {
+    return "Video";
+  }
+}
 
 /** A page view counts once per stallion per half hour in this tab (refreshing doesn't pad the owner's numbers). */
 const counted = new Map<string, number>();
@@ -52,10 +68,11 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const confirm = useConfirm();
-  const compare = useCompare();
   const [state, setState] = useState<{ loading: boolean; error: string; missing: boolean; s: StallionProfile | null }>({ loading: true, error: "", missing: false, s: null });
+  const compare = useCompare(state.s && isKnownBreed(state.s.breed) ? state.s.breed : "");
   const [version, setVersion] = useState(0);
   const [asking, setAsking] = useState(false);
+  const [claiming, setClaiming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const isAdmin = canUse(user, "admin");
@@ -76,16 +93,18 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   }, [id, version]);
 
   const s = state.s;
-  // Opened with ?ask=1 (e.g. after logging in): straight to the request.
+  // Opened with ?ask=1 or ?claim=1 (e.g. after logging in): straight to that form.
   useEffect(() => {
-    if (s && params.get("ask") === "1" && signedIn && takesRequests(s)) setAsking(true);
+    if (!s || !signedIn) return;
+    if (params.get("claim") === "1" && isUnclaimed(s) && !s.claimPending) setClaiming(true);
+    else if (params.get("ask") === "1" && takesRequests(s)) setAsking(true);
   }, [s, params, signedIn]);
 
   if (state.loading && !s)
     return (
       <div className="st-page">
         <p className="st-count-line" role="status">
-          Loading…
+          Loading this stallion…
         </p>
         <div className="st-profile-skeleton gx-glass" aria-hidden="true" />
       </div>
@@ -113,6 +132,8 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   const age = ageOf(s.foaled);
   const line = sireLine(s.pedigree);
   const record = s.raceRecord;
+  const externalVideos = (s.videoUrls ?? []).map((url) => safeWeb(url)).filter((url): url is string => !!url);
+  const brochure = safeWeb(s.brochureUrl);
   const shareUrl = `${window.location.origin}/stallions/${s.id}`;
   const update = (next: StallionProfile) => setState((st) => ({ ...st, s: next }));
 
@@ -152,11 +173,16 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
     }
   }
   async function remove() {
-    if (!(await confirm({ title: `Remove ${s!.name}?`, message: s!.mine ? "His page, photos, videos and documents are deleted. Requests you received stay in your list. This can't be undone." : `This removes ${s!.ownerName}'s stallion for everyone. This can't be undone.`, confirmLabel: "Remove stallion", tone: "danger" }))) return;
+    const removeMessage = s!.mine
+      ? "His page, photos, videos and documents are deleted. Requests you received stay in your list. This can't be undone."
+      : isUnclaimed(s!)
+        ? `This removes the unclaimed listing for ${s!.name}. This can't be undone.`
+        : `This removes ${s!.ownerName}'s stallion for everyone. This can't be undone.`;
+    if (!(await confirm({ title: `Remove ${s!.name}?`, message: removeMessage, confirmLabel: "Remove stallion", tone: "danger" }))) return;
     setBusy(true);
     try {
       await stallionsApi.remove(s!.id);
-      navigate(s!.mine ? "/stallions/manage" : "/stallions", { replace: true });
+      navigate(s!.mine ? "/stallions/manage" : directoryPath(s!.breed), { replace: true });
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "He couldn't be removed.");
       setBusy(false);
@@ -175,6 +201,8 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
     }
   }
 
+  const knownBreed = isKnownBreed(s.breed);
+  const qhTests = s.breed === "quarter_horse" ? GENETIC_TESTS.filter((t) => t.breeds.includes("quarter_horse") && s.genetics[t.key] !== undefined) : [];
   const facts: [string, string][] = [
     ["Breed", breedLabel(s.breed)],
     ["Foaled", s.foaled ? `${s.foaled}${age !== null ? ` (${age} years old)` : ""}${s.country ? `, ${labelOf(FOALED_COUNTRIES, s.country)}` : ""}` : ""],
@@ -185,6 +213,29 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   ].filter(([, v]) => v) as [string, string][];
   const genetics = GENETIC_TESTS.filter((t) => s.genetics[t.key] !== undefined);
   const canAsk = takesRequests(s);
+  const unclaimed = isUnclaimed(s);
+  const listedByStayblz = s.listedBy === "stayblz";
+  const closeClaim = () => {
+    setClaiming(false);
+    if (params.get("claim")) {
+      params.delete("claim");
+      setParams(params, { replace: true });
+    }
+  };
+  async function withdrawClaim() {
+    const mine = s?.claim?.mine;
+    if (!mine) return;
+    setBusy(true);
+    try {
+      await stallionsApi.withdrawClaim(mine.id);
+      setNotice("Claim withdrawn.");
+      setVersion((v) => v + 1);
+    } catch (e) {
+      setNotice(claimConflictMessage(e, "That claim couldn't be withdrawn."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const askButton = !signedIn ? (
     <Link to="/login" state={{ destination: `/stallions/${s.id}?ask=1` }} className="btn btn-primary">
@@ -198,13 +249,30 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
 
   return (
     <div className="st-page st-profile">
+      {!knownBreed && (
+        <p className="st-alert is-warn" role="status">
+          {s.name} has no breed, so he is not listed with Quarter Horses or Thoroughbreds.
+          {s.mine && (
+            <>
+              {" "}
+              <Link to={`/stallions/manage/${s.id}`}>Set the breed</Link>
+            </>
+          )}
+        </p>
+      )}
       <StallionsNav
         signedIn={signedIn}
-        kicker={`Stayblz Stallions · ${breedLabel(s.breed)}`}
+        breed={knownBreed ? s.breed : undefined}
+        kicker={
+          <>
+            Stayblz Stallions · {knownBreed ? <Link to={directoryPath(s.breed)}>{breedLabel(s.breed)}</Link> : "Breed not set"}
+          </>
+        }
         title={
           <>
             {s.name}
             {s.featured && <span className="st-tag is-featured st-title-tag">Featured</span>}
+            <ListedByBadge listedBy={s.listedBy} className="st-title-tag" />
           </>
         }
         lead={breedingLine(s) || undefined}
@@ -230,7 +298,14 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
         <p className={`st-alert ${s.status === "hidden" ? "is-error" : "is-warn"}`} role="status">
           {s.status === "hidden"
             ? `A Stayblz admin hid this stallion${s.hiddenReason ? `: ${s.hiddenReason}` : "."} Only you${isAdmin ? " and admins" : ""} can see this page.`
-            : "This is a draft: only you can see it. Publish him to show him in the directory."}
+            : unclaimed
+              ? "This is a draft: it is not in the directory yet."
+              : "This is a draft: only you can see it. Publish him to show him in the directory."}
+        </p>
+      )}
+      {listedByStayblz && (
+        <p className="st-alert" role="status">
+          Listed by Stayblz from public farm information. Stayblz does not own or manage this stallion.
         </p>
       )}
       {notice && (
@@ -266,12 +341,12 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             </dl>
           )}
           <div className="st-owner-actions">
-            {s.mine && (
+            {(s.mine || (isAdmin && unclaimed)) && (
               <Link to={`/stallions/manage/${s.id}`} className="btn btn-quiet">
                 Edit
               </Link>
             )}
-            {s.mine && s.status !== "hidden" && (
+            {(s.mine || (isAdmin && unclaimed)) && s.status !== "hidden" && (
               <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void setPublished(s.status !== "published")}>
                 {s.status === "published" ? "Unpublish" : "Publish"}
               </button>
@@ -290,7 +365,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
       )}
 
       <div className="st-profile-top">
-        <Gallery media={s.media} name={s.name} />
+        <Gallery media={s.media} name={s.name} photo={sourcedStallionPhoto(s) ? s.photo : null} />
         <aside className="st-fee-card gx-glass" aria-label="Fee and booking">
           <span className="st-label">{s.seasonYear} fee</span>
           <strong className="st-fee">{feeText(s)}</strong>
@@ -301,18 +376,35 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           <dl className="st-mini-facts">
             <div>
               <dt>Stands at</dt>
-              <dd>{[s.farm, s.location].filter(Boolean).join(", ")}</dd>
+              <dd>
+                <FarmName name={farmLabel(s)} farmId={s.farmContact?.id} />
+                {farmLabel(s) && s.location ? ", " : ""}
+                {s.location}
+              </dd>
             </div>
             <div>
               <dt>Region</dt>
               <dd>
-                <Link to={`/stallions?region=${encodeURIComponent(s.region)}`}>{regionLabel(s.region)}</Link>
+                {knownBreed ? (
+                  <Link to={`${directoryPath(s.breed)}?region=${encodeURIComponent(s.region)}`}>{regionLabel(s.region)}</Link>
+                ) : (
+                  regionLabel(s.region)
+                )}
               </dd>
             </div>
             <div>
               <dt>Breeding</dt>
-              <dd>{s.methods.map((m) => labelOf(METHODS, m)).join(", ")}</dd>
+              <dd>
+                {s.methods.map((m) => labelOf(METHODS, m)).join(", ")}
+                {s.breed === "thoroughbred" && <span className="st-muted"> Thoroughbred foals are only registered from live cover.</span>}
+              </dd>
             </div>
+            {qhTests.length > 0 && (
+              <div>
+                <dt>Genetic tests</dt>
+                <dd>{qhTests.map((t) => `${t.label} ${geneticResult(t.key, s.genetics[t.key])}`).join(" · ")}</dd>
+              </div>
+            )}
             {s.shippingNote && (
               <div>
                 <dt>Shipping</dt>
@@ -327,18 +419,40 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             )}
           </dl>
           {askButton}
-          {!s.mine && s.status === "published" && !canAsk && <p className="st-muted">The owner isn't taking requests for him right now.</p>}
-          <Link to={`/stallions/mating?stallion=${s.id}`} className="btn btn-quiet">
-            Check your mare with him
+          {!s.mine && s.status === "published" && !canAsk && !unclaimed && <p className="st-muted">The owner isn't taking requests for him right now.</p>}
+          {unclaimed && (
+            <ClaimOffer
+              signedIn={signedIn}
+              loginTo={`/stallions/${s.id}?claim=1`}
+              pending={s.claimPending === true || s.claim?.pending === true}
+              mine={s.claim?.mine}
+              busy={busy}
+              onClaim={() => setClaiming(true)}
+              onWithdraw={() => void withdrawClaim()}
+            />
+          )}
+          <FarmContactList contact={s.farmContact} />
+          <RosterSources
+            source={s.source}
+            sourceUrl={s.sourceUrl}
+            raceRecordSourceUrl={s.raceRecordSourceUrl}
+            pedigreeSourceUrl={s.pedigreeSourceUrl}
+            recordAsOf={s.recordAsOf}
+          />
+          <Link to={`/stallions/mating?stallion=${s.id}`} className="st-check-btn st-mate-cta">
+            Check a mating with your mare
           </Link>
-          <p className="st-muted st-owner-line">Listed by {s.ownerName}</p>
+          {s.ownerName ? <p className="st-muted st-owner-line">Listed by {s.ownerName}</p> : null}
         </aside>
       </div>
+
+      <BreedingReport stallionId={s.id} seasonYear={s.seasonYear} signedIn={signedIn} owner={!!s.mine} stallionName={s.name} registration={s.registration} />
 
       <div className="st-columns">
         <section className="st-panel gx-glass">
           <h2 className="st-panel-title">About {s.name}</h2>
-          {s.description ? <div className="st-description">{s.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div> : <p className="st-muted">The owner hasn't written about him yet.</p>}
+          {s.description ? <div className="st-description">{s.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div> : <p className="st-muted">{unclaimed ? "No description has been added yet." : "The owner hasn't written about him yet."}</p>}
+          {s.geneticsNote && genetics.length === 0 ? <p className="st-record">{s.geneticsNote}</p> : null}
           {facts.length > 0 && (
             <dl className="st-facts">
               {facts.map(([k, v]) => (
@@ -355,12 +469,17 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           <h2 className="st-panel-title">Race record</h2>
           {record.starts !== undefined ? (
             <p className="st-record">
-              <span className="st-tag is-muted">From the owner</span> {record.starts} starts, {record.wins ?? 0} wins, {record.places ?? 0} seconds, {record.shows ?? 0} thirds
+              <span className="st-tag is-muted">{listedByStayblz ? "From the listing" : "From the owner"}</span> {record.starts} starts, {record.wins ?? 0} wins, {record.places ?? 0} seconds, {record.shows ?? 0} thirds
               {record.earnings ? `, earned ${money(record.earnings, record.currency ?? "USD")}` : ""}.
             </p>
-          ) : (
-            <p className="st-muted">The owner hasn't added his race record.</p>
-          )}
+          ) : record.earnings ? (
+            <p className="st-record">
+              <span className="st-tag is-muted">{listedByStayblz ? "From the listing" : "From the owner"}</span> Earned {money(record.earnings, record.currency ?? "USD")}.
+            </p>
+          ) : !s.highlights.length && !s.speedFigure && s.progenyStakesWinners == null && s.progenyGradedWinners == null ? (
+            <p className="st-muted">{listedByStayblz ? "No race record has been added yet." : "The owner hasn't added his race record."}</p>
+          ) : null}
+          {s.speedFigure ? <p className="st-record">Best speed figure: {s.speedFigure}</p> : null}
           {s.highlights.length > 0 && (
             <ul className="st-highlights">
               {s.highlights.map((h) => (
@@ -368,10 +487,22 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
               ))}
             </ul>
           )}
+          {(s.progenyStakesWinners != null || s.progenyGradedWinners != null || s.progenyG1Winners != null || s.progenyNote) && (
+            <p className="st-record">
+              <span className="st-tag is-muted">Progeny</span>{" "}
+              {[
+                s.progenyStakesWinners != null ? `${s.progenyStakesWinners} stakes winners` : "",
+                s.progenyGradedWinners != null ? `${s.progenyGradedWinners} graded` : "",
+                s.progenyG1Winners != null ? `${s.progenyG1Winners} Grade 1` : "",
+                s.progenyEarnings ? `earnings ${money(s.progenyEarnings, "USD")}` : "",
+              ].filter(Boolean).join(" · ")}
+              {s.progenyNote ? `. ${s.progenyNote}` : ""}
+            </p>
+          )}
           {s.racing && <OwnRecord racing={s.racing} />}
           {s.fertilityRate !== null && (
             <p className="st-record">
-              <span className="st-tag is-muted">From the owner</span> Live foal rate {s.fertilityRate}%{s.fertilityNote ? `: ${s.fertilityNote}` : ""}
+              <span className="st-tag is-muted">{listedByStayblz ? "From the listing" : "From the owner"}</span> Live foal rate {s.fertilityRate}%{s.fertilityNote ? `: ${s.fertilityNote}` : ""}
             </p>
           )}
         </section>
@@ -383,12 +514,34 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           {line.length > 1 && <p className="st-muted">Sire line: {line.join(" › ")}</p>}
         </div>
         <PedigreeChart pedigree={s.pedigree} depth={4} label={`${s.name}'s pedigree`} />
-        <p className="st-muted">As the owner entered it.</p>
+        <p className="st-muted">{listedByStayblz ? "From the public listing. Four generations when the names are known." : "As the owner entered it."}</p>
       </section>
+
+      <AuctionHistory subject="stallion" id={s.id} breed={s.breed} />
+
+      {(externalVideos.length > 0 || brochure) && (
+        <section className="st-panel gx-glass">
+          <h2 className="st-panel-title">Video and brochure</h2>
+          {externalVideos.length > 0 && (
+            <ul className="st-links">
+              {externalVideos.map((href) => (
+                <li key={href}>
+                  <a href={href} target="_blank" rel="noreferrer">{videoLabel(href)}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {brochure && (
+            <p className="st-record">
+              <a href={brochure} target="_blank" rel="noreferrer">Stallion brochure</a>
+            </p>
+          )}
+        </section>
+      )}
 
       <section className="st-panel gx-glass">
         <h2 className="st-panel-title">His offspring in Stayblz racing data</h2>
-        <OffspringPanel offspring={s.offspring} name={s.name} />
+        <OffspringPanel offspring={s.offspring} name={s.name} breed={s.breed} />
       </section>
 
       {(genetics.length > 0 || s.documents.length > 0) && (
@@ -404,6 +557,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
                   </li>
                 ))}
               </ul>
+              {s.geneticsNote ? <p className="st-record">{s.geneticsNote}</p> : null}
               <p className="st-muted">As the owner states them. Ask for the lab report before you book.</p>
             </section>
           )}
@@ -456,6 +610,20 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             </div>
           </form>
         </Modal>
+      )}
+      {claiming && (
+        <ClaimDialog
+          title={s.name}
+          farmWide={!!s.farmContact?.id}
+          draftKey={`stallions.claim.${s.id}`}
+          onSubmit={(body) => stallionsApi.claimStallion(s.id, body)}
+          onClose={closeClaim}
+          onSent={() => {
+            setNotice("Claim sent. Stayblz will review it.");
+            setVersion((v) => v + 1);
+            closeClaim();
+          }}
+        />
       )}
       {asking && (
         <RequestDialog

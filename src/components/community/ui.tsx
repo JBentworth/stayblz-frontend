@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
+import { useAuth } from "../../auth";
+import { isShareablePost } from "../../share/links";
+import { warmFramedCards } from "../../share/warmCard";
+import { ShareButton } from "../../share/ShareButton";
+import "../../care/care.css";
+import BreedConfirm from "../../registry/BreedConfirm";
+import BreedPicker, { breedIsLocked } from "../../registry/BreedPicker";
+import { useFeatures } from "../../features/flags";
 import { useConfirm } from "../ui/Confirm";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
@@ -172,13 +180,18 @@ export function HorseCard({
   showOwnerTools,
   onEdit,
   onShare,
+  careHref,
 }: {
   horse: Horse;
   showOwnerTools?: boolean;
   onEdit?: () => void;
   onShare?: () => void;
+  careHref?: string;
 }) {
   const age = horse.foaledYear ? `${new Date().getFullYear() - horse.foaledYear} yrs` : null;
+  const flags = useFeatures();
+  const [live, setLive] = useState(horse);
+  useEffect(() => setLive(horse), [horse]);
   return (
     <article className="cm-horse gx-glass">
       <Link to={`/community/horses/${horse.id}`} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
@@ -213,7 +226,18 @@ export function HorseCard({
             </span>
           )}
         </div>
-        <p className="cm-horse-meta">{[horse.breed, age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        <p className="cm-horse-meta">{[live.breed, age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        {careHref && horse.role !== "coowner" && (
+          <Link className="cm-btn cm-btn-sm" to={careHref}>Care</Link>
+        )}
+        {showOwnerTools && horse.mine && flags.filingWizard && (
+          <Link className="cm-btn cm-btn-primary fw-card-next" to={`/community/horses/${horse.id}?file=next`}>File next</Link>
+        )}
+        {showOwnerTools && !breedIsLocked(live) && (
+          <BreedPicker horse={live} onSaved={(patch) => setLive((cur) => ({ ...cur, ...patch }))} />
+        )}
+        {showOwnerTools && (live.registryDocumented || horse.owned) && <p className="care-badge">Registry papers on file</p>}
+        {showOwnerTools && flags.breedConfirmation && breedIsLocked(live) && <BreedConfirm horse={live} />}
         {showOwnerTools && (horse.role === "coowner" || !!horse.coOwners || !!horse.pendingChanges) && (
           <p className="cm-horse-owners">
             {(horse.role === "coowner" || !!horse.coOwners) && (
@@ -333,6 +357,7 @@ const KIND_LABEL: Record<Post["kind"], { label: string; icon: ReactNode } | null
 const surfaceText = (s: Surface) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
 export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?: (p: Post) => void; onRemoved?: (id: string) => void }) {
+  const { user } = useAuth();
   const confirm = useConfirm();
   const [p, setP] = useState(post);
   const [showComments, setShowComments] = useState(false);
@@ -359,15 +384,6 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
       setP(p);
     }
   }
-  async function share() {
-    const url = `${window.location.origin}/community/posts/${p.id}`;
-    try {
-      if (navigator.share) await navigator.share({ title: `${p.author.name} on Stayblz`, url });
-      else await navigator.clipboard.writeText(url);
-    } catch {
-      /* cancelled */
-    }
-  }
   async function remove() {
     setMenu(false);
     const sure = await confirm({
@@ -387,8 +403,13 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
   }
   async function saveEdit() {
     try {
+      const before = p.images.map((image) => image.id).join(",");
       const r = await community.editPost(p.id, draft);
-      if (r.post) update(r.post);
+      if (r.post) {
+        const imageId = r.post.images[0]?.id;
+        if (imageId && r.post.images.map((image) => image.id).join(",") !== before) warmFramedCards(r.post.id, [imageId]);
+        update(r.post);
+      }
       setEditing(false);
       setError("");
     } catch (e) {
@@ -396,9 +417,13 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
     }
   }
 
-  const urls = p.images.map((i) => postImageUrl(i.id));
+  const urls = (p.imageUrls?.length ? p.imageUrls : p.images.map((i) => postImageUrl(i.id))).filter(
+    (url) => url.startsWith("/") || url.startsWith("https://") || url.startsWith("blob:") || url.startsWith("data:"),
+  );
+  const shareable = isShareablePost(p);
   return (
     <article className={`cm-post gx-glass${p.kind === "announcement" ? " is-announcement" : ""}${p.kind === "achievement" ? " is-achievement" : ""}`}>
+      {p.example && <p className="cm-example-flag">Example — sample post for review, not a real one</p>}
       <header className="cm-post-head">
         <Link to={`/community/people/${p.author.id}`} className="cm-post-author">
           <Avatar id={p.author.id} name={p.author.name} size={42} />
@@ -409,6 +434,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
               <time dateTime={p.createdAt} title={fmtDateTime(p.createdAt, { dateStyle: "medium", timeStyle: "short" })}>{timeAgo(p.createdAt)}</time>
               {p.editedAt && " · edited"}
               {p.visibility === "followers" && <> · <Icon.Lock /> Followers</>}
+              {shareable && p.visibility !== "followers" && <> · <Icon.Globe /> Public</>}
             </small>
           </span>
         </Link>
@@ -490,9 +516,17 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
         <button type="button" className="cm-action" aria-expanded={showComments} onClick={() => setShowComments((v) => !v)}>
           <Icon.Comment /> <span>{p.comments || ""}</span><span className="cm-sr">Comments</span>
         </button>
-        <button type="button" className="cm-action" onClick={share}>
-          <Icon.Share /><span className="cm-sr">Share</span>
-        </button>
+        {shareable && (
+          <ShareButton
+            postId={p.id}
+            sharerId={user?.id ?? ""}
+            authorName={p.author.name}
+            horseName={p.horse?.name}
+            text={p.body}
+            count={p.shares ?? 0}
+            onCount={(shares) => update({ ...p, shares })}
+          />
+        )}
       </footer>
 
       {showComments && <Comments postId={p.id} onCount={(n) => update({ ...p, comments: n })} />}
@@ -590,7 +624,6 @@ export function Composer({
 }) {
   const [body, setBody] = useState("");
   const [horseId, setHorseId] = useState(presetHorseId ?? "");
-  const [audience, setAudience] = useState<"members" | "followers">("members");
   const [announcement, setAnnouncement] = useState(false);
   const [photos, setPhotos] = useState<Pending[]>([]);
   const [busy, setBusy] = useState(false);
@@ -635,7 +668,8 @@ export function Composer({
         body,
         kind: announcement ? "announcement" : "update",
         horseId: horseId || null,
-        visibility: audience,
+        visibility: "members",
+        shareable: true,
         imageIds: ready,
       });
       photos.forEach((p) => URL.revokeObjectURL(p.preview));
@@ -644,7 +678,11 @@ export function Composer({
       setAnnouncement(false);
       if (!presetHorseId) setHorseId("");
       setOpen(false);
-      if (r.post) onPosted(r.post);
+      if (r.post) {
+        const imageId = r.post.images[0]?.id ?? ready[0];
+        if (imageId) warmFramedCards(r.post.id, [imageId]);
+        onPosted(r.post);
+      }
     } catch (err) {
       setError(errorText(err, "Your post couldn't be published."));
     } finally {
@@ -680,6 +718,8 @@ export function Composer({
       )}
       {error && <p className="cm-error" role="alert">{error}</p>}
       {(open || photos.length > 0) && (
+        <>
+        <p className="cm-hint cm-share-note">Posts can be shared with a public link.</p>
         <div className="cm-composer-bar">
           <div className="cm-composer-tools">
             <button type="button" className="cm-tool" onClick={() => fileRef.current?.click()} disabled={photos.length >= 4}>
@@ -697,13 +737,6 @@ export function Composer({
                 </select>
               </label>
             )}
-            <label className="cm-tool cm-tool-select">
-              <Icon.Globe />
-              <select value={audience} onChange={(e) => setAudience(e.target.value as "members" | "followers")} aria-label="Who can see this post">
-                <option value="members">Everyone</option>
-                <option value="followers">Followers</option>
-              </select>
-            </label>
             {isStaff && (
               <label className="cm-tool cm-check">
                 <input type="checkbox" checked={announcement} onChange={(e) => setAnnouncement(e.target.checked)} /> Announcement
@@ -714,6 +747,7 @@ export function Composer({
             {busy ? "Posting…" : uploading ? "Uploading…" : "Post"}
           </button>
         </div>
+        </>
       )}
     </form>
   );

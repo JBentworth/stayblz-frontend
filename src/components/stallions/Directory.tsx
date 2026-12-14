@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { stallionsApi } from "./api";
-import { AVAILABILITY, BREEDS, FEE_STEPS, METHODS, REGION_GROUPS, SORTS, breedLabel, labelOf, regionLabel } from "./options";
+import BreedSwitch, { OtherBreedLinks } from "./BreedSwitch";
+import { OTHER_BREEDS, countLabel, directoryLead, directoryTitle, rememberDirectory } from "./breeds";
+import { AVAILABILITY, FEE_STEPS, METHODS, REGION_GROUPS, SORTS, labelOf, regionLabel } from "./options";
 import StallionCard from "./StallionCard";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
 import { StallionsUnderWork } from "./UnderWork";
@@ -9,11 +11,12 @@ import type { SearchResult, StallionCard as Card } from "./types";
 
 const TEXT_KEYS = ["q", "sire", "ancestor"] as const;
 const FLAG_KEYS = ["privateFee", "video", "inData", "saved"] as const;
-const KEYS = ["breed", "region", "feeMin", "feeMax", "availability", "method", ...TEXT_KEYS, ...FLAG_KEYS] as const;
+const KEYS = ["region", "feeMin", "feeMax", "availability", "method", ...TEXT_KEYS, ...FLAG_KEYS] as const;
 
-/** Only known filters reach the request (anything odd in the address is ignored). */
-function queryOf(params: URLSearchParams, page: number) {
+/** Only known filters reach the request. Breed comes from the route, never from a clearable filter. */
+function queryOf(params: URLSearchParams, page: number, breed: string) {
   const out = new URLSearchParams();
+  out.set("breed", breed);
   for (const k of KEYS) {
     const v = (params.get(k) ?? "").trim();
     if (v) out.set(k, v.slice(0, 60));
@@ -31,31 +34,57 @@ const SearchIcon = () => (
   </svg>
 );
 
-export default function Directory({ signedIn }: { signedIn: boolean }) {
+export default function Directory({ signedIn, breed }: { signedIn: boolean; breed: string }) {
+  const { pathname, search } = useLocation();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const compare = useCompare();
+  const compare = useCompare(breed);
   const [paging, setPaging] = useState({ query: "", page: 0 });
   const [version, setVersion] = useState(0);
+  const [offBreed, setOffBreed] = useState(0);
   const [state, setState] = useState<{ loading: boolean; error: string; data: SearchResult | null; list: Card[] }>({ loading: true, error: "", data: null, list: [] });
   const [saving, setSaving] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [text, setText] = useState(() => Object.fromEntries(TEXT_KEYS.map((k) => [k, params.get(k) ?? ""])) as Record<(typeof TEXT_KEYS)[number], string>);
-  const baseQuery = queryOf(params, 0);
+  const baseQuery = queryOf(params, 0, breed);
   // A new filter starts again from the first page.
   const page = paging.query === baseQuery ? paging.page : 0;
   const facets = useRef<SearchResult["facets"]>();
+  const otherBreed = OTHER_BREEDS.some((item) => item.value === breed);
+
+  useEffect(() => {
+    rememberDirectory(pathname, search);
+  }, [pathname, search]);
+
+  // Switching breed reuses this page. Drop the previous list immediately so the two markets never show together.
+  useEffect(() => {
+    setState({ loading: true, error: "", data: null, list: [] });
+    setOffBreed(0);
+    setPaging({ query: "", page: 0 });
+  }, [breed]);
+
+  // Breed lives in the path. A leftover ?breed= would fight the route, so drop it.
+  useEffect(() => {
+    if (!params.has("breed")) return;
+    const next = new URLSearchParams(params);
+    next.delete("breed");
+    setParams(next, { replace: true });
+  }, [params, setParams]);
 
   useEffect(() => {
     const c = new AbortController();
     setState((s) => ({ ...s, loading: true, error: "" }));
     stallionsApi
-      .search(queryOf(params, page), c.signal)
+      .search(queryOf(params, page, breed), c.signal)
       .then((data) => {
         if (c.signal.aborted) return;
         if (data.facets) facets.current = data.facets;
-        setState((s) => ({ loading: false, error: "", data, list: page === 0 ? data.stallions : [...s.list, ...data.stallions.filter((x) => !s.list.some((y) => y.id === x.id))] }));
+        // If the server ever ignores ?breed=, keep this page to the route's breed.
+        const stallions = data.stallions.filter((s) => s.breed === breed);
+        const dropped = data.stallions.length - stallions.length;
+        setOffBreed((n) => (page === 0 ? dropped : n + dropped));
+        setState((s) => ({ loading: false, error: "", data, list: page === 0 ? stallions : [...s.list, ...stallions.filter((x) => !s.list.some((y) => y.id === x.id))] }));
       })
       .catch((e) => {
         if (c.signal.aborted) return;
@@ -121,7 +150,6 @@ export default function Directory({ signedIn }: { signedIn: boolean }) {
   const chips = useMemo(() => {
     const out: { key: string; label: string; clear: Record<string, string> }[] = [];
     const g = (k: string) => params.get(k) ?? "";
-    if (g("breed")) out.push({ key: "breed", label: breedLabel(g("breed")), clear: { breed: "" } });
     if (g("region")) out.push({ key: "region", label: regionLabel(g("region")), clear: { region: "" } });
     if (g("feeMin") || g("feeMax"))
       out.push({ key: "fee", label: `Fee ${g("feeMin") ? `$${Number(g("feeMin")).toLocaleString("en-US")}` : "any"} – ${g("feeMax") ? `$${Number(g("feeMax")).toLocaleString("en-US")}` : "any"}`, clear: { feeMin: "", feeMax: "" } });
@@ -139,26 +167,32 @@ export default function Directory({ signedIn }: { signedIn: boolean }) {
 
   const { loading, error, data, list } = state;
   const total = data?.total ?? 0;
-  const anyListed = (facets.current?.total ?? total) > 0;
+  const anyListed = (facets.current?.breeds ?? []).some((b) => b.value === breed && b.count > 0) || total > 0;
   const regions = new Set((facets.current?.regions ?? []).map((r) => r.value));
-  const breedsListed = new Set((facets.current?.breeds ?? []).map((b) => b.value));
+  const counts = new Map((facets.current?.breeds ?? []).map((b) => [b.value, b.count]));
+  const listHref = signedIn ? `/stallions/manage/new?breed=${encodeURIComponent(breed)}` : "/signup";
+  const title = directoryTitle(breed);
 
   return (
     <div className="st-page">
       <StallionsNav
         signedIn={signedIn}
-        title="Stallions"
-        lead="Find a stallion for your mare: fees, pedigrees, offspring and genetics in one place, and ask the owner directly."
+        breed={breed}
+        title={title}
+        lead={directoryLead(breed)}
         actions={
-          <Link to={signedIn ? "/stallions/manage/new" : "/signup"} className="btn btn-primary">
+          <Link to={listHref} className="btn btn-primary">
             List your stallion
           </Link>
         }
       />
 
+      <BreedSwitch current={breed} search={search} counts={facets.current ? counts : undefined} hideOther={otherBreed} />
+      {otherBreed && <OtherBreedLinks current={breed} search={search} counts={facets.current ? counts : undefined} />}
+
       <StallionsUnderWork />
 
-      <section className="st-search gx-glass" aria-label="Search stallions">
+      <section className="st-search gx-glass" aria-label={`Search ${title}`}>
         <label className="st-search-main">
           <SearchIcon />
           <input
@@ -166,23 +200,11 @@ export default function Directory({ signedIn }: { signedIn: boolean }) {
             value={text.q}
             maxLength={60}
             placeholder="Stallion, farm, town or sire"
-            aria-label="Search stallions"
+            aria-label={`Search ${title}`}
             onChange={(e) => setText((t) => ({ ...t, q: e.target.value }))}
           />
         </label>
         <div className="st-search-row">
-          <label className="st-field st-inline">
-            <span>Breed</span>
-            <select value={params.get("breed") ?? ""} onChange={(e) => set({ breed: e.target.value })}>
-              <option value="">All breeds</option>
-              {BREEDS.map((b) => (
-                <option key={b.value} value={b.value}>
-                  {b.label}
-                  {facets.current && !breedsListed.has(b.value) ? " (none yet)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
           <label className="st-field st-inline">
             <span>Stands in</span>
             <select value={params.get("region") ?? ""} onChange={(e) => set({ region: e.target.value })}>
@@ -325,11 +347,18 @@ export default function Directory({ signedIn }: { signedIn: boolean }) {
         </p>
       )}
 
-      <section className="st-results" aria-label="Stallions" aria-busy={loading}>
+      {offBreed > 0 && (
+        <p className="st-alert is-warn" role="status">
+          {offBreed === 1 ? "1 stallion on this page is a different breed and is not shown here." : `${offBreed} stallions on this page are a different breed and are not shown here.`}{" "}
+          <Link to="/stallions/needs-breed">Breed not set</Link>
+        </p>
+      )}
+
+      <section className="st-results" aria-label={title} aria-busy={loading}>
         {loading && !list.length ? (
           <>
             <p className="st-count-line" role="status">
-              Loading stallions…
+              Loading {title}…
             </p>
             <ul className="st-grid" aria-hidden="true">
               {Array.from({ length: 6 }, (_, i) => (
@@ -343,7 +372,7 @@ export default function Directory({ signedIn }: { signedIn: boolean }) {
           </>
         ) : error && !list.length ? (
           <div className="st-empty gx-glass" role="alert">
-            <h2>Stallions couldn't be loaded.</h2>
+            <h2>{title} couldn't be loaded.</h2>
             <p>{error}</p>
             <button type="button" className="btn btn-quiet" onClick={() => setVersion((v) => v + 1)}>
               Try again
@@ -353,17 +382,17 @@ export default function Directory({ signedIn }: { signedIn: boolean }) {
           <div className="st-empty gx-glass">
             {chips.length ? (
               <>
-                <h2>No stallions match these filters.</h2>
-                <p>Try a wider fee range or another region, or clear the filters.</p>
+                <h2>No {title} match these filters.</h2>
+                <p>Try a wider fee range or another region, or clear the filters. The breed stays the same.</p>
                 <button type="button" className="btn btn-quiet" onClick={clear}>
                   Clear filters
                 </button>
               </>
             ) : (
               <>
-                <h2>{anyListed ? "No stallions to show." : "No stallions are listed yet."}</h2>
-                <p>Stand a stallion? List him with his pedigree, fee, photos and videos, and breeders can ask you about a season.</p>
-                <Link to={signedIn ? "/stallions/manage/new" : "/signup"} className="btn btn-primary">
+                <h2>{anyListed ? `No ${title} to show.` : `No ${title} are listed yet.`}</h2>
+                <p>Stand a stallion of this breed? List him with his pedigree, fee, photos and videos, and breeders can ask you about a season.</p>
+                <Link to={listHref} className="btn btn-primary">
                   List your stallion
                 </Link>
               </>
@@ -372,13 +401,14 @@ export default function Directory({ signedIn }: { signedIn: boolean }) {
         ) : (
           <>
             <p className="st-count-line" role="status">
-              {loading ? "Updating…" : <><strong>{total}</strong> {total === 1 ? "stallion" : "stallions"}</>}
+              {loading ? "Updating…" : <strong>{countLabel(breed, total)}</strong>}
             </p>
             <ul className={`st-grid${loading ? " is-loading" : ""}`}>
               {list.map((s) => (
                 <li key={s.id}>
                   <StallionCard
                     stallion={s}
+                    inBreedList
                     compared={compare.ids.includes(s.id)}
                     compareFull={compare.full}
                     onCompare={() => compare.toggle(s.id)}
@@ -392,7 +422,7 @@ export default function Directory({ signedIn }: { signedIn: boolean }) {
             {data?.more && (
               <div className="st-more">
                 <button type="button" className="btn btn-quiet" disabled={loading} onClick={() => setPaging({ query: baseQuery, page: page + 1 })}>
-                  {loading ? "Loading…" : "Show more stallions"}
+                  {loading ? "Loading…" : `Show more ${title}`}
                 </button>
               </div>
             )}
@@ -403,9 +433,9 @@ export default function Directory({ signedIn }: { signedIn: boolean }) {
       <aside className="st-cta gx-glass">
         <div>
           <h2>Have a mare?</h2>
-          <p>Check her against every stallion here: shared ancestors, inbreeding, genetic test results, and how the cross has run in Stayblz racing data.</p>
+          <p>Check her against the {title} here: shared ancestors, inbreeding, genetic test results, and how the cross has run in Stayblz racing data.</p>
         </div>
-        <Link to="/stallions/mating" className="btn btn-quiet">
+        <Link to={`/stallions/mating?breed=${encodeURIComponent(breed)}`} className="btn btn-quiet">
           Open the mating check
         </Link>
       </aside>
@@ -420,7 +450,7 @@ export default function Directory({ signedIn }: { signedIn: boolean }) {
           <button type="button" className="st-link" onClick={compare.clear}>
             Clear
           </button>
-          <button type="button" className="btn btn-primary" disabled={compare.ids.length < 2} onClick={() => navigate(`/stallions/compare?ids=${compare.ids.join(",")}`)}>
+          <button type="button" className="btn btn-primary" disabled={compare.ids.length < 2} onClick={() => navigate(`/stallions/compare?breed=${encodeURIComponent(breed)}&ids=${compare.ids.join(",")}`)}>
             {compare.ids.length < 2 ? "Pick one more" : "Compare"}
           </button>
         </div>

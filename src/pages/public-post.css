@@ -1,0 +1,55 @@
+/* Public shared post (/p/:id). The card itself uses the feed styles. */
+.pp-column {
+  width: min(680px, 100%);
+  margin: 8px auto 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pp-signed-in {
+  width: min(680px, 100%);
+  margin-inline: auto;
+}
+.pp-feed-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: var(--gx-accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+.pp-feed-link:hover { text-decoration: underline; }
+
+.pp-join {
+  padding: clamp(20px, 3vw, 28px);
+  border-radius: calc(var(--gx-radius, 20px) + 2px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pp-join-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gx-accent);
+}
+.pp-join h2 {
+  margin: 0;
+  font: 800 clamp(26px, 4vw, 34px) / 1.1 "Archivo", system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+.pp-join p { margin: 0; max-width: 46ch; color: var(--gx-text-2, var(--gx-muted)); }
+.pp-join-cta {
+  margin-top: 8px;
+  min-width: min(100%, 240px);
+  text-decoration: none;
+}
+.pp-join-sign { font-size: 0.92rem; }
+.pp-join-sign a { color: var(--gx-accent); font-weight: 700; }
+.pp-column .cm-post-actions > span.cm-action { cursor: default; }
+.pp-column .cm-post-actions > span.cm-action:hover { background: none; color: var(--gx-muted); }
+

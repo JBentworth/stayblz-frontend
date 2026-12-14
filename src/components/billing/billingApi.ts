@@ -265,11 +265,27 @@ export const subStatusLabel = (s: Subscription) => {
 /** A payment answer: `action` = the payer's bank wants a check first (HTTP 202; see processor/bankCheck.ts). */
 type Paid<T> = T & { action?: PaymentAction };
 
+const asList = <T,>(value: T[] | null | undefined): T[] => (Array.isArray(value) ? value : []);
+
 export const billingApi = {
   overview: (signal?: AbortSignal) =>
     api.get<Overview>("/api/billing/overview", { signal }).then((o) => {
-      rememberProcessor(o.processor);
-      return o;
+      rememberProcessor(o?.processor);
+      // A reply that's missing a list must not blank Billing (the page reads .length on each one).
+      return {
+        ...o,
+        settings: o?.settings ?? { mode: "test", enforcePaywalls: false },
+        provider: o?.provider ?? { name: "", live: false },
+        profile: o?.profile ?? null,
+        methods: asList(o?.methods),
+        subscriptions: asList(o?.subscriptions),
+        features: asList(o?.features),
+        trialUsed: asList(o?.trialUsed),
+        bills: asList(o?.bills),
+        autopay: asList(o?.autopay),
+        billers: asList(o?.billers),
+        catalog: asList(o?.catalog),
+      };
     }),
   /** Saving a card with a real processor, step 1: its setup secret for the hosted fields (null for the test processor). */
   startSetup: (type: "card" | "bank") => api.post<{ clientSecret: string | null }>("/api/billing/methods/setup", { type }),

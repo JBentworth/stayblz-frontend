@@ -1,0 +1,88 @@
+import { useEffect, useState } from "react";
+import { fmtDateTime } from "../appTime";
+import { errorText } from "../components/community/api";
+import { ACCESS_LABEL, PROVIDER_LABEL, care, type CareAccess, type CareActivity, type CareProvider } from "./api";
+
+/** Who can work on the horse, and the activity log. The owner can change or end access. */
+export default function AccessPanel({ horseId, horseName }: { horseId: string; horseName: string }) {
+  const [providers, setProviders] = useState<CareProvider[] | null>(null);
+  const [activity, setActivity] = useState<CareActivity[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+
+  function load() {
+    return Promise.all([care.providers(horseId), care.activity(horseId)])
+      .then(([people, log]) => {
+        setProviders(people.providers);
+        setActivity(log.activity);
+      })
+      .catch((e) => setError(errorText(e, "Access couldn't be loaded.")));
+  }
+  useEffect(() => {
+    void load();
+  }, [horseId]);
+
+  async function change(provider: CareProvider, body: { access?: CareAccess; end?: boolean }) {
+    setBusy(provider.id);
+    setError("");
+    try {
+      await care.updateProvider(horseId, provider.id, body);
+      await load();
+    } catch (e) {
+      setError(errorText(e, "That change couldn't be saved."));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <section className="care-card gx-glass">
+      <div>
+        <p className="care-kicker">{horseName}</p>
+        <h2>Who has access</h2>
+      </div>
+      {error && <p className="cm-error" role="alert">{error}</p>}
+      {providers === null ? <p role="status">Loading…</p> : providers.length === 0 ? <p className="care-note">No one else has access yet.</p> : (
+        <ul className="care-timeline">
+          {providers.map((provider) => (
+            <li key={provider.id}>
+              <strong>{PROVIDER_LABEL[provider.providerType]} · {provider.status}</strong>
+              <small>{ACCESS_LABEL[provider.access]} · payer {provider.defaultPayer}{provider.billingEnabled ? "" : " · billing later"}</small>
+              {provider.status !== "ended" && provider.status !== "declined" && (
+                <div className="care-actions">
+                  <label className="cm-field">
+                    <span>Change access</span>
+                    <select
+                      aria-label={`Access for ${PROVIDER_LABEL[provider.providerType]}`}
+                      value={provider.access}
+                      disabled={busy === provider.id}
+                      onChange={(e) => void change(provider, { access: e.target.value as CareAccess })}
+                    >
+                      {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => (
+                        <option key={value} value={value}>{ACCESS_LABEL[value]}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="button" className="cm-btn" disabled={busy === provider.id} onClick={() => void change(provider, { end: true })}>
+                    End access
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3>Activity</h3>
+      {activity === null ? null : activity.length === 0 ? <p className="care-note">No activity yet.</p> : (
+        <ol className="care-timeline">
+          {activity.map((row) => (
+            <li key={row.id}>
+              <strong>{row.summary}</strong>
+              <small>{fmtDateTime(row.createdAt)}</small>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

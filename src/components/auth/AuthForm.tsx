@@ -10,6 +10,7 @@ import LegalDocs from "../legal/LegalDocs";
 import { useDraft } from "../ui/useDraft";
 import { useQuickTransition } from "../usePublicMotion";
 import { inboxFor, passwordRules } from "./inbox";
+import { attributionFromSearch } from "../../share/links";
 import "../../pages/legal.css";
 
 /** What people type is kept on this device until the account exists (never passwords). */
@@ -33,7 +34,7 @@ interface Props {
 export default function AuthForm({ mode, onModeChange, destination, intent }: Props) {
   const { login, restoreError } = useAuth();
   const navigate = useNavigate();
-  const { key: navigationKey } = useLocation();
+  const { key: navigationKey, search: locationSearch } = useLocation();
   // Bumped on every new screen, so a late answer from an old request can't change the new one.
   const operation = useRef(0);
   const [username, setUsername, clearUsername] = useDraft("guest.login", "", { maxAgeDays: 30 });
@@ -166,6 +167,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent }: Pr
         ageConfirmed: true,
         marketingOptIn: false,
         termsVersion: TERMS_VERSION,
+        ...attributionFromSearch(locationSearch),
       });
       if (operation.current !== current) return;
       if (!answer.requiresVerification) throw new Error("Registration could not be confirmed. Please try again.");

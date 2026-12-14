@@ -1,16 +1,43 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
-import { accountDraftKey, useDraft } from "../ui/useDraft";
+import { api } from "../../api";
+import { useFeatures } from "../../features/flags";
+import { accountDraftKey, clearDraft } from "../ui/useDraft";
 import { stallionsApi } from "./api";
 import MareFields, { emptyMare } from "./MareFields";
+import MarePicker, { dedupePickerMares, fromInventory, fromSaved, type InventoryMare, type PickerMare } from "./MarePicker";
 import MatingReportView from "./MatingReportView";
-import { feeText, regionLabel, takesRequests } from "./options";
+import { directoryPath, directoryTitle, isKnownBreed } from "./breeds";
+import { breedLabel, feeText, regionLabel, takesRequests } from "./options";
+import { PhotoCredit, sourcedStallionPhoto } from "./listing";
 import { StallionPhoto } from "./StallionCard";
 import StallionsNav, { StallionsDisclaimer } from "./StallionsNav";
 import type { MareDraft, Match, MatingReport, SavedMare, StallionProfile } from "./types";
 
 const LEVEL = { danger: "Genetic risk", test: "Test first", warn: "Carrier", clear: "" } as const;
+
+function breedKey(value: string) {
+  const text = value.trim().toLowerCase();
+  if (text.includes("quarter")) return "quarter_horse";
+  if (text.includes("thorough")) return "thoroughbred";
+  if (text.includes("standard")) return "standardbred";
+  if (text.includes("arab")) return "arabian";
+  if (text.includes("paint")) return "paint";
+  if (text.includes("appaloosa")) return "appaloosa";
+  if (text.includes("warm")) return "warmblood";
+  const key = text.replace(/[\s-]+/g, "_");
+  return key || "thoroughbred";
+}
+
+/** TB × QH is an Appendix case. Any other mismatch only needs a registry check. */
+function breedWarning(stallionBreed: string, mareBreed: string): "appendix" | "other" | null {
+  const stallion = breedKey(stallionBreed);
+  const mare = breedKey(mareBreed);
+  if (!stallion || !mare || stallion === mare) return null;
+  const pair = [stallion, mare].sort().join("|");
+  return pair === "quarter_horse|thoroughbred" ? "appendix" : "other";
+}
 
 /**
  * The mating check. With ?stallion=<id>: the full check of that stallion with your mare. Without: your mare against
@@ -18,13 +45,18 @@ const LEVEL = { danger: "Genetic risk", test: "Test first", warn: "Carrier", cle
  */
 export default function MatingPage({ signedIn }: { signedIn: boolean }) {
   const { user } = useAuth();
+  const flags = useFeatures();
   const [params, setParams] = useSearchParams();
   const stallionId = params.get("stallion") ?? "";
+  const scopedBreed = isKnownBreed(params.get("breed") ?? "") ? params.get("breed")! : "";
   const [stallion, setStallion] = useState<StallionProfile | null>(null);
   const [stallionError, setStallionError] = useState("");
   const [mares, setMares] = useState<SavedMare[] | null>(null);
+  const [inventory, setInventory] = useState<InventoryMare[] | null>(null);
+  const [picked, setPicked] = useState("");
   const [source, setSource] = useState<string>("typed");
-  const [mare, setMare, clearMare, restored] = useDraft<MareDraft>(signedIn ? accountDraftKey(user?.id, "stallions.mating-mare") : null, emptyMare());
+  const [mare, setMare] = useState<MareDraft>(emptyMare);
+  const [pickerAsk, setPickerAsk] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [report, setReport] = useState<MatingReport | null>(null);
@@ -34,6 +66,10 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
   const [saveNote, setSaveNote] = useState("");
   // "Full check" from the list runs the check as soon as that stallion has loaded.
   const autoRun = useRef(false);
+
+  useEffect(() => {
+    clearDraft(signedIn ? accountDraftKey(user?.id, "stallions.mating-mare") : null);
+  }, [signedIn, user?.id]);
 
   useEffect(() => {
     setReport(null);
@@ -55,18 +91,48 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
     return () => c.abort();
   }, [stallionId]);
 
+  // A breed directory opens this check already inside that breed, unless a mare is already typed in.
+  useEffect(() => {
+    if (!scopedBreed) return;
+    setMare((current) => {
+      if (current.name.trim() || current.pedigree.s || current.pedigree.d || current.breed === scopedBreed) return current;
+      return { ...current, breed: scopedBreed };
+    });
+  }, [scopedBreed, setMare]);
+
   useEffect(() => {
     if (!signedIn) return;
     stallionsApi
       .mares()
       .then((list) => {
         setMares(list);
-        if (list.length && !mare.name && !Object.keys(mare.pedigree).length) setSource(list[0].id);
+        if (!flags.matingMareInventory && list.length && !mare.name && !Object.keys(mare.pedigree).length) setSource(list[0].id);
       })
       .catch(() => setMares([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn]);
+  }, [signedIn, flags.matingMareInventory]);
 
+  useEffect(() => {
+    if (!signedIn || !flags.matingMareInventory) {
+      setInventory([]);
+      return;
+    }
+    let live = true;
+    api
+      .get<{ mares?: InventoryMare[] }>("/api/my-horses/mares")
+      .then((body) => live && setInventory(body.mares ?? []))
+      .catch(() => live && setInventory([]));
+    return () => {
+      live = false;
+    };
+  }, [signedIn, flags.matingMareInventory]);
+
+  const pickerMares = useMemo(
+    () => dedupePickerMares([...(inventory ?? []).map(fromInventory), ...(mares ?? []).map(fromSaved)]),
+    [inventory, mares],
+  );
+
+  const breedNote = stallion ? breedWarning(stallion.breed, mare.breed) : null;
   const body = () => (source !== "typed" ? { mareId: source } : { mare });
   const ready = source !== "typed" || !!(mare.pedigree.s || mare.pedigree.d);
 
@@ -88,6 +154,8 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
       }
       window.setTimeout(() => document.getElementById("st-result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } catch (e) {
+      setReport(null);
+      setMatches(null);
       setError(e instanceof Error ? e.message : "The check couldn't be run. Try again.");
     } finally {
       setBusy(false);
@@ -100,13 +168,24 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sort, sameBreed]);
 
+  function startAgain() {
+    setPicked("");
+    setSource("typed");
+    setMare(emptyMare());
+    setReport(null);
+    setMatches(null);
+    setError("");
+    setSaveNote("");
+  }
+
   async function saveMare() {
     setSaveNote("");
     try {
       const saved = await stallionsApi.addMare(mare);
       setMares((m) => [...(m ?? []), saved].sort((a, b) => a.name.localeCompare(b.name)));
       setSource(saved.id);
-      clearMare();
+      setMare(emptyMare());
+      setPicked("");
       setSaveNote(`${saved.name} is saved under My mares.`);
     } catch (e) {
       setSaveNote(e instanceof Error ? e.message : "She couldn't be saved.");
@@ -117,6 +196,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
     <div className="st-page">
       <StallionsNav
         signedIn={signedIn}
+        breed={scopedBreed || (stallion && isKnownBreed(stallion.breed) ? stallion.breed : undefined)}
         title="Mating check"
         lead="See what a foal from your mare and a stallion would carry: shared ancestors, inbreeding, genetic test results, and how the cross has run."
       />
@@ -127,7 +207,10 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
           {stallionId ? (
             stallion ? (
               <div className="st-picked">
-                <StallionPhoto stallion={stallion} className="st-picked-photo" />
+                <div>
+                  <StallionPhoto stallion={stallion} className="st-picked-photo" />
+                  {sourcedStallionPhoto(stallion) && <PhotoCredit photo={sourcedStallionPhoto(stallion)!} />}
+                </div>
                 <div>
                   <strong>
                     <Link to={`/stallions/${stallion.id}`}>{stallion.name}</Link>
@@ -152,14 +235,63 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
             )
           ) : (
             <p className="st-muted">
-              Every listed stallion. <Link to="/stallions">Pick one in the directory</Link> for a full check, or run this and choose from the list.
+              {scopedBreed ? `${directoryTitle(scopedBreed)} only.` : "Every listed stallion."}{" "}
+              <Link to={scopedBreed ? directoryPath(scopedBreed) : "/stallions"}>Pick one in the directory</Link> for a full check, or run this and choose from the list.
+              {scopedBreed && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="st-link"
+                    onClick={() => {
+                      setSameBreed(false);
+                      const next = new URLSearchParams(params);
+                      next.delete("breed");
+                      setParams(next, { replace: true });
+                    }}
+                  >
+                    Include every breed
+                  </button>
+                </>
+              )}
             </p>
           )}
         </div>
 
         <div className="st-step">
           <h2>2. Your mare</h2>
-          {signedIn && mares && mares.length > 0 && (
+          {signedIn && flags.matingMareInventory && inventory !== null && (
+            <MarePicker
+              mares={pickerMares}
+              selected={picked}
+              stallionBreed={stallion?.breed ?? ""}
+              openToken={pickerAsk}
+              onSelect={(item: PickerMare) => {
+                const pedigree = { ...item.pedigree };
+                if (item.sire) pedigree.s = item.sire;
+                if (item.dam) pedigree.d = item.dam;
+                if (item.damSire) pedigree.ds = item.damSire;
+                setPicked(item.id);
+                setSource("typed");
+                setMare({
+                  name: item.name,
+                  breed: breedKey(item.breed),
+                  foaled: item.foaled,
+                  registration: item.kind === "inventory" ? "" : "",
+                  pedigree,
+                  genetics: item.genetics,
+                  racingHorseId: null,
+                });
+                setError("");
+              }}
+              onType={() => {
+                setPicked("typed");
+                setSource("typed");
+                setMare(emptyMare());
+              }}
+            />
+          )}
+          {signedIn && !flags.matingMareInventory && mares && mares.length > 0 && (
             <label className="st-field">
               <span>Mare</span>
               <select value={source} onChange={(e) => setSource(e.target.value)}>
@@ -173,17 +305,31 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
               </select>
             </label>
           )}
+          {breedNote === "appendix" && (
+            <p className="st-breed-note" role="status">
+              The Jockey Club won't register this foal. AQHA may register it in its Appendix program. Check AQHA's{" "}
+              <a href="https://www.aqha.com" target="_blank" rel="noreferrer">Appendix rules</a> before breeding.
+            </p>
+          )}
+          {breedNote === "other" && (
+            <p className="st-breed-note" role="status">
+              Different breeds: check each registry's rules before breeding.
+            </p>
+          )}
+          {(mare.name || report || matches) && (
+            <p className="st-muted">
+              <button type="button" className="st-link" onClick={startAgain}>Check another mare</button>
+            </p>
+          )}
           {source === "typed" && (
             <>
-              {restored && (
-                <p className="st-muted">
-                  We kept what you typed.{" "}
-                  <button type="button" className="st-link" onClick={clearMare}>
-                    Start again
-                  </button>
-                </p>
-              )}
-              <MareFields value={mare} onChange={setMare} disabled={busy} idPrefix="mating-mare" />
+              <MareFields
+                value={mare}
+                onChange={setMare}
+                disabled={busy}
+                idPrefix="mating-mare"
+                onChooseFromStayblz={signedIn && flags.matingMareInventory ? () => setPickerAsk((n) => n + 1) : undefined}
+              />
               {signedIn ? (
                 <p className="st-muted">
                   <button type="button" className="st-link" disabled={!mare.name.trim()} onClick={() => void saveMare()}>
@@ -201,21 +347,22 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
           )}
         </div>
 
-        {error && (
-          <p className="st-alert is-error" role="alert">
-            {error}
-          </p>
-        )}
+        {error === "Add at least her sire or dam." ? (
+          <p className="st-soft-note" role="status">{error}</p>
+        ) : error ? (
+          <p className="st-alert is-error" role="alert">{error}</p>
+        ) : null}
         <div className="st-actions">
-          <button type="button" className="btn btn-primary" disabled={busy || (!!stallionId && !stallion)} onClick={() => void run()}>
-            {busy ? "Checking…" : stallionId ? "Check this mating" : "Check her against every stallion"}
+          <button type="button" className="st-check-btn" disabled={busy || (!!stallionId && !stallion)} onClick={() => void run()}>
+            {busy ? "Checking…" : stallionId ? "Check this mating" : scopedBreed && sameBreed ? `Check her against ${breedLabel(mare.breed && isKnownBreed(mare.breed) ? mare.breed : scopedBreed)} stallions` : "Check her against every stallion"}
           </button>
         </div>
+        {busy && <p role="status">Checking this mare…</p>}
       </section>
 
       <div id="st-result" />
       {report && (
-        <section className="st-panel gx-glass" aria-label="Mating check results">
+        <section className={`st-panel gx-glass st-result${busy ? " is-checking" : ""}`} aria-label="Mating check results" aria-busy={busy}>
           <h2 className="st-panel-title">
             {report.stallion.name} × {report.mare.name}
           </h2>
@@ -231,7 +378,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
       )}
 
       {matches && (
-        <section className="st-panel gx-glass" aria-label="Every stallion for this mare">
+        <section className={`st-panel gx-glass st-result${busy ? " is-checking" : ""}`} aria-label="Every stallion for this mare" aria-busy={busy}>
           <div className="st-panel-head">
             <h2 className="st-panel-title">
               {matches.mareName} with {matches.total} {matches.total === 1 ? "stallion" : "stallions"}
@@ -290,7 +437,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
                       <td>
                         <button type="button" className="st-link" onClick={() => {
                             autoRun.current = true;
-                            setParams({ stallion: m.stallion.id });
+                            setParams(scopedBreed ? { stallion: m.stallion.id, breed: scopedBreed } : { stallion: m.stallion.id });
                           }}>
                           Full check
                         </button>

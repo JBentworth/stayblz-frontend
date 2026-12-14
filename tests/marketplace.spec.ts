@@ -145,7 +145,6 @@ test("sidebar has an Explore section with Marketplace and STAYBLZ TV", async ({ 
   await nav.getByRole("link", { name: "STAYBLZ TV", exact: true }).click();
   await expect(page).toHaveURL(/\/tv$/);
   await expect(page.getByRole("heading", { name: /STAYBLZ TV/ })).toBeVisible();
-  await expect(page.locator(".tvg-status")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No live broadcast right now" })).toBeVisible();
   await nav.getByRole("link", { name: "Marketplace", exact: true }).click();
   await expect(page).toHaveURL(/\/marketplace$/);
@@ -335,7 +334,7 @@ test("admins can remove any listing; layout fits a 320px phone", async ({ page }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await page.goto("/tv");
-  await expect(page.locator(".tvg-status")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No live broadcast right now" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 

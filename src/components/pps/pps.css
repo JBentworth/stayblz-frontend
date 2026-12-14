@@ -17,8 +17,7 @@
 }
 .pp-page-heading h1 {
   font:
-    400 clamp(32px, 3.4vw, 54px) / 1.15 Georgia,
-    serif;
+    400 clamp(32px, 3.4vw, 54px) / 1.15 Archivo, system-ui, sans-serif;
   margin: 10px 0 18px;
   overflow-wrap: anywhere;
 }
@@ -70,8 +69,7 @@
 }
 .pps-page h2 {
   font:
-    400 30px/1.25 Georgia,
-    serif;
+    400 30px/1.25 Archivo, system-ui, sans-serif;
   margin-bottom: 12px;
 }
 .pp-section-heading h2 {
@@ -266,8 +264,7 @@
 }
 .pp-empty h3 {
   font:
-    400 24px/1.4 Georgia,
-    serif;
+    400 24px/1.4 Archivo, system-ui, sans-serif;
   margin-bottom: 12px;
 }
 .pp-empty p {
@@ -451,8 +448,7 @@
 }
 .pp-start-steps a > span {
   font:
-    18px Georgia,
-    serif;
+    18px Archivo, system-ui, sans-serif;
   color: var(--ws-gold);
 }
 .pp-start-steps a > b {

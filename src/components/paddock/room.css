@@ -1676,11 +1676,15 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-pip-root {
   min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
   background: var(--gx-bg-gradient, var(--gx-bg));
   color: var(--gx-text);
 }
 .pd-mini-inner.is-pip {
   min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
   grid-template-rows: minmax(0, 1fr) auto auto;
 }
 .pd-mini-inner.is-pip .pd-mini-view {

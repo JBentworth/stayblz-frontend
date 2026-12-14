@@ -108,7 +108,7 @@ function Extras({ s }: { s: Partial<ProgenyStats> }) {
 }
 
 /** His offspring on public Stayblz racing pages. */
-export default function OffspringPanel({ offspring, name }: { offspring: Offspring | null; name: string }) {
+export default function OffspringPanel({ offspring, name, breed = "" }: { offspring: Offspring | null; name: string; breed?: string }) {
   if (!offspring || !offspring.named || !offspring.runners) {
     return (
       <div className="st-nodata">
@@ -123,6 +123,9 @@ export default function OffspringPanel({ offspring, name }: { offspring: Offspri
   return (
     <div className="st-offspring">
       <Tiles s={offspring} />
+      {breed === "thoroughbred" && offspring.gradedWinners !== undefined && (
+        <p className="st-muted">Graded stakes winners: {offspring.gradedWinners.toLocaleString("en-US")}.</p>
+      )}
       <Surfaces s={offspring} />
       <Extras s={offspring} />
       <TopTable horses={offspring.top ?? []} caption="His best runners here" />
