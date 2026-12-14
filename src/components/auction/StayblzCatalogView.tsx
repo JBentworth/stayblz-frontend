@@ -129,12 +129,17 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
           {built.sections.map((section) => (
             <section key={section.id} className="sc-built-block">
               <h2>{section.label}{section.asOf ? ` · as of ${section.asOf}` : ""}{mark(section.source)}</h2>
-              {section.missing ? <p className="sc-missing">{section.missing}</p> : (section.lines?.length ? section.lines : [{ text: section.text, caps: false }]).map((line) => (
-                <p key={line.text.slice(0, 64)}>
-                  {line.caps ? <strong className="is-caps">{line.text.match(/^(.+?)\s+\([cfghr][.,]/i)?.[1] ?? line.text}</strong> : null}
-                  {line.caps ? line.text.slice((line.text.match(/^(.+?)\s+\([cfghr][.,]/i)?.[1] ?? line.text).length) : line.text}
-                </p>
-              ))}
+              {section.missing ? <p className="sc-missing">{section.missing}</p> : (section.lines?.length ? section.lines : [{ text: section.text, caps: false, kind: "lead" as const }]).map((line, index) => {
+                const shown = line.text.replace(/--/g, "\u2011\u2011");
+                const foal = shown.match(/^(.+?)\s+\([cfghr][.,]/i)?.[1];
+                const capsName = line.caps ? (foal ?? shown) : "";
+                return (
+                  <p key={`${section.id}-${index}`} className={line.kind === "entry" ? "sc-foal" : "sc-hang"}>
+                    {line.caps ? <strong className="is-caps">{capsName}</strong> : null}
+                    {line.caps ? shown.slice(capsName.length) : shown}
+                  </p>
+                );
+              })}
             </section>
           ))}
           <section id="catalog-sources" className="sc-sources">

@@ -1267,7 +1267,9 @@ a.sc-entry-name {
   color: #111;
   background: #fff;
   opacity: 1;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
 }
 .sc-built .sc-paper h1,
 .sc-built .sc-paper h2,
@@ -1292,6 +1294,35 @@ a.sc-entry-name {
 }
 .sc-built .sc-cell { overflow: visible; }
 .sc-built .sc-brace { color: #111; }
+.sc-built .sc-built-block h2 {
+  margin: 1.15em 0 0.4em;
+  line-height: 1.25;
+  break-after: avoid;
+}
+.sc-built .sc-hang,
+.sc-built .sc-foal {
+  margin: 0 0 0.45em;
+  line-height: 1.5;
+}
+.sc-built .sc-hang {
+  padding-left: 1.25em;
+  text-indent: -1.25em;
+}
+.sc-built .sc-foal {
+  position: relative;
+  margin-left: 1.25em;
+  margin-bottom: 0.6em;
+  padding-left: 0.85em;
+  text-indent: -0.85em;
+}
+.sc-built .sc-foal::before {
+  content: "";
+  position: absolute;
+  left: 0.32em;
+  top: 1.55em;
+  bottom: 0.1em;
+  border-left: 1px solid color-mix(in srgb, var(--gx-text, #111) 32%, transparent);
+}
 @media (max-width: 900px) {
   .gx-content:has(.sc-built-page) > .gx-pagebar { display: none; }
 }
@@ -1302,4 +1333,7 @@ a.sc-entry-name {
   .sc-built .sc-built-block h2,
   .sc-built .sc-sources h2,
   .sc-built .sc-built-sales h2 { font-size: 16px; }
+  .sc-built .sc-hang { padding-left: 0.9em; text-indent: -0.9em; }
+  .sc-built .sc-foal { margin-left: 0.9em; padding-left: 0.7em; text-indent: -0.7em; }
+  .sc-built .sc-foal::before { left: 0.26em; }
 }
