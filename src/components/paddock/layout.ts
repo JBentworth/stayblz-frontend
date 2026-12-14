@@ -87,6 +87,14 @@ export function arrange(view: CallView, prefs: ViewPrefs, pinned: string | null)
   return { kind: "grid", tiles: tiles.length ? tiles : [others[0] ?? me] };
 }
 
+/** The one to show when there's room for one (mini window, picture-in-picture): presenting, else talking, else on camera. */
+export function focusOf(view: CallView) {
+  const others = view.people.filter((p) => !p.me);
+  const presenter = others.find((p) => p.screen);
+  const person: Person | undefined = presenter ?? others.find((p) => p.id === view.activeSpeaker) ?? others.find((p) => p.cam) ?? others[0];
+  return { others, presenter, person, stream: presenter?.screen ?? person?.cam ?? null };
+}
+
 /** The tile size that fills the space best for `count` tiles. */
 export function fitGrid(count: number, width: number, height: number, gap = 10) {
   if (count <= 0 || width <= 0 || height <= 0) return { cols: 1, w: 0, h: 0 };

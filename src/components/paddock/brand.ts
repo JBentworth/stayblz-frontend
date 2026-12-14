@@ -33,3 +33,6 @@ export function codeFrom(input: string): string | null {
   const match = text.match(/(?:^|\/|\s)([a-z]{4})-?([a-z]{4})(?:$|[/?#\s])/) ?? text.match(/^([a-z]{4})-?([a-z]{4})$/);
   return match ? `${match[1]}-${match[2]}` : null;
 }
+
+/** A call started from a chat says how this one call starts (voice = camera off), without changing your own setting. */
+export const callStartKey = (code: string) => `stayblz.paddock.start-with.${code}`;

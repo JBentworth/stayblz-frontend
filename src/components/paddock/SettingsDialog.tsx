@@ -18,10 +18,10 @@ export function SettingsDialog({ call, media: given, onClose }: { call?: Paddock
       <DialogHead kicker="Stayblz Paddock" title="Settings" onClose={onClose} />
       <div className="dlg pd-settings">
         <div className="pd-settings-preview">
-          {media.camOn && media.camStream ? (
+          {media.camOn && media.camStream && !media.camPaused ? (
             <StreamVideo stream={media.camStream} mirror={mirror} label="Your camera" />
           ) : (
-            <span className="pd-small">Your camera is off.</span>
+            <span className="pd-small">{media.starting.cam ? "Starting your camera…" : "Your camera is off."}</span>
           )}
         </div>
         <DevicePickers media={media} onSpeaker={(id) => void call?.chooseDevice("audiooutput", id)} />

@@ -183,7 +183,6 @@ export class PaddockCall implements ActiveCall {
   private reactions: FloatingReaction[] = [];
   private seenKnocks = new Set<string>();
   private hand = false;
-  private camWanted: boolean;
   private lastSent = "";
   private trouble = false;
   private rejoining = false;
@@ -226,7 +225,6 @@ export class PaddockCall implements ActiveCall {
     this.pass = answer.pass ?? null;
     this.iceServers = answer.iceServers;
     this.relayAvailable = answer.relay;
-    this.camWanted = media.camOn;
     session.set(peerKey(code), this.peerId);
     if (this.pass) session.set(passKey(code), this.pass);
     this.audioBox = document.createElement("div");
@@ -385,7 +383,6 @@ export class PaddockCall implements ActiveCall {
       this.media.stopScreen();
       this.toast({ kind: "warn", text: "A host stopped your presentation." }, 5_000);
     } else if (action === "stop-cam" && this.media.camOn) {
-      this.camWanted = false;
       void this.media.setCam(false);
       this.toast({ kind: "warn", text: "A host turned off your camera." }, 6_000);
     }
@@ -403,7 +400,7 @@ export class PaddockCall implements ActiveCall {
     this.emit();
     for (let attempt = 0; attempt < 8 && this.phase === "in"; attempt++) {
       try {
-        const state = { mic: this.media.micOn, cam: this.media.camOn, screen: !!this.media.screenTrack, hand: this.hand };
+        const state = this.myState();
         const answer = this.pass
           ? must(await knockApi.rejoin(this.pass, this.peerId, undefined, state))
           : await paddockApi.join(this.code, this.peerId, undefined, state);
@@ -597,9 +594,13 @@ export class PaddockCall implements ActiveCall {
   }
 
   // ————— Outgoing —————
+  /** What the others are told. A camera the phone has paused counts as off: they see your face card, not a frozen picture. */
+  private myState() {
+    return { mic: this.media.micOn, cam: this.media.camOn && !this.media.camPaused, screen: !!this.media.screenTrack, hand: this.hand };
+  }
   private sendState() {
     if (this.phase !== "in") return;
-    const state = { mic: this.media.micOn, cam: this.media.camOn, screen: !!this.media.screenTrack, hand: this.hand };
+    const state = this.myState();
     const key = JSON.stringify(state);
     if (key === this.lastSent) return;
     this.lastSent = key;
@@ -625,10 +626,20 @@ export class PaddockCall implements ActiveCall {
   };
   toggleCam = async () => {
     if (!this.media.camOn && !this.may("cam")) return;
-    this.camWanted = !this.media.camOn;
-    await this.media.setCam(this.camWanted);
-    if (this.camWanted && this.media.problems.cam) this.toast({ kind: "warn", text: problemMessage(this.media, "cam") }, 7_000);
+    const on = !this.media.camOn;
+    await this.media.setCam(on);
+    if (on && this.media.problems.cam) this.toast({ kind: "warn", text: problemMessage(this.media, "cam") }, 7_000);
   };
+  /** Phones: front ↔ back camera. */
+  flipCamera = async () => {
+    if (!(await this.media.flipCamera())) this.switchFailed("cam");
+  };
+  /** The camera or microphone that was picked didn't start. The one before it is back, unless that failed too. */
+  private switchFailed(kind: "mic" | "cam") {
+    const what = kind === "mic" ? "microphone" : "camera";
+    const back = kind === "mic" ? !!this.media.micTrack : this.media.camOn;
+    this.note(back ? `That ${what} couldn't start, so you're back on the one you had.` : problemMessage(this.media, kind) || `The ${what} couldn't start. Try again.`, "warn");
+  }
   toggleScreen = async () => {
     if (this.media.screenTrack) return this.media.stopScreen();
     if (!this.may("present")) return;
@@ -683,7 +694,7 @@ export class PaddockCall implements ActiveCall {
     this.emit();
   };
   chooseDevice = async (kind: keyof DeviceChoice, id: string) => {
-    await this.media.choose(kind, id);
+    if (!(await this.media.choose(kind, id)) && kind !== "audiooutput") this.switchFailed(kind === "audioinput" ? "mic" : "cam");
     if (kind === "audiooutput") for (const r of this.remotes.values()) if (r.audio) this.applySpeaker(r.audio);
   };
   retryLink = (peerId: string) => this.remotes.get(peerId)?.link.retry(true);
@@ -778,6 +789,8 @@ export class PaddockCall implements ActiveCall {
     window.setTimeout(() => this.dismissToast(id), ms);
     this.emit();
   }
+  /** A short note in the call ("Link copied."). */
+  note = (text: string, kind: "info" | "warn" = "info") => this.toast({ kind, text }, kind === "warn" ? 7_000 : 3_500);
   dismissToast = (id: string) => {
     const before = this.toasts.length;
     this.toasts = this.toasts.filter((t) => t.id !== id);
@@ -825,8 +838,16 @@ export class PaddockCall implements ActiveCall {
   private onVisibility = () => {
     if (document.visibilityState !== "visible" || this.phase !== "in") return;
     void this.keepScreenOn();
-    // Phones stop the camera in the background: bring it back if it was on.
-    if (this.camWanted && !this.media.camTrack) void this.media.setCam(true);
+    // The camera and microphone come back by themselves (media.ts). Phones also pause the sound: play it again.
+    if (this.audioContext && this.audioContext.state !== "running") void this.audioContext.resume().catch(() => undefined);
+    for (const r of this.remotes.values()) {
+      if (r.audio?.paused)
+        r.audio.play().catch(() => {
+          this.audioBlocked = true;
+          this.emit();
+        });
+      if (r.screenAudio?.paused) r.screenAudio.play().catch(() => undefined);
+    }
   };
   private onPageHide = () => {
     if (this.phase === "in") leaveBeacon(this.seat);
@@ -877,7 +898,7 @@ export class PaddockCall implements ActiveCall {
     const people: Person[] = order.map((wire, index) => {
       const me = wire.id === this.peerId;
       if (me) {
-        const state: PeerState = { mic: media.micOn, cam: media.camOn, screen: !!media.screenTrack, hand: this.hand ? (wire.state.hand ?? Date.now()) : null };
+        const state: PeerState = { mic: media.micOn, cam: media.camOn && !media.camPaused, screen: !!media.screenTrack, hand: this.hand ? (wire.state.hand ?? Date.now()) : null };
         return {
           ...wire,
           accountId: wire.accountId ?? null,
@@ -885,7 +906,7 @@ export class PaddockCall implements ActiveCall {
           me: true,
           number: index + 1,
           state,
-          cam: media.camOn ? media.camStream : null,
+          cam: media.camOn && !media.camPaused ? media.camStream : null,
           screen: media.screenStream,
           link: "self",
           quality: null,

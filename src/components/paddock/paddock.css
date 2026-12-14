@@ -638,6 +638,8 @@ html[data-theme="dark"] :is(.pd-home, .pd-green, .pd-left, .pd-room, .pd-mini, .
   color: var(--gx-accent);
 }
 .pd-settings-preview {
+  /* The video inside is positioned: without this it covered the whole dialog. */
+  position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 16 / 9;

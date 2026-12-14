@@ -3,7 +3,7 @@ import Menu, { type MenuEntry } from "../messenger/Menu";
 import { useConfirm } from "../ui/Confirm";
 import { saddlecloth } from "./brand";
 import type { CallView, PaddockCall, Person } from "./engine/call";
-import { CamOffIcon, HandIcon, MicOffIcon, MoreIcon, PinIcon, ScreenOffIcon, ShieldIcon, SignalIcon, SpotlightIcon2 } from "./icons";
+import { CamOffIcon, HandIcon, MicIcon, MicOffIcon, MoreIcon, PinIcon, ScreenOffIcon, ShieldIcon, SignalIcon, SpotlightIcon2 } from "./icons";
 import type { TileItem } from "./layout";
 import { Face, StreamVideo } from "./Preview";
 
@@ -206,7 +206,7 @@ export default function Tile({
       </div>
       {!screen && (
         <span className={`pd-mic-badge${person.state.mic ? (person.speaking ? " is-talking" : "") : " is-muted"}`} title={person.state.mic ? (person.speaking ? "Talking" : "Mic on") : "Muted"}>
-          {person.state.mic ? <Talking /> : <MicOffIcon size={14} />}
+          {!person.state.mic ? <MicOffIcon size={14} /> : person.speaking ? <Talking /> : <MicIcon size={14} />}
         </span>
       )}
 

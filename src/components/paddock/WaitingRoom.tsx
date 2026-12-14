@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LocalMedia } from "./engine/media";
 import { CamIcon, CamOffIcon, ExitIcon, MicIcon, MicOffIcon } from "./icons";
 import { SelfPreview } from "./Preview";
@@ -75,8 +75,13 @@ export default function WaitingRoom({
   const when = meetingTime(scheduledFor, durationMinutes);
   const [since] = useState(() => Date.now());
   const waited = useWaited(since);
+  // On a phone the button that got you here is far down the page: start this one at its top.
+  const top = useRef<HTMLElement>(null);
+  useEffect(() => {
+    for (let el: HTMLElement | null = top.current; el; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0;
+  }, []);
   return (
-    <section className="pd-waitroom" aria-labelledby="pd-wait-title">
+    <section ref={top} className="pd-waitroom" aria-labelledby="pd-wait-title">
       <div className="pd-waitroom-text">
         <PaddockArt />
         {when && <span className="pd-chip">{when}</span>}

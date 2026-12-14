@@ -2,16 +2,18 @@ import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { saddlecloth } from "./brand";
 import CornerFloat from "./CornerFloat";
-import type { PaddockCall, Person } from "./engine/call";
+import type { PaddockCall } from "./engine/call";
 import { callStore, useActiveCall } from "./engine/store";
 import { CamIcon, CamOffIcon, ChatIcon, ExitIcon, ExpandIcon, HandIcon, MicIcon, MicOffIcon, PipIcon } from "./icons";
-import { canPip, closePip, openPip } from "./pip";
+import { focusOf } from "./layout";
+import { canPip, closePip, openPip, preparePip } from "./pip";
 import { Face, StreamVideo } from "./Preview";
 import { Talking } from "./Tile";
 import { useCallView } from "./useCall";
 import "./paddock.css";
 import "./room.css";
 import "./paddock-identity.css";
+import "./paddock-phone.css";
 
 /** The call keeps going while you use the rest of Stayblz: this small window shows it. */
 export default function MiniCall() {
@@ -28,6 +30,7 @@ export default function MiniCall() {
 function MiniWindow({ call }: { call: PaddockCall }) {
   const navigate = useNavigate();
   const view = useCallView(call);
+  useEffect(() => preparePip(call), [call]);
   if (view.phase !== "in")
     return (
       <div className="pd-mini is-ended gx-layer" role="status">
@@ -50,15 +53,12 @@ export function MiniView({ call, onReturn, inPip = false }: { call: PaddockCall;
   useEffect(() => {
     if (inPip && view.phase !== "in") closePip();
   }, [inPip, view.phase]);
-  const others = view.people.filter((p) => !p.me);
-  const presenter = others.find((p) => p.screen);
-  const focus: Person | undefined = presenter ?? others.find((p) => p.id === view.activeSpeaker) ?? others.find((p) => p.cam) ?? others[0];
-  const stream = presenter?.screen ?? focus?.cam ?? null;
+  const { others, presenter, person: focus, stream } = focusOf(view);
   const cloth = saddlecloth(focus?.number ?? 1);
   const knock = view.knocks[0];
   return (
     <div className={`pd-mini-inner${inPip ? " is-pip" : ""}`}>
-      <button type="button" className="pd-mini-view" onClick={() => onReturn()} aria-label={`Return to the call: ${view.title}`}>
+      <button type="button" className="pd-mini-view" data-drag onClick={() => onReturn()} aria-label={`Return to the call: ${view.title}`}>
         {stream ? (
           <StreamVideo stream={stream} fit={presenter ? "contain" : "cover"} />
         ) : focus ? (
@@ -100,11 +100,11 @@ export function MiniView({ call, onReturn, inPip = false }: { call: PaddockCall;
         <button type="button" className={`pd-round is-small${view.cam ? "" : " is-off"}`} aria-pressed={view.cam} aria-label={view.cam ? "Turn off camera" : "Turn on camera"} onClick={() => void call.toggleCam()}>
           {view.cam ? <CamIcon size={16} /> : <CamOffIcon size={16} />}
         </button>
-        <button type="button" className={`pd-round is-small${view.hand ? " is-active" : ""}`} aria-pressed={view.hand} aria-label={view.hand ? "Lower your hand" : "Raise your hand"} onClick={() => call.setHand(!view.hand)}>
+        <button type="button" className={`pd-round is-small is-extra${view.hand ? " is-active" : ""}`} aria-pressed={view.hand} aria-label={view.hand ? "Lower your hand" : "Raise your hand"} onClick={() => call.setHand(!view.hand)}>
           <HandIcon size={16} />
         </button>
         {!inPip && canPip() && (
-          <button type="button" className="pd-round is-small" aria-label="Picture-in-picture" title="Keep the call on top of other windows" onClick={() => void openPip(call)}>
+          <button type="button" className="pd-round is-small is-extra" aria-label="Picture-in-picture" title="Keep the call on top of other windows" onClick={() => void openPip(call)}>
             <PipIcon />
           </button>
         )}

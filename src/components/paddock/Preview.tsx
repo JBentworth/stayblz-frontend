@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import AvatarFace from "../account/AvatarFace";
 import Menu, { type MenuEntry } from "../messenger/Menu";
-import { canPickSpeaker, type DeviceChoice, type LocalMedia } from "./engine/media";
+import { canPickSpeaker, type DeviceChoice, type LocalMedia, type MediaProblem } from "./engine/media";
 import { play } from "./engine/sounds";
-import { CamIcon, CamOffIcon, ChevronDownIcon, MicIcon, MicOffIcon, MoreIcon, SpeakerIcon } from "./icons";
+import { CamIcon, CamOffIcon, ChevronDownIcon, MicIcon, MicOffIcon, MoreIcon, SpeakerIcon, SwitchCamIcon } from "./icons";
 import { initials, useMedia } from "./useCall";
 
 /**
@@ -18,7 +18,22 @@ export function StreamVideo({ stream, mirror = false, fit = "cover", label }: { 
     const el = ref.current;
     if (!el) return;
     if (el.srcObject !== stream) el.srcObject = stream;
-    void el.play().catch(() => undefined);
+    const play = () => {
+      if (document.visibilityState === "visible" && el.paused) void el.play().catch(() => undefined);
+    };
+    play();
+    // Phones pause the picture in the background and don't start it again: without this it stays frozen.
+    const track = stream.getVideoTracks()[0];
+    document.addEventListener("visibilitychange", play);
+    window.addEventListener("pageshow", play);
+    el.addEventListener("pause", play);
+    track?.addEventListener("unmute", play);
+    return () => {
+      document.removeEventListener("visibilitychange", play);
+      window.removeEventListener("pageshow", play);
+      el.removeEventListener("pause", play);
+      track?.removeEventListener("unmute", play);
+    };
   }, [stream]);
   useEffect(() => {
     const el = ref.current;
@@ -83,21 +98,42 @@ export function Face({ name, accountId, className = "pd-face", style }: { name: 
   );
 }
 
+const PROBLEM_WORDS: Record<MediaProblem, (what: string) => string> = {
+  blocked: (what) => `${what} blocked`,
+  missing: (what) => `No ${what.toLowerCase()} found`,
+  busy: (what) => `${what} in use`,
+  failed: (what) => `${what} didn't start`,
+  insecure: (what) => `${what} unavailable`,
+  waiting: (what) => `Allow the ${what.toLowerCase()}`,
+};
+/**
+ * What to show instead of a device's name, or "" when it has one. Browsers list no cameras until you allow one, so an
+ * empty list means "off" or "starting", never "no camera"; only the browser saying so means that.
+ */
+export function deviceWords(media: LocalMedia, kind: "audioinput" | "videoinput") {
+  const slot = kind === "audioinput" ? "mic" : "cam";
+  const what = kind === "audioinput" ? "Microphone" : "Camera";
+  if (media.starting[slot]) return "Starting…";
+  const problem = media.problems[slot];
+  if (problem) return PROBLEM_WORDS[problem](what);
+  return media.devices[kind].length ? "" : `${what} ${(slot === "mic" ? media.micTrack : media.camTrack) ? "on" : "off"}`;
+}
+const touch = () => window.matchMedia("(pointer: coarse)").matches;
+
 /** Camera preview with mic/camera switches (green room, waiting room). */
 export function SelfPreview({ media, name, accountId, onSettings, compact = false }: { media: LocalMedia; name: string; accountId?: string | null; onSettings?: () => void; compact?: boolean }) {
   useMedia(media);
   const blockedCam = media.problems.cam;
   const more = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
-  const starting = !media.camOn && !media.micOn && !media.problems.cam && !media.problems.mic && !media.devices.videoinput.length;
   return (
     <div className={`pd-preview${compact ? " is-compact" : ""}`}>
-      {media.camOn && media.camStream ? (
+      {media.camOn && media.camStream && !media.camPaused ? (
         <StreamVideo stream={media.camStream} mirror={media.mirror} label="Your camera" />
       ) : (
         <div className="pd-preview-off">
           <Face name={name} accountId={accountId} className="pd-face is-large" />
-          {!compact && <span>{starting ? "Starting your camera…" : blockedCam ? "Camera unavailable" : "Camera is off"}</span>}
+          {!compact && <span>{media.starting.cam ? "Starting your camera…" : media.camPaused ? "Your phone paused the camera" : blockedCam ? PROBLEM_WORDS[blockedCam]("Camera") : "Camera is off"}</span>}
         </div>
       )}
       <span className="pd-preview-name">{name}</span>
@@ -149,6 +185,11 @@ export function SelfPreview({ media, name, accountId, onSettings, compact = fals
         >
           {media.camOn ? <CamIcon /> : <CamOffIcon />}
         </button>
+        {touch() && media.canFlip() && (
+          <button type="button" className="pd-round" aria-label="Switch camera" title="Switch camera" onClick={() => void media.flipCamera()}>
+            <SwitchCamIcon size={20} />
+          </button>
+        )}
       </div>
       {!compact && (
         <span className="pd-preview-level">
@@ -175,7 +216,8 @@ export function DeviceChips({ media, onSpeaker }: { media: LocalMedia; onSpeaker
     const list = media.devices[kind];
     const id = current(kind);
     const found = list.find((d) => d.deviceId === id) ?? (kind === "audiooutput" ? undefined : list[0]);
-    if (!list.length) return kind === "audiooutput" ? "System default" : `No ${word[kind].toLowerCase()}`;
+    const words = kind === "audiooutput" ? "" : deviceWords(media, kind);
+    if (words) return words;
     return found?.label || (kind === "audiooutput" ? "System default" : `${word[kind]} 1`);
   };
   const items = (kind: keyof DeviceChoice): MenuEntry[] => {
@@ -184,7 +226,8 @@ export function DeviceChips({ media, onSpeaker }: { media: LocalMedia; onSpeaker
     const entries: MenuEntry[] = [{ section: word[kind] }];
     if (kind === "audiooutput")
       entries.push({ label: "System default", checked: !id, onSelect: () => (void media.choose(kind, ""), onSpeaker?.("")) });
-    if (!list.length && kind !== "audiooutput") entries.push({ label: `No ${word[kind].toLowerCase()} found`, disabled: true, onSelect: () => undefined });
+    if (!list.length && kind !== "audiooutput")
+      entries.push({ label: `Turn on ${word[kind].toLowerCase()}`, onSelect: () => void (kind === "audioinput" ? media.setMic(true) : media.setCam(true)) });
     list.forEach((d, i) =>
       entries.push({
         label: d.label || `${word[kind]} ${i + 1}`,
@@ -243,7 +286,7 @@ export function DevicePickers({ media, onSpeaker }: { media: LocalMedia; onSpeak
           onChange={(e) => void media.choose("audioinput", e.target.value)}
           disabled={!devices.audioinput.length}
         >
-          {!devices.audioinput.length && <option value="">No microphone found</option>}
+          {!devices.audioinput.length && <option value="">{deviceWords(media, "audioinput")}</option>}
           {devices.audioinput.length > 0 && !devices.audioinput.some((d) => d.deviceId === currentMic) && <option value="">Default microphone</option>}
           {devices.audioinput.map((d, i) => (
             <option key={d.deviceId} value={d.deviceId}>
@@ -261,7 +304,7 @@ export function DevicePickers({ media, onSpeaker }: { media: LocalMedia; onSpeak
           onChange={(e) => void media.choose("videoinput", e.target.value)}
           disabled={!devices.videoinput.length}
         >
-          {!devices.videoinput.length && <option value="">No camera found</option>}
+          {!devices.videoinput.length && <option value="">{deviceWords(media, "videoinput")}</option>}
           {devices.videoinput.length > 0 && !devices.videoinput.some((d) => d.deviceId === currentCam) && <option value="">Default camera</option>}
           {devices.videoinput.map((d, i) => (
             <option key={d.deviceId} value={d.deviceId}>
@@ -314,13 +357,13 @@ export function CheckIn({ media }: { media: LocalMedia }) {
       key: "cam",
       label: "Camera",
       state: media.camTrack ? "ok" : media.problems.cam ? "bad" : "off",
-      text: media.camTrack ? "Ready" : media.problems.cam ? "Not working" : "Off (others see your initials)",
+      text: media.camPaused ? "Paused by your phone" : media.camTrack ? "Ready" : media.starting.cam || media.problems.cam ? deviceWords(media, "videoinput") : "Off (others see your initials)",
     },
     {
       key: "mic",
       label: "Microphone",
       state: media.micTrack ? "ok" : media.problems.mic ? "bad" : "off",
-      text: media.micTrack ? "Ready" : media.problems.mic ? "Not working" : "Off (you go in muted)",
+      text: media.micTrack ? "Ready" : media.starting.mic || media.problems.mic ? deviceWords(media, "audioinput") : "Off (you go in muted)",
     },
     {
       key: "speaker",

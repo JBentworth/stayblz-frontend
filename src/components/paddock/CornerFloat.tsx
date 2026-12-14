@@ -12,7 +12,8 @@ const read = (key: string): Corner => {
 
 /**
  * A small window you can drag; it settles in the nearest corner of its area (the stage, or the
- * whole window) and remembers it. Buttons inside still work normally.
+ * whole window) and remembers it. Buttons inside still work normally; one marked `data-drag` can also be
+ * dragged by (a tap still presses it), so a window that is mostly one big button can be moved on a phone.
  */
 export default function CornerFloat({
   storageKey,
@@ -42,14 +43,17 @@ export default function CornerFloat({
     const parent = box.current?.parentElement;
     return scope === "window" || !parent ? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight } : parent.getBoundingClientRect();
   };
+  // The tap that ends a drag must not press the button under it.
+  const dragged = useRef(false);
   function down(e: PointerEvent) {
-    if ((e.target as HTMLElement).closest("button, a, input, select")) return;
+    dragged.current = false;
+    const control = (e.target as HTMLElement).closest("button, a, input, select");
+    if (control && !control.hasAttribute("data-drag")) return;
     const el = box.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
     const b = bounds();
     start.current = { px: e.clientX, py: e.clientY, x: r.left - b.left, y: r.top - b.top, moved: false };
-    el.setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent) {
     const s = start.current;
@@ -57,7 +61,9 @@ export default function CornerFloat({
     const dx = e.clientX - s.px;
     const dy = e.clientY - s.py;
     if (!s.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
-    s.moved = true;
+    // Taken over only once it moves: capturing on the first touch would swallow a plain tap.
+    if (!s.moved) box.current?.setPointerCapture(e.pointerId);
+    s.moved = dragged.current = true;
     setDrag({ x: s.x + dx, y: s.y + dy });
   }
   function up() {
@@ -80,6 +86,12 @@ export default function CornerFloat({
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
+      onClickCapture={(e) => {
+        if (!dragged.current) return;
+        dragged.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       aria-label={label}
       role={label ? "region" : undefined}
     >

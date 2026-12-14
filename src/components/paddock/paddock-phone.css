@@ -1,0 +1,412 @@
+/* ==========================================================================
+   Stayblz Paddock on phones. Loaded last, after paddock.css, room.css and paddock-identity.css.
+   Rules: nothing covers a control, every control is on screen and at least 40px, pop-ups stay small, and a phone
+   held sideways (wide but short: max-height 480px) gets the compact controls too. tests/paddock-phone.spec.ts.
+   ========================================================================== */
+
+/* The floating video's own element (pip.tsx): phones only float a video that is on the page and playing. */
+.pd-pip-source {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 2px;
+  height: 2px;
+  opacity: 0.01;
+  pointer-events: none;
+}
+
+/* The camera or microphone is starting. */
+.pd-dock-btn.is-busy .pd-dock-icon {
+  animation: pd-busy 1s ease-in-out infinite alternate;
+}
+@keyframes pd-busy {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-dock-btn.is-busy .pd-dock-icon {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* Small tiles: the name matters more than the Host / Guest tag (both are in People). */
+.pd-tile {
+  container-type: inline-size;
+}
+@container (max-width: 240px) {
+  .pd-plate {
+    max-width: calc(100% - 20px);
+  }
+  .pd-plate-tag {
+    display: none;
+  }
+}
+
+/* Your small window dropped in the bottom left: the other person's name moves to the right. */
+.pd-duo:has(+ .pd-float.is-bl) .pd-plate {
+  left: auto;
+  right: 10px;
+}
+
+/* Phones and tablets. */
+@media (max-width: 900px), (max-height: 480px) {
+  /* ---------- Notes: at the top, so they never cover the buttons, your own window or a name ---------- */
+  .pd-toasts {
+    top: calc(var(--safe-top, 0px) + 60px);
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    width: min(420px, calc(100% - 24px));
+    transform: translateX(-50%);
+  }
+  .pd-toast {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 6px 6px 6px 14px;
+    background: var(--gx-bg-solid);
+  }
+  .pd-toast.is-knock {
+    order: -1;
+  }
+  .pd-toast:not(.is-knock):nth-last-child(n + 3) {
+    display: none;
+  }
+  .pd-toast-text {
+    min-height: 0;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .pd-toast-actions {
+    flex: none;
+    flex-wrap: nowrap;
+    order: 0;
+    width: auto;
+    gap: 6px;
+  }
+  .pd-toast-actions .pd-btn {
+    min-height: 40px;
+    padding: 0 14px;
+  }
+  .pd-toast-close {
+    width: 40px;
+    height: 40px;
+    margin-left: -4px;
+  }
+}
+
+@media (max-width: 760px), (max-height: 480px) {
+  .pd-top-right .pd-chip.is-button,
+  .pd-top-right .pd-top-btn {
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  /* ---------- Dock: compact in both directions (.pd-room already leaves room for the home indicator) ---------- */
+  .pd-dock.pd-gate {
+    padding: 8px;
+  }
+  .pd-gate .pd-dock-main {
+    gap: 4px;
+    padding: 4px;
+    border-radius: 18px;
+  }
+  .pd-gate-group {
+    padding: 2px;
+  }
+  .pd-gate-group.is-end {
+    gap: 4px;
+  }
+  .pd-gate .pd-dock-btn {
+    min-width: 0;
+  }
+  .pd-gate .pd-dock-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .pd-gate .pd-dock-label {
+    display: none;
+  }
+  .pd-gate .pd-leave {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+  .pd-gate .pd-leave > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* ---------- "Your Paddock is open": a small bar with the two things to do ---------- */
+  .pd-ready {
+    left: 50%;
+    right: auto;
+    bottom: 8px;
+    width: min(420px, calc(100% - 16px));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 6px 8px 10px 14px;
+    transform: translateX(-50%);
+    animation-name: pd-ready-in;
+  }
+  @keyframes pd-ready-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 14px);
+    }
+  }
+  .pd-ready header {
+    flex: 1 0 100%;
+  }
+  .pd-ready h2 {
+    font-size: 15px;
+  }
+  .pd-ready-hint,
+  .pd-ready-note,
+  .pd-ready-me,
+  .pd-ready .pd-copy input {
+    display: none;
+  }
+  .pd-ready .pd-copy,
+  .pd-ready .pd-copy-actions {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 8px;
+    margin: 0;
+  }
+  .pd-ready .pd-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  /* ---------- Mini window: half the size, with the buttons you need ---------- */
+  .pd-mini,
+  .pd-mini.is-ended {
+    width: min(204px, calc(100% - 24px));
+    border-radius: 18px;
+  }
+  .pd-mini.is-ended {
+    width: auto;
+    max-width: calc(100% - 24px);
+  }
+  .pd-mini .is-extra {
+    display: none;
+  }
+  .pd-mini-controls {
+    justify-content: space-between;
+    gap: 4px;
+    padding: 8px;
+  }
+  .pd-mini-view .pd-face {
+    width: 52px;
+    font-size: 18px;
+  }
+  .pd-mini-caption {
+    padding: 16px 10px 6px;
+  }
+  .pd-mini-caption strong {
+    font-size: 12.5px;
+  }
+  .pd-mini-caption small {
+    overflow: hidden;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .pd-mini:is(.is-br, .is-bl) {
+    bottom: calc(12px + var(--safe-bottom, 0px));
+  }
+  .pd-mini:is(.is-tr, .is-tl) {
+    top: calc(78px + var(--safe-top, 0px));
+  }
+  .pd-mini:is(.is-br, .is-tr) {
+    right: 12px;
+  }
+  .pd-mini:is(.is-bl, .is-tl) {
+    left: 12px;
+  }
+  /* Typing: the mini window waits at the top, clear of the keyboard and the message box. */
+  html.kb-open .pd-mini {
+    top: calc(var(--vv-offset, 0px) + var(--safe-top, 0px) + 64px);
+    bottom: auto;
+  }
+}
+/* The smallest phones: the whole dock fits with a margin. */
+@media (max-width: 380px) {
+  .pd-gate .pd-dock-btn {
+    padding: 0;
+  }
+}
+/* The tab bar is at the bottom up to 900px, also on a phone held sideways. */
+@media (max-width: 900px) {
+  .pd-mini:is(.is-br, .is-bl) {
+    bottom: calc(86px + var(--safe-bottom, 0px));
+  }
+}
+
+/* Short phones, waiting to be let in: the steps, your picture and the buttons all fit. */
+@media (max-width: 760px) and (max-height: 740px) {
+  .pd-waitroom .pd-art {
+    display: none;
+  }
+}
+
+/* ---------- In-call panels with the keyboard up: follow the visible area (src/viewport.ts) ---------- */
+@media (max-width: 900px), (max-height: 480px) {
+  html:is(.kb-open, .vv-drift) .pd-room {
+    inset: auto 0;
+    top: var(--vv-offset, 0px);
+    height: var(--vvh, 100dvh);
+  }
+  html.kb-open .pd-room {
+    padding-bottom: 0;
+  }
+  html.kb-open .pd-room > :is(.pd-dock, .pd-top) {
+    display: none;
+  }
+  /* See-through, the message box showed the words under it. */
+  .pd-compose {
+    background: var(--gx-bg-solid);
+  }
+}
+
+/* ---------- A phone held sideways ---------- */
+@media (max-height: 480px) {
+  .pd-top {
+    padding: 4px 12px 2px;
+  }
+  .pd-dock.pd-gate {
+    padding: 4px 8px;
+  }
+  .pd-stage {
+    margin: 2px 10px 0;
+  }
+  .pd-toasts {
+    top: calc(var(--safe-top, 0px) + 50px);
+  }
+  /* Beside your name, not over it; and "Return to the call" clear of the mini window on the right. */
+  .pd-ready {
+    left: auto;
+    right: 8px;
+    transform: none;
+    animation-name: none;
+  }
+  .pd-home > .pd-callout.is-live {
+    justify-content: flex-start;
+  }
+  .pd-home > .pd-callout.is-live > .pd-btn {
+    margin: 0;
+  }
+  .pd-room.has-panel .pd-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* There's no room for a panel between the bars, so it uses the whole screen. */
+  .pd-panel {
+    position: fixed;
+    inset: calc(var(--safe-top, 0px) + 4px) calc(var(--safe-right, 0px) + 8px) calc(var(--safe-bottom, 0px) + 4px) calc(var(--safe-left, 0px) + 8px);
+    margin: 0;
+    z-index: 30;
+    background: var(--gx-bg-solid);
+  }
+  html.kb-open .pd-panel {
+    inset: 0;
+    border-radius: 0;
+  }
+  .pd-panel-head {
+    padding: 4px 6px 0 16px;
+  }
+  .pd-panel .pd-chat-note {
+    display: none;
+  }
+  .pd-panel .pd-chat-list {
+    min-height: 56px;
+  }
+  .pd-settings-preview {
+    max-height: 130px;
+  }
+}
+
+/* ---------- Before you go in: picture, then the name and "Go in", then the device details ---------- */
+@media (max-width: 920px) {
+  .pd-green-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .pd-green-media {
+    display: contents;
+  }
+  .pd-green-media > .pd-callout {
+    order: 1;
+  }
+  .pd-green-join {
+    order: 2;
+  }
+  .pd-green-media > .pd-chips {
+    order: 3;
+  }
+  .pd-green-media > .pd-checkin {
+    order: 4;
+    margin: 0;
+  }
+}
+@media (max-width: 900px) {
+  /* In the app: the header has the back arrow, and the page had no side margin. */
+  .gx-main .pd-green {
+    padding: 0 12px;
+  }
+  .gx-main .pd-green-top {
+    display: none;
+  }
+}
+/* Short phones: "Go in" is on screen without scrolling, above the tab bar. */
+@media (max-width: 920px) and (max-height: 720px), (max-height: 480px) {
+  .pd-green-media .pd-preview {
+    height: min(30vh, 220px);
+  }
+  .pd-green-join.gx-glass {
+    gap: 8px;
+    padding: 14px 16px 18px;
+  }
+  .pd-green-join > .pd-kicker {
+    margin: 0;
+    font-size: 10.5px;
+    line-height: 1;
+  }
+  .pd-green-title {
+    font-size: 21px;
+  }
+}
+/* Sideways: picture on the left, "Go in" on the right straight under the name, both on screen. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .pd-green-join > :is(.pd-green-meta, .pd-here) {
+    order: 1;
+  }
+  .pd-green-join > .pd-join-actions ~ * {
+    order: 2;
+  }
+  .pd-green-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .pd-green-media {
+    display: grid;
+  }
+  .pd-green-media .pd-preview {
+    width: 100%;
+    height: min(52vh, 220px);
+    aspect-ratio: auto;
+  }
+}

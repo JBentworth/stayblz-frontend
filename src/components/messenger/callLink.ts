@@ -1,8 +1,6 @@
+import { callStartKey } from "../paddock/brand";
 import { paddockApi } from "../paddock/paddockApi";
 import type { ChatMode, ChatThread } from "./types";
-
-/** GreenRoom reads this to start with the camera on or off (same key as Paddock's own "last used" setting). */
-const PREJOIN_KEY = "stayblz.paddock.prejoin";
 
 /**
  * A chat's Paddock: makes a Stayblz Paddock meeting with everyone in the chat invited (they join straight in and
@@ -20,7 +18,8 @@ export async function startChatCall(thread: ChatThread, _mode: ChatMode, video: 
     inviteeIds: others.slice(0, 50),
   });
   try {
-    localStorage.setItem(PREJOIN_KEY, JSON.stringify({ mic: true, cam: video }));
+    // For this call only: a voice call must not leave the camera off in the person's next meeting.
+    sessionStorage.setItem(callStartKey(meeting.code), JSON.stringify({ mic: true, cam: video }));
     // Once the caller is in, the call rings everyone in the chat (engine/call.ts reads this).
     sessionStorage.setItem(`stayblz.paddock.ring.${meeting.code}`, video ? "video" : "voice");
   } catch {

@@ -5,8 +5,9 @@ import { useAuth } from "../../auth";
 import Brand from "../Brand";
 import BackButton from "../ui/BackButton";
 import { useDraft } from "../ui/useDraft";
-import { meetingLink, PADDOCK_NAME } from "./brand";
+import { callStartKey, meetingLink, PADDOCK_NAME } from "./brand";
 import { PaddockCall, passKey, peerKey } from "./engine/call";
+import { isIOS } from "../../install/installState";
 import { canShareScreen, LocalMedia, problemText } from "./engine/media";
 import { callStore, useActiveCall } from "./engine/store";
 import { CalendarIcon, CopyIcon, PeopleIcon, ScreenIcon } from "./icons";
@@ -31,10 +32,14 @@ type Step =
   | { kind: "denied" }
   | { kind: "problem"; message: string; code?: string };
 
-const PREJOIN_KEY = "stayblz.paddock.prejoin";
-function readPrejoin() {
+/**
+ * Camera and microphone on or off, as you last chose it here. A new name since v0.37: the old setting was also
+ * written when this page closed the camera by itself, so many people had "camera off" saved without choosing it.
+ */
+const PREJOIN_KEY = "stayblz.paddock.start-with";
+function readPrejoin(code: string) {
   try {
-    const raw = JSON.parse(localStorage.getItem(PREJOIN_KEY) ?? "{}");
+    const raw = JSON.parse(sessionStorage.getItem(callStartKey(code)) ?? localStorage.getItem(PREJOIN_KEY) ?? "{}");
     return { mic: raw.mic !== false, cam: raw.cam !== false };
   } catch {
     return { mic: true, cam: true };
@@ -82,21 +87,22 @@ export default function GreenRoom({ code }: { code: string }) {
   useEffect(() => {
     const local = new LocalMedia();
     setMedia(local);
-    void local.start(readPrejoin());
-    return () => {
-      if (!handed.current) local.stop();
-    };
-  }, []);
-  useEffect(() => {
-    if (!media) return;
-    return media.subscribe(() => {
+    // Only what the person taps is remembered, never what the device did (failed, taken by another app, page closed).
+    local.onChoice = (kind, on) => {
       try {
-        localStorage.setItem(PREJOIN_KEY, JSON.stringify({ mic: media.micOn, cam: media.camOn }));
+        sessionStorage.removeItem(callStartKey(code));
+        const saved = JSON.parse(localStorage.getItem(PREJOIN_KEY) ?? "{}");
+        localStorage.setItem(PREJOIN_KEY, JSON.stringify({ ...saved, [kind]: on }));
       } catch {
         /* A convenience only. */
       }
-    });
-  }, [media]);
+    };
+    void local.start(readPrejoin(code));
+    return () => {
+      local.onChoice = null;
+      if (!handed.current) local.stop();
+    };
+  }, [code]);
 
   // What this meeting is, and who's here. Refreshed quietly while you get ready.
   const load = useCallback(
@@ -309,7 +315,17 @@ export default function GreenRoom({ code }: { code: string }) {
   const blocked = removed || guestsOff || (live.full && step.kind === "ready");
   const names = info.kind === "member" ? (info.meeting.live.names ?? []) : [];
   const when = meetingTime(meeting.scheduledFor, meeting.durationMinutes, live.count > 0);
-  const mediaProblem = media.problems.cam === "blocked" || media.problems.mic === "blocked" || media.problems.mic === "insecure";
+  // One message when both failed the same way, else one for each.
+  const { cam: camProblem, mic: micProblem } = media.problems;
+  const problems =
+    camProblem && camProblem === micProblem
+      ? [problemText[camProblem]("camera and microphone")]
+      : [camProblem && problemText[camProblem]("camera"), micProblem && problemText[micProblem]("microphone")].filter((t): t is string => !!t);
+  const tryAgain = () => {
+    // An iPhone remembers "Don't Allow" until the page is loaded again; only then does it ask once more.
+    if (isIOS() && (camProblem === "blocked" || micProblem === "blocked")) window.location.reload();
+    else void media.start({ mic: media.want.mic || !!micProblem, cam: media.want.cam || !!camProblem });
+  };
 
   if (step.kind === "waiting")
     return (
@@ -345,20 +361,19 @@ export default function GreenRoom({ code }: { code: string }) {
           <SelfPreview media={media} name={displayName || "Guest"} accountId={user?.id} onSettings={() => setSettings(true)} />
           <DeviceChips media={media} />
           <CheckIn media={media} />
-          {mediaProblem && (
+          {problems.length > 0 && (
             <div className="pd-callout is-warn" role="status">
               <span>
-                <strong>Camera or microphone blocked.</strong>{" "}
-                {problemText[media.problems.mic === "insecure" ? "insecure" : "blocked"]("camera and microphone")}
+                {problems.join(" ")} {media.micTrack || media.camTrack ? "" : "You can still go in and listen."}
               </span>
-              <button type="button" className="pd-btn is-quiet is-small" onClick={() => void media.start({ mic: true, cam: true })}>
+              <button type="button" className="pd-btn is-quiet is-small" onClick={tryAgain}>
                 Try again
               </button>
             </div>
           )}
-          {!mediaProblem && (media.problems.cam || media.problems.mic) && (
+          {!problems.length && media.switchFailed && (
             <p className="pd-callout" role="status">
-              {media.problems.cam ? problemText[media.problems.cam]("camera") : problemText[media.problems.mic!]("microphone")}
+              That {media.switchFailed === "cam" ? "camera" : "microphone"} couldn't start, so you're back on the one you had.
             </p>
           )}
         </section>

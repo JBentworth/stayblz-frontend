@@ -30,7 +30,8 @@ import {
   SmileIcon,
   SwitchCamIcon,
 } from "./icons";
-import { canPip } from "./pip";
+import { canPip, preparePip } from "./pip";
+import { deviceWords } from "./Preview";
 import { modKey } from "./useCall";
 
 export type PanelTab = "people" | "chat" | "info" | "host";
@@ -42,6 +43,7 @@ function DockButton({
   active,
   off,
   locked,
+  busy,
   onClick,
   children,
   badge,
@@ -56,6 +58,8 @@ function DockButton({
   off?: boolean;
   /** A host switched this off for everyone. */
   locked?: boolean;
+  /** The camera or microphone is starting. */
+  busy?: boolean;
   onClick: () => void;
   children: ReactNode;
   badge?: number | string;
@@ -68,7 +72,8 @@ function DockButton({
     <button
       ref={buttonRef}
       type="button"
-      className={`pd-dock-btn${active ? " is-active" : ""}${off ? " is-off" : ""}${locked ? " is-locked" : ""} ${className}`}
+      className={`pd-dock-btn${active ? " is-active" : ""}${off ? " is-off" : ""}${locked ? " is-locked" : ""}${busy ? " is-busy" : ""} ${className}`}
+      aria-busy={busy || undefined}
       aria-label={hint ?? label}
       title={hint ?? label}
       aria-pressed={pressed}
@@ -121,7 +126,11 @@ export default function Dock({
   };
   const mod = modKey();
   const media = call.media;
-  const toggle = (which: typeof open) => setOpen((v) => (v === which ? null : which));
+  const toggle = (which: typeof open) => {
+    // The floating window needs its picture ready before the tap that opens it (phones allow no delay).
+    if (which === "more") preparePip(call);
+    setOpen((v) => (v === which ? null : which));
+  };
   const panelButton = (tab: PanelTab) => onPanel(panel === tab ? null : tab);
   const screenOk = canShareScreen();
   const people = view.people.length;
@@ -131,7 +140,7 @@ export default function Dock({
     const list = media.devices[kind];
     const current = (kind === "audioinput" ? media.micTrack : media.camTrack)?.getSettings?.().deviceId ?? media.choice[kind];
     const items: MenuEntry[] = [{ section: kind === "audioinput" ? "Microphone" : "Camera" }];
-    if (!list.length) items.push({ label: kind === "audioinput" ? "No microphone found" : "No camera found", onSelect: () => undefined, disabled: true });
+    if (!list.length) items.push({ label: deviceWords(media, kind), onSelect: () => undefined, disabled: true });
     list.forEach((d, i) =>
       items.push({
         label: d.label || `${kind === "audioinput" ? "Microphone" : "Camera"} ${i + 1}`,
@@ -166,20 +175,34 @@ export default function Dock({
     ...(view.member && (view.canManage || view.role === "member")
       ? [{ label: "Ring people who aren't here", icon: <RingIcon />, onSelect: () => void call.ring() }]
       : []),
-    ...(media.devices.videoinput.length > 1 && view.cam
-      ? [{ label: "Switch camera", icon: <SwitchCamIcon size={16} />, onSelect: () => void media.flipCamera() }]
-      : []),
+    ...(media.canFlip() ? [{ label: "Switch camera", icon: <SwitchCamIcon size={16} />, onSelect: () => void call.flipCamera() }] : []),
     { label: "Change layout", icon: <GridIcon size={16} />, onSelect: onLayout },
     ...(canPip() ? [{ label: "Picture-in-picture", icon: <PipIcon />, onSelect: onPip }] : []),
+    // iPhones have no full screen for pages, so it isn't offered there.
+    ...(document.fullscreenEnabled
+      ? [
+          {
+            label: document.fullscreenElement ? "Exit full screen" : "Full screen",
+            icon: <ExpandIcon size={16} />,
+            onSelect: () => {
+              if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+              else void document.documentElement.requestFullscreen().catch(() => undefined);
+            },
+          },
+        ]
+      : []),
     {
-      label: document.fullscreenElement ? "Exit full screen" : "Full screen",
-      icon: <ExpandIcon size={16} />,
+      label: "Copy Paddock link",
+      icon: <CopyIcon size={16} />,
       onSelect: () => {
-        if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-        else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+        const link = meetingLink(view.code);
+        const copying = navigator.clipboard?.writeText(link) ?? Promise.reject(new Error("no clipboard"));
+        copying.then(
+          () => call.note("Link copied."),
+          () => call.note(`Copying didn't work. The link is ${link}`, "warn"),
+        );
       },
     },
-    { label: "Copy Paddock link", icon: <CopyIcon size={16} />, onSelect: () => void navigator.clipboard?.writeText(meetingLink(view.code)).catch(() => undefined) },
     { label: "Settings", icon: <GearIcon size={16} />, onSelect: onSettings },
     ...(!narrow ? [{ label: "Keyboard shortcuts", icon: <KeyboardIcon size={16} />, onSelect: onShortcuts }] : []),
   ];
@@ -204,6 +227,7 @@ export default function Dock({
           <div className={`pd-split${view.mic ? "" : " is-off"}`}>
             <DockButton
               label="Mic"
+              busy={media.starting.mic}
               hint={micLocked ? "The host turned off microphones" : `${view.mic ? "Turn off microphone" : "Turn on microphone"} (${mod}+D)`}
               off={!view.mic}
               locked={micLocked}
@@ -221,6 +245,7 @@ export default function Dock({
           <div className={`pd-split${view.cam ? "" : " is-off"}`}>
             <DockButton
               label="Camera"
+              busy={media.starting.cam}
               hint={camLocked ? "The host turned off cameras" : `${view.cam ? "Turn off camera" : "Turn on camera"} (${mod}+E)`}
               off={!view.cam}
               locked={camLocked}

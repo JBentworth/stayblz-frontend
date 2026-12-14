@@ -39,11 +39,11 @@ function ReadyCard({ view, onAdd, onClose }: { view: CallView; onAdd: () => void
         </button>
       </header>
       {view.canManage && view.member && (
-        <button type="button" className="pd-btn is-primary is-small" onClick={onAdd}>
+        <button type="button" className="pd-btn is-primary is-small pd-ready-invite" onClick={onAdd}>
           <UserPlusIcon /> Invite people
         </button>
       )}
-      <p className="pd-small">{view.canManage && view.member ? "Or send this link to anyone you want in the Paddock." : "Send this link to bring more people in."}</p>
+      <p className="pd-small pd-ready-hint">{view.canManage && view.member ? "Or send this link to anyone you want in the Paddock." : "Send this link to bring more people in."}</p>
       <CopyLink code={view.code} label="Copy Paddock link" />
       <p className="pd-ready-note">
         <InfoIcon size={16} /> People without an invitation knock, and a host lets them in.
@@ -61,8 +61,8 @@ export default function CallRoom({ call, view, canMinimize }: { call: PaddockCal
   const [pinned, setPinned] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "settings" | "shortcuts" | "layout" | "add">(null);
   const [readyClosed, setReadyClosed] = useState(false);
-  // Same breakpoint as the compact dock in room.css.
-  const narrow = useMatch("(max-width: 900px)");
+  // Same breakpoints as the compact dock in room.css and paddock-phone.css (a phone held sideways is wide but short).
+  const narrow = useMatch("(max-width: 900px), (max-height: 480px)");
   const now = useNow();
 
   const setPrefs = (next: ViewPrefs) => {
@@ -161,6 +161,9 @@ export default function CallRoom({ call, view, canMinimize }: { call: PaddockCal
     if (typeof idx === "number" && idx > 0) navigate(-1);
     else navigate("/paddock");
   }
+  async function floatWindow() {
+    if (!(await openPip(call))) call.note(`This device didn't allow a floating window. The call keeps going while you use Stayblz${canMinimize ? ": tap the arrows at the top right" : ""}.`, "warn");
+  }
   const alone = view.people.length === 1;
 
   return (
@@ -237,7 +240,7 @@ export default function CallRoom({ call, view, canMinimize }: { call: PaddockCal
         onLayout={() => setDialog("layout")}
         onSettings={() => setDialog("settings")}
         onShortcuts={() => setDialog("shortcuts")}
-        onPip={() => void openPip(call)}
+        onPip={() => void floatWindow()}
         narrow={narrow}
       />
       {dialog === "settings" && <SettingsDialog call={call} onClose={() => setDialog(null)} />}
