@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth";
+import { useFeatures } from "../../features/flags";
 import { community, horseImageUrl, STATUS_LABELS, type SearchResults } from "./api";
 import {
   raceSearchPath,
@@ -54,6 +55,8 @@ const raceId = (h: RaceHit) => `${h.code}|${h.name}`;
  */
 export function useQuickSearch(query: string, enabled: boolean) {
   const { user } = useAuth();
+  const featureFlags = useFeatures();
+  const catalogOn = featureFlags.catalogAnyHorse || featureFlags.catalogLookup;
   const [results, setResults] = useState<QuickResults | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -71,7 +74,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
       // Each place shows as soon as it answers; "no results" / "unavailable" only once all have.
       let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [], older: [], published: [], catalog: [] };
       const withRaces = text.length >= 3;
-      const parts = (withRaces ? 5 : 3) + 1;
+      const parts = (withRaces ? 5 : 3) + (catalogOn ? 1 : 0);
       let settled = 0;
       let answered = 0;
       const finish = (patch?: Partial<QuickResults>) => {
@@ -92,7 +95,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
         }
       };
       community.search(text, c.signal).then((r) => finish({ people: r.people, horses: r.horses }), () => finish());
-      searchCatalog(text, c.signal).then((catalog) => finish({ catalog }), () => finish());
+      if (catalogOn) searchCatalog(text, c.signal).then((catalog) => finish({ catalog }), () => finish());
       (userId ? searchMyVirtual(text, userId, c.signal) : Promise.resolve([])).then((v) => finish({ virtual: v }), () => finish());
       searchPublishedHorses(text, c.signal).then((r) => finish({ published: r }), () => finish());
       if (withRaces) {
@@ -109,7 +112,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
       window.clearTimeout(t);
       c.abort();
     };
-  }, [text, enabled, userId]);
+  }, [text, enabled, userId, catalogOn]);
 
   const items: Suggestion[] = [];
   if (text.length >= 2) {
@@ -119,9 +122,8 @@ export function useQuickSearch(query: string, enabled: boolean) {
     for (const h of results?.raceHorses ?? []) items.push({ kind: "race-horse", id: raceId(h), to: h.to, label: h.name });
     for (const h of results?.older ?? []) items.push({ kind: "older-horse", id: h.key, to: h.to, label: h.name });
     for (const h of results?.published ?? []) items.push({ kind: "published-horse", id: h.id, to: h.to, label: h.name });
-    const horseHits = (results?.horses.length ?? 0) + (results?.virtual.length ?? 0) + (results?.raceHorses.length ?? 0) + (results?.older.length ?? 0) + (results?.published.length ?? 0);
-    if (horseHits < 3) {
-      for (const h of results?.catalog ?? []) items.push({ kind: "catalog", id: `${h.catalogPageId}:${h.matchReason}`, to: h.built || h.sire ? catalogBuiltPath({ name: h.displayName, sire: h.sire, dam: h.dam, year: h.foalingYear }, "/") : catalogHitPath(h), label: h.displayName });
+    if (catalogOn) {
+      for (const h of (results?.catalog ?? []).slice(0, 3)) items.push({ kind: "catalog", id: `${h.catalogPageId}:${h.matchReason}`, to: h.built ? catalogBuiltPath({ name: h.displayName, sire: h.sire, dam: h.dam, year: h.foalingYear }, "/") : catalogHitPath(h), label: h.displayName });
     }
     items.push({ kind: "all-members", id: "all-members", to: `/community?tab=members&q=${encodeURIComponent(text)}`, label: "See all matching members" });
     items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
@@ -164,6 +166,8 @@ export function SearchSuggestions({
   onPick: (item: Suggestion) => void;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
+  const featureFlags = useFeatures();
+  const catalogOn = featureFlags.catalogAnyHorse || featureFlags.catalogLookup;
   const text = query.trim();
   // Keep the highlighted row in view while using the arrow keys.
   useEffect(() => {
@@ -178,7 +182,7 @@ export function SearchSuggestions({
   const older = results?.older ?? [];
   const published = results?.published ?? [];
   const horseHits = horses.length + virtual.length + raceHorses.length + older.length + published.length;
-  const catalog = horseHits < 3 ? (results?.catalog ?? []) : [];
+  const catalog = catalogOn ? (results?.catalog ?? []).slice(0, 3) : [];
   const total = people.length + horseHits + catalog.length;
   const indexOf = (kind: Suggestion["kind"], itemId: string) => items.findIndex((i) => i.kind === kind && i.id === itemId);
   const empty = !loading && !failed && results && !total;

@@ -7,6 +7,7 @@ import DialogHead from "../ui/DialogHead";
 import { followsApi } from "../racing/follows";
 import { money, resultPhrase, showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
+import { CatalogGiveUp, CatalogWait, ProvenanceLine } from "./CatalogStatus";
 import { createCatalogHorse, loadCatalogPage, type CatalogBlock, type CatalogDam, type CatalogHorse, type CatalogRun, type SaleCatalogPage } from "./saleCatalog";
 import "./saleCatalog.css";
 
@@ -19,24 +20,43 @@ export default function SaleCatalogRoute() {
   const [attempt, setAttempt] = useState(0);
   const [sharing, setSharing] = useState(false);
 
+  const [slow, setSlow] = useState(false);
+
   useEffect(() => {
     const controller = new AbortController();
+    let settled = false;
     setState({ page: null, example: false, missing: false, error: "" });
+    setSlow(false);
+    const hint = window.setTimeout(() => setSlow(true), 8000);
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      controller.abort();
+      setState({ page: null, example: false, missing: false, error: "This catalog page is taking too long to open." });
+    }, 15_000);
     loadCatalogPage(horseId, pageId, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setState(result);
+        if (settled || controller.signal.aborted) return;
+        settled = true;
+        setState(result);
       })
       .catch((error) => {
-        if (controller.signal.aborted) return;
+        if (settled || controller.signal.aborted) return;
+        settled = true;
         setState({ page: null, example: false, missing: false, error: error instanceof Error ? error.message : "This catalog page could not be loaded." });
       });
-    return () => controller.abort();
+    return () => {
+      settled = true;
+      window.clearTimeout(hint);
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [horseId, pageId, attempt]);
 
   if (!state.page && !state.error && !state.missing) {
     return (
       <div className="sc-page">
-        <p className="sc-status" role="status">Loading sale catalog…</p>
+        <CatalogWait slow={slow} />
       </div>
     );
   }
@@ -54,11 +74,7 @@ export default function SaleCatalogRoute() {
   if (!state.page) {
     return (
       <div className="sc-page">
-        <h1>Sale catalog</h1>
-        <p className="form-error" role="alert">
-          {state.error}{" "}
-          <button type="button" className="sc-text-btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
-        </p>
+        <CatalogGiveUp message={state.error} onRetry={() => setAttempt((n) => n + 1)} />
       </div>
     );
   }
@@ -172,6 +188,7 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
         {page.dams.map((dam, index) => (
           <DamBlock key={dam.label} dam={dam} className={index > 0 ? "sc-later" : ""} />
         ))}
+        <ProvenanceLine company={page.saleCompany} sale={page.saleName} hip={page.hip} sourceDate={page.sourceDate || page.saleDate} url={page.officialCatalogUrl} />
         <footer className="sc-foot">
           <div className="sc-flags">
             {page.footerFlags.map((flag) => (
@@ -204,11 +221,26 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           <span>How to read this page</span>
           <span className="sc-chevron" aria-hidden="true" />
         </summary>
-        <ul>
-          <li><strong className="is-caps">Bold caps</strong> — stakes winner</li>
-          <li><strong>Bold</strong> — stakes placed</li>
-          <li><strong>[G1]</strong> — Grade 1</li>
-          <li><span className="sc-arrow" aria-hidden="true">▸</span> arrow — updated since the sale</li>
+        <ul className="sc-legend">
+          <li>
+            <span className="sc-legend-sample is-caps">Winner</span>
+            <span className="sc-legend-label">Stakes winner</span>
+          </li>
+          <li>
+            <span className="sc-legend-sample">Placed</span>
+            <span className="sc-legend-label">Stakes placed</span>
+          </li>
+          <li>
+            <span className="sc-legend-sample">[G1]</span>
+            <span className="sc-legend-label">Grade 1</span>
+          </li>
+          <li>
+            <span className="sc-legend-sample sc-legend-updated">
+              <span className="sc-legend-mark" aria-hidden="true">▸</span>
+              <s>$100</s> <span className="sc-legend-new">$120</span>
+            </span>
+            <span className="sc-legend-label">Updated since the sale</span>
+          </li>
         </ul>
       </details>}
       {page.racingAs?.record && <RacingCard page={page} example={example} />}
@@ -550,6 +582,7 @@ function CompactExport({ page }: { page: SaleCatalogPage }) {
         <MobilePedigree page={page} />
         {page.sireParagraph.runs.length > 0 && <Runs block={page.sireParagraph} className="sc-sire" />}
         {first && <DamBlock dam={first} />}
+        <ProvenanceLine company={page.saleCompany} sale={page.saleName} hip={page.hip} sourceDate={page.sourceDate || page.saleDate} url={page.officialCatalogUrl} />
         <footer className="sc-foot">
           <div className="sc-flags">
             {page.footerFlags.map((flag) => <p key={flag}>{flag}</p>)}

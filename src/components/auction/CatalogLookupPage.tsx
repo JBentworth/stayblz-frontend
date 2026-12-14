@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useFeatures } from "../../features/flags";
 import CatalogCheckout from "./CatalogCheckout";
+import { CatalogGiveUp, CatalogWait } from "./CatalogStatus";
 import { SaleCatalogSheet } from "./SaleCatalogPage";
 import {
   dollars,
-  fetchCatalogHipPage,
   loadCatalogHip,
+  openCatalogHipPage,
   settleCatalogHip,
   unlockCatalogHip,
   type CatalogSuggestion,
@@ -32,6 +33,8 @@ export default function CatalogLookupPage() {
   const [sheet, setSheet] = useState(false);
   const [payError, setPayError] = useState("");
   const [kept, setKept] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [waited, setWaited] = useState<"" | "short" | "long">("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,7 +66,10 @@ export default function CatalogLookupPage() {
     }
     const controller = new AbortController();
     setPhase("loading");
-    fetchCatalogHipPage(hipId, controller.signal)
+    setWaited("");
+    const short = window.setTimeout(() => setWaited("short"), 8000);
+    const long = window.setTimeout(() => setWaited("long"), 12_000);
+    openCatalogHipPage(hipId, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         if (result.ok) {
@@ -80,8 +86,12 @@ export default function CatalogLookupPage() {
         setFailure({ message: error instanceof Error ? error.message : "We couldn't open this catalog page.", officialCatalogUrl: hip?.officialCatalogUrl || "", afterPay: false });
         setPhase("failed");
       });
-    return () => controller.abort();
-  }, [flags.catalogLookup, flags.catalogPaywall, hip, hipError, hipId]);
+    return () => {
+      window.clearTimeout(short);
+      window.clearTimeout(long);
+      controller.abort();
+    };
+  }, [flags.catalogLookup, flags.catalogPaywall, hip, hipError, hipId, attempt]);
 
   async function openSheet() {
     setPayError("");
@@ -96,8 +106,9 @@ export default function CatalogLookupPage() {
 
   async function finishPaid() {
     setPhase("finding");
+    setWaited("");
     setSheet(true);
-    const result = await fetchCatalogHipPage(hipId);
+    const result = await openCatalogHipPage(hipId);
     setSheet(false);
     if (result.ok) {
       setPage(result.page);
@@ -131,11 +142,15 @@ export default function CatalogLookupPage() {
 
   return (
     <article className={`sc-page${phase === "failed" ? " is-stage" : ""}`}>
-      {phase === "loading" && (
-        <section className="sc-lookup gx-glass" aria-live="polite">
-          <p className="sc-lookup-status" role="status">Finding catalog page…</p>
-          {hip && <PreviewFacts hip={hip} />}
-        </section>
+      {phase === "loading" && waited !== "long" && (
+        <>
+          <CatalogWait slow={waited === "short"} />
+          {hip && (
+            <section className="sc-lookup gx-glass">
+              <PreviewFacts hip={hip} />
+            </section>
+          )}
+        </>
       )}
 
       {phase === "preview" && hip && (
@@ -161,19 +176,25 @@ export default function CatalogLookupPage() {
         </section>
       )}
 
-      {(phase === "authorizing" || phase === "finding") && !sheet && (
+      {(phase === "authorizing" || phase === "finding") && !sheet && waited !== "long" && (
         <section className="sc-lookup gx-glass" aria-live="polite">
           <p className="sc-lookup-status" role="status">{phase === "authorizing" ? "Authorizing…" : "Finding catalog page…"}</p>
+          {phase === "finding" && <p>{waited === "short" ? "This is taking longer than usual." : "This usually takes a few seconds."}</p>}
         </section>
+      )}
+
+      {waited === "long" && (phase === "loading" || phase === "finding") && (
+        <CatalogGiveUp message="This catalog page is taking too long to open." onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
       {phase === "failed" && (
         <section className="sc-lookup gx-glass" role="alert">
-          <h1>We couldn't open this catalog page</h1>
+          <h1>{/taking too long/i.test(failure.message) ? "This catalog page is taking too long" : "We couldn't open this catalog page"}</h1>
           <p>{failure.afterPay ? "No charge. Here's the official catalog." : (failure.message || "The official catalog is still available.")}</p>
           {(failure.officialCatalogUrl || hip?.officialCatalogUrl) && (
             <a className="sc-tap is-quiet" href={failure.officialCatalogUrl || hip?.officialCatalogUrl} target="_blank" rel="noreferrer">Official catalog</a>
           )}
+          <button type="button" className="sc-tap" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
           <Link className="sc-text-btn" to={back}>Back</Link>
         </section>
       )}

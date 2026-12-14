@@ -317,6 +317,7 @@ test("search shows catalog matches, and an empty search can save a horse in thre
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
+    if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true } });
     if (path === "/api/search/catalog") {
       const q = new URL(request.url()).searchParams.get("q") ?? "";
       if (/zephyr/i.test(q)) return route.fulfill({ json: { q, results: [], suggestions: ["Zephyr Moonbeam"] } });

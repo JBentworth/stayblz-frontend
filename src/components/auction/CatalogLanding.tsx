@@ -1,0 +1,153 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../../auth";
+import { catalogBuiltPath } from "./CatalogEntry";
+import {
+  catalogHitLine,
+  catalogHitPath,
+  loadRecentCatalogs,
+  searchCatalogQuery,
+  THOROUGHBRED_HOUSES,
+  QUARTER_HORSE_HOUSES,
+  type CatalogSearchHit,
+} from "./saleCatalog";
+import "./saleCatalog.css";
+
+/** Member landing for sale catalogs. A bare address is a search, never a dead end. */
+export default function CatalogLanding() {
+  const { user, loading } = useAuth();
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [searched, setSearched] = useState("");
+  const [recent, setRecent] = useState<CatalogSearchHit[] | null>(null);
+  const [searchError, setSearchError] = useState("");
+
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    loadRecentCatalogs(controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setRecent(rows);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRecent([]);
+      });
+    return () => controller.abort();
+  }, [user]);
+
+  async function search(text: string) {
+    const name = text.trim();
+    if (name.length < 2) return;
+    setBusy(true);
+    setSearchError("");
+    setSearched(name);
+    try {
+      const found = await searchCatalogQuery({ q: name });
+      setHits(found.results);
+    } catch (error) {
+      setHits([]);
+      setSearchError(error instanceof Error ? error.message : "That search could not be finished.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="sc-page sc-built-page">
+        <p className="sc-lookup-status" role="status">Loading sale catalogs…</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="sc-page sc-built-page">
+        <section className="sc-lookup gx-glass">
+          <h1>Sale catalogs</h1>
+          <p>Sign in to search a horse's catalog page and see pages you've opened.</p>
+          <Link className="sc-tap" to="/login" state={{ destination: "/auction/catalog/built" }}>Sign in</Link>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="sc-page sc-built-page sc-home">
+      <header className="sc-home-head">
+        <h1>Sale catalogs</h1>
+        <p>Find a horse's catalog page by name, sire, or dam. You don't need the address.</p>
+      </header>
+      <form
+        className="sc-home-search gx-glass"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void search(q);
+        }}
+      >
+        <label className="sc-find-field">
+          <span>Horse, sire, or dam</span>
+          <input value={q} autoComplete="off" placeholder="Name, sire, or dam" onChange={(event) => setQ(event.target.value)} />
+        </label>
+        <button type="submit" className="sc-tap" disabled={busy || q.trim().length < 2}>{busy ? "Searching…" : "Search"}</button>
+      </form>
+      {searchError && (
+        <section className="sc-lookup gx-glass" role="alert">
+          <p>{searchError}</p>
+          <button type="button" className="sc-tap" onClick={() => void search(searched || q)}>Try again</button>
+        </section>
+      )}
+      {hits && hits.length > 0 && (
+        <ul className="sc-home-hits">
+          {hits.map((hit) => (
+            <li key={`${hit.catalogPageId}:${hit.hip}`}>
+              <Link className="sc-home-hit gx-glass" to={hit.built || hit.sire ? catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, "/auction/catalog/built") : catalogHitPath(hit)} state={hit.built ? { built: hit.built } : undefined}>
+                <strong>{hit.displayName}</strong>
+                <span>{catalogHitLine(hit)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {hits && !hits.length && !busy && !searchError && (
+        <section className="sc-lookup gx-glass">
+          <h2>Nothing matched</h2>
+          <p>Check the spelling, or search by the dam. A catalog page may use the sale name instead of the horse's name.</p>
+        </section>
+      )}
+      <section className="sc-home-recent" aria-labelledby="sc-recent-title">
+        <h2 id="sc-recent-title">Recent catalog pages</h2>
+        {recent === null && <p role="status">Loading recent pages…</p>}
+        {recent && recent.length === 0 && <p>Pages you open will be listed here.</p>}
+        {recent && recent.length > 0 && (
+          <ul className="sc-home-hits">
+            {recent.map((hit) => (
+              <li key={`recent-${hit.catalogPageId}:${hit.hip}`}>
+                <Link className="sc-home-hit gx-glass" to={hit.built || hit.sire ? catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, "/auction/catalog/built") : catalogHitPath(hit)}>
+                  <strong>{hit.displayName}</strong>
+                  <span>{catalogHitLine(hit)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="sc-home-houses" aria-label="Sale companies">
+        <h2>Sale companies</h2>
+        <p>Thoroughbred</p>
+        <div className="sc-find-links is-catalogs">
+          {THOROUGHBRED_HOUSES.map((sale) => (
+            <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
+          ))}
+        </div>
+        <p>Quarter Horse</p>
+        <div className="sc-find-links is-catalogs">
+          {QUARTER_HORSE_HOUSES.map((sale) => (
+            <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

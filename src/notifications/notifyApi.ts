@@ -146,7 +146,7 @@ export const notifyApi = {
   subscribe: (subscription: PushSubscriptionJSON) => api.post<{ ok: true; devices: number }>("/api/notifications/push/subscribe", subscription),
   unsubscribe: (endpoint: string) => api.post<{ ok: true }>("/api/notifications/push/unsubscribe", { endpoint }),
   test: () => api.post<{ available: boolean; sent: number; devices: number }>("/api/notifications/push/test", {}),
-  alerts: (signal?: AbortSignal) => api.get<{ items: ChatAlert[]; unread: number }>("/api/notifications/alerts?racing=1&all=1", { signal }),
+  alerts: (signal?: AbortSignal) => api.get<{ items: ChatAlert[]; unread: number }>("/api/notifications/alerts?racing=1&all=1", { signal, background: true }),
   markRead: (ids: string[] | "all") =>
     api.post<{ unread: number }>("/api/notifications/alerts/read", ids === "all" ? { all: true } : { ids }),
 };

@@ -106,3 +106,19 @@ export function useFeatures(): FeatureFlags {
   }, []);
   return flags;
 }
+
+/** Flags plus whether GET /api/features has answered. Catalog stays off until it does. */
+export function useFeatureGate(): { flags: FeatureFlags; ready: boolean } {
+  const flags = useFeatures();
+  const [ready, setReady] = useState(cache !== null);
+  useEffect(() => {
+    let live = true;
+    loadFeatures().finally(() => {
+      if (live) setReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return { flags, ready };
+}

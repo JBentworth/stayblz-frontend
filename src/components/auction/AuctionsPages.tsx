@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useFeatures } from "../../features/flags";
 import { auctionApi } from "./api";
 import { exampleSales } from "./fixtures";
 import { catalogBreed, horseName, resultPhrase, showDate, textOf } from "./format";
@@ -26,6 +27,8 @@ function tabFor(value: string | null, available: Set<string>): CatalogBreed | "u
 /** Sales grouped into separate Thoroughbred and Quarter Horse lists. */
 export function AuctionsBrowse() {
   const [params, setParams] = useSearchParams();
+  const featureFlags = useFeatures();
+  const catalogOn = featureFlags.catalogAnyHorse || featureFlags.catalogLookup;
   const [state, setState] = useState<{ sales: AuctionSale[]; example: boolean; error: string; loading: boolean }>({
     sales: [],
     example: false,
@@ -71,6 +74,26 @@ export function AuctionsBrowse() {
         <h1>Auctions</h1>
         <p className="sub">Public sale records. Thoroughbred and Quarter Horse sales stay on separate lists.</p>
       </header>
+      {catalogOn && (
+        <Link className="auc-catalog-entry gx-glass" to="/auction/catalog/built">
+          <span className="auc-catalog-entry-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+              <path d="M14 3v6h6M8 13h8M8 17h6" />
+            </svg>
+          </span>
+          <span className="auc-catalog-entry-copy">
+            <strong>Sale catalogs</strong>
+            <span>Look up a horse's catalog page by name, sire, or dam.</span>
+          </span>
+          <span className="auc-catalog-entry-go">
+            Open
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </span>
+        </Link>
+      )}
       {state.example && (
         <ExampleNote>
           Example sales. These two sales are sample data so the page can be reviewed before auction records are loaded.
