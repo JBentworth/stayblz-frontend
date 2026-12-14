@@ -118,6 +118,8 @@ test("Anonymity, Truge, and Panther Island resolve on the catalog card", async (
       else await expect(catalog.getByText("Suggested match · Not verified").first()).toBeVisible();
       if ("note" in horse.hit && horse.hit.note) await expect(catalog.getByText(horse.hit.note)).toBeVisible();
       await expect(catalog.getByText(`Hip ${horse.hit.hip}`)).toBeVisible();
+      await expect(catalog.getByText(`Foaled ${horse.hit.foalingYear}`)).toBeVisible();
+      await expect(catalog.locator(".sc-find-sub")).not.toContainText(`· ${horse.hit.foalingYear}`);
       await expect(catalog.getByRole("textbox")).toHaveCount(0);
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(extra, `${key} ${width}`).toBeLessThanOrEqual(1);

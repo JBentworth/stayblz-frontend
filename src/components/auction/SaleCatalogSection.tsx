@@ -288,14 +288,15 @@ function sourceHouse(url: string): string {
 function MatchLink({ hit }: { hit: CatalogSearchHit }) {
   const loc = useLocation();
   const from = loc.pathname + loc.search;
-  const year = hit.foalingYear || (/^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "");
+  const year = hit.foalingYear || "";
   const found = hit.identity === "exact";
   const price = lineValue(hit, "Price");
   const buyer = lineValue(hit, "Buyer");
   const covering = lineValue(hit, "In foal to");
   const note = hit.note || (!found ? lineValue(hit, "Why") : "");
   const fetched = fetchedOn(hit);
-  const subtitle = [hit.sale, hit.hip && hit.hip !== "—" ? `Hip ${hit.hip}` : "", year].filter(Boolean).join(" · ");
+  const subtitle = [hit.sale, hit.hip && hit.hip !== "—" ? `Hip ${hit.hip}` : ""].filter(Boolean).join(" · ");
+  const foaled = /^\d{4}$/.test(year) ? `Foaled ${year}` : "";
   const stats = [price, buyer, covering ? `In foal to ${covering}` : ""].filter(Boolean).join(" · ");
   return (
     <article className="sc-find-card gx-glass">
@@ -303,6 +304,7 @@ function MatchLink({ hit }: { hit: CatalogSearchHit }) {
       <h3>{hit.displayName}</h3>
       {subtitle ? <p className="sc-find-sub">{subtitle}</p> : null}
       {(hit.sire || hit.dam) ? <p className="sc-find-cross">{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</p> : null}
+      {foaled ? <p className="sc-find-foaled">{foaled}</p> : null}
       {stats ? <p className="sc-find-stats">{stats}</p> : null}
       {note ? <p className="sc-find-note">{note}</p> : null}
       {hit.built ? (

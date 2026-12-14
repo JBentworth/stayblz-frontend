@@ -1253,7 +1253,7 @@ a.sc-entry-name {
   padding: 14px;
   border-radius: 16px;
 }
-.sc-find-card h3, .sc-find-sub, .sc-find-cross, .sc-find-stats, .sc-find-note { margin: 0; }
+.sc-find-card h3, .sc-find-sub, .sc-find-cross, .sc-find-foaled, .sc-find-stats, .sc-find-note { margin: 0; }
 .sc-find-card h3 { font-size: 1.15rem; }
 .sc-find-stats, .sc-find-note, .sc-source-link { font-size: 0.9rem; }
 .sc-source-link { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; }

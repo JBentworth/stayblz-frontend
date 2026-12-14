@@ -43,7 +43,7 @@ const horse = {
   owner: { id: ME, name: "Demo Owner", headline: "Owner", isFollowing: false, me: true },
 };
 
-async function install(page: Page, signedIn: boolean) {
+async function install(page: Page, signedIn: boolean, recent: "list" | "missing" = "list") {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -59,16 +59,18 @@ async function install(page: Page, signedIn: boolean) {
     if (path.startsWith("/api/notifications/alerts")) return json({ items: [], unread: 0 });
     if (path === `/api/horses/${HORSE}/catalog-pages`) return json({ pages: [catalogPage], suggested: [] });
     if (path === "/api/catalog/recent") {
+      if (recent === "missing") return route.fulfill({ status: 404, json: { error: "Not found" } });
       return json({
         recent: [{
           catalogPageId: "page-124",
           horseId: HORSE,
           displayName: "Panther Island",
-          hip: "124",
+          hip: "98",
           sale: "Kentucky October Yearlings",
           saleDate: "2020-10-26",
           sire: "Speightstown",
           dam: "Holiday Blues",
+          foalingYear: "2019",
           source: "stayblz",
         }],
       });
@@ -161,6 +163,8 @@ test("catalog legend, provenance, landing, menu, and auctions link", async ({ pa
     await expect(page.getByText("No results")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Recent catalog pages" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Panther Island/ })).toBeVisible();
+    await expect(page.getByText("Hip 98")).toBeVisible();
+    await expect(page.getByText("Hip 124")).toHaveCount(0);
     await shot(page, `catalog-landing-${width}`);
 
     await page.goto(`/community/horses/${HORSE}`);
@@ -173,6 +177,9 @@ test("catalog legend, provenance, landing, menu, and auctions link", async ({ pa
     const catalogLink = page.getByRole("link", { name: /Look up a horse's catalog page/ });
     await expect(catalogLink).toBeVisible();
     await expect(catalogLink).toHaveAttribute("href", "/auction/catalog/built");
+    await expect(catalogLink.getByText("Open")).toBeVisible();
+    const linkBox = await catalogLink.boundingBox();
+    expect(linkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     await shot(page, `catalog-auctions-${width}`);
   }
 
@@ -180,6 +187,17 @@ test("catalog legend, provenance, landing, menu, and auctions link", async ({ pa
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Open menu" }).click();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sale catalogs" })).toBeVisible();
+});
+
+test("recent catalog pages stay empty when the server has none", async ({ page }) => {
+  await install(page, true, "missing");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/auction/catalog/built");
+  await expect(page.getByRole("heading", { name: "Recent catalog pages" })).toBeVisible();
+  await expect(page.getByText("Pages you open will be listed here.")).toBeVisible();
+  await expect(page.getByText("Panther Island")).toHaveCount(0);
+  await expect(page.getByText(/Hip 98|Hip 124|Hip 155/)).toHaveCount(0);
+  await expect(page.getByText("Omaha Beach")).toHaveCount(0);
 });
 
 test("a signed-out visit does not show member catalog lists", async ({ page }) => {

@@ -75,9 +75,23 @@ export function AuctionsBrowse() {
         <p className="sub">Public sale records. Thoroughbred and Quarter Horse sales stay on separate lists.</p>
       </header>
       {catalogOn && (
-        <Link className="auc-catalog-link gx-glass" to="/auction/catalog/built">
-          <strong>Sale catalogs</strong>
-          <span>Look up a horse's catalog page by name, sire, or dam.</span>
+        <Link className="auc-catalog-entry gx-glass" to="/auction/catalog/built">
+          <span className="auc-catalog-entry-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+              <path d="M14 3v6h6M8 13h8M8 17h6" />
+            </svg>
+          </span>
+          <span className="auc-catalog-entry-copy">
+            <strong>Sale catalogs</strong>
+            <span>Look up a horse's catalog page by name, sire, or dam.</span>
+          </span>
+          <span className="auc-catalog-entry-go">
+            Open
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </span>
         </Link>
       )}
       {state.example && (

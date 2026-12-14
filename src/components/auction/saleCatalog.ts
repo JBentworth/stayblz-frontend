@@ -1258,7 +1258,11 @@ export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSig
   }
 }
 
-/** Recent catalog pages for the signed-in member. A missing route is an empty list, not an error. */
+/**
+ * Recent catalog pages for the signed-in member.
+ * Only rows the server returns. A missing route, an error, or an empty list stays empty.
+ * Sample catalog pages are never filled in, including on a preview build.
+ */
 export async function loadRecentCatalogs(signal?: AbortSignal): Promise<CatalogSearchHit[]> {
   try {
     const body = await api.get<unknown>("/api/catalog/recent", { signal, timeoutMs: 12_000, background: true });
