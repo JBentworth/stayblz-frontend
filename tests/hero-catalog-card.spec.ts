@@ -153,12 +153,13 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${HORSE}`);
   await expect(catalog.getByText("Suggested match · Not verified").first()).toBeVisible();
-  await expect(catalog.getByRole("link", { name: /Heritage Place Yearling/ })).toBeVisible();
-  await expect(catalog.getByText("Hip 42")).toBeVisible();
+  await expect(catalog.getByText("Heritage Place Yearling")).toBeVisible();
+  await expect(catalog.getByText(/Hip 42/)).toBeVisible();
   await expect(catalog.getByText("Golden Boi × Jess Mas").first()).toBeVisible();
-  await expect(catalog.getByRole("link", { name: /Los Alamitos Equine Sale/ })).toBeVisible();
+  await expect(catalog.getByText("Los Alamitos Equine Sale")).toBeVisible();
+  await expect(catalog.getByRole("link", { name: "Open catalog page" }).first()).toBeVisible();
   await expect(catalog.getByLabel("Name")).toHaveCount(0);
-  const row = await catalog.getByRole("link", { name: /Heritage Place Yearling/ }).boundingBox();
+  const row = await catalog.getByRole("link", { name: "Open catalog page" }).first().boundingBox();
   expect(row?.height ?? 0).toBeGreaterThanOrEqual(44);
   await catalog.scrollIntoViewIfNeeded();
   await catalog.screenshot({ path: `${ART}/catalog-find-results-390.png` });

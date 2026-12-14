@@ -697,6 +697,20 @@ export type CatalogSource = "stayblz" | "index" | "catalog";
 
 export type CatalogLine = { label: string; value: string; sourceUrl: string; fetchedAt: string };
 
+export type StayblzSource = { sourceUrl: string; fetchedAt: string; from: string };
+
+/** A catalog page Stayblz built from catalog words. Sales are not part of the pedigree. */
+export type StayblzBuiltPage = {
+  identity: "exact" | "suggested";
+  note: string;
+  title: string;
+  header: { name: string; sex: string; color: string; foaled: string; state: string; source: StayblzSource };
+  bracket: { role: string; name: string }[];
+  sections: { id: string; label: string; text: string; source: StayblzSource }[];
+  sectionSources: { section: string; relative: string; sourceUrl: string }[];
+  sales: { sale: string; hip: string; date: string; price: string; buyer: string; consignor: string; inFoalTo: string; sourceUrl: string; fetchedAt: string }[];
+};
+
 export interface CatalogSearchHit {
   catalogPageId: string;
   horseId: string | null;
@@ -713,9 +727,13 @@ export interface CatalogSearchHit {
   /** Set when the only saved id is the hip index row. An empty catalogPageId must not drop the hit. */
   hipIndexId?: string;
   officialCatalogUrl?: string;
-  /** exact: the catalog page names this horse. suggested: a related or unnamed page. */
+  /** exact: the catalog page is this horse. suggested: a relative's page. */
   identity?: "exact" | "suggested";
+  /** Shown when the page is this foal but sold him unnamed. */
+  note?: string;
   lines?: CatalogLine[];
+  page?: SaleCatalogPage;
+  built?: StayblzBuiltPage;
   priceCents?: number;
   currency?: string;
   cardFeeCents?: number;
@@ -748,6 +766,13 @@ function reasonOf(value: unknown): CatalogMatchReason {
   if (raw === "sire_dam" || raw === "sire_and_dam" || raw === "sireanddam") return "sire_dam";
   if (raw === "family" || raw === "hip" || raw === "title" || raw === "consignor" || raw === "sale" || raw === "name") return raw;
   return "name";
+}
+
+function builtFrom(value: unknown): StayblzBuiltPage | undefined {
+  const bag = record(value);
+  if (!bag || (bag.identity !== "exact" && bag.identity !== "suggested") || !str(bag.title)) return undefined;
+  if (!Array.isArray(bag.sections) || !Array.isArray(bag.sales)) return undefined;
+  return bag as unknown as StayblzBuiltPage;
 }
 
 function linesFrom(value: unknown): CatalogLine[] | undefined {
@@ -799,7 +824,10 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
     hipIndexId: indexId || undefined,
     officialCatalogUrl: official || undefined,
     identity: bag.identity === "exact" ? "exact" : "suggested",
+    note: str(bag.note) || undefined,
     lines: linesFrom(bag.lines),
+    page: pageFrom(bag.page) ?? undefined,
+    built: builtFrom(bag.built),
     priceCents: price ?? undefined,
     currency: str(bag.currency) || undefined,
     cardFeeCents: fee ?? undefined,

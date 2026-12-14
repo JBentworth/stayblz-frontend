@@ -262,26 +262,61 @@ function CatalogAutoFind({ name, sire, dam, year }: { name: string; sire: string
   );
 }
 
+function lineValue(hit: CatalogSearchHit, label: string): string {
+  return hit.lines?.find((line) => line.label === label)?.value ?? "";
+}
+
+function fetchedOn(hit: CatalogSearchHit): string {
+  const iso = hit.lines?.find((line) => line.fetchedAt)?.fetchedAt ?? hit.built?.header.source.fetchedAt ?? "";
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+function sourceHouse(url: string): string {
+  try {
+    const host = new URL(url).hostname;
+    if (host.includes("digital.fasigtipton")) return "Fasig-Tipton Digital";
+    if (host.includes("fasigtipton")) return "Fasig-Tipton";
+    if (host.includes("keeneland")) return "Keeneland";
+    if (host.includes("obs")) return "OBS";
+    if (host.includes("heritageplace")) return "Heritage Place";
+    return host.replace(/^www\./, "");
+  } catch {
+    return "Catalog";
+  }
+}
+
 function MatchLink({ hit }: { hit: CatalogSearchHit }) {
   const year = hit.foalingYear || (/^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "");
   const found = hit.identity === "exact";
-  const body = (
-    <>
-      <span className="sc-suggest-flag">{found ? "Found" : "Suggested match · Not verified"}</span>
-      <strong>{hit.displayName}</strong>
-      <span>{hit.sale || "Sale"}</span>
-      <span>Hip {hit.hip}</span>
-      <span>{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</span>
-      {year ? <span>{year}</span> : null}
-      {hit.lines?.map((line) => (
-        <span key={line.label} className="sc-source">{line.label}: {line.value}</span>
-      ))}
-    </>
+  const price = lineValue(hit, "Price");
+  const buyer = lineValue(hit, "Buyer");
+  const covering = lineValue(hit, "In foal to");
+  const note = hit.note || (!found ? lineValue(hit, "Why") : "");
+  const fetched = fetchedOn(hit);
+  const subtitle = [hit.sale, hit.hip && hit.hip !== "—" ? `Hip ${hit.hip}` : "", year].filter(Boolean).join(" · ");
+  const stats = [price, buyer, covering ? `In foal to ${covering}` : ""].filter(Boolean).join(" · ");
+  return (
+    <article className="sc-find-card gx-glass">
+      <p className="sc-suggest-flag">{found ? "Found" : "Suggested match · Not verified"}</p>
+      <h3>{hit.displayName}</h3>
+      {subtitle ? <p className="sc-find-sub">{subtitle}</p> : null}
+      {(hit.sire || hit.dam) ? <p className="sc-find-cross">{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</p> : null}
+      {stats ? <p className="sc-find-stats">{stats}</p> : null}
+      {note ? <p className="sc-find-note">{note}</p> : null}
+      {hit.built ? (
+        <Link className="sc-tap sc-open" to="/auction/catalog/built" state={{ built: hit.built }}>Open catalog page</Link>
+      ) : (
+        <Link className="sc-tap sc-open" to={catalogHitPath(hit)}>Open catalog page</Link>
+      )}
+      {hit.officialCatalogUrl ? (
+        <a className="sc-source-link" href={hit.officialCatalogUrl} target="_blank" rel="noreferrer">
+          Source: {sourceHouse(hit.officialCatalogUrl)}{fetched ? ` · fetched ${fetched}` : ""}
+        </a>
+      ) : null}
+    </article>
   );
-  if (hit.officialCatalogUrl && hit.catalogPageId === hit.officialCatalogUrl) {
-    return <a className="sc-find-row" href={hit.officialCatalogUrl} target="_blank" rel="noreferrer">{body}</a>;
-  }
-  return <Link className="sc-find-row" to={catalogHitPath(hit)}>{body}</Link>;
 }
 
 function SuggestionCard({

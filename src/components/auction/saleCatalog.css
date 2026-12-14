@@ -1102,6 +1102,39 @@ a.sc-entry-name {
   padding: 0 12px;
 }
 .sc-find-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sc-find-card {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 16px;
+}
+.sc-find-card h3, .sc-find-sub, .sc-find-cross, .sc-find-stats, .sc-find-note { margin: 0; }
+.sc-find-card h3 { font-size: 1.15rem; }
+.sc-find-stats, .sc-find-note, .sc-source-link { font-size: 0.9rem; }
+.sc-source-link { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; }
+.sc-open {
+  background: color-mix(in srgb, var(--gx-surface, #fff) 72%, transparent);
+  color: inherit;
+  border-color: var(--gx-border, rgba(11, 19, 36, 0.16));
+}
+.sc-built { display: grid; gap: 12px; }
+.sc-built h1, .sc-built h2, .sc-built p { margin: 0; }
+.sc-built-head, .sc-built-bracket, .sc-built-section, .sc-built-sales, .sc-built-from {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+}
+.sc-bracket-subject, .sc-bracket-root { font-weight: 750; }
+.sc-bracket-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sc-source-mark {
+  justify-self: start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.82rem;
+}
+.sc-built-from ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; }
 .sc-find-row {
   display: grid;
   gap: 2px;

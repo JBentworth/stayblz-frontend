@@ -23,6 +23,8 @@ export type FeatureFlags = {
   catalogLookup: boolean;
   /** Pay-per-page unlock for a catalog hip. A missing key stays off. */
   catalogPaywall: boolean;
+  /** Stayblz-built catalog page. A missing key stays off. */
+  catalogAnyHorse: boolean;
   aiMarkings: boolean;
   filingWizard: boolean;
 };
@@ -41,6 +43,7 @@ const ON: FeatureFlags = {
   workoutHorseIndex: true,
   catalogLookup: false,
   catalogPaywall: false,
+  catalogAnyHorse: false,
   aiMarkings: true,
   filingWizard: true,
 };
@@ -67,6 +70,7 @@ function readFlags(body: unknown): FeatureFlags {
   alertsOnServer = source.tvAlerts === true;
   next.catalogLookup = source.catalogLookup === true || source.FEATURE_CATALOG_LOOKUP === true;
   next.catalogPaywall = source.catalogPaywall === true || source.FEATURE_CATALOG_PAYWALL === true;
+  next.catalogAnyHorse = source.catalogAnyHorse === true || source.FEATURE_CATALOG_ANY_HORSE === true;
   return next;
 }
 

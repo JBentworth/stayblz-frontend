@@ -56,8 +56,9 @@ const horses = {
   panther: {
     name: "Panther Island", sire: "Speightstown", dam: "Holiday Blues", foaledYear: 2019,
     hit: {
-      identity: "suggested",
-      displayName: "Speightstown – Holiday Blues, 2019",
+      identity: "exact",
+      note: "Sold as an unnamed yearling",
+      displayName: "Panther Island",
       hip: "98",
       sale: "Kentucky October Yearlings",
       sire: "Speightstown",
@@ -115,6 +116,7 @@ test("Anonymity, Truge, and Panther Island resolve on the catalog card", async (
       const catalog = page.locator(".sc-catalog-block");
       if (horse.hit.identity === "exact") await expect(catalog.getByText("Found").first()).toBeVisible();
       else await expect(catalog.getByText("Suggested match · Not verified").first()).toBeVisible();
+      if ("note" in horse.hit && horse.hit.note) await expect(catalog.getByText(horse.hit.note)).toBeVisible();
       await expect(catalog.getByText(`Hip ${horse.hit.hip}`)).toBeVisible();
       await expect(catalog.getByRole("textbox")).toHaveCount(0);
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -73,7 +73,7 @@ test("an index hit with an empty catalog page id is kept and opens that hip", as
   await expect(catalog.getByText("No catalog page matched this horse.")).toHaveCount(0);
   await expect(catalog.getByText("Hip 155")).toBeVisible();
   await expect(catalog.getByText("Omaha Beach × Blenheim Palace").first()).toBeVisible();
-  const link = catalog.getByRole("link", { name: /Kentucky October Yearlings/ });
+  const link = catalog.getByRole("link", { name: "Open catalog page" });
   await expect(link).toHaveAttribute("href", `/auction/catalog/hip/${HIP}`);
   await link.click();
   await expect(page.getByText("Dark Bay or Brown Filly")).toBeVisible();
