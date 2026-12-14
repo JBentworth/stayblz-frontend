@@ -45,6 +45,7 @@ export interface CatalogEntry {
 export interface CatalogRun {
   text: string;
   bold?: boolean;
+  italic?: boolean;
   caps?: boolean;
   strike?: boolean;
   updated?: boolean;
@@ -704,9 +705,9 @@ export type StayblzBuiltPage = {
   identity: "exact" | "suggested";
   note: string;
   title: string;
-  header: { name: string; sex: string; color: string; foaled: string; state: string; printed?: string[]; source: StayblzSource };
+  header: { name: string; sex: string; color: string; foaled: string; state: string; printed?: string[]; bookTitle?: string; registration?: string; breed?: "TB" | "QH"; source: StayblzSource };
   bracket: { role: string; name: string; year?: string }[];
-  sections: { id: string; label: string; text: string; lines?: { text: string; caps: boolean; kind?: "lead" | "entry" | "footer"; spans?: { text: string; bold: boolean }[] }[]; missing?: string; asOf?: string; source: StayblzSource }[];
+  sections: { id: string; label: string; text: string; lines?: { text: string; caps: boolean; kind?: "lead" | "entry" | "footer"; spans?: { text: string; bold: boolean; italic?: boolean }[] }[]; missing?: string; asOf?: string; source: StayblzSource }[];
   profiles?: { sire?: string; dam?: string };
   sectionSources: { section: string; relative: string; sourceUrl: string }[];
   sales: { sale: string; hip: string; date: string; price: string; buyer: string; consignor: string; inFoalTo: string; sourceUrl: string; fetchedAt: string }[];

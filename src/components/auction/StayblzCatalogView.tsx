@@ -48,13 +48,13 @@ function paint(value: string): string {
   return value.replace(/--/g, "\u2011\u2011");
 }
 
-function LineBody({ line }: { line: { text: string; spans?: { text: string; bold: boolean }[] } }) {
-  if (line.spans?.some((span) => span.bold)) {
-    return line.spans.map((span, index) => (
-      span.bold ? <strong key={index}>{paint(span.text)}</strong> : <span key={index}>{paint(span.text)}</span>
-    ));
-  }
-  return <>{paint(line.text)}</>;
+function LineBody({ line }: { line: { text: string; spans?: { text: string; bold: boolean; italic?: boolean }[] } }) {
+  if (!line.spans?.length) return <>{paint(line.text)}</>;
+  return line.spans.map((span, index) => {
+    const text = paint(span.text);
+    const body = span.italic ? <em>{text}</em> : text;
+    return span.bold ? <strong key={index}>{body}</strong> : <span key={index}>{body}</span>;
+  });
 }
 
 function Brace({ row, col }: { row: string; col: number }) {
@@ -97,9 +97,14 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
     <article className="sc-built">
       <div className="sc-frame gx-glass">
         <div className="sc-paper">
-          <header className="sc-id">
+          <header className={`sc-id${built.header.breed === "QH" ? " is-qh" : ""}`}>
             <p className="sc-sheet-mark"><span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span></p>
-            <p className="sc-barn" />
+            {hip && built.header.breed === "QH" ? (
+              <p className="sc-hipno sc-hip-left">
+                <span>Hip No.</span>
+                <strong>{hip}</strong>
+              </p>
+            ) : <p className="sc-barn" />}
             {hip ? (
               <p className="sc-hipno">
                 <span>Hip No.</span>
@@ -107,7 +112,10 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
               </p>
             ) : null}
             <p className="sc-consignor">{sale?.consignor ? `Consigned by ${sale.consignor.replace(/^Consigned by\s+/i, "")}` : ""}</p>
-            <h1 className="sc-title">{built.title}</h1>
+            <div className="sc-title">
+              <h1>{built.title}</h1>
+              {built.header.bookTitle ? <p className="sc-title-book">{built.header.bookTitle}</p> : null}
+            </div>
           </header>
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
           {built.note ? <p>{built.note}</p> : null}
@@ -117,6 +125,7 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
               <div className="sc-stack" aria-label="Three-generation pedigree">
                 <p className="sc-ped-subject">
                   <strong>{built.header.name || built.title}</strong>
+                  {built.header.registration ? <span className="sc-reg">{built.header.registration}</span> : null}
                   {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
                 </p>
                 <p>{stackName(horse(built, "sire"), profile.sire)}{stackRest(built, ["ss", "sss", "ssd"], !!horse(built, "sire"))}</p>
@@ -128,6 +137,7 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
                 <div className="sc-ped" role="group" aria-label="Three-generation pedigree">
                   <div className="sc-subject">
                     <strong>{built.header.name || built.title}</strong>
+                    {built.header.registration ? <span className="sc-reg">{built.header.registration}</span> : null}
                     {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
                   </div>
                   <Brace row="1 / span 8" col={2} />
@@ -162,9 +172,13 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
               : lines.map((line, index) => (
                 <p key={`${section.id}-${index}`} className={line.kind === "entry" ? "sc-foal" : line.kind === "footer" ? "sc-footline" : "sc-hang"}>
                   <LineBody line={line} />
+                  {section.id === "sire" && index === lines.length - 1 ? mark(section.source) : null}
                 </p>
               ));
             if (section.id === "footer") return <div key={section.id} className="sc-footlines">{body}</div>;
+            if (section.id === "sire" || section.id === "race" || section.id === "produce") {
+              return <div key={section.id} className="sc-built-block sc-plain">{body}</div>;
+            }
             return (
               <section key={section.id} className="sc-built-block">
                 <h2>{section.label}{section.asOf ? ` · as of ${section.asOf}` : ""}{mark(section.source)}</h2>

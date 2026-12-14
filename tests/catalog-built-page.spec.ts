@@ -131,6 +131,9 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       await catalog.getByRole("link", { name: "Open catalog page" }).click();
       const sheet = page.locator(".sc-built");
       await expect(sheet.getByRole("heading", { name: horse.name, exact: true })).toBeVisible();
+      await expect(sheet.getByRole("heading", { name: "Sire", exact: true })).toHaveCount(0);
+      await expect(sheet.getByRole("heading", { name: "Race record", exact: true })).toHaveCount(0);
+      await expect(sheet.getByRole("heading", { name: "Produce record", exact: true })).toHaveCount(0);
       await expect(page.getByRole("link", { name: "Back", exact: true })).toHaveCount(0);
       if (width <= 900) {
         await expect(page.locator(".gx-mobile-back")).toBeVisible();
@@ -152,10 +155,15 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
         await expect(sheet.getByText("Speightstown").filter({ visible: true }).first()).toBeVisible();
         await expect(sheet.getByText("Holiday Blues").filter({ visible: true }).first()).toBeVisible();
         await expect(sheet.getByText("(2013)").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.getByText("Dark Bay or Brown Colt")).toBeVisible();
         await expect(sheet.locator("strong", { hasText: "SPEIGHTSTOWN" }).first()).toBeVisible();
         await expect(sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^1st dam/ }) }).locator("strong")).toHaveCount(0);
       } else {
         await expect(sheet.getByText("Jess Good Candy SI 96").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.getByText("Favorite Trick").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.getByText("Send Me The Candy SI 97").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.getByText("6298955").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.locator(".sc-hipno").filter({ visible: true })).toHaveCount(width >= 768 ? 2 : 1);
         await expect(sheet.getByText("(2009)").filter({ visible: true }).first()).toBeVisible();
       }
       if (horse.key === "anonymity") {

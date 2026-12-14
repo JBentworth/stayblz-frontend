@@ -235,6 +235,20 @@
   justify-self: end;
   text-align: right;
 }
+.sc-id.is-qh {
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    "mark mark mark"
+    "hipL . hip"
+    "consignor consignor consignor"
+    "title title title";
+}
+.sc-hip-left { grid-area: hipL; justify-self: start; text-align: left; }
+.sc-title-book { margin-top: 0; font-size: 18px; }
+.sc-built .sc-reg { display: block; font-weight: 650; font-size: 0.86em; }
+@media (max-width: 767px) {
+  .sc-hip-left { display: none; }
+}
 .sc-hipno span {
   display: block;
   font-size: 0.78rem;
@@ -256,6 +270,8 @@
   font-weight: 800;
   letter-spacing: 0;
 }
+.sc-title h1 { margin: 0; font: inherit; font-weight: 800; }
+.sc-title-book { margin: 2px 0 0; font-size: 18px; font-weight: 800; }
 
 .sc-stack { display: none; }
 
@@ -1297,12 +1313,15 @@ a.sc-entry-name {
 .sc-built .sc-cell { overflow: visible; }
 .sc-built .sc-brace { color: #111; }
 .sc-built .sc-built-block h2 {
-  margin: 0.85em 0 0.12em;
+  margin: 8px 0 2px;
   font-size: 14px;
   font-weight: 700;
   line-height: 1.25;
   break-after: avoid;
 }
+.sc-built .sc-hang em,
+.sc-built .sc-foal em,
+.sc-built .sc-footline em { font-style: italic; }
 .sc-built .sc-cell { flex-direction: column; align-items: flex-start; }
 .sc-built .sc-cell-year { display: block; font-size: 0.86em; }
 .sc-built .sc-footlines { margin-top: 0.9em; }
@@ -1313,8 +1332,8 @@ a.sc-entry-name {
 }
 .sc-built .sc-hang,
 .sc-built .sc-foal {
-  margin: 0 0 0.45em;
-  line-height: 1.5;
+  margin: 0 0 3px;
+  line-height: 1.45;
 }
 .sc-built .sc-hang {
   padding-left: 1.25em;
@@ -1323,7 +1342,7 @@ a.sc-entry-name {
 .sc-built .sc-foal {
   position: relative;
   margin-left: 1.25em;
-  margin-bottom: 0.6em;
+  margin-bottom: 3px;
   padding-left: 0.85em;
   text-indent: -0.85em;
 }
