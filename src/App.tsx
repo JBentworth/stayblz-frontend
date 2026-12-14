@@ -199,6 +199,7 @@ export default function App() {
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
+        <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
         <Route path="*" element={<SignedOutFallback />} />
       </Routes>
       </Suspense>

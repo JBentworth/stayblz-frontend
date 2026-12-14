@@ -5,6 +5,7 @@ import { exampleSales } from "./fixtures";
 import { catalogBreed, horseName, resultPhrase, showDate, textOf } from "./format";
 import { BreedBadge, ExampleNote, ResultBadge } from "./parts";
 import type { AuctionSale, CatalogBreed, SaleHip } from "./types";
+import { CatalogEntry } from "./CatalogEntry";
 import "./auction.css";
 
 const TABS: { id: CatalogBreed | "unrecorded"; label: string }[] = [
@@ -253,7 +254,11 @@ export function SaleHips() {
               {hips.map((hip) => (
                 <tr key={hip.id}>
                   <td>
-                    <Link to={`/auction/hips/${encodeURIComponent(hip.id)}`}>Hip {textOf(hip.hip) || "—"}</Link>
+                    {hip.catalog ? (
+                      <CatalogEntry show horse={{ name: textOf(hip.horse_name) || "Hip", sire: textOf(hip.sire), dam: textOf(hip.dam), year: hip.foaling_year }} from={`/auctions/${saleId}`} label={`Hip ${textOf(hip.hip) || "—"}`} />
+                    ) : (
+                      <Link to={`/auction/hips/${encodeURIComponent(hip.id)}`}>Hip {textOf(hip.hip) || "—"}</Link>
+                    )}
                   </td>
                   <td>
                     <Link to={`/auction/hips/${encodeURIComponent(hip.id)}`}>{horseName(hip.horse_name)}</Link>

@@ -7,6 +7,12 @@
   max-width: 920px;
 }
 .sc-page { max-width: 740px; width: 100%; margin-inline: auto; }
+.sc-built-page { max-width: none; width: min(1120px, 100%); }
+.sc-built-block h2 { margin: 14px 0 4px; font-size: 1rem; }
+.sc-built-block p { margin: 0 0 4px; }
+.sc-sources { margin-top: 16px; font-size: 0.85rem; }
+.sc-sources ol, .sc-sources ul { margin: 6px 0 0; padding-left: 1.2rem; }
+.sc-catalog-entry { display: inline-flex; align-items: center; min-height: 44px; }
 
 .sc-status { margin: 0; }
 

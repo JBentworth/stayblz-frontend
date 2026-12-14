@@ -196,6 +196,10 @@ export function historyFrom(body: unknown): SalesHistoryRow[] {
         consignor: str(bag.consignor),
         source_url: safeHttp(bag.source_url ?? bag.sourceUrl),
         hip_id: str(bag.hip_id ?? bag.hipId),
+        horse_name: str(bag.horse_name ?? bag.horseName),
+        sire: str(bag.sire),
+        dam: str(bag.dam),
+        catalog: bag.catalog === true,
       };
       return row;
     })
@@ -244,6 +248,8 @@ export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pa
         price: num(row.price ?? record(row.result)?.price),
         currency: str(row.currency ?? record(row.result)?.currency),
         buyer: str(row.buyer ?? record(row.result)?.buyer),
+        catalog: row.catalog === true,
+        foaling_year: num(row.foaling_year ?? row.foalingYear),
       };
       return hip;
     })

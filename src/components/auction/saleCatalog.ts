@@ -706,7 +706,8 @@ export type StayblzBuiltPage = {
   title: string;
   header: { name: string; sex: string; color: string; foaled: string; state: string; source: StayblzSource };
   bracket: { role: string; name: string }[];
-  sections: { id: string; label: string; text: string; lines?: { text: string; caps: boolean }[]; missing?: string; source: StayblzSource }[];
+  sections: { id: string; label: string; text: string; lines?: { text: string; caps: boolean }[]; missing?: string; asOf?: string; source: StayblzSource }[];
+  profiles?: { sire?: string; dam?: string };
   sectionSources: { section: string; relative: string; sourceUrl: string }[];
   sales: { sale: string; hip: string; date: string; price: string; buyer: string; consignor: string; inFoalTo: string; sourceUrl: string; fetchedAt: string }[];
 };

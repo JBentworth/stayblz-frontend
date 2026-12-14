@@ -1,4 +1,7 @@
-import { useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { catalogBuiltPath } from "./CatalogEntry";
+import { api } from "../../api";
 import type { StayblzBuiltPage, StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
@@ -8,124 +11,159 @@ function when(iso: string): string {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
-function SourceMark({ source }: { source: StayblzSource }) {
-  const fetched = when(source.fetchedAt);
-  const label = source.citation || source.from;
-  if (!source.sourceUrl && !label) return null;
-  const text = [label, fetched ? `fetched ${fetched}` : ""].filter(Boolean).join(" · ");
-  if (!source.sourceUrl) return <p className="sc-source-mark">{text}</p>;
-  return (
-    <a className="sc-source-mark" href={source.sourceUrl} target="_blank" rel="noreferrer">{text}</a>
-  );
-}
-
 function horse(built: StayblzBuiltPage, role: string): string {
   return built.bracket.find((row) => row.role === role)?.name ?? "";
 }
 
-function Bracket({ built }: { built: StayblzBuiltPage }) {
-  const cell = (role: string, column: number, span: string) => (
-    <div className="sc-br-cell" style={{ gridColumn: column, gridRow: span }} key={role}>{horse(built, role) || "—"}</div>
-  );
-  const stack = (root: string, left: string, leftA: string, leftB: string, right: string, rightA: string, rightB: string) => (
-    <div className="sc-br-stack-side">
-      <p className="sc-br-stack-root">{horse(built, root)}</p>
-      <div>
-        <p>{horse(built, left)}</p>
-        <p className="sc-br-stack-greats">{[horse(built, leftA), horse(built, leftB)].filter(Boolean).join(" · ")}</p>
-        <p>{horse(built, right)}</p>
-        <p className="sc-br-stack-greats">{[horse(built, rightA), horse(built, rightB)].filter(Boolean).join(" · ")}</p>
-      </div>
-    </div>
-  );
+function stackName(name: string, href?: string) {
+  if (!name) return null;
+  return href ? <Link to={href}>{name}</Link> : name;
+}
+
+function stackRest(built: StayblzBuiltPage, roles: string[], lead: boolean) {
+  const names = roles.map((role) => horse(built, role)).filter(Boolean);
+  if (!names.length) return null;
+  return `${lead ? " · " : ""}${names.join(" · ")}`;
+}
+
+function Cell({ name, row, col, href }: { name: string; row: string; col: number; href?: string }) {
   return (
-    <>
-    <div className="sc-bracket-stack" aria-label="Three-generation pedigree">
-      <p className="sc-br-stack-subject">{built.header.name || built.title}</p>
-      {stack("sire", "ss", "sss", "ssd", "sd", "sds", "sdd")}
-      {stack("dam", "ds", "dss", "dsd", "dd", "dds", "ddd")}
+    <div className="sc-cell" style={{ gridRow: row, gridColumn: col }}>
+      {href ? <Link to={href}>{name || "—"}</Link> : <span>{name || "—"}</span>}
     </div>
-    <div className="sc-bracket-scroll">
-      <div className="sc-bracket" role="group" aria-label="Three-generation pedigree">
-        <div className="sc-br-subject" style={{ gridColumn: 1, gridRow: "1 / span 8" }}>{built.header.name || built.title}</div>
-        {cell("sire", 2, "1 / span 4")}
-        {cell("dam", 2, "5 / span 4")}
-        {cell("ss", 3, "1 / span 2")}
-        {cell("sd", 3, "3 / span 2")}
-        {cell("ds", 3, "5 / span 2")}
-        {cell("dd", 3, "7 / span 2")}
-        {cell("sss", 4, "1 / span 1")}
-        {cell("ssd", 4, "2 / span 1")}
-        {cell("sds", 4, "3 / span 1")}
-        {cell("sdd", 4, "4 / span 1")}
-        {cell("dss", 4, "5 / span 1")}
-        {cell("dsd", 4, "6 / span 1")}
-        {cell("dds", 4, "7 / span 1")}
-        {cell("ddd", 4, "8 / span 1")}
-      </div>
-    </div>
-    </>
   );
 }
 
-function CatalogLine({ text, caps }: { text: string; caps: boolean }) {
-  if (!caps) return <p>{text}</p>;
-  const name = text.match(/^(.+?)\s+\([cfghr][.,]/i)?.[1] ?? "";
-  if (!name) return <p className="is-caps">{text}</p>;
-  return <p><strong className="is-caps">{name}</strong>{text.slice(name.length)}</p>;
+function Brace({ row, col }: { row: string; col: number }) {
+  return (
+    <div className="sc-brace" style={{ gridRow: row, gridColumn: col }} aria-hidden="true">
+      <svg viewBox="0 0 20 100" preserveAspectRatio="none">
+        <path d="M16 4 C16 28 6 28 6 50 C6 72 16 72 16 96" fill="none" stroke="currentColor" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
+      </svg>
+    </div>
+  );
 }
 
-export function StayblzCatalogSheet({ built }: { built: StayblzBuiltPage }) {
+function sourceKey(source: StayblzSource): string {
+  return source.citation || source.sourceUrl || source.from;
+}
+
+export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuiltPage; from?: string }) {
   const found = built.identity === "exact";
+  const sale = built.sales[0];
+  const hip = sale?.hip ?? "";
   const described = [built.header.color, built.header.sex].filter(Boolean).join(" ");
-  const foaled = [built.header.foaled ? `Foaled ${built.header.foaled}` : "", built.header.state].filter(Boolean).join(" · ");
+  const notes: { key: string; source: StayblzSource }[] = [];
+  const noteNo = (source: StayblzSource) => {
+    const key = sourceKey(source);
+    if (!key) return 0;
+    let row = notes.find((item) => item.key === key);
+    if (!row) {
+      row = { key, source };
+      notes.push(row);
+    }
+    return notes.indexOf(row) + 1;
+  };
+  const mark = (source: StayblzSource) => {
+    const n = noteNo(source);
+    if (!n) return null;
+    return <sup><a href="#catalog-sources">{n}</a></sup>;
+  };
+  const profile = built.profiles ?? {};
   return (
     <article className="sc-built">
-      <header className="sc-built-head gx-glass">
-        <p className="sc-word">STAYBLZ<span className="sc-dot">.</span></p>
-        <p className="sc-suggest-flag">{found ? "Found" : "Suggested match · Not verified"}</p>
-        <h1>{built.title}</h1>
-        {described ? <p>{described}</p> : null}
-        {foaled ? <p>{foaled}</p> : null}
-        {built.note ? <p className="sc-find-note">{built.note}</p> : null}
-        <SourceMark source={built.header.source} />
-      </header>
-      {built.bracket.length > 0 && (
-        <section className="sc-built-bracket gx-glass" aria-label="Three-generation pedigree">
-          <h2>Pedigree</h2>
-          <Bracket built={built} />
-        </section>
-      )}
-      {built.sections.map((section) => (
-        <section key={section.id} className="sc-built-section gx-glass" aria-labelledby={`built-${section.id}`}>
-          <h2 id={`built-${section.id}`}>{section.label}</h2>
-          {section.missing ? <p className="sc-missing">{section.missing}</p> : (section.lines?.length ? section.lines : [{ text: section.text, caps: false }]).map((line) => (
-            <CatalogLine key={line.text.slice(0, 48)} text={line.text} caps={!!line.caps} />
+      <div className="sc-frame gx-glass">
+        <div className="sc-paper">
+          <header className="sc-id">
+            <p className="sc-sheet-mark"><span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span></p>
+            <p className="sc-barn" />
+            <p className="sc-hipno">
+              <span>Hip No.</span>
+              <strong>{hip}</strong>
+            </p>
+            <p className="sc-consignor">{sale?.consignor ? `Consigned by ${sale.consignor.replace(/^Consigned by\s+/i, "")}` : ""}</p>
+            <h1 className="sc-title">{built.title}</h1>
+          </header>
+          {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
+          {built.note ? <p>{built.note}</p> : null}
+          {described ? <p className="sc-built-id">{described}{built.header.foaled ? ` · foaled ${built.header.foaled}` : ""}</p> : null}
+          {built.bracket.length > 0 && (
+            <>
+              <div className="sc-stack" aria-label="Three-generation pedigree">
+                <p className="sc-ped-subject"><strong>{built.header.name || built.title}</strong></p>
+                <p>{stackName(horse(built, "sire"), profile.sire)}{stackRest(built, ["ss", "sss", "ssd"], !!horse(built, "sire"))}</p>
+                <p>{stackRest(built, ["sd", "sds", "sdd"], false)}</p>
+                <p>{stackName(horse(built, "dam"), profile.dam)}{stackRest(built, ["ds", "dss", "dsd"], !!horse(built, "dam"))}</p>
+                <p>{stackRest(built, ["dd", "dds", "ddd"], false)}</p>
+              </div>
+              <div className="sc-ped-scroll">
+                <div className="sc-ped" role="group" aria-label="Three-generation pedigree">
+                  <div className="sc-subject"><strong>{built.header.name || built.title}</strong></div>
+                  <Brace row="1 / span 8" col={2} />
+                  <Cell name={horse(built, "sire")} row="1 / span 4" col={3} href={profile.sire} />
+                  <Cell name={horse(built, "dam")} row="5 / span 4" col={3} href={profile.dam} />
+                  <Brace row="1 / span 4" col={4} />
+                  <Brace row="5 / span 4" col={4} />
+                  <Cell name={horse(built, "ss")} row="1 / span 2" col={5} />
+                  <Cell name={horse(built, "sd")} row="3 / span 2" col={5} />
+                  <Cell name={horse(built, "ds")} row="5 / span 2" col={5} />
+                  <Cell name={horse(built, "dd")} row="7 / span 2" col={5} />
+                  <Brace row="1 / span 2" col={6} />
+                  <Brace row="3 / span 2" col={6} />
+                  <Brace row="5 / span 2" col={6} />
+                  <Brace row="7 / span 2" col={6} />
+                  <Cell name={horse(built, "sss")} row="1 / span 1" col={7} />
+                  <Cell name={horse(built, "ssd")} row="2 / span 1" col={7} />
+                  <Cell name={horse(built, "sds")} row="3 / span 1" col={7} />
+                  <Cell name={horse(built, "sdd")} row="4 / span 1" col={7} />
+                  <Cell name={horse(built, "dss")} row="5 / span 1" col={7} />
+                  <Cell name={horse(built, "dsd")} row="6 / span 1" col={7} />
+                  <Cell name={horse(built, "dds")} row="7 / span 1" col={7} />
+                  <Cell name={horse(built, "ddd")} row="8 / span 1" col={7} />
+                </div>
+              </div>
+            </>
+          )}
+          {built.sections.map((section) => (
+            <section key={section.id} className="sc-built-block">
+              <h2>{section.label}{section.asOf ? ` · as of ${section.asOf}` : ""}{mark(section.source)}</h2>
+              {section.missing ? <p className="sc-missing">{section.missing}</p> : (section.lines?.length ? section.lines : [{ text: section.text, caps: false }]).map((line) => (
+                <p key={line.text.slice(0, 64)}>
+                  {line.caps ? <strong className="is-caps">{line.text.match(/^(.+?)\s+\([cfghr][.,]/i)?.[1] ?? line.text}</strong> : null}
+                  {line.caps ? line.text.slice((line.text.match(/^(.+?)\s+\([cfghr][.,]/i)?.[1] ?? line.text).length) : line.text}
+                </p>
+              ))}
+            </section>
           ))}
-          <SourceMark source={section.source} />
-        </section>
-      ))}
+          <section id="catalog-sources" className="sc-sources">
+            <h2>Sources</h2>
+            <ol>
+              {notes.map((row) => (
+                <li key={row.key}>
+                  {row.source.sourceUrl ? <a href={row.source.sourceUrl}>{row.source.citation || row.source.from}</a> : (row.source.citation || row.source.from)}
+                  {row.source.fetchedAt ? ` · fetched ${when(row.source.fetchedAt)}` : ""}
+                </li>
+              ))}
+            </ol>
+            {built.identity === "suggested" && built.sectionSources.length > 0 && (
+              <ul>
+                {built.sectionSources.map((row) => (
+                  <li key={row.section}>{row.section}: {row.relative}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
       {built.sales.length > 0 && (
         <section className="sc-built-sales gx-glass" aria-labelledby="built-sales">
           <h2 id="built-sales">Sales history</h2>
-          {built.sales.map((sale) => (
-            <p key={`${sale.hip}-${sale.sourceUrl}`}>
-              {[sale.sale, sale.hip ? `Hip ${sale.hip}` : "", sale.date, sale.price, sale.buyer, sale.consignor, sale.inFoalTo ? `In foal to ${sale.inFoalTo}` : ""].filter(Boolean).join(" · ")}
+          {built.sales.map((row) => (
+            <p key={`${row.hip}-${row.sourceUrl}`}>
+              <Link to={catalogBuiltPath({ name: built.title, sire: horse(built, "sire"), dam: horse(built, "dam"), year: built.header.foaled }, from)}>{row.sale || "Sale"}</Link>
+              {" · "}{[row.hip ? `Hip ${row.hip}` : "", row.date, row.price, row.buyer].filter(Boolean).join(" · ")}
             </p>
           ))}
-          {built.sales[0]?.sourceUrl ? (
-            <SourceMark source={{ sourceUrl: built.sales[0].sourceUrl, fetchedAt: built.sales[0].fetchedAt, from: built.sales[0].sale, citation: built.header.source.citation }} />
-          ) : null}
-        </section>
-      )}
-      {built.identity === "suggested" && built.sectionSources.length > 0 && (
-        <section className="sc-built-from gx-glass" aria-labelledby="built-from">
-          <h2 id="built-from">Where each section came from</h2>
-          <ul>
-            {built.sectionSources.map((row) => (
-              <li key={row.section}>{row.section}: {row.relative}</li>
-            ))}
-          </ul>
         </section>
       )}
     </article>
@@ -134,18 +172,36 @@ export function StayblzCatalogSheet({ built }: { built: StayblzBuiltPage }) {
 
 export default function StayblzCatalogRoute() {
   const location = useLocation();
-  const built = (location.state as { built?: StayblzBuiltPage } | null)?.built;
-  if (!built?.title || !Array.isArray(built.sections)) {
-    return (
-      <div className="sc-page">
-        <h1>Sale catalog</h1>
-        <p>That catalog page isn't on file.</p>
-      </div>
-    );
-  }
+  const [params] = useSearchParams();
+  const from = params.get("from") || "/";
+  const seeded = (location.state as { built?: StayblzBuiltPage } | null)?.built;
+  const [built, setBuilt] = useState<StayblzBuiltPage | null>(seeded ?? null);
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    if (seeded) return;
+    const name = params.get("name") || "";
+    if (name.length < 2) {
+      setMissing(true);
+      return;
+    }
+    const query = new URLSearchParams({ name });
+    for (const key of ["sire", "dam", "year"] as const) {
+      const value = params.get(key);
+      if (value) query.set(key, value);
+    }
+    const controller = new AbortController();
+    api.get<{ built?: StayblzBuiltPage }>(`/api/catalog/built?${query}`, { signal: controller.signal })
+      .then((body) => {
+        if (body.built?.title) setBuilt(body.built);
+        else setMissing(true);
+      })
+      .catch(() => setMissing(true));
+    return () => controller.abort();
+  }, [params, seeded]);
   return (
-    <div className="sc-page">
-      <StayblzCatalogSheet built={built} />
+    <div className="sc-page sc-built-page">
+      <p><Link to={from}>Back</Link></p>
+      {built ? <StayblzCatalogSheet built={built} from={from} /> : <p>{missing ? "That catalog page isn't on file." : "Loading sale catalog…"}</p>}
     </div>
   );
 }

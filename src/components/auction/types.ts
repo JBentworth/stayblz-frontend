@@ -25,6 +25,11 @@ export interface SalesHistoryRow {
   consignor?: string | null;
   source_url?: string | null;
   hip_id?: string | null;
+  horse_name?: string | null;
+  sire?: string | null;
+  dam?: string | null;
+  /** True only when a Stayblz catalog page exists for this sale. */
+  catalog?: boolean;
 }
 
 export interface DamProduceRow {
@@ -97,6 +102,9 @@ export interface SaleHip {
   price?: number | null;
   currency?: string | null;
   buyer?: string | null;
+  /** True only when this hip has a Stayblz catalog page. */
+  catalog?: boolean;
+  foaling_year?: number | null;
 }
 
 export interface HipMatch {

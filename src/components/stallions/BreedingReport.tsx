@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { ApiError } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { GlassDate, SendChoice, StatusSheet, StatusTracker, ValuesPanel } from "../../registry/DocumentCenter";
@@ -11,6 +12,7 @@ import {
   type RegistryForm,
 } from "../../registry/documentCenterApi";
 import { community, errorText } from "../community/api";
+import { CatalogEntry } from "../auction/CatalogEntry";
 import "../community/community-glass.css";
 import "../../care/care.css";
 import "../../registry/document-center.css";
@@ -112,10 +114,12 @@ function MareEditor({
   registry: string;
   onChange: (next: MareDraft) => void;
 }) {
+  const loc = useLocation();
   return (
     <article className="br-mare">
       <div className="br-mare-head">
         <strong>{mare.name || "New mare"}</strong>
+        <CatalogEntry show={mare.catalog} horse={{ name: mare.name, sire: mare.sire, dam: mare.dam, year: mare.foaled }} from={loc.pathname} />
         <ConfirmToggle on={mare.confirmed} onLabel="Confirmed" offLabel="Confirm mare" onClick={() => onChange({ ...mare, confirmed: !mare.confirmed })} />
       </div>
       {mare.fromStayblz && <p className="care-note">From a Stayblz booking. She stays off the report until you confirm her.</p>}

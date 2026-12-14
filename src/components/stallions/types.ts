@@ -131,6 +131,7 @@ export interface TopHorse {
   shows: number;
   stakesWins: number;
   lastRun: string | null;
+  catalog?: boolean;
 }
 export interface Offspring extends Partial<ProgenyStats> {
   named: number;
@@ -238,6 +239,7 @@ export interface MareDraft {
   pedigree: Pedigree;
   genetics: Genetics;
   racingHorseId?: string | null;
+  catalog?: boolean;
 }
 export interface SavedMare extends MareDraft {
   id: string;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { catalogBuiltPath } from "./CatalogEntry";
 import { api } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { showDate } from "./format";
@@ -288,6 +289,8 @@ function sourceHouse(url: string): string {
 }
 
 function MatchLink({ hit }: { hit: CatalogSearchHit }) {
+  const loc = useLocation();
+  const from = loc.pathname + loc.search;
   const year = hit.foalingYear || (/^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "");
   const found = hit.identity === "exact";
   const price = lineValue(hit, "Price");
@@ -306,7 +309,7 @@ function MatchLink({ hit }: { hit: CatalogSearchHit }) {
       {stats ? <p className="sc-find-stats">{stats}</p> : null}
       {note ? <p className="sc-find-note">{note}</p> : null}
       {hit.built ? (
-        <Link className="sc-tap sc-open" to="/auction/catalog/built" state={{ built: hit.built }}>Open catalog page</Link>
+        <Link className="sc-tap sc-open" to={catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, from)} state={{ built: hit.built }}>Open catalog page</Link>
       ) : (
         <Link className="sc-tap sc-open" to={catalogHitPath(hit)}>Open catalog page</Link>
       )}

@@ -13,6 +13,10 @@ export type BreedingMare = {
   coverStart: string | null;
   coverEnd: string | null;
   inquiryId?: string | null;
+  catalog?: boolean;
+  sire?: string;
+  dam?: string;
+  foaled?: number | null;
 };
 
 export type BreedingCandidate = {
@@ -69,6 +73,10 @@ export type MareDraft = {
   coverStart: string;
   coverEnd: string;
   fromStayblz: boolean;
+  catalog?: boolean;
+  sire?: string;
+  dam?: string;
+  foaled?: number | null;
 };
 
 const root = (id: string) => `/api/stallions/${id}/breeding-reports`;
@@ -189,6 +197,10 @@ export function draftsFrom(view: BreedingView): MareDraft[] {
       coverStart: match?.coverStart || "",
       coverEnd: match?.coverEnd || "",
       fromStayblz: true,
+      catalog: match?.catalog,
+      sire: match?.sire,
+      dam: match?.dam,
+      foaled: match?.foaled,
     };
   });
   const extras = saved
@@ -205,6 +217,10 @@ export function draftsFrom(view: BreedingView): MareDraft[] {
       coverStart: mare.coverStart || "",
       coverEnd: mare.coverEnd || "",
       fromStayblz: false,
+      catalog: mare.catalog,
+      sire: mare.sire,
+      dam: mare.dam,
+      foaled: mare.foaled,
     }));
   return [...candidates, ...extras];
 }

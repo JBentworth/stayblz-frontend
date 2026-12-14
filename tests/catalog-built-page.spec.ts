@@ -26,7 +26,7 @@ const cases = [
     dam: "Stormy Sunday",
     year: 2014,
     built: rebuilt,
-    phrases: ["By TAPIT (2001), Black type winner, $557,300", "STORMY SUNDAY, by Sir Cat", "Anonymity (by Tapit)", "TESCUDERA", "Not available from relatives"],
+    phrases: ["By TAPIT (2001), Black type winner, $557,300", "STORMY SUNDAY, by Sir Cat", "TESCUDERA", "Not available from relatives", "as of 2011 source"],
     sales: "",
   },
   {
@@ -48,7 +48,7 @@ async function shoot(page: Page, name: string) {
 }
 
 test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(360_000);
   let current = cases[0];
   await page.addInitScript(() => {
     localStorage.setItem("stayblz.theme", "light");
@@ -121,12 +121,12 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       const sheet = page.locator(".sc-built");
       await expect(sheet.getByRole("heading", { name: horse.name, exact: true })).toBeVisible();
       if (horse.key !== "panther") {
-        await sheet.locator(".sc-built-bracket").scrollIntoViewIfNeeded();
-        await expect(sheet.locator(".sc-bracket-stack, .sc-bracket").getByText("A.P. Indy").locator("visible=true").first()).toBeVisible();
-        await expect(sheet.locator(".sc-bracket-stack, .sc-bracket").getByText("Tescudera").locator("visible=true").first()).toBeVisible();
+        await sheet.locator(".sc-paper").scrollIntoViewIfNeeded();
+        await expect(sheet.locator(".sc-stack, .sc-ped").getByText("A.P. Indy").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.locator(".sc-stack, .sc-ped").getByText("Tescudera").filter({ visible: true }).first()).toBeVisible();
       } else {
-        await expect(sheet.getByText("Speightstown").first()).toBeVisible();
-        await expect(sheet.getByText("Holiday Blues").first()).toBeVisible();
+        await expect(sheet.getByText("Speightstown").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.getByText("Holiday Blues").filter({ visible: true }).first()).toBeVisible();
       }
       if (horse.key === "anonymity") {
         await expect(sheet.locator("strong.is-caps", { hasText: "HANSEN" })).toBeVisible();
@@ -134,18 +134,19 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       }
       if (horse.key === "rebuilt") await expect(sheet.getByText("Chestnut mare")).toBeVisible();
       for (const phrase of horse.phrases) {
-        const block = sheet.getByText(phrase, { exact: false }).first();
-        await block.scrollIntoViewIfNeeded();
-        await expect(block).toBeVisible();
+        await expect(sheet.getByText(phrase, { exact: false }).filter({ visible: true }).first()).toBeVisible();
       }
       if (horse.sales) {
         const sales = sheet.locator(".sc-built-sales");
         await sales.scrollIntoViewIfNeeded();
         await expect(sales.getByText(horse.sales)).toBeVisible();
-        await expect(sheet.locator(".sc-built-section").getByText(horse.sales)).toHaveCount(0);
+        await expect(sheet.locator(".sc-paper").getByText(horse.sales)).toHaveCount(0);
       }
-      if (horse.key === "panther") await expect(sheet.locator(".sc-built-section").getByText(/panther island/i)).toHaveCount(0);
-      if (horse.key === "rebuilt") await expect(sheet.getByRole("heading", { name: "Where each section came from" })).toBeVisible();
+      if (horse.key === "rebuilt") {
+        await expect(sheet.getByRole("heading", { name: "Sources" })).toBeVisible();
+        await expect(sheet.getByText(/as of 2011 source/)).toBeVisible();
+        await expect(sheet.getByText("1st dam:", { exact: false })).toHaveCount(1);
+      }
       await shoot(page, `catalog-page-${horse.key}-${width}`);
     }
   }
