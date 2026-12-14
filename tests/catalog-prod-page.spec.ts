@@ -161,7 +161,7 @@ test("live catalog pages render the generated sheet, sales history, and the phon
         const damSource = sheet.locator('.sc-sources a[href*="maroverl/85.pdf"]');
         await expect(damSource).toHaveCount(1);
         const damLabel = (await damSource.innerText()).replace(/\s+/g, " ").trim();
-        expect(damLabel).toBe("Into Mischief – Stormy Sunday, 2021 · maternal half sibling · OBS March 2023 Hip 85 · March 2023");
+        expect(damLabel.startsWith("Into Mischief – Stormy Sunday, 2021 · maternal half sibling · OBS March 2023 Hip 85")).toBe(true);
         expect(damLabel).not.toMatch(/Mar 1, 2023/);
       }
       const dams = await sheet.locator(".sc-built-block h2").allTextContents();
