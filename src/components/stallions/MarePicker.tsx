@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { breedLabel } from "./options";
+import { CatalogEntry } from "../auction/CatalogEntry";
 import type { SavedMare } from "./types";
 
 export type InventoryMare = {
@@ -14,6 +15,7 @@ export type InventoryMare = {
   damSire: string;
   pedigree: Record<string, string> | null;
   tests: Record<string, number> | null;
+  catalog?: boolean;
 };
 
 export type PickerMare = {
@@ -28,6 +30,7 @@ export type PickerMare = {
   damSire: string;
   pedigree: Record<string, string>;
   genetics: Record<string, 0 | 1 | 2>;
+  catalog?: boolean;
 };
 
 const copies = (value: number): 0 | 1 | 2 | null => (value === 0 || value === 1 || value === 2 ? value : null);
@@ -54,6 +57,7 @@ export function fromInventory(mare: InventoryMare): PickerMare {
     damSire: pedigree.ds ?? "",
     pedigree,
     genetics,
+    catalog: mare.catalog,
   };
 }
 
@@ -268,6 +272,7 @@ export default function MarePicker({
                           </small>
                         </span>
                       </button>
+                      <CatalogEntry show={mare.catalog} horse={{ name: mare.name, sire: mare.sire, dam: mare.dam, year: mare.foaled }} from="/stallions/mating" />
                     </li>
                   );
                 })}

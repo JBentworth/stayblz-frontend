@@ -9,6 +9,7 @@ import { stallionsApi } from "./api";
 import MareFields, { emptyMare } from "./MareFields";
 import { GENETIC_TESTS, breedLabel, geneticResult } from "./options";
 import StallionsNav from "./StallionsNav";
+import { CatalogEntry } from "../auction/CatalogEntry";
 import type { MareDraft, SavedMare } from "./types";
 
 /** Your mares (pedigree and genetic tests), ready for the mating check and breeding requests. Only you see them. */
@@ -86,6 +87,7 @@ export default function MaresPage() {
             return (
               <li key={m.id} className="st-mare-card gx-glass">
                 <h2>{m.name}</h2>
+                <CatalogEntry show={m.catalog} horse={{ name: m.name, sire: m.pedigree.s, dam: m.pedigree.d, year: m.foaled }} from="/stallions/mares" />
                 <p className="st-muted">
                   {breedLabel(m.breed)}
                   {m.foaled ? ` · ${m.foaled}` : ""}
