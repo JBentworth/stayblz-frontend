@@ -243,7 +243,13 @@ function PedName({ horse }: { horse: CatalogHorse }) {
   );
 }
 
+function pedigreeHasNames(page: SaleCatalogPage): boolean {
+  const ped = page.pedigree;
+  return [ped.sire, ped.dam, ped.ss, ped.sd, ped.ds, ped.dd, ped.sss, ped.ssd, ped.sds, ped.sdd, ped.dss, ped.dsd, ped.dds, ped.ddd].some((horse) => horse?.name?.trim());
+}
+
 function MobilePedigree({ page }: { page: SaleCatalogPage }) {
+  if (!pedigreeHasNames(page)) return null;
   const ped = page.pedigree;
   const foaled = showDate(page.foalingDate);
   const subject = pedigreeSubject(ped.subject);
@@ -280,6 +286,7 @@ function PhoneSide({ title, horse, lines }: { title: string; horse: CatalogHorse
 }
 
 function PedigreeBracket({ page }: { page: SaleCatalogPage }) {
+  if (!pedigreeHasNames(page)) return null;
   const ped = page.pedigree;
   const foaled = showDate(page.foalingDate);
   const subject = pedigreeSubject(ped.subject);

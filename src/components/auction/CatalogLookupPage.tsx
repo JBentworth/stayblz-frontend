@@ -210,7 +210,7 @@ export default function CatalogLookupPage() {
         <CatalogGiveUp message={failure.message || "This catalog page didn't open."} onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
-      {phase === "ready" && built && <StayblzCatalogSheet built={built} />}
+      {phase === "ready" && built && <StayblzCatalogSheet built={built} sire={hip?.sire || ""} dam={hip?.dam || ""} />}
 
       {phase === "ready" && page && (
         <>

@@ -84,9 +84,13 @@ export default function BriefNotice({
       root.classList.add("has-corner-note");
       const host = document.getElementById("corner-notes");
       const box = host?.getBoundingClientRect();
-      if (!box || box.height < 8) return;
-      const covered = Math.max(0, Math.ceil(window.innerHeight - box.top + 12));
-      root.style.setProperty("--corner-cover", `${covered}px`);
+      if (!host || !box || box.height < 8) return;
+      const note = host.querySelector(".brief-notice");
+      const height = Math.ceil((note ?? host).getBoundingClientRect().height);
+      const tab = parseFloat(getComputedStyle(root).getPropertyValue("--gx-tabbar-space")) || 0;
+      const covered = Math.ceil(window.innerHeight - box.top + 12);
+      root.style.setProperty("--corner-note-h", `${height}px`);
+      root.style.setProperty("--corner-cover", `${Math.max(covered, height + tab)}px`);
     };
     measure();
     const host = document.getElementById("corner-notes");

@@ -953,7 +953,15 @@ html[data-theme="dark"] .gx-layer,
     margin: 0 0 8px;
     animation: gx-enter 0.25s var(--gx-ease) both;
   }
-  .gx-search.is-open { display: flex; }
+  .gx-search.is-open { display: flex !important; }
+  .gx-search-toggle {
+    position: relative;
+    z-index: 3;
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    touch-action: manipulation;
+  }
   .gx-kbd { display: none; }
 
   .gx-main {

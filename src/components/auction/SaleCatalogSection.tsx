@@ -363,7 +363,8 @@ function SuggestionCard({
   onReject: () => void;
 }) {
   const price = dollars(item.priceCents, item.currency);
-  const open = `/auction/catalog/hip/${encodeURIComponent(item.id)}?horse=${encodeURIComponent(horseId)}`;
+  const hipId = /^https?:\/\//i.test(item.id) ? "" : item.id;
+  const open = hipId ? `/auction/catalog/hip/${encodeURIComponent(hipId)}?horse=${encodeURIComponent(horseId)}` : "";
   return (
     <article className="sc-suggest gx-glass">
       {item.status === "suggested" ? (
@@ -381,14 +382,14 @@ function SuggestionCard({
           <button type="button" className="sc-tap is-quiet" disabled={busy} onClick={onReject}>Not this horse</button>
         </div>
       )}
-      {price && !item.purchased ? (
+      {open && price && !item.purchased ? (
         <>
           <Link className="sc-tap" to={open}>Unlock catalog page · {price}</Link>
           <p className="sc-pay-note">You're only charged if the page is found.</p>
         </>
-      ) : (
+      ) : open ? (
         <Link className="sc-tap" to={open}>Open catalog page</Link>
-      )}
+      ) : null}
       {item.officialCatalogUrl && (
         <a className="sc-source-link" href={item.officialCatalogUrl} target="_blank" rel="noreferrer">Source</a>
       )}
