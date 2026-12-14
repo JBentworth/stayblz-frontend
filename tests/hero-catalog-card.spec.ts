@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { closeCatalogNames } from "../src/components/auction/catalogCloseNames";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const HORSE = "22222222-2222-4222-8222-222222222222";
@@ -32,9 +33,11 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
     document.documentElement.appendChild(style);
   });
   let mine = true;
+  let showMatch = false;
+  let catalogUrl = "";
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    const q = new URL(route.request().url()).searchParams.get("q") ?? "";
+    const params = new URL(route.request().url()).searchParams;
     if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user, passSeconds: 3600 } });
     if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, workoutVideos: false, registryDocumentCenter: false, registryFilings: false } });
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse: { ...horse, mine } } });
@@ -42,8 +45,44 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
     if (path.includes("/catalog-pages")) return route.fulfill({ json: { pages: [], suggested: [] } });
     if (path.includes("/sales-history")) return route.fulfill({ json: { rows: [] } });
     if (path === "/api/search/catalog") {
-      if (/missing/i.test(q)) return route.fulfill({ json: { q, results: [], suggestions: [] } });
-      return route.fulfill({ json: { q, results: [{ catalogPageId: "hip-1", source: "index", displayName: "Perfect Practice", hip: "42", sale: "Keeneland September", saleDate: "2023-09-12", sire: "Golden Boi", dam: "Jess Mas", foalingYear: "2019" }], suggestions: [] } });
+      catalogUrl = route.request().url();
+      if (!showMatch) {
+        return route.fulfill({ json: { q: params.get("name") ?? "", results: [], suggestions: ["Blenheim Palace", "Perfect Pitch", "Practical Joke"] } });
+      }
+      return route.fulfill({
+        json: {
+          q: params.get("name") ?? "",
+          results: [
+            {
+              hipIndexId: "dbf70fb4-9b48-4e2e-9bdb-6ae8fb88a2b8",
+              catalogPageId: "",
+              source: "index",
+              displayName: "Golden Boi – Jess Mas, 2019",
+              hip: "42",
+              sale: "Heritage Place Yearling",
+              saleDate: "2019-09-12",
+              sire: "Golden Boi",
+              dam: "Jess Mas",
+              foalingYear: 2019,
+              matchReason: "sire_dam",
+            },
+            {
+              hipIndexId: "0d833716-60d7-4e79-99f5-dde89c53bcd8",
+              catalogPageId: "",
+              source: "index",
+              displayName: "Golden Boi – Jess Mas, 2018",
+              hip: "18",
+              sale: "Los Alamitos Equine Sale",
+              saleDate: "2018-11-01",
+              sire: "Golden Boi",
+              dam: "Jess Mas",
+              foalingYear: 2018,
+              matchReason: "sire_dam",
+            },
+          ],
+          suggestions: [],
+        },
+      });
     }
     if (path === "/api/search/alerts" && route.request().method() === "POST") return route.fulfill({ status: 201, json: { id: "a1", created: true, count: 1 } });
     return route.fulfill({ json: {} });
@@ -56,8 +95,10 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
   await expect(page.locator(".cm-horse-hero")).toBeVisible();
   await expect(page.locator(".cm-horse-placeholder.is-large")).toBeVisible();
   await expect(page.locator(".cm-gallery-main img")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Find catalog page" })).toBeVisible();
-  await expect(page.locator(".sc-catalog-block.cm-card.gx-glass")).toBeVisible();
+  const catalog = page.locator(".sc-catalog-block");
+  await expect(catalog.getByRole("button", { name: "Alert me when found" })).toBeVisible();
+  await expect(catalog.getByRole("textbox")).toHaveCount(0);
+  await expect(catalog).toBeVisible();
   // The phone profile is a fixed scrollport. Capture that element once the
   // placeholder has painted, then the full page with the profile back in flow.
   await page.locator(".cm-horse-page").screenshot({ path: `${ART}/hero-catalog-hero-390.png` });
@@ -77,39 +118,62 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
   await page.setViewportSize({ width: 1280, height: 900 });
   await full(page, "hero-catalog-nomatch-1280");
 
+  expect(closeCatalogNames(
+    ["Blenheim Palace", "Perfect Pitch", "Practical Joke"],
+    ["Perfect Practice", "Golden Boi", "Jess Mas"],
+  )).toEqual(["Perfect Pitch"]);
+  await expect(catalog.getByText("No catalog page matched this horse.")).toBeVisible();
+  const asked = new URL(catalogUrl);
+  expect(asked.searchParams.get("name")).toBe("Perfect Practice");
+  expect(asked.searchParams.get("sire")).toBe("Golden Boi");
+  expect(asked.searchParams.get("dam")).toBe("Jess Mas");
+  expect(asked.searchParams.get("year")).toBe("2019");
+  expect(asked.searchParams.get("q")).toBeNull();
+  await expect(catalog.getByRole("button", { name: "Blenheim Palace" })).toHaveCount(0);
+  await expect(catalog.getByRole("button", { name: "Perfect Pitch" })).toHaveCount(0);
+  await expect(catalog.getByRole("link", { name: "Fasig-Tipton catalogs" })).toBeVisible();
+  await expect(catalog.getByText("No results")).toHaveCount(0);
+  await expect(catalog.locator("select")).toHaveCount(0);
+  await expect(catalog.getByRole("button", { name: "Wrong horse?" })).toBeVisible();
+  await expect(catalog.getByLabel("Sire")).toHaveCount(0);
+  const alert = catalog.getByRole("button", { name: "Alert me when found" });
+  const alertBox = await alert.boundingBox();
+  expect(alertBox?.height ?? 0).toBeGreaterThanOrEqual(44);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Find catalog page" }).click();
-  const sheet = page.getByRole("dialog", { name: "Find catalog page" });
-  await expect(sheet.getByRole("link", { name: /Keeneland September/ })).toBeVisible();
-  await expect(sheet.getByText("Hip 42")).toBeVisible();
-  await expect(sheet.getByText("Golden Boi × Jess Mas")).toBeVisible();
-  await expect(sheet.getByText("2019")).toBeVisible();
-  await expect(sheet.locator("select")).toHaveCount(0);
-  const row = await sheet.getByRole("link", { name: /Keeneland September/ }).boundingBox();
-  expect(row?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await page.screenshot({ path: `${ART}/hero-catalog-results-390.png` });
+  await catalog.scrollIntoViewIfNeeded();
+  await catalog.screenshot({ path: `${ART}/catalog-find-empty-390.png` });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.screenshot({ path: `${ART}/hero-catalog-results-1280.png` });
+  await catalog.scrollIntoViewIfNeeded();
+  await catalog.screenshot({ path: `${ART}/catalog-find-empty-1280.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await alert.click();
+  await expect(catalog.getByText("We'll tell you when a page shows up.")).toBeVisible();
 
-  await sheet.getByLabel("Horse").fill("Missing Horse");
-  await sheet.getByRole("button", { name: "Search" }).click();
-  await expect(sheet.getByText(/Fasig-Tipton, Keeneland, and OBS/)).toBeVisible();
-  await expect(sheet.getByText("Quarter Horse sales are coming soon.")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Fasig-Tipton catalogs" })).toBeVisible();
-  await expect(sheet.getByText("No results")).toHaveCount(0);
-  await sheet.getByRole("button", { name: "Alert me when found" }).click();
-  await expect(sheet.getByText("We'll tell you when a page shows up.")).toBeVisible();
+  showMatch = true;
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: `${ART}/hero-catalog-empty-390.png` });
+  await page.goto(`/community/horses/${HORSE}`);
+  await expect(catalog.getByText("Suggested match · Not verified").first()).toBeVisible();
+  await expect(catalog.getByText("Heritage Place Yearling")).toBeVisible();
+  await expect(catalog.getByText(/Hip 42/)).toBeVisible();
+  await expect(catalog.getByText("Golden Boi × Jess Mas").first()).toBeVisible();
+  await expect(catalog.getByText("Los Alamitos Equine Sale")).toBeVisible();
+  await expect(catalog.getByRole("link", { name: "Open catalog page" }).first()).toBeVisible();
+  await expect(catalog.getByLabel("Name")).toHaveCount(0);
+  const row = await catalog.getByRole("link", { name: "Open catalog page" }).first().boundingBox();
+  expect(row?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await catalog.scrollIntoViewIfNeeded();
+  await catalog.screenshot({ path: `${ART}/catalog-find-results-390.png` });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.screenshot({ path: `${ART}/hero-catalog-empty-1280.png` });
+  await catalog.scrollIntoViewIfNeeded();
+  await catalog.screenshot({ path: `${ART}/catalog-find-results-1280.png` });
 
   mine = false;
+  showMatch = false;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${HORSE}`);
   await expect(page.getByRole("heading", { name: "Perfect Practice", exact: true })).toBeVisible();
   await expect(page.locator(".gx-pagebar")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Find catalog page" })).toBeVisible();
+  await expect(catalog.getByRole("button", { name: "Alert me when found" })).toBeVisible();
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(extra, "public 390").toBeLessThanOrEqual(1);
 });

@@ -21,6 +21,7 @@ import {
   searchCatalog,
   type CatalogSearchHit,
 } from "../auction/saleCatalog";
+import { catalogBuiltPath } from "../auction/CatalogEntry";
 import SearchMiss from "./SearchMiss";
 import { Avatar, Icon } from "./ui";
 
@@ -120,7 +121,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
     for (const h of results?.published ?? []) items.push({ kind: "published-horse", id: h.id, to: h.to, label: h.name });
     const horseHits = (results?.horses.length ?? 0) + (results?.virtual.length ?? 0) + (results?.raceHorses.length ?? 0) + (results?.older.length ?? 0) + (results?.published.length ?? 0);
     if (horseHits < 3) {
-      for (const h of results?.catalog ?? []) items.push({ kind: "catalog", id: `${h.catalogPageId}:${h.matchReason}`, to: catalogHitPath(h), label: h.displayName });
+      for (const h of results?.catalog ?? []) items.push({ kind: "catalog", id: `${h.catalogPageId}:${h.matchReason}`, to: h.built || h.sire ? catalogBuiltPath({ name: h.displayName, sire: h.sire, dam: h.dam, year: h.foalingYear }, "/") : catalogHitPath(h), label: h.displayName });
     }
     items.push({ kind: "all-members", id: "all-members", to: `/community?tab=members&q=${encodeURIComponent(text)}`, label: "See all matching members" });
     items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });

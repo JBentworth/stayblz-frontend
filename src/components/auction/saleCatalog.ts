@@ -45,6 +45,7 @@ export interface CatalogEntry {
 export interface CatalogRun {
   text: string;
   bold?: boolean;
+  italic?: boolean;
   caps?: boolean;
   strike?: boolean;
   updated?: boolean;
@@ -693,7 +694,24 @@ export async function loadCatalogPage(
 
 export type CatalogMatchReason = "name" | "sire_dam" | "family" | "hip" | "title" | "consignor" | "sale";
 
-export type CatalogSource = "stayblz" | "index";
+export type CatalogSource = "stayblz" | "index" | "catalog";
+
+export type CatalogLine = { label: string; value: string; sourceUrl: string; fetchedAt: string };
+
+export type StayblzSource = { sourceUrl: string; fetchedAt: string; from: string; citation?: string };
+
+/** A catalog page Stayblz built from catalog words. Sales are not part of the pedigree. */
+export type StayblzBuiltPage = {
+  identity: "exact" | "suggested";
+  note: string;
+  title: string;
+  header: { name: string; sex: string; color: string; foaled: string; state: string; printed?: string[]; bookTitle?: string; registration?: string; breed?: "TB" | "QH"; source: StayblzSource };
+  bracket: { role: string; name: string; year?: string }[];
+  sections: { id: string; label: string; text: string; lines?: { text: string; caps: boolean; kind?: "lead" | "entry" | "footer"; spans?: { text: string; bold: boolean; italic?: boolean }[] }[]; missing?: string; asOf?: string; source: StayblzSource }[];
+  profiles?: { sire?: string; dam?: string };
+  sectionSources: { section: string; relative: string; sourceUrl: string }[];
+  sales: { sale: string; hip: string; date: string; price: string; buyer: string; consignor: string; inFoalTo: string; sourceUrl: string; fetchedAt: string }[];
+};
 
 export interface CatalogSearchHit {
   catalogPageId: string;
@@ -708,7 +726,16 @@ export interface CatalogSearchHit {
   foalingYear?: string;
   /** "index" is a past-sale hip that is not a Stayblz catalog page yet. */
   source: CatalogSource;
+  /** Set when the only saved id is the hip index row. An empty catalogPageId must not drop the hit. */
+  hipIndexId?: string;
   officialCatalogUrl?: string;
+  /** exact: the catalog page is this horse. suggested: a relative's page. */
+  identity?: "exact" | "suggested";
+  /** Shown when the page is this foal but sold him unnamed. */
+  note?: string;
+  lines?: CatalogLine[];
+  page?: SaleCatalogPage;
+  built?: StayblzBuiltPage;
   priceCents?: number;
   currency?: string;
   cardFeeCents?: number;
@@ -743,13 +770,42 @@ function reasonOf(value: unknown): CatalogMatchReason {
   return "name";
 }
 
+function builtFrom(value: unknown): StayblzBuiltPage | undefined {
+  const bag = record(value);
+  if (!bag || (bag.identity !== "exact" && bag.identity !== "suggested") || !str(bag.title)) return undefined;
+  if (!Array.isArray(bag.sections) || !Array.isArray(bag.sales)) return undefined;
+  return bag as unknown as StayblzBuiltPage;
+}
+
+function linesFrom(value: unknown): CatalogLine[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const lines: CatalogLine[] = [];
+  for (const row of value) {
+    const bag = record(row);
+    if (!bag) continue;
+    const label = str(bag.label);
+    const text = str(bag.value);
+    const sourceUrl = safeHttp(bag.sourceUrl ?? bag.source_url);
+    if (!label || !text || !sourceUrl) continue;
+    lines.push({ label, value: text, sourceUrl, fetchedAt: str(bag.fetchedAt ?? bag.fetched_at) });
+  }
+  return lines.length ? lines : undefined;
+}
+
 export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
   const bag = record(value);
   if (!bag) return null;
-  const source: CatalogSource = bag.source === "index" ? "index" : "stayblz";
   const sire = str(bag.sire);
   const dam = str(bag.dam);
-  const catalogPageId = str(bag.catalogPageId ?? bag.catalog_page_id ?? bag.hipId ?? bag.hip_id ?? bag.id);
+  const pageId = str(bag.catalogPageId ?? bag.catalog_page_id);
+  const indexId = str(bag.hipIndexId ?? bag.hip_index_id);
+  const official = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url);
+  const catalogPageId = pageId || indexId || str(bag.hipId ?? bag.hip_id ?? bag.id) || official;
+  const source: CatalogSource = bag.source === "catalog"
+    ? "catalog"
+    : bag.source === "index" || (!pageId && !!indexId)
+      ? "index"
+      : "stayblz";
   const displayName = str(bag.displayName ?? bag.display_name ?? bag.name) || (sire && dam ? `${sire} × ${dam}` : "");
   if (!catalogPageId || !displayName) return null;
   const horseId = str(bag.horseId ?? bag.horse_id);
@@ -767,7 +823,13 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
     matchReason: reasonOf(bag.matchReason ?? bag.match_reason),
     foalingYear: str(bag.foalingYear ?? bag.foaling_year ?? bag.year) || undefined,
     source,
-    officialCatalogUrl: safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url) || undefined,
+    hipIndexId: indexId || undefined,
+    officialCatalogUrl: official || undefined,
+    identity: bag.identity === "exact" ? "exact" : "suggested",
+    note: str(bag.note) || undefined,
+    lines: linesFrom(bag.lines),
+    page: pageFrom(bag.page) ?? undefined,
+    built: builtFrom(bag.built),
     priceCents: price ?? undefined,
     currency: str(bag.currency) || undefined,
     cardFeeCents: fee ?? undefined,
@@ -776,7 +838,7 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
 }
 
 export function catalogHitPath(hit: CatalogSearchHit): string {
-  if (hit.source === "index") return `/auction/catalog/hip/${encodeURIComponent(hit.catalogPageId)}`;
+  if (hit.source === "index") return `/auction/catalog/hip/${encodeURIComponent(hit.hipIndexId || hit.catalogPageId)}`;
   const horse = hit.horseId || "catalog";
   return `/auction/catalog/${encodeURIComponent(horse)}/${encodeURIComponent(hit.catalogPageId)}`;
 }
@@ -844,16 +906,29 @@ export function fixtureCatalogSearch(q: string): CatalogSearchHit[] {
 }
 
 export async function searchCatalog(q: string, signal?: AbortSignal): Promise<CatalogSearchHit[]> {
+  const found = await searchCatalogQuery({ q }, signal);
+  return found.results;
+}
+
+export type CatalogQuery = { q?: string; name?: string; sire?: string; dam?: string; year?: string };
+
+/** Name, sire, and dam travel as their own fields. A mashed line matches nothing useful. */
+export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSignal): Promise<{ results: CatalogSearchHit[]; suggestions: string[] }> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(fields)) {
+    const text = value?.trim() ?? "";
+    if (text) params.set(key, text);
+  }
+  const phrase = [fields.name, fields.sire, fields.dam, fields.q].map((part) => part?.trim() ?? "").filter(Boolean).join(" ");
   try {
-    const body = await api.get<unknown>(`/api/search/catalog?q=${encodeURIComponent(q)}`, { signal });
-    const hits = catalogSearchFrom(body).results;
-    if (hits.length) return hits;
-    if (auctionExamplesEnabled()) return fixtureCatalogSearch(q);
-    return [];
+    const body = await api.get<unknown>(`/api/search/catalog?${params.toString()}`, { signal });
+    const parsed = catalogSearchFrom(body);
+    if (parsed.results.length || !auctionExamplesEnabled()) return parsed;
+    return { results: fixtureCatalogSearch(phrase), suggestions: parsed.suggestions };
   } catch (error) {
     if (signal?.aborted) throw error;
-    if (auctionExamplesEnabled() && auctionMissing(error)) return fixtureCatalogSearch(q);
-    return [];
+    if (auctionExamplesEnabled() && auctionMissing(error)) return { results: fixtureCatalogSearch(phrase), suggestions: [] };
+    return { results: [], suggestions: [] };
   }
 }
 
@@ -893,7 +968,7 @@ function suggestionFrom(value: unknown, canConfirm: boolean): CatalogSuggestion 
   const bag = record(value);
   if (!bag) return null;
   if (bag.status === "rejected" || bag.match === "rejected") return null;
-  const id = str(bag.id ?? bag.hipId ?? bag.hip_id);
+  const id = str(bag.id ?? bag.hipIndexId ?? bag.hip_index_id ?? bag.hipId ?? bag.hip_id);
   const sire = str(bag.sire);
   const dam = str(bag.dam);
   if (!id || !sire || !dam) return null;
@@ -907,7 +982,7 @@ function suggestionFrom(value: unknown, canConfirm: boolean): CatalogSuggestion 
     sire,
     dam,
     year: str(bag.year ?? bag.foalingYear ?? bag.foaling_year),
-    officialCatalogUrl: safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url ?? bag.officialUrl) ?? "",
+    officialCatalogUrl: safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url ?? bag.officialUrl ?? bag.official_url) ?? "",
     priceCents: centsOf(bag.priceCents ?? bag.price_cents),
     currency: (str(bag.currency) || "USD").toUpperCase(),
     cardFeeCents: centsOf(bag.cardFeeCents ?? bag.card_fee_cents),
@@ -1025,13 +1100,14 @@ function officialFrom(error: unknown): string {
 export async function fetchCatalogHipPage(id: string, signal?: AbortSignal): Promise<HipPageResult> {
   try {
     const body = await api.get<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/page`, { signal });
-    const page = pageFrom(record(body)?.page ?? body);
-    if (page) return { ok: true, page };
     const bag = record(body);
+    const page = pageFrom(bag?.page ?? bag);
+    if (page) return { ok: true, page };
+    const warnings = Array.isArray(bag?.warnings) ? bag.warnings.map((item) => str(item)).filter(Boolean).join(" ") : "";
     return {
       ok: false,
-      officialCatalogUrl: safeHttp(bag?.officialCatalogUrl ?? bag?.official_catalog_url) ?? "",
-      message: "We couldn't open this catalog page.",
+      officialCatalogUrl: safeHttp(bag?.officialCatalogUrl ?? bag?.official_catalog_url ?? bag?.officialUrl ?? bag?.official_url) ?? "",
+      message: warnings || "We couldn't open this catalog page.",
       charged: bag?.charged === true,
     };
   } catch (error) {

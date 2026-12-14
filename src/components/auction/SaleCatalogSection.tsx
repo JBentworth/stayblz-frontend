@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { catalogBuiltPath } from "./CatalogEntry";
 import { api } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
+import { closeCatalogNames } from "./catalogCloseNames";
 import {
   catalogHitPath,
   catalogNamesSelf,
   confirmCatalogHip,
   dollars,
   loadHorseCatalog,
-  searchCatalog,
+  searchCatalogQuery,
+  type CatalogQuery,
   type CatalogSearchHit,
   type CatalogSuggestion,
   type SaleCatalogPage,
@@ -32,17 +34,18 @@ export default function SaleCatalogSection({
   horseName = "",
   sire = "",
   dam = "",
+  year = "",
 }: {
   horseId: string;
   horseName?: string;
   sire?: string;
   dam?: string;
+  year?: string;
 }) {
   const flags = useFeatures();
   const [state, setState] = useState<CatalogState | null>(null);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
-  const [findOpen, setFindOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -89,7 +92,7 @@ export default function SaleCatalogSection({
     <section className="sc-catalog-block cm-card gx-glass" aria-labelledby="sc-section-title">
       <div className="sc-section-head">
         <h2 id="sc-section-title" className="rc-section-title">Sale catalog</h2>
-        <p>{lookupEmpty && pages.length === 0 ? "Pull a past-sale page for this horse." : "Newest sale first. Each card opens the catalog page."}</p>
+        <p>{lookupEmpty && pages.length === 0 ? "From the name, sire, and dam on this profile." : "Newest sale first. Each card opens the catalog page."}</p>
       </div>
       {state.example && (
         <ExampleNote>
@@ -124,118 +127,198 @@ export default function SaleCatalogSection({
           );
         })}
       </ul>
-      {lookupEmpty && (
-        <button type="button" className="sc-tap" onClick={() => setFindOpen(true)}>Find catalog page</button>
-      )}
-      {findOpen && (
-        <FindCatalogSheet
-          query={[horseName, sire, dam].map((part) => part.trim()).filter(Boolean).join(" ")}
-          onClose={() => setFindOpen(false)}
-        />
-      )}
+      {lookupEmpty && <CatalogAutoFind name={horseName} sire={sire} dam={dam} year={year} />}
     </section>
   );
 }
 
-function FindCatalogSheet({ query: initial, onClose }: { query: string; onClose: () => void }) {
-  const [query, setQuery] = useState(initial);
+function CatalogAutoFind({ name, sire, dam, year }: { name: string; sire: string; dam: string; year: string }) {
   const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [draftName, setDraftName] = useState(name);
+  const [draftSire, setDraftSire] = useState(sire);
+  const [draftDam, setDraftDam] = useState(dam);
   const [alerted, setAlerted] = useState("");
   const [alertError, setAlertError] = useState("");
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setBusy(true);
-    searchCatalog(initial, controller.signal)
-      .then((rows) => setHits(rows))
-      .catch(() => setHits([]))
-      .finally(() => setBusy(false));
-    return () => controller.abort();
-  }, [initial]);
-
-  async function search(next: string) {
-    const text = next.trim();
+  async function search(next: CatalogQuery, signal?: AbortSignal) {
+    const text = [next.name, next.sire, next.dam].map((part) => part?.trim() ?? "").join("");
     if (text.length < 2) {
       setHits([]);
+      setSuggestions([]);
       return;
     }
     setBusy(true);
     setAlerted("");
     try {
-      setHits(await searchCatalog(text));
+      const found = await searchCatalogQuery({ ...next, year }, signal);
+      if (signal?.aborted) return;
+      setHits(found.results);
+      setSuggestions(found.suggestions);
     } catch {
+      if (signal?.aborted) return;
       setHits([]);
+      setSuggestions([]);
     } finally {
-      setBusy(false);
+      if (!signal?.aborted) setBusy(false);
     }
   }
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void search({ name, sire, dam }, controller.signal);
+    return () => controller.abort();
+    // Looks up this horse as soon as the profile shows the card.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, sire, dam, year]);
+
   async function watch() {
+    const q = (manual ? draftName : name).trim() || [sire, dam].filter(Boolean).join(" x ");
+    if (q.length < 2) return;
     setAlertError("");
     try {
-      await api.post("/api/search/alerts", { q: query.trim() || initial });
+      await api.post("/api/search/alerts", { q });
       setAlerted("We'll tell you when a page shows up.");
     } catch {
       setAlertError("That alert could not be saved.");
     }
   }
 
-  const yearOf = (hit: CatalogSearchHit) => hit.foalingYear || (/^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "");
-
-  const theme = document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light";
-  return createPortal(
-    <div className="sc-find-layer gx-layer" data-theme={theme}>
-      <button type="button" className="sc-find-backdrop" aria-label="Close catalog search" onClick={onClose} />
-      <div className="sc-find-sheet gx-glass" role="dialog" aria-labelledby="sc-find-title">
-        <div className="sc-find-head">
-          <h3 id="sc-find-title">Find catalog page</h3>
-          <button type="button" className="sc-tap is-quiet sc-find-close" onClick={onClose}>Close</button>
+  const best = hits?.[0];
+  const rest = hits?.slice(1) ?? [];
+  const closeNames = manual ? closeCatalogNames(suggestions, [draftName, draftSire, draftDam]) : [];
+  return (
+    <div className="sc-auto">
+      {busy && hits === null && <p role="status">Looking up the catalog page…</p>}
+      {best && (
+        <div className="sc-find-list-wrap">
+          <p className="sc-find-lead">{best.identity === "exact" ? "Found on the sale catalog." : "A match is a suggestion, not a confirmed pedigree."}</p>
+          <ul className="sc-find-list">
+            <li><MatchLink hit={best} /></li>
+          </ul>
+          {rest.length > 0 && (
+            <>
+              <p className="sc-find-lead">Other possible pages</p>
+              <ul className="sc-find-list">
+                {rest.map((hit) => (
+                  <li key={hit.catalogPageId}><MatchLink hit={hit} /></li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
+      )}
+      {hits && !best && !busy && (
+        <div className="sc-find-empty">
+          <p>No catalog page matched this horse.</p>
+          <div className="sc-find-links is-catalogs">
+            {COVERED_SALES.map((sale) => (
+              <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer" aria-label={`${sale.name} catalogs`}>{sale.name}</a>
+            ))}
+          </div>
+          <button type="button" className="sc-tap" onClick={() => void watch()}>Alert me when found</button>
+          {alerted && <p role="status">{alerted}</p>}
+          {alertError && <p className="form-error" role="alert">{alertError}</p>}
+        </div>
+      )}
+      {hits && (
+        <button type="button" className="sc-wrong" onClick={() => setManual((open) => !open)}>
+          {manual ? "Hide correction" : "Wrong horse?"}
+        </button>
+      )}
+      {manual && (
         <form
           className="sc-find-form"
           onSubmit={(event) => {
             event.preventDefault();
-            void search(query);
+            void search({ name: draftName, sire: draftSire, dam: draftDam });
           }}
         >
           <label className="sc-find-field">
-            <span>Horse</span>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} />
+            <span>Name</span>
+            <input value={draftName} autoComplete="off" onChange={(event) => setDraftName(event.target.value)} />
+          </label>
+          <label className="sc-find-field">
+            <span>Sire</span>
+            <input value={draftSire} autoComplete="off" onChange={(event) => setDraftSire(event.target.value)} />
+          </label>
+          <label className="sc-find-field">
+            <span>Dam</span>
+            <input value={draftDam} autoComplete="off" onChange={(event) => setDraftDam(event.target.value)} />
           </label>
           <button type="submit" className="sc-tap" disabled={busy}>{busy ? "Searching…" : "Search"}</button>
-        </form>
-        {busy && hits === null && <p role="status">Searching the indexed sales…</p>}
-        {hits && hits.length > 0 && (
-          <ul className="sc-find-list">
-            {hits.map((hit) => (
-              <li key={hit.catalogPageId}>
-                <Link className="sc-find-row" to={catalogHitPath(hit)}>
-                  <strong>{hit.sale || "Sale"}</strong>
-                  <span>Hip {hit.hip}</span>
-                  <span>{[hit.sire, hit.dam].filter(Boolean).join(" × ") || hit.displayName}</span>
-                  {yearOf(hit) ? <span>{yearOf(hit)}</span> : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        {hits && hits.length === 0 && !busy && (
-          <div className="sc-find-empty">
-            <p>No catalog page for {query.trim() || "this horse"} in the sales Stayblz has indexed: Fasig-Tipton, Keeneland, and OBS. Quarter Horse sales are coming soon.</p>
+          {closeNames.length > 0 && (
             <div className="sc-find-links">
-              {COVERED_SALES.map((sale) => (
-                <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name} catalogs</a>
+              <p>Close names, not confirmed as this horse.</p>
+              {closeNames.map((item) => (
+                <button key={item} type="button" className="sc-tap is-quiet" onClick={() => { setDraftName(item); void search({ name: item }); }}>{item}</button>
               ))}
             </div>
-            <button type="button" className="sc-tap" onClick={() => void watch()}>Alert me when found</button>
-            {alerted && <p role="status">{alerted}</p>}
-            {alertError && <p className="form-error" role="alert">{alertError}</p>}
-          </div>
-        )}
-      </div>
-    </div>,
-    document.body,
+          )}
+        </form>
+      )}
+    </div>
+  );
+}
+
+function lineValue(hit: CatalogSearchHit, label: string): string {
+  return hit.lines?.find((line) => line.label === label)?.value ?? "";
+}
+
+function fetchedOn(hit: CatalogSearchHit): string {
+  const iso = hit.lines?.find((line) => line.fetchedAt)?.fetchedAt ?? hit.built?.header.source.fetchedAt ?? "";
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+function sourceHouse(url: string): string {
+  try {
+    const host = new URL(url).hostname;
+    if (host.includes("digital.fasigtipton")) return "Fasig-Tipton Digital";
+    if (host.includes("fasigtipton")) return "Fasig-Tipton";
+    if (host.includes("keeneland")) return "Keeneland";
+    if (host.includes("obs")) return "OBS";
+    if (host.includes("heritageplace")) return "Heritage Place";
+    return host.replace(/^www\./, "");
+  } catch {
+    return "Catalog";
+  }
+}
+
+function MatchLink({ hit }: { hit: CatalogSearchHit }) {
+  const loc = useLocation();
+  const from = loc.pathname + loc.search;
+  const year = hit.foalingYear || (/^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "");
+  const found = hit.identity === "exact";
+  const price = lineValue(hit, "Price");
+  const buyer = lineValue(hit, "Buyer");
+  const covering = lineValue(hit, "In foal to");
+  const note = hit.note || (!found ? lineValue(hit, "Why") : "");
+  const fetched = fetchedOn(hit);
+  const subtitle = [hit.sale, hit.hip && hit.hip !== "—" ? `Hip ${hit.hip}` : "", year].filter(Boolean).join(" · ");
+  const stats = [price, buyer, covering ? `In foal to ${covering}` : ""].filter(Boolean).join(" · ");
+  return (
+    <article className="sc-find-card gx-glass">
+      <p className="sc-suggest-flag">{found ? "Found" : "Suggested match · Not verified"}</p>
+      <h3>{hit.displayName}</h3>
+      {subtitle ? <p className="sc-find-sub">{subtitle}</p> : null}
+      {(hit.sire || hit.dam) ? <p className="sc-find-cross">{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</p> : null}
+      {stats ? <p className="sc-find-stats">{stats}</p> : null}
+      {note ? <p className="sc-find-note">{note}</p> : null}
+      {hit.built ? (
+        <Link className="sc-tap sc-open" to={catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, from)} state={{ built: hit.built }}>Open catalog page</Link>
+      ) : (
+        <Link className="sc-tap sc-open" to={catalogHitPath(hit)}>Open catalog page</Link>
+      )}
+      {hit.officialCatalogUrl ? (
+        <a className="sc-source-link" href={hit.officialCatalogUrl} target="_blank" rel="noreferrer">
+          Source: {sourceHouse(hit.officialCatalogUrl)}{fetched ? ` · fetched ${fetched}` : ""}
+        </a>
+      ) : null}
+    </article>
   );
 }
 

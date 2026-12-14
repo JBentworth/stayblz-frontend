@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { CatalogEntry } from "../auction/CatalogEntry";
 import { amount, dateText, furlongs, pct, surfaceLabel } from "./options";
 import type { Cross, Offspring, ProgenyStats, TopHorse } from "./types";
 
@@ -52,6 +53,7 @@ function Surfaces({ s }: { s: Partial<ProgenyStats> }) {
 }
 
 export function TopTable({ horses, caption }: { horses: TopHorse[]; caption: string }) {
+  const loc = useLocation();
   if (!horses.length) return null;
   return (
     <div className="st-table-wrap">
@@ -73,6 +75,7 @@ export function TopTable({ horses, caption }: { horses: TopHorse[]; caption: str
               <th scope="row">
                 <Link to={`/racing/horses/${h.id}`}>{h.name}</Link>
                 {h.foaled && <small> {h.foaled}</small>}
+                <CatalogEntry show={h.catalog} horse={{ name: h.name, sire: h.sire, dam: h.dam, year: h.foaled }} from={loc.pathname} />
               </th>
               <td>
                 {h.dam || "–"}

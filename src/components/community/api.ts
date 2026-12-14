@@ -77,6 +77,10 @@ export type Horse = {
   stats: HorseStats;
   /** The viewer owns it: as its lead owner or as a co-owner. */
   mine: boolean;
+  /** True when this horse has a Stayblz catalog page. Absent means no link. */
+  catalog?: boolean;
+  /** True when the owner granted this viewer stable-private actions. */
+  granted?: boolean;
   /** True only when a Jockey Club or AQHA filing is on file. `owned` is the old name for the same flag. */
   registryDocumented?: boolean;
   /** Same boolean as `registryDocumented`. A listing is not ownership. */
