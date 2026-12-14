@@ -170,6 +170,9 @@ export default function HorseProfile() {
           </div>
           <h1>{horse.name}</h1>
           <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
+          <SectionBoundary label="Sale catalog">
+            <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} />
+          </SectionBoundary>
           {horse.mine && flags.filingWizard && flags.registryDocumentCenter && <div id="file-next-slot" />}
           {flags.ownershipStates && (
             <>
@@ -304,9 +307,6 @@ export default function HorseProfile() {
 
           <SectionBoundary label="Auction history">
             <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
-          </SectionBoundary>
-          <SectionBoundary label="Sale catalog">
-            <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} />
           </SectionBoundary>
           {horse.mine && flags.registryFilings && (
             <SectionBoundary label="Registry filing">

@@ -16,7 +16,7 @@ const cases = [
     dam: "Stormy Sunday",
     year: 2014,
     built: anonymity,
-    phrases: ["By TAPIT (2001), [G1], $557,300, leading sire.", "1st dam STORMY SUNDAY, by Sir Cat.", "HANSEN (c. by Tapit)", "earned $324,200.", "2021 Notoriety, g. by Quality Road."],
+    phrases: ["By TAPIT (2001), [G1], $557,300, leading sire.", "STORMY SUNDAY, by Sir Cat.", "HANSEN (c. by Tapit)", "earned $324,200.", "2021 Notoriety, g. by Quality Road."],
     sales: "$11,000",
   },
   {
@@ -26,7 +26,7 @@ const cases = [
     dam: "Stormy Sunday",
     year: 2014,
     built: rebuilt,
-    phrases: ["By TAPIT (2001), [G1], $557,300, leading sire.", "STORMY SUNDAY, by Sir Cat", "Anonymity (by Tapit)", "THINKIN'STRAIT, by Highland Park"],
+    phrases: ["By TAPIT (2001), Black type winner, $557,300", "STORMY SUNDAY, by Sir Cat", "Anonymity (by Tapit)", "TESCUDERA", "Not available from relatives"],
     sales: "",
   },
   {
@@ -110,6 +110,8 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       await page.addStyleTag({ content: ".gx-header,.gx-sidebar,.gx-tabbar,.gx-shell.has-tabbar::after{position:static !important}.cm-horse-page{position:static !important;inset:auto !important;height:auto !important;overflow:visible !important;max-height:none !important}" });
       const catalog = page.locator(".sc-catalog-block");
       await expect(catalog.getByRole("link", { name: "Open catalog page" })).toBeVisible();
+      const cardTop = await catalog.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      expect(cardTop, `${horse.key} ${width}`).toBeLessThan(1600);
       await catalog.scrollIntoViewIfNeeded();
       await expect(catalog.getByText("Hip:").first()).toHaveCount(0);
       if (horse.built.identity === "exact") await expect(catalog.getByText("Found").first()).toBeVisible();
@@ -118,6 +120,19 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       await catalog.getByRole("link", { name: "Open catalog page" }).click();
       const sheet = page.locator(".sc-built");
       await expect(sheet.getByRole("heading", { name: horse.name, exact: true })).toBeVisible();
+      if (horse.key !== "panther") {
+        await sheet.locator(".sc-built-bracket").scrollIntoViewIfNeeded();
+        await expect(sheet.locator(".sc-bracket-stack, .sc-bracket").getByText("A.P. Indy").locator("visible=true").first()).toBeVisible();
+        await expect(sheet.locator(".sc-bracket-stack, .sc-bracket").getByText("Tescudera").locator("visible=true").first()).toBeVisible();
+      } else {
+        await expect(sheet.getByText("Speightstown").first()).toBeVisible();
+        await expect(sheet.getByText("Holiday Blues").first()).toBeVisible();
+      }
+      if (horse.key === "anonymity") {
+        await expect(sheet.locator("strong.is-caps", { hasText: "HANSEN" })).toBeVisible();
+        await expect(sheet.getByRole("link", { name: /Fasig-Tipton December Digital 2026 · Hip 659/ }).first()).toBeVisible();
+      }
+      if (horse.key === "rebuilt") await expect(sheet.getByText("Chestnut mare")).toBeVisible();
       for (const phrase of horse.phrases) {
         const block = sheet.getByText(phrase, { exact: false }).first();
         await block.scrollIntoViewIfNeeded();

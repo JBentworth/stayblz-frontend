@@ -697,7 +697,7 @@ export type CatalogSource = "stayblz" | "index" | "catalog";
 
 export type CatalogLine = { label: string; value: string; sourceUrl: string; fetchedAt: string };
 
-export type StayblzSource = { sourceUrl: string; fetchedAt: string; from: string };
+export type StayblzSource = { sourceUrl: string; fetchedAt: string; from: string; citation?: string };
 
 /** A catalog page Stayblz built from catalog words. Sales are not part of the pedigree. */
 export type StayblzBuiltPage = {
@@ -706,7 +706,7 @@ export type StayblzBuiltPage = {
   title: string;
   header: { name: string; sex: string; color: string; foaled: string; state: string; source: StayblzSource };
   bracket: { role: string; name: string }[];
-  sections: { id: string; label: string; text: string; source: StayblzSource }[];
+  sections: { id: string; label: string; text: string; lines?: { text: string; caps: boolean }[]; missing?: string; source: StayblzSource }[];
   sectionSources: { section: string; relative: string; sourceUrl: string }[];
   sales: { sale: string; hip: string; date: string; price: string; buyer: string; consignor: string; inFoalTo: string; sourceUrl: string; fetchedAt: string }[];
 };
