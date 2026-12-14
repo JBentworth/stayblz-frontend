@@ -976,7 +976,8 @@ html[data-theme="dark"] .gx-layer,
   }
   .gx-search-toggle {
     position: relative;
-    z-index: 6;
+    z-index: 8;
+    pointer-events: auto !important;
     order: -1;
     flex: none;
     width: 44px;

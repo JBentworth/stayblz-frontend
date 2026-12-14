@@ -99,6 +99,31 @@ function sectionRank(section: { id: string; label: string }): number {
   return 50;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The book already prints the section label above the paragraph. Don't print it again. */
+function withoutLabel(value: string, label: string): string {
+  const lab = label.trim();
+  if (!lab) return value;
+  return value.replace(new RegExp(`^\\s*${escapeRegExp(lab)}\\s*[:.]?\\s*`, "i"), "");
+}
+
+function formatSourceDate(value: string): string {
+  return value.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, year, month, day) => {
+    const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  });
+}
+
+function formatSourceRelative(relative: string, own: boolean): string {
+  const parts = formatSourceDate(relative).split("·").map((part) => part.trim()).filter(Boolean);
+  if (!parts.length) return relative.trim();
+  if (own) parts[0] = "This horse's own catalog page";
+  return parts.join(" · ");
+}
+
 function saleBit(value: string | undefined): string {
   const text = (value ?? "").replace(/\s+/g, " ").trim();
   if (!text || text === "—" || text === "-" || text === "–") return "";
@@ -109,21 +134,45 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
   const found = built.identity === "exact";
   const sale = built.sales[0];
   const hip = sale?.hip ?? "";
-  const notes: { key: string; source: StayblzSource }[] = [];
-  const noteNo = (source: StayblzSource) => {
-    const key = sourceKey(source);
-    if (!key) return 0;
-    let row = notes.find((item) => item.key === key);
-    if (!row) {
-      row = { key, source };
-      notes.push(row);
+  const ownNames = [built.header.name, built.title].map((name) => name.trim().toLowerCase()).filter(Boolean);
+  const saleUrls = new Set(built.sales.map((sale) => sale.sourceUrl).filter(Boolean));
+  const sourceRows: { key: string; url: string; text: string; fetchedAt: string }[] = [];
+  const sourceIndex = new Map<string, number>();
+  const addSource = (key: string, url: string, text: string, fetchedAt: string) => {
+    if (!key || !text) return;
+    const existing = sourceIndex.get(key) ?? (url ? sourceIndex.get(url) : undefined);
+    if (existing != null) {
+      if (text.length > sourceRows[existing].text.length) sourceRows[existing].text = text;
+      if (url) sourceIndex.set(url, existing);
+      return;
     }
-    return notes.indexOf(row) + 1;
+    const index = sourceRows.length;
+    sourceIndex.set(key, index);
+    if (url && url !== key) sourceIndex.set(url, index);
+    sourceRows.push({ key, url, text, fetchedAt });
   };
+  for (const row of built.sectionSources) {
+    const url = row.sourceUrl || "";
+    const head = row.relative.split("·")[0]?.trim().toLowerCase() || "";
+    const named = ownNames.some((name) => head.startsWith(name));
+    const own = named || (!!url && saleUrls.has(url));
+    const section = built.sections.find((item) => item.label === row.section || item.id === row.section);
+    const citation = section?.source?.citation || "";
+    let text = formatSourceRelative(row.relative, own);
+    if (citation && !text.toLowerCase().includes(citation.toLowerCase())) text = `${text} · ${citation}`;
+    addSource(url || text, url, text, section?.source?.fetchedAt || "");
+  }
+  for (const section of built.sections) {
+    const source = section.source;
+    if (!source) continue;
+    const key = source.sourceUrl || source.citation || source.from;
+    if (!key || sourceIndex.has(key) || (source.sourceUrl && sourceIndex.has(source.sourceUrl))) continue;
+    addSource(key, source.sourceUrl || "", source.citation || source.from, source.fetchedAt || "");
+  }
   const mark = (source: StayblzSource) => {
-    const n = noteNo(source);
-    if (!n) return null;
-    return <sup><a className="sc-hit" href="#catalog-sources">{n}</a></sup>;
+    const at = sourceIndex.get(source.sourceUrl || "") ?? sourceIndex.get(sourceKey(source));
+    if (at == null) return null;
+    return <sup><a className="sc-hit" href="#catalog-sources">{at + 1}</a></sup>;
   };
   const profile = built.profiles ?? {};
   const pedigreeNamed = built.bracket.some((row) => row.name.trim());
@@ -209,13 +258,18 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             </>
           )}
           {[...built.sections].sort((a, b) => sectionRank(a) - sectionRank(b)).map((section) => {
-            const lines = section.lines?.length ? section.lines : [{ text: section.text, caps: false, kind: "lead" as const }];
+            const rawLines = section.lines?.length ? section.lines : [{ text: section.text, caps: false, kind: "lead" as const }];
+            const lines = rawLines.map((line, index) => index === 0 ? {
+              ...line,
+              text: withoutLabel(line.text, section.label),
+              spans: line.spans?.map((span, spanIndex) => spanIndex === 0 ? { ...span, text: withoutLabel(span.text, section.label) } : span),
+            } : line);
             const body = section.missing
               ? <p className="sc-missing">{section.missing}</p>
               : lines.map((line, index) => (
                 <p key={`${section.id}-${index}`} className={line.kind === "entry" ? "sc-foal" : line.kind === "footer" ? "sc-footline" : "sc-hang"}>
                   <LineBody line={line} />
-                  {section.id === "sire" && index === lines.length - 1 ? mark(section.source) : null}
+                  {index === lines.length - 1 ? mark(section.source) : null}
                 </p>
               ));
             if (section.id === "footer") return <div key={section.id} className="sc-footlines">{body}</div>;
@@ -239,20 +293,16 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
           <section id="catalog-sources" className="sc-sources">
             <h2>Sources</h2>
             <ol>
-              {notes.map((row) => (
-                <li key={row.key}>
-                  {row.source.sourceUrl ? <a className="sc-hit" href={row.source.sourceUrl}>{row.source.citation || row.source.from}</a> : (row.source.citation || row.source.from)}
-                  {row.source.fetchedAt ? ` · fetched ${when(row.source.fetchedAt)}` : ""}
-                </li>
-              ))}
+              {sourceRows.map((row) => {
+                const dated = /\b(?:19|20)\d{2}\b/.test(row.text);
+                return (
+                  <li key={row.key}>
+                    {row.url ? <a className="sc-hit" href={row.url}>{row.text}</a> : row.text}
+                    {!dated && row.fetchedAt ? ` · fetched ${when(row.fetchedAt)}` : ""}
+                  </li>
+                );
+              })}
             </ol>
-            {built.identity === "suggested" && built.sectionSources.length > 0 && (
-              <ul>
-                {built.sectionSources.map((row) => (
-                  <li key={row.section}>{row.section}: {row.relative}</li>
-                ))}
-              </ul>
-            )}
           </section>
         </div>
       </div>

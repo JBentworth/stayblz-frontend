@@ -1509,6 +1509,9 @@ a.sc-entry-name {
 }
 @media (max-width: 900px) {
   .gx-content:has(.sc-built-page) > .gx-pagebar { display: none; }
+  .sc-page {
+    padding-bottom: calc(44px + 12px);
+  }
 }
 @media (max-width: 767px) {
   .sc-built .sc-paper { font-size: 13px; }

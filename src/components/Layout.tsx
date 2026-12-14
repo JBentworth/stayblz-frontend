@@ -791,6 +791,7 @@ export default function Layout() {
           <HeaderClock />
           <button
             type="button"
+            id="header-search"
             className="gx-icon-btn gx-search-toggle gx-mobile-only"
             aria-label={searchOpen ? "Close search" : "Open search"}
             aria-expanded={searchOpen}

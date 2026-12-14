@@ -67,11 +67,12 @@ export function useQuickSearch(query: string, enabled: boolean) {
     if (!enabled || text.length < 2) {
       setResults(null);
       setLoading(false);
+      setCatalogStatus("");
       return;
     }
     const c = new AbortController();
     setLoading(true);
-    setCatalogStatus("");
+    setCatalogStatus(catalogOn ? "pending" : "");
     const t = window.setTimeout(() => {
       // Each place shows as soon as it answers; "no results" / "unavailable" only once all have.
       let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [], older: [], published: [], catalog: [] };
