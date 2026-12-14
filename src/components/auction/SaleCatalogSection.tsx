@@ -193,7 +193,7 @@ function CatalogAutoFind({ name, sire, dam, year }: { name: string; sire: string
       {busy && hits === null && <p role="status">Looking up the catalog page…</p>}
       {best && (
         <div className="sc-find-list-wrap">
-          <p className="sc-find-lead">A match is a suggestion, not a confirmed pedigree.</p>
+          <p className="sc-find-lead">{best.identity === "exact" ? "Found on the sale catalog." : "A match is a suggestion, not a confirmed pedigree."}</p>
           <ul className="sc-find-list">
             <li><MatchLink hit={best} /></li>
           </ul>
@@ -264,15 +264,24 @@ function CatalogAutoFind({ name, sire, dam, year }: { name: string; sire: string
 
 function MatchLink({ hit }: { hit: CatalogSearchHit }) {
   const year = hit.foalingYear || (/^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "");
-  return (
-    <Link className="sc-find-row" to={catalogHitPath(hit)}>
-      <span className="sc-suggest-flag">Suggested match · Not verified</span>
-      <strong>{hit.sale || "Sale"}</strong>
+  const found = hit.identity === "exact";
+  const body = (
+    <>
+      <span className="sc-suggest-flag">{found ? "Found" : "Suggested match · Not verified"}</span>
+      <strong>{hit.displayName}</strong>
+      <span>{hit.sale || "Sale"}</span>
       <span>Hip {hit.hip}</span>
-      <span>{[hit.sire, hit.dam].filter(Boolean).join(" × ") || hit.displayName}</span>
+      <span>{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</span>
       {year ? <span>{year}</span> : null}
-    </Link>
+      {hit.lines?.map((line) => (
+        <span key={line.label} className="sc-source">{line.label}: {line.value}</span>
+      ))}
+    </>
   );
+  if (hit.officialCatalogUrl && hit.catalogPageId === hit.officialCatalogUrl) {
+    return <a className="sc-find-row" href={hit.officialCatalogUrl} target="_blank" rel="noreferrer">{body}</a>;
+  }
+  return <Link className="sc-find-row" to={catalogHitPath(hit)}>{body}</Link>;
 }
 
 function SuggestionCard({

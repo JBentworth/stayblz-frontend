@@ -1071,7 +1071,8 @@ a.sc-entry-name {
 .sc-find-head, .sc-find-form, .sc-find-empty, .sc-find-links { display: grid; gap: 8px; }
 .sc-find-links.is-catalogs { grid-template-columns: 1fr 1fr 1fr; }
 .sc-find-links.is-catalogs .sc-tap { padding: 0 6px; font-size: 0.82rem; text-align: center; }
-.sc-find-lead { margin: 0; }
+.sc-find-lead, .sc-source { margin: 0; }
+.sc-source { font-size: 0.85rem; }
 .sc-auto { display: grid; gap: 8px; }
 .sc-wrong {
   justify-self: start;

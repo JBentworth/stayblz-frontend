@@ -693,7 +693,9 @@ export async function loadCatalogPage(
 
 export type CatalogMatchReason = "name" | "sire_dam" | "family" | "hip" | "title" | "consignor" | "sale";
 
-export type CatalogSource = "stayblz" | "index";
+export type CatalogSource = "stayblz" | "index" | "catalog";
+
+export type CatalogLine = { label: string; value: string; sourceUrl: string; fetchedAt: string };
 
 export interface CatalogSearchHit {
   catalogPageId: string;
@@ -709,6 +711,9 @@ export interface CatalogSearchHit {
   /** "index" is a past-sale hip that is not a Stayblz catalog page yet. */
   source: CatalogSource;
   officialCatalogUrl?: string;
+  /** exact: the catalog page names this horse. suggested: a related or unnamed page. */
+  identity?: "exact" | "suggested";
+  lines?: CatalogLine[];
   priceCents?: number;
   currency?: string;
   cardFeeCents?: number;
@@ -743,15 +748,31 @@ function reasonOf(value: unknown): CatalogMatchReason {
   return "name";
 }
 
+function linesFrom(value: unknown): CatalogLine[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const lines: CatalogLine[] = [];
+  for (const row of value) {
+    const bag = record(row);
+    if (!bag) continue;
+    const label = str(bag.label);
+    const text = str(bag.value);
+    const sourceUrl = safeHttp(bag.sourceUrl ?? bag.source_url);
+    if (!label || !text || !sourceUrl) continue;
+    lines.push({ label, value: text, sourceUrl, fetchedAt: str(bag.fetchedAt ?? bag.fetched_at) });
+  }
+  return lines.length ? lines : undefined;
+}
+
 export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
   const bag = record(value);
   if (!bag) return null;
-  const source: CatalogSource = bag.source === "index" ? "index" : "stayblz";
+  const source: CatalogSource = bag.source === "index" ? "index" : bag.source === "catalog" ? "catalog" : "stayblz";
   const sire = str(bag.sire);
   const dam = str(bag.dam);
   const pageId = str(bag.catalogPageId ?? bag.catalog_page_id);
   const indexId = str(bag.hipIndexId ?? bag.hip_index_id);
-  const catalogPageId = pageId || indexId || str(bag.hipId ?? bag.hip_id ?? bag.id);
+  const official = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url);
+  const catalogPageId = pageId || indexId || str(bag.hipId ?? bag.hip_id ?? bag.id) || official;
   const displayName = str(bag.displayName ?? bag.display_name ?? bag.name) || (sire && dam ? `${sire} × ${dam}` : "");
   if (!catalogPageId || !displayName) return null;
   const horseId = str(bag.horseId ?? bag.horse_id);
@@ -769,7 +790,9 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
     matchReason: reasonOf(bag.matchReason ?? bag.match_reason),
     foalingYear: str(bag.foalingYear ?? bag.foaling_year ?? bag.year) || undefined,
     source,
-    officialCatalogUrl: safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url) || undefined,
+    officialCatalogUrl: official || undefined,
+    identity: bag.identity === "exact" ? "exact" : "suggested",
+    lines: linesFrom(bag.lines),
     priceCents: price ?? undefined,
     currency: str(bag.currency) || undefined,
     cardFeeCents: fee ?? undefined,
