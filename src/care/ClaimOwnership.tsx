@@ -8,6 +8,7 @@ import {
   type CareBreed,
   type ClaimStatus,
 } from "./api";
+import { CareFile } from "./CareFields";
 
 const BREEDS: { value: CareBreed; label: string }[] = [
   { value: "quarter_horse", label: "Quarter Horse" },
@@ -168,14 +169,7 @@ export default function ClaimOwnership({
               <input value={number} maxLength={40} required onChange={(e) => setNumber(e.target.value)} />
             </label>
           </div>
-          <label className="cm-field">
-            <span>Document</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,application/pdf"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
+          <CareFile label="Document" file={file} onFile={setFile} />
         </>
       )}
       {error && <p className="cm-error" role="alert">{error}</p>}

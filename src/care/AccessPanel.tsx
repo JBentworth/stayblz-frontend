@@ -58,7 +58,7 @@ export default function AccessPanel({ horseId, horseName }: { horseId: string; h
               <small>{ACCESS_LABEL[provider.access]} · payer {provider.defaultPayer}{provider.billingEnabled ? "" : " · billing later"}</small>
               {provider.status !== "ended" && provider.status !== "declined" && (
                 <div className="care-actions">
-                  <div className="care-options" role="group" aria-label={`Access for ${PROVIDER_LABEL[provider.providerType]}`}>
+                  <div className="care-levels" role="group" aria-label={`Access for ${PROVIDER_LABEL[provider.providerType]}`}>
                     {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => (
                       <button
                         key={value}

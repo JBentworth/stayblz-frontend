@@ -119,7 +119,14 @@ test("a pending claim unlocks view-only send without reloading the horse", async
   await page.locator(".care-tabs").getByRole("button", { name: "Records", exact: true }).click();
   await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Vaccines" }).click();
   const records = page.locator("form");
-  await records.getByRole("textbox", { name: "Date" }).fill("2026-12-13");
+  await records.getByRole("button", { name: "Date, choose a date" }).click();
+  const sheet = page.getByRole("dialog", { name: "Date" });
+  for (let i = 0; i < 18 && !(await sheet.locator("h3").innerText()).includes("December 2026"); i++) {
+    const heading = await sheet.locator("h3").innerText();
+    const forward = Date.parse(heading.replace(" ", " 1, ")) < Date.parse("December 1, 2026");
+    await sheet.getByRole("button", { name: forward ? "Next month" : "Previous month" }).click();
+  }
+  await sheet.getByRole("button", { name: "December 13, 2026" }).click();
   await records.getByLabel("Notes").fill("Flu/rhino.");
   await page.getByRole("button", { name: "Add record" }).click();
   await expect(page.getByText("Vaccines · Dec 13, 2026")).toBeVisible();
@@ -153,23 +160,37 @@ for (const width of [390, 768, 1280, 1440]) {
     await expect(page.getByRole("link", { name: "Back to My horses" })).toHaveCount(0);
     if (width <= 900) await expect(page.locator(".gx-mobile-back")).toBeVisible();
     const tabs = page.locator(".care-tabs");
-    for (const name of ["Claim", "Transfer", "Send", "Records", "Access"]) {
-      const tab = tabs.getByRole("button", { name, exact: true });
-      await tab.evaluate((el) => el.scrollIntoView({ inline: "nearest", block: "nearest" }));
-      const fit = await tab.evaluate((el) => {
-        const host = el.parentElement!.getBoundingClientRect();
-        const box = el.getBoundingClientRect();
-        return el.scrollWidth <= el.clientWidth + 1 && box.left >= host.left - 1 && box.right <= host.right + 1;
+    const strip = await tabs.evaluate((el) => {
+      const host = el.getBoundingClientRect();
+      const buttons = [...el.querySelectorAll("button")];
+      const rows = new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
+      const clipped = buttons.some((button) => {
+        const box = button.getBoundingClientRect();
+        return button.scrollWidth > button.clientWidth + 1 || box.left < host.left - 1 || box.right > host.right + 1;
       });
-      expect(fit, `${name} tab is clipped at ${width}`).toBe(true);
-    }
-    await frame("Claim ownership", `care-claim-${width}`);
+      return { rows: rows.size, clipped, overflow: el.scrollWidth > el.clientWidth + 1 };
+    });
+    expect(strip, `tabs are uneven at ${width}`).toEqual({ rows: 1, clipped: false, overflow: false });
+    await frame("Claim ownership", `care-polish-claim-${width}`);
+    const native = await page.evaluate(() => {
+      const shown = (el: Element) => {
+        const style = getComputedStyle(el);
+        const box = el.getBoundingClientRect();
+        return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0.2 && box.width > 8 && box.height > 8;
+      };
+      return {
+        date: [...document.querySelectorAll('input[type="date"]')].filter(shown).length,
+        file: [...document.querySelectorAll('input[type="file"]')].filter(shown).length,
+        grip: [...document.querySelectorAll("textarea")].filter((el) => shown(el) && getComputedStyle(el).resize !== "none").length,
+      };
+    });
+    expect(native, `native chrome on claim at ${width}`).toEqual({ date: 0, file: 0, grip: 0 });
     await page.getByRole("button", { name: /Self-claim only/ }).click();
     await page.getByRole("button", { name: "Submit self-claim" }).click();
     await expect(page.getByText("Claim pending").first()).toBeVisible();
 
     await page.getByRole("button", { name: "Send", exact: true }).click();
-    await frame("Send to trainer, vet or farrier", `care-send-${width}`);
+    await frame("Send to trainer, vet or farrier", `care-polish-send-${width}`);
     if (width <= 900) {
       const clears = async (locator: ReturnType<typeof page.locator>, label: string) => {
         await locator.evaluate((el) => el.scrollIntoView({ block: "end", inline: "nearest" }));
@@ -183,16 +204,31 @@ for (const width of [390, 768, 1280, 1440]) {
       };
       await clears(page.getByLabel("Or email"), "email");
       await clears(page.locator("form").getByRole("button", { name: "Send" }), "send button");
-      await shot(page, `care-send-clear-${width}`);
+      await shot(page, `care-polish-send-clear-${width}`);
     }
 
     await page.locator(".care-tabs").getByRole("button", { name: "Records", exact: true }).click();
-    await frame("Records", `care-records-${width}`);
+    await frame("Records", `care-polish-records-${width}`);
+    const kindRows = await page.getByRole("group", { name: "Kind" }).evaluate((el) => {
+      const counts = new Map<number, number>();
+      for (const button of el.querySelectorAll("button")) {
+        const top = Math.round(button.getBoundingClientRect().top);
+        counts.set(top, (counts.get(top) ?? 0) + 1);
+      }
+      return [...counts.values()];
+    });
+    expect(kindRows, `kind grid at ${width}`).toEqual([4, 3]);
+    await expect(page.getByText("Upload file")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Date, choose a date" })).toBeVisible();
 
     await page.locator(".care-tabs").getByRole("button", { name: "Access", exact: true }).click();
-    await frame("Who has access", `care-access-${width}`);
+    await frame("Who has access", `care-polish-access-${width}`);
+    for (const name of ["View only", "Edit records", "Edit records and bill"]) {
+      const box = await page.locator(".care-levels").getByRole("button", { name, exact: true }).boundingBox();
+      expect(box && box.height >= 44, `${name} chip at ${width}`).toBe(true);
+    }
 
     await page.locator(".care-tabs").getByRole("button", { name: "Transfer", exact: true }).click();
-    await frame("Transfer ownership", `care-transfer-${width}`);
+    await frame("Transfer ownership", `care-polish-transfer-${width}`);
   });
 }

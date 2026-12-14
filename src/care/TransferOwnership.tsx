@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../auth";
 import { community, errorText, type Person } from "../components/community/api";
 import BreedPicker, { type BreedPatch } from "../registry/BreedPicker";
+import { CareFile } from "./CareFields";
 import {
   OWNERSHIP_DISCLAIMER,
   TRANSFER_STATUS_LABEL,
@@ -289,6 +290,7 @@ export default function TransferOwnership({
               onDocumentName={setDocumentName}
               onNumber={setNumber}
               onAqhaId={setAqhaId}
+              file={file}
               onFile={setFile}
               onSubmit={uploadProof}
             />
@@ -337,6 +339,7 @@ function ProofForm({
   onDocumentName,
   onNumber,
   onAqhaId,
+  file,
   onFile,
   onSubmit,
 }: {
@@ -344,6 +347,7 @@ function ProofForm({
   documentName: string;
   number: string;
   aqhaId: string;
+  file: File | null;
   busy: boolean;
   onDocumentName: (value: string) => void;
   onNumber: (value: string) => void;
@@ -370,10 +374,11 @@ function ProofForm({
           <input value={aqhaId} required maxLength={40} onChange={(e) => onAqhaId(e.target.value)} autoComplete="off" />
         </label>
       )}
-      <label className="cm-field">
-        <span>{breed === "thoroughbred" ? "Jockey Club transfer" : "AQHA transfer report"}</span>
-        <input type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
-      </label>
+      <CareFile
+        label={breed === "thoroughbred" ? "Jockey Club transfer" : "AQHA transfer report"}
+        file={file}
+        onFile={onFile}
+      />
       <button type="submit" className="cm-btn cm-btn-primary" disabled={busy}>
         {busy ? "Uploading…" : "Upload proof and confirm"}
       </button>

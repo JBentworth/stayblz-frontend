@@ -156,7 +156,7 @@ export default function SendPanel({
       {picked && <p className="care-note" role="status">Sending to {picked}.</p>}
       <div className="care-pick">
         <p className="care-kicker">Access</p>
-        <div className="care-options" role="group" aria-label="Access">
+        <div className="care-levels" role="group" aria-label="Access">
           {(Object.keys(ACCESS_LABEL) as CareAccess[]).map((value) => {
             const locked = !grant.allowed.includes(value);
             return (
