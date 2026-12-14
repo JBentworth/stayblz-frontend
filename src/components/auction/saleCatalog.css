@@ -1297,9 +1297,19 @@ a.sc-entry-name {
 .sc-built .sc-cell { overflow: visible; }
 .sc-built .sc-brace { color: #111; }
 .sc-built .sc-built-block h2 {
-  margin: 1.15em 0 0.4em;
+  margin: 0.85em 0 0.12em;
+  font-size: 14px;
+  font-weight: 700;
   line-height: 1.25;
   break-after: avoid;
+}
+.sc-built .sc-cell { flex-direction: column; align-items: flex-start; }
+.sc-built .sc-cell-year { display: block; font-size: 0.86em; }
+.sc-built .sc-footlines { margin-top: 0.9em; }
+.sc-built .sc-footline {
+  margin: 0;
+  padding: 0;
+  text-indent: 0;
 }
 .sc-built .sc-hang,
 .sc-built .sc-foal {
@@ -1332,7 +1342,7 @@ a.sc-entry-name {
   .sc-built .sc-paper { font-size: 13px; }
   .sc-built .sc-stack { font-size: 13px; line-height: 1.35; }
   .sc-built .sc-title { font-size: 18px; }
-  .sc-built .sc-built-block h2,
+  .sc-built .sc-built-block h2 { font-size: 13px; }
   .sc-built .sc-sources h2,
   .sc-built .sc-built-sales h2 { font-size: 16px; }
   .sc-built .sc-hang { padding-left: 0.9em; text-indent: -0.9em; }

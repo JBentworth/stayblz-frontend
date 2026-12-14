@@ -7,6 +7,7 @@ const ART = "/opt/cursor/artifacts";
 const anonymity = JSON.parse(readFileSync("tests/fixtures/anonymity-built.json", "utf8"));
 const rebuilt = JSON.parse(readFileSync("tests/fixtures/anonymity-rebuilt.json", "utf8"));
 const panther = JSON.parse(readFileSync("tests/fixtures/panther-built.json", "utf8"));
+const gunsumoke = JSON.parse(readFileSync("tests/fixtures/gunsumoke-built.json", "utf8"));
 
 const cases = [
   {
@@ -36,7 +37,17 @@ const cases = [
     dam: "Holiday Blues",
     year: 2019,
     built: panther,
-    phrases: ["HOLIDAY BLUES, by Ghostzapper", "This is her first foal."],
+    phrases: ["HOLIDAY BLUES, by Ghostzapper", "This is her first foal.", "SHARMOON (IRE)", "Breeders' Cup nominated.", "KTDF."],
+    sales: "",
+  },
+  {
+    key: "gunsumoke",
+    name: "Gunsumoke",
+    sire: "Jess Good Candy",
+    dam: "Sumokin",
+    year: 2023,
+    built: gunsumoke,
+    phrases: ["JESS GOOD CANDY SI 96", "SUMOKIN SI 103", "CHICKS GRAY BLURR", "ENGAGEMENTS:", "Embryo transfer."],
     sales: "",
   },
 ] as const;
@@ -133,16 +144,22 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       const ink = await sheet.locator(".sc-built-block p").first().evaluate((el) => getComputedStyle(el).color);
       expect(ink).toBe("rgb(17, 17, 17)");
       if (!horse.built.sales[0]?.hip) await expect(sheet.getByText("Hip No.")).toHaveCount(0);
-      if (horse.key !== "panther") {
+      if (horse.key === "anonymity" || horse.key === "rebuilt") {
         await sheet.locator(".sc-paper").scrollIntoViewIfNeeded();
         await expect(sheet.locator(".sc-stack, .sc-ped").getByText("A.P. Indy").filter({ visible: true }).first()).toBeVisible();
         await expect(sheet.locator(".sc-stack, .sc-ped").getByText("Tescudera").filter({ visible: true }).first()).toBeVisible();
-      } else {
+      } else if (horse.key === "panther") {
         await expect(sheet.getByText("Speightstown").filter({ visible: true }).first()).toBeVisible();
         await expect(sheet.getByText("Holiday Blues").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.getByText("(2013)").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.locator("strong", { hasText: "SPEIGHTSTOWN" }).first()).toBeVisible();
+        await expect(sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^1st dam/ }) }).locator("strong")).toHaveCount(0);
+      } else {
+        await expect(sheet.getByText("Jess Good Candy SI 96").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.getByText("(2009)").filter({ visible: true }).first()).toBeVisible();
       }
       if (horse.key === "anonymity") {
-        await expect(sheet.locator("strong.is-caps", { hasText: "HANSEN" })).toBeVisible();
+        await expect(sheet.locator("strong", { hasText: "HANSEN" }).first()).toBeVisible();
         await expect(sheet.getByRole("link", { name: /Fasig-Tipton December Digital 2026 · Hip 659/ }).first()).toBeVisible();
       }
       if (horse.key === "rebuilt") await expect(sheet.getByText("Chestnut mare")).toBeVisible();

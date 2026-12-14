@@ -15,6 +15,10 @@ function horse(built: StayblzBuiltPage, role: string): string {
   return built.bracket.find((row) => row.role === role)?.name ?? "";
 }
 
+function horseYear(built: StayblzBuiltPage, role: string): string {
+  return built.bracket.find((row) => row.role === role)?.year ?? "";
+}
+
 function stackName(name: string, href?: string) {
   if (!name) return null;
   return href ? <Link to={href}>{name}</Link> : name;
@@ -26,12 +30,31 @@ function stackRest(built: StayblzBuiltPage, roles: string[], lead: boolean) {
   return `${lead ? " · " : ""}${names.join(" · ")}`;
 }
 
-function Cell({ name, row, col, href }: { name: string; row: string; col: number; href?: string }) {
+function Cell({ name, year, row, col, href }: { name: string; year?: string; row: string; col: number; href?: string }) {
+  const body = name ? (
+    <>
+      <span>{name}</span>
+      {year ? <span className="sc-cell-year">({year})</span> : null}
+    </>
+  ) : null;
   return (
     <div className="sc-cell" style={{ gridRow: row, gridColumn: col }}>
-      {href ? <Link to={href}>{name || "—"}</Link> : <span>{name || "—"}</span>}
+      {href ? <Link to={href}>{body}</Link> : body}
     </div>
   );
+}
+
+function paint(value: string): string {
+  return value.replace(/--/g, "\u2011\u2011");
+}
+
+function LineBody({ line }: { line: { text: string; spans?: { text: string; bold: boolean }[] } }) {
+  if (line.spans?.some((span) => span.bold)) {
+    return line.spans.map((span, index) => (
+      span.bold ? <strong key={index}>{paint(span.text)}</strong> : <span key={index}>{paint(span.text)}</span>
+    ));
+  }
+  return <>{paint(line.text)}</>;
 }
 
 function Brace({ row, col }: { row: string; col: number }) {
@@ -88,22 +111,28 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
           </header>
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
           {built.note ? <p>{built.note}</p> : null}
-          {described ? <p className="sc-built-id">{described}{built.header.foaled ? ` · foaled ${built.header.foaled}` : ""}</p> : null}
+          {!built.header.printed?.length && described ? <p className="sc-built-id">{described}{built.header.foaled ? ` · foaled ${built.header.foaled}` : ""}</p> : null}
           {built.bracket.length > 0 && (
             <>
               <div className="sc-stack" aria-label="Three-generation pedigree">
-                <p className="sc-ped-subject"><strong>{built.header.name || built.title}</strong></p>
+                <p className="sc-ped-subject">
+                  <strong>{built.header.name || built.title}</strong>
+                  {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
+                </p>
                 <p>{stackName(horse(built, "sire"), profile.sire)}{stackRest(built, ["ss", "sss", "ssd"], !!horse(built, "sire"))}</p>
                 <p>{stackRest(built, ["sd", "sds", "sdd"], false)}</p>
-                <p>{stackName(horse(built, "dam"), profile.dam)}{stackRest(built, ["ds", "dss", "dsd"], !!horse(built, "dam"))}</p>
+                <p>{stackName(horse(built, "dam"), profile.dam)}{horseYear(built, "dam") ? ` (${horseYear(built, "dam")})` : ""}{stackRest(built, ["ds", "dss", "dsd"], !!horse(built, "dam"))}</p>
                 <p>{stackRest(built, ["dd", "dds", "ddd"], false)}</p>
               </div>
               <div className="sc-ped-scroll">
                 <div className="sc-ped" role="group" aria-label="Three-generation pedigree">
-                  <div className="sc-subject"><strong>{built.header.name || built.title}</strong></div>
+                  <div className="sc-subject">
+                    <strong>{built.header.name || built.title}</strong>
+                    {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
+                  </div>
                   <Brace row="1 / span 8" col={2} />
                   <Cell name={horse(built, "sire")} row="1 / span 4" col={3} href={profile.sire} />
-                  <Cell name={horse(built, "dam")} row="5 / span 4" col={3} href={profile.dam} />
+                  <Cell name={horse(built, "dam")} year={horseYear(built, "dam")} row="5 / span 4" col={3} href={profile.dam} />
                   <Brace row="1 / span 4" col={4} />
                   <Brace row="5 / span 4" col={4} />
                   <Cell name={horse(built, "ss")} row="1 / span 2" col={5} />
@@ -126,22 +155,23 @@ export function StayblzCatalogSheet({ built, from = "/" }: { built: StayblzBuilt
               </div>
             </>
           )}
-          {built.sections.map((section) => (
-            <section key={section.id} className="sc-built-block">
-              <h2>{section.label}{section.asOf ? ` · as of ${section.asOf}` : ""}{mark(section.source)}</h2>
-              {section.missing ? <p className="sc-missing">{section.missing}</p> : (section.lines?.length ? section.lines : [{ text: section.text, caps: false, kind: "lead" as const }]).map((line, index) => {
-                const shown = line.text.replace(/--/g, "\u2011\u2011");
-                const foal = shown.match(/^(.+?)\s+\([cfghr][.,]/i)?.[1];
-                const capsName = line.caps ? (foal ?? shown) : "";
-                return (
-                  <p key={`${section.id}-${index}`} className={line.kind === "entry" ? "sc-foal" : "sc-hang"}>
-                    {line.caps ? <strong className="is-caps">{capsName}</strong> : null}
-                    {line.caps ? shown.slice(capsName.length) : shown}
-                  </p>
-                );
-              })}
-            </section>
-          ))}
+          {built.sections.map((section) => {
+            const lines = section.lines?.length ? section.lines : [{ text: section.text, caps: false, kind: "lead" as const }];
+            const body = section.missing
+              ? <p className="sc-missing">{section.missing}</p>
+              : lines.map((line, index) => (
+                <p key={`${section.id}-${index}`} className={line.kind === "entry" ? "sc-foal" : line.kind === "footer" ? "sc-footline" : "sc-hang"}>
+                  <LineBody line={line} />
+                </p>
+              ));
+            if (section.id === "footer") return <div key={section.id} className="sc-footlines">{body}</div>;
+            return (
+              <section key={section.id} className="sc-built-block">
+                <h2>{section.label}{section.asOf ? ` · as of ${section.asOf}` : ""}{mark(section.source)}</h2>
+                {body}
+              </section>
+            );
+          })}
           <section id="catalog-sources" className="sc-sources">
             <h2>Sources</h2>
             <ol>

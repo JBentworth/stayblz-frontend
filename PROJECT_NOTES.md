@@ -11,6 +11,7 @@ Existing application source remains in place; this setup does not rebuild the ap
 - 2026-11-01: User requested a new public landing/login/sign-up design using forest green, warm gold, and cream, with racing summaries inspired by the supplied Equibase content reference. Design and interactions first; auth implementation follows separately.
 
 ## Verified implementation
+2026-12-14: The catalog sheet bolds only the spans whose catalog font is bold. Dam labels sit tight above the paragraph. The bracket shows the printed sex and date under the name, and `(year)` under the dam when the book prints one. Footer lines sit at the bottom of the sheet.
 2026-12-14: Merged main (`5f14b59`, phone layout) into the catalog sheet branch. The only conflict was this notebook. The catalog sheet rules stay: body type is 14px from 768px up and 13px on a phone, straight bracket connectors, one Back control, no empty Hip No. label, and black type except a missing section.
 
 2026-12-14: The Stayblz catalog page is a catalog sheet. Body type is 14px from 768px up and 13px on a phone. Section headings are larger. The bracket uses straight connector lines. On a phone or tablet the only Back control is the header arrow; on desktop it is the one Back chip. A page with no hip does not show a Hip No. label. Sheet text is full black; only a missing section is muted. Tracking a public horse stays available to any signed-in member. Private notes, mare lists, and breeding-report mares stay with the owner.
