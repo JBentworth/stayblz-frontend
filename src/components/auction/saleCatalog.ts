@@ -345,7 +345,7 @@ export function pageFrom(value: unknown): SaleCatalogPage | null {
   const emphasis = emphasisFrom(bag);
   const dams = (Array.isArray(bag.dams) ? bag.dams : []).map(damFrom).filter((dam): dam is CatalogDam => !!dam);
   const sireParagraph = sireFrom(bag.sireParagraph ?? bag.sire_paragraph ?? bag.sireSummary);
-  return {
+  const page: SaleCatalogPage = {
     id,
     hip: str(bag.hip ?? bag.hipNo ?? bag.hip_no) || "—",
     barn: str(bag.barn),
@@ -371,7 +371,44 @@ export function pageFrom(value: unknown): SaleCatalogPage | null {
           href: racingHref.startsWith("/") && !racingHref.startsWith("//") ? racingHref : racingHorse ? `/racing/horses/${racingHorse}` : undefined,
           record: recordFrom(racing.record),
         }
-      : null,
+        : null,
+  };
+  return withProvenance(page, outer, bag);
+}
+
+/** Company, sale, hip, source date, and official link from any catalog payload shape. */
+export function readProvenance(value: unknown): { company: string; sale: string; hip: string; sourceDate: string; url: string } {
+  const bag = record(value);
+  const empty = { company: "", sale: "", hip: "", sourceDate: "", url: "" };
+  if (!bag) return empty;
+  const nested = [record(bag.provenance), record(bag.catalogSource), record(bag.catalog_source), record(bag.source)].filter((item): item is Record<string, unknown> => !!item);
+  const roots = [...nested, bag];
+  const pick = (read: (root: Record<string, unknown>) => string) => {
+    for (const root of roots) {
+      const found = read(root);
+      if (found) return found;
+    }
+    return "";
+  };
+  const saleOf = (root: Record<string, unknown>) => record(root.sale);
+  const url = pick((root) => safeHttp(root.url ?? root.sourceUrl ?? root.source_url ?? root.officialCatalogUrl ?? root.official_catalog_url ?? root.catalogUrl ?? root.href) ?? "");
+  const company = pick((root) => str(root.company ?? root.house ?? root.saleCompany ?? root.sale_company ?? saleOf(root)?.company ?? saleOf(root)?.house ?? saleOf(root)?.saleCompany)) || catalogCompanyFromUrl(url);
+  const sale = pick((root) => str(root.saleName ?? root.sale_name) || (typeof root.sale === "string" ? root.sale.trim() : "") || str(saleOf(root)?.name ?? saleOf(root)?.saleName));
+  const hip = pick((root) => str(root.hip ?? root.hipNo ?? root.hip_no ?? saleOf(root)?.hip));
+  const sourceDate = pick((root) => str(root.sourceDate ?? root.source_date ?? root.fetchedAt ?? root.fetched_at ?? root.asOf ?? root.as_of ?? root.date ?? saleOf(root)?.fetchedAt ?? saleOf(root)?.fetched_at ?? saleOf(root)?.date ?? saleOf(root)?.saleDate));
+  return { company, sale, hip, sourceDate, url };
+}
+
+function withProvenance(page: SaleCatalogPage, ...sources: unknown[]): SaleCatalogPage {
+  const bits = sources.map(readProvenance);
+  const first = (key: keyof ReturnType<typeof readProvenance>, current: string) => bits.map((bit) => bit[key]).find(Boolean) || current;
+  return {
+    ...page,
+    saleCompany: first("company", page.saleCompany),
+    saleName: first("sale", page.saleName),
+    sourceDate: first("sourceDate", page.sourceDate || page.saleDate) || page.sourceDate,
+    officialCatalogUrl: first("url", page.officialCatalogUrl),
+    hip: page.hip && page.hip !== "—" ? page.hip : first("hip", page.hip),
   };
 }
 
@@ -689,7 +726,7 @@ export async function loadCatalogPage(
   if (found) return { page: found, example: list.example, missing: false, error: "" };
   try {
     const body = await api.get<unknown>(`/api/auction/catalog-pages/${encodeURIComponent(pageId)}`, { signal });
-    const page = pageFrom(record(body)?.page ?? body);
+    const page = pageFrom(body);
     if (page) return { page, example: false, missing: false, error: "" };
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -808,31 +845,33 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
   const pageId = str(bag.catalogPageId ?? bag.catalog_page_id);
   const indexId = str(bag.hipIndexId ?? bag.hip_index_id);
   const official = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url);
-  const catalogPageId = pageId || indexId || str(bag.hipId ?? bag.hip_id ?? bag.id) || official;
+  const prov = readProvenance(bag);
+  const catalogPageId = pageId || indexId || str(bag.hipId ?? bag.hip_id ?? bag.id) || official || prov.url;
   const source: CatalogSource = bag.source === "catalog"
     ? "catalog"
     : bag.source === "index" || (!pageId && !!indexId)
       ? "index"
       : "stayblz";
-  const displayName = str(bag.displayName ?? bag.display_name ?? bag.name) || (sire && dam ? `${sire} × ${dam}` : "");
+  const displayName = str(bag.displayName ?? bag.display_name ?? bag.name) || (sire && dam ? `${sire} – ${dam}` : "");
   if (!catalogPageId || !displayName) return null;
   const horseId = str(bag.horseId ?? bag.horse_id);
   const price = centsOf(bag.priceCents ?? bag.price_cents);
   const fee = centsOf(bag.cardFeeCents ?? bag.card_fee_cents);
+  const saleRec = record(bag.sale);
   return {
     catalogPageId,
     horseId: horseId || null,
     displayName,
-    hip: str(bag.hip ?? bag.hipNo ?? bag.hip_no) || "—",
-    sale: str(bag.sale ?? bag.saleName ?? bag.sale_name),
-    saleDate: str(bag.saleDate ?? bag.sale_date),
+    hip: str(bag.hip ?? bag.hipNo ?? bag.hip_no ?? prov.hip) || "—",
+    sale: str(typeof bag.sale === "string" ? bag.sale : "") || str(bag.saleName ?? bag.sale_name ?? saleRec?.name) || prov.sale,
+    saleDate: str(bag.saleDate ?? bag.sale_date ?? saleRec?.date) || prov.sourceDate,
     sire,
     dam,
     matchReason: reasonOf(bag.matchReason ?? bag.match_reason),
     foalingYear: str(bag.foalingYear ?? bag.foaling_year ?? bag.year) || undefined,
     source,
     hipIndexId: indexId || undefined,
-    officialCatalogUrl: official || undefined,
+    officialCatalogUrl: official || prov.url || undefined,
     identity: bag.identity === "exact" ? "exact" : "suggested",
     note: str(bag.note) || undefined,
     lines: linesFrom(bag.lines),
@@ -873,6 +912,20 @@ export function catalogDisplayTitle(hit: CatalogSearchHit): string {
   return year ? `${titled}, ${year}` : titled;
 }
 
+/** A sire–dam title is not a registered name. Prefer the profile horse, else "Unnamed (sire – dam)". */
+export function catalogMatchTitle(hit: CatalogSearchHit, horseName?: string): string {
+  const given = hit.displayName.trim();
+  const sire = hit.sire.trim();
+  const dam = hit.dam.trim();
+  const rest = given.toLowerCase().replace(sire.toLowerCase(), "").replace(dam.toLowerCase(), "").replace(/[^a-z0-9]+/g, "");
+  const crossTitle = !!(sire && dam && given.toLowerCase().includes(sire.toLowerCase()) && given.toLowerCase().includes(dam.toLowerCase()) && rest.length <= 4);
+  const unnamed = !given || UNNAMED_TITLE.test(given) || crossTitle;
+  if (!unnamed) return given;
+  if (horseName?.trim()) return horseName.trim();
+  const cross = [sire, dam].filter(Boolean).join(" – ");
+  return cross ? `Unnamed (${cross})` : given || "Unnamed";
+}
+
 export function catalogReasonLabel(reason: CatalogMatchReason): string {
   if (reason === "sire_dam") return "Sire & dam";
   if (reason === "family") return "Family";
@@ -883,24 +936,42 @@ export function catalogReasonLabel(reason: CatalogMatchReason): string {
   return "Name";
 }
 
-/** GET /api/search/catalog answers { q, results, suggestions }. Older lists are still read. */
-export function catalogSearchFrom(body: unknown): { results: CatalogSearchHit[]; suggestions: string[] } {
+export type CatalogResolve = "pending" | "ready" | "miss" | "";
+
+/** pending: still looking. miss: the lookup finished with nothing. ready: results are final. */
+export function catalogResolveStatus(body: unknown): CatalogResolve {
   const bag = record(body);
+  const raw = str(bag?.resolveStatus ?? bag?.resolve_status ?? record(bag?.resolve)?.status ?? record(bag?.resolve)?.state).toLowerCase();
+  if (raw === "pending" || raw === "resolving" || raw === "working" || raw === "queued") return "pending";
+  if (raw === "miss" || raw === "none" || raw === "empty" || raw === "not_found") return "miss";
+  if (raw === "ready" || raw === "done" || raw === "complete" || raw === "ok") return "ready";
+  return "";
+}
+
+/** GET /api/search/catalog answers { q, results, suggestions, resolveStatus }. Older lists are still read. */
+export function catalogSearchFrom(body: unknown): { results: CatalogSearchHit[]; suggestions: string[]; resolveStatus: CatalogResolve } {
+  const bag = record(body);
+  const nested = record(bag?.catalog);
   const list = Array.isArray(body)
     ? body
     : Array.isArray(bag?.results)
       ? bag.results
       : Array.isArray(bag?.hits)
         ? bag.hits
-        : Array.isArray(bag?.catalog)
-          ? bag.catalog
-          : [];
+        : Array.isArray(bag?.matches)
+          ? bag.matches
+          : Array.isArray(bag?.catalog)
+            ? bag.catalog
+            : Array.isArray(nested?.results)
+              ? nested.results
+              : [];
   const suggestions = (Array.isArray(bag?.suggestions) ? bag.suggestions : [])
     .map((item) => (typeof item === "string" ? item.trim() : str(record(item)?.name ?? record(item)?.label)))
     .filter(Boolean);
   return {
     results: list.map(catalogHitFrom).filter((hit): hit is CatalogSearchHit => !!hit),
     suggestions,
+    resolveStatus: catalogResolveStatus(body),
   };
 }
 
@@ -921,7 +992,7 @@ export async function searchCatalog(q: string, signal?: AbortSignal): Promise<Ca
 export type CatalogQuery = { q?: string; name?: string; sire?: string; dam?: string; year?: string };
 
 /** Name, sire, and dam travel as their own fields. A mashed line matches nothing useful. */
-export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSignal): Promise<{ results: CatalogSearchHit[]; suggestions: string[] }> {
+export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSignal): Promise<{ results: CatalogSearchHit[]; suggestions: string[]; resolveStatus: CatalogResolve }> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(fields)) {
     const text = value?.trim() ?? "";
@@ -931,12 +1002,30 @@ export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSig
   try {
     const body = await api.get<unknown>(`/api/search/catalog?${params.toString()}`, { signal });
     const parsed = catalogSearchFrom(body);
-    if (parsed.results.length || !auctionExamplesEnabled()) return parsed;
-    return { results: fixtureCatalogSearch(phrase), suggestions: parsed.suggestions };
+    if (parsed.resolveStatus === "pending" || parsed.results.length || !auctionExamplesEnabled()) return parsed;
+    return { results: fixtureCatalogSearch(phrase), suggestions: parsed.suggestions, resolveStatus: parsed.resolveStatus };
   } catch (error) {
     if (signal?.aborted) throw error;
-    if (auctionExamplesEnabled() && auctionMissing(error)) return { results: fixtureCatalogSearch(phrase), suggestions: [] };
-    return { results: [], suggestions: [] };
+    if (auctionExamplesEnabled() && auctionMissing(error)) return { results: fixtureCatalogSearch(phrase), suggestions: [], resolveStatus: "" };
+    return { results: [], suggestions: [], resolveStatus: "" };
+  }
+}
+
+/** Asks again while the catalog search is still resolving. Stops on ready, miss, or the time limit. */
+export async function followCatalogSearch(
+  fields: CatalogQuery,
+  signal: AbortSignal | undefined,
+  onUpdate: (found: { results: CatalogSearchHit[]; suggestions: string[]; resolveStatus: CatalogResolve }) => void,
+  deadlineMs = 15_000,
+): Promise<{ results: CatalogSearchHit[]; suggestions: string[]; resolveStatus: CatalogResolve }> {
+  const deadline = Date.now() + deadlineMs;
+  for (;;) {
+    const found = await searchCatalogQuery(fields, signal);
+    const status: CatalogResolve = found.resolveStatus === "pending" && Date.now() >= deadline ? "miss" : found.resolveStatus;
+    const next = { ...found, resolveStatus: status };
+    onUpdate(next);
+    if (status !== "pending") return next;
+    await waitFor(1500, signal);
   }
 }
 
@@ -1052,7 +1141,7 @@ export function catalogProvenance(input: {
   const hip = (input.hip ?? "").trim();
   const when = showDate(input.sourceDate);
   const parts = [company, saleShown, hip && hip !== "—" ? `Hip ${hip}` : "", when].filter(Boolean);
-  if (!parts.length && !url) return null;
+  if (!company && !saleShown && !when && !url) return null;
   return { line: parts.join(" · "), url };
 }
 
@@ -1193,7 +1282,7 @@ export async function fetchCatalogHipPage(id: string, signal?: AbortSignal): Pro
   try {
     const body = await api.get<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/page`, { signal, timeoutMs: 40_000 });
     const bag = record(body);
-    const page = pageFrom(bag?.page ?? bag);
+    const page = pageFrom(body);
     if (page) return { ok: true, page };
     const wait = pendingWait(body);
     if (wait != null) {
@@ -1263,7 +1352,7 @@ export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSig
  * Only rows the server returns. A missing route, an error, or an empty list stays empty.
  * Sample catalog pages are never filled in, including on a preview build.
  */
-export async function loadRecentCatalogs(signal?: AbortSignal): Promise<CatalogSearchHit[]> {
+export async function loadRecentCatalogs(signal?: AbortSignal): Promise<{ hits: CatalogSearchHit[]; unavailable: boolean }> {
   try {
     const body = await api.get<unknown>("/api/catalog/recent", { signal, timeoutMs: 12_000, background: true });
     const bag = record(body);
@@ -1276,10 +1365,10 @@ export async function loadRecentCatalogs(signal?: AbortSignal): Promise<CatalogS
           : Array.isArray(bag?.results)
             ? bag.results
             : [];
-    return list.map(catalogHitFrom).filter((hit): hit is CatalogSearchHit => !!hit);
+    return { hits: list.map(catalogHitFrom).filter((hit): hit is CatalogSearchHit => !!hit), unavailable: false };
   } catch (error) {
     if (signal?.aborted) throw error;
-    return [];
+    return { hits: [], unavailable: error instanceof ApiError && error.status === 404 };
   }
 }
 

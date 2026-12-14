@@ -297,7 +297,7 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
     const box = page.getByRole("combobox", { name: "Search members, horses and racing records" });
     await box.click();
     await box.fill("omaha beach");
-    const catalogs = page.getByRole("group", { name: "From sale catalogs" });
+    const catalogs = page.getByRole("group", { name: "Sale catalogs" });
     await expect(catalogs).toBeVisible();
     await expect(catalogs).toContainText("Fasig-Tipton Kentucky October Yearlings");
     await expect(catalogs).toContainText("Hip 155");

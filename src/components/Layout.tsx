@@ -779,6 +779,7 @@ export default function Layout() {
               items={suggestions.items}
               loading={suggestions.loading}
               failed={suggestions.failed}
+              catalogStatus={suggestions.catalogStatus}
               active={activeSuggestion}
               onHover={setActiveSuggestion}
               onPick={pickSuggestion}

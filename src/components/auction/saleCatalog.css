@@ -450,22 +450,25 @@
 .sc-legend-label { font-weight: 450; color: #111; }
 .sc-legend-mark {
   position: static;
+  width: 14px;
+  height: 14px;
   margin-right: 4px;
+  vertical-align: -2px;
   color: var(--gx-accent, #0d9f74);
-  font-weight: 800;
 }
 .sc-legend-updated s { color: #111; font-weight: 450; }
 .sc-legend-new { color: #c4161c; font-weight: 800; }
 .sc-provenance {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 8px;
-  margin: 8px 0 0;
+  margin: 0 0 6px;
   color: #111;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 450;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 .sc-provenance a {
   display: inline-flex;

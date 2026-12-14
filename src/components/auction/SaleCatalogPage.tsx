@@ -188,8 +188,8 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
         {page.dams.map((dam, index) => (
           <DamBlock key={dam.label} dam={dam} className={index > 0 ? "sc-later" : ""} />
         ))}
-        <ProvenanceLine company={page.saleCompany} sale={page.saleName} hip={page.hip} sourceDate={page.sourceDate || page.saleDate} url={page.officialCatalogUrl} />
         <footer className="sc-foot">
+          <ProvenanceLine company={page.saleCompany} sale={page.saleName} hip={page.hip} sourceDate={page.sourceDate || page.saleDate} url={page.officialCatalogUrl} />
           <div className="sc-flags">
             {page.footerFlags.map((flag) => (
               <p key={flag}>{flag}</p>
@@ -236,7 +236,9 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           </li>
           <li>
             <span className="sc-legend-sample sc-legend-updated">
-              <span className="sc-legend-mark" aria-hidden="true">▸</span>
+              <svg className="sc-legend-mark" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8h8M8 4.5 11.5 8 8 11.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
               <s>$100</s> <span className="sc-legend-new">$120</span>
             </span>
             <span className="sc-legend-label">Updated since the sale</span>
@@ -582,8 +584,8 @@ function CompactExport({ page }: { page: SaleCatalogPage }) {
         <MobilePedigree page={page} />
         {page.sireParagraph.runs.length > 0 && <Runs block={page.sireParagraph} className="sc-sire" />}
         {first && <DamBlock dam={first} />}
-        <ProvenanceLine company={page.saleCompany} sale={page.saleName} hip={page.hip} sourceDate={page.sourceDate || page.saleDate} url={page.officialCatalogUrl} />
         <footer className="sc-foot">
+          <ProvenanceLine company={page.saleCompany} sale={page.saleName} hip={page.hip} sourceDate={page.sourceDate || page.saleDate} url={page.officialCatalogUrl} />
           <div className="sc-flags">
             {page.footerFlags.map((flag) => <p key={flag}>{flag}</p>)}
           </div>

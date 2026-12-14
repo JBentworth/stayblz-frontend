@@ -306,7 +306,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await page.getByRole("button", { name: "Open search" }).click();
   await page.getByRole("combobox", { name: "Search members, horses and racing records" }).fill("Anonymity");
   // The "see all members" row also contains the query. Wait for the catalog hit itself.
-  const suggestion = page.getByRole("group", { name: "From sale catalogs" }).getByRole("option", { name: /Anonymity/ });
+  const suggestion = page.getByRole("group", { name: "Sale catalogs" }).getByRole("option", { name: /Anonymity/ });
   await expect(suggestion).toBeVisible();
   await shot(page, "catalog-entry-search-390");
   await suggestion.click();
@@ -321,7 +321,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   const search = page.getByRole("combobox", { name: "Search members, horses and racing records" });
   await search.click();
   await search.fill("Anonymity");
-  const suggestionWide = page.getByRole("group", { name: "From sale catalogs" }).getByRole("option", { name: /Anonymity/ });
+  const suggestionWide = page.getByRole("group", { name: "Sale catalogs" }).getByRole("option", { name: /Anonymity/ });
   await expect(suggestionWide).toBeVisible();
   await shot(page, "catalog-entry-search-1280");
   await suggestionWide.click();

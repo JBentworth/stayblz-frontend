@@ -79,6 +79,15 @@ export default function BriefNotice({
   };
   useEffect(() => {
     if (!open) return;
+    document.documentElement.classList.add("has-corner-note");
+    return () => {
+      window.setTimeout(() => {
+        if (!document.querySelector(".brief-notice")) document.documentElement.classList.remove("has-corner-note");
+      }, 220);
+    };
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
     if (storageKey) markShown(storageKey);
     start(seconds * 1000);
     return () => window.clearTimeout(timer.current);
