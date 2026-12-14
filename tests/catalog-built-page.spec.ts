@@ -185,7 +185,8 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       if (horse.key === "rebuilt") {
         await expect(sheet.getByRole("heading", { name: "Sources" })).toBeVisible();
         await expect(sheet.getByText(/as of 2011 source/)).toBeVisible();
-        await expect(sheet.getByText("1st dam:", { exact: false })).toHaveCount(1);
+        await expect(sheet.getByRole("heading", { name: "1st dam" })).toHaveCount(1);
+        await expect(sheet.getByText(/Hansen · full sibling/).first()).toBeVisible();
       }
       await shoot(page, `catalog-page-${horse.key}-${width}`);
     }

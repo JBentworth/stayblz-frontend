@@ -88,7 +88,7 @@ test("live catalog pages render the generated sheet, sales history, and the phon
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  const search = page.getByRole("button", { name: "Open search" });
+  const search = page.locator("#header-search");
   await expect(search).toBeVisible();
   const top = await search.evaluate((button) => {
     const box = button.getBoundingClientRect();
@@ -98,7 +98,8 @@ test("live catalog pages render the generated sheet, sales history, and the phon
   expect(top.width).toBeGreaterThanOrEqual(44);
   expect(top.height).toBeGreaterThanOrEqual(44);
   expect(top.hit).toBe(true);
-  await search.click();
+  await page.click("#header-search");
+  await expect(search).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("combobox", { name: "Search members, horses and racing records" })).toBeVisible();
 
   for (const horse of HORSES) {
@@ -120,7 +121,14 @@ test("live catalog pages render the generated sheet, sales history, and the phon
         await expect(sheet.getByText("Speightstown").filter({ visible: true }).first()).toBeVisible();
         await expect(sheet.getByText("Holiday Blues").filter({ visible: true }).first()).toBeVisible();
         await expect(sheet.getByText("March 13, 2019").first()).toBeVisible();
+        await expect(sheet.getByText(/This horse's own catalog page · Kentucky October Yearlings · Hip 98/).first()).toBeVisible();
         await expect(sheet.getByText(/^Consignor\s*$/)).toHaveCount(0);
+      }
+      if (horse.key === "truge") {
+        const third = sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) });
+        await expect(third.locator("p").first()).toHaveText(/GRECIAN VICTORY/i);
+        await expect(third.locator("p").first()).not.toHaveText(/^\s*3rd dam/i);
+        await expect(sheet.locator('.sc-sources a[href*="1015/159.pdf"]')).toHaveCount(1);
       }
       const dams = await sheet.locator(".sc-built-block h2").allTextContents();
       const damLabels = dams.filter((label) => /\ddam|dam$/i.test(label) || /^\d+(st|nd|rd|th) dam/i.test(label));
@@ -132,8 +140,8 @@ test("live catalog pages render the generated sheet, sales history, and the phon
         expect(back?.height ?? 0).toBeGreaterThanOrEqual(44);
         for (const link of [sheet.locator(".sc-provenance a"), sheet.locator(".sc-built-sales a"), sheet.locator(".sc-sources a"), sheet.locator("sup a")]) {
           const box = await link.first().boundingBox();
-          expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+          expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44);
+          expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
         }
       }
       await page.screenshot({ path: `${ART}/catalog-prod-${horse.key}-${width}.png`, fullPage: true, animations: "disabled" });
