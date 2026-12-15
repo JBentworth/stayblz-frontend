@@ -347,14 +347,16 @@
   align-items: baseline;
   min-width: 0;
   font-family: var(--gx-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-  font-size: clamp(0.68rem, 3.2vw, 0.84rem);
+  font-size: 14px;
   line-height: 1.35;
 }
 .jc-address-text .is-head,
 .jc-address-text .is-tail {
   overflow: visible;
   text-overflow: clip;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
   max-width: 100%;
 }
 .jc-copied { grid-column: 1; grid-row: 2; font-size: 0.75rem; font-weight: 750; color: var(--gx-accent); }
@@ -373,7 +375,7 @@
   cursor: pointer;
 }
 @media (max-width: 800px) {
-  .jc-address-text { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 0.64rem; }
+  .jc-address-text { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 14px; }
 }
 .jc-copy:hover { background: var(--gx-hover); }
 .fw-icon-spacer { width: 44px; flex: none; }

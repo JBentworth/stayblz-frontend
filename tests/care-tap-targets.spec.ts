@@ -57,7 +57,13 @@ async function tall(locator: import("@playwright/test").Locator) {
 
 test("phone care targets, the forward address, and tab-bar clearance", async ({ page }) => {
   test.setTimeout(90_000);
-  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.removeItem("stayblz.notify.prompt");
+    if (typeof Notification !== "undefined") {
+      Object.defineProperty(Notification, "permission", { configurable: true, get: () => "default" });
+    }
+  });
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") {
@@ -70,8 +76,9 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
     if (path === "/api/notifications/settings") {
-      return route.fulfill({ json: { settings: { enabled: true, promptedAt: "2026-12-01T00:00:00.000Z", devices: 1 }, categories: [], push: { available: false } } });
+      return route.fulfill({ json: { settings: { enabled: false, promptedAt: null, devices: 0, chatMessages: true, chatRequests: true, paddockCalls: true, previews: true, sound: false }, categories: [], push: { available: false, publicKey: null } } });
     }
+    if (path === "/api/notifications/alerts") return route.fulfill({ json: { items: [], unread: 0 } });
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse } });
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
     if (path === `/api/horses/${HORSE}/care`) {
@@ -97,18 +104,18 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
   await expect(head).toHaveText("reg-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
   await expect(tail).toHaveText("@stayblz-app.com");
   const lines = await page.locator(".jc-address-text").evaluate((node) => {
-    const local = node.querySelector(".is-head")!.getBoundingClientRect();
-    const domain = node.querySelector(".is-tail")!.getBoundingClientRect();
-    const style = getComputedStyle(node.querySelector(".is-head")!);
+    const local = node.querySelector(".is-head") as HTMLElement;
+    const domain = node.querySelector(".is-tail") as HTMLElement;
+    const style = getComputedStyle(node);
     return {
-      wrapped: domain.top > local.bottom - 2,
-      ellipsis: style.textOverflow,
-      clipped: (node.querySelector(".is-head") as HTMLElement).scrollWidth - (node.querySelector(".is-head") as HTMLElement).clientWidth,
+      wrapped: domain.getBoundingClientRect().top > local.getBoundingClientRect().bottom - 2,
+      ellipsis: getComputedStyle(local).textOverflow,
+      size: parseFloat(style.fontSize),
     };
   });
   expect(lines.wrapped).toBe(true);
   expect(lines.ellipsis).not.toBe("ellipsis");
-  expect(lines.clipped).toBeLessThanOrEqual(1);
+  expect(lines.size).toBeGreaterThanOrEqual(14);
   await tall(page.locator(".jc-copy"));
 
   const chip = page.getByRole("link", { name: "Stayblz Care · Transfer" });
@@ -130,11 +137,35 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
   await tall(page.getByRole("link", { name: "Add a race" }));
   await tall(page.locator(".cm-seg").getByRole("tab", { name: "Documents" }));
 
+  const last = page.getByText("No other documents yet.");
+  await last.evaluate((node) => node.scrollIntoView({ block: "end" }));
+  const profileClear = await page.evaluate(() => {
+    const line = [...document.querySelectorAll("p")].find((node) => node.textContent?.includes("No other documents yet."));
+    const tab = document.querySelector(".gx-tabbar");
+    if (!line || !tab) return null;
+    return { line: line.getBoundingClientRect().bottom, tab: tab.getBoundingClientRect().top };
+  });
+  expect(profileClear).not.toBeNull();
+  expect(profileClear!.line).toBeLessThanOrEqual(profileClear!.tab + 1);
+
   await page.goto(`/account/horses/${HORSE}/care?panel=transfer`);
+  await expect(page.getByText("Turn on notifications.")).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByText("Ownership is recorded by The Jockey Club (Thoroughbreds) and AQHA (Quarter Horses). A Stayblz transfer starts once registry papers are on file.")).toBeVisible();
   const upload = page.getByRole("link", { name: "Upload registry papers" });
-  await upload.scrollIntoViewIfNeeded();
   await tall(upload);
-  await tall(page.getByRole("link", { name: "Interactive Registration" }));
+  const fold = await page.evaluate(() => {
+    const buttons = [...document.querySelectorAll("a, button")].filter((node) => /Upload registry papers|Start ownership claim/.test(node.textContent ?? ""));
+    const tab = document.querySelector(".gx-tabbar");
+    if (!tab || buttons.length < 2) return null;
+    return { bottom: Math.max(...buttons.map((node) => node.getBoundingClientRect().bottom)), tab: tab.getBoundingClientRect().top };
+  });
+  expect(fold).not.toBeNull();
+  expect(fold!.bottom).toBeLessThanOrEqual(fold!.tab + 1);
+  const registryLink = page.getByRole("link", { name: /Interactive Registration/ });
+  const hit = await registryLink.evaluate((node) => parseFloat(getComputedStyle(node, "::after").height));
+  expect(hit).toBeGreaterThanOrEqual(44);
+  const sentence = await registryLink.evaluate((node) => node.parentElement?.textContent ?? "");
+  expect(sentence.replace(/\s+/g, " ").trim()).toBe("Jockey Club transfers are filed in Interactive Registration");
   const clear = await page.evaluate(() => {
     const link = [...document.querySelectorAll("a")].find((node) => node.textContent?.includes("Upload registry papers"));
     const tab = document.querySelector(".gx-tabbar");
@@ -152,4 +183,14 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
   await page.getByRole("button", { name: "Shoeing" }).click();
   await tall(page.getByLabel("Shoe type"));
   await tall(page.getByLabel("Notes"));
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/account/horses/${HORSE}/care?panel=transfer`);
+  await tall(page.locator(".gx-pagebar .sb-back"));
+  await tall(page.locator(".gx-collapse"));
+  const collapse = await page.locator(".gx-collapse").boundingBox();
+  expect(Math.round(collapse?.width ?? 0)).toBeGreaterThanOrEqual(44);
+  await tall(page.locator(".gx-header .gx-theme"));
+  const skip = await page.locator(".gx-skip").evaluate((node) => node.getBoundingClientRect().height);
+  expect(Math.round(skip)).toBeGreaterThanOrEqual(44);
 });

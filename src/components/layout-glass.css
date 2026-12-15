@@ -167,9 +167,12 @@ html[data-theme="dark"] .gx-layer,
 .gx-skip {
   position: absolute;
   left: 16px;
-  top: -60px;
+  top: -80px;
   z-index: 100;
-  padding: 10px 16px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
   border-radius: 999px;
   background: var(--gx-accent);
   color: var(--gx-accent-ink);
@@ -398,14 +401,18 @@ html[data-theme="dark"] .gx-layer,
   cursor: pointer;
   flex: none;
 }
-.gx-theme::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -5px;
-  bottom: -5px;
+.gx-header .gx-theme {
+  height: 44px;
+  border: 0;
+  background: transparent;
 }
+.gx-header .gx-theme-track {
+  inset: 5px 0;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+}
+.gx-header .gx-theme-knob { top: 8px; }
 .gx-theme-track {
   position: absolute;
   inset: 0;
@@ -720,8 +727,8 @@ html[data-theme="dark"] .gx-layer,
   position: relative;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   flex: none;
   border-radius: 10px;
