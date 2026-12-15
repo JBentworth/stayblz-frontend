@@ -181,9 +181,9 @@ function stillOpen(doc: RegistryForm) {
   return doc.filing?.status !== "submitted" && doc.filing?.status !== "accepted";
 }
 
-/** A catalog page, a registry number, or papers on file means this horse is already registered. */
-function alreadyRegistered(horse: { registrationNumber?: string | null; registryDocumented?: boolean; catalog?: boolean }) {
-  return !!String(horse.registrationNumber ?? "").trim() || !!horse.registryDocumented || !!horse.catalog;
+/** A catalog page or registry papers on file means this horse is already registered. */
+function alreadyRegistered(horse: { registryDocumented?: boolean; catalog?: boolean }) {
+  return !!horse.registryDocumented || !!horse.catalog;
 }
 
 /** Months from a foaling year. A missing year is unknown, not a newborn. */

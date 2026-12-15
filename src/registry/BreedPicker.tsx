@@ -43,7 +43,7 @@ export default function BreedPicker({
   const [live, setLive] = useState(horse);
   if (breedIsLocked(horse)) return null;
   const named = live.breed.trim();
-  const onRecord = !!horse.registryDocumented || !!horse.catalog || !!String(horse.registrationNumber ?? "").trim();
+  const onRecord = !!horse.registryDocumented || !!horse.catalog;
   if (named && !editing) {
     return (
       <div className="breed-picker">
