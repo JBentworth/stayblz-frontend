@@ -310,8 +310,25 @@
 }
 .fw-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 12px 16px 8px; }
 .fw-bar > div { min-width: 0; flex: 1; }
-.fw-bar h2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.15rem; }
-.fw-step { margin: 2px 0 0; color: var(--gx-muted); font-size: 0.84rem; font-weight: 700; }
+.fw-bar h2 {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.25;
+  max-height: 2.5em;
+  font-size: 1.15rem;
+}
+.fw-step { margin: 2px 0 0; color: var(--gx-muted); font-size: 0.84rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 800px) {
+  .fw-step-name { display: none; }
+}
+.fw-discard { align-self: flex-start; min-height: 44px; margin-bottom: 8px; }
+.jc-forward { overflow-wrap: anywhere; }
+.jc-forward strong { overflow-wrap: anywhere; word-break: break-all; }
+.jc-forward .cm-btn { margin: 0 6px; min-height: 44px; }
 .fw-icon-spacer { width: 44px; flex: none; }
 .fw-meter-wrap { padding: 0 16px 8px; }
 .fw-meter { height: 4px; border-radius: 999px; background: var(--gx-field); overflow: hidden; }

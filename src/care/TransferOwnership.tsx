@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { community, errorText, type Person } from "../components/community/api";
 import BreedPicker, { type BreedPatch } from "../registry/BreedPicker";
@@ -61,6 +62,7 @@ export default function TransferOwnership({
   frozen,
   onBreed,
   confirmed = false,
+  onClaim,
 }: {
   horseId: string;
   horseName: string;
@@ -69,6 +71,7 @@ export default function TransferOwnership({
   frozen?: boolean;
   onBreed?: (patch: BreedPatch) => void;
   confirmed?: boolean;
+  onClaim?: () => void;
 }) {
   const { user } = useAuth();
   const breedCode = lockedBreed(breed);
@@ -297,11 +300,19 @@ export default function TransferOwnership({
           )}
         </>
       ) : status !== "registry_documented" || frozen ? (
-        <p className="care-note">
-          {frozen
-            ? "This horse is frozen. A transfer waits until that ends."
-            : "A transfer starts after registry papers are on file. A pending claim cannot start one."}
-        </p>
+        <div className="care-actions">
+          <p className="care-note">
+            {frozen
+              ? "This horse is frozen. A transfer waits until that ends."
+              : "A Stayblz transfer starts after registry papers are on file. A pending claim cannot start one. The Jockey Club or AQHA form is a separate registry filing."}
+          </p>
+          {!frozen && (
+            <>
+              {onClaim && <button type="button" className="cm-btn cm-btn-primary" onClick={onClaim}>Start ownership claim</button>}
+              <Link className="cm-btn" to={`/community/horses/${horseId}#horse-documents`}>Upload registry papers</Link>
+            </>
+          )}
+        </div>
       ) : (
         <form onSubmit={(e) => void start(e)}>
           <p className="care-note">You start it, or the buyer requests it. Both of you confirm. The buyer uploads the registry proof. Staff review is the fallback. Ownership changes only after a 72-hour hold with no dispute.</p>

@@ -105,16 +105,39 @@ export type WizardDraft = {
 
 const draftKey = (horseId: string, formKey: string) => `stayblz.filing.${horseId}.${formKey}`;
 
+/** A draft the wizard wrote on open: still on step 1, with no answers. That is not a filing in progress. */
+export function draftHasWork(draft: WizardDraft | null): boolean {
+  if (!draft) return false;
+  if (draft.index > 0 || draft.speed || draft.payment || draft.ir) return true;
+  return Object.values(draft.answers).some((value) => value.trim());
+}
+
 export function loadDraft(horseId: string, formKey: string): WizardDraft | null {
   try {
     const raw = localStorage.getItem(draftKey(horseId, formKey));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as WizardDraft;
     if (!parsed || typeof parsed.index !== "number") return null;
-    return { index: parsed.index, speed: parsed.speed || "", payment: parsed.payment === "hand" ? "hand" : "", answers: parsed.answers ?? {}, ir: !!parsed.ir };
+    const draft = { index: parsed.index, speed: parsed.speed || "", payment: parsed.payment === "hand" ? "hand" : "", answers: parsed.answers ?? {}, ir: !!parsed.ir } as WizardDraft;
+    if (!draftHasWork(draft)) {
+      localStorage.removeItem(draftKey(horseId, formKey));
+      return null;
+    }
+    return draft;
   } catch {
     return null;
   }
+}
+
+/** Drop blank filing drafts left in this browser. Real progress is kept. */
+export function clearEmptyDrafts(horseId: string) {
+  const prefix = `stayblz.filing.${horseId}.`;
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(prefix)) keys.push(key.slice(prefix.length));
+  }
+  for (const formKey of keys) loadDraft(horseId, formKey);
 }
 
 export function saveDraft(horseId: string, formKey: string, draft: WizardDraft) {

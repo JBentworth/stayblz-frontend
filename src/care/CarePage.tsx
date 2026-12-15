@@ -106,9 +106,9 @@ export default function CarePage() {
             <ClaimOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} confirmed={!!horse.breedConfirmed || horse.breedConfirmStatus === "confirmed" || !!horse.registryDocumented} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} onClaimed={(status: ClaimStatus) => setHorse((cur) => (cur ? { ...cur, ownershipStatus: status } : cur))} />
           )}
           {panel === "transfer" && lead && flags.transfers && (
-            <TransferOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} frozen={horse.ownershipFrozen} confirmed={!!horse.breedConfirmed || horse.breedConfirmStatus === "confirmed" || !!horse.registryDocumented} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />
+            <TransferOwnership horseId={horse.id} horseName={horse.name} breed={horse.breed} status={ownership} frozen={horse.ownershipFrozen} confirmed={!!horse.breedConfirmed || horse.breedConfirmStatus === "confirmed" || !!horse.registryDocumented} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} onClaim={() => setParams({ panel: "claim" })} />
           )}
-          {panel === "send" && lead && <SendPanel horseId={horse.id} horseName={horse.name} ownership={ownership} frozen={horse.ownershipFrozen} />}
+          {panel === "send" && lead && <SendPanel horseId={horse.id} horseName={horse.name} ownership={ownership} frozen={horse.ownershipFrozen} onClaim={() => setParams({ panel: "claim" })} />}
           {panel === "records" && (
             <CareRecords
               horseId={horse.id}

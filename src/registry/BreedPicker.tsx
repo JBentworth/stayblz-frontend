@@ -39,8 +39,25 @@ export default function BreedPicker({
   const [other, setOther] = useState(() => (currentChoice(horse.breed) === "other" ? horse.breed : ""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
   const [live, setLive] = useState(horse);
   if (breedIsLocked(horse)) return null;
+  const named = live.breed.trim();
+  if (named && !editing) {
+    return (
+      <div className="breed-picker">
+        <p className="care-kicker">Breed</p>
+        <div className="breed-set">
+          <span className="breed-chip">{named}</span>
+          <span>Not yet confirmed by registry</span>
+          <button type="button" className="cm-btn" onClick={() => setEditing(true)}>Edit</button>
+        </div>
+        {withConfirm && flags.breedConfirmation && lockedBreed(named) && (
+          <BreedConfirm horse={live} />
+        )}
+      </div>
+    );
+  }
 
   async function save(breed: string, next: ChoiceId) {
     const name = breed.trim();

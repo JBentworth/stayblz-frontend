@@ -99,7 +99,9 @@ export default function RegistrySection({ horse, onBreed, documentsOnly = false 
           {open ? (
             <FilingDraft horse={horse} doc={open} onClose={() => setOpen(null)} />
           ) : docs === null && !error ? (
-            <p role="status">Loading…</p>
+            <ul className="reg-skel" aria-busy="true" aria-label="Loading forms">
+              {Array.from({ length: 4 }, (_, index) => <li key={index} />)}
+            </ul>
           ) : listed.length === 0 ? (
             <div className="reg-empty">
               <p>No {tab === "transfer" ? "transfer" : "registration"} forms are listed yet.</p>

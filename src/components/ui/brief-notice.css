@@ -129,9 +129,11 @@
 /* Phones and tablets: just above the bottom tab bar, still small (never full width). */
 @media (max-width: 900px) {
   .corner-notes {
-    left: 10px;
-    bottom: calc(92px + var(--safe-bottom, 0px));
-    max-width: min(280px, calc(100vw - 20px));
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    bottom: calc(var(--gx-tabbar-space, 86px) + 8px);
+    align-items: stretch;
   }
   html.has-corner-note .gx-main,
   html.has-corner-note .cm-horse-page {

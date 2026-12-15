@@ -46,7 +46,15 @@
 .care-tabs button[aria-pressed="true"] {
   background: var(--gx-surface-solid, #fff); color: var(--gx-text);
   box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.22), inset 0 0 0 1px var(--gx-line);
+  scroll-margin-inline: 12px;
 }
+.breed-set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
+.breed-chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--gx-accent) 14%, transparent); font-weight: 750; }
+.care-skel, .reg-skel { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.care-skel li, .reg-skel li { display: grid; gap: 8px; min-height: 64px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--gx-field, #eef2f7) 80%, transparent); }
+.care-skel span, .reg-skel li::before, .reg-skel li::after { content: ""; display: block; height: 12px; border-radius: 999px; background: color-mix(in srgb, var(--gx-text, #111) 8%, transparent); }
+.care-skel span:first-child { width: 46%; }
+.care-skel span:last-child { width: 72%; }
 .care-pick { display: grid; gap: 8px; min-width: 0; }
 .care-seg {
   display: flex; gap: 4px; min-width: 0; padding: 4px; border-radius: 16px;

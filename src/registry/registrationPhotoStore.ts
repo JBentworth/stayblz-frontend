@@ -121,6 +121,11 @@ export function registrationPhotos(horseId: string) {
   return current(horseId);
 }
 
+export function resetRegistrationPhotos(horseId: string) {
+  byHorse.set(horseId, blank());
+  emit(horseId);
+}
+
 export function patchRegistrationPhotos(
   horseId: string,
   patch: Partial<RegistrationPhotoState> | ((state: RegistrationPhotoState) => RegistrationPhotoState),
