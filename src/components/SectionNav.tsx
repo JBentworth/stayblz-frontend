@@ -11,10 +11,13 @@ export default function SectionNav({
   label,
   links,
   linkState,
+  variant = "links",
 }: {
   label: string;
   links: SectionLink[];
   linkState?: Record<string, string>;
+  /** Glass segments for account pages. The underline bar stays the default. */
+  variant?: "links" | "segments";
 }) {
   const bar = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
@@ -40,7 +43,7 @@ export default function SectionNav({
     };
   }, [links]);
   return (
-    <nav ref={bar} className={`section-nav${more ? " has-more" : ""}`} aria-label={label}>
+    <nav ref={bar} className={`section-nav${variant === "segments" ? " is-segments" : ""}${more ? " has-more" : ""}`} aria-label={label}>
       {links.map((link) => (
         <NavLink key={link.to} to={link.to} end state={linkState}>
           {link.label}

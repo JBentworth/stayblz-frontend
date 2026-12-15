@@ -192,15 +192,25 @@ export function HorseCard({
   const age = horse.foaledYear ? `${new Date().getFullYear() - horse.foaledYear} yrs` : null;
   const flags = useFeatures();
   const [live, setLive] = useState(horse);
+  const [photoReady, setPhotoReady] = useState(false);
   useEffect(() => setLive(horse), [horse]);
+  useEffect(() => setPhotoReady(false), [horse.coverImageId]);
+  if (!horse.name || !horse.stats) {
+    return (
+      <div className="cm-skeleton gx-glass is-card" aria-busy="true" aria-label="Loading horse">
+        <span className="cm-sk cm-sk-a" />
+        <span className="cm-sk cm-sk-b" />
+        <span className="cm-sk cm-sk-c" />
+      </div>
+    );
+  }
   return (
     <article className="cm-horse gx-glass">
       <Link to={`/community/horses/${horse.id}`} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
+        {(!horse.coverImageId || !photoReady) && <span className="cm-horse-placeholder" aria-hidden="true"><Icon.Horse /></span>}
         {horse.coverImageId ? (
-          <img src={horseImageUrl(horse.coverImageId)} alt="" loading="lazy" />
-        ) : (
-          <span className="cm-horse-placeholder" aria-hidden="true"><Icon.Horse /></span>
-        )}
+          <img src={horseImageUrl(horse.coverImageId)} alt="" loading="lazy" onLoad={() => setPhotoReady(true)} />
+        ) : null}
         <StatusBadge status={horse.status} />
         {!!horse.imageCount && horse.imageCount > 1 && (
           <span className="cm-photo-count" aria-label={`${horse.imageCount} photos`}><Icon.Photo /> {horse.imageCount}</span>

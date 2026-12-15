@@ -173,18 +173,43 @@ export function jcProgressKey(horseId: string, formKey: string) {
   return `stayblz.jc-progress.${horseId}.${formKey}`;
 }
 
-/** The one form File next should open. Unregistered horses start registration. A transfer in progress starts the transfer. */
+function isFoalReport(doc: RegistryForm) {
+  return /live foal|foal report/i.test(`${doc.key} ${doc.title}`);
+}
+
+function stillOpen(doc: RegistryForm) {
+  return doc.filing?.status !== "submitted" && doc.filing?.status !== "accepted";
+}
+
+/** Months from a foaling year. A missing year is unknown, not a newborn. */
+function yearMonths(year: number | null | undefined, now = new Date()) {
+  if (!year || year < 1980) return null;
+  return (now.getFullYear() - year) * 12 + now.getMonth();
+}
+
+/**
+ * The one form File next should open. A transfer in progress starts the transfer.
+ * An unregistered horse starts a registration application. A live foal report opens
+ * only in the foaling month. Anything else stays on the form list.
+ */
 export function nextFiling(
   forms: RegistryForm[],
-  horse: { registrationNumber?: string | null; ownershipStatus?: string | null; status?: string },
+  horse: { registrationNumber?: string | null; ownershipStatus?: string | null; status?: string; foaledYear?: number | null },
 ): RegistryForm | null {
   if (!forms.length) return null;
   const transfer = forms.find((doc) => /transfer/i.test(`${doc.key} ${doc.title}`));
-  const registration = forms.find((doc) => needsIdentity(doc));
   const pendingTransfer = /transfer/i.test(`${horse.ownershipStatus ?? ""} ${horse.status ?? ""}`);
-  if (pendingTransfer && transfer && transfer.filing?.status !== "submitted" && transfer.filing?.status !== "accepted") return transfer;
-  if (!String(horse.registrationNumber ?? "").trim() && registration) return registration;
-  return forms.find((doc) => !doc.filing || doc.filing.status === "draft" || doc.filing.status === "downloaded") ?? registration ?? forms[0];
+  if (pendingTransfer && transfer && stillOpen(transfer)) return transfer;
+  const months = yearMonths(horse.foaledYear);
+  const newborn = months !== null && months < 1;
+  const registered = String(horse.registrationNumber ?? "").trim();
+  if (!registered) {
+    const registration = forms.find((doc) => needsIdentity(doc) && !isFoalReport(doc) && stillOpen(doc));
+    if (registration) return registration;
+    const foal = forms.find((doc) => isFoalReport(doc) && stillOpen(doc));
+    return newborn && foal ? foal : null;
+  }
+  return forms.find((doc) => stillOpen(doc) && (!isFoalReport(doc) || newborn) && (!doc.filing || doc.filing.status === "draft" || doc.filing.status === "downloaded")) ?? null;
 }
 
 export function copyRows(horse: HorseDetail, markings: string, answers: Record<string, string>) {

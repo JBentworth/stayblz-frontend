@@ -121,7 +121,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: clip;
 }
 .care-kind-short { display: none; }
-@media (max-width: 360px) {
+@media (max-width: 480px) {
   .care-kinds button[data-kind="health"] .care-kind-full { display: none; }
   .care-kinds button[data-kind="health"] .care-kind-short { display: inline; }
 }

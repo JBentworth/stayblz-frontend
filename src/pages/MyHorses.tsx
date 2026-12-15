@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AccountHeader from "./account/AccountNav";
 import HorseEditor from "../components/community/HorseEditor";
@@ -38,6 +38,8 @@ export default function MyHorses() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState("");
   const [filter, setFilter] = useState("");
+  const filters = useRef<HTMLDivElement>(null);
+  const [filterFade, setFilterFade] = useState(false);
   const [sharing, setSharing] = useState<Horse | null>(null);
   const editing = params.get("edit");
   const editTab = (params.get("tab") as "details" | "photos" | "records" | "owners" | null) ?? "details";
@@ -107,9 +109,27 @@ export default function MyHorses() {
     { starts: 0, wins: 0, earnings: 0 },
   );
   const statuses = [...new Set((horses ?? []).map((h) => h.status))];
+  useEffect(() => {
+    const el = filters.current;
+    if (!el) return;
+    const measure = () => {
+      const overflow = el.scrollWidth > el.clientWidth + 1;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+      setFilterFade(overflow && !atEnd);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    el.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", measure);
+    };
+  }, [statuses.join("|"), horses]);
 
   return (
     <div className="cm cm-my">
+      <div id="page-note-slot" />
       <AccountHeader title="My horses" intro="Your horse inventory: profiles, photos and race records, shared the way you choose." />
 
       <section className="cm-summary gx-glass">
@@ -160,7 +180,7 @@ export default function MyHorses() {
           <header className="cm-section-head">
             <h2 id="cm-inventory-title">Inventory</h2>
             {statuses.length > 1 && (
-              <div className="cm-seg" role="group" aria-label="Filter by status">
+              <div ref={filters} className={`cm-seg${filterFade ? " has-more" : ""}`} role="group" aria-label="Filter by status">
                 <button type="button" aria-pressed={!filter} onClick={() => setFilter("")}>All</button>
                 {statuses.map((s) => (
                   <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}>

@@ -24,7 +24,7 @@ export default function AccountHeader({ title, intro }: { title: string; intro: 
         </p>
         <p className="sub">{intro}</p>
       </header>
-      <SectionNav label="Account sections" links={links} />
+      <SectionNav label="Account sections" links={links} variant="segments" />
     </>
   );
 }

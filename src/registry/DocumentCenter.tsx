@@ -89,8 +89,16 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
   useEffect(() => {
     if (autoOpened.current || !groups || params.get("file") !== "next") return;
     const list = groups.flatMap((group) => group.documents.map((doc) => ({ ...doc, category: group.category })));
-    const next = nextFiling(list, horse);
-    if (!next) return;
+    const drafted = list.find((doc) => loadDraft(horse.id, doc.key));
+    const next = drafted ?? nextFiling(list, horse);
+    if (!next) {
+      autoOpened.current = true;
+      document.getElementById("horse-documents")?.scrollIntoView({ block: "start" });
+      const copy = new URLSearchParams(params);
+      copy.delete("file");
+      setParams(copy, { replace: true });
+      return;
+    }
     autoOpened.current = true;
     setWizard(next);
     const copy = new URLSearchParams(params);
@@ -204,20 +212,22 @@ function FileNext({
   forms: RegistryForm[];
   onStart: (doc: RegistryForm) => void;
 }) {
-  const next = nextFiling(forms, horse);
+  const drafted = forms.find((doc) => loadDraft(horse.id, doc.key));
+  const next = drafted ?? nextFiling(forms, horse);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => { setSlot(document.getElementById("file-next-slot")); }, [horse.id, next?.key]);
-  if (!next) return null;
-  const resume = !!loadDraft(horse.id, next.key);
+  const resume = !!next && !!loadDraft(horse.id, next.key);
   const jc = isJockeyClub(registry);
-  const kind = /transfer/i.test(`${next.key} ${next.title}`)
-    ? "Transfer"
-    : needsIdentity(next)
-      ? (jc ? "Jockey Club registration" : "AQHA registration")
-      : titleCase(next.title);
+  const kind = !next
+    ? "Choose a form"
+    : /transfer/i.test(`${next.key} ${next.title}`)
+      ? "Transfer"
+      : needsIdentity(next)
+        ? (jc ? "Jockey Club registration" : "AQHA registration")
+        : titleCase(next.title);
   const control = (
     <div className="fw-next">
-      <button type="button" className="cm-btn cm-btn-primary" onClick={() => onStart(next)}>
+      <button type="button" className="cm-btn cm-btn-primary" onClick={() => (next ? onStart(next) : document.getElementById("horse-documents")?.scrollIntoView({ block: "start" }))}>
         <span>{resume ? "Continue filing" : "File next"}</span>
         <small>{kind}</small>
       </button>
