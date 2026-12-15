@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import InvoiceView from "../components/billing/InvoiceView";
 import PayDialog from "../components/billing/PayDialog";
+import PrintInvoice from "../components/billing/PrintInvoice";
 import { billingApi, type Invoice } from "../components/billing/billingApi";
 import { ApiError } from "../api";
 import StatusPage from "../components/status/StatusPage";
@@ -84,9 +85,7 @@ export default function BillingInvoice() {
               )}
               {invoice.inFlight && <span className="bl-pill is-info">Payment clearing</span>}
               {invoice.autopay && invoice.status === "open" && <span className="bl-pill is-info">Autopay is on</span>}
-              <button type="button" className="btn btn-quiet" onClick={() => window.print()}>
-                Print or save as PDF
-              </button>
+              <PrintInvoice invoice={invoice} />
             </>
           }
         />

@@ -246,6 +246,8 @@ export const invoiceStatusLabel = (i: Pick<Invoice, "status" | "dueOn" | "inFlig
     } as Record<string, { text: string; tone: string }>
   )[i.status];
 };
+/** The small print on every invoice and receipt, on the page and in the PDF. */
+export const testNote = (i: Pick<Invoice, "status">) => `Test mode: this ${i.status === "paid" ? "receipt" : "invoice"} is from Stayblz's billing test. No real money moved.`;
 export const subStatusLabel = (s: Subscription) => {
   if (s.status === "active" && s.cancelAtPeriodEnd) return { text: "Ending", tone: "warn" };
   if (s.status === "trialing" && s.cancelAtPeriodEnd) return { text: "Trial ending", tone: "warn" };
@@ -311,11 +313,8 @@ export const billingApi = {
   removeAutopay: (stableId: string) => api.post<{ ok: true }>("/api/billing/autopay/remove", { stableId }),
 };
 
-/** Downloads a CSV the API makes (with the session), as a file. */
-export async function downloadCsv(path: string, fallbackName: string, headers?: Record<string, string>) {
-  const res = await apiRaw(path, { headers });
-  const blob = await res.blob();
-  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
+/** Saves a file made in the browser to the device's downloads. */
+export function saveFile(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -323,5 +322,14 @@ export async function downloadCsv(path: string, fallbackName: string, headers?: 
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Phones can take a while to start reading it.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Downloads a CSV the API makes (with the session), as a file. */
+export async function downloadCsv(path: string, fallbackName: string, headers?: Record<string, string>) {
+  const res = await apiRaw(path, { headers });
+  const blob = await res.blob();
+  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
+  saveFile(blob, name);
 }

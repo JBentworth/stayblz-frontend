@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { categoryLabel, channelLabel, dateText, invoiceStatusLabel, methodLabel, money, offlineLabel, percent, type Invoice } from "./billingApi";
+import { categoryLabel, channelLabel, dateText, invoiceStatusLabel, methodLabel, money, offlineLabel, percent, testNote, type Invoice } from "./billingApi";
 
-/** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly. */
+/** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly.
+ *  invoicePdf.ts makes the same document as a file: change one, change the other. `showFees` is for the stable's screen
+ *  only: what Stayblz keeps is never printed or in the PDF, because the stable may pass those on to its client. */
 export default function InvoiceView({ invoice, actions, showFees = false }: { invoice: Invoice; actions?: ReactNode; showFees?: boolean }) {
   const status = invoiceStatusLabel(invoice);
   const lines = invoice.lines ?? [];
@@ -155,7 +157,7 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
                   {p.status === "failed" && p.failureMessage ? `: ${p.failureMessage}` : ""}
                 </span>
                 <strong>{money(p.amount)}</strong>
-                {showFees && p.status === "succeeded" && p.fee !== undefined && p.fee > 0 && <small>Stayblz fee {money(p.fee)} · you get {money(p.amount - p.fee)}</small>}
+                {showFees && p.status === "succeeded" && p.fee !== undefined && p.fee > 0 && <small className="bl-no-print">Stayblz fee {money(p.fee)} · you get {money(p.amount - p.fee)}</small>}
                 {p.refunded > 0 && <small>Refunded {money(p.refunded)}</small>}
               </li>
             ))}
@@ -163,7 +165,7 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
         </section>
       )}
       {actions && <div className="bl-invoice-actions">{actions}</div>}
-      <p className="bl-fineprint">Test mode: this {invoice.status === "paid" ? "receipt" : "invoice"} is from Stayblz's billing test. No real money moved.</p>
+      <p className="bl-fineprint">{testNote(invoice)}</p>
     </article>
   );
 }
