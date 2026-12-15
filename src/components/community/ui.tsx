@@ -6,6 +6,7 @@ import { useAuth } from "../../auth";
 import { isShareablePost } from "../../share/links";
 import { warmFramedCards } from "../../share/warmCard";
 import { ShareButton } from "../../share/ShareButton";
+import { HorseProfileShare } from "../../share/HorseProfileShare";
 import "../../care/care.css";
 import BreedConfirm from "../../registry/BreedConfirm";
 import BreedPicker, { breedIsLocked } from "../../registry/BreedPicker";
@@ -180,13 +181,11 @@ export function HorseCard({
   horse,
   showOwnerTools,
   onEdit,
-  onShare,
   careHref,
 }: {
   horse: Horse;
   showOwnerTools?: boolean;
   onEdit?: () => void;
-  onShare?: () => void;
   careHref?: string;
 }) {
   const age = horse.foaledYear ? `${new Date().getFullYear() - horse.foaledYear} yrs` : null;
@@ -212,13 +211,9 @@ export function HorseCard({
       <div className="cm-horse-body">
         <div className="cm-horse-title">
           <h3><Link to={`/community/horses/${horse.id}`}>{horse.name}</Link></h3>
-          {showOwnerTools && (onEdit || onShare) && (
+          {showOwnerTools && (
             <span className="cm-horse-tools">
-              {onShare && (
-                <button type="button" className="cm-icon-btn" onClick={onShare} aria-label={`Share ${horse.name} to the Feed`} title="Share to Feed">
-                  <Icon.Share />
-                </button>
-              )}
+              <HorseProfileShare horse={horse} appearance="icon" />
               {onEdit && (
                 <button type="button" className="cm-icon-btn" onClick={onEdit} aria-label={`Edit ${horse.name}`} title="Edit">
                   <Icon.Edit />

@@ -1,4 +1,31 @@
 .dc { min-width: 0; scroll-margin-top: 96px; }
+.dc-disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dc-disclosure-copy { display: grid; gap: 2px; min-width: 0; }
+.dc-disclosure-copy strong { font-size: 1.05rem; letter-spacing: -0.02em; }
+.dc-disclosure-copy small { color: var(--gx-muted); font-size: 0.84rem; }
+.dc-chevron { flex: none; transition: transform 220ms ease; }
+.dc-disclosure[aria-expanded="true"] .dc-chevron { transform: rotate(180deg); }
+.dc-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms ease; }
+.dc-fold.is-open { grid-template-rows: 1fr; }
+.dc-fold-inner { overflow: hidden; min-height: 0; display: grid; gap: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .dc-fold, .dc-chevron { transition: none; }
+}
 .dc h2, .dc h3, .dc h4 { margin: 0; letter-spacing: -0.02em; }
 .dc h3 { font-size: 0.95rem; }
 .dc-groups, .dc-detail, .dc-vault, .dc-values { display: grid; gap: 12px; min-width: 0; }
