@@ -132,6 +132,8 @@ export class LocalMedia {
   switchFailed: "mic" | "cam" | null = null;
   /** The person switched the camera or microphone themselves (before the call: remembered for next time). */
   onChoice: ((kind: "mic" | "cam", on: boolean) => void) | null = null;
+  /** In a call: may this be opened again without a tap? Not when a host switched it off for everyone meanwhile. */
+  mayReopen: ((kind: "mic" | "cam") => boolean) | null = null;
 
   constructor() {
     navigator.mediaDevices?.addEventListener?.("devicechange", this.onDeviceChange);
@@ -380,7 +382,11 @@ export class LocalMedia {
           const track = kind === "mic" ? this.micTrack : this.camTrack;
           // A person who said no isn't asked again by us; watchPermissions and the buttons cover a change of mind.
           const no = ["blocked", "insecure", "missing"].includes(this.problems[kind] ?? "");
-          return this.want[kind] && !no && (!track || track.readyState === "ended" || track.muted);
+          if (!this.want[kind] || no || (track && track.readyState !== "ended" && !track.muted)) return false;
+          if (this.mayReopen?.(kind) !== false) return true;
+          // The host's "off" stands, also after they allow it again: the person turns it on themselves.
+          this.want[kind] = false;
+          return false;
         };
         if (gone("cam")) {
           this.reopenedAt.cam = Date.now();

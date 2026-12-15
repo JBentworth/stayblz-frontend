@@ -241,6 +241,7 @@ export class PaddockCall implements ActiveCall {
     });
     this.channel.setBatchChars(answer.signalBatch);
     this.media.onScreenEnded = () => this.sendState();
+    this.media.mayReopen = (kind) => this.buildAllowed()[kind];
     this.unsubscribeMedia = media.subscribe(() => {
       for (const r of this.remotes.values()) r.link.updateTracks();
       this.sendState();
@@ -371,8 +372,9 @@ export class PaddockCall implements ActiveCall {
     }
   }
 
+  /** `want` counts too: a phone may have taken the device away for a moment, and it must not come back on after this. */
   private onControl(action: string | undefined) {
-    if (action === "mute" && this.media.micOn) {
+    if (action === "mute" && (this.media.micOn || this.media.want.mic)) {
       void this.media.setMic(false);
       this.toast({ kind: "warn", text: "A host muted your microphone. Unmute when you want to talk." }, 6_000);
     } else if (action === "lower-hand" && this.hand) {
@@ -382,7 +384,7 @@ export class PaddockCall implements ActiveCall {
     } else if (action === "stop-screen" && this.media.screenTrack) {
       this.media.stopScreen();
       this.toast({ kind: "warn", text: "A host stopped your presentation." }, 5_000);
-    } else if (action === "stop-cam" && this.media.camOn) {
+    } else if (action === "stop-cam" && (this.media.camOn || this.media.want.cam)) {
       void this.media.setCam(false);
       this.toast({ kind: "warn", text: "A host turned off your camera." }, 6_000);
     }

@@ -217,7 +217,7 @@ for (const width of [390, 768, 1280, 1440]) {
       }
       return [...counts.values()];
     });
-    expect(kindRows, `kind grid at ${width}`).toEqual([4, 3]);
+    expect(kindRows, `kind grid at ${width}`).toEqual([3, 3, 1]);
     await expect(page.getByText("Upload file")).toBeVisible();
     await expect(page.getByRole("button", { name: "Date, choose a date" })).toBeVisible();
 

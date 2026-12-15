@@ -628,7 +628,12 @@ test("screens stay inside the viewport and controls stay tappable", async ({ pag
         for (const detail of details) findings.push({ screen: screen.name, path: screen.path, width, where, kind: "overlap", detail });
       };
       note("top", await page.evaluate(MEASURE, "start"));
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      // Some pages (a horse's profile) scroll inside the app, not the window: go to the end of both.
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        for (const el of document.querySelectorAll<HTMLElement>(".gx-main, .gx-main *"))
+          if (el.clientHeight > innerHeight / 2 && el.scrollHeight > el.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight;
+      });
       note("bottom", await page.evaluate(MEASURE, "end"));
       await page.keyboard.press("Escape").catch(() => undefined);
     }

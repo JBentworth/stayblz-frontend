@@ -679,6 +679,8 @@ test("a signed-out visit asks once and never gets a 401", async ({ page }) => {
 test("a returning member is let in by the session check, and the pass is renewed before it runs out", async ({ page }) => {
   const asked: string[] = [];
   await page.addInitScript(() => localStorage.setItem("stayblz.session", "1"));
+  // Everything else is signed in too: a 401 from another route also renews the pass, and only the keeper is counted here.
+  await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
   await page.route("**/api/auth/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     asked.push(path);

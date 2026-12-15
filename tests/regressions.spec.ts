@@ -26,8 +26,8 @@ test("racing pages distinguish an empty result from loading", async ({
   page,
 }) => {
   const cases: [string, RegExp][] = [
-    ["entries", /No racing published for/],
-    ["results", /No racing published for/],
+    ["entries", /No race cards for/],
+    ["results", /No results for/],
     ["speed-figures", /Speed figures aren't available yet/],
     ["stakes", /No upcoming stakes published/],
     ["statistics", /No official results for these filters yet/],

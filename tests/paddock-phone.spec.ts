@@ -247,6 +247,39 @@ test("camera and microphone come back after another app took them", async ({ bro
   for (const p of [ivy, hana]) await p.context().close();
 });
 
+test("a host's \"off\" stands when the phone gives the camera and microphone back", async ({ browser }) => {
+  const server = paddockServer();
+  const meeting = server.addMeeting({ hostId: HANA.id, hostName: HANA.displayName, title: "Barn huddle", invitees: [IVY.id] });
+  const hana = await phone(browser, server, HANA, `/paddock/${meeting.code}`);
+  await goIn(hana);
+  const ivy = await phone(browser, server, IVY, `/paddock/${meeting.code}`);
+  await playing(preview(ivy));
+  await goIn(ivy);
+  await playing(ivy.locator(".pd-tile.is-me video"));
+  const away = (hidden: boolean) =>
+    ivy.evaluate((h) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (h ? "hidden" : "visible") });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  // A phone call takes both away. Meanwhile the host switches cameras and microphones off for everyone.
+  await away(true);
+  await ivy.evaluate(() => {
+    const track = window.phoneCamera.live.at(-1)!;
+    track.stop();
+    track.dispatchEvent(new Event("ended"));
+  });
+  await hana.locator(".pd-dock").getByRole("button", { name: "More options" }).click();
+  await hana.getByRole("menuitem", { name: /Host/ }).click();
+  await hana.getByRole("switch", { name: /Turn on their video/ }).uncheck();
+  await expect(ivy.getByText(/turned off cam for everyone/)).toBeAttached();
+  const before = await ivy.evaluate(() => window.phoneCamera.asks.length);
+  await away(false);
+  await ivy.waitForTimeout(1500);
+  expect(await ivy.evaluate(() => window.phoneCamera.asks.length)).toBe(before);
+  await expect(ivy.locator(".pd-tile.is-me video")).toHaveCount(0);
+  for (const p of [ivy, hana]) await p.context().close();
+});
+
 // ————— Nothing covers anything —————
 const boxOf = async (l: Locator) => {
   const b = await l.boundingBox();
