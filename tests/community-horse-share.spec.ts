@@ -93,18 +93,17 @@ async function mockApp(page: Page, posts: unknown[] = [post()]) {
   return state;
 }
 
-test("My horses: sharing a private horse asks to make it visible, then posts it with the caption", async ({ page }) => {
+test("My horses: the share icon offers the public profile link and does not post the horse to the Feed", async ({ page }) => {
   const state = await mockApp(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/account/horses");
-  await page.getByRole("button", { name: "Share Midnight Runner to the Feed" }).click();
-  const dialog = page.getByRole("dialog", { name: "Share Midnight Runner to the Feed" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByText("Only you can see this horse.")).toBeVisible();
-  await dialog.getByLabel("Caption (optional)").fill("Meet our colt");
-  await dialog.getByRole("button", { name: "Make visible to everyone & share" }).click();
-  await expect(dialog.getByText("is on the Feed.")).toBeVisible();
-  expect(state.shares).toEqual([{ body: "Meet our colt", visibility: "members", makeVisible: true }]);
-  await expect(dialog.getByRole("link", { name: "View in Feed" })).toHaveAttribute("href", "/community");
+  await page.getByRole("button", { name: "Share Midnight Runner" }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByText("Only people with access can open this link.")).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Copy link" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Share Midnight Runner to the Feed" })).toHaveCount(0);
+  expect(state.shares).toEqual([]);
 });
 
 test("Feed: a shared horse shows name, breed, a main picture with thumbnails and +N, and opens the floating viewer", async ({ page }) => {

@@ -389,6 +389,7 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
   await expect(sheet.getByText("Forward the registry's confirmation to this address from your own mail.")).toBeVisible();
   await sheet.getByRole("button", { name: "Close" }).click();
 
+  await page.getByRole("button", { name: /Registration documents/ }).click();
   await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Register" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Registration Application/i })).toBeVisible();
@@ -483,6 +484,7 @@ test("mobile screenshot set", async ({ page }) => {
 
   await page.goto(`/community/horses/${cardHorse}`);
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Registration documents/ }).click();
   await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Register" })).toHaveCount(0);
   if (existsSync(ART)) {
@@ -560,6 +562,7 @@ test("filing screen at phone width", async ({ page }) => {
   await page.goto(`/community/horses/${cardHorse}`);
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "April Foal", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Registration documents/ }).click();
   await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
   const sheet = await page.locator(".cm-horse-page").boundingBox();
   const bar = await page.locator(".gx-tabbar").boundingBox();

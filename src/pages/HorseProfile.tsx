@@ -23,6 +23,7 @@ import DocumentCenter from "../registry/DocumentCenter";
 import RegistrySection from "../registry/RegistrySection";
 import BreedConfirm from "../registry/BreedConfirm";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
+import { HorseProfileShare } from "../share/HorseProfileShare";
 import { HorseViewer } from "../components/community/HorseShare";
 import { HorseWorkouts } from "../components/tv/WorkoutRows";
 import AuctionHistory from "../components/auction/AuctionHistory";
@@ -174,8 +175,10 @@ export default function HorseProfile() {
         <div className="cm-horse-identity">
           <div className="cm-horse-identity-top">
             <StatusBadge status={horse.status} />
-            {(horse.mine || (flags.ownershipStates && horse.careAccess === "provider")) && (
-              <div className="cm-horse-actions">
+            <div className="cm-horse-actions">
+              <HorseProfileShare horse={horse} appearance="button" />
+              {(horse.mine || (flags.ownershipStates && horse.careAccess === "provider")) && (
+                <>
                 {flags.ownershipStates && (horse.mine || horse.careAccess === "provider") && (
                   <Link className="cm-btn" to={`/account/horses/${horse.id}/care`}>Care</Link>
                 )}
@@ -184,8 +187,9 @@ export default function HorseProfile() {
                     <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
                   </Link>
                 )}
-              </div>
-            )}
+                </>
+              )}
+            </div>
           </div>
           <h1>{horse.name}</h1>
           <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>

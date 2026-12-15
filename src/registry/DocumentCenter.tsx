@@ -46,6 +46,25 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
   const [params, setParams] = useSearchParams();
   const autoOpened = useRef(false);
   const flags = useFeatures();
+  const [expanded, setExpanded] = useState(() => typeof window !== "undefined" && window.location.hash === "#horse-documents");
+
+  useEffect(() => {
+    const openFromHash = () => {
+      if (window.location.hash === "#horse-documents") setExpanded(true);
+    };
+    const openFromLink = (event: MouseEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const link = target?.closest("a[href='#horse-documents'], a[href$='#horse-documents']");
+      if (link) setExpanded(true);
+    };
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    document.addEventListener("click", openFromLink);
+    return () => {
+      window.removeEventListener("hashchange", openFromHash);
+      document.removeEventListener("click", openFromLink);
+    };
+  }, []);
 
   function load() {
     let live = true;
@@ -100,12 +119,34 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
 
   if (hidden) return null;
 
+  const files = vault?.length ?? 0;
+  const summary = vault === null
+    ? "Loading"
+    : files === 1
+      ? "1 on file"
+      : files > 1
+        ? `${files} on file`
+        : horse.registryDocumented
+          ? "Registry papers on file"
+          : "None yet";
+
   return (
     <section className="cm-card gx-glass dc" id="horse-documents" aria-labelledby="dc-title">
+      <button type="button" className="dc-disclosure" aria-expanded={expanded} aria-controls="dc-panel" onClick={() => setExpanded((value) => !value)}>
+        <span className="dc-disclosure-copy">
+          <strong id="dc-title">Registration documents</strong>
+          <small>{summary}</small>
+        </span>
+        <svg className="dc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      <div id="dc-panel" className={`dc-fold${expanded ? " is-open" : ""}`}>
+        <div className="dc-fold-inner">
       <RegistrationPhotos horseId={horse.id} />
       <div>
         <p className="care-kicker">Documents</p>
-        <h2 id="dc-title">{registry === "AQHA" ? "AQHA forms" : registry === "JC" || registry === "Jockey Club" ? "Jockey Club forms" : "Registry forms"}</h2>
+        <h2 id="dc-forms-title">{registry === "AQHA" ? "AQHA forms" : registry === "JC" || registry === "Jockey Club" ? "Jockey Club forms" : "Registry forms"}</h2>
       </div>
       {error && <p className="cm-error" role="alert">{error}</p>}
       {needBreed && <BreedChoice horse={horse} onSaved={onBreed} />}
@@ -180,6 +221,8 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
       )}
       <Vault horseId={horse.id} files={vault} onChange={setVault} />
       <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
+        </div>
+      </div>
       {wizard && (
         <Suspense fallback={<p role="status">Opening the filing…</p>}>
           <FilingWizard horse={horse} doc={wizard} registry={registry} onClose={() => setWizard(null)} onSubmitted={() => load()} onJcOpened={() => {

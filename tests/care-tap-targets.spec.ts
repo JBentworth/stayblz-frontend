@@ -218,6 +218,7 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${HORSE}`);
+  await page.getByRole("button", { name: /Registration documents/ }).click();
   await tall(page.locator(".jc-copy"));
 
   const chip = page.getByRole("link", { name: "Stayblz Care · Transfer" });
