@@ -113,7 +113,7 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
     return route.fulfill({ json: {} });
   });
 
-  for (const width of [320, 360, 390, 414]) {
+  for (const width of [320, 360, 390, 414, 768, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(`/community/horses/${HORSE}`);
     const field = page.locator(".jc-address");
@@ -135,18 +135,50 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
         buttonHeight: buttonBox.height,
         domainOwnLine: tailBox.top >= headBox.bottom - 1,
         font: parseFloat(getComputedStyle(node.querySelector(".jc-address-text")!).fontSize),
-        wrap: getComputedStyle(head).overflowWrap,
+        wrap: getComputedStyle(head).wordBreak,
         overflow: head.scrollWidth - head.clientWidth,
+        firstLine: (head.getClientRects()[0]?.width ?? 0) / Math.max(1, head.getBoundingClientRect().width),
       };
     });
     expect(fit.font).toBeGreaterThanOrEqual(14);
-    expect(fit.wrap).toBe("anywhere");
+    expect(fit.wrap).toBe("break-all");
+    if (width <= 414) expect(fit.firstLine).toBeGreaterThan(0.8);
     expect(fit.domainOwnLine).toBe(true);
     expect(fit.headRight).toBeLessThanOrEqual(fit.buttonLeft + 1);
     expect(fit.tailRight).toBeLessThanOrEqual(fit.buttonLeft + 1);
     expect(fit.overflow).toBeLessThanOrEqual(1);
     expect(Math.round(fit.buttonWidth)).toBeGreaterThanOrEqual(44);
     expect(Math.round(fit.buttonHeight)).toBeGreaterThanOrEqual(44);
+  }
+
+  for (const width of [320, 360, 390, 414, 768, 1280]) {
+    await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
+    await page.goto(`/account/horses/${HORSE}/care?panel=claim`);
+    const tabs = page.locator(".care-tabs");
+    const tabFit = await tabs.evaluate((node) => {
+      const row = node as HTMLElement;
+      return {
+        scroll: row.scrollWidth - row.clientWidth,
+        buttons: [...row.querySelectorAll("button")].map((button) => {
+          const el = button as HTMLElement;
+          return { text: el.textContent?.trim() ?? "", height: el.getBoundingClientRect().height, clipped: el.scrollWidth - el.clientWidth };
+        }),
+      };
+    });
+    expect(tabFit.scroll, `tabs scroll at ${width}`).toBeLessThanOrEqual(1);
+    expect(tabFit.buttons.map((button) => button.text)).toEqual(["Claim", "Transfer", "Send", "Records", "Access"]);
+    for (const button of tabFit.buttons) {
+      expect(Math.round(button.height), button.text).toBeGreaterThanOrEqual(44);
+      expect(button.clipped, `${button.text} at ${width}`).toBeLessThanOrEqual(1);
+    }
+    if (width === 320) {
+      await expect(page.locator(".page-note")).toBeVisible({ timeout: 12_000 });
+      const noteLines = await page.locator(".page-note p").evaluate((node) => {
+        const line = parseFloat(getComputedStyle(node).lineHeight) || 16;
+        return Math.round(node.getBoundingClientRect().height / line);
+      });
+      expect(noteLines).toBeLessThanOrEqual(3);
+    }
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -184,7 +216,7 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
   expect(profileClear!.line).toBeLessThanOrEqual(profileClear!.tab + 1);
 
   await page.goto(`/account/horses/${HORSE}/care?panel=transfer`);
-  await expect(page.getByText("Turn on notifications.")).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByText("Turn on notifications")).toBeVisible({ timeout: 12_000 });
   await expect(page.getByText("Ownership is recorded by The Jockey Club (Thoroughbreds) and AQHA (Quarter Horses). A Stayblz transfer starts once registry papers are on file.")).toBeVisible();
   const upload = page.getByRole("link", { name: "Upload registry papers" });
   await tall(upload);

@@ -356,7 +356,7 @@
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
-  word-break: normal;
+  word-break: break-all;
 }
 .jc-address-text .is-tail {
   white-space: nowrap;

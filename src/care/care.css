@@ -49,6 +49,25 @@
   box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.22), inset 0 0 0 1px var(--gx-line);
   scroll-margin-inline: 12px;
 }
+@media (max-width: 480px) {
+  .care-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 2px;
+    overflow: hidden;
+  }
+  .care-tabs button {
+    min-width: 0;
+    width: 100%;
+    padding: 0;
+    font-size: 11px;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+  }
+}
 .breed-set { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }
 .breed-chip { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: color-mix(in srgb, var(--gx-accent) 14%, transparent); font-weight: 750; }
 .breed-edit { justify-self: end; min-height: 44px; }

@@ -125,7 +125,7 @@ function NotificationNote({ pathname, onClose, onSetup }: { pathname: string; on
   return createPortal(
     <div className="page-note gx-glass" role="note" aria-label="Turn on notifications">
       <span className="brief-notice-icon" aria-hidden="true"><BellIcon size={13} /></span>
-      <p><strong>Turn on notifications.</strong> Hear about messages, calls and your horses.</p>
+      <p><strong>Turn on notifications</strong> for messages, calls and horses.</p>
       {setup}
       <button type="button" className="page-note-close" aria-label="Dismiss" onClick={onClose}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
