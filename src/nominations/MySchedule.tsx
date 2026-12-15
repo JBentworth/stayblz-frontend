@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { ApiError, nominationsApi, type ScheduleItem, type WindowFilter } from "./api";
-import { horseLabel, inWindow, isPaid, moneyCents, paidLabel, dayLabel } from "./format";
+import { eventGroup, eventLabel, horseLabel, inWindow, isPaid, moneyCents, paidLabel, dayLabel, type EventGroup } from "./format";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
-import { FilterChips, LoadState, NomEmpty, PayActions, RaceLink } from "./ui";
+import { FilterChips, LoadState, NomEmpty, PayActions, RaceLink, TypeFilters } from "./ui";
 import ReminderSheet from "./ReminderSheet";
 import "./nominations.css";
 
@@ -43,6 +43,7 @@ export default function MySchedule() {
   const [attempt, setAttempt] = useState(0);
   const [alerts, setAlerts] = useState(false);
   const [calendar, setCalendar] = useState(false);
+  const [types, setTypes] = useState<EventGroup[]>(["deadlines", "trials", "finals", "stakes"]);
   const [calItems, setCalItems] = useState<CalItem[] | null>(null);
 
   useEffect(() => {
@@ -82,6 +83,7 @@ export default function MySchedule() {
             detail: item.label,
             href: `/nominations/races/${item.raceId}`,
             tone: isPaid(item.paymentStatus) ? "paid" : "unpaid",
+            kind: item.eventKind,
           })),
         );
       })
@@ -93,7 +95,10 @@ export default function MySchedule() {
     };
   }, [calendar]);
 
-  const shown = (items ?? []).filter((item) => inWindow(item.dueOn, window, item.paymentStatus)).sort(byDue);
+  const shown = (items ?? [])
+    .filter((item) => inWindow(item.dueOn, window, item.paymentStatus) || item.eventKind === "trial" || item.eventKind === "final" || item.eventKind === "consolation" || item.eventKind === "stakes_day")
+    .filter((item) => types.includes(eventGroup(item.eventKind)))
+    .sort(byDue);
   const copy = EMPTY[window];
 
   return (
@@ -105,6 +110,7 @@ export default function MySchedule() {
       </header>
       <div className="nom-toolbar">
         <FilterChips label="Schedule" value={window} options={WINDOWS} onChange={setWindow} />
+        <TypeFilters value={types} onChange={setTypes} />
         <div className="nom-toolbar-links">
           <button type="button" className="nom-chip" aria-pressed={calendar} onClick={() => setCalendar((value) => !value)}>
             Calendar
@@ -115,7 +121,7 @@ export default function MySchedule() {
         </div>
       </div>
       <LoadState loading={items === null && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
-      {calendar && calItems && <MonthBoard items={calItems} />}
+      {calendar && calItems && <MonthBoard items={calItems.filter((item) => !item.kind || types.includes(eventGroup(item.kind)))} />}
       {calendar ? null : items && !shown.length && !error ? (
         <NomEmpty title={copy.title}>{copy.body}</NomEmpty>
       ) : (
@@ -124,6 +130,7 @@ export default function MySchedule() {
             <li key={`${item.horseId}-${item.deadlineId}`} className="nom-card gx-glass">
               <div className="nom-card-main">
                 <p className="nom-horse">
+                  {item.eventKind !== "deadline" ? <span className={`nom-badge is-${eventGroup(item.eventKind)}`}>{eventLabel(item.eventKind)}</span> : null}
                   {horseLabel(item)}
                   {item.ageBand && item.ageBand !== "expected_foal" ? <span className="nom-band">{item.ageBand}</span> : null}
                 </p>

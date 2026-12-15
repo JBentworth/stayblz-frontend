@@ -120,6 +120,7 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
             deadlines: extra.map((item) => ({
               id: item.deadlineId,
               label: item.label,
+              eventKind: item.eventKind,
               dueOn: item.dueOn,
               dueNote: "",
               basis: "",

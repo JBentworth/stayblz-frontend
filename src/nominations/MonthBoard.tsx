@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fmtDay } from "../appTime";
-import { dayLabel, plusDays, todayIso } from "./format";
+import { dayLabel, eventGroup, eventLabel, plusDays, todayIso, type EventGroup, type EventKind } from "./format";
 
 export type CalItem = {
   key: string;
@@ -10,6 +10,7 @@ export type CalItem = {
   detail: string;
   href?: string;
   tone?: "paid" | "unpaid";
+  kind?: EventKind;
 };
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -76,7 +77,7 @@ export default function MonthBoard({ items }: { items: CalItem[] }) {
         {monthGrid(activeMonth).map((cell) => {
           const rows = byDay.get(cell.iso) ?? [];
           const extra = Math.max(0, rows.length - 2);
-          const tones = [...new Set(rows.map((row) => row.tone).filter(Boolean))];
+          const groups = [...new Set(rows.map((row) => eventGroup(row.kind ?? "deadline")))] as EventGroup[];
           return (
             <button
               key={cell.iso}
@@ -87,17 +88,21 @@ export default function MonthBoard({ items }: { items: CalItem[] }) {
             >
               <span className="nom-day-num">{Number(cell.iso.slice(-2))}</span>
               <span className="nom-day-names">
-                {rows.slice(0, 2).map((row) => (
-                  <span key={row.key} className={row.tone ? `is-${row.tone}` : undefined}>
-                    {row.title}
-                  </span>
-                ))}
+                {rows.slice(0, 2).map((row) => {
+                  const kind = row.kind ?? "deadline";
+                  const text = kind === "deadline" ? row.title : `${eventLabel(kind)} · ${row.title}`;
+                  return (
+                    <span key={row.key} className={`is-${eventGroup(kind)}${row.tone ? ` is-${row.tone}` : ""}`}>
+                      {text}
+                    </span>
+                  );
+                })}
                 {extra > 0 ? <span className="nom-day-more">+{extra}</span> : null}
               </span>
               {rows.length > 0 ? (
                 <span className="nom-day-dots">
-                  {(tones.length ? tones : ["mark"]).map((tone) => (
-                    <i key={tone} className={`nom-dot${tone === "mark" ? "" : ` is-${tone}`}`} />
+                  {groups.map((group) => (
+                    <i key={group} className={`nom-dot is-${group}`} />
                   ))}
                   <small>{rows.length}</small>
                 </span>
@@ -108,19 +113,26 @@ export default function MonthBoard({ items }: { items: CalItem[] }) {
           );
         })}
       </div>
+      <ul className="nom-legend" aria-label="Event types">
+        <li><i className="nom-dot is-deadlines" /> Deadlines</li>
+        <li><i className="nom-dot is-trials" /> Trials</li>
+        <li><i className="nom-dot is-finals" /> Finals</li>
+        <li><i className="nom-dot is-stakes" /> Stakes</li>
+      </ul>
       <div className="nom-day-list">
         <h3>{dayLabel(activeDay)}</h3>
         {dayItems.length ? (
           <ul>
             {dayItems.map((item) => (
               <li key={item.key} className={item.tone ? `is-${item.tone}` : undefined}>
+                <span className={`nom-badge is-${eventGroup(item.kind ?? "deadline")}`}>{eventLabel(item.kind ?? "deadline")}</span>
                 {item.href ? <Link className="nom-link" to={item.href}>{item.title}</Link> : <strong>{item.title}</strong>}
                 {item.detail ? <span> · {item.detail}</span> : null}
               </li>
             ))}
           </ul>
         ) : (
-          <p>No deadline falls on this day. Pick a day with a count.</p>
+          <p>Nothing falls on this day. Pick a day with a marker.</p>
         )}
       </div>
     </section>

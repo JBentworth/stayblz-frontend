@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError, nominationsApi, type RaceDetail, type ScheduleItem } from "./api";
 import { isPaid, siteName } from "./format";
 import { RacePaperwork } from "./Documents";
+import RaceTimeline from "./RaceTimeline";
 import DeadlineReminders from "./DeadlineReminders";
 import { DeadlineFacts, LoadState, PayActions, SourceLine, VerifyNote } from "./ui";
 import "./nominations.css";
@@ -105,6 +106,7 @@ export default function RaceSheet() {
       <LoadState loading={!race && !error && !missing} error={error} onRetry={() => setAttempt((n) => n + 1)} />
       {race && (
         <>
+          <RaceTimeline raceId={raceId} deadlines={race.deadlines} />
           <VerifyNote />
           <SourceLine label={race.sourceLabel} url={race.sourceUrl} verifiedOn={race.lastVerifiedOn} line={race.sourceLine} />
           {formHost ? (

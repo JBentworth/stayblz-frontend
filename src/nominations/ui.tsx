@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, nominationsApi, type PaymentStatus } from "./api";
-import { basisLabel, dayLabel, graceLabel, isPaid, moneyCents, paidLabel, siteName } from "./format";
+import { basisLabel, dayLabel, eventGroup, eventLabel, graceLabel, isPaid, moneyCents, paidLabel, siteName, type EventGroup, type EventKind } from "./format";
 import "./nominations.css";
 
 export function NomEmpty({ title, children }: { title: string; children: string }) {
@@ -178,6 +178,38 @@ export function FilterChips<T extends string>({
       ))}
     </div>
   );
+}
+
+const TYPE_FILTERS: { id: EventGroup; label: string }[] = [
+  { id: "deadlines", label: "Deadlines" },
+  { id: "trials", label: "Trials" },
+  { id: "finals", label: "Finals" },
+  { id: "stakes", label: "Stakes" },
+];
+
+export function TypeFilters({ value, onChange }: { value: EventGroup[]; onChange: (next: EventGroup[]) => void }) {
+  return (
+    <div className="nom-chips" role="group" aria-label="Event types">
+      {TYPE_FILTERS.map((option) => {
+        const on = value.includes(option.id);
+        return (
+          <button
+            key={option.id}
+            type="button"
+            className="nom-chip"
+            aria-pressed={on}
+            onClick={() => onChange(on ? value.filter((item) => item !== option.id) : [...value, option.id])}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function EventBadge({ kind }: { kind: EventKind }) {
+  return <span className={`nom-badge is-${eventGroup(kind)}`}>{eventLabel(kind)}</span>;
 }
 
 export function LoadState({ loading, error, onRetry }: { loading: boolean; error: string; onRetry: () => void }) {

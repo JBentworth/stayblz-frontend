@@ -90,6 +90,32 @@ export function nominationLabel(status: string): string {
   return STATUS_LABEL[status] || "Nominated";
 }
 
+export type EventKind = "deadline" | "trial" | "final" | "consolation" | "stakes_day" | "entry_box";
+export type EventGroup = "deadlines" | "trials" | "finals" | "stakes";
+
+const KINDS = new Set<EventKind>(["deadline", "trial", "final", "consolation", "stakes_day", "entry_box"]);
+
+export function eventKind(value: unknown): EventKind {
+  const text = typeof value === "string" ? value : "";
+  return KINDS.has(text as EventKind) ? (text as EventKind) : "deadline";
+}
+
+export function eventGroup(kind: EventKind): EventGroup {
+  if (kind === "trial") return "trials";
+  if (kind === "final" || kind === "consolation") return "finals";
+  if (kind === "stakes_day") return "stakes";
+  return "deadlines";
+}
+
+export function eventLabel(kind: EventKind): string {
+  if (kind === "trial") return "Trials";
+  if (kind === "final") return "Final";
+  if (kind === "consolation") return "Consolation";
+  if (kind === "stakes_day") return "Stakes";
+  if (kind === "entry_box") return "Entry";
+  return "Deadline";
+}
+
 const MISSING: Record<string, string> = {
   stateBred: "Foaling state missing",
   foalingState: "Foaling state missing",

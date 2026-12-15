@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import GlassSelect from "../components/stallions/GlassSelect";
 import { ApiError, nominationsApi, type RaceSummary, type Region, type Track } from "./api";
-import { dayLabel, moneyCents } from "./format";
+import { dayLabel } from "./format";
 import MonthBoard, { type CalItem } from "./MonthBoard";
-import { FilterChips, LoadState, NomEmpty, RaceLink } from "./ui";
+import { FilterChips, LoadState, NomEmpty, RaceLink, TypeFilters } from "./ui";
+import { eventGroup, eventLabel, type EventGroup, type EventKind } from "./format";
 import ReminderSheet from "./ReminderSheet";
 import "./nominations.css";
 
@@ -21,6 +22,7 @@ export default function CalendarPage() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [alerts, setAlerts] = useState(false);
+  const [types, setTypes] = useState<EventGroup[]>(["deadlines", "trials", "finals", "stakes"]);
 
   useEffect(() => {
     let live = true;
@@ -72,20 +74,21 @@ export default function CalendarPage() {
   const calItems = useMemo(() => {
     const items: CalItem[] = [];
     for (const race of shown) {
-      const dates = race.deadlines.length ? race.deadlines : [{ dueOn: race.nextDueOn, label: race.nextLabel }];
-      for (const item of dates) {
-        if (!item.dueOn) continue;
+      const dated = race.events.length ? [...race.deadlines, ...race.events] : race.deadlines.length ? race.deadlines : [{ dueOn: race.nextDueOn, label: race.nextLabel, kind: "deadline" as EventKind }];
+      for (const item of dated) {
+        if (!item.dueOn || !types.includes(eventGroup(item.kind))) continue;
         items.push({
-          key: `${race.id}-${item.dueOn}-${item.label}`,
+          key: `${race.id}-${item.dueOn}-${item.kind}-${item.label}`,
           dueOn: item.dueOn,
           title: race.name,
           detail: item.label,
           href: `/nominations/races/${race.id}`,
+          kind: item.kind,
         });
       }
     }
     return items;
-  }, [shown]);
+  }, [shown, types]);
 
   return (
     <div className="nom">
@@ -113,6 +116,7 @@ export default function CalendarPage() {
           </button>
         </div>
       </div>
+      <TypeFilters value={types} onChange={setTypes} />
       <div className="nom-filters">
         <GlassSelect
           label="Region"
@@ -133,20 +137,16 @@ export default function CalendarPage() {
           Try another region or track. Deadlines show here after an admin verifies them against the official form.
         </NomEmpty>
       ) : null}
-      {view === "list" && shown.length > 0 && (
+      {view === "list" && calItems.length > 0 && (
         <ol className="nom-list">
-          {shown.map((race) => (
-            <li key={race.id} className="nom-card gx-glass">
+          {calItems.map((item) => (
+            <li key={item.key} className="nom-card gx-glass">
               <div className="nom-card-main">
                 <p className="nom-horse">
-                  <RaceLink id={race.id} name={race.name} />
-                  {race.grade ? <span className="nom-band">{race.grade}</span> : null}
+                  <span className={`nom-badge is-${eventGroup(item.kind ?? "deadline")}`}>{eventLabel(item.kind ?? "deadline")}</span>
+                  {item.href ? <RaceLink id={item.href.split("/").pop() ?? ""} name={item.title} /> : item.title}
                 </p>
-                <p className="nom-meta">
-                  {[race.trackName, race.year ? String(race.year) : "", race.nextLabel, dayLabel(race.nextDueOn), race.nextAmountCents !== null ? moneyCents(race.nextAmountCents) : ""]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
+                <p className="nom-meta">{[item.detail, dayLabel(item.dueOn)].filter(Boolean).join(" · ")}</p>
               </div>
             </li>
           ))}

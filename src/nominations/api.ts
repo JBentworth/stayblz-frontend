@@ -7,6 +7,7 @@
  * has no tie to a horse. A payment URL is used only when the payload marks it verified.
  */
 import { api, apiRaw, ApiError } from "../api";
+import { eventKind, type EventKind } from "./format";
 
 export { ApiError };
 
@@ -38,6 +39,7 @@ export type ScheduleItem = {
   raceName: string;
   deadlineId: string;
   label: string;
+  eventKind: EventKind;
   dueOn: string | null;
   amountCents: number | null;
   payeeName: string;
@@ -80,6 +82,7 @@ export type DeadlineFact = {
   lastVerifiedOn: string | null;
   sourceLine: string;
   paymentStatus: PaymentStatus;
+  eventKind: EventKind;
 };
 
 export type RaceSummary = {
@@ -94,7 +97,16 @@ export type RaceSummary = {
   nextDueOn: string | null;
   nextLabel: string;
   nextAmountCents: number | null;
-  deadlines: { dueOn: string | null; label: string }[];
+  deadlines: { dueOn: string | null; label: string; kind: EventKind }[];
+  events: { dueOn: string | null; label: string; kind: EventKind }[];
+};
+
+export type TimelineStep = {
+  id: string;
+  kind: EventKind;
+  label: string;
+  on: string | null;
+  note: string;
 };
 
 export type RaceDetail = {
@@ -282,8 +294,8 @@ function deadlineFact(value: unknown): DeadlineFact {
   const source = provenanceOf(raw);
   return {
     id: str(pick(raw, ["id", "deadlineId", "deadline_id"])),
-    label: str(pick(raw, ["label", "kind"])) || "Payment",
-    dueOn: str(pick(raw, ["dueOn", "due_on"])) || null,
+    label: str(pick(raw, ["label", "name"])) || "Payment",
+    dueOn: str(pick(raw, ["dueOn", "due_on", "on", "date"])) || null,
     dueNote: str(pick(raw, ["dueNote", "due_note"])),
     basis: str(pick(raw, ["basis", "deadlineBasis", "deadline_basis"])),
     graceDays: num(pick(raw, ["graceDays", "postmarkGraceDays", "postmark_grace_days"])),
@@ -299,7 +311,8 @@ function deadlineFact(value: unknown): DeadlineFact {
     sourceUrl: source.sourceUrl,
     lastVerifiedOn: source.lastVerifiedOn,
     sourceLine: source.line,
-    paymentStatus: paymentStatus(pick(raw, ["paymentStatus", "payment_status", "paidStatus", "status"])),
+    paymentStatus: paymentStatus(pick(raw, ["paymentStatus", "payment_status", "paidStatus"])),
+    eventKind: eventKind(pick(raw, ["type", "eventType", "event_type"])),
   };
 }
 
@@ -325,6 +338,7 @@ function scheduleItem(value: unknown): ScheduleItem {
     raceName: str(pick(flat, ["raceName", "race_name"])) || str(race.name),
     deadlineId: fact.id,
     label: fact.label,
+    eventKind: fact.eventKind,
     dueOn: fact.dueOn,
     amountCents: fact.amountCents,
     payeeName: pay.name,
@@ -389,13 +403,18 @@ function parseSuggestions(body: unknown, horseId: string): Suggestions {
 function raceSummary(value: unknown): RaceSummary {
   const raw = bag(value);
   const track = bag(pick(raw, ["track"]));
-  const deadlines = list(pick(raw, ["deadlines"])).map((item) => {
-    const row = bag(item);
-    return {
-      dueOn: str(pick(row, ["dueOn", "due_on"])) || null,
-      label: str(pick(row, ["label"])) || "Payment",
-    };
-  });
+  const dated = (items: unknown[]) =>
+    items.map((item) => {
+      const row = bag(item);
+      const kind = eventKind(pick(row, ["type", "eventType", "event_type", "kind"]));
+      return {
+        dueOn: str(pick(row, ["dueOn", "due_on", "on", "date"])) || null,
+        label: str(pick(row, ["label", "name"])) || "Payment",
+        kind,
+      };
+    });
+  const deadlines = dated(list(pick(raw, ["deadlines"])));
+  const events = dated(list(pick(raw, ["events"])));
   const regionRows = list(pick(raw, ["regions"])).map(bag);
   const regionIds = list(pick(raw, ["regionIds", "region_ids"])).map((item) => str(item)).filter(Boolean);
   const regionSlugs = regionRows.map((item) => str(item.slug)).filter(Boolean);
@@ -412,6 +431,7 @@ function raceSummary(value: unknown): RaceSummary {
     nextLabel: str(pick(raw, ["nextLabel", "next_label"])) || deadlines[0]?.label || "",
     nextAmountCents: num(pick(raw, ["nextAmountCents", "next_amount_cents"])),
     deadlines,
+    events,
   };
 }
 
@@ -505,6 +525,7 @@ export const nominationsApi = {
   },
 
   race: (id: string) => api.get<unknown>(`/api/nominations/races/${id}`).then(raceDetail),
+  raceTimeline: (id: string) => quietList(`/api/nominations/races/${id}/timeline`, timelineList),
 
   raceDocuments: (raceId: string) => quietList(`/api/nominations/races/${raceId}/documents`, documentList),
   saveRaceDocument: (raceId: string, input: { file?: File; sourceUrl?: string; title?: string }) =>
@@ -630,6 +651,20 @@ function extraReminder(value: unknown): ExtraReminder | null {
 
 function reminderList(body: unknown): ExtraReminder[] {
   return rows(body, ["reminders", "items", "rows"]).map(extraReminder).filter((item): item is ExtraReminder => !!item);
+}
+
+function timelineList(body: unknown): TimelineStep[] {
+  return rows(body, ["timeline", "steps", "events", "items"]).map((item) => {
+    const raw = bag(item);
+    const kind = eventKind(pick(raw, ["type", "eventType", "event_type", "kind"]));
+    return {
+      id: str(raw.id) || `${kind}-${str(pick(raw, ["on", "dueOn", "due_on", "date"]))}`,
+      kind,
+      label: str(pick(raw, ["label", "name", "title"])) || "Step",
+      on: str(pick(raw, ["on", "dueOn", "due_on", "date"])) || null,
+      note: str(raw.note),
+    };
+  });
 }
 
 async function quietList<T>(path: string, parse: (body: unknown) => T[]): Promise<T[]> {
