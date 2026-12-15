@@ -75,8 +75,8 @@ export default function RaceYear({
         </article>
         <article className="nom-year-stat gx-glass">
           <p>Still owed</p>
-          <strong className={summary.allPaidUp ? "is-paid" : undefined}>
-            {summary.allPaidUp ? "All paid up" : moneyCents(summary.owedCents)}
+          <strong className={summary.owedCents > 0 ? "is-owed" : "is-paid"}>
+            {summary.owedCents > 0 ? moneyCents(summary.owedCents) : "All paid up"}
           </strong>
         </article>
       </div>

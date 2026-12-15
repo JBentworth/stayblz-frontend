@@ -425,6 +425,7 @@ a.nom-year-strip {
 .nom-year-stat .is-paid,
 .nom-year-status.is-paid { color: var(--gx-accent); }
 .nom-year-strip .is-owed,
+.nom-year-stat .is-owed,
 .nom-year-status.is-unpaid { color: var(--gx-warn); }
 .nom-year-status.is-missed { color: var(--gx-muted); }
 .nom-year-status { font-size: 0.78rem; font-weight: 750; }
