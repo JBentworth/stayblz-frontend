@@ -126,6 +126,9 @@ test("care share screens at phone, tablet, and desktop widths", async ({ page })
     await expect(page.getByRole("button", { name: "Claim" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Access" })).toHaveCount(0);
     await page.screenshot({ path: `${ART}/care-share-${width}.png`, fullPage: true });
+    if (width === 390 || width === 1280) {
+      await page.locator(".care-share-card").screenshot({ path: `${ART}/care-stay-bill-${width}.png` });
+    }
     const fold = page.getByText("Ownership & papers");
     await fold.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${ART}/care-ownership-collapsed-${width}.png`, fullPage: true });
@@ -147,6 +150,47 @@ test("with the flag off, Care still opens on Claim", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/account/horses/${HORSE}/care?panel=claim`);
   await expect(page.getByRole("heading", { name: "Claim ownership" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Claim", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Transfer", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Records", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Access", exact: true })).toBeVisible();
+  await expect(page.getByText("Stayblz does not establish legal ownership")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Share with your trainer, vet or farrier" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Share" })).toHaveCount(0);
+});
+
+test("vendor horse view and the invite accept page", async ({ page }) => {
+  mkdirSync(ART, { recursive: true });
+  await install(page, true);
+  await page.route(`**/api/community/horses/${HORSE}`, async (route) => {
+    await route.fulfill({
+      json: {
+        horse: { ...horse, mine: false, role: null, careAccess: "provider", owner: { ...horse.owner, me: false } },
+      },
+    });
+  });
+  await page.route(`**/api/horses/${HORSE}/care`, async (route) => {
+    await route.fulfill({
+      json: { role: "provider", access: "edit_records", canWrite: true, canTransfer: false, canSend: false, canInvite: false, canClaim: false, horse: { id: HORSE, name: "April Foal", breed: "Thoroughbred" } },
+    });
+  });
+  await page.route(`**/api/horses/${HORSE}/shares`, async (route) => {
+    await route.fulfill({ json: { shares: [share], canInvite: false, rule: share.bill.rule } });
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`/account/horses/${HORSE}/care`);
+  await expect(page.getByRole("heading", { name: "Cal Cole" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm" })).toBeVisible();
+  await expect(page.getByText("Poultice")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Share with your trainer, vet or farrier" })).toHaveCount(0);
+  await expect(page.getByText("Ownership & papers")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Claim" })).toHaveCount(0);
+  await page.locator(".care-page").screenshot({ path: `${ART}/care-vendor-390.png` });
+
+  await page.goto(`/care/share/${"ab".repeat(32)}`);
+  await expect(page.getByRole("heading", { name: "Horse shared with you" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Accept" })).toBeVisible();
+  await expect(page.getByText("This is not ownership.")).toBeVisible();
+  await page.locator(".care-page").screenshot({ path: `${ART}/care-accept-390.png` });
 });
