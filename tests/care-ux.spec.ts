@@ -1,9 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync } from "node:fs";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const ART = "/opt/cursor/artifacts";
 const user = { id: ME, username: "jason", displayName: "Jason Berry", role: "member", email: "jason@example.com" };
+
+async function expandPapers(page: Page, row?: string) {
+  const summary = page.getByRole("button", { name: "Registration & papers" });
+  if ((await summary.getAttribute("aria-expanded")) !== "true") await summary.click();
+  if (!row) return;
+  const inner = page.getByRole("button", { name: row, exact: true });
+  if ((await inner.getAttribute("aria-expanded")) !== "true") await inner.click();
+}
 
 function horse(id: string, extra: Record<string, unknown>) {
   return {
@@ -144,6 +152,7 @@ test("care screenshots at phone width", async ({ page }) => {
 
   await page.goto(`/community/horses/${listed}`);
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+  await expandPapers(page, "Registry forms");
   await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Registration Application/i })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Register" })).toHaveCount(0);
@@ -151,6 +160,7 @@ test("care screenshots at phone width", async ({ page }) => {
   await page.locator("#horse-documents").scrollIntoViewIfNeeded();
 
   await page.goto(`/community/horses/${tb}`);
+  await expandPapers(page, "Registry forms");
   await expect(page.getByRole("heading", { name: "Jockey Club forms" })).toBeVisible();
   await expect(page.getByRole("button", { name: /embryo/i })).toHaveCount(0);
   await page.getByRole("button", { name: /Registration Application/i }).click();
@@ -162,5 +172,6 @@ test("care screenshots at phone width", async ({ page }) => {
   await shot("tb-filing-draft");
 
   await page.goto(`/community/horses/${review}`);
+  await expandPapers(page, "Breed confirmation");
   await expect(page.getByRole("button", { name: /In review/ }).first()).toBeVisible();
 });

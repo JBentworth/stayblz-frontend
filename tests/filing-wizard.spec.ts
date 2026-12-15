@@ -4,6 +4,14 @@ import { tapCount } from "../src/registry/filingWizardUtils";
 import { signerOf } from "../src/registry/signSpots";
 
 /** The profile keeps one File next control, in the identity slot. */
+async function expandPapers(page: Page, row?: string) {
+  const summary = page.getByRole("button", { name: "Registration & papers" });
+  if ((await summary.getAttribute("aria-expanded")) !== "true") await summary.click();
+  if (!row) return;
+  const inner = page.getByRole("button", { name: row, exact: true });
+  if ((await inner.getAttribute("aria-expanded")) !== "true") await inner.click();
+}
+
 function fileNext(page: Page) {
   return page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ });
 }
@@ -427,6 +435,7 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${TB}`);
+  await expandPapers(page, "Registry forms");
   await expect(jcMessages(page)).toBeVisible();
   await expect(page.getByText("reg-0123456789abcdef0123456789abcdef@stayblz-app.com")).toBeVisible();
   await atWidths(page, async (width) => {
@@ -463,6 +472,7 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/community/horses/${TB}`);
+  await expandPapers(page, "Registry forms");
   await expect(jcMessages(page)).toBeVisible();
   await expect(page.getByText("reg-0123456789abcdef0123456789abcdef@stayblz-app.com")).toBeVisible();
   await settle(page);
