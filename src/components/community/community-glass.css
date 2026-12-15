@@ -713,7 +713,15 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-owner-id:hover strong { color: var(--gx-accent); }
 .cm-horse-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gx-gap, 14px); align-items: start; }
 .cm-horse-main { display: flex; flex-direction: column; gap: var(--gx-gap, 14px); min-width: 0; }
+.cm-horse-main .nom.nom-section { max-width: none; width: 100%; margin: 0; }
 .cm-horse-side { position: sticky; top: var(--cm-sticky); display: flex; flex-direction: column; gap: var(--gx-gap, 14px); min-width: 0; }
+/* Nominations uses the full content width. Details is the next row, not a sidebar beside it. */
+@media (min-width: 1025px) {
+  .cm-horse-main { display: contents; }
+  #nominations { grid-column: 1 / -1; order: 0; }
+  .cm-horse-side { grid-column: 1 / -1; order: 1; position: static; }
+  .cm-horse-main > :not(#nominations) { order: 2; }
+}
 .cm-facts { display: flex; flex-direction: column; }
 .cm-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gx-border); font-size: 0.86rem; }
 .cm-facts > div:last-child { border-bottom: 0; }
@@ -813,7 +821,7 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 
 /* ---------- Editor sheet ---------- */
 .cm-sheet-wrap { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; }
-.cm-scrim { position: absolute; inset: 0; padding: 0; border: 0; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: cm-fade-in 0.2s ease both; }
+.cm-scrim { position: absolute; inset: 0; padding: 0; border: 0; background: var(--gx-bg-solid); animation: cm-fade-in 0.2s ease both; }
 @keyframes cm-fade-in { from { opacity: 0; } }
 .cm-sheet { position: relative; display: flex; flex-direction: column; width: min(820px, 100%); max-height: calc(100dvh - 40px); border-radius: 22px; background: var(--gx-surface-strong); overflow: hidden; color: var(--gx-text); animation: cm-rise 0.3s var(--gx-ease) both; }
 @keyframes cm-rise { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
@@ -931,6 +939,12 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
    Horse editor (My horses modal) — steps, sections, sticky action bar
    ========================================================================== */
 .cm-editor { width: min(860px, 100%); height: min(860px, calc(100dvh - 40px)); max-height: none; }
+/* The sheet covers the page. Glass stays on the header wash and the border, not the fields. */
+.cm-editor.gx-glass {
+  background: var(--gx-bg-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .cm-editor .cm-sheet-body { flex: 1; min-height: 0; padding: 0 24px; display: flex; flex-direction: column; gap: 0; }
 .cm-sheet-grip { display: none; }
 .cm-mono { font-family: var(--gx-mono); font-variant-numeric: tabular-nums; }
@@ -1051,6 +1065,42 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 
 /* Panels & sections */
 .cm-ed-form, .cm-ed-panel { flex: 1; display: flex; flex-direction: column; gap: 18px; padding-top: 20px; min-height: 100%; }
+.cm-field.is-target { outline: 2px solid var(--gx-accent, #0d9f74); outline-offset: 4px; border-radius: 12px; }
+.cm-state-picker { position: relative; }
+.cm-state-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-surface-strong);
+  box-shadow: var(--gx-shadow);
+}
+.cm-state-menu button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cm-state-menu button small { color: var(--gx-muted); font-size: 0.8rem; letter-spacing: 0.04em; }
+.cm-state-menu button.is-on,
+.cm-state-menu button[aria-selected="true"] { background: var(--gx-accent-soft); }
+.cm-state-empty { padding: 10px 12px; color: var(--gx-muted); font-size: 0.9rem; }
 .cm-ed-loading { display: flex; align-items: center; gap: 10px; padding: 40px 0; justify-content: center; color: var(--gx-muted); }
 .cm-fs { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .cm-fs-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 0 10px; margin-bottom: 2px; border-bottom: 1px dashed var(--gx-border-strong); float: left; }
@@ -1165,9 +1215,7 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
   padding: 14px 24px calc(14px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--gx-border);
   /* opaque: nested backdrop-filter is unreliable inside the glass modal */
-  background: linear-gradient(var(--gx-surface-strong), var(--gx-surface-strong)), var(--gx-bg);
-  -webkit-backdrop-filter: var(--gx-blur);
-  backdrop-filter: var(--gx-blur);
+  background: var(--gx-bg-solid);
 }
 .cm-foot-state { flex: 1; font-size: 0.8rem; color: var(--gx-muted); min-width: 0; }
 .cm-foot-meter { flex: 1; display: flex; align-items: center; gap: 12px; font-size: 0.76rem; color: var(--gx-muted); min-width: 0; }
@@ -1243,7 +1291,7 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 @media (max-width: 640px) {
   .cm-sheet-wrap { padding: 0; place-items: end stretch; }
   .cm-editor { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; animation-name: cm-sheet-up; }
-  @keyframes cm-sheet-up { from { transform: translateY(24px); opacity: 0; } }
+  @keyframes cm-sheet-up { from { transform: translateY(24px); } }
   .cm-ed-head { gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 12px 12px 16px; }
   .cm-ed-thumb { width: 48px; height: 48px; border-radius: 14px; }
   .cm-ed-meta { font-size: 0.68rem; gap: 4px 8px; }

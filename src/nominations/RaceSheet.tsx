@@ -1,0 +1,164 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ApiError, nominationsApi, type RaceDetail, type ScheduleItem } from "./api";
+import { isPaid, siteName } from "./format";
+import { RacePaperwork } from "./Documents";
+import RaceTimeline from "./RaceTimeline";
+import DeadlineReminders from "./DeadlineReminders";
+import { DeadlineFacts, LoadState, PayActions, SourceLine, VerifyNote } from "./ui";
+import "./nominations.css";
+
+export default function RaceSheet() {
+  const { raceId = "" } = useParams();
+  const [race, setRace] = useState<RaceDetail | null>(null);
+  const [error, setError] = useState("");
+  const [missing, setMissing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [report, setReport] = useState(false);
+  const [message, setMessage] = useState("");
+  const [sent, setSent] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [mine, setMine] = useState<ScheduleItem[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    setError("");
+    setMissing(false);
+    nominationsApi
+      .race(raceId)
+      .then((next) => {
+        if (live) setRace(next);
+      })
+      .catch((reason) => {
+        if (!live) return;
+        if (reason instanceof ApiError && reason.status === 404) setMissing(true);
+        else setError(reason instanceof ApiError ? reason.message : "This race couldn't be loaded.");
+      });
+    return () => {
+      live = false;
+    };
+  }, [raceId, attempt]);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([nominationsApi.mySchedule("month"), nominationsApi.mySchedule("unpaid")])
+      .then(([monthRows, unpaidRows]) => {
+        if (!live) return;
+        const seen = new Set<string>();
+        setMine(
+          [...monthRows, ...unpaidRows].filter((item) => {
+            const key = `${item.horseId}-${item.deadlineId}`;
+            if (item.raceId !== raceId || !item.deadlineId || isPaid(item.paymentStatus) || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          }),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [raceId]);
+
+  async function sendReport() {
+    const text = message.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setSent("");
+    try {
+      await nominationsApi.suggestCorrection({ raceId, message: text });
+      setMessage("");
+      setReport(false);
+      setSent("Sent to the nominations editors.");
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "That note couldn't be sent.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (missing)
+    return (
+      <div className="nom">
+        <header className="nom-head">
+          <h1>This race isn't published</h1>
+          <p className="nom-lead">It may still be a draft, or the link is out of date.</p>
+          <Link className="nom-btn nom-btn-quiet" to="/nominations/calendar">
+            Back to the calendar
+          </Link>
+        </header>
+      </div>
+    );
+
+  const formHost = race?.formUrl ? siteName(race.formUrl) : "";
+
+  return (
+    <div className="nom">
+      <header className="nom-head">
+        <Link className="nom-back" to="/nominations/calendar">
+          Calendar
+        </Link>
+        <p className="nom-kicker">{[race?.trackName, race?.year ? String(race.year) : "", race?.grade].filter(Boolean).join(" · ") || "Race"}</p>
+        <h1>{race?.name || "Race"}</h1>
+        {race?.distance ? <p className="nom-lead">{race.distance}</p> : null}
+        {race?.eligibilityNote ? <p className="nom-lead">{race.eligibilityNote}</p> : null}
+      </header>
+      <LoadState loading={!race && !error && !missing} error={error} onRetry={() => setAttempt((n) => n + 1)} />
+      {race && (
+        <>
+          <RaceTimeline raceId={raceId} deadlines={race.deadlines} />
+          <VerifyNote />
+          <SourceLine label={race.sourceLabel} url={race.sourceUrl} verifiedOn={race.lastVerifiedOn} line={race.sourceLine} />
+          {formHost ? (
+            <a className="nom-link" href={race.formUrl} target="_blank" rel="noreferrer">
+              Nomination form · {formHost}
+            </a>
+          ) : null}
+          <RacePaperwork raceId={raceId} />
+          {mine.map((item) => (
+            <DeadlineReminders key={`${item.horseId}-${item.deadlineId}`} horseId={item.horseId} deadlineId={item.deadlineId} />
+          ))}
+          <ol className="nom-list">
+            {race.deadlines.map((deadline) => (
+              <li key={deadline.id || deadline.label} className="nom-card gx-glass">
+                <DeadlineFacts {...deadline} />
+                <PayActions payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
+                <SourceLine label={deadline.sourceLabel} url={deadline.sourceUrl} verifiedOn={deadline.lastVerifiedOn} line={deadline.sourceLine} />
+              </li>
+            ))}
+          </ol>
+          {!race.deadlines.length && (
+            <p className="nom-lead">No published payments are listed for this race yet.</p>
+          )}
+          {sent && <p role="status">{sent}</p>}
+          {report ? (
+            <form
+              className="nom-card gx-glass nom-report"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void sendReport();
+              }}
+            >
+              <label className="nom-field">
+                <span>What should change?</span>
+                <textarea value={message} maxLength={1000} rows={4} onChange={(event) => setMessage(event.target.value)} />
+              </label>
+              <div className="nom-row-actions">
+                <button type="submit" className="nom-btn" disabled={busy || !message.trim()}>
+                  {busy ? "Sending…" : "Send correction"}
+                </button>
+                <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setReport(false)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setReport(true)}>
+              Report a change
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -69,9 +69,17 @@ export type Horse = {
   dam: string;
   /** Older responses omit this. Null or "" means not set. */
   damSire?: string | null;
+  /** Two-letter foaling state. The server calls this `stateBred`. */
+  stateBred?: string | null;
+  /** Covering stallion when a mare or filly is in foal. */
+  inFoalTo?: string | null;
+  /** Cover date, YYYY-MM-DD. An expected foal needs this and `inFoalTo`. */
+  coverDate?: string | null;
   status: HorseStatus;
   trainer: string;
   location: string;
+  /** Older name for `stateBred`. Read only. */
+  foalingState?: string;
   description: string;
   visibility?: HorseVisibility;
   coverImageId: string | null;
@@ -282,6 +290,9 @@ export type HorseInput = {
   status: HorseStatus;
   trainer: string;
   location: string;
+  stateBred?: string;
+  inFoalTo?: string;
+  coverDate?: string;
   description: string;
   visibility: HorseVisibility;
 };

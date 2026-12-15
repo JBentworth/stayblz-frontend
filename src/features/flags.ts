@@ -27,6 +27,8 @@ export type FeatureFlags = {
   catalogAnyHorse: boolean;
   aiMarkings: boolean;
   filingWizard: boolean;
+  /** Nominations calendar. On only when /api/features says true or "on". A missing key stays off. */
+  nominationsCalendar: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -46,6 +48,7 @@ const ON: FeatureFlags = {
   catalogAnyHorse: false,
   aiMarkings: true,
   filingWizard: true,
+  nominationsCalendar: false,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
@@ -71,6 +74,11 @@ function readFlags(body: unknown): FeatureFlags {
   next.catalogLookup = source.catalogLookup === true || source.FEATURE_CATALOG_LOOKUP === true;
   next.catalogPaywall = source.catalogPaywall === true || source.FEATURE_CATALOG_PAYWALL === true;
   next.catalogAnyHorse = source.catalogAnyHorse === true || source.FEATURE_CATALOG_ANY_HORSE === true;
+  next.nominationsCalendar =
+    source.nominationsCalendar === true ||
+    source.nominationsCalendar === "on" ||
+    source.FEATURE_NOMINATIONS_CALENDAR === true ||
+    source.FEATURE_NOMINATIONS_CALENDAR === "on";
   return next;
 }
 

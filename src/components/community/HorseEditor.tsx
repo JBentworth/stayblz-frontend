@@ -27,6 +27,8 @@ import HorseOwners from "./HorseOwners";
 import { Icon, StatusBadge } from "./ui";
 import { usDistance } from "../stayblz-data/usDistance";
 import { zoneDateInput } from "../../appTime";
+import { horseFieldDomId } from "./horseField";
+import FoalingStatePicker from "./FoalingStatePicker";
 
 type Tab = "details" | "photos" | "records" | "owners";
 
@@ -44,6 +46,9 @@ const blankHorse: HorseInput = {
   status: "racing",
   trainer: "",
   location: "",
+  stateBred: "",
+  inFoalTo: "",
+  coverDate: "",
   description: "",
   visibility: "inherit",
 };
@@ -59,6 +64,9 @@ const toInput = (h: HorseDetail): HorseInput => ({
   status: h.status,
   trainer: h.trainer,
   location: h.location,
+  stateBred: h.stateBred || h.foalingState || "",
+  inFoalTo: h.inFoalTo || "",
+  coverDate: h.coverDate || "",
   description: h.description,
   visibility: h.visibility ?? "inherit",
 });
@@ -85,12 +93,14 @@ const VISIBILITY: { value: HorseVisibility; label: string; hint: string; icon: R
 export default function HorseEditor({
   horseId,
   startTab = "details",
+  focusField,
   onClose,
   onChanged,
   onRemoved,
 }: {
   horseId: string | null;
   startTab?: Tab;
+  focusField?: string;
   onClose: () => void;
   onChanged: (horse: HorseDetail) => void;
   onRemoved: (id: string) => void;
@@ -121,7 +131,7 @@ export default function HorseEditor({
 
   useEffect(() => {
     // A new horse starts in the name field (autoFocus); an existing one starts on Close.
-    if (horseId) closeRef.current?.focus();
+    if (horseId && !focusField) closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && void closeRefFn.current();
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -260,6 +270,7 @@ export default function HorseEditor({
               key={horse?.id ?? "new"}
               horse={horse}
               isNew={!id}
+              focusField={focusField}
               onDirty={setDirty}
               onSaved={(saved, isNew) => {
                 setDirty(false);
@@ -335,15 +346,40 @@ function Chips<T extends string>({
 
 /* ============================== 01 Details ============================== */
 
+function forSave(
+  input: HorseInput,
+  had: { stateBred: boolean; inFoalTo: boolean; coverDate: boolean },
+  mare: boolean,
+): HorseInput {
+  const next = { ...input };
+  const state = (next.stateBred ?? "").trim().toUpperCase();
+  if (!state && !had.stateBred) delete next.stateBred;
+  else next.stateBred = state;
+  if (!mare) {
+    delete next.inFoalTo;
+    delete next.coverDate;
+    return next;
+  }
+  const stallion = (next.inFoalTo ?? "").trim();
+  if (!stallion && !had.inFoalTo) delete next.inFoalTo;
+  else next.inFoalTo = stallion;
+  const cover = (next.coverDate ?? "").trim();
+  if (!cover && !had.coverDate) delete next.coverDate;
+  else next.coverDate = cover;
+  return next;
+}
+
 function DetailsForm({
   horse,
   isNew,
+  focusField,
   onSaved,
   onRemove,
   onDirty,
 }: {
   horse: HorseDetail | null;
   isNew: boolean;
+  focusField?: string;
   onSaved: (h: HorseDetail, isNew: boolean) => void;
   onRemove?: () => void;
   onDirty: (dirty: boolean) => void;
@@ -366,6 +402,17 @@ function DetailsForm({
     setSent(false);
   };
   const thisYear = new Date().getFullYear();
+  const had = {
+    stateBred: Boolean(horse?.stateBred || horse?.foalingState),
+    inFoalTo: Boolean(horse?.inFoalTo),
+    coverDate: Boolean(horse?.coverDate),
+  };
+  useEffect(() => {
+    if (!focusField) return;
+    const el = document.getElementById(horseFieldDomId(focusField));
+    el?.scrollIntoView({ block: "center" });
+    if (el instanceof HTMLElement) el.focus();
+  }, [focusField]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -373,11 +420,24 @@ function DetailsForm({
     setBusy(true);
     setError("");
     try {
+      const mare = f.sex === "mare";
+      const state = (f.stateBred ?? "").trim();
+      if (state && !/^[A-Za-z]{2}$/.test(state)) {
+        setError("Foaling state is a two-letter code.");
+        setBusy(false);
+        return;
+      }
+      const cover = (f.coverDate ?? "").trim();
+      if (mare && cover && !/^\d{4}-\d{2}-\d{2}$/.test(cover)) {
+        setError("Cover date is YYYY-MM-DD.");
+        setBusy(false);
+        return;
+      }
       if (isNew) {
-        const r = await community.createHorse({ ...pedigreeBody(f, false), share, shareText });
+        const r = await community.createHorse({ ...pedigreeBody(forSave(f, had, mare), false), share, shareText });
         onSaved({ ...r.horse, images: [], records: [], owner: { id: r.horse.ownerId, name: "", headline: "", isFollowing: false, me: true } }, true);
       } else if (horse) {
-        const r = await community.updateHorse(horse.id, pedigreeBody(f, "damSire" in horse));
+        const r = await community.updateHorse(horse.id, pedigreeBody(forSave(f, had, mare), "damSire" in horse));
         if (r.pending) {
           // Nothing changed yet: the form goes back to the horse as it is.
           setF(base);
@@ -409,30 +469,31 @@ function DetailsForm({
       )}
       <Section n="01" title="Identity">
         <div className="cm-ed-grid">
-          <label className="cm-field cm-span-all">
+          <label className={`cm-field cm-span-all${focusField === "name" ? " is-target" : ""}`}>
             <span>Registered name <em>*</em></span>
-            <input value={f.name} maxLength={80} required autoFocus={isNew} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Midnight Ledger" />
+            <input id="horse-field-name" value={f.name} maxLength={80} required autoFocus={isNew && !focusField} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Midnight Ledger" />
           </label>
-          <label className="cm-field">
+          <label className={`cm-field${focusField === "breed" ? " is-target" : ""}`}>
             <span>Breed</span>
-            <input value={f.breed} maxLength={60} list="cm-breeds" disabled={breedLocked} onChange={(e) => set("breed", e.target.value)} placeholder="Thoroughbred" />
+            <input id="horse-field-breed" value={f.breed} maxLength={60} list="cm-breeds" disabled={breedLocked} onChange={(e) => set("breed", e.target.value)} placeholder="Thoroughbred" />
             {papersLocked && <small>Registry papers on file</small>}
             <datalist id="cm-breeds">
               {["Thoroughbred", "Quarter Horse", "Standardbred", "Arabian", "Appaloosa", "Paint", "Warmblood"].map((b) => <option key={b} value={b} />)}
             </datalist>
           </label>
-          <label className="cm-field">
+          <label className={`cm-field${focusField === "color" || focusField === "colour" ? " is-target" : ""}`}>
             <span>Colour</span>
-            <input value={f.color} maxLength={40} onChange={(e) => set("color", e.target.value)} placeholder="Bay" />
+            <input id="horse-field-color" value={f.color} maxLength={40} onChange={(e) => set("color", e.target.value)} placeholder="Bay" />
           </label>
-          <label className="cm-field">
+          <label className={`cm-field${focusField === "foaledYear" || focusField === "foaled_year" || focusField === "year" ? " is-target" : ""}`}>
             <span>Year foaled</span>
             <div className="cm-input-addon">
               <input
+                id="horse-field-foaledYear"
                 type="number"
                 inputMode="numeric"
                 min={1980}
-                max={thisYear}
+                max={thisYear + 1}
                 value={f.foaledYear ?? ""}
                 disabled={locked}
                 onChange={(e) => set("foaledYear", e.target.value ? Number(e.target.value) : null)}
@@ -442,7 +503,7 @@ function DetailsForm({
             </div>
           </label>
         </div>
-        <fieldset className="cm-field cm-ed-fieldset" disabled={locked}>
+        <fieldset id="horse-field-sex" tabIndex={-1} className={`cm-field cm-ed-fieldset${focusField === "sex" ? " is-target" : ""}`} disabled={locked}>
           <span>Sex</span>
           <Chips
             name="Sex"
@@ -465,13 +526,13 @@ function DetailsForm({
 
       <Section n="03" title="Pedigree & team" hint="Optional">
         <div className="cm-ed-grid">
-          <label className="cm-field cm-span-all">
+          <label className={`cm-field cm-span-all${focusField === "sire" ? " is-target" : ""}`}>
             <span>Sire</span>
-            <input value={f.sire} maxLength={80} disabled={locked} onChange={(e) => set("sire", e.target.value)} />
+            <input id="horse-field-sire" value={f.sire} maxLength={80} disabled={locked} onChange={(e) => set("sire", e.target.value)} />
           </label>
-          <label className="cm-field">
+          <label className={`cm-field${focusField === "dam" ? " is-target" : ""}`}>
             <span>Dam</span>
-            <input value={f.dam} maxLength={80} disabled={locked} onChange={(e) => set("dam", e.target.value)} />
+            <input id="horse-field-dam" value={f.dam} maxLength={80} disabled={locked} onChange={(e) => set("dam", e.target.value)} />
           </label>
           {(!locked || (f.damSire ?? "").trim()) && (
             <label className="cm-field">
@@ -479,14 +540,31 @@ function DetailsForm({
               <input value={f.damSire ?? ""} maxLength={80} disabled={locked} onChange={(e) => set("damSire", e.target.value)} />
             </label>
           )}
-          <label className="cm-field">
+          <label className={`cm-field${focusField === "trainer" ? " is-target" : ""}`}>
             <span>Trainer</span>
-            <input value={f.trainer} maxLength={80} disabled={locked} onChange={(e) => set("trainer", e.target.value)} />
+            <input id="horse-field-trainer" value={f.trainer} maxLength={80} disabled={locked} onChange={(e) => set("trainer", e.target.value)} />
           </label>
-          <label className="cm-field">
+          <label className={`cm-field${focusField === "location" ? " is-target" : ""}`}>
             <span>Location</span>
-            <input value={f.location} maxLength={80} onChange={(e) => set("location", e.target.value)} placeholder="Track, farm or city" />
+            <input id="horse-field-location" value={f.location} maxLength={80} onChange={(e) => set("location", e.target.value)} placeholder="Track, farm or city" />
           </label>
+          <FoalingStatePicker
+            value={f.stateBred ?? ""}
+            highlighted={focusField === "foalingState" || focusField === "foaling_state" || focusField === "stateBred" || focusField === "state_bred" || focusField === "state" || focusField === "foaledState"}
+            onChange={(code) => set("stateBred", code)}
+          />
+          {f.sex === "mare" && (
+            <>
+              <label className={`cm-field${focusField === "inFoal" || focusField === "inFoalTo" || focusField === "in_foal_to" ? " is-target" : ""}`}>
+                <span>In foal to</span>
+                <input id="horse-field-inFoalTo" value={f.inFoalTo ?? ""} maxLength={80} onChange={(e) => set("inFoalTo", e.target.value)} placeholder="Covering stallion" />
+              </label>
+              <label className={`cm-field${focusField === "coverDate" || focusField === "cover_date" ? " is-target" : ""}`}>
+                <span>Cover date</span>
+                <input id="horse-field-coverDate" value={f.coverDate ?? ""} maxLength={10} inputMode="numeric" onChange={(e) => set("coverDate", e.target.value)} placeholder="YYYY-MM-DD" />
+              </label>
+            </>
+          )}
         </div>
       </Section>
 

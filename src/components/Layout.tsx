@@ -165,6 +165,12 @@ const HorseIcon = () => (
     <path d="M4 20c0-6 2-10 7-12l3-4 1 3c3 1 5 4 5 7l-3 1-2-2-1 7" />
   </svg>
 );
+const NomIcon = () => (
+  <svg {...ICON_PROPS}>
+    <rect x="4" y="5" width="16" height="15" rx="2" />
+    <path d="M8 3.5V7M16 3.5V7M4 10h16" />
+  </svg>
+);
 /** Video camera: Stayblz Paddock (video meetings). */
 const PaddockIcon = () => (
   <svg {...ICON_PROPS}>
@@ -320,11 +326,18 @@ export default function Layout() {
   const featureFlags = useFeatures();
   const catalogOn = catalogScreensOn(featureFlags);
   const navGroups = GROUPS.map((group) => {
-    if (group.label !== "Explore" || !catalogOn) return group;
-    const items = [...group.items];
-    const at = items.findIndex((item) => item.to === "/auctions");
-    items.splice(at + 1, 0, { to: "/auction/catalog/built", label: "Sale catalogs", icon: <CatalogIcon /> });
-    return { ...group, items };
+    let items = group.items;
+    if (group.label === "Explore" && catalogOn) {
+      items = [...items];
+      const at = items.findIndex((item) => item.to === "/auctions");
+      items.splice(at + 1, 0, { to: "/auction/catalog/built", label: "Sale catalogs", icon: <CatalogIcon /> });
+    }
+    if (group.label === "My racing" && featureFlags.nominationsCalendar) {
+      items = [...items];
+      const at = items.findIndex((item) => item.to === "/account/horses");
+      items.splice(at + 1, 0, { to: "/nominations", label: "Nominations", icon: <NomIcon /> });
+    }
+    return items === group.items ? group : { ...group, items };
   });
   const navBadge: Record<string, number> = {
     "/messages": chats.personal + chats.requests,
