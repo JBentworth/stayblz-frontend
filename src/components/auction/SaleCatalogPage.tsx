@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import Brand from "../Brand";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
+import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { followsApi } from "../racing/follows";
 import { money, resultPhrase, showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
@@ -16,6 +17,7 @@ type Load = { page: SaleCatalogPage | null; example: boolean; missing: boolean; 
 /** Classic sale-catalog sheet, Stayblz masthead, one page. */
 export default function SaleCatalogRoute() {
   const { horseId = "", pageId = "" } = useParams();
+  const catalogOn = catalogScreensOn(useFeatures());
   const [state, setState] = useState<Load>({ page: null, example: false, missing: false, error: "" });
   const [attempt, setAttempt] = useState(0);
   const [sharing, setSharing] = useState(false);
@@ -23,6 +25,7 @@ export default function SaleCatalogRoute() {
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
+    if (!catalogOn) return;
     const controller = new AbortController();
     let settled = false;
     setState({ page: null, example: false, missing: false, error: "" });
@@ -51,7 +54,16 @@ export default function SaleCatalogRoute() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [horseId, pageId, attempt]);
+  }, [catalogOn, horseId, pageId, attempt]);
+
+  if (!catalogOn) {
+    return (
+      <div className="sc-page">
+        <h1>Sale catalog</h1>
+        <p>Sale catalogs aren't available on this account yet.</p>
+      </div>
+    );
+  }
 
   if (!state.page && !state.error && !state.missing) {
     return (

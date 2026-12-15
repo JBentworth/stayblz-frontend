@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { useFeatures } from "../../features/flags";
+import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { auctionApi } from "./api";
 import { exampleSales } from "./fixtures";
 import { catalogBreed, horseName, resultPhrase, showDate, textOf } from "./format";
@@ -28,7 +28,7 @@ function tabFor(value: string | null, available: Set<string>): CatalogBreed | "u
 export function AuctionsBrowse() {
   const [params, setParams] = useSearchParams();
   const featureFlags = useFeatures();
-  const catalogOn = featureFlags.catalogAnyHorse || featureFlags.catalogLookup;
+  const catalogOn = catalogScreensOn(featureFlags);
   const [state, setState] = useState<{ sales: AuctionSale[]; example: boolean; error: string; loading: boolean }>({
     sales: [],
     example: false,
@@ -160,6 +160,8 @@ export function AuctionsBrowse() {
 /** One sale's hips, with a search that is sent to the auction service. */
 export function SaleHips() {
   const { saleId = "" } = useParams();
+  const featureFlags = useFeatures();
+  const catalogOn = catalogScreensOn(featureFlags);
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
@@ -279,7 +281,7 @@ export function SaleHips() {
               {hips.map((hip) => (
                 <tr key={hip.id}>
                   <td>
-                    {hip.catalog ? (
+                    {hip.catalog && catalogOn ? (
                       <CatalogEntry show horse={{ name: textOf(hip.horse_name) || "Hip", sire: textOf(hip.sire), dam: textOf(hip.dam), year: hip.foaling_year }} from={`/auctions/${saleId}`} label={`Hip ${textOf(hip.hip) || "—"}`} />
                     ) : (
                       <Link to={`/auction/hips/${encodeURIComponent(hip.id)}`}>Hip {textOf(hip.hip) || "—"}</Link>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { auctionApi } from "./api";
 import { horseName, showDate, textOf } from "./format";
 import { BlackType, BreedBadge, CatalogFooter, DamProduce, ExampleNote, HorseIdentity, InFoal, MediaLinks, PedigreeTree, ResultBadge } from "./parts";
@@ -12,6 +13,7 @@ type Load = { hip: HipDetail | null; missing: boolean; error: string; example: b
 /** Stayblz Catalog Page: one hip, in Stayblz's own card layout. Photos and video stay as links. */
 export default function CatalogPage() {
   const { id = "" } = useParams();
+  const catalogOn = catalogScreensOn(useFeatures());
   const [state, setState] = useState<Load>({ hip: null, missing: false, error: "", example: false });
   const [attempt, setAttempt] = useState(0);
 
@@ -106,7 +108,7 @@ export default function CatalogPage() {
         </dl>
         <div className="auc-hero-foot">
           <ResultBadge status={hip.result?.status} price={hip.result?.price} currency={hip.result?.currency} buyer={hip.result?.buyer} />
-          {(hip.catalog_page_id && hip.horse_id) || state.example ? (
+          {catalogOn && ((hip.catalog_page_id && hip.horse_id) || state.example) ? (
             <Link
               className="btn btn-quiet auc-no-print auc-catalog-link"
               to={

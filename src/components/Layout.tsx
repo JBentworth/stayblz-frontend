@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
-import { loadFeatures, useFeatures } from "../features/flags";
+import { catalogScreensOn, loadFeatures, useFeatures } from "../features/flags";
 import {
   Link,
   NavLink,
@@ -318,7 +318,7 @@ export default function Layout() {
   // Unread chat counts come from the notifications poll (one request feeds badges and alerts).
   const { counts: chats } = useNotifications();
   const featureFlags = useFeatures();
-  const catalogOn = featureFlags.catalogAnyHorse || featureFlags.catalogLookup;
+  const catalogOn = catalogScreensOn(featureFlags);
   const navGroups = GROUPS.map((group) => {
     if (group.label !== "Explore" || !catalogOn) return group;
     const items = [...group.items];

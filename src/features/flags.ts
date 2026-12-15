@@ -107,6 +107,11 @@ export function useFeatures(): FeatureFlags {
   return flags;
 }
 
+/** Catalog buttons, tabs, and menu items stay hidden unless both switches are on. */
+export function catalogScreensOn(flags: Pick<FeatureFlags, "catalogLookup" | "catalogAnyHorse">): boolean {
+  return flags.catalogLookup && flags.catalogAnyHorse;
+}
+
 /** Flags plus whether GET /api/features has answered. Catalog stays off until it does. */
 export function useFeatureGate(): { flags: FeatureFlags; ready: boolean } {
   const flags = useFeatures();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth";
-import { useFeatures } from "../../features/flags";
+import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { community, horseImageUrl, STATUS_LABELS, type SearchResults } from "./api";
 import {
   raceSearchPath,
@@ -56,7 +56,7 @@ const raceId = (h: RaceHit) => `${h.code}|${h.name}`;
 export function useQuickSearch(query: string, enabled: boolean) {
   const { user } = useAuth();
   const featureFlags = useFeatures();
-  const catalogOn = featureFlags.catalogAnyHorse || featureFlags.catalogLookup;
+  const catalogOn = catalogScreensOn(featureFlags);
   const [results, setResults] = useState<QuickResults | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -190,7 +190,7 @@ export function SearchSuggestions({
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const featureFlags = useFeatures();
-  const catalogOn = featureFlags.catalogAnyHorse || featureFlags.catalogLookup;
+  const catalogOn = catalogScreensOn(featureFlags);
   const text = query.trim();
   // Keep the highlighted row in view while using the arrow keys.
   useEffect(() => {

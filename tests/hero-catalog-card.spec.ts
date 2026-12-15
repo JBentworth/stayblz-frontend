@@ -39,7 +39,7 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
     const path = new URL(route.request().url()).pathname;
     const params = new URL(route.request().url()).searchParams;
     if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user, passSeconds: 3600 } });
-    if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, workoutVideos: false, registryDocumentCenter: false, registryFilings: false } });
+    if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true, workoutVideos: false, registryDocumentCenter: false, registryFilings: false } });
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse: { ...horse, mine } } });
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
     if (path.includes("/catalog-pages")) return route.fulfill({ json: { pages: [], suggested: [] } });
