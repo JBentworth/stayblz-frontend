@@ -12,23 +12,19 @@ function when(iso: string): string {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
+/** A sale date stored as 2020-10-26 is shown as Oct 26, 2020. Prose dates stay as written. */
+function shownDate(value: string): string {
+  const text = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}/.test(text)) return text;
+  return when(text) || text;
+}
+
 function horse(built: StayblzBuiltPage, role: string): string {
   return built.bracket.find((row) => row.role === role)?.name ?? "";
 }
 
 function horseYear(built: StayblzBuiltPage, role: string): string {
   return built.bracket.find((row) => row.role === role)?.year ?? "";
-}
-
-function stackName(name: string, href?: string) {
-  if (!name) return null;
-  return href ? <Link to={href}>{name}</Link> : name;
-}
-
-function stackRest(built: StayblzBuiltPage, roles: string[], lead: boolean) {
-  const names = roles.map((role) => horse(built, role)).filter(Boolean);
-  if (!names.length) return null;
-  return `${lead ? " · " : ""}${names.join(" · ")}`;
 }
 
 function Cell({ name, year, row, col, href }: { name: string; year?: string; row: string; col: number; href?: string }) {
@@ -264,24 +260,14 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             </div>
           </header>
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
-          {idLine ? <p className="sc-built-id">{idLine}</p> : null}
+          {idLine && !(pedigreeNamed && printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
           {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
             <p className="sc-built-id">{[fallbackSire, fallbackDam].filter(Boolean).join(" × ")}</p>
           ) : null}
           {pedigreeNamed && (
             <>
-              <div className="sc-stack" aria-label="Three-generation pedigree">
-                <p className="sc-ped-subject">
-                  <strong>{built.header.name || built.title}</strong>
-                  {built.header.registration ? <span className="sc-reg">{built.header.registration}</span> : null}
-                  {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
-                </p>
-                <p>{stackName(horse(built, "sire"), profile.sire)}{stackRest(built, ["ss", "sss", "ssd"], !!horse(built, "sire"))}</p>
-                <p>{stackRest(built, ["sd", "sds", "sdd"], false)}</p>
-                <p>{stackName(horse(built, "dam"), profile.dam)}{horseYear(built, "dam") ? ` (${horseYear(built, "dam")})` : ""}{stackRest(built, ["ds", "dss", "dsd"], !!horse(built, "dam"))}</p>
-                <p>{stackRest(built, ["dd", "dds", "ddd"], false)}</p>
-              </div>
               <div className="sc-ped-scroll">
+                <p className="sc-ped-cue">Swipe sideways for the rest of the pedigree</p>
                 <div className="sc-ped" role="group" aria-label="Three-generation pedigree">
                   <div className="sc-subject">
                     <strong>{built.header.name || built.title}</strong>
@@ -367,7 +353,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             const bits = [
               saleBit(row.sale) || "Sale",
               saleBit(row.hip) ? `Hip ${saleBit(row.hip)}` : "",
-              saleBit(row.date),
+              shownDate(saleBit(row.date)),
               saleBit(row.price),
               saleBit(row.buyer),
               consignor ? `Consignor ${consignor}` : "",
