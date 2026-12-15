@@ -50,6 +50,9 @@ export function fmtDay(day: string, options: Intl.DateTimeFormatOptions = { mont
   return formatter(options, "UTC").format(new Date(Date.UTC(+match[1], +match[2] - 1, +match[3], 12)));
 }
 
+/** A field that may hold a calendar date or an instant: the date stays as it is, the instant is shown in Mountain Time. */
+export const fmtDayOrDate = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? fmtDay(value) : fmtDate(value));
+
 /** "MST" in winter, "MDT" in summer. */
 export function zoneAbbr(at: At = Date.now()) {
   const part = formatter({ timeZoneName: "short" }).formatToParts(toDate(at)).find((p) => p.type === "timeZoneName");

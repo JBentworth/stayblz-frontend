@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../../api";
+import { fmtDayOrDate } from "../../appTime";
 import { useFeatures } from "../../features/flags";
 import { errorText } from "../community/api";
 import { breedingReportApi, type AgentRequest } from "./breedingReportApi";
@@ -10,9 +11,7 @@ import "../community/community-glass.css";
 import "./breeding-report.css";
 
 function when(value: string) {
-  const date = value ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) return "Date not recorded";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return fmtDayOrDate(value) || "Date not recorded";
 }
 
 /** Pending agent requests. The list comes from GET /api/admin/breeding-report-agents. */

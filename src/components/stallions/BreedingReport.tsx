@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { ApiError } from "../../api";
+import { fmtDayOrDate } from "../../appTime";
 import { useFeatures } from "../../features/flags";
 import { GlassDate, SendChoice, StatusSheet, StatusTracker, ValuesPanel } from "../../registry/DocumentCenter";
 import {
@@ -175,9 +176,7 @@ function pendingRecord(stallionId: string): { id: string; requestedOn: string } 
 }
 
 function requestDate(value: string) {
-  const date = value ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return fmtDayOrDate(value);
 }
 
 function RequestAccess({ stallionId, exists, owner }: { stallionId: string; exists: boolean; owner?: boolean }) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../../api";
+import { fmtDayOrDate } from "../../appTime";
 import { useFeatures } from "../../features/flags";
 import { showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
@@ -276,9 +277,7 @@ function lineValue(hit: CatalogSearchHit, label: string): string {
 
 function fetchedOn(hit: CatalogSearchHit): string {
   const iso = hit.lines?.find((line) => line.fetchedAt)?.fetchedAt ?? hit.built?.header.source.fetchedAt ?? "";
-  const date = new Date(iso);
-  if (!iso || Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return fmtDayOrDate(iso);
 }
 
 function sourceHouse(url: string): string {
