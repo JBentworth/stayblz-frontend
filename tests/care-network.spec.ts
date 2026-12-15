@@ -5,6 +5,14 @@ const ME = "11111111-1111-4111-8111-111111111111";
 const HORSE = "22222222-2222-4222-8222-222222222222";
 const ART = "/opt/cursor/artifacts";
 
+async function expandPapers(page: Page, row?: string) {
+  const summary = page.getByRole("button", { name: "Registration & papers" });
+  if ((await summary.getAttribute("aria-expanded")) !== "true") await summary.click();
+  if (!row) return;
+  const inner = page.getByRole("button", { name: row, exact: true });
+  if ((await inner.getAttribute("aria-expanded")) !== "true") await inner.click();
+}
+
 function formDoc(key: string, title: string, category: string, extra: Record<string, unknown> = {}) {
   return {
     key, title, category, fillable: category === "registration", whoSigns: "The recorded owner signs.",
@@ -377,10 +385,10 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
   });
 
   await page.goto(`/community/horses/${foal}`);
-  const identity = page.locator(".cm-horse-identity");
-  await expect(identity.getByRole("button", { name: "Breed not yet confirmed by registry" })).toBeVisible();
   await expect(page.getByText("Verified owner")).toHaveCount(0);
-  await identity.getByRole("button", { name: "Breed not yet confirmed by registry" }).click();
+  await expandPapers(page, "Breed confirmation");
+  await expect(page.getByRole("button", { name: "Breed not yet confirmed by registry" })).toBeVisible();
+  await page.getByRole("button", { name: "Breed not yet confirmed by registry" }).click();
   const sheet = page.getByRole("dialog", { name: "Confirm April Foal's breed" });
   await expect(sheet.getByText("Stayblz does not establish legal ownership.")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Upload certificate" })).toBeVisible();
@@ -389,6 +397,7 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
   await expect(sheet.getByText("Forward the registry's confirmation to this address from your own mail.")).toBeVisible();
   await sheet.getByRole("button", { name: "Close" }).click();
 
+  await page.getByRole("button", { name: "Registry forms" }).click();
   await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Register" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Registration Application/i })).toBeVisible();
@@ -399,7 +408,10 @@ test("a Quarter Horse foal lists AQHA documents and opens a prefilled registrati
   await expect(page.getByText("Check current fee").first()).toBeVisible();
   await expect(page.getByText("$75", { exact: true })).toHaveCount(0);
   await expect(page.getByText("$145", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: /Registration Application/i }).click();
+  const application = page.getByRole("button", { name: /Registration Application/i });
+  await expect(application).toBeVisible({ timeout: 4000 });
+  await application.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await application.click({ timeout: 4000 });
   const draft = page.getByRole("dialog");
   await expect(draft.getByRole("heading", { name: "Registration Application" })).toBeVisible();
   await expect(draft.getByRole("heading", { name: "Four photos" })).toBeVisible();
@@ -483,6 +495,7 @@ test("mobile screenshot set", async ({ page }) => {
 
   await page.goto(`/community/horses/${cardHorse}`);
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+  await expandPapers(page, "Registry forms");
   await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Register" })).toHaveCount(0);
   if (existsSync(ART)) {
@@ -502,10 +515,14 @@ test("mobile screenshot set", async ({ page }) => {
 
   await page.goto("/account/horses");
   const horseCard = page.locator("article.cm-horse");
-  await expect(horseCard.getByRole("button", { name: "Breed not yet confirmed by registry" })).toBeVisible();
+  await expect(horseCard.getByRole("link", { name: "File next" })).toHaveCount(0);
+  await expect(horseCard.getByText("Sire")).toBeVisible();
+  await expect(horseCard.getByText("Khozan")).toBeVisible();
   await shot(page, "breed-notifier-card", horseCard);
 
-  await horseCard.getByRole("button", { name: "Breed not yet confirmed by registry" }).click();
+  await page.goto(`/community/horses/${cardHorse}`);
+  await expandPapers(page, "Breed confirmation");
+  await page.getByRole("button", { name: "Breed not yet confirmed by registry" }).click();
   const sheet = page.getByRole("dialog", { name: "Confirm April Foal's breed" });
   await expect(sheet.getByRole("button", { name: "Upload certificate" })).toBeVisible();
   await expect(sheet.getByText("reg-" + "ab".repeat(16) + "@stayblz-app.com")).toBeVisible();
@@ -560,6 +577,7 @@ test("filing screen at phone width", async ({ page }) => {
   await page.goto(`/community/horses/${cardHorse}`);
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "April Foal", exact: true })).toBeVisible();
+  await expandPapers(page, "Registry forms");
   await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
   const sheet = await page.locator(".cm-horse-page").boundingBox();
   const bar = await page.locator(".gx-tabbar").boundingBox();
@@ -620,6 +638,8 @@ test("a feature flag off hides that feature, and a failed features read leaves t
   await up.goto(`/community/horses/${cardHorse}`);
   await expect(up.getByRole("heading", { name: "April Foal", exact: true })).toBeVisible();
   await expect(up.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+  await expandPapers(up, "Registry forms");
+  await expandPapers(up, "Breed confirmation");
   await expect(up.getByRole("heading", { name: "Registry forms" })).toBeVisible();
   await expect(up.getByRole("tab", { name: "Register" })).toHaveCount(0);
   await expect(up.getByText("Breed not yet confirmed by registry")).toBeVisible();

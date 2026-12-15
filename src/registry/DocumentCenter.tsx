@@ -33,7 +33,7 @@ const FilingWizard = lazy(() => import("./FilingWizard"));
 const JockeyClubMessages = lazy(() => import("./FilingWizard").then((mod) => ({ default: mod.JockeyClubMessages })));
 
 /** Registry forms for this horse's breed, plus a private file vault. Hidden when the feature flag is off. */
-export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail; onBreed: (breed: string) => void }) {
+export default function DocumentCenter({ horse, onBreed, onCount }: { horse: HorseDetail; onBreed: (breed: string) => void; onCount?: (count: number) => void }) {
   const [groups, setGroups] = useState<RegistryGroup[] | null>(null);
   const [registry, setRegistry] = useState("");
   const [needBreed, setNeedBreed] = useState(false);
@@ -87,6 +87,12 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
   }, [horse.id, horse.breed]);
 
   useEffect(() => {
+    if (!onCount || !groups || vault === null) return;
+    const forms = groups.reduce((sum, group) => sum + (Array.isArray(group.documents) ? group.documents.length : 0), 0);
+    onCount(forms + vault.length);
+  }, [groups, vault, onCount]);
+
+  useEffect(() => {
     if (autoOpened.current || !groups || params.get("file") !== "next") return;
     const list = groups.flatMap((group) => group.documents.map((doc) => ({ ...doc, category: group.category })));
     const next = nextFiling(list, horse);
@@ -101,7 +107,7 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
   if (hidden) return null;
 
   return (
-    <section className="cm-card gx-glass dc" id="horse-documents" aria-labelledby="dc-title">
+    <section className="cm-card gx-glass dc" aria-labelledby="dc-title">
       <RegistrationPhotos horseId={horse.id} />
       <div>
         <p className="care-kicker">Documents</p>

@@ -7,9 +7,6 @@ import { isShareablePost } from "../../share/links";
 import { warmFramedCards } from "../../share/warmCard";
 import { ShareButton } from "../../share/ShareButton";
 import "../../care/care.css";
-import BreedConfirm from "../../registry/BreedConfirm";
-import BreedPicker, { breedIsLocked } from "../../registry/BreedPicker";
-import { useFeatures } from "../../features/flags";
 import { useConfirm } from "../ui/Confirm";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
@@ -174,6 +171,38 @@ export function FollowButton({
   );
 }
 
+function pedigreeText(value: string | null | undefined) {
+  return (value ?? "").trim();
+}
+
+function Pedigree({ horse, canEdit }: { horse: Horse; canEdit: boolean }) {
+  const sire = pedigreeText(horse.sire);
+  const dam = pedigreeText(horse.dam);
+  const damSire = pedigreeText(horse.damSire);
+  if (!sire && !dam && !damSire && !canEdit) return null;
+  const edit = `/account/horses?edit=${horse.id}`;
+  if (!sire && !dam && !damSire) {
+    return (
+      <div className="cm-pedigree">
+        <Link className="cm-pedigree-add" to={edit}>Add pedigree</Link>
+      </div>
+    );
+  }
+  const row = (label: string, value: string) => (
+    <div>
+      <dt>{label}</dt>
+      <dd>{value ? value : canEdit ? <Link to={edit}>Add</Link> : null}</dd>
+    </div>
+  );
+  return (
+    <dl className="cm-pedigree">
+      {(sire || canEdit) && row("Sire", sire)}
+      {(dam || canEdit) && row("Dam", dam)}
+      {(damSire || canEdit) && row("Dam Sire", damSire)}
+    </dl>
+  );
+}
+
 /* ============================== Horse card ============================== */
 
 export function HorseCard({
@@ -190,9 +219,7 @@ export function HorseCard({
   careHref?: string;
 }) {
   const age = horse.foaledYear ? `${new Date().getFullYear() - horse.foaledYear} yrs` : null;
-  const flags = useFeatures();
-  const [live, setLive] = useState(horse);
-  useEffect(() => setLive(horse), [horse]);
+  const canEdit = !!showOwnerTools && !!onEdit;
   return (
     <article className="cm-horse gx-glass">
       <Link to={`/community/horses/${horse.id}`} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
@@ -227,19 +254,12 @@ export function HorseCard({
             </span>
           )}
         </div>
-        <p className="cm-horse-meta">{[live.breed, age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        <p className="cm-horse-meta">{[horse.breed, age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        <Pedigree horse={horse} canEdit={canEdit} />
         <CatalogEntry show={horse.catalog} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear }} from="/account/horses" />
         {careHref && (
-          <Link className="cm-btn cm-btn-sm" to={careHref}>Care</Link>
+          <Link className="cm-btn cm-horse-care" to={careHref}>Care</Link>
         )}
-        {showOwnerTools && horse.mine && flags.filingWizard && (
-          <Link className="cm-btn cm-btn-primary fw-card-next" to={`/community/horses/${horse.id}?file=next`}>File next</Link>
-        )}
-        {showOwnerTools && !breedIsLocked(live) && (
-          <BreedPicker horse={live} onSaved={(patch) => setLive((cur) => ({ ...cur, ...patch }))} />
-        )}
-        {showOwnerTools && (live.registryDocumented || horse.owned) && <p className="care-badge">Registry papers on file</p>}
-        {showOwnerTools && flags.breedConfirmation && breedIsLocked(live) && <BreedConfirm horse={live} />}
         {showOwnerTools && (horse.role === "coowner" || !!horse.coOwners || !!horse.pendingChanges) && (
           <p className="cm-horse-owners">
             {(horse.role === "coowner" || !!horse.coOwners) && (

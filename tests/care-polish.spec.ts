@@ -1,10 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const HORSE = "badf9f51-f27f-4b6b-8fd1-b719c5d1aabe";
 const ART = "/opt/cursor/artifacts";
 const FORM = "jc_live_foal";
+
+async function expandPapers(page: Page, row?: string) {
+  const summary = page.getByRole("button", { name: "Registration & papers" });
+  if ((await summary.getAttribute("aria-expanded")) !== "true") await summary.click();
+  if (!row) return;
+  const inner = page.getByRole("button", { name: row, exact: true });
+  if ((await inner.getAttribute("aria-expanded")) !== "true") await inner.click();
+}
 
 const horse = {
   id: HORSE,
@@ -152,6 +160,9 @@ test("care polish: empty drafts, send, transfer, tabs, and the filing header", a
     await page.screenshot({ path: `${ART}/care-access-skeleton-${width}.png`, animations: "disabled" });
     await expect(page.getByRole("heading", { name: "Who has access" })).toBeVisible();
     await page.goto(`/community/horses/${HORSE}`);
+    await expandPapers(page, "Breed confirmation");
+    await expandPapers(page, "Filings");
+    await expandPapers(page, "Registry forms");
     await expect(page.getByText("Not yet confirmed by registry").first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Transfer of Ownership Form" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Stayblz Care · Transfer" })).toBeVisible();

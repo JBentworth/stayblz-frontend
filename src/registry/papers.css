@@ -1,0 +1,87 @@
+.papers {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 8px;
+  border-radius: 18px;
+}
+.papers-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.papers-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.papers-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--gx-accent-soft);
+}
+.papers-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.papers-copy strong { font-size: 1rem; }
+.papers-copy small {
+  color: var(--gx-muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.papers-chevron {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.22s ease;
+}
+.papers-chevron.is-open { transform: rotate(-135deg); }
+.papers-summary .fw-next { margin: 0; }
+.papers-summary .fw-next small { display: none; }
+.papers-summary .fw-next .cm-btn {
+  width: auto;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 14px;
+}
+.papers-summary .fw-next a { display: none; }
+.papers-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+}
+.papers-panel.is-open { grid-template-rows: 1fr; }
+.papers-panel-inner { overflow: hidden; min-height: 0; visibility: hidden; }
+.papers-panel.is-open > .papers-panel-inner { overflow: visible; visibility: visible; }
+.papers-row {
+  border-top: 1px solid var(--gx-border);
+}
+.papers-panel .dc,
+.papers-panel .reg-card {
+  margin-top: 8px;
+  box-shadow: none;
+}
+@media (max-width: 560px) {
+  .papers-summary { flex-wrap: wrap; }
+  .papers-summary .fw-next,
+  .papers-summary .fw-next .cm-btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .papers-panel,
+  .papers-chevron { transition: none; }
+}

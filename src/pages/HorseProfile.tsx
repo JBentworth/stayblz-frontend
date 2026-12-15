@@ -21,12 +21,20 @@ import { useFeatures } from "../features/flags";
 import SectionBoundary from "../components/status/SectionBoundary";
 import DocumentCenter from "../registry/DocumentCenter";
 import RegistrySection from "../registry/RegistrySection";
-import BreedConfirm from "../registry/BreedConfirm";
+import BreedConfirm, { needsBreedConfirm } from "../registry/BreedConfirm";
+import PapersFold, { PapersRow } from "../registry/PapersFold";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
 import { HorseViewer } from "../components/community/HorseShare";
 import { HorseWorkouts } from "../components/tv/WorkoutRows";
 import AuctionHistory from "../components/auction/AuctionHistory";
 import SaleCatalogSection from "../components/auction/SaleCatalogSection";
+
+function papersStatus(horse: HorseDetail, count: number | null) {
+  const confirmed = horse.breedConfirmed || horse.breedConfirmStatus === "confirmed";
+  const breed = confirmed ? "Breed confirmed" : "Breed not confirmed";
+  if (count === null) return breed;
+  return `${count} ${count === 1 ? "document" : "documents"} · ${breed}`;
+}
 
 /** /community/horses/:id — one horse's profile: photos, details, race history and posts. */
 export default function HorseProfile() {
@@ -38,6 +46,7 @@ export default function HorseProfile() {
   const [active, setActive] = useState(0);
   const [viewer, setViewer] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
+  const [paperCount, setPaperCount] = useState<number | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
@@ -46,6 +55,7 @@ export default function HorseProfile() {
     let live = true;
     setHorse(null);
     setPosts(null);
+    setPaperCount(null);
     setError("");
     setActive(0);
     community
@@ -139,6 +149,7 @@ export default function HorseProfile() {
     ["Colour", horse.color],
     ["Sire", horse.sire],
     ["Dam", horse.dam],
+    ["Dam Sire", horse.damSire ?? ""],
     ["Trainer", horse.trainer],
     ["Location", horse.location],
   ].filter(([, v]) => v) as [string, string][];
@@ -192,7 +203,6 @@ export default function HorseProfile() {
           <SectionBoundary label="Sale catalog">
             <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} />
           </SectionBoundary>
-          {horse.mine && flags.filingWizard && flags.registryDocumentCenter && <div id="file-next-slot" />}
           {flags.ownershipStates && (
             <>
               <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
@@ -202,7 +212,6 @@ export default function HorseProfile() {
               <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
             </>
           )}
-          {horse.mine && flags.breedConfirmation && <BreedConfirm horse={horse} onConfirmed={() => setHorse((cur) => (cur ? { ...cur, breedConfirmed: true, breedConfirmationNeeded: false, breedConfirmStatus: "confirmed" } : cur))} />}
           <dl className="cm-big-stats">
             <div><dt>Starts</dt><dd>{stats.starts}</dd></div>
             <div><dt>Record</dt><dd>{stats.wins}-{stats.places}-{stats.shows}</dd></div>
@@ -256,9 +265,28 @@ export default function HorseProfile() {
         <a href="#horse-details">Details</a>
       </nav>
 
-      {horse.mine && flags.registryDocumentCenter && (
-        <SectionBoundary label="Registry forms">
-          <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} />
+      {horse.mine && (flags.registryDocumentCenter || flags.registryFilings || flags.breedConfirmation) && (
+        <SectionBoundary label="Registration and papers">
+          <PapersFold
+            status={papersStatus(horse, paperCount)}
+            action={flags.filingWizard && flags.registryDocumentCenter ? <div id="file-next-slot" /> : undefined}
+          >
+            {flags.breedConfirmation && needsBreedConfirm(horse) && (
+              <PapersRow storageKey="breed" title="Breed confirmation">
+                <BreedConfirm horse={horse} onConfirmed={() => setHorse((cur) => (cur ? { ...cur, breedConfirmed: true, breedConfirmationNeeded: false, breedConfirmStatus: "confirmed" } : cur))} />
+              </PapersRow>
+            )}
+            {flags.registryDocumentCenter && (
+              <PapersRow storageKey="forms" title="Registry forms">
+                <DocumentCenter horse={horse} onBreed={(breed) => setHorse((cur) => (cur ? { ...cur, breed } : cur))} onCount={setPaperCount} />
+              </PapersRow>
+            )}
+            {flags.registryFilings && (
+              <PapersRow storageKey="filings" title="Filings">
+                <RegistrySection horse={horse} documentsOnly={flags.registryDocumentCenter} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />
+              </PapersRow>
+            )}
+          </PapersFold>
         </SectionBoundary>
       )}
 
@@ -327,12 +355,6 @@ export default function HorseProfile() {
           <SectionBoundary label="Auction history">
             <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
           </SectionBoundary>
-          {horse.mine && flags.registryFilings && (
-            <SectionBoundary label="Registry filing">
-              <RegistrySection horse={horse} documentsOnly={flags.registryDocumentCenter} onBreed={(patch) => setHorse((cur) => (cur ? { ...cur, ...patch } : cur))} />
-            </SectionBoundary>
-          )}
-
           <SectionBoundary label="Updates">
           <section className="cm-stack" aria-labelledby="cm-horse-posts">
             <h2 id="cm-horse-posts" className="cm-section-title">Updates about {horse.name}</h2>

@@ -40,6 +40,7 @@ const blankHorse: HorseInput = {
   color: "",
   sire: "",
   dam: "",
+  damSire: "",
   status: "racing",
   trainer: "",
   location: "",
@@ -54,6 +55,7 @@ const toInput = (h: HorseDetail): HorseInput => ({
   color: h.color,
   sire: h.sire,
   dam: h.dam,
+  damSire: h.damSire ?? "",
   status: h.status,
   trainer: h.trainer,
   location: h.location,
@@ -61,6 +63,13 @@ const toInput = (h: HorseDetail): HorseInput => ({
   visibility: h.visibility ?? "inherit",
 });
 const same = (a: HorseInput, b: HorseInput) => (Object.keys(a) as (keyof HorseInput)[]).every((k) => a[k] === b[k]);
+
+/** An API that has not shipped damSire yet must not receive the field on an empty save. */
+function pedigreeBody(input: HorseInput, damSireKnown: boolean): HorseInput {
+  if (damSireKnown || (input.damSire ?? "").trim()) return input;
+  const { damSire: _omit, ...rest } = input;
+  return rest;
+}
 
 const VISIBILITY: { value: HorseVisibility; label: string; hint: string; icon: ReactNode }[] = [
   { value: "inherit", label: "Inventory default", hint: "Follow my inventory setting", icon: <Icon.Horse /> },
@@ -365,10 +374,10 @@ function DetailsForm({
     setError("");
     try {
       if (isNew) {
-        const r = await community.createHorse({ ...f, share, shareText });
+        const r = await community.createHorse({ ...pedigreeBody(f, false), share, shareText });
         onSaved({ ...r.horse, images: [], records: [], owner: { id: r.horse.ownerId, name: "", headline: "", isFollowing: false, me: true } }, true);
       } else if (horse) {
-        const r = await community.updateHorse(horse.id, f);
+        const r = await community.updateHorse(horse.id, pedigreeBody(f, "damSire" in horse));
         if (r.pending) {
           // Nothing changed yet: the form goes back to the horse as it is.
           setF(base);
@@ -456,7 +465,7 @@ function DetailsForm({
 
       <Section n="03" title="Pedigree & team" hint="Optional">
         <div className="cm-ed-grid">
-          <label className="cm-field">
+          <label className="cm-field cm-span-all">
             <span>Sire</span>
             <input value={f.sire} maxLength={80} disabled={locked} onChange={(e) => set("sire", e.target.value)} />
           </label>
@@ -464,6 +473,12 @@ function DetailsForm({
             <span>Dam</span>
             <input value={f.dam} maxLength={80} disabled={locked} onChange={(e) => set("dam", e.target.value)} />
           </label>
+          {(!locked || (f.damSire ?? "").trim()) && (
+            <label className="cm-field">
+              <span>Dam Sire</span>
+              <input value={f.damSire ?? ""} maxLength={80} disabled={locked} onChange={(e) => set("damSire", e.target.value)} />
+            </label>
+          )}
           <label className="cm-field">
             <span>Trainer</span>
             <input value={f.trainer} maxLength={80} disabled={locked} onChange={(e) => set("trainer", e.target.value)} />

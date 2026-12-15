@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Modal from "../components/Modal";
 import { errorText, type Horse } from "../components/community/api";
 import { OWNERSHIP_DISCLAIMER } from "../care/api";
@@ -107,7 +108,7 @@ export default function BreedConfirm({
           Confirm the breed with a certificate, or forward the registry email.
         </button>
       )}
-      {open && (
+      {open && createPortal(
         <Modal label={`Confirm ${horseName}'s breed`} className="breed-sheet" onClose={() => setOpen(false)}>
           <div className="breed-sheet-body">
             <div>
@@ -154,7 +155,8 @@ export default function BreedConfirm({
             {error && <p className="cm-error" role="alert">{error}</p>}
             <button type="button" className="cm-btn" onClick={() => setOpen(false)}>Close</button>
           </div>
-        </Modal>
+        </Modal>,
+        document.body,
       )}
     </div>
   );
