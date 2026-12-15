@@ -1505,6 +1505,7 @@ a.sc-entry-name {
 }
 
 /* Stayblz sheet: body size, full contrast, straight brackets, one Back control. */
+.gx-page:has(.sc-built) { animation: none; }
 .sc-built .sc-paper {
   font-size: 14px;
   line-height: 1.45;
@@ -1525,6 +1526,14 @@ a.sc-entry-name {
   color: #111;
   opacity: 1;
 }
+.sc-built .sc-title,
+.sc-built .sc-title h1,
+.sc-built .sc-title-book,
+.sc-built .sc-consignor,
+.sc-built .sc-hipno,
+.sc-built .sc-hipno strong,
+.sc-built .sc-black,
+.sc-built .sc-roman { color: #111; opacity: 1; }
 .sc-built .sc-title { font-size: 22px; }
 .sc-built .sc-built-block h2,
 .sc-built .sc-sources h2,

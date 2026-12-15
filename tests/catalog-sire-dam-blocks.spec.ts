@@ -153,6 +153,10 @@ test("printed sheets keep the book and put Stayblz labels above it", async ({ pa
       await expect(paper.getByText(book.third, { exact: false }).first()).toBeVisible();
       const foal = paper.locator(".sc-foal", { hasText: book.foal });
       await expect(foal).toBeVisible();
+      const title = paper.locator("h1");
+      await expect(title).toHaveCSS("color", "rgb(17, 17, 17)");
+      await expect(title).toHaveCSS("opacity", "1");
+      await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `${ART}/catalog-sheet-${book.key}-${width}.png`, fullPage: true });
     }
   }
