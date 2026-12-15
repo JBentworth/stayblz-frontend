@@ -10,6 +10,7 @@ import { directoryPath, isKnownBreed } from "./breeds";
 import ClaimDialog, { ClaimOffer } from "./ClaimDialog";
 import BreedingReport from "./BreedingReport";
 import FeatureStallion from "./FeatureStallion";
+import CatalogBlockCard from "../auction/CatalogBlockCard";
 import Gallery from "./Gallery";
 import OffspringPanel, { OwnRecord } from "./OffspringPanel";
 import PedigreeChart from "./PedigreeChart";
@@ -499,6 +500,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
               {s.progenyNote ? `. ${s.progenyNote}` : ""}
             </p>
           )}
+          <CatalogBlockCard horseId={s.racingHorseId || s.racing?.id || ""} />
           {s.racing && <OwnRecord racing={s.racing} />}
           {s.fertilityRate !== null && (
             <p className="st-record">

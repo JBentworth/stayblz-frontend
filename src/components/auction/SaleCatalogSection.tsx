@@ -313,6 +313,7 @@ function MatchLink({ hit, horseName = "" }: { hit: CatalogSearchHit; horseName?:
     }
   }
   const loc = useLocation();
+  const blocksOn = useFeatures().catalogSireDamBlocks;
   const from = loc.pathname + loc.search;
   const year = hit.foalingYear || "";
   const found = hit.identity === "exact";
@@ -326,7 +327,7 @@ function MatchLink({ hit, horseName = "" }: { hit: CatalogSearchHit; horseName?:
   const stats = [price, buyer, covering ? `In foal to ${covering}` : ""].filter(Boolean).join(" · ");
   return (
     <article className="sc-find-card gx-glass">
-      <p className="sc-suggest-flag">{found ? "Found" : "Suggested match · Not verified"}</p>
+      <p className={blocksOn ? "sc-match" : "sc-suggest-flag"}>{found ? "Found" : blocksOn ? "Suggested" : "Suggested match · Not verified"}</p>
       <h3>{catalogMatchTitle(hit, horseName)}</h3>
       {subtitle ? <p className="sc-find-sub">{subtitle}</p> : null}
       {(hit.sire || hit.dam) ? <p className="sc-find-cross">{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</p> : null}

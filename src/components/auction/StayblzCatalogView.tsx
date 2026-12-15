@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { useFeatureGate } from "../../features/flags";
+import { useFeatureGate, useFeatures } from "../../features/flags";
 import CatalogLanding from "./CatalogLanding";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { loadBuiltCatalog, readProvenance, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import { catalogUpdatedLabel, loadBuiltCatalog, readProvenance, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -105,7 +105,8 @@ function sectionLines(section: StayblzBuiltPage["sections"][number], built: Stay
   const label = section.label.trim().toLowerCase();
   const dam = built.dams?.find((row) => row.label.trim().toLowerCase() === label);
   const sire = section.id === "sire" || label === "sire" ? built.sireParagraph : undefined;
-  const fromBook = paragraphLines(section.paragraphs?.length ? section.paragraphs : dam?.paragraphs ?? (sire?.runs ? [sire] : undefined));
+  const sireBlock = sire && typeof sire === "object" ? sire : undefined;
+  const fromBook = paragraphLines(section.paragraphs?.length ? section.paragraphs : dam?.paragraphs ?? (sireBlock?.runs ? [sireBlock] : undefined));
   if (fromBook.length) return fromBook;
   if (lines.length) return lines;
   return [{ text: section.text, caps: false, kind: "lead" }];
@@ -177,7 +178,38 @@ function saleBit(value: string | undefined): string {
   return text;
 }
 
+function isUpdateLine(text: string): boolean {
+  return /^update\s*·/i.test(text.replace(/\s+/g, " ").trim());
+}
+
+function updateNoteOnly(section: StayblzBuiltPage["sections"][number]): boolean {
+  const bits = [
+    section.text,
+    ...(section.lines ?? []).map((line) => line.text),
+    ...(section.paragraphs ?? []).flatMap((paragraph) => (paragraph.runs ?? []).map((run) => run.text)),
+  ].map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean);
+  return bits.length > 0 && bits.every((text) => isUpdateLine(text));
+}
+
+/** The book prints the whole sire paragraph in bold. Use the longest stored wording, and do not add any. */
+function wholeSire(section: StayblzBuiltPage["sections"][number], built: StayblzBuiltPage): MarkedLine {
+  const stored = sectionLines(section, built).map((line) => line.text).join(" ").replace(/\s+/g, " ").trim();
+  const extra = built.sireParagraph;
+  const paragraph = typeof extra === "string" ? extra : (extra?.runs ?? []).map((run) => run.text).join("");
+  const full = [section.text, paragraph, stored].map((text) => text.replace(/\s+/g, " ").trim()).sort((a, b) => b.length - a.length)[0] || stored;
+  return { text: full, caps: false, kind: "lead", spans: [{ text: full, bold: true }] };
+}
+
+function firstDamSection(section: { id: string; label: string }): boolean {
+  return section.id === "dam-1" || /^1st\s+dam$/i.test(section.label.trim());
+}
+
+function damGeneration(section: StayblzBuiltPage["sections"][number]): boolean {
+  return /^dam(?:-\d+)?$/i.test(section.id) || /^\d+(?:st|nd|rd|th)\s+dam$/i.test(section.label);
+}
+
 export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string }) {
+  const blocksOn = useFeatures().catalogSireDamBlocks;
   const found = built.identity === "exact";
   const sale = built.sales[0];
   const hip = sale?.hip ?? "";
@@ -223,10 +255,12 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
     addSource(key, source.sourceUrl || "", source.citation || source.from, source.fetchedAt || "");
   }
   const mark = (source: StayblzSource) => {
+    if (blocksOn) return null;
     const at = sourceIndex.get(source.sourceUrl || "") ?? sourceIndex.get(sourceKey(source));
     if (at == null) return null;
     return <sup><a className="sc-hit" href="#catalog-sources">{at + 1}</a></sup>;
   };
+  const pageUpdated = blocksOn ? catalogUpdatedLabel(built.header.source?.fetchedAt || built.sections.find((section) => section.source?.fetchedAt)?.source.fetchedAt) : "";
   const profile = built.profiles ?? {};
   const pedigreeNamed = built.bracket.some((row) => row.name.trim());
   const fallbackSire = pedigreeNamed ? "" : (built.header.sire || "").trim() || sire.trim() || (profile.sire || "").trim();
@@ -237,6 +271,12 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
     : [[built.header.color, built.header.sex].filter(Boolean).join(" "), built.header.foaled ? `foaled ${built.header.foaled}` : ""].filter(Boolean).join(" · ");
   return (
     <article className="sc-built">
+      {blocksOn ? (
+        <p className="sc-sheet-meta">
+          <span className="sc-match">{found ? "Found" : "Suggested"}</span>
+          {pageUpdated ? <span className="sc-fresh">{pageUpdated}</span> : null}
+        </p>
+      ) : null}
       <div className="sc-frame gx-glass">
         <div className="sc-paper">
           <header className={`sc-id${built.header.breed === "QH" ? " is-qh" : ""}`}>
@@ -259,7 +299,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
               {built.header.bookTitle ? <p className="sc-title-book">{built.header.bookTitle}</p> : null}
             </div>
           </header>
-          {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
+          {!blocksOn && !found ? <p className="sc-suggest-flag">Suggested match · Not verified</p> : null}
           {idLine && !(pedigreeNamed && printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
           {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
             <p className="sc-built-id">{[fallbackSire, fallbackDam].filter(Boolean).join(" × ")}</p>
@@ -299,13 +339,32 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
               </div>
             </>
           )}
-          {[...built.sections].sort((a, b) => sectionRank(a) - sectionRank(b)).map((section) => {
-            const rawLines = sectionLines(section, built);
-            const lines = rawLines.map((line, index) => index === 0 ? {
+          {(() => {
+            const host = blocksOn ? built.sections.find((section) => firstDamSection(section)) : undefined;
+            const seenUpdates = new Set<string>();
+            const saleUpdates = host
+              ? built.sections.flatMap((section) => {
+                  if (firstDamSection(section) || section.id === "footer") return [];
+                  if (section.id !== "produce" && !damGeneration(section)) return [];
+                  return sectionLines(section, built).filter((line) => isUpdateLine(line.text));
+                }).filter((line) => {
+                  const key = line.text.replace(/\s+/g, " ").trim();
+                  if (seenUpdates.has(key)) return false;
+                  seenUpdates.add(key);
+                  return true;
+                })
+              : [];
+            return [...built.sections].sort((a, b) => sectionRank(a) - sectionRank(b)).map((section) => {
+            if (blocksOn && damGeneration(section) && updateNoteOnly(section)) return null;
+            const rawLines = section.id === "sire" ? [wholeSire(section, built)] : sectionLines(section, built);
+            const prepared = rawLines.map((line, index) => index === 0 ? {
               ...line,
               text: withoutLabel(line.text, section.label),
               spans: line.spans?.map((span, spanIndex) => spanIndex === 0 ? { ...span, text: withoutLabel(span.text, section.label) } : span),
             } : line);
+            const kept = host && section.id === "produce" ? prepared.filter((line) => !isUpdateLine(line.text)) : prepared;
+            if (host && section.id === "produce" && !kept.length && !section.missing) return null;
+            const lines = host && firstDamSection(section) ? [...kept, ...saleUpdates] : kept;
             const body = section.missing
               ? <p className="sc-missing">{section.missing}</p>
               : lines.map((line, index) => (
@@ -324,7 +383,8 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
                 {body}
               </section>
             );
-          })}
+          });
+          })()}
           <ProvenanceLine
             company={readProvenance(built).company}
             sale={readProvenance(built).sale || sale?.sale}
@@ -332,16 +392,18 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             sourceDate={readProvenance(built).sourceDate || sale?.fetchedAt || built.header.source.fetchedAt}
             url={readProvenance(built).url || sale?.sourceUrl || built.header.source.sourceUrl}
           />
-          <section id="catalog-sources" className="sc-sources">
-            <h2>Sources</h2>
-            <ol>
-              {sourceRows.map((row) => (
-                <li key={row.key}>
-                  {row.url ? <a className="sc-hit" href={row.url}>{row.text}</a> : row.text}
-                </li>
-              ))}
-            </ol>
-          </section>
+          {!blocksOn && (
+            <section id="catalog-sources" className="sc-sources">
+              <h2>Sources</h2>
+              <ol>
+                {sourceRows.map((row) => (
+                  <li key={row.key}>
+                    {row.url ? <a className="sc-hit" href={row.url}>{row.text}</a> : row.text}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
         </div>
       </div>
       {built.sales.length > 0 && (

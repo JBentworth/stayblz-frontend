@@ -25,6 +25,8 @@ export type FeatureFlags = {
   catalogPaywall: boolean;
   /** Stayblz-built catalog page. A missing key stays off. */
   catalogAnyHorse: boolean;
+  /** Sire and dam catalog blocks. On only when the payload value is exactly "on". */
+  catalogSireDamBlocks: boolean;
   aiMarkings: boolean;
   filingWizard: boolean;
 };
@@ -44,6 +46,7 @@ const ON: FeatureFlags = {
   catalogLookup: false,
   catalogPaywall: false,
   catalogAnyHorse: false,
+  catalogSireDamBlocks: false,
   aiMarkings: true,
   filingWizard: true,
 };
@@ -71,6 +74,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.catalogLookup = source.catalogLookup === true || source.FEATURE_CATALOG_LOOKUP === true;
   next.catalogPaywall = source.catalogPaywall === true || source.FEATURE_CATALOG_PAYWALL === true;
   next.catalogAnyHorse = source.catalogAnyHorse === true || source.FEATURE_CATALOG_ANY_HORSE === true;
+  next.catalogSireDamBlocks = source.catalogSireDamBlocks === "on" || source.FEATURE_CATALOG_SIRE_DAM_BLOCKS === "on";
   return next;
 }
 
