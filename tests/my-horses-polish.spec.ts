@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const MARE = "badf9f51-f27f-4b6b-8fd1-b719c5d1aabe";
+const ANONYMITY = "51d93f87-c92e-4fdb-a8d4-660b8410f2ad";
 const ART = "/opt/cursor/artifacts";
 
 function horse(id: string, name: string, status: string, year: number) {
@@ -18,8 +19,9 @@ function horse(id: string, name: string, status: string, year: number) {
 }
 
 const horses = [
-  horse(MARE, "Truge", "racing", 2014),
-  horse("22222222-2222-4222-8222-222222222222", "Holiday", "breeding", 2018),
+    horse(MARE, "Truge", "breeding", 2020),
+    horse(ANONYMITY, "Anonymity", "breeding", 2014),
+    horse("22222222-2222-4222-8222-222222222222", "Holiday", "racing", 2022),
   horse("33333333-3333-4333-8333-333333333333", "Listed", "for_sale", 2016),
   horse("44444444-4444-4444-8444-444444444444", "Pension", "retired", 2008),
 ];
@@ -51,7 +53,10 @@ test("my horses polish: notice, tabs, filters, cards, and file next", async ({ p
       await horsesReady;
       return route.fulfill({ json: { horses, restricted: false } });
     }
-    if (path === `/api/community/horses/${MARE}`) return route.fulfill({ json: { horse: { ...horses[0], images: [], records: [], disclaimer: "Stayblz does not establish legal ownership." } } });
+    if (path === `/api/community/horses/${MARE}` || path === `/api/community/horses/${ANONYMITY}`) {
+      const found = horses.find((row) => row.id === path.split("/").pop());
+      return route.fulfill({ json: { horse: { ...found, images: [], records: [], disclaimer: "Stayblz does not establish legal ownership." } } });
+    }
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
     if (path.includes("/registry-documents") && !path.includes("prefill")) {
       return route.fulfill({
@@ -82,7 +87,13 @@ test("my horses polish: notice, tabs, filters, cards, and file next", async ({ p
   await expect(page.locator(".cm-horse")).toHaveCount(0);
   releaseHorses();
   await expect(page.getByRole("link", { name: "Truge", exact: true })).toBeVisible();
-  await expect(page.locator(".cm-horse").first().locator(".cm-horse-body")).toContainText("Truge");
+  const trugeCard = page.locator(".cm-horse").filter({ hasText: "Truge" });
+  await expect(trugeCard.locator(".cm-horse-body")).toContainText("Truge");
+  await expect(trugeCard.locator(".cm-horse-body")).toContainText("6 yrs");
+  await expect(trugeCard.locator(".cm-status")).toHaveText("Breeding");
+  const anonymityCard = page.locator(".cm-horse").filter({ hasText: "Anonymity" });
+  await expect(anonymityCard.locator(".cm-horse-body")).toContainText("12 yrs");
+  await expect(anonymityCard.locator(".cm-status")).toHaveText("Breeding");
 
   const note = page.locator("#page-note-slot .page-note");
   await expect(note).toContainText("Turn on notifications for messages, calls and horses.", { timeout: 12_000 });
@@ -103,14 +114,17 @@ test("my horses polish: notice, tabs, filters, cards, and file next", async ({ p
   const gap = await tabs.evaluate((el) => parseFloat(getComputedStyle(el).marginBottom));
   expect(gap).toBeLessThanOrEqual(12);
 
-  const retired = page.getByRole("button", { name: "Retired" });
-  await retired.scrollIntoViewIfNeeded();
-  const retiredBox = await retired.boundingBox();
-  const row = page.locator(".cm-seg");
-  const rowBox = await row.boundingBox();
-  expect((retiredBox?.x ?? 0) + (retiredBox?.width ?? 0)).toBeLessThanOrEqual((rowBox?.x ?? 0) + (rowBox?.width ?? 0) + 1);
+  const row = page.locator(".cm-section-head .cm-seg");
+  for (const name of ["All", "Racing", "Breeding", "For sale", "Retired"]) {
+    const button = row.getByRole("button", { name });
+    await expect(button).toBeVisible();
+    const clipped = await button.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(clipped, name).toBeLessThanOrEqual(1);
+  }
+  const rowOverflow = await row.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(rowOverflow).toBeLessThanOrEqual(1);
 
-  const firstCard = page.locator(".cm-horse").first();
+  const firstCard = trugeCard;
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width < 800 ? 844 : 1000 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -124,6 +138,13 @@ test("my horses polish: notice, tabs, filters, cards, and file next", async ({ p
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/community/horses/${MARE}`);
+  await expect(page.locator(".cm-horse-sub")).toContainText("6 yrs");
+  await expect(page.locator(".cm-status")).toHaveText("Breeding");
+  await page.screenshot({ path: `${ART}/my-horses-truge-profile-390.png` });
+  await page.goto(`/community/horses/${ANONYMITY}`);
+  await expect(page.locator(".cm-horse-sub")).toContainText("12 yrs");
+  await expect(page.locator(".cm-status")).toHaveText("Breeding");
   await page.goto(`/community/horses/${MARE}?file=next`);
   await expect(page.getByRole("heading", { name: /Live Foal Report/i })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Registration Application/i })).toBeVisible();

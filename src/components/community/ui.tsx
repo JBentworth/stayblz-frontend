@@ -15,6 +15,7 @@ import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
 import {
   STATUS_LABELS,
+  ageOf,
   community,
   errorText,
   horseImageUrl,
@@ -189,7 +190,7 @@ export function HorseCard({
   onShare?: () => void;
   careHref?: string;
 }) {
-  const age = horse.foaledYear ? `${new Date().getFullYear() - horse.foaledYear} yrs` : null;
+  const age = ageOf(horse.foaledYear);
   const flags = useFeatures();
   const [live, setLive] = useState(horse);
   const [photoReady, setPhotoReady] = useState(false);

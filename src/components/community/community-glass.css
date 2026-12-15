@@ -297,11 +297,20 @@ a.cm-btn.cm-btn-primary:hover,
 .cm-card h2 { font-size: 1rem; font-weight: 750; }
 .cm-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cm-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-width: 0; }
-.cm-section-head .cm-seg { width: 100%; max-width: 100%; min-width: 0; }
-.cm-section-head .cm-seg button { height: 44px; min-height: 44px; white-space: nowrap; }
-.cm-section-head .cm-seg.has-more {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+.cm-section-head .cm-seg { width: 100%; max-width: 100%; min-width: 0; padding: 3px; gap: 2px; }
+.cm-section-head .cm-seg button {
+  flex: 1 1 0;
+  justify-content: center;
+  height: 44px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 0.72rem;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+@media (min-width: 481px) {
+  .cm-section-head .cm-seg button { flex: none; padding: 0 14px; font-size: 0.84rem; letter-spacing: 0; }
 }
 .cm-section-head h2, .cm-section-title { font-size: 1.15rem; font-weight: 750; }
 .cm-prose { white-space: pre-wrap; font-size: 0.92rem; line-height: 1.65; color: var(--gx-text-2); overflow-wrap: anywhere; }

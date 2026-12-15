@@ -6,6 +6,8 @@ import { useBackToClose } from "../ui/useBackToClose";
 import { PlayIcon } from "../marketplace/ListingMedia";
 import {
   SEX_LABELS,
+  ageOf,
+  ageYears,
   community,
   errorText,
   horseImageUrl,
@@ -252,7 +254,7 @@ export function HorseViewer({
 }
 
 export function HorseInfo({ horse }: { horse: HorseDetail }) {
-  const age = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
+  const age = ageYears(horse.foaledYear);
   const s = horse.stats;
   const winRate = s.starts ? Math.round((s.wins / s.starts) * 100) : 0;
   const facts = (
@@ -273,7 +275,7 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
       <header className="cm-hv-title">
         <StatusBadge status={horse.status} />
         <h2>{horse.name}</h2>
-        <p>{[horse.breed, age !== null ? `${age} yrs` : "", horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        <p>{[horse.breed, ageOf(horse.foaledYear), horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ") || "Details not added yet"}</p>
       </header>
 
       <dl className="cm-hv-stats">
