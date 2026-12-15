@@ -357,6 +357,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: break-all;
+  text-wrap: balance;
 }
 .jc-address-text .is-tail {
   white-space: nowrap;

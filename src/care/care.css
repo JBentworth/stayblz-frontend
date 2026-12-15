@@ -110,14 +110,20 @@
 }
 .care-seg.is-wrap button { flex: 1 1 calc(50% - 4px); min-width: max-content; }
 .care-kinds {
-  display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; padding: 4px; border-radius: 16px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-width: 0; padding: 4px; border-radius: 16px;
   background: color-mix(in srgb, var(--gx-accent, #0d9f74) 8%, var(--gx-surface-solid, #fff));
   border: 1px solid var(--gx-line);
 }
 .care-kinds button {
-  flex: 1 1 calc(25% - 6px); min-width: 0; min-height: 44px; border: 0; border-radius: 12px;
-  background: transparent; color: inherit; font: inherit; font-size: 0.8rem; font-weight: 700;
-  line-height: 1.15; padding: 8px 6px; cursor: pointer;
+  min-width: 0; min-height: 44px; border: 0; border-radius: 12px;
+  background: transparent; color: inherit; font: inherit; font-size: 0.72rem; font-weight: 700;
+  line-height: 1.15; padding: 0 2px; letter-spacing: -0.02em; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: clip;
+}
+.care-kind-short { display: none; }
+@media (max-width: 360px) {
+  .care-kinds button[data-kind="health"] .care-kind-full { display: none; }
+  .care-kinds button[data-kind="health"] .care-kind-short { display: inline; }
 }
 .care-kinds button[aria-pressed="true"],
 .care-seg button[aria-pressed="true"] {

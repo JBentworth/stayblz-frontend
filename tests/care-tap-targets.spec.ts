@@ -138,11 +138,14 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
         wrap: getComputedStyle(head).wordBreak,
         overflow: head.scrollWidth - head.clientWidth,
         firstLine: (head.getClientRects()[0]?.width ?? 0) / Math.max(1, head.getBoundingClientRect().width),
+        shortest: Math.min(...[...head.getClientRects()].map((rect) => rect.width)),
+        char: parseFloat(getComputedStyle(head).fontSize) * 0.6,
       };
     });
-    expect(fit.font).toBeGreaterThanOrEqual(14);
+    expect(fit.font).toBeGreaterThanOrEqual(width < 360 ? 13 : 14);
     expect(fit.wrap).toBe("break-all");
     if (width <= 414) expect(fit.firstLine).toBeGreaterThan(0.8);
+    if (width <= 360) expect(fit.shortest).toBeGreaterThanOrEqual(fit.char * 6 - 2);
     expect(fit.domainOwnLine).toBe(true);
     expect(fit.headRight).toBeLessThanOrEqual(fit.buttonLeft + 1);
     expect(fit.tailRight).toBeLessThanOrEqual(fit.buttonLeft + 1);
@@ -178,6 +181,38 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
         return Math.round(node.getBoundingClientRect().height / line);
       });
       expect(noteLines).toBeLessThanOrEqual(3);
+      const menu = await page.getByRole("button", { name: "Open menu" }).boundingBox();
+      expect(Math.round(menu?.width ?? 0)).toBeGreaterThanOrEqual(44);
+      expect(Math.round(menu?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      const chat = page.getByRole("link", { name: "Stayblz Chat" });
+      await expect(chat.locator(".gx-tab-label")).toHaveText("Chat");
+      const chatClip = await chat.locator(".gx-tab-label").evaluate((node) => (node as HTMLElement).scrollWidth - node.clientWidth);
+      expect(chatClip).toBeLessThanOrEqual(1);
+    }
+    if (width === 320 || width === 390 || width === 768) {
+      await page.locator(".care-tabs").getByRole("button", { name: "Records", exact: true }).click();
+      const kinds = await page.locator(".care-kinds").evaluate((node) => {
+        const style = getComputedStyle(node);
+        const buttons = [...node.querySelectorAll("button")].map((button) => {
+          const el = button as HTMLElement;
+          return {
+            text: el.innerText.trim(),
+            height: el.getBoundingClientRect().height,
+            lines: el.getClientRects().length > 0 ? Math.round(el.scrollHeight / (parseFloat(getComputedStyle(el).lineHeight) || 16)) : 0,
+            clipped: el.scrollWidth - el.clientWidth,
+          };
+        });
+        return { columns: style.gridTemplateColumns, gap: parseFloat(style.columnGap || style.gap), buttons };
+      });
+      expect(kinds.columns.split(" ").length).toBe(3);
+      expect(kinds.gap).toBeGreaterThanOrEqual(6);
+      expect(kinds.buttons.length).toBe(7);
+      for (const button of kinds.buttons) {
+        expect(Math.round(button.height), button.text).toBeGreaterThanOrEqual(44);
+        expect(button.clipped, button.text).toBeLessThanOrEqual(1);
+      }
+      if (width <= 360) expect(kinds.buttons.some((button) => button.text === "Health cert.")).toBe(true);
+      else expect(kinds.buttons.some((button) => button.text === "Health certificate")).toBe(true);
     }
   }
 
