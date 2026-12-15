@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { useFeatureGate } from "../../features/flags";
+import { useFeatureGate, useFeatures } from "../../features/flags";
 import CatalogLanding from "./CatalogLanding";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { loadBuiltCatalog, readProvenance, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import { catalogUpdatedLabel, loadBuiltCatalog, readProvenance, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -177,7 +177,29 @@ function saleBit(value: string | undefined): string {
   return text;
 }
 
+function isUpdateLine(text: string): boolean {
+  return /^update\s*·/i.test(text.replace(/\s+/g, " ").trim());
+}
+
+function updateNoteOnly(section: StayblzBuiltPage["sections"][number]): boolean {
+  const bits = [
+    section.text,
+    ...(section.lines ?? []).map((line) => line.text),
+    ...(section.paragraphs ?? []).flatMap((paragraph) => (paragraph.runs ?? []).map((run) => run.text)),
+  ].map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean);
+  return bits.length > 0 && bits.every((text) => isUpdateLine(text));
+}
+
+function firstDamSection(section: { id: string; label: string }): boolean {
+  return section.id === "dam-1" || /^1st\s+dam$/i.test(section.label.trim());
+}
+
+function damGeneration(section: StayblzBuiltPage["sections"][number]): boolean {
+  return /^dam(?:-\d+)?$/i.test(section.id) || /^\d+(?:st|nd|rd|th)\s+dam$/i.test(section.label);
+}
+
 export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string }) {
+  const blocksOn = useFeatures().catalogSireDamBlocks;
   const found = built.identity === "exact";
   const sale = built.sales[0];
   const hip = sale?.hip ?? "";
@@ -259,7 +281,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
               {built.header.bookTitle ? <p className="sc-title-book">{built.header.bookTitle}</p> : null}
             </div>
           </header>
-          {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
+          {blocksOn ? <p className="sc-match">{found ? "Found" : "Suggested"}</p> : !found ? <p className="sc-suggest-flag">Suggested match · Not verified</p> : null}
           {idLine && !(pedigreeNamed && printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
           {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
             <p className="sc-built-id">{[fallbackSire, fallbackDam].filter(Boolean).join(" × ")}</p>
@@ -299,13 +321,32 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
               </div>
             </>
           )}
-          {[...built.sections].sort((a, b) => sectionRank(a) - sectionRank(b)).map((section) => {
+          {(() => {
+            const host = blocksOn ? built.sections.find((section) => firstDamSection(section)) : undefined;
+            const seenUpdates = new Set<string>();
+            const saleUpdates = host
+              ? built.sections.flatMap((section) => {
+                  if (firstDamSection(section) || section.id === "footer") return [];
+                  if (section.id !== "produce" && !damGeneration(section)) return [];
+                  return sectionLines(section, built).filter((line) => isUpdateLine(line.text));
+                }).filter((line) => {
+                  const key = line.text.replace(/\s+/g, " ").trim();
+                  if (seenUpdates.has(key)) return false;
+                  seenUpdates.add(key);
+                  return true;
+                })
+              : [];
+            return [...built.sections].sort((a, b) => sectionRank(a) - sectionRank(b)).map((section) => {
+            if (blocksOn && damGeneration(section) && updateNoteOnly(section)) return null;
             const rawLines = sectionLines(section, built);
-            const lines = rawLines.map((line, index) => index === 0 ? {
+            const prepared = rawLines.map((line, index) => index === 0 ? {
               ...line,
               text: withoutLabel(line.text, section.label),
               spans: line.spans?.map((span, spanIndex) => spanIndex === 0 ? { ...span, text: withoutLabel(span.text, section.label) } : span),
             } : line);
+            const kept = host && section.id === "produce" ? prepared.filter((line) => !isUpdateLine(line.text)) : prepared;
+            if (host && section.id === "produce" && !kept.length && !section.missing) return null;
+            const lines = host && firstDamSection(section) ? [...kept, ...saleUpdates] : kept;
             const body = section.missing
               ? <p className="sc-missing">{section.missing}</p>
               : lines.map((line, index) => (
@@ -314,17 +355,21 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
                   {index === lines.length - 1 ? mark(section.source) : null}
                 </p>
               ));
-            if (section.id === "footer") return <div key={section.id} className="sc-footlines">{body}</div>;
+            const fresh = blocksOn ? catalogUpdatedLabel(section.source?.fetchedAt) : "";
+            const stamp = fresh ? <p className="sc-fresh">{fresh}</p> : null;
+            if (section.id === "footer") return <div key={section.id} className="sc-footlines">{stamp}{body}</div>;
             if (section.id === "sire" || section.id === "race" || section.id === "produce") {
-              return <div key={section.id} className="sc-built-block sc-plain">{body}</div>;
+              return <div key={section.id} className="sc-built-block sc-plain">{stamp}{body}</div>;
             }
             return (
               <section key={section.id} className="sc-built-block">
                 <h2>{section.label}{section.asOf ? ` · as of ${section.asOf}` : ""}{mark(section.source)}</h2>
+                {stamp}
                 {body}
               </section>
             );
-          })}
+          });
+          })()}
           <ProvenanceLine
             company={readProvenance(built).company}
             sale={readProvenance(built).sale || sale?.sale}

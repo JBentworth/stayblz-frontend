@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import CatalogBlockCard from "./CatalogBlockCard";
 import { auctionApi } from "./api";
 import { horseName, showDate, textOf } from "./format";
 import { BlackType, BreedBadge, CatalogFooter, DamProduce, ExampleNote, HorseIdentity, InFoal, MediaLinks, PedigreeTree, ResultBadge } from "./parts";
@@ -121,6 +122,8 @@ export default function CatalogPage() {
           <button type="button" className="btn btn-quiet auc-no-print" onClick={() => window.print()}>Print</button>
         </div>
       </header>
+
+      <CatalogBlockCard horseId={hip.horse_id || ""} />
 
       <section className="auc-card gx-glass" aria-labelledby="auc-identity">
         <h2 id="auc-identity">Horse</h2>

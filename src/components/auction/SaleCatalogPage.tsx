@@ -8,6 +8,7 @@ import { followsApi } from "../racing/follows";
 import { money, resultPhrase, showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
+import CatalogBlockCard from "./CatalogBlockCard";
 import { createCatalogHorse, loadCatalogPage, type CatalogBlock, type CatalogDam, type CatalogHorse, type CatalogRun, type SaleCatalogPage } from "./saleCatalog";
 import "./saleCatalog.css";
 
@@ -83,6 +84,7 @@ export default function SaleCatalogRoute() {
   const description = `${page.title}, hip ${page.hip}. ${page.consignor}. ${page.saleName}.`;
   return (
     <article className="sc-page">
+      <CatalogBlockCard horseId={page.horseId || horseId} />
       <SaleCatalogSheet page={page} example={state.example} onShare={() => setSharing(true)} />
       {sharing && (
         <CatalogShare

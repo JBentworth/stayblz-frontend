@@ -7,6 +7,7 @@ import FollowButtons from "../../components/racing/FollowButtons";
 import AddToVirtualButton from "../../components/virtual/AddToVirtualButton";
 import { isNorthAmerica } from "../../components/virtual/api";
 import AuctionHistory from "../../components/auction/AuctionHistory";
+import CatalogBlockCard from "../../components/auction/CatalogBlockCard";
 import SaleCatalogSection from "../../components/auction/SaleCatalogSection";
 
 export function StatTiles({ stats }: { stats: Stats }) {
@@ -137,6 +138,7 @@ export function HorsePage() {
       <LoadNotice loading={loading && !data} error={error} retry={retry} />
       {data && horse && (
         <div className="rc-profile">
+          <CatalogBlockCard horseId={horse.id} />
           <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaled ? String(horse.foaled) : ""} breed={horse.breed} />
           <section className="panel rc-pedigree-card" aria-label="Pedigree">
             <h2>Pedigree</h2>

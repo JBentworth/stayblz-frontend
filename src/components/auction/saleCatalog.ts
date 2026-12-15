@@ -1247,6 +1247,61 @@ function catalogNameKey(value: string): string {
   return value.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+/** "Updated Dec 8, 2026" from an ISO fetchedAt. Prose dates are not rewritten. */
+export function catalogUpdatedLabel(value: string | undefined): string {
+  const raw = (value ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}/.test(raw)) return "";
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return "";
+  const shown = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return shown ? `Updated ${shown}` : "";
+}
+
+function emptySource(value: unknown): StayblzSource {
+  const source = record(value) ?? {};
+  const citation = str(source.citation);
+  return {
+    sourceUrl: str(source.sourceUrl ?? source.source_url),
+    fetchedAt: str(source.fetchedAt ?? source.fetched_at),
+    from: str(source.from),
+    ...(citation ? { citation } : {}),
+  };
+}
+
+/** The printed sire and dam block for one horse. A 404 or an empty page is no card. */
+export async function loadCatalogByHorse(horseId: string, signal?: AbortSignal): Promise<StayblzBuiltPage | null> {
+  try {
+    const body = await api.get<unknown>(`/api/catalog/by-horse/${encodeURIComponent(horseId)}`, { signal });
+    const bag = record(body);
+    if (!bag || !str(bag.title) || !Array.isArray(bag.sections)) return null;
+    if (!Array.isArray(bag.sales)) bag.sales = [];
+    if (!Array.isArray(bag.sectionSources)) bag.sectionSources = [];
+    if (!Array.isArray(bag.bracket)) bag.bracket = [];
+    if (bag.identity !== "exact" && bag.identity !== "suggested") bag.identity = "suggested";
+    const header = record(bag.header) ?? {};
+    header.name = str(header.name);
+    header.sex = str(header.sex);
+    header.color = str(header.color);
+    header.foaled = str(header.foaled);
+    header.state = str(header.state);
+    header.source = emptySource(header.source);
+    bag.header = header;
+    bag.note = str(bag.note);
+    for (const section of bag.sections) {
+      if (!section || typeof section !== "object") continue;
+      const row = section as Record<string, unknown>;
+      row.id = str(row.id);
+      row.label = str(row.label);
+      row.text = str(row.text);
+      row.source = emptySource(row.source);
+    }
+    return builtFrom(bag) ?? null;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return null;
+  }
+}
+
 /** Catalog pages plus suggested index matches. Suggested rows are ignored when the lookup flag is off. */
 export async function loadHorseCatalog(
   horseId: string,
