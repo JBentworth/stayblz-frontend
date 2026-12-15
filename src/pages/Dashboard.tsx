@@ -387,8 +387,6 @@ export default function Dashboard() {
         </dl>
       </header>
 
-      <UpcomingCard />
-
       {/* ---------- Toolbar ---------- */}
       <div className="gd-toolbar gx-glass">
         {/* A background data load: announced politely (status), never as an alert. */}
@@ -446,6 +444,7 @@ export default function Dashboard() {
 
       <div className="gd-layout">
         <div className="gd-primary">
+          <UpcomingCard />
           <Section
             id="your-horses"
             number="01"

@@ -208,8 +208,35 @@
 .nom-wait { margin: 0; color: var(--gx-muted); }
 .nom-sub { margin: 8px 0 0; font-size: 0.95rem; }
 .nom-section { max-width: none; }
+/* A section card, not a centered nominations page. Fills the column it sits in. */
+.nom.nom-upcoming {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: clamp(16px, 2.4vw, 24px);
+  gap: 14px;
+}
+.nom-upcoming-head { justify-content: space-between; width: 100%; flex-wrap: nowrap; }
+.nom-upcoming-head h2 {
+  margin: 0;
+  font-size: clamp(1.1rem, 2vw, 1.3rem);
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.nom-upcoming .nom-link { margin-left: auto; justify-content: flex-end; }
 .nom-upcoming-list li,
 .nom-day-list li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nom-upcoming-list li { padding-top: 10px; border-top: 1px solid var(--gx-border); }
+.nom-upcoming-list li:first-child { padding-top: 0; border-top: 0; }
+@media (min-width: 768px) {
+  .nom-upcoming-list li {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .nom-upcoming-list li span { text-align: right; }
+}
 .nom-month-bar h2 { flex: 1; text-align: center; font-size: 1rem; }
 .nom-weekdays,
 .nom-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
