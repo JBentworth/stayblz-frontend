@@ -756,7 +756,8 @@ export type StayblzBuiltPage = {
   sections: { id: string; label: string; text: string; lines?: { text: string; caps: boolean; kind?: "lead" | "entry" | "footer"; spans?: { text: string; bold: boolean; italic?: boolean }[]; runs?: { text: string; bold?: boolean; italic?: boolean }[] }[]; paragraphs?: { indentLevel?: number; runs?: { text: string; bold?: boolean; italic?: boolean }[] }[]; missing?: string; asOf?: string; source: StayblzSource }[];
   /** Dam prose from the book. Each run's bold is black type. */
   dams?: { label: string; paragraphs: { indentLevel?: number; runs?: { text: string; bold?: boolean; italic?: boolean }[] }[] }[];
-  sireParagraph?: { runs?: { text: string; bold?: boolean; italic?: boolean }[] };
+  /** The printed sire paragraph. A string is the whole paragraph; runs keep the book's own bold. */
+  sireParagraph?: string | { runs?: { text: string; bold?: boolean; italic?: boolean }[] };
   profiles?: { sire?: string; dam?: string };
   sectionSources: { section: string; relative: string; sourceUrl: string }[];
   sales: { sale: string; hip: string; date: string; price: string; buyer: string; consignor: string; inFoalTo: string; sourceUrl: string; fetchedAt: string }[];

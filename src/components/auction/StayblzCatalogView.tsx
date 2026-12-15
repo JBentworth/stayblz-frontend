@@ -105,7 +105,8 @@ function sectionLines(section: StayblzBuiltPage["sections"][number], built: Stay
   const label = section.label.trim().toLowerCase();
   const dam = built.dams?.find((row) => row.label.trim().toLowerCase() === label);
   const sire = section.id === "sire" || label === "sire" ? built.sireParagraph : undefined;
-  const fromBook = paragraphLines(section.paragraphs?.length ? section.paragraphs : dam?.paragraphs ?? (sire?.runs ? [sire] : undefined));
+  const sireBlock = sire && typeof sire === "object" ? sire : undefined;
+  const fromBook = paragraphLines(section.paragraphs?.length ? section.paragraphs : dam?.paragraphs ?? (sireBlock?.runs ? [sireBlock] : undefined));
   if (fromBook.length) return fromBook;
   if (lines.length) return lines;
   return [{ text: section.text, caps: false, kind: "lead" }];
@@ -190,6 +191,15 @@ function updateNoteOnly(section: StayblzBuiltPage["sections"][number]): boolean 
   return bits.length > 0 && bits.every((text) => isUpdateLine(text));
 }
 
+/** The book prints the whole sire paragraph in bold. Use the longest stored wording, and do not add any. */
+function wholeSire(section: StayblzBuiltPage["sections"][number], built: StayblzBuiltPage): MarkedLine {
+  const stored = sectionLines(section, built).map((line) => line.text).join(" ").replace(/\s+/g, " ").trim();
+  const extra = built.sireParagraph;
+  const paragraph = typeof extra === "string" ? extra : (extra?.runs ?? []).map((run) => run.text).join("");
+  const full = [section.text, paragraph, stored].map((text) => text.replace(/\s+/g, " ").trim()).sort((a, b) => b.length - a.length)[0] || stored;
+  return { text: full, caps: false, kind: "lead", spans: [{ text: full, bold: true }] };
+}
+
 function firstDamSection(section: { id: string; label: string }): boolean {
   return section.id === "dam-1" || /^1st\s+dam$/i.test(section.label.trim());
 }
@@ -245,10 +255,12 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
     addSource(key, source.sourceUrl || "", source.citation || source.from, source.fetchedAt || "");
   }
   const mark = (source: StayblzSource) => {
+    if (blocksOn) return null;
     const at = sourceIndex.get(source.sourceUrl || "") ?? sourceIndex.get(sourceKey(source));
     if (at == null) return null;
     return <sup><a className="sc-hit" href="#catalog-sources">{at + 1}</a></sup>;
   };
+  const pageUpdated = blocksOn ? catalogUpdatedLabel(built.header.source?.fetchedAt || built.sections.find((section) => section.source?.fetchedAt)?.source.fetchedAt) : "";
   const profile = built.profiles ?? {};
   const pedigreeNamed = built.bracket.some((row) => row.name.trim());
   const fallbackSire = pedigreeNamed ? "" : (built.header.sire || "").trim() || sire.trim() || (profile.sire || "").trim();
@@ -259,6 +271,12 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
     : [[built.header.color, built.header.sex].filter(Boolean).join(" "), built.header.foaled ? `foaled ${built.header.foaled}` : ""].filter(Boolean).join(" · ");
   return (
     <article className="sc-built">
+      {blocksOn ? (
+        <p className="sc-sheet-meta">
+          <span className="sc-match">{found ? "Found" : "Suggested"}</span>
+          {pageUpdated ? <span className="sc-fresh">{pageUpdated}</span> : null}
+        </p>
+      ) : null}
       <div className="sc-frame gx-glass">
         <div className="sc-paper">
           <header className={`sc-id${built.header.breed === "QH" ? " is-qh" : ""}`}>
@@ -281,7 +299,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
               {built.header.bookTitle ? <p className="sc-title-book">{built.header.bookTitle}</p> : null}
             </div>
           </header>
-          {blocksOn ? <p className="sc-match">{found ? "Found" : "Suggested"}</p> : !found ? <p className="sc-suggest-flag">Suggested match · Not verified</p> : null}
+          {!blocksOn && !found ? <p className="sc-suggest-flag">Suggested match · Not verified</p> : null}
           {idLine && !(pedigreeNamed && printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
           {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
             <p className="sc-built-id">{[fallbackSire, fallbackDam].filter(Boolean).join(" × ")}</p>
@@ -338,7 +356,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
               : [];
             return [...built.sections].sort((a, b) => sectionRank(a) - sectionRank(b)).map((section) => {
             if (blocksOn && damGeneration(section) && updateNoteOnly(section)) return null;
-            const rawLines = sectionLines(section, built);
+            const rawLines = section.id === "sire" ? [wholeSire(section, built)] : sectionLines(section, built);
             const prepared = rawLines.map((line, index) => index === 0 ? {
               ...line,
               text: withoutLabel(line.text, section.label),
@@ -355,16 +373,13 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
                   {index === lines.length - 1 ? mark(section.source) : null}
                 </p>
               ));
-            const fresh = blocksOn ? catalogUpdatedLabel(section.source?.fetchedAt) : "";
-            const stamp = fresh ? <p className="sc-fresh">{fresh}</p> : null;
-            if (section.id === "footer") return <div key={section.id} className="sc-footlines">{stamp}{body}</div>;
+            if (section.id === "footer") return <div key={section.id} className="sc-footlines">{body}</div>;
             if (section.id === "sire" || section.id === "race" || section.id === "produce") {
-              return <div key={section.id} className="sc-built-block sc-plain">{stamp}{body}</div>;
+              return <div key={section.id} className="sc-built-block sc-plain">{body}</div>;
             }
             return (
               <section key={section.id} className="sc-built-block">
                 <h2>{section.label}{section.asOf ? ` · as of ${section.asOf}` : ""}{mark(section.source)}</h2>
-                {stamp}
                 {body}
               </section>
             );
@@ -377,16 +392,18 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             sourceDate={readProvenance(built).sourceDate || sale?.fetchedAt || built.header.source.fetchedAt}
             url={readProvenance(built).url || sale?.sourceUrl || built.header.source.sourceUrl}
           />
-          <section id="catalog-sources" className="sc-sources">
-            <h2>Sources</h2>
-            <ol>
-              {sourceRows.map((row) => (
-                <li key={row.key}>
-                  {row.url ? <a className="sc-hit" href={row.url}>{row.text}</a> : row.text}
-                </li>
-              ))}
-            </ol>
-          </section>
+          {!blocksOn && (
+            <section id="catalog-sources" className="sc-sources">
+              <h2>Sources</h2>
+              <ol>
+                {sourceRows.map((row) => (
+                  <li key={row.key}>
+                    {row.url ? <a className="sc-hit" href={row.url}>{row.text}</a> : row.text}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
         </div>
       </div>
       {built.sales.length > 0 && (

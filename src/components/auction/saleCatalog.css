@@ -1125,6 +1125,20 @@ a.sc-entry-name {
   font-size: 1.15rem;
   overflow-wrap: anywhere;
 }
+.sc-sheet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+.sc-sheet-meta .sc-match,
+.sc-sheet-meta .sc-fresh {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--gx-muted, #5c6b7a);
+}
 .sc-fresh {
   margin: 0;
   font-size: 0.78rem;
