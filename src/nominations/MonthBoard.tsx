@@ -90,7 +90,7 @@ export default function MonthBoard({ items }: { items: CalItem[] }) {
               <span className="nom-day-names">
                 {rows.slice(0, 2).map((row) => {
                   const kind = row.kind ?? "deadline";
-                  const text = kind === "deadline" ? row.title : `${eventLabel(kind)} · ${row.title}`;
+                  const text = `${eventLabel(kind)} · ${row.title}`;
                   return (
                     <span key={row.key} className={`is-${eventGroup(kind)}${row.tone ? ` is-${row.tone}` : ""}`}>
                       {text}

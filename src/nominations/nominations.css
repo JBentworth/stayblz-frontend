@@ -286,7 +286,13 @@
 .nom-timeline ol { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--gx-border); display: flex; flex-direction: column; gap: 14px; }
 .nom-timeline li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nom-timeline li.is-past { opacity: 0.45; }
-.nom-timeline li.is-today .nom-badge { outline: 2px solid var(--gx-accent); }
+.nom-timeline li.is-today-mark {
+  margin-left: -14px;
+  padding-left: 12px;
+  border-left: 2px solid var(--gx-accent);
+  color: var(--gx-accent);
+  font-weight: 750;
+}
 @media (min-width: 768px) {
   .nom-legend { display: none; }
 }
@@ -305,20 +311,25 @@
   .nom-day-dots { display: none; }
 }
 @media (max-width: 900px) {
-  /* Above the fixed tab bar. The overlay keeps a band clear for that bar. */
+  /* Covers the tab bar. Safe-area padding stays inside the sheet. */
   .modal-overlay:has(> .nom-reminder-sheet) {
     z-index: 80;
     place-items: end stretch;
-    padding: 0 0 calc(86px + env(safe-area-inset-bottom, 0px));
+    padding: 0;
   }
   .modal.nom-reminder-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 81;
     width: 100%;
     max-width: none;
     margin: 0;
     border-radius: 22px 22px 0 0;
     border-bottom: 0;
     padding: 0;
-    max-height: min(70dvh, calc(100dvh - 86px - env(safe-area-inset-bottom, 0px) - 12px));
+    max-height: min(78dvh, calc(100dvh - 24px));
     overflow: hidden;
     display: flex;
     flex-direction: column;

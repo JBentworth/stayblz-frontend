@@ -116,6 +116,40 @@ export function eventLabel(kind: EventKind): string {
   return "Deadline";
 }
 
+const TYPE_ORDER: EventKind[] = ["deadline", "entry_box", "trial", "consolation", "final", "stakes_day"];
+
+/** Date order, then type. Same date and type keep their incoming order. */
+export function orderTimeline<T extends { on: string | null; kind: EventKind }>(steps: T[]): T[] {
+  return steps
+    .map((step, index) => ({ step, index }))
+    .sort((a, b) => {
+      const ad = a.step.on || "9999-99-99";
+      const bd = b.step.on || "9999-99-99";
+      if (ad !== bd) return ad < bd ? -1 : 1;
+      const types = TYPE_ORDER.indexOf(a.step.kind) - TYPE_ORDER.indexOf(b.step.kind);
+      return types || a.index - b.index;
+    })
+    .map((item) => item.step);
+}
+
+export type TimelineRow<T> = { marker: "today" } | { marker: "step"; step: T };
+
+/** Today sits between steps before today and steps on or after today. */
+export function timelineWithToday<T extends { on: string | null; kind: EventKind }>(steps: T[], today: string): TimelineRow<T>[] {
+  const ordered = orderTimeline(steps);
+  const rows: TimelineRow<T>[] = [];
+  let marked = false;
+  for (const step of ordered) {
+    if (!marked && (!step.on || step.on >= today)) {
+      rows.push({ marker: "today" });
+      marked = true;
+    }
+    rows.push({ marker: "step", step });
+  }
+  if (!marked) rows.push({ marker: "today" });
+  return rows;
+}
+
 const MISSING: Record<string, string> = {
   stateBred: "Foaling state missing",
   foalingState: "Foaling state missing",
