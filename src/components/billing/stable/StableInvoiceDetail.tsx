@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ApiError } from "../../../api";
 import { useConfirm } from "../../ui/Confirm";
 import InvoiceView from "../InvoiceView";
+import PrintInvoice from "../PrintInvoice";
 import { dateText, methodLabel, money, offlineLabel, type Invoice, type Payment } from "../billingApi";
 import { useLoad } from "../useLoad";
 import InvoiceEditor from "./InvoiceEditor";
@@ -159,9 +160,7 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
                 )}
               </>
             )}
-            <button type="button" className="btn btn-quiet" onClick={() => window.print()}>
-              Print or save as PDF
-            </button>
+            <PrintInvoice invoice={invoice} />
           </>
         }
       />

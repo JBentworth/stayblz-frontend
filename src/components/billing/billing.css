@@ -889,6 +889,12 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.bl-print-note {
+  flex-basis: 100%;
+}
+.bl-print-note:empty {
+  display: none;
+}
 .bl-fineprint {
   margin: 0;
   font-size: 11.5px;
@@ -1117,17 +1123,90 @@ details.bl-card summary {
 /* Printing an invoice or receipt: only the document (this stylesheet is on every page once TV loads it,
    so the app chrome is hidden only when the page shows an invoice). */
 @media print {
-  :root:has(.bl-invoice) :is(.gx-sidebar, .gx-header, .gx-tabbar, .gx-pagebar, .gx-footer, .gx-ambient, .gx-grid, .section-nav),
+  :root:has(.bl-invoice)
+    :is(.gx-sidebar, .gx-header, .gx-tabbar, .gx-pagebar, .gx-footer, .gx-ambient, .gx-grid, .section-nav, .pg-header),
+  :is(.bl-page, .bl-pay-page):has(.bl-invoice) > :not(.bl-invoice, :has(.bl-invoice)),
   .bl-no-print,
-  .bl-invoice-actions,
-  .bl-page .bl-testmode {
+  .bl-invoice-actions {
     display: none !important;
   }
+  /* Everything around the invoice becomes a plain block: the app's full-height grids print as blank pages. */
+  :root:has(.bl-invoice),
+  :root:has(.bl-invoice) :has(.bl-invoice) {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    animation: none !important;
+  }
+  /* The dark theme would also darken the paper's edges. */
+  :root:has(.bl-invoice) {
+    color-scheme: light !important;
+  }
+  :root:has(.bl-invoice) :has(.bl-invoice)::before,
+  :root:has(.bl-invoice) :has(.bl-invoice)::after {
+    display: none !important;
+  }
+  /* Always dark on white: in the dark theme these are light colours, which paper shows as faint grey. */
   .bl-invoice {
+    --gx-text: #0b1324;
+    --gx-text-2: #334155;
+    --gx-muted: #475569;
+    --gx-accent: #0b7d5c;
+    --gx-accent-2: #2f56c5;
+    --gx-danger: #be123c;
+    --gx-warn: #b45309;
+    --gx-accent-soft: transparent;
+    --gx-field: transparent;
+    --gx-border: #d5dae1;
+    --gx-border-strong: #b6bec9;
+    /* Not a grid: one that runs over several pages prints its totals on top of its last lines. */
+    display: block;
+    padding: 0;
     box-shadow: none !important;
-    border: 1px solid #ccc;
+    border: 0;
     background: #fff !important;
     color: #000;
     backdrop-filter: none !important;
+  }
+  /* Printed while it still fades in, the invoice would be an empty sheet. */
+  .bl-invoice,
+  .bl-invoice * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .bl-invoice > * + * {
+    margin-top: 16px;
+  }
+  .bl-invoice-parties > div {
+    align-content: start;
+  }
+  .bl-invoice .bl-table-wrap {
+    overflow: visible;
+  }
+  .bl-memo {
+    padding: 0;
+  }
+  .bl-invoice-payments ul {
+    display: block;
+  }
+  .bl-invoice-payments li {
+    margin-bottom: 8px;
+  }
+  .bl-lines tr,
+  .bl-totals,
+  .bl-invoice-payments li {
+    break-inside: avoid;
+  }
+  .bl-invoice-payments h3 {
+    break-after: avoid;
+  }
+  .bl-fineprint {
+    break-before: avoid;
   }
 }

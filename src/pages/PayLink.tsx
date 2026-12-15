@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import PublicHeader from "../components/PublicHeader";
 import InvoiceView from "../components/billing/InvoiceView";
 import CardFields, { emptyCard, type CardValue, type FieldsHandle } from "../components/billing/CardFields";
+import PrintInvoice from "../components/billing/PrintInvoice";
 import MethodPicker, { FieldsError, initialChoice, methodIdFor, type MethodChoice } from "../components/billing/MethodPicker";
 import { useBankCheck, type PaymentAction } from "../components/billing/processor/bankCheck";
 import { rememberProcessor, takesBanks, testTag, useProcessor } from "../components/billing/processor/processor";
@@ -138,7 +139,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
         )
       ) : (
         <div className="bl-pay-grid">
-          <InvoiceView invoice={invoice} actions={<button type="button" className="btn btn-quiet" onClick={() => window.print()}>Print or save as PDF</button>} />
+          <InvoiceView invoice={invoice} actions={<PrintInvoice invoice={invoice} />} />
           <aside className="bl-pay-box gx-glass bl-no-print" aria-label="Payment">
             {invoice.status === "paid" || result?.status === "succeeded" ? (
               <div className="bl-done" role="status">
