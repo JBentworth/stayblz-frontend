@@ -4,11 +4,13 @@ import { useConfirm } from "../ui/Confirm";
 import { accountDraftKey, clearDraft, useDraft } from "../ui/useDraft";
 import AddMethodDialog from "./AddMethodDialog";
 import { billingApi, methodLabel, type Overview } from "./billingApi";
+import { takesBanks, useProcessor } from "./processor/processor";
 
 /** Saved cards and bank accounts, billing details, and autopay for stables that bill you. */
 export default function PaymentMethods({ data, onChanged, notify }: { data: Overview; onChanged: () => void; notify: (t: string) => void }) {
   const confirm = useConfirm();
   const { user } = useAuth();
+  const banks = takesBanks(useProcessor());
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -49,7 +51,7 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
     <>
       <section className="bl-card gx-glass" aria-labelledby="bl-methods-title">
         <div className="bl-card-head">
-          <h2 id="bl-methods-title">Cards and bank accounts</h2>
+          <h2 id="bl-methods-title">{banks ? "Cards and bank accounts" : "Cards"}</h2>
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
             Add
           </button>
@@ -58,7 +60,7 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
         {data.methods.length === 0 ? (
           <div className="bl-empty">
             <strong>Nothing saved</strong>
-            Add a card or bank account to subscribe or pay bills.
+            {banks ? "Add a card or bank account" : "Add a card"} to subscribe or pay bills.
           </div>
         ) : (
           <ul className="bl-list">

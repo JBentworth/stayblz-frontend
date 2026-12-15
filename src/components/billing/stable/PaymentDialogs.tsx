@@ -96,7 +96,7 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
           </button>
         </div>
         {how !== "offline" && <TestModeNotice compact />}
-        {how === "keyed" && <CardFields ref={fields} value={card} onChange={setCard} allowBank={false} errorField={field} disabled={busy} />}
+        {how === "keyed" && <CardFields ref={fields} purpose="pay" value={card} onChange={setCard} allowBank={false} errorField={field} disabled={busy} />}
         {how === "reader" && (
           <div className="bl-form">
             <p className="bl-muted">Test mode has a simulated reader. A real reader is paired once a payment processor is connected.</p>

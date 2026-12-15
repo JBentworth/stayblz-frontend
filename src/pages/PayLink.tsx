@@ -7,7 +7,7 @@ import InvoiceView from "../components/billing/InvoiceView";
 import CardFields, { emptyCard, type CardValue, type FieldsHandle } from "../components/billing/CardFields";
 import MethodPicker, { FieldsError, initialChoice, methodIdFor, type MethodChoice } from "../components/billing/MethodPicker";
 import { useBankCheck, type PaymentAction } from "../components/billing/processor/bankCheck";
-import { rememberProcessor, testTag, useProcessor } from "../components/billing/processor/processor";
+import { rememberProcessor, takesBanks, testTag, useProcessor } from "../components/billing/processor/processor";
 import TestModeNotice from "../components/billing/TestModeNotice";
 import { billingApi, dateText, money, newKey, unknownOutcome, type Invoice, type Overview, type Payment } from "../components/billing/billingApi";
 import "./landing.css";
@@ -189,14 +189,14 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                 {user && overview && choice ? (
                   <MethodPicker methods={overview.methods} defaultId={overview.profile?.defaultMethodId} choice={choice} onChange={setChoice} allowCard={invoice.allowCard} allowBank={invoice.allowBank} disabled={busy} errorField={field} fieldsRef={fields} />
                 ) : (
-                  <CardFields ref={fields} value={card} onChange={setCard} allowCard={invoice.allowCard} allowBank={invoice.allowBank} errorField={field} disabled={busy} />
+                  <CardFields ref={fields} purpose="pay" value={card} onChange={setCard} allowCard={invoice.allowCard} allowBank={invoice.allowBank} errorField={field} disabled={busy} />
                 )}
                 {error && <p className="bl-error" role="alert">{error}</p>}
                 <button type="submit" className="btn btn-primary" disabled={busy}>
                   {busy ? "Paying…" : `Pay ${money(invoice.due)}`}
                 </button>
                 <p className="bl-hint">
-                  {invoice.allowBank ? "Bank transfers cost the stable less. " : ""}The stable never sees your card number.
+                  {invoice.allowBank && takesBanks(processor) ? "Bank transfers cost the stable less. " : ""}The stable never sees your card number.
                   {!user && " No Stayblz account needed."}
                 </p>
               </form>

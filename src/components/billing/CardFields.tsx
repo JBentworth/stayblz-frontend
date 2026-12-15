@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle } from "react";
 import TestCardFields, { type TestCardFieldsProps } from "./TestCardFields";
-import { HOSTED_FIELDS, type FieldsHandle } from "./processor/hosted";
+import { HOSTED_FIELDS, type CollectContext, type FieldsHandle } from "./processor/hosted";
 import { useProcessor } from "./processor/processor";
 
 export { cardPayload, emptyCard, type CardPayload, type CardValue } from "./TestCardFields";
@@ -10,14 +10,15 @@ export type { FieldsHandle } from "./processor/hosted";
  * The card / bank account form every money screen uses. It shows the fields of the processor the server uses:
  * the Stayblz test processor's own fields, or a real processor's hosted fields (processor/hosted.ts). Dialogs read
  * what was entered through the ref: `await ref.current.collect({ purpose })` → a token or plain words.
+ * `purpose="pay"` = used once, for this bill only (the same word goes to `collect`).
  * `value` / `onChange` only matter for the test fields (a real processor keeps what's typed inside its own frame).
  */
-const CardFields = forwardRef<FieldsHandle, TestCardFieldsProps>(function CardFields(props, ref) {
+const CardFields = forwardRef<FieldsHandle, TestCardFieldsProps & { purpose?: CollectContext["purpose"] }>(function CardFields({ purpose = "save", ...props }, ref) {
   const config = useProcessor();
   const Hosted = config.provider === "test" ? null : (HOSTED_FIELDS[config.provider] ?? null);
   if (config.provider === "test") return <TestCardFields ref={ref} {...props} />;
   if (Hosted)
-    return <Hosted ref={ref} config={config} allowCard={props.allowCard ?? true} allowBank={props.allowBank ?? true} disabled={props.disabled ?? false} errorField={props.errorField} />;
+    return <Hosted ref={ref} config={config} purpose={purpose} allowCard={props.allowCard ?? true} allowBank={props.allowBank ?? true} disabled={props.disabled ?? false} errorField={props.errorField} />;
   return <NotConnected ref={ref} label={config.label} />;
 });
 export default CardFields;
