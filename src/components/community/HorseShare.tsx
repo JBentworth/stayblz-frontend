@@ -275,7 +275,7 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
       <header className="cm-hv-title">
         <StatusBadge status={horse.status} />
         <h2>{horse.name}</h2>
-        <p>{[horse.breed, ageOf(horse.foaledYear), horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        <p>{[horse.breed, ageOf(horse.foaledYear), horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
       </header>
 
       <dl className="cm-hv-stats">

@@ -190,14 +190,16 @@ export default function HorseProfile() {
             )}
           </div>
           <h1>{horse.name}</h1>
-          <p className="cm-horse-sub">{[horse.breed, ageOf(horse.foaledYear), horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
+          <p className="cm-horse-sub">{[horse.breed, ageOf(horse.foaledYear), horse.color].filter(Boolean).join(" · ")}</p>
           <SectionBoundary label="Sale catalog">
             <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} />
           </SectionBoundary>
           {horse.mine && flags.filingWizard && flags.registryDocumentCenter && <div id="file-next-slot" />}
           {flags.ownershipStates && (
             <>
-              <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
+              {!(claimStatusFromHorse(horse) === "unverified" && (horse.catalog || horse.registryDocumented || String(horse.registrationNumber ?? "").trim())) && (
+                <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
+              )}
               {claimStatusFromHorse(horse) === "registry_documented" && papersOnFile(horse.registry, horse.registrationNumber) && (
                 <p className="care-note">{papersOnFile(horse.registry, horse.registrationNumber)}</p>
               )}

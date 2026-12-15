@@ -181,6 +181,11 @@ function stillOpen(doc: RegistryForm) {
   return doc.filing?.status !== "submitted" && doc.filing?.status !== "accepted";
 }
 
+/** A catalog page, a registry number, or papers on file means this horse is already registered. */
+function alreadyRegistered(horse: { registrationNumber?: string | null; registryDocumented?: boolean; catalog?: boolean }) {
+  return !!String(horse.registrationNumber ?? "").trim() || !!horse.registryDocumented || !!horse.catalog;
+}
+
 /** Months from a foaling year. A missing year is unknown, not a newborn. */
 function yearMonths(year: number | null | undefined, now = new Date()) {
   if (!year || year < 1980) return null;
@@ -194,22 +199,19 @@ function yearMonths(year: number | null | undefined, now = new Date()) {
  */
 export function nextFiling(
   forms: RegistryForm[],
-  horse: { registrationNumber?: string | null; ownershipStatus?: string | null; status?: string; foaledYear?: number | null },
+  horse: { registrationNumber?: string | null; ownershipStatus?: string | null; status?: string; foaledYear?: number | null; registryDocumented?: boolean; catalog?: boolean },
 ): RegistryForm | null {
   if (!forms.length) return null;
   const transfer = forms.find((doc) => /transfer/i.test(`${doc.key} ${doc.title}`));
   const pendingTransfer = /transfer/i.test(`${horse.ownershipStatus ?? ""} ${horse.status ?? ""}`);
   if (pendingTransfer && transfer && stillOpen(transfer)) return transfer;
   const months = yearMonths(horse.foaledYear);
-  const newborn = months !== null && months < 1;
-  const registered = String(horse.registrationNumber ?? "").trim();
-  if (!registered) {
-    const registration = forms.find((doc) => needsIdentity(doc) && !isFoalReport(doc) && stillOpen(doc));
-    if (registration) return registration;
-    const foal = forms.find((doc) => isFoalReport(doc) && stillOpen(doc));
-    return newborn && foal ? foal : null;
-  }
-  return forms.find((doc) => stillOpen(doc) && (!isFoalReport(doc) || newborn) && (!doc.filing || doc.filing.status === "draft" || doc.filing.status === "downloaded")) ?? null;
+  const foalingMonth = months !== null && months < 1;
+  const foal = forms.find((doc) => isFoalReport(doc) && stillOpen(doc));
+  if (alreadyRegistered(horse)) return foalingMonth && foal ? foal : null;
+  const registration = forms.find((doc) => needsIdentity(doc) && !isFoalReport(doc) && stillOpen(doc));
+  if (registration) return registration;
+  return foalingMonth && foal ? foal : null;
 }
 
 export function copyRows(horse: HorseDetail, markings: string, answers: Record<string, string>) {

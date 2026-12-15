@@ -6,6 +6,7 @@ import ShareHorseDialog from "../components/community/ShareHorseDialog";
 import HorseInvites from "../components/community/HorseInvites";
 import { HorseCard, Icon, Skeletons, Empty } from "../components/community/ui";
 import {
+  STATUS_LABELS,
   community,
   errorText,
   money,
@@ -184,7 +185,7 @@ export default function MyHorses() {
                 <button type="button" aria-pressed={!filter} onClick={() => setFilter("")}>All</button>
                 {statuses.map((s) => (
                   <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}>
-                    {s.replace("_", " ").replace(/^\w/, (c) => c.toUpperCase())}
+                    {STATUS_LABELS[s] ?? s}
                   </button>
                 ))}
               </div>
