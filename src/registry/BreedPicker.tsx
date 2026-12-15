@@ -30,7 +30,7 @@ export default function BreedPicker({
   onSaved,
   withConfirm = true,
 }: {
-  horse: Pick<Horse, "id" | "breed" | "breedConfirmed" | "breedConfirmationNeeded" | "breedConfirmStatus" | "breedConfirmReason" | "registryDocumented" | "catalog" | "registrationNumber">;
+  horse: Pick<Horse, "id" | "breed" | "breedConfirmed" | "breedConfirmationNeeded" | "breedConfirmStatus" | "breedConfirmReason" | "registryDocumented">;
   onSaved: (patch: BreedPatch) => void;
   withConfirm?: boolean;
 }) {
@@ -43,7 +43,7 @@ export default function BreedPicker({
   const [live, setLive] = useState(horse);
   if (breedIsLocked(horse)) return null;
   const named = live.breed.trim();
-  const onRecord = !!horse.registryDocumented || !!horse.catalog;
+  const onRecord = !!horse.registryDocumented;
   if (named && !editing) {
     return (
       <div className="breed-picker">

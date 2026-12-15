@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AccountHeader from "./account/AccountNav";
 import HorseEditor from "../components/community/HorseEditor";
@@ -6,7 +6,6 @@ import ShareHorseDialog from "../components/community/ShareHorseDialog";
 import HorseInvites from "../components/community/HorseInvites";
 import { HorseCard, Icon, Skeletons, Empty } from "../components/community/ui";
 import {
-  STATUS_LABELS,
   community,
   errorText,
   money,
@@ -39,8 +38,6 @@ export default function MyHorses() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState("");
   const [filter, setFilter] = useState("");
-  const filters = useRef<HTMLDivElement>(null);
-  const [filterFade, setFilterFade] = useState(false);
   const [sharing, setSharing] = useState<Horse | null>(null);
   const editing = params.get("edit");
   const editTab = (params.get("tab") as "details" | "photos" | "records" | "owners" | null) ?? "details";
@@ -109,25 +106,6 @@ export default function MyHorses() {
     (t, h) => ({ starts: t.starts + h.stats.starts, wins: t.wins + h.stats.wins, earnings: t.earnings + (h.stats.earningsCents ?? 0) }),
     { starts: 0, wins: 0, earnings: 0 },
   );
-  const statuses = [...new Set((horses ?? []).map((h) => h.status))];
-  useEffect(() => {
-    const el = filters.current;
-    if (!el) return;
-    const measure = () => {
-      const overflow = el.scrollWidth > el.clientWidth + 1;
-      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
-      setFilterFade(overflow && !atEnd);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    el.addEventListener("scroll", measure, { passive: true });
-    return () => {
-      observer.disconnect();
-      el.removeEventListener("scroll", measure);
-    };
-  }, [statuses.join("|"), horses]);
-
   return (
     <div className="cm cm-my">
       <div id="page-note-slot" />
@@ -180,16 +158,20 @@ export default function MyHorses() {
         <section className="cm-my-main" aria-labelledby="cm-inventory-title">
           <header className="cm-section-head">
             <h2 id="cm-inventory-title">Inventory</h2>
-            {statuses.length > 1 && (
-              <div ref={filters} className={`cm-seg${filterFade ? " has-more" : ""}`} role="group" aria-label="Filter by status">
-                <button type="button" aria-pressed={!filter} onClick={() => setFilter("")}>All</button>
-                {statuses.map((s) => (
-                  <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}>
-                    {STATUS_LABELS[s] ?? s}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="cm-seg" role="group" aria-label="Filter by status">
+              {([
+                ["", "All"],
+                ["racing", "Racing"],
+                ["breeding", "Breeding"],
+                ["for_sale", "For sale"],
+                ["retired", "Retired"],
+                ["training", "Training"],
+              ] as const).map(([id, label]) => (
+                <button key={label} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
           </header>
           {horses === null ? (
             <Skeletons kind="card" count={3} />
@@ -208,7 +190,6 @@ export default function MyHorses() {
                   showOwnerTools
                   onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
                   onShare={() => setSharing(h)}
-                  careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
                 />
               ))}
             </div>

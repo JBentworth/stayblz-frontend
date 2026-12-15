@@ -9,8 +9,8 @@ const ART = "/opt/cursor/artifacts";
 function horse(id: string, name: string, status: string, year: number, color: string) {
   return {
     id, ownerId: ME, name, breed: "Thoroughbred", sex: "mare", foaledYear: year, color,
-    sire: "Dialed In", dam: "Reggae Queen", status, trainer: "", location: "Kentucky", description: "",
-    owned: false, registryDocumented: false, catalog: true, mine: true, role: "lead", visibility: "members",
+    sire: "Dialed In", dam: "Reggae Queen", damSire: "Dynaformer", status, trainer: "", location: "Kentucky", description: "",
+    owned: false, registryDocumented: false, mine: true, role: "lead", visibility: "members",
     coverImageId: "", registrationNumber: "", ownershipStatus: "unverified",
     stats: { starts: 4, wins: 1, places: 0, shows: 0, earningsCents: 120000, lastRace: null },
     images: [], records: [], imageCount: 0,
@@ -19,12 +19,14 @@ function horse(id: string, name: string, status: string, year: number, color: st
 }
 
 const horses = [
-    horse(MARE, "Truge", "breeding", 2014, "Dark bay or brown"),
-    horse(ANONYMITY, "Anonymity", "breeding", 2014, "Chestnut"),
-    horse("22222222-2222-4222-8222-222222222222", "Holiday", "racing", 2022, "Bay"),
+  horse(MARE, "Truge", "breeding", 2014, "Dark bay or brown"),
+  horse(ANONYMITY, "Anonymity", "breeding", 2014, "Chestnut"),
+  horse("22222222-2222-4222-8222-222222222222", "Holiday", "racing", 2022, "Bay"),
   horse("33333333-3333-4333-8333-333333333333", "Listed", "for_sale", 2016, "Gray"),
   horse("44444444-4444-4444-8444-444444444444", "Pension", "retired", 2008, "Chestnut"),
 ];
+horses[2].dam = "Unknown";
+horses[2].damSire = "Unknown";
 
 test("my horses polish: notice, tabs, filters, cards, and file next", async ({ page }) => {
   test.setTimeout(180_000);
@@ -92,11 +94,20 @@ test("my horses polish: notice, tabs, filters, cards, and file next", async ({ p
   await expect(trugeCard.locator(".cm-horse-body")).toContainText("12 yrs");
   await expect(trugeCard.locator(".cm-horse-body")).toContainText("Dark bay or brown");
   await expect(trugeCard.locator(".cm-status")).toHaveText("Breeding");
-  await expect(trugeCard).not.toContainText("Not yet confirmed by registry");
+  await expect(trugeCard.locator(".cm-ped-lines")).toContainText("Dialed In");
+  await expect(trugeCard.locator(".cm-ped-lines")).toContainText("Reggae Queen");
+  await expect(trugeCard.locator(".cm-ped-lines")).toContainText("Dynaformer");
+  await expect(trugeCard.getByRole("link", { name: "File next" })).toHaveCount(0);
+  await expect(trugeCard.getByRole("link", { name: "Care" })).toHaveCount(0);
+  await expect(trugeCard).not.toContainText("Not yet confirmed");
   const anonymityCard = page.locator(".cm-horse").filter({ hasText: "Anonymity" });
   await expect(anonymityCard.locator(".cm-horse-body")).toContainText("12 yrs");
   await expect(anonymityCard.locator(".cm-horse-body")).toContainText("Chestnut");
   await expect(anonymityCard.locator(".cm-status")).toHaveText("Breeding");
+  const holidayCard = page.locator(".cm-horse").filter({ hasText: "Holiday" });
+  await expect(holidayCard.locator(".cm-ped-lines")).toContainText("Dialed In");
+  await expect(holidayCard.locator(".cm-ped-lines")).not.toContainText("Unknown");
+  await expect(holidayCard.locator(".cm-ped-lines p")).toHaveCount(1);
 
   const note = page.locator("#page-note-slot .page-note");
   await expect(note).toContainText("Turn on notifications for messages, calls and horses.", { timeout: 12_000 });
@@ -118,7 +129,7 @@ test("my horses polish: notice, tabs, filters, cards, and file next", async ({ p
   expect(gap).toBeLessThanOrEqual(12);
 
   const row = page.locator(".cm-section-head .cm-seg");
-  for (const name of ["All", "Racing", "Breeding", "For sale", "Retired"]) {
+  for (const name of ["All", "Racing", "Breeding", "For sale", "Retired", "Training"]) {
     const button = row.getByRole("button", { name, exact: true });
     await expect(button).toHaveText(name);
     const clipped = await button.evaluate((el) => el.scrollWidth - el.clientWidth);
@@ -138,25 +149,36 @@ test("my horses polish: notice, tabs, filters, cards, and file next", async ({ p
     expect(nameBox?.y ?? -1).toBeGreaterThanOrEqual(0);
     expect((nameBox?.y ?? 9999) + (nameBox?.height ?? 0)).toBeLessThan(width < 800 ? 844 : 1000);
     await page.screenshot({ path: `${ART}/my-horses-${width}.png`, fullPage: false });
+    const rowHeights = await page.locator(".cm-horse").evaluateAll((nodes) => {
+      const rows = new Map<number, number[]>();
+      for (const node of nodes) {
+        const box = node.getBoundingClientRect();
+        const key = Math.round(box.top);
+        const list = rows.get(key) ?? [];
+        list.push(Math.round(box.height));
+        rows.set(key, list);
+      }
+      return [...rows.values()];
+    });
+    for (const heights of rowHeights) {
+      if (heights.length < 2) continue;
+      expect(Math.max(...heights) - Math.min(...heights), `card heights at ${width}`).toBeLessThanOrEqual(1);
+    }
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${MARE}`);
   await expect(page.locator(".cm-horse-sub")).toHaveText("Thoroughbred · 12 yrs · Dark bay or brown");
   await expect(page.locator(".cm-status")).toHaveText("Breeding");
-  await expect(page.getByText("Unverified")).toHaveCount(0);
-  await expect(page.getByText("Jockey Club registration")).toHaveCount(0);
-  await expect(page.locator("#file-next-slot")).toContainText("Choose a form");
-  await page.locator(".cm-horse-page").evaluate((el) => { el.scrollTop = 0; });
+  await expect(page.getByRole("link", { name: "Care" })).toBeVisible();
+  await expect(page.locator("#file-next-slot")).toContainText("File next");
+  await page.locator(".cm-horse-identity").evaluate((el) => el.scrollIntoView({ block: "start" }));
   await expect(page.getByRole("heading", { name: "Truge", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Care" })).toBeVisible();
   await page.screenshot({ path: `${ART}/my-horses-truge-profile-390.png` });
   await page.goto(`/community/horses/${ANONYMITY}`);
   await expect(page.locator(".cm-horse-sub")).toHaveText("Thoroughbred · 12 yrs · Chestnut");
   await expect(page.locator(".cm-status")).toHaveText("Breeding");
-  await page.goto(`/community/horses/${MARE}?file=next`);
-  await expect(page.getByRole("heading", { name: /Live Foal Report/i })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: /Registration Application/i })).toHaveCount(0);
-
   await page.goto(`/account/horses/${MARE}/care?panel=records`);
   const health = page.locator(".care-kinds button[data-kind='health']");
   await expect(health).toBeVisible();

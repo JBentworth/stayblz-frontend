@@ -197,7 +197,7 @@ export default function HorseProfile() {
           {horse.mine && flags.filingWizard && flags.registryDocumentCenter && <div id="file-next-slot" />}
           {flags.ownershipStates && (
             <>
-              {!(claimStatusFromHorse(horse) === "unverified" && (horse.catalog || horse.registryDocumented)) && (
+              {!(claimStatusFromHorse(horse) === "unverified" && horse.registryDocumented) && (
                 <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
               )}
               {claimStatusFromHorse(horse) === "registry_documented" && papersOnFile(horse.registry, horse.registrationNumber) && (

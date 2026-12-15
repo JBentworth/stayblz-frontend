@@ -67,6 +67,8 @@ export type Horse = {
   color: string;
   sire: string;
   dam: string;
+  /** Dam's sire, when the list or profile has it. Empty means the line is omitted. */
+  damSire?: string;
   status: HorseStatus;
   trainer: string;
   location: string;
