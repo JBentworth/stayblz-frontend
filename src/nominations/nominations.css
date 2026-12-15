@@ -422,16 +422,32 @@ a.nom-year-strip {
 }
 .nom-year-strip strong { display: block; font-weight: 750; overflow-wrap: anywhere; }
 .nom-year-strip .is-paid,
-.nom-year-stat .is-paid { color: var(--gx-accent); }
+.nom-year-stat .is-paid,
+.nom-year-status.is-paid { color: var(--gx-accent); }
+.nom-year-strip .is-owed,
+.nom-year-status.is-unpaid { color: var(--gx-warn); }
+.nom-year-status.is-missed { color: var(--gx-muted); }
+.nom-year-status { font-size: 0.78rem; font-weight: 750; }
+.nom-year-pay { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
 .nom-year { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .nom-year-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
-.nom-year-head h3 { margin: 0; }
+.nom h3.nom-year-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35em;
+  margin: 0;
+  flex: none;
+  white-space: nowrap;
+  letter-spacing: normal;
+  overflow-wrap: normal;
+}
 .nom-year-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nom-year-current { margin: 0; min-width: 4.5ch; text-align: center; font-weight: 750; }
 .nom-year-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+  align-items: start;
 }
 .nom-year-stat {
   min-width: 0;
@@ -479,7 +495,7 @@ a.nom-year-strip {
 .nom-year-row.is-paid { box-shadow: inset 3px 0 0 var(--gx-accent); }
 .nom-year-row.is-missed { color: var(--gx-muted); }
 .nom-year-race { font-weight: 750; min-width: 0; }
-.nom-year-amount { margin-left: auto; font-weight: 750; }
+.nom-year-amount { font-weight: 750; }
 .nom-year-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 @media (min-width: 768px) {
   a.nom-year-strip { flex-direction: row; align-items: center; gap: 16px; }

@@ -68,7 +68,7 @@ export default function RaceYearStrip({ horseId }: { horseId: string }) {
       </span>
       <span>
         <small>Still owed</small>
-        <strong className={summary.allPaidUp ? "is-paid" : undefined}>{summary.allPaidUp ? "All paid up" : moneyCents(summary.owedCents)}</strong>
+        <strong className={summary.owedCents > 0 ? "is-owed" : "is-paid"}>{summary.owedCents > 0 ? moneyCents(summary.owedCents) : "All paid up"}</strong>
       </span>
     </a>
   );

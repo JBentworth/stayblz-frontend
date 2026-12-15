@@ -25,7 +25,7 @@ export default function RaceYear({
   return (
     <div className="nom-year" id="race-year">
       <div className="nom-year-head">
-        <h3>Race year</h3>
+        <h3 className="nom-year-title"><span>Race</span><span>year</span></h3>
         <div className="nom-year-switch" role="group" aria-label="Race year">
           <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setYear((value) => value - 1)}>
             Previous
@@ -93,7 +93,12 @@ export default function RaceYear({
                       <span className="nom-year-date">{dayLabel(row.date, "Date not stated")}</span>
                       <span className="nom-year-race">{row.raceName}</span>
                       <span className={`nom-badge is-${eventGroup(row.kind)}`}>{eventLabel(row.kind)}</span>
-                      {row.kind === "deadline" && row.amountCents != null ? <span className="nom-year-amount">{moneyCents(row.amountCents)}</span> : null}
+                      {tone !== "plain" ? (
+                        <span className="nom-year-pay">
+                          <span className={`nom-year-status is-${tone}`}>{tone === "paid" ? "Paid" : tone === "missed" ? "Missed" : "Due"}</span>
+                          {row.amountCents != null ? <span className="nom-year-amount">{moneyCents(row.amountCents)}</span> : null}
+                        </span>
+                      ) : null}
                     </Link>
                   </li>
                 );

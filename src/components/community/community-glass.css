@@ -715,6 +715,13 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-horse-main { display: flex; flex-direction: column; gap: var(--gx-gap, 14px); min-width: 0; }
 .cm-horse-main .nom.nom-section { max-width: none; width: 100%; margin: 0; }
 .cm-horse-side { position: sticky; top: var(--cm-sticky); display: flex; flex-direction: column; gap: var(--gx-gap, 14px); min-width: 0; }
+/* Nominations uses the full content width. Details is the next row, not a sidebar beside it. */
+@media (min-width: 1025px) {
+  .cm-horse-main { display: contents; }
+  #nominations { grid-column: 1 / -1; order: 0; }
+  .cm-horse-side { grid-column: 1 / -1; order: 1; position: static; }
+  .cm-horse-main > :not(#nominations) { order: 2; }
+}
 .cm-facts { display: flex; flex-direction: column; }
 .cm-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gx-border); font-size: 0.86rem; }
 .cm-facts > div:last-child { border-bottom: 0; }
