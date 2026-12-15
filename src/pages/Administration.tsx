@@ -138,6 +138,16 @@ export default function Administration() {
         {(flags.breedConfirmation || flags.registryFilings) && <EvidenceQueue />}
       </div>
 
+      {flags.nominationsCalendar && (
+        <section className="panel team-card" aria-labelledby="admin-nominations">
+          <h2 id="admin-nominations">Nominations</h2>
+          <p>Draft races, deadlines, and payees, a CSV staged for review, and corrections from members.</p>
+          <Link className="btn btn-primary" to="/admin/nominations">
+            Open nominations
+          </Link>
+        </section>
+      )}
+
       <section className="panel team-card" aria-labelledby="admin-billing">
         <h2 id="admin-billing">Billing</h2>
         <p>Revenue, payments and refunds, plans and prices, promo codes, free access, and Stayblz's fees.</p>

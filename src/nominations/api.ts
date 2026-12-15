@@ -1,0 +1,587 @@
+/**
+ * Nominations calendar client. Every path lives in this file so the backend
+ * contract (docs/nominations-api.md) can be matched without hunting through screens.
+ *
+ * Members only see verified, published rows. The server returns 404 when
+ * FEATURE_NOMINATIONS_CALENDAR is not exactly "on", and 404 when the viewer
+ * has no tie to a horse. A payment URL is used only when the payload marks it verified.
+ */
+import { api, ApiError } from "../api";
+
+export { ApiError };
+
+export type WindowFilter = "week" | "month" | "unpaid";
+export type PaymentStatus =
+  | "unpaid"
+  | "planned"
+  | "mailed"
+  | "paid"
+  | "confirmed"
+  | "not_applicable"
+  | "unknown";
+export type NominationStatus =
+  | "nominated"
+  | "considering"
+  | "late_nominated"
+  | "supplemented"
+  | "withdrawn"
+  | "ineligible";
+
+export type ScheduleItem = {
+  horseId: string;
+  horseName: string;
+  expectedFoal: boolean;
+  damName: string;
+  foalYear: number | null;
+  ageBand: string;
+  raceId: string;
+  raceName: string;
+  deadlineId: string;
+  label: string;
+  dueOn: string | null;
+  amountCents: number | null;
+  payeeName: string;
+  /** Set only when the payee URL is marked verified. */
+  paymentUrl: string | null;
+  howToPay: string;
+  paymentStatus: PaymentStatus;
+};
+
+export type ProfileFix = { horseId: string; field: string; label: string };
+
+export type Suggestion = {
+  raceId: string;
+  raceName: string;
+  trackName: string;
+  year: number | null;
+  reasons: string[];
+  fixes: ProfileFix[];
+};
+
+export type Suggestions = { eligible: Suggestion[]; unclear: Suggestion[] };
+
+export type DeadlineFact = {
+  id: string;
+  label: string;
+  dueOn: string | null;
+  dueNote: string;
+  basis: string;
+  graceDays: number | null;
+  graceNote: string;
+  latestPostmarkOn: string | null;
+  amountCents: number | null;
+  amountNote: string;
+  payeeName: string;
+  paymentUrl: string | null;
+  howToPay: string;
+  formUrl: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  lastVerifiedOn: string | null;
+  paymentStatus: PaymentStatus;
+};
+
+export type RaceSummary = {
+  id: string;
+  name: string;
+  year: number | null;
+  grade: string;
+  trackId: string;
+  trackName: string;
+  regionIds: string[];
+  nextDueOn: string | null;
+  nextLabel: string;
+  nextAmountCents: number | null;
+  deadlines: { dueOn: string | null; label: string }[];
+};
+
+export type RaceDetail = {
+  id: string;
+  name: string;
+  year: number | null;
+  grade: string;
+  trackName: string;
+  distance: string;
+  eligibilityNote: string;
+  formUrl: string;
+  officialPageUrl: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  lastVerifiedOn: string | null;
+  deadlines: DeadlineFact[];
+};
+
+export type HorseNomination = {
+  raceId: string;
+  raceName: string;
+  trackName: string;
+  status: NominationStatus;
+  deadlines: DeadlineFact[];
+};
+
+export type HorseNominations = { canEdit: boolean; nominations: HorseNomination[] };
+
+export type ReminderPrefs = { enabled: boolean; daysBefore: number[]; remindTrainers: boolean };
+
+export type Region = { id: string; slug: string; name: string };
+export type Track = { id: string; name: string };
+
+export type AdminRace = {
+  id: string;
+  name: string;
+  year: number | null;
+  grade: string;
+  trackId: string;
+  status: string;
+  formUrl: string;
+};
+export type AdminDeadline = {
+  id: string;
+  raceId: string;
+  label: string;
+  kind: string;
+  dueOn: string | null;
+  amountCents: number | null;
+  basis: string;
+  status: string;
+  verification: string;
+  formUrl: string;
+};
+export type AdminPayee = {
+  id: string;
+  name: string;
+  payableTo: string;
+  howToPay: string;
+  paymentUrl: string;
+  paymentUrlVerified: boolean;
+  status: string;
+};
+export type StagingRow = {
+  id: string;
+  sheetTab: string;
+  rowNumber: number | null;
+  state: string;
+  note: string;
+  summary: string;
+};
+export type Correction = {
+  id: string;
+  message: string;
+  status: string;
+  raceName: string;
+  deadlineLabel: string;
+};
+
+const PAYMENT_STATUS = new Set<PaymentStatus>([
+  "unpaid",
+  "planned",
+  "mailed",
+  "paid",
+  "confirmed",
+  "not_applicable",
+  "unknown",
+]);
+const NOMINATION_STATUS = new Set<NominationStatus>([
+  "nominated",
+  "considering",
+  "late_nominated",
+  "supplemented",
+  "withdrawn",
+  "ineligible",
+]);
+
+function bag(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+function str(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+function num(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+function list(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+function pick(raw: Record<string, unknown>, keys: string[]): unknown {
+  for (const key of keys) {
+    if (raw[key] !== undefined && raw[key] !== null && raw[key] !== "") return raw[key];
+  }
+  return undefined;
+}
+function httpUrl(value: string): string {
+  return /^https?:\/\//i.test(value) ? value : "";
+}
+
+/** A payee link opens only when this payload says the URL is verified. */
+export function verifiedPaymentUrl(raw: Record<string, unknown>, payee: Record<string, unknown> = {}): string | null {
+  const source = { ...payee, ...raw };
+  const explicit = httpUrl(str(pick(source, ["verifiedPaymentUrl", "verified_payment_url"])));
+  if (explicit) return explicit;
+  const url = httpUrl(str(pick(source, ["paymentUrl", "payment_url", "payUrl", "pay_url"])));
+  if (!url) return null;
+  const flag = pick(source, ["paymentUrlVerified", "payment_url_verified", "payUrlVerified", "pay_url_verified"]);
+  if (flag === false) return null;
+  const status = str(pick(source, ["payeeStatus", "payee_status", "verification"]));
+  const payeeStatus = str(pick(payee, ["status", "verification"]));
+  if (flag === true || status === "verified" || payeeStatus === "verified") return url;
+  return null;
+}
+
+function paymentStatus(value: unknown): PaymentStatus {
+  const text = str(value) as PaymentStatus;
+  return PAYMENT_STATUS.has(text) ? text : "unpaid";
+}
+
+function payeeOf(raw: Record<string, unknown>): { name: string; url: string | null; howToPay: string } {
+  const payee = bag(pick(raw, ["payee"]));
+  const name =
+    str(pick(raw, ["payeeName", "payee_name", "payableTo", "payable_to"])) ||
+    str(pick(payee, ["name", "payableTo", "payable_to"]));
+  return {
+    name,
+    url: verifiedPaymentUrl(raw, payee),
+    howToPay: str(pick(raw, ["howToPay", "how_to_pay"])) || str(pick(payee, ["howToPay", "how_to_pay", "notes"])),
+  };
+}
+
+function deadlineFact(value: unknown): DeadlineFact {
+  const raw = bag(value);
+  const pay = payeeOf(raw);
+  return {
+    id: str(pick(raw, ["id", "deadlineId", "deadline_id"])),
+    label: str(pick(raw, ["label", "kind"])) || "Payment",
+    dueOn: str(pick(raw, ["dueOn", "due_on"])) || null,
+    dueNote: str(pick(raw, ["dueNote", "due_note"])),
+    basis: str(pick(raw, ["basis", "deadlineBasis", "deadline_basis"])),
+    graceDays: num(pick(raw, ["graceDays", "postmarkGraceDays", "postmark_grace_days"])),
+    graceNote: str(pick(raw, ["graceNote", "postmarkGraceNote", "postmark_grace_note"])),
+    latestPostmarkOn: str(pick(raw, ["latestPostmarkOn", "latest_postmark_on"])) || null,
+    amountCents: num(pick(raw, ["amountCents", "amount_cents"])),
+    amountNote: str(pick(raw, ["amountNote", "amount_note"])),
+    payeeName: pay.name,
+    paymentUrl: pay.url,
+    howToPay: pay.howToPay,
+    formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
+    sourceLabel: str(pick(raw, ["sourceLabel", "source_label"])),
+    sourceUrl: httpUrl(str(pick(raw, ["sourceUrl", "source_url"]))),
+    lastVerifiedOn: str(pick(raw, ["lastVerifiedOn", "last_verified_on"])) || null,
+    paymentStatus: paymentStatus(pick(raw, ["paymentStatus", "payment_status", "paidStatus", "status"])),
+  };
+}
+
+function scheduleItem(value: unknown): ScheduleItem {
+  const raw = bag(value);
+  const horse = bag(pick(raw, ["horse"]));
+  const race = bag(pick(raw, ["race"]));
+  const deadline = bag(pick(raw, ["deadline"]));
+  const flat = { ...horse, ...race, ...deadline, ...raw };
+  const kind = str(pick(flat, ["horseKind", "horse_kind", "ageBand", "age_band"]));
+  const expected =
+    flat.expectedFoal === true || flat.expected_foal === true || kind === "expected_foal" || kind === "expected";
+  const pay = payeeOf(flat);
+  const fact = deadlineFact(flat);
+  return {
+    horseId: str(pick(flat, ["horseId", "horse_id"])) || str(horse.id),
+    horseName: str(pick(flat, ["horseName", "horse_name"])) || str(horse.name),
+    expectedFoal: expected,
+    damName: str(pick(flat, ["damName", "dam_name", "dam"])),
+    foalYear: num(pick(flat, ["foalYear", "foal_year"])),
+    ageBand: kind === "expected_foal" || kind === "expected" ? "" : kind,
+    raceId: str(pick(flat, ["raceId", "race_id"])) || str(race.id),
+    raceName: str(pick(flat, ["raceName", "race_name"])) || str(race.name),
+    deadlineId: fact.id,
+    label: fact.label,
+    dueOn: fact.dueOn,
+    amountCents: fact.amountCents,
+    payeeName: pay.name,
+    paymentUrl: pay.url,
+    howToPay: pay.howToPay,
+    paymentStatus: paymentStatus(pick(flat, ["paymentStatus", "payment_status", "paidStatus"])),
+  };
+}
+
+function rows(body: unknown, keys: string[]): unknown[] {
+  const raw = bag(body);
+  for (const key of keys) {
+    if (Array.isArray(raw[key])) return raw[key] as unknown[];
+  }
+  return Array.isArray(body) ? body : [];
+}
+
+function fixesOf(raw: Record<string, unknown>, fallbackHorseId: string): ProfileFix[] {
+  const many = list(pick(raw, ["fixes", "missingFields", "missing_fields"]));
+  const one = pick(raw, ["fix", "missing"]);
+  const source = many.length ? many : one ? [one] : [];
+  return source
+    .map((item) => {
+      const row = bag(item);
+      const field = str(pick(row, ["field", "profileField", "profile_field"]));
+      const label = str(pick(row, ["label", "action"]));
+      const horseId = str(pick(row, ["horseId", "horse_id"])) || fallbackHorseId;
+      return field && label && horseId ? { field, label, horseId } : null;
+    })
+    .filter((item): item is ProfileFix => item !== null);
+}
+
+function suggestion(value: unknown, fallbackHorseId: string): Suggestion {
+  const raw = bag(value);
+  const race = bag(pick(raw, ["race"]));
+  const reasons = list(pick(raw, ["reasons", "reason"]))
+    .map((item) => (typeof item === "string" ? item.trim() : str(bag(item).text)))
+    .filter(Boolean);
+  const single = str(pick(raw, ["reason"]));
+  return {
+    raceId: str(pick(raw, ["raceId", "race_id"])) || str(race.id),
+    raceName: str(pick(raw, ["raceName", "race_name", "name"])) || str(race.name),
+    trackName: str(pick(raw, ["trackName", "track_name"])) || str(bag(pick(raw, ["track"])).name),
+    year: num(pick(raw, ["year"])),
+    reasons: reasons.length ? reasons : single ? [single] : [],
+    fixes: fixesOf(raw, fallbackHorseId),
+  };
+}
+
+function parseSuggestions(body: unknown, horseId: string): Suggestions {
+  const raw = bag(body);
+  const root = bag(raw.suggestions ?? raw);
+  const eligible = list(pick(root, ["eligible", "matches", "clear"]));
+  const unclear = list(pick(root, ["unclear", "eligibilityUnclear", "eligibility_unclear"]));
+  const fallback = !eligible.length && !unclear.length ? rows(body, ["suggestions", "races", "items"]) : [];
+  return {
+    eligible: (eligible.length ? eligible : fallback).map((item) => suggestion(item, horseId)),
+    unclear: unclear.map((item) => suggestion(item, horseId)),
+  };
+}
+
+function raceSummary(value: unknown): RaceSummary {
+  const raw = bag(value);
+  const track = bag(pick(raw, ["track"]));
+  const deadlines = list(pick(raw, ["deadlines"])).map((item) => {
+    const row = bag(item);
+    return {
+      dueOn: str(pick(row, ["dueOn", "due_on"])) || null,
+      label: str(pick(row, ["label"])) || "Payment",
+    };
+  });
+  const regionIds = list(pick(raw, ["regionIds", "region_ids", "regions"]))
+    .map((item) => (typeof item === "string" ? item : str(bag(item).id) || str(bag(item).slug)))
+    .filter(Boolean);
+  return {
+    id: str(raw.id),
+    name: str(raw.name),
+    year: num(raw.year),
+    grade: str(raw.grade),
+    trackId: str(pick(raw, ["trackId", "track_id"])) || str(track.id),
+    trackName: str(pick(raw, ["trackName", "track_name"])) || str(track.name),
+    regionIds,
+    nextDueOn: str(pick(raw, ["nextDueOn", "next_due_on"])) || deadlines.find((item) => item.dueOn)?.dueOn || null,
+    nextLabel: str(pick(raw, ["nextLabel", "next_label"])) || deadlines[0]?.label || "",
+    nextAmountCents: num(pick(raw, ["nextAmountCents", "next_amount_cents"])),
+    deadlines,
+  };
+}
+
+function raceDetail(value: unknown): RaceDetail {
+  const raw = bag(value);
+  const race = bag(raw.race && typeof raw.race === "object" ? raw.race : raw);
+  const track = bag(pick(race, ["track"]));
+  return {
+    id: str(race.id),
+    name: str(race.name),
+    year: num(race.year),
+    grade: str(race.grade),
+    trackName: str(pick(race, ["trackName", "track_name"])) || str(track.name),
+    distance: str(race.distance),
+    eligibilityNote: str(pick(race, ["eligibilityNote", "eligibility_note"])),
+    formUrl: httpUrl(str(pick(race, ["formUrl", "form_url"]))),
+    officialPageUrl: httpUrl(str(pick(race, ["officialPageUrl", "official_page_url"]))),
+    sourceLabel: str(pick(race, ["sourceLabel", "source_label"])),
+    sourceUrl: httpUrl(str(pick(race, ["sourceUrl", "source_url"]))),
+    lastVerifiedOn: str(pick(race, ["lastVerifiedOn", "last_verified_on"])) || null,
+    deadlines: list(pick(race, ["deadlines"])).map(deadlineFact),
+  };
+}
+
+function horseNominations(body: unknown): HorseNominations {
+  const raw = bag(body);
+  const canEdit = raw.canEdit !== false && raw.can_edit !== false;
+  const nominations = rows(body, ["nominations", "items"]).map((item) => {
+    const row = bag(item);
+    const race = bag(pick(row, ["race"]));
+    const status = str(pick(row, ["status"])) as NominationStatus;
+    return {
+      raceId: str(pick(row, ["raceId", "race_id"])) || str(race.id),
+      raceName: str(pick(row, ["raceName", "race_name", "name"])) || str(race.name),
+      trackName: str(pick(row, ["trackName", "track_name"])) || str(bag(pick(row, ["track"])).name),
+      status: NOMINATION_STATUS.has(status) ? status : "nominated",
+      deadlines: list(pick(row, ["deadlines"])).map(deadlineFact),
+    };
+  });
+  return { canEdit, nominations };
+}
+
+export const nominationsApi = {
+  mySchedule: (window: WindowFilter) =>
+    api
+      .get<unknown>(`/api/nominations/my-schedule?window=${window}`)
+      .then((body) => rows(body, ["items", "schedule", "deadlines"]).map(scheduleItem)),
+
+  horseSchedule: (horseId: string) =>
+    api
+      .get<unknown>(`/api/nominations/horses/${horseId}/schedule`)
+      .then((body) => rows(body, ["items", "schedule", "deadlines"]).map(scheduleItem)),
+
+  suggestions: (horseId: string) =>
+    api.get<unknown>(`/api/nominations/horses/${horseId}/suggestions`).then((body) => parseSuggestions(body, horseId)),
+
+  horseNominations: (horseId: string) =>
+    api.get<unknown>(`/api/nominations/horses/${horseId}/nominations`).then(horseNominations),
+
+  setNomination: (horseId: string, raceId: string, status: NominationStatus) =>
+    api.put<unknown>(`/api/nominations/horses/${horseId}/nominations/${raceId}`, { status }),
+
+  markPaid: (horseId: string, deadlineId: string) =>
+    api.put<unknown>(`/api/nominations/horses/${horseId}/payments/${deadlineId}`, { status: "paid" }),
+
+  regions: () =>
+    api.get<unknown>("/api/nominations/regions").then((body) =>
+      rows(body, ["regions", "items"]).map((item) => {
+        const row = bag(item);
+        return { id: str(row.id) || str(row.slug), slug: str(row.slug) || str(row.id), name: str(row.name) };
+      }),
+    ),
+
+  tracks: () =>
+    api.get<unknown>("/api/nominations/tracks").then((body) =>
+      rows(body, ["tracks", "items"]).map((item) => {
+        const row = bag(item);
+        return { id: str(row.id), name: str(row.name) };
+      }),
+    ),
+
+  races: (filter: { region?: string; track?: string }) => {
+    const query = new URLSearchParams();
+    if (filter.region) query.set("region", filter.region);
+    if (filter.track) query.set("track", filter.track);
+    const suffix = query.toString() ? `?${query}` : "";
+    return api.get<unknown>(`/api/nominations/races${suffix}`).then((body) => rows(body, ["races", "items"]).map(raceSummary));
+  },
+
+  race: (id: string) => api.get<unknown>(`/api/nominations/races/${id}`).then(raceDetail),
+
+  reminders: () =>
+    api.get<unknown>("/api/nominations/reminders").then((body) => {
+      const raw = bag(bag(body).prefs ?? body);
+      const days = list(pick(raw, ["daysBefore", "days_before"]))
+        .map((item) => num(item))
+        .filter((item): item is number => item !== null);
+      return {
+        enabled: raw.enabled !== false,
+        daysBefore: days.length ? days : [14, 5, 1],
+        remindTrainers: raw.remindTrainers === true || raw.remind_trainers === true,
+      } satisfies ReminderPrefs;
+    }),
+
+  saveReminders: (prefs: ReminderPrefs) => api.put<unknown>("/api/nominations/reminders", prefs),
+
+  suggestCorrection: (input: { raceId?: string; deadlineId?: string; message: string }) =>
+    api.post<unknown>("/api/nominations/corrections", input),
+
+  adminRaces: () => api.get<unknown>("/api/admin/nominations/races").then((body) => rows(body, ["races", "items"]).map(adminRace)),
+  saveRace: (input: Partial<AdminRace> & { name: string }, id?: string) =>
+    id
+      ? api.patch<unknown>(`/api/admin/nominations/races/${id}`, input)
+      : api.post<unknown>("/api/admin/nominations/races", input),
+
+  adminDeadlines: (raceId?: string) =>
+    api
+      .get<unknown>(`/api/admin/nominations/deadlines${raceId ? `?raceId=${encodeURIComponent(raceId)}` : ""}`)
+      .then((body) => rows(body, ["deadlines", "items"]).map(adminDeadline)),
+  saveDeadline: (input: Partial<AdminDeadline> & { raceId: string; label: string }, id?: string) =>
+    id
+      ? api.patch<unknown>(`/api/admin/nominations/deadlines/${id}`, input)
+      : api.post<unknown>("/api/admin/nominations/deadlines", input),
+
+  adminPayees: () => api.get<unknown>("/api/admin/nominations/payees").then((body) => rows(body, ["payees", "items"]).map(adminPayee)),
+  savePayee: (input: Partial<AdminPayee> & { name: string }, id?: string) =>
+    id
+      ? api.patch<unknown>(`/api/admin/nominations/payees/${id}`, input)
+      : api.post<unknown>("/api/admin/nominations/payees", input),
+
+  importCsv: (csv: string, sheetTab: string) =>
+    api.post<unknown>("/api/admin/nominations/import", { csv, sheetTab }).then(stagingList),
+
+  staging: () => api.get<unknown>("/api/admin/nominations/staging").then(stagingList),
+
+  verifyStaging: (id: string, input: { officialUrl: string; lastVerifiedOn: string; sourceLabel: string }) =>
+    api.post<unknown>(`/api/admin/nominations/staging/${id}/verify`, input),
+
+  corrections: () => api.get<unknown>("/api/admin/nominations/corrections").then((body) => rows(body, ["corrections", "items"]).map(correction)),
+  decideCorrection: (id: string, status: "applied" | "declined") =>
+    api.post<unknown>(`/api/admin/nominations/corrections/${id}`, { status }),
+};
+
+function adminRace(value: unknown): AdminRace {
+  const raw = bag(value);
+  return {
+    id: str(raw.id),
+    name: str(raw.name),
+    year: num(raw.year),
+    grade: str(raw.grade),
+    trackId: str(pick(raw, ["trackId", "track_id"])),
+    status: str(raw.status) || "draft",
+    formUrl: str(pick(raw, ["formUrl", "form_url"])),
+  };
+}
+function adminDeadline(value: unknown): AdminDeadline {
+  const raw = bag(value);
+  return {
+    id: str(raw.id),
+    raceId: str(pick(raw, ["raceId", "race_id"])),
+    label: str(raw.label),
+    kind: str(raw.kind) || "sustaining",
+    dueOn: str(pick(raw, ["dueOn", "due_on"])) || null,
+    amountCents: num(pick(raw, ["amountCents", "amount_cents"])),
+    basis: str(pick(raw, ["basis", "deadlineBasis", "deadline_basis"])) || "unknown",
+    status: str(raw.status) || "draft",
+    verification: str(raw.verification) || "unverified",
+    formUrl: str(pick(raw, ["formUrl", "form_url"])),
+  };
+}
+function adminPayee(value: unknown): AdminPayee {
+  const raw = bag(value);
+  const flag = pick(raw, ["paymentUrlVerified", "payment_url_verified"]);
+  return {
+    id: str(raw.id),
+    name: str(raw.name),
+    payableTo: str(pick(raw, ["payableTo", "payable_to"])),
+    howToPay: str(pick(raw, ["howToPay", "how_to_pay", "notes"])),
+    paymentUrl: str(pick(raw, ["paymentUrl", "payment_url", "payUrl", "pay_url"])),
+    paymentUrlVerified: flag === true || str(raw.status) === "verified",
+    status: str(raw.status) || "draft",
+  };
+}
+function stagingList(body: unknown): StagingRow[] {
+  return rows(body, ["rows", "staging", "items"]).map((item) => {
+    const raw = bag(item);
+    return {
+      id: str(raw.id),
+      sheetTab: str(pick(raw, ["sheetTab", "sheet_tab"])),
+      rowNumber: num(pick(raw, ["rowNumber", "row_number"])),
+      state: str(raw.state) || "new",
+      note: str(raw.note),
+      summary: str(pick(raw, ["summary", "label"])) || str(bag(raw.normalized).name) || "Lead row",
+    };
+  });
+}
+function correction(value: unknown): Correction {
+  const raw = bag(value);
+  return {
+    id: str(raw.id),
+    message: str(raw.message),
+    status: str(raw.status) || "open",
+    raceName: str(pick(raw, ["raceName", "race_name"])),
+    deadlineLabel: str(pick(raw, ["deadlineLabel", "deadline_label", "label"])),
+  };
+}

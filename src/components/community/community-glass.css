@@ -1051,6 +1051,7 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 
 /* Panels & sections */
 .cm-ed-form, .cm-ed-panel { flex: 1; display: flex; flex-direction: column; gap: 18px; padding-top: 20px; min-height: 100%; }
+.cm-field.is-target { outline: 2px solid var(--gx-accent, #0d9f74); outline-offset: 4px; border-radius: 12px; }
 .cm-ed-loading { display: flex; align-items: center; gap: 10px; padding: 40px 0; justify-content: center; color: var(--gx-muted); }
 .cm-fs { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .cm-fs-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 0 10px; margin-bottom: 2px; border-bottom: 1px dashed var(--gx-border-strong); float: left; }

@@ -16,6 +16,7 @@ import {
   type Visibility,
 } from "../components/community/api";
 import { useFeatures } from "../features/flags";
+import UpcomingCard from "../nominations/UpcomingCard";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import "../components/account/account.css";
 import "../care/care.css";
@@ -40,6 +41,7 @@ export default function MyHorses() {
   const [filter, setFilter] = useState("");
   const [sharing, setSharing] = useState<Horse | null>(null);
   const editing = params.get("edit");
+  const focusField = params.get("field") ?? undefined;
   const editTab = (params.get("tab") as "details" | "photos" | "records" | "owners" | null) ?? "details";
 
   const load = useCallback(async () => {
@@ -131,6 +133,8 @@ export default function MyHorses() {
           </button>
         </div>
       </section>
+
+      <UpcomingCard />
 
       {error && <p className="cm-error" role="alert">{error}</p>}
 
@@ -255,6 +259,7 @@ export default function MyHorses() {
           key={editing}
           horseId={editing === "new" ? null : editing}
           startTab={editTab}
+          focusField={focusField}
           onClose={closeEditor}
           onChanged={onChanged}
           onRemoved={onRemoved}

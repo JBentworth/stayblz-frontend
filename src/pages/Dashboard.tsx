@@ -12,6 +12,7 @@ import { dateLabel } from "../components/racing/format";
 import ProfileNudge from "../components/account/ProfileNudge";
 import { useAuth } from "../auth";
 import { usDistance } from "../components/stayblz-data/usDistance";
+import UpcomingCard from "../nominations/UpcomingCard";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import { RACE_HORSES_PATH } from "../components/virtual/api";
@@ -385,6 +386,8 @@ export default function Dashboard() {
           ))}
         </dl>
       </header>
+
+      <UpcomingCard />
 
       {/* ---------- Toolbar ---------- */}
       <div className="gd-toolbar gx-glass">

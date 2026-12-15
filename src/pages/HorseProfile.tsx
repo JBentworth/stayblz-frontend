@@ -28,6 +28,8 @@ import { HorseViewer } from "../components/community/HorseShare";
 import { HorseWorkouts } from "../components/tv/WorkoutRows";
 import AuctionHistory from "../components/auction/AuctionHistory";
 import SaleCatalogSection from "../components/auction/SaleCatalogSection";
+import HorseNominations from "../nominations/HorseNominations";
+import SuggestedRaces from "../nominations/SuggestedRaces";
 
 function papersStatus(horse: HorseDetail, count: number | null) {
   const confirmed = horse.breedConfirmed || horse.breedConfirmStatus === "confirmed";
@@ -152,6 +154,7 @@ export default function HorseProfile() {
     ["Dam Sire", horse.damSire ?? ""],
     ["Trainer", horse.trainer],
     ["Location", horse.location],
+    ["Foaling state", horse.foalingState ?? ""],
   ].filter(([, v]) => v) as [string, string][];
 
   return (
@@ -254,12 +257,24 @@ export default function HorseProfile() {
         </div>
       </section>
 
+      {flags.nominationsCalendar && (
+        <SectionBoundary label="Nominations">
+          <HorseNominations horseId={horse.id} horseName={horse.name} />
+        </SectionBoundary>
+      )}
+      {flags.nominationsCalendar && (
+        <SectionBoundary label="Suggested races">
+          <SuggestedRaces horseId={horse.id} horseName={horse.name} />
+        </SectionBoundary>
+      )}
       {flags.workoutVideos && (
         <SectionBoundary label="Workouts">
           <HorseWorkouts horseId={horse.id} horseName={horse.name} mine={horse.mine} />
         </SectionBoundary>
       )}
       <nav className="cm-jumps" aria-label="On this profile">
+        {flags.nominationsCalendar && <a href="#nominations">Nominations</a>}
+        {flags.nominationsCalendar && <a href="#suggested-races">Suggested races</a>}
         {horse.mine && flags.registryDocumentCenter && <a href="#horse-documents">Documents</a>}
         <a href="#cm-history">Performance</a>
         <a href="#horse-details">Details</a>

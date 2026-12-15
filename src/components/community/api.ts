@@ -72,6 +72,8 @@ export type Horse = {
   status: HorseStatus;
   trainer: string;
   location: string;
+  /** State or province where the horse was foaled, when the profile has one. */
+  foalingState?: string;
   description: string;
   visibility?: HorseVisibility;
   coverImageId: string | null;
@@ -282,6 +284,7 @@ export type HorseInput = {
   status: HorseStatus;
   trainer: string;
   location: string;
+  foalingState?: string;
   description: string;
   visibility: HorseVisibility;
 };
