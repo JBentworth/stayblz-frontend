@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ApiError, nominationsApi, type RaceDetail } from "./api";
+import { ApiError, nominationsApi, type RaceDetail, type ScheduleItem } from "./api";
 import { siteName } from "./format";
+import { RacePaperwork } from "./Documents";
+import DeadlineReminders from "./DeadlineReminders";
 import { DeadlineFacts, LoadState, PayActions, SourceLine, VerifyNote } from "./ui";
 import "./nominations.css";
 
@@ -15,6 +17,7 @@ export default function RaceSheet() {
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mine, setMine] = useState<ScheduleItem[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -34,6 +37,27 @@ export default function RaceSheet() {
       live = false;
     };
   }, [raceId, attempt]);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([nominationsApi.mySchedule("month"), nominationsApi.mySchedule("unpaid")])
+      .then(([monthRows, unpaidRows]) => {
+        if (!live) return;
+        const seen = new Set<string>();
+        setMine(
+          [...monthRows, ...unpaidRows].filter((item) => {
+            const key = `${item.horseId}-${item.deadlineId}`;
+            if (item.raceId !== raceId || !item.deadlineId || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          }),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [raceId]);
 
   async function sendReport() {
     const text = message.trim();
@@ -88,6 +112,10 @@ export default function RaceSheet() {
               Nomination form · {formHost}
             </a>
           ) : null}
+          <RacePaperwork raceId={raceId} />
+          {mine.map((item) => (
+            <DeadlineReminders key={`${item.horseId}-${item.deadlineId}`} horseId={item.horseId} deadlineId={item.deadlineId} />
+          ))}
           <ol className="nom-list">
             {race.deadlines.map((deadline) => (
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">

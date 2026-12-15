@@ -53,7 +53,7 @@ export default function ReminderSheet({ onClose }: { onClose: () => void }) {
         <p className="nom-lead">A bell on this device when a payment is coming due. Nothing is sent before 8 AM Mountain Time. No email or text.</p>
         <div className="nom-chips" role="group" aria-label="Reminders">
           <button type="button" className="nom-chip" aria-pressed={prefs.enabled} onClick={() => setPrefs((current) => ({ ...current, enabled: !current.enabled }))}>
-            {prefs.enabled ? "Alerts on" : "Alerts off"}
+            {prefs.enabled ? "Automatic nomination reminders on" : "Automatic nomination reminders off"}
           </button>
         </div>
         <div className="nom-chips" role="group" aria-label="How many days before">

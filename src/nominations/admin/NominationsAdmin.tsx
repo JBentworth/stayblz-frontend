@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import GlassSelect from "../../components/stallions/GlassSelect";
 import { ApiError, nominationsApi, type AdminDeadline, type AdminPayee, type AdminRace, type Correction, type StagingRow } from "../api";
+import { AdminRaceDocuments } from "../Documents";
 import { FilterChips, LoadState, NomEmpty } from "../ui";
 import "../nominations.css";
 
@@ -96,6 +97,7 @@ function RacesPanel({ rows, error, reload }: { rows: AdminRace[] | null; error: 
           <li key={race.id} className="nom-card gx-glass">
             <p className="nom-horse">{race.name}</p>
             <p className="nom-meta">{[race.year ? String(race.year) : "", race.grade, race.status].filter(Boolean).join(" · ")}</p>
+            <AdminRaceDocuments raceId={race.id} formUrl={race.formUrl} />
           </li>
         ))}
       </ul>

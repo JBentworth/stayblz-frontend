@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { ApiError, nominationsApi, type ScheduleItem, type WindowFilter } from "./api";
 import { horseLabel, inWindow, isPaid, moneyCents, paidLabel, dayLabel } from "./format";
+import MonthBoard, { type CalItem } from "./MonthBoard";
+import { YourCopies } from "./Documents";
+import DeadlineReminders from "./DeadlineReminders";
 import { FilterChips, LoadState, NomEmpty, PayActions, RaceLink } from "./ui";
 import ReminderSheet from "./ReminderSheet";
 import "./nominations.css";
@@ -40,6 +42,8 @@ export default function MySchedule() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [alerts, setAlerts] = useState(false);
+  const [calendar, setCalendar] = useState(false);
+  const [calItems, setCalItems] = useState<CalItem[] | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -57,6 +61,38 @@ export default function MySchedule() {
     };
   }, [window, attempt]);
 
+  useEffect(() => {
+    if (!calendar) return;
+    let live = true;
+    Promise.all([nominationsApi.mySchedule("month"), nominationsApi.mySchedule("unpaid")])
+      .then(([monthRows, unpaidRows]) => {
+        if (!live) return;
+        const seen = new Set<string>();
+        const merged = [...monthRows, ...unpaidRows].filter((item) => {
+          const key = `${item.horseId}-${item.deadlineId}`;
+          if (seen.has(key) || !item.dueOn) return false;
+          seen.add(key);
+          return true;
+        });
+        setCalItems(
+          merged.map((item) => ({
+            key: `${item.horseId}-${item.deadlineId}`,
+            dueOn: item.dueOn as string,
+            title: `${horseLabel(item)} · ${item.raceName}`,
+            detail: item.label,
+            href: `/nominations/races/${item.raceId}`,
+            tone: isPaid(item.paymentStatus) ? "paid" : "unpaid",
+          })),
+        );
+      })
+      .catch(() => {
+        if (live) setCalItems([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [calendar]);
+
   const shown = (items ?? []).filter((item) => inWindow(item.dueOn, window, item.paymentStatus)).sort(byDue);
   const copy = EMPTY[window];
 
@@ -70,16 +106,17 @@ export default function MySchedule() {
       <div className="nom-toolbar">
         <FilterChips label="Schedule" value={window} options={WINDOWS} onChange={setWindow} />
         <div className="nom-toolbar-links">
-          <Link className="nom-btn nom-btn-quiet" to="/nominations/calendar">
+          <button type="button" className="nom-chip" aria-pressed={calendar} onClick={() => setCalendar((value) => !value)}>
             Calendar
-          </Link>
+          </button>
           <button type="button" className="nom-btn" onClick={() => setAlerts(true)}>
             Alert me
           </button>
         </div>
       </div>
       <LoadState loading={items === null && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
-      {items && !shown.length && !error ? (
+      {calendar && calItems && <MonthBoard items={calItems} />}
+      {calendar ? null : items && !shown.length && !error ? (
         <NomEmpty title={copy.title}>{copy.body}</NomEmpty>
       ) : (
         <ol className="nom-list">
@@ -97,6 +134,8 @@ export default function MySchedule() {
                 <p className="nom-meta">
                   {dayLabel(item.dueOn)} · {moneyCents(item.amountCents)} · {paidLabel(item.paymentStatus)}
                 </p>
+                {item.raceId ? <YourCopies horseId={item.horseId} raceId={item.raceId} /> : null}
+                {item.deadlineId ? <DeadlineReminders horseId={item.horseId} deadlineId={item.deadlineId} /> : null}
               </div>
               {!isPaid(item.paymentStatus) && (
                 <PayActions

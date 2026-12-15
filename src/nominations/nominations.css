@@ -244,7 +244,7 @@
 .nom-day {
   min-width: 0;
   min-height: 44px;
-  padding: 4px 0;
+  padding: 4px;
   border-radius: 12px;
   border: 1px solid var(--gx-border);
   background: var(--gx-field);
@@ -254,10 +254,39 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
 }
 .nom-day.is-out { opacity: 0.4; }
-.nom-day small { font-size: 0.68rem; color: var(--gx-accent); line-height: 1; }
+.nom-day-num { font-size: 0.85rem; line-height: 1; }
+.nom-day-names { display: none; }
+.nom-day-dots { display: inline-flex; align-items: center; gap: 3px; min-height: 12px; }
+.nom-day-dots small { font-size: 0.68rem; color: var(--gx-text); line-height: 1; }
+.nom-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gx-accent); }
+.nom-dot.is-unpaid { background: var(--gx-warn); }
+.nom-dot.is-paid { background: var(--gx-accent); }
 .nom-day-gap { visibility: hidden; }
+.nom-day-list li.is-unpaid { color: var(--gx-warn); }
+.nom-day-list li.is-paid { color: var(--gx-accent); }
+.nom-docs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.nom-doc { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nom-copies, .nom-remind, .nom-custom { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@media (min-width: 768px) {
+  .nom-day { align-items: stretch; justify-content: flex-start; min-height: 76px; }
+  .nom-day-names { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .nom-day-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.68rem; line-height: 1.2; text-align: left; }
+  .nom-day-names .is-unpaid { color: var(--gx-warn); }
+  .nom-day-names .is-paid { color: var(--gx-accent); }
+  .nom-day-dots { display: none; }
+}
+@media (max-width: 900px) {
+  .nom-reminder-sheet {
+    align-self: end;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border-radius: 22px 22px 0 0;
+  }
+}
 .nom-sheet { display: flex; flex-direction: column; gap: 12px; }
 .nom-modal { max-width: min(440px, calc(100vw - 24px)); }
 .cm-field.is-target { outline: 2px solid var(--gx-accent); outline-offset: 4px; border-radius: 12px; }

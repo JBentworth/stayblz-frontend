@@ -6,7 +6,7 @@
  * FEATURE_NOMINATIONS_CALENDAR is not exactly "on", and 404 when the viewer
  * has no tie to a horse. A payment URL is used only when the payload marks it verified.
  */
-import { api, ApiError } from "../api";
+import { api, apiRaw, ApiError } from "../api";
 
 export { ApiError };
 
@@ -125,6 +125,24 @@ export type HorseNomination = {
 export type HorseNominations = { canEdit: boolean; nominations: HorseNomination[] };
 
 export type ReminderPrefs = { enabled: boolean; daysBefore: number[]; remindTrainers: boolean };
+
+export type NomDocument = {
+  id: string;
+  title: string;
+  kind: string;
+  viewUrl: string;
+  downloadUrl: string;
+  sourceLabel: string;
+  fetchedOn: string | null;
+};
+
+export type ExtraReminder = {
+  id: string;
+  label: string;
+  preset: string;
+  fireAt: string | null;
+  note: string;
+};
 
 export type Region = { id: string; slug: string; name: string };
 export type Track = { id: string; name: string };
@@ -488,6 +506,31 @@ export const nominationsApi = {
 
   race: (id: string) => api.get<unknown>(`/api/nominations/races/${id}`).then(raceDetail),
 
+  raceDocuments: (raceId: string) => quietList(`/api/nominations/races/${raceId}/documents`, documentList),
+  saveRaceDocument: (raceId: string, input: { file?: File; sourceUrl?: string; title?: string }) =>
+    postDocument(`/api/admin/nominations/races/${raceId}/documents`, input, "official_form"),
+  deleteRaceDocument: (raceId: string, id: string) =>
+    api.delete(`/api/admin/nominations/races/${raceId}/documents/${id}`),
+
+  horseDocuments: (horseId: string, raceId: string) =>
+    quietList(`/api/nominations/horses/${horseId}/nominations/${raceId}/documents`, documentList),
+  saveHorseDocument: (horseId: string, raceId: string, file: File) =>
+    postDocument(`/api/nominations/horses/${horseId}/nominations/${raceId}/documents`, { file, title: file.name }, "copy"),
+  deleteHorseDocument: (horseId: string, raceId: string, id: string) =>
+    api.delete(`/api/nominations/horses/${horseId}/nominations/${raceId}/documents/${id}`),
+
+  deadlineReminders: (horseId: string, deadlineId: string) =>
+    quietList(`/api/nominations/horses/${horseId}/deadlines/${deadlineId}/reminders`, reminderList),
+  addReminder: (horseId: string, deadlineId: string, input: { preset?: string; fireAt?: string; note?: string }) =>
+    api.post<unknown>(`/api/nominations/horses/${horseId}/deadlines/${deadlineId}/reminders`, input).then((body) => {
+      const raw = bag(body);
+      const saved = extraReminder(raw.reminder ?? raw);
+      if (!saved) throw new ApiError(500, "The reminder couldn't be saved.");
+      return saved;
+    }),
+  deleteReminder: (horseId: string, deadlineId: string, id: string) =>
+    api.delete(`/api/nominations/horses/${horseId}/deadlines/${deadlineId}/reminders/${id}`),
+
   reminders: () =>
     api.get<unknown>("/api/nominations/reminders").then((body) => {
       const raw = bag(bag(body).prefs ?? body);
@@ -547,6 +590,74 @@ export const nominationsApi = {
   decideCorrection: (id: string, status: "applied" | "declined") =>
     api.post<unknown>(`/api/admin/nominations/corrections/${id}`, { status }),
 };
+
+function nomDocument(value: unknown): NomDocument | null {
+  const raw = bag(value);
+  const id = str(raw.id);
+  if (!id) return null;
+  const viewUrl = str(pick(raw, ["viewUrl", "view_url", "url", "fileUrl", "file_url"]));
+  return {
+    id,
+    title: str(pick(raw, ["title", "name"])) || "Document",
+    kind: str(raw.kind) || "official_form",
+    viewUrl,
+    downloadUrl: str(pick(raw, ["downloadUrl", "download_url"])) || viewUrl,
+    sourceLabel: str(pick(raw, ["sourceLabel", "source_label", "source"])),
+    fetchedOn: (str(pick(raw, ["fetchedOn", "fetched_on", "fetchedAt", "fetched_at"])) || "").slice(0, 10) || null,
+  };
+}
+
+function documentList(body: unknown): NomDocument[] {
+  return rows(body, ["documents", "items", "rows"]).map(nomDocument).filter((item): item is NomDocument => !!item);
+}
+
+function presetLabel(preset: string): string {
+  if (preset === "3") return "3 days before";
+  if (preset === "2") return "2 days before";
+  if (preset === "morning") return "Morning of";
+  return "";
+}
+
+function extraReminder(value: unknown): ExtraReminder | null {
+  const raw = bag(value);
+  const id = str(raw.id) || str(pick(raw, ["reminderId", "reminder_id"]));
+  if (!id) return null;
+  const preset = str(raw.preset);
+  const fireAt = str(pick(raw, ["fireAt", "fire_at", "at"])) || null;
+  const note = str(raw.note);
+  return { id, label: str(raw.label) || presetLabel(preset) || note || "Reminder", preset, fireAt, note };
+}
+
+function reminderList(body: unknown): ExtraReminder[] {
+  return rows(body, ["reminders", "items", "rows"]).map(extraReminder).filter((item): item is ExtraReminder => !!item);
+}
+
+async function quietList<T>(path: string, parse: (body: unknown) => T[]): Promise<T[]> {
+  try {
+    return parse(await api.get<unknown>(path));
+  } catch (reason) {
+    if (reason instanceof ApiError && (reason.status === 404 || reason.status === 501)) return [];
+    throw reason;
+  }
+}
+
+async function postDocument(path: string, input: { file?: File; sourceUrl?: string; title?: string }, kind: string): Promise<NomDocument> {
+  const file = input.file;
+  const payload = file
+    ? await (async () => {
+        const body = new FormData();
+        body.set("file", file);
+        body.set("title", input.title || file.name);
+        body.set("kind", kind);
+        const res = await apiRaw(path, { method: "POST", body });
+        return res.json();
+      })()
+    : await api.post<unknown>(path, { sourceUrl: input.sourceUrl, title: input.title, kind });
+  const raw = bag(payload);
+  const saved = nomDocument(raw.document ?? raw);
+  if (!saved) throw new ApiError(500, "The document couldn't be saved.");
+  return saved;
+}
 
 function adminRace(value: unknown): AdminRace {
   const raw = bag(value);

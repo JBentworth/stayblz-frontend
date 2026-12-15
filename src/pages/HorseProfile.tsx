@@ -259,16 +259,6 @@ export default function HorseProfile() {
         </div>
       </section>
 
-      {flags.nominationsCalendar && (
-        <SectionBoundary label="Nominations">
-          <HorseNominations horseId={horse.id} horseName={horse.name} />
-        </SectionBoundary>
-      )}
-      {flags.nominationsCalendar && (
-        <SectionBoundary label="Suggested races">
-          <SuggestedRaces horseId={horse.id} horseName={horse.name} />
-        </SectionBoundary>
-      )}
       {flags.workoutVideos && (
         <SectionBoundary label="Workouts">
           <HorseWorkouts horseId={horse.id} horseName={horse.name} mine={horse.mine} />
@@ -309,6 +299,16 @@ export default function HorseProfile() {
 
       <div className="cm-horse-layout">
         <div className="cm-horse-main">
+          {flags.nominationsCalendar && (
+            <SectionBoundary label="Nominations">
+              <HorseNominations horseId={horse.id} horseName={horse.name} />
+            </SectionBoundary>
+          )}
+          {flags.nominationsCalendar && (
+            <SectionBoundary label="Suggested races">
+              <SuggestedRaces horseId={horse.id} horseName={horse.name} />
+            </SectionBoundary>
+          )}
           {horse.description && (
             <section className="cm-card gx-glass">
               <h2>About {horse.name}</h2>

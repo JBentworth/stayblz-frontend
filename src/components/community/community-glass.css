@@ -713,6 +713,7 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-owner-id:hover strong { color: var(--gx-accent); }
 .cm-horse-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gx-gap, 14px); align-items: start; }
 .cm-horse-main { display: flex; flex-direction: column; gap: var(--gx-gap, 14px); min-width: 0; }
+.cm-horse-main .nom.nom-section { max-width: none; width: 100%; margin: 0; }
 .cm-horse-side { position: sticky; top: var(--cm-sticky); display: flex; flex-direction: column; gap: var(--gx-gap, 14px); min-width: 0; }
 .cm-facts { display: flex; flex-direction: column; }
 .cm-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gx-border); font-size: 0.86rem; }

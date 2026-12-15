@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ApiError, nominationsApi, type HorseNomination, type NominationStatus } from "./api";
 import { nominationLabel } from "./format";
+import { YourCopies } from "./Documents";
+import DeadlineReminders from "./DeadlineReminders";
 import { DeadlineFacts, LoadState, PayActions } from "./ui";
 import "./nominations.css";
 
@@ -78,11 +80,13 @@ function RaceSteps({
                 status={deadline.paymentStatus}
                 canMark={canEdit}
               />
+              {deadline.id ? <DeadlineReminders horseId={horseId} deadlineId={deadline.id} /> : null}
             </li>
           ))}
           {!nomination.deadlines.length && <li>No payments are listed for this race yet.</li>}
         </ul>
       )}
+      <YourCopies horseId={horseId} raceId={nomination.raceId} />
       {error && (
         <p className="nom-error" role="alert">
           {error}
