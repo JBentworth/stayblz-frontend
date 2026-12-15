@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { useFeatureGate } from "../../features/flags";
+import { catalogScreensOn, useFeatureGate } from "../../features/flags";
 import CatalogLanding from "./CatalogLanding";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
 import { loadBuiltCatalog, readProvenance, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
@@ -380,7 +380,7 @@ export default function StayblzCatalogRoute() {
   const from = params.get("from") || "/";
   const seeded = (location.state as { built?: StayblzBuiltPage } | null)?.built;
   const name = params.get("name") || "";
-  const on = flags.catalogAnyHorse || flags.catalogLookup;
+  const on = catalogScreensOn(flags);
   const [built, setBuilt] = useState<StayblzBuiltPage | null>(seeded ?? null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { useFeatures } from "../../features/flags";
+import { catalogScreensOn, useFeatures } from "../../features/flags";
 import CatalogCheckout from "./CatalogCheckout";
 import { CatalogGiveUp, CatalogWait } from "./CatalogStatus";
 import { SaleCatalogSheet } from "./SaleCatalogPage";
@@ -38,6 +38,7 @@ export default function CatalogLookupPage() {
   const [waited, setWaited] = useState<"" | "short" | "long">("");
 
   useEffect(() => {
+    if (!catalogScreensOn(flags)) return;
     const controller = new AbortController();
     setHip(null);
     setHipError("");
@@ -58,10 +59,10 @@ export default function CatalogLookupPage() {
         if (!controller.signal.aborted) setHipError(error instanceof Error ? error.message : "This catalog hip could not be loaded.");
       });
     return () => controller.abort();
-  }, [hipId]);
+  }, [flags.catalogLookup, flags.catalogAnyHorse, hipId]);
 
   useEffect(() => {
-    if (!flags.catalogLookup) return;
+    if (!catalogScreensOn(flags)) return;
     if (hip === null && !hipError) return;
     const paywalled = flags.catalogPaywall && hip != null && !hip.purchased;
     if (paywalled) {
@@ -107,7 +108,7 @@ export default function CatalogLookupPage() {
       window.clearTimeout(long);
       controller.abort();
     };
-  }, [flags.catalogLookup, flags.catalogPaywall, hip, hipError, hipId, attempt]);
+  }, [flags.catalogLookup, flags.catalogAnyHorse, flags.catalogPaywall, hip, hipError, hipId, attempt]);
 
   async function openSheet() {
     setPayError("");
@@ -147,7 +148,7 @@ export default function CatalogLookupPage() {
     await finishPaid();
   }
 
-  if (!flags.catalogLookup) {
+  if (!catalogScreensOn(flags)) {
     return (
       <div className="sc-page">
         <h1>Sale catalog</h1>

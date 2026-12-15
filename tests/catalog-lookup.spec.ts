@@ -104,7 +104,7 @@ async function mockApi(page: Page) {
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
     if (path === "/api/features") {
-      return route.fulfill({ json: { catalogLookup: true, catalogPaywall: script.paywall, workoutVideos: false } });
+      return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true, catalogPaywall: script.paywall, workoutVideos: false } });
     }
     if (path === `/api/public/racing/horses/${HORSE}`) {
       return route.fulfill({

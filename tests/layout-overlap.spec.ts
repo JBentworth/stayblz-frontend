@@ -351,6 +351,7 @@ async function installMock(page: Page) {
         registryDocumentCenter: true,
         filingWizard: true,
         catalogLookup: true,
+        catalogAnyHorse: true,
         aiMarkings: true,
         workoutVideos: true,
         tvAlerts: true,

@@ -36,7 +36,7 @@ test("an index hit with an empty catalog page id is kept and opens that hip", as
     if (path === "/api/auth/me" || path === "/api/auth/session") {
       return route.fulfill({ json: { user: { id: ME, username: "demo", displayName: "Demo Owner", role: "member" }, passSeconds: 3600 } });
     }
-    if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogPaywall: false } });
+    if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true, catalogPaywall: false } });
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse: profile } });
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
     if (path.includes("/catalog-pages")) return route.fulfill({ json: { pages: [], suggested: [] } });
@@ -86,7 +86,7 @@ test("a hip whose sale list prints no dam still opens its page", async ({ page }
     if (path === "/api/auth/me" || path === "/api/auth/session") {
       return route.fulfill({ json: { user: { id: ME, username: "demo", displayName: "Demo Owner", role: "member" }, passSeconds: 3600 } });
     }
-    if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogPaywall: false } });
+    if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true, catalogPaywall: false } });
     if (path === `/api/catalog-hips/${HIP}`) {
       return route.fulfill({ json: { id: HIP, sire: "Vekoma", dam: "", hip: "41", saleName: "January Horses of All Ages", year: "2025" } });
     }

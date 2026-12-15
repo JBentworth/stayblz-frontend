@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { catalogScreensOn, useFeatures } from "../../features/flags";
 
 export type CatalogHorseRef = { name: string; sire?: string; dam?: string; year?: string | number | null };
 
@@ -25,6 +26,7 @@ export function CatalogEntry({
   from: string;
   label?: string;
 }) {
-  if (!show || !horse.name) return null;
+  const flags = useFeatures();
+  if (!show || !horse.name || !catalogScreensOn(flags)) return null;
   return <Link className="sc-catalog-entry" to={catalogBuiltPath(horse, from)}>{label}</Link>;
 }

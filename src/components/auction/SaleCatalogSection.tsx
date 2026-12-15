@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../../api";
 import { fmtDayOrDate } from "../../appTime";
-import { useFeatures } from "../../features/flags";
+import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
 import { closeCatalogNames } from "./catalogCloseNames";
@@ -41,11 +41,16 @@ export default function SaleCatalogSection({
   breed?: string;
 }) {
   const flags = useFeatures();
+  const on = catalogScreensOn(flags);
   const [state, setState] = useState<CatalogState | null>(null);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
 
   useEffect(() => {
+    if (!on) {
+      setState(null);
+      return;
+    }
     const controller = new AbortController();
     setState(null);
     loadHorseCatalog(horseId, controller.signal)
@@ -56,9 +61,9 @@ export default function SaleCatalogSection({
         if (!controller.signal.aborted) setState({ pages: [], suggested: [], example: false });
       });
     return () => controller.abort();
-  }, [horseId]);
+  }, [horseId, on]);
 
-  if (!state) return null;
+  if (!on || !state) return null;
   const pages = Array.isArray(state.pages) ? state.pages : [];
   const suggested = flags.catalogLookup
     ? (Array.isArray(state.suggested) ? state.suggested : []).filter((item) => !catalogNamesSelf(horseName, item.sire, item.dam))
