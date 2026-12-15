@@ -467,15 +467,13 @@
   align-items: center;
   gap: 12px;
   min-height: 32px;
-  color: #111;
 }
 .sc-legend-sample {
   flex: 0 0 8.5rem;
-  color: #111;
   font-weight: 800;
 }
 .sc-legend-sample.is-caps { letter-spacing: 0.04em; text-transform: uppercase; }
-.sc-legend-label { font-weight: 450; color: #111; }
+.sc-legend-label { font-weight: 450; }
 .sc-legend-mark {
   position: static;
   width: 14px;
@@ -484,7 +482,7 @@
   vertical-align: -2px;
   color: var(--gx-accent, #0d9f74);
 }
-.sc-legend-updated s { color: #111; font-weight: 450; }
+.sc-legend-updated s { font-weight: 450; }
 .sc-legend-new { color: #c4161c; font-weight: 800; }
 .sc-provenance {
   grid-column: 1 / -1;
@@ -1066,6 +1064,7 @@ a.sc-entry-name {
   .sc-pay,
   .auc-example,
   .sc-section .auc-example { display: none !important; }
+  .sc-built-sales { color: #111 !important; }
   .gx-shell,
   .gx-main,
   .gx-main.is-app,
@@ -1482,8 +1481,9 @@ a.sc-entry-name {
 }
 .sc-built .sc-title { font-size: 22px; }
 .sc-built .sc-built-block h2,
-.sc-built .sc-sources h2,
-.sc-built .sc-built-sales h2 { font-size: 18px; color: #111; }
+.sc-built .sc-sources h2 { font-size: 18px; color: #111; }
+/* A glass card, not the white paper: it keeps the theme's own text colour. */
+.sc-built .sc-built-sales h2 { font-size: 18px; }
 .sc-built .sc-missing { color: #5c6570; }
 .sc-built .sc-ped {
   font-size: 14px;
