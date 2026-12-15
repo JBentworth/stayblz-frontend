@@ -16,17 +16,34 @@
 .sc-built-page { max-width: none; width: min(1120px, 100%); }
 .sc-built-block h2 { margin: 14px 0 4px; font-size: 1rem; }
 .sc-built-block p { margin: 0 0 4px; }
-.sc-sources { margin-top: 16px; font-size: 0.85rem; }
-.sc-sources ol, .sc-sources ul { margin: 6px 0 0; padding-left: 1.2rem; }
-.sc-sources li { overflow-wrap: anywhere; }
+.sc-sources { margin-top: 16px; font-size: 0.85rem; max-width: 100%; min-width: 0; }
+.sc-sources h2 { margin: 14px 0 6px; max-width: 100%; }
+.sc-sources ol, .sc-sources ul {
+  margin: 0;
+  padding: 0 0 0 1.6em;
+  list-style-position: outside;
+}
+.sc-sources li {
+  margin: 0 0 0.7em;
+  padding: 0 0 0 0.35em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 .sc-sources a.sc-hit {
-  display: inline-block;
+  display: inline;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
   max-width: 100%;
-  min-height: 44px;
+  line-height: inherit;
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
   overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  vertical-align: baseline;
 }
 .sc-catalog-entry { display: inline-flex; align-items: center; min-height: 44px; }
 
@@ -1529,9 +1546,35 @@ a.sc-entry-name {
     padding-bottom: calc(44px + 12px);
   }
 }
+.sc-ped-cue { display: none; }
 @media (max-width: 767px) {
+  .sc-built .sc-stack { display: none !important; }
+  .sc-built .sc-ped-scroll {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    margin: 8px 0 12px;
+    padding-bottom: 6px;
+    background:
+      linear-gradient(to right, rgba(255, 255, 255, 0), rgba(17, 17, 17, 0.16)) right center / 16px 100% no-repeat;
+  }
+  .sc-built .sc-ped-cue {
+    display: block;
+    margin: 0 0 4px;
+    font-size: 11px;
+    line-height: 1.3;
+    color: #5c6570;
+  }
+  .sc-built .sc-ped {
+    width: max-content;
+    min-width: 100%;
+    font-size: 10px;
+    line-height: 1.2;
+    grid-template-columns: 4.6rem 12px minmax(4.2rem, 1fr) 12px minmax(4.2rem, 1fr) 12px minmax(4.6rem, 1.05fr);
+    grid-template-rows: repeat(8, 20px);
+  }
   .sc-built .sc-paper { font-size: 13px; }
-  .sc-built .sc-stack { font-size: 13px; line-height: 1.35; }
   .sc-built .sc-title { font-size: 18px; }
   .sc-built .sc-built-block h2 { font-size: 13px; }
   .sc-built .sc-sources h2,
@@ -1553,9 +1596,40 @@ a.sc-entry-name {
   margin-block: calc((1em - 44px) / 2);
   vertical-align: baseline;
 }
+.sc-built sup {
+  margin-left: 0.2em;
+  line-height: 0;
+}
 .sc-built sup .sc-hit {
-  margin: -16px -14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4em;
+  min-height: 1.4em;
+  margin: 0;
+  padding: 0.15em 0.28em;
   font-size: 0.75em;
   line-height: 1;
   text-decoration: none;
+  vertical-align: super;
+}
+.sc-built .sc-provenance {
+  margin: 0.85em 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 400;
+  color: #111;
+}
+.sc-built .sc-provenance a.sc-hit {
+  display: inline;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 0 0 0.35em;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 700;
+  line-height: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  vertical-align: baseline;
 }

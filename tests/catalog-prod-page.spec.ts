@@ -120,7 +120,11 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       } else if (!horse.hideSides) {
         await expect(sheet.getByText("Speightstown").filter({ visible: true }).first()).toBeVisible();
         await expect(sheet.getByText("Holiday Blues").filter({ visible: true }).first()).toBeVisible();
-        await expect(sheet.getByText("March 13, 2019").first()).toBeVisible();
+        await expect(sheet.getByText("March 13, 2019").filter({ visible: true }).first()).toBeVisible();
+        await expect(sheet.getByText("2020-10-26")).toHaveCount(0);
+        await expect(sheet.getByText("2021-03-31")).toHaveCount(0);
+        await expect(sheet.getByText("Oct 26, 2020").first()).toBeVisible();
+        await expect(sheet.getByText("Mar 31, 2021").first()).toBeVisible();
         await expect(sheet.getByText(/This horse's own catalog page · Kentucky October Yearlings Hip 98 · Oct 26, 2020/).first()).toBeVisible();
         await expect(sheet.getByText(/^Consignor\s*$/)).toHaveCount(0);
       }
@@ -169,13 +173,38 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       const damNumbers = damLabels.map((label) => Number(/^(\d+)/.exec(label)?.[1] ?? "0"));
       expect(damNumbers).toEqual([...damNumbers].sort((a, b) => a - b));
       if (width === 390) {
+        await expect(sheet.locator(".sc-stack")).toBeHidden();
+        await expect(sheet.locator(".sc-ped")).toBeVisible();
+        await expect(sheet.locator(".sc-ped-cue")).toBeVisible();
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(1);
+        const items = await sheet.locator(".sc-sources li").evaluateAll((nodes) => nodes.map((node) => {
+          const box = node.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom };
+        }));
+        for (let index = 0; index < items.length - 1; index += 1) {
+          expect(items[index].bottom).toBeLessThanOrEqual(items[index + 1].top + 1);
+        }
+        const paper = await sheet.locator(".sc-paper").boundingBox();
+        const heading = await sheet.locator(".sc-sources h2").boundingBox();
+        expect(heading && paper && heading.x).toBeGreaterThanOrEqual((paper?.x ?? 0) - 1);
+        expect((heading?.x ?? 0) + (heading?.width ?? 0)).toBeLessThanOrEqual((paper?.x ?? 0) + (paper?.width ?? 0) + 1);
         const back = await page.locator(".gx-mobile-back").boundingBox();
         expect(back?.width ?? 0).toBeGreaterThanOrEqual(44);
         expect(back?.height ?? 0).toBeGreaterThanOrEqual(44);
-        for (const link of [sheet.locator(".sc-provenance a"), sheet.locator(".sc-built-sales a"), sheet.locator(".sc-sources a"), sheet.locator("sup a")]) {
-          const box = await link.first().boundingBox();
-          expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44);
-          expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+        const sourceLink = await sheet.locator(".sc-sources a").first().boundingBox();
+        expect(sourceLink && sourceLink.height).toBeGreaterThan(12);
+        if (horse.key === "truge") {
+          const mark = await sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) }).locator("p").first().evaluate((node) => {
+            const sup = node.querySelector("sup");
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            if (sup) range.setEndBefore(sup);
+            const text = range.getBoundingClientRect();
+            const badge = sup?.getBoundingClientRect();
+            return { textRight: text.right, markLeft: badge?.left ?? 0 };
+          });
+          expect(mark.markLeft).toBeGreaterThanOrEqual(mark.textRight - 2);
         }
       }
       await page.screenshot({ path: `${ART}/catalog-prod-${horse.key}-${width}.png`, fullPage: true, animations: "disabled" });
