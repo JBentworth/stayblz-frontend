@@ -50,7 +50,7 @@ export default function AccessPanel({ horseId, horseName }: { horseId: string; h
           {error} <button type="button" className="cm-btn" onClick={() => void load()}>Try again</button>
         </p>
       )}
-      {providers === null ? <p role="status">Loading…</p> : providers.length === 0 ? <p className="care-note">No one else has access yet. Use Send to share this horse with a trainer, vet, or farrier.</p> : (
+      {providers === null ? <AccessSkeleton /> : providers.length === 0 ? <p className="care-note">No one else has access yet. Use Send to share this horse with a trainer, vet, or farrier.</p> : (
         <ul className="care-timeline">
           {providers.map((provider) => (
             <li key={provider.id}>
@@ -82,7 +82,7 @@ export default function AccessPanel({ horseId, horseName }: { horseId: string; h
         </ul>
       )}
       <h3>Activity</h3>
-      {activity === null ? null : activity.length === 0 ? <p className="care-note">No activity yet.</p> : (
+      {activity === null ? <AccessSkeleton rows={2} /> : activity.length === 0 ? <p className="care-note">No activity yet.</p> : (
         <ol className="care-timeline">
           {activity.map((row) => (
             <li key={row.id}>
@@ -93,5 +93,18 @@ export default function AccessPanel({ horseId, horseName }: { horseId: string; h
         </ol>
       )}
     </section>
+  );
+}
+
+function AccessSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <ul className="care-skel" aria-hidden="true">
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index}>
+          <span />
+          <span />
+        </li>
+      ))}
+    </ul>
   );
 }

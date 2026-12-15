@@ -306,7 +306,7 @@ const MOBILE_TABS = [
   { to: "/dashboard", label: "Overview", icon: <DashboardIcon /> },
   { to: "/community", label: "Feeds", icon: <FeedIcon /> },
   { to: "/marketplace", label: "Market", icon: <MarketIcon /> },
-  { to: "/messages", label: CHAT_NAME, icon: <MessagesIcon /> },
+  { to: "/messages", label: "Chat", full: CHAT_NAME, icon: <MessagesIcon /> },
 ];
 
 export default function Layout() {
@@ -1008,7 +1008,9 @@ export default function Layout() {
               end={tab.to !== "/messages"}
               className={({ isActive }) => `gx-tab${isActive ? " active" : ""}`}
               aria-label={
-                navBadge[tab.to] ? `${tab.label} (${navBadge[tab.to]} unread)` : tab.label
+                navBadge[tab.to]
+                  ? `${tab.full ?? tab.label} (${navBadge[tab.to]} unread)`
+                  : (tab.full ?? tab.label)
               }
             >
               <span className="gx-tab-icon">

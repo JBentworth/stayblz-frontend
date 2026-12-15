@@ -65,8 +65,9 @@ export default function CareRecords({ horseId, horseName, readOnly = false, read
           <p className="care-kicker">Kind</p>
           <div className="care-kinds" role="group" aria-label="Kind">
             {[...VET, "shoeing" as const].map((value) => (
-              <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)}>
-                {RECORD_LABEL[value]}
+              <button key={value} type="button" data-kind={value} aria-pressed={kind === value} onClick={() => setKind(value)}>
+                <span className="care-kind-full">{RECORD_LABEL[value]}</span>
+                {value === "health" && <span className="care-kind-short">Health cert.</span>}
               </button>
             ))}
           </div>

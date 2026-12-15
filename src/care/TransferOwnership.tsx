@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { community, errorText, type Person } from "../components/community/api";
 import BreedPicker, { type BreedPatch } from "../registry/BreedPicker";
 import { CareFile } from "./CareFields";
 import {
-  OWNERSHIP_DISCLAIMER,
   TRANSFER_STATUS_LABEL,
   care,
   lockedBreed,
@@ -61,6 +61,7 @@ export default function TransferOwnership({
   frozen,
   onBreed,
   confirmed = false,
+  onClaim,
 }: {
   horseId: string;
   horseName: string;
@@ -69,6 +70,7 @@ export default function TransferOwnership({
   frozen?: boolean;
   onBreed?: (patch: BreedPatch) => void;
   confirmed?: boolean;
+  onClaim?: () => void;
 }) {
   const { user } = useAuth();
   const breedCode = lockedBreed(breed);
@@ -220,32 +222,11 @@ export default function TransferOwnership({
   const sellerConfirms = !!transfer && transfer.status === "buyer_requested" && transfer.sellerId === me;
 
   return (
-    <section className="care-card gx-glass" aria-labelledby="care-transfer-title">
+    <section className="care-card care-tight gx-glass" aria-labelledby="care-transfer-title">
       <div>
         <p className="care-kicker">{horseName}</p>
         <h2 id="care-transfer-title">Transfer ownership</h2>
       </div>
-      <p className="care-note">{OWNERSHIP_DISCLAIMER}</p>
-      {breedCode === "quarter_horse" && (
-        <div className="care-note">
-          <p>AQHA transfers are paper. The seller signs the AQHA Transfer Report and mails the original certificate. The buyer's name must match their AQHA membership exactly.</p>
-          <p><a href={AQHA_TRANSFER_FORM}>AQHA Transfer Report</a></p>
-        </div>
-      )}
-      {breedCode === "thoroughbred" && (
-        <p className="care-note">
-          Jockey Club transfers are filed in <a href={JC_INTERACTIVE}>Interactive Registration</a>.
-        </p>
-      )}
-      {!confirmed && (
-        <BreedPicker
-          horse={{ id: horseId, breed, breedConfirmed: false, breedConfirmStatus: null, registryDocumented: false }}
-          onSaved={(patch) => onBreed?.(patch)}
-        />
-      )}
-      {!breedCode && <p className="care-note">Pick Quarter Horse or Thoroughbred above. The two registries are never mixed.</p>}
-      {error && <p className="cm-error" role="alert">{error}</p>}
-      {note && <p className="care-note" role="status">{note}</p>}
       {loading ? <p role="status">Loading…</p> : transfer ? (
         <>
           <p className="care-badge" role="status">{transfer.status === "disputed" ? "Frozen" : TRANSFER_STATUS_LABEL[transfer.status]}</p>
@@ -297,11 +278,19 @@ export default function TransferOwnership({
           )}
         </>
       ) : status !== "registry_documented" || frozen ? (
-        <p className="care-note">
-          {frozen
-            ? "This horse is frozen. A transfer waits until that ends."
-            : "A transfer starts after registry papers are on file. A pending claim cannot start one."}
-        </p>
+        <>
+          <p className="care-note">
+            {frozen
+              ? "This horse is frozen. A transfer waits until that ends."
+              : "Ownership is recorded by The Jockey Club (Thoroughbreds) and AQHA (Quarter Horses). A Stayblz transfer starts once registry papers are on file."}
+          </p>
+          {!frozen && (
+            <div className="care-actions">
+              {onClaim && <button type="button" className="cm-btn cm-btn-primary" onClick={onClaim}>Start ownership claim</button>}
+              <Link className="cm-btn" to={`/community/horses/${horseId}#horse-documents`}>Upload registry papers</Link>
+            </div>
+          )}
+        </>
       ) : (
         <form onSubmit={(e) => void start(e)}>
           <p className="care-note">You start it, or the buyer requests it. Both of you confirm. The buyer uploads the registry proof. Staff review is the fallback. Ownership changes only after a 72-hour hold with no dispute.</p>
@@ -326,6 +315,21 @@ export default function TransferOwnership({
           </button>
         </form>
       )}
+      {!confirmed && (
+        <BreedPicker
+          horse={{ id: horseId, breed, breedConfirmed: false, breedConfirmStatus: null, registryDocumented: false }}
+          onSaved={(patch) => onBreed?.(patch)}
+        />
+      )}
+      {!breedCode && <p className="care-note">Pick Quarter Horse or Thoroughbred above. The two registries are never mixed.</p>}
+      {breedCode === "thoroughbred" && (
+        <p className="care-note">Jockey Club transfers are filed in <a href={JC_INTERACTIVE}>Interactive Registration</a>.</p>
+      )}
+      {breedCode === "quarter_horse" && (
+        <p className="care-note">AQHA transfers are paper. The seller signs the <a href={AQHA_TRANSFER_FORM}>AQHA Transfer Report</a> and mails the original certificate. The buyer's name must match their AQHA membership exactly.</p>
+      )}
+      {error && <p className="cm-error" role="alert">{error}</p>}
+      {note && <p className="care-note" role="status">{note}</p>}
     </section>
   );
 }

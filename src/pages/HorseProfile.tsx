@@ -145,6 +145,7 @@ export default function HorseProfile() {
 
   return (
     <div className="cm cm-horse-page">
+      <div id="page-note-slot" />
       {/* ---------- Hero: gallery + identity ---------- */}
       <section className="cm-horse-hero gx-glass">
         <div className="cm-gallery">

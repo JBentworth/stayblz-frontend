@@ -9,11 +9,13 @@ export default function SendPanel({
   horseName,
   ownership,
   frozen = false,
+  onClaim,
 }: {
   horseId: string;
   horseName: string;
   ownership: ClaimStatus;
   frozen?: boolean;
+  onClaim?: () => void;
 }) {
   const [providerType, setProviderType] = useState<ProviderType>("trainer");
   const [query, setQuery] = useState("");
@@ -108,6 +110,21 @@ export default function SendPanel({
     } catch {
       setCopied(false);
     }
+  }
+
+  if (grant.allowed.length === 0) {
+    return (
+      <section className="care-card gx-glass" aria-labelledby="care-send-title">
+        <div>
+          <p className="care-kicker">{horseName}</p>
+          <h2 id="care-send-title">Send to trainer, vet or farrier</h2>
+        </div>
+        <p className="care-note" role="status">{grant.note}</p>
+        {ownership === "unverified" && onClaim && (
+          <button type="button" className="cm-btn cm-btn-primary" onClick={onClaim}>Start ownership claim</button>
+        )}
+      </section>
+    );
   }
 
   return (

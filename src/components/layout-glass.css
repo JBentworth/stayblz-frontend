@@ -167,9 +167,12 @@ html[data-theme="dark"] .gx-layer,
 .gx-skip {
   position: absolute;
   left: 16px;
-  top: -60px;
+  top: -80px;
   z-index: 100;
-  padding: 10px 16px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
   border-radius: 999px;
   background: var(--gx-accent);
   color: var(--gx-accent-ink);
@@ -263,7 +266,7 @@ html[data-theme="dark"] .gx-layer,
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 44px;
+  height: 52px;
   padding: 0 5px 0 14px;
   border-radius: 999px;
   background: var(--gx-field);
@@ -305,7 +308,8 @@ html[data-theme="dark"] .gx-layer,
 .gx-search:focus-within .gx-kbd,
 .gx-search input:not(:placeholder-shown) ~ .gx-kbd { display: none; }
 .gx-search-go {
-  height: 34px;
+  height: 44px;
+  min-height: 44px;
   padding: 0 16px;
   border: 0;
   border-radius: 999px;
@@ -357,8 +361,11 @@ html[data-theme="dark"] .gx-layer,
   position: relative;
   display: inline-grid;
   place-items: center;
+  flex: none;
   width: 44px;
+  min-width: 44px;
   height: 44px;
+  min-height: 44px;
   border-radius: 12px;
   border: 1px solid transparent;
   background: transparent;
@@ -397,6 +404,18 @@ html[data-theme="dark"] .gx-layer,
   cursor: pointer;
   flex: none;
 }
+.gx-header .gx-theme {
+  height: 44px;
+  border: 0;
+  background: transparent;
+}
+.gx-header .gx-theme-track {
+  inset: 5px 0;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+}
+.gx-header .gx-theme-knob { top: 8px; }
 .gx-theme-track {
   position: absolute;
   inset: 0;
@@ -433,6 +452,7 @@ html[data-theme="dark"] .gx-layer,
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
   padding: 4px 14px 4px 4px;
   margin-left: 4px;
   border-radius: 999px;
@@ -511,7 +531,7 @@ html[data-theme="dark"] .gx-layer,
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 10px;
   border: 0;
   border-radius: var(--gx-radius-sm);
@@ -710,8 +730,8 @@ html[data-theme="dark"] .gx-layer,
   position: relative;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   flex: none;
   border-radius: 10px;
@@ -846,7 +866,10 @@ html[data-theme="dark"] .gx-layer,
 }
 .gx-footer-links { display: flex; flex-wrap: wrap; gap: 4px; }
 .gx-footer-links a {
-  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
   border-radius: 999px;
   color: var(--gx-text-2);
   text-decoration: none;
@@ -992,7 +1015,7 @@ html[data-theme="dark"] .gx-layer,
   .gx-main {
     grid-column: 1;
     /* Extra room past the tab bar so the footer links clear it after the page is scrolled to the end. */
-    padding: 14px 12px calc(var(--gx-tabbar-space) + 28px);
+    padding: 14px 12px calc(86px + env(safe-area-inset-bottom, 0px) + 24px);
   }
   .gx-main.is-app {
     height: calc(100dvh - var(--gx-header-h) - 8px - env(safe-area-inset-top));

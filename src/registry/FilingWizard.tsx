@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Modal from "../components/Modal";
 import { api } from "../api";
 import type { HorseDetail } from "../components/community/api";
 import { documentCenterApi, titleCase, type FilingMethod, type RegistryForm } from "./documentCenterApi";
@@ -7,6 +8,7 @@ import { GlassDate } from "./DocumentCenter";
 import {
   JOCKEY_CLUB_IR,
   clearDraft,
+  draftHasWork,
   jcSurface,
   openJockeyClubWindow,
   copyRows,
@@ -31,6 +33,7 @@ import {
   describeMarkings,
   passedPhotos,
   patchRegistrationPhotos,
+  resetRegistrationPhotos,
   readMarkingsRecord,
   useRegistrationPhotos,
   type FaceMark,
@@ -77,6 +80,7 @@ export default function FilingWizard({
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [signedBytes, setSignedBytes] = useState<Uint8Array | null>(null);
   const [toast, setToast] = useState("");
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [roster, setRoster] = useState<{ who: string; signed: boolean }[]>([]);
   const [sendMethod, setSendMethod] = useState<"" | "email" | "mail">("");
   const jc = isJockeyClub(registry);
@@ -84,6 +88,8 @@ export default function FilingWizard({
   const email = filingEmail(doc, registry);
 
   useEffect(() => {
+    // Opening the wizard must not create a draft. The first save is the step after the first screen.
+    if (index < 1) return;
     saveDraft(horse.id, doc.key, { index, speed, payment, answers, ir });
   }, [answers, doc.key, horse.id, index, ir, payment, speed]);
 
@@ -101,6 +107,18 @@ export default function FilingWizard({
     if (step.id !== "sign" || pdfBytes) return;
     void ensurePdf();
   }, [pdfBytes, step.id]);
+
+  const draftStarted = index > 0 || draftHasWork(saved);
+
+  function discardDraft() {
+    clearDraft(horse.id, doc.key);
+    resetRegistrationPhotos(horse.id);
+    setIndex(0);
+    setSpeed("");
+    setPayment("");
+    setAnswers({});
+    setDiscardOpen(false);
+  }
 
   function advance() {
     setIndex((current) => Math.min(steps.length - 1, current + 1));
@@ -257,12 +275,12 @@ export default function FilingWizard({
         <div>
           <p className="care-kicker">{jc ? "Jockey Club" : "AQHA"}</p>
           <h2 id="fw-title">{titleCase(doc.title)}</h2>
-          <p className="fw-step">Step {place} of {total} · {step.label}</p>
+          <p className="fw-step"><span>Step {place} of {total}</span><span className="fw-step-name"> · {step.label}</span></p>
         </div>
         <button type="button" className="pdf-icon" aria-label="Close" onClick={onClose}><span aria-hidden="true">×</span></button>
       </header>
       <div className="fw-meter-wrap">
-        <div className="fw-meter" aria-hidden="true"><span style={{ width: `${Math.min(100, (index / total) * 100)}%` }} /></div>
+        <div className="fw-meter" aria-hidden="true"><span style={{ width: `${Math.min(100, (place / total) * 100)}%` }} /></div>
         <ol className="fw-progress" aria-label="Filing progress">
           {steps.filter((item) => item.id !== "done").map((item, itemIndex) => (
             <li key={`${item.id}-${item.label}`} className={itemIndex === index ? "is-now" : itemIndex < index ? "is-done" : ""}>{item.label}</li>
@@ -270,6 +288,9 @@ export default function FilingWizard({
         </ol>
       </div>
       <div className="fw-body gx-glass">
+        {draftStarted && (
+          <button type="button" className="cm-btn fw-discard" onClick={() => setDiscardOpen(true)}>Discard draft</button>
+        )}
         <div key={`${step.id}-${step.label}`} className="fw-step-pane">
         {step.id === "photos" && <Photos photos={photos} onFile={addPhoto} />}
         {step.id === "markings" && <Markings photos={photos} horseId={horse.id} onAccept={() => void acceptMarkings()} />}
@@ -345,6 +366,18 @@ export default function FilingWizard({
         {step.id === "done" && <Done jc={jc} horseName={horse.name} toast={toast} onUndo={() => void undoSend()} onClose={onClose} />}
         </div>
       </div>
+      {discardOpen && (
+        <Modal label="Discard this draft?" role="alertdialog" className="modal-sm gx-glass" onClose={() => setDiscardOpen(false)}>
+          <div className="dlg">
+            <h2 className="dlg-title">Discard this draft?</h2>
+            <p>This removes the filing started on this device. Nothing has been sent to the registry.</p>
+            <div className="fw-actions">
+              <button type="button" className="cm-btn cm-btn-primary" onClick={discardDraft}>Discard draft</button>
+              <button type="button" className="cm-btn" onClick={() => setDiscardOpen(false)}>Keep it</button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>,
     document.body,
   );
@@ -831,6 +864,35 @@ function Done({ jc, horseName, toast, onUndo, onClose }: { jc: boolean; horseNam
   );
 }
 
+function AddressText({ address }: { address: string }) {
+  const at = address.lastIndexOf("@");
+  const head = at > 0 ? address.slice(0, at) : address;
+  const tail = at > 0 ? address.slice(at) : "";
+  return (
+    <span className="jc-address-text" title={address}>
+      <span className="is-head">{head}</span>
+      {tail && <span className="is-tail">{tail}</span>}
+    </span>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12.5 9.5 17 19 7" />
+    </svg>
+  );
+}
+
 function holdThen(run: () => void) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.setTimeout(run, reduce ? 0 : 160);
@@ -860,6 +922,7 @@ export function JockeyClubMessages({ horse }: { horse: HorseDetail }) {
     }
   });
   const [address, setAddress] = useState("");
+  const [copied, setCopied] = useState(false);
   const [soon, setSoon] = useState(false);
   const [body, setBody] = useState("");
   const [template, setTemplate] = useState("");
@@ -892,7 +955,25 @@ export function JockeyClubMessages({ horse }: { horse: HorseDetail }) {
     <section className="jc-mail gx-glass" aria-labelledby="jc-mail-title">
       <h3 id="jc-mail-title">Jockey Club messages</h3>
       <p className="care-note">This opens your own email to inquiries@jockeyclub.com. Stayblz does not send it.</p>
-      {address ? <p>Forward their reply to <strong>{address}</strong> and it shows on this horse.</p> : soon ? <p>A private forward address is coming soon. The horse needs <code>GET /api/my-horses/:id/registry-inbox</code> from the breed-confirmation inbox (<code>reg-&lt;token&gt;@stayblz-app.com</code>).</p> : <p role="status">Looking up the forward address…</p>}
+      {address ? (
+        <div className="jc-forward">
+          <p>Forward their reply to this address and it shows on this horse.</p>
+          <div className="jc-address gx-glass">
+            <AddressText address={address} />
+            {copied && <span className="jc-copied" role="status">Copied</span>}
+            <button
+              type="button"
+              className="jc-copy"
+              aria-label={copied ? "Copied" : "Copy address"}
+              onClick={() => {
+                void navigator.clipboard.writeText(address).then(() => setCopied(true), () => setCopied(false));
+              }}
+            >
+              {copied ? <CheckIcon /> : <CopyIcon />}
+            </button>
+          </div>
+        </div>
+      ) : soon ? <p>A private forward address is coming soon. The horse needs <code>GET /api/my-horses/:id/registry-inbox</code> from the breed-confirmation inbox (<code>reg-&lt;token&gt;@stayblz-app.com</code>).</p> : <p role="status">Looking up the forward address…</p>}
       <div className="dc-chips" role="group" aria-label="Suggested questions">
         {TEMPLATES.map(([label, text]) => (
           <button key={label} type="button" aria-pressed={template === label} onClick={() => { setTemplate(label); setBody(text); }}>{label}</button>

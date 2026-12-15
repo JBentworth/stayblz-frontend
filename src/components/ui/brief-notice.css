@@ -50,7 +50,12 @@
 }
 .brief-notice a,
 .brief-notice .brief-notice-link {
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
   border: 0;
   background: none;
   color: var(--gx-accent);
@@ -60,6 +65,39 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
+.page-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 16px;
+  color: var(--gx-text-2);
+  font: 14px/1.4 "Archivo", system-ui, sans-serif;
+}
+.page-note p { flex: 1; min-width: 0; margin: 0; }
+.page-note strong { color: var(--gx-text); }
+.page-note-setup,
+.page-note-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--gx-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.page-note-close { color: var(--gx-muted); }
+@media (max-width: 360px) {
+  .page-note { gap: 4px; padding: 4px 2px 4px 8px; font-size: 13px; line-height: 1.25; }
+}
+#page-note-slot:empty { display: none; }
 .brief-notice-icon {
   flex: none;
   display: grid;
@@ -129,9 +167,11 @@
 /* Phones and tablets: just above the bottom tab bar, still small (never full width). */
 @media (max-width: 900px) {
   .corner-notes {
-    left: 10px;
-    bottom: calc(92px + var(--safe-bottom, 0px));
-    max-width: min(280px, calc(100vw - 20px));
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    bottom: calc(var(--gx-tabbar-space, 86px) + 8px);
+    align-items: stretch;
   }
   html.has-corner-note .gx-main,
   html.has-corner-note .cm-horse-page {

@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api";
 import { OWNERSHIP_DISCLAIMER } from "../care/api";
 import Modal from "../components/Modal";
 import { community, errorText, type HorseDetail } from "../components/community/api";
 import { useFeatures } from "../features/flags";
-import { isJockeyClub, jcProgressKey, loadDraft, needsIdentity, nextFiling } from "./filingWizardUtils";
+import { clearEmptyDrafts, isJockeyClub, jcProgressKey, loadDraft, needsIdentity, nextFiling } from "./filingWizardUtils";
 import {
   VAULT_TYPES,
   documentCenterApi,
@@ -81,7 +81,10 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
     };
   }
 
-  useEffect(() => load(), [horse.id, horse.breed]);
+  useEffect(() => {
+    clearEmptyDrafts(horse.id);
+    return load();
+  }, [horse.id, horse.breed]);
 
   useEffect(() => {
     if (autoOpened.current || !groups || params.get("file") !== "next") return;
@@ -115,7 +118,11 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
           onFiling={(filing) => setOpen({ ...open, filing })}
         />
       )}
-      {!needBreed && !open && groups === null && !error && <p role="status">Loading…</p>}
+      {!needBreed && !open && groups === null && !error && (
+        <ul className="reg-skel" aria-busy="true" aria-label="Loading forms">
+          {Array.from({ length: 4 }, (_, index) => <li key={index} />)}
+        </ul>
+      )}
       {!needBreed && !open && groups && groups.length === 0 && !error && (
         <p className="care-note">No registry forms for this horse.</p>
       )}
@@ -149,11 +156,15 @@ export default function DocumentCenter({ horse, onBreed }: { horse: HorseDetail;
                         <span className="dc-form-copy">
                           <span className="dc-chip">{registry === "JC" || /jockey/i.test(registry) ? "Jockey Club" : "AQHA"}</span>
                           <strong>{titleCase(doc.title)}</strong>
+                          {/transfer/i.test(`${doc.key} ${doc.title}`) && <small>Registry filing. This is not the Stayblz ownership transfer.</small>}
                           <small>{progressLine(doc) || "Nothing filled from Stayblz yet"}</small>
                           <span className="dc-meter" aria-hidden="true"><span style={{ width: `${width}%` }} /></span>
                           <small>{feeLine(doc)}</small>
                         </span>
                       </button>
+                      {/transfer/i.test(`${doc.key} ${doc.title}`) && (
+                        <Link className="cm-btn cm-btn-sm" to={`/account/horses/${horse.id}/care?panel=transfer`}>Stayblz Care · Transfer</Link>
+                      )}
                     </li>
                   );
                 })}
