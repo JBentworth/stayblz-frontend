@@ -864,24 +864,13 @@ function Done({ jc, horseName, toast, onUndo, onClose }: { jc: boolean; horseNam
   );
 }
 
-function HyphenBreaks({ value }: { value: string }) {
-  const parts = value.split("-");
-  return parts.map((part, index) => (
-    <span key={`${index}-${part}`}>
-      {index > 0 ? "-" : null}
-      {part}
-      {index < parts.length - 1 ? <wbr /> : null}
-    </span>
-  ));
-}
-
 function AddressText({ address }: { address: string }) {
   const at = address.lastIndexOf("@");
   const head = at > 0 ? address.slice(0, at) : address;
   const tail = at > 0 ? address.slice(at) : "";
   return (
     <span className="jc-address-text" title={address}>
-      <span className="is-head"><HyphenBreaks value={head} /></span>
+      <span className="is-head">{head}</span>
       {tail && <span className="is-tail">{tail}</span>}
     </span>
   );

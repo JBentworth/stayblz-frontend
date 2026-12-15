@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const HORSE = "badf9f51-f27f-4b6b-8fd1-b719c5d1aabe";
-const ADDRESS = "reg-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@stayblz-app.com";
+const LOCAL = `reg-${"a".repeat(36)}`;
+const ADDRESS = `${LOCAL}@stayblz-app.com`;
 
 const horse = {
   id: HORSE,
@@ -92,30 +93,64 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
     if (path.includes("/workouts")) return route.fulfill({ json: { workouts: [] } });
     if (path.includes("/records")) return route.fulfill({ json: { records: [] } });
     if (path.includes("/papers")) return route.fulfill({ json: { papers: [] } });
-    if (path.endsWith("/providers")) return route.fulfill({ json: { providers: [] } });
+    if (path.endsWith("/providers")) {
+      return route.fulfill({
+        json: {
+          providers: [{
+            id: "prov-vet",
+            providerType: "vet",
+            access: "view",
+            defaultPayer: "owner",
+            status: "active",
+            canBill: false,
+            billingEnabled: false,
+            createdAt: "2026-04-02T00:00:00.000Z",
+          }],
+        },
+      });
+    }
     if (path.endsWith("/activity")) return route.fulfill({ json: { activity: [] } });
     return route.fulfill({ json: {} });
   });
 
+  for (const width of [320, 360, 390, 414]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/community/horses/${HORSE}`);
+    const field = page.locator(".jc-address");
+    await field.scrollIntoViewIfNeeded();
+    await expect(field.locator(".is-head")).toHaveText(LOCAL);
+    await expect(field.locator(".is-tail")).toHaveText("@stayblz-app.com");
+    const fit = await field.evaluate((node) => {
+      const head = node.querySelector(".is-head") as HTMLElement;
+      const tail = node.querySelector(".is-tail") as HTMLElement;
+      const button = node.querySelector(".jc-copy") as HTMLElement;
+      const headBox = head.getBoundingClientRect();
+      const tailBox = tail.getBoundingClientRect();
+      const buttonBox = button.getBoundingClientRect();
+      return {
+        headRight: headBox.right,
+        tailRight: tailBox.right,
+        buttonLeft: buttonBox.left,
+        buttonWidth: buttonBox.width,
+        buttonHeight: buttonBox.height,
+        domainOwnLine: tailBox.top >= headBox.bottom - 1,
+        font: parseFloat(getComputedStyle(node.querySelector(".jc-address-text")!).fontSize),
+        wrap: getComputedStyle(head).overflowWrap,
+        overflow: head.scrollWidth - head.clientWidth,
+      };
+    });
+    expect(fit.font).toBeGreaterThanOrEqual(14);
+    expect(fit.wrap).toBe("anywhere");
+    expect(fit.domainOwnLine).toBe(true);
+    expect(fit.headRight).toBeLessThanOrEqual(fit.buttonLeft + 1);
+    expect(fit.tailRight).toBeLessThanOrEqual(fit.buttonLeft + 1);
+    expect(fit.overflow).toBeLessThanOrEqual(1);
+    expect(Math.round(fit.buttonWidth)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(fit.buttonHeight)).toBeGreaterThanOrEqual(44);
+  }
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${HORSE}`);
-  const head = page.locator(".jc-address-text .is-head");
-  const tail = page.locator(".jc-address-text .is-tail");
-  await expect(head).toHaveText("reg-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-  await expect(tail).toHaveText("@stayblz-app.com");
-  const lines = await page.locator(".jc-address-text").evaluate((node) => {
-    const local = node.querySelector(".is-head") as HTMLElement;
-    const domain = node.querySelector(".is-tail") as HTMLElement;
-    const style = getComputedStyle(node);
-    return {
-      wrapped: domain.getBoundingClientRect().top > local.getBoundingClientRect().bottom - 2,
-      ellipsis: getComputedStyle(local).textOverflow,
-      size: parseFloat(style.fontSize),
-    };
-  });
-  expect(lines.wrapped).toBe(true);
-  expect(lines.ellipsis).not.toBe("ellipsis");
-  expect(lines.size).toBeGreaterThanOrEqual(14);
   await tall(page.locator(".jc-copy"));
 
   const chip = page.getByRole("link", { name: "Stayblz Care · Transfer" });
@@ -165,7 +200,8 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
   const hit = await registryLink.evaluate((node) => parseFloat(getComputedStyle(node, "::after").height));
   expect(hit).toBeGreaterThanOrEqual(44);
   const sentence = await registryLink.evaluate((node) => node.parentElement?.textContent ?? "");
-  expect(sentence.replace(/\s+/g, " ").trim()).toBe("Jockey Club transfers are filed in Interactive Registration");
+  expect(sentence.replace(/\s+/g, " ").trim()).toBe("Jockey Club transfers are filed in Interactive Registration.");
+  expect(sentence).not.toMatch(/Registration \./);
   const clear = await page.evaluate(() => {
     const link = [...document.querySelectorAll("a")].find((node) => node.textContent?.includes("Upload registry papers"));
     const tab = document.querySelector(".gx-tabbar");
@@ -183,6 +219,18 @@ test("phone care targets, the forward address, and tab-bar clearance", async ({ 
   await page.getByRole("button", { name: "Shoeing" }).click();
   await tall(page.getByLabel("Shoe type"));
   await tall(page.getByLabel("Notes"));
+
+  await page.goto(`/account/horses/${HORSE}/care?panel=access`);
+  await expect(page.getByRole("button", { name: "View only" })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const accessClear = await page.evaluate(() => {
+    const button = [...document.querySelectorAll("button")].find((node) => node.textContent?.trim() === "View only");
+    const tab = document.querySelector(".gx-tabbar");
+    if (!button || !tab) return null;
+    return { button: button.getBoundingClientRect().bottom, tab: tab.getBoundingClientRect().top };
+  });
+  expect(accessClear).not.toBeNull();
+  expect(accessClear!.button).toBeLessThanOrEqual(accessClear!.tab + 1);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/account/horses/${HORSE}/care?panel=transfer`);

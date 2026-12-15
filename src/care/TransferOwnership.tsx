@@ -323,7 +323,7 @@ export default function TransferOwnership({
       )}
       {!breedCode && <p className="care-note">Pick Quarter Horse or Thoroughbred above. The two registries are never mixed.</p>}
       {breedCode === "thoroughbred" && (
-        <p className="care-note">Jockey Club transfers are filed in <a href={JC_INTERACTIVE}>Interactive Registration</a></p>
+        <p className="care-note">Jockey Club transfers are filed in <a href={JC_INTERACTIVE}>Interactive Registration</a>.</p>
       )}
       {breedCode === "quarter_horse" && (
         <p className="care-note">AQHA transfers are paper. The seller signs the <a href={AQHA_TRANSFER_FORM}>AQHA Transfer Report</a> and mails the original certificate. The buyer's name must match their AQHA membership exactly.</p>
