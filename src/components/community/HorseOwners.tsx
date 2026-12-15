@@ -278,6 +278,7 @@ const FIELD_LABEL: Record<string, string> = {
   color: "Colour",
   sire: "Sire",
   dam: "Dam",
+  damSire: "Dam Sire",
   status: "Status",
   trainer: "Trainer",
   location: "Location",

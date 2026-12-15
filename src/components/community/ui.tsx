@@ -171,12 +171,17 @@ export function FollowButton({
   );
 }
 
+function pedigreeText(value: string | null | undefined) {
+  return (value ?? "").trim();
+}
+
 function Pedigree({ horse, canEdit }: { horse: Horse; canEdit: boolean }) {
-  const sire = horse.sire.trim();
-  const dam = horse.dam.trim();
-  if (!sire && !dam && !canEdit) return null;
+  const sire = pedigreeText(horse.sire);
+  const dam = pedigreeText(horse.dam);
+  const damSire = pedigreeText(horse.damSire);
+  if (!sire && !dam && !damSire && !canEdit) return null;
   const edit = `/account/horses?edit=${horse.id}`;
-  if (!sire && !dam) {
+  if (!sire && !dam && !damSire) {
     return (
       <div className="cm-pedigree">
         <Link className="cm-pedigree-add" to={edit}>Add pedigree</Link>
@@ -193,6 +198,7 @@ function Pedigree({ horse, canEdit }: { horse: Horse; canEdit: boolean }) {
     <dl className="cm-pedigree">
       {(sire || canEdit) && row("Sire", sire)}
       {(dam || canEdit) && row("Dam", dam)}
+      {(damSire || canEdit) && row("Dam Sire", damSire)}
     </dl>
   );
 }

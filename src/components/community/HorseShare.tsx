@@ -263,6 +263,7 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
       ["Colour", horse.color],
       ["Sire", horse.sire],
       ["Dam", horse.dam],
+      ["Dam Sire", horse.damSire ?? ""],
       ["Trainer", horse.trainer],
       ["Location", horse.location],
     ] as [string, string][]

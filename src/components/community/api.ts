@@ -67,6 +67,8 @@ export type Horse = {
   color: string;
   sire: string;
   dam: string;
+  /** Older responses omit this. Null or "" means not set. */
+  damSire?: string | null;
   status: HorseStatus;
   trainer: string;
   location: string;
@@ -275,6 +277,8 @@ export type HorseInput = {
   color: string;
   sire: string;
   dam: string;
+  /** Omit when the horse payload has no damSire yet. "" clears it. */
+  damSire?: string;
   status: HorseStatus;
   trainer: string;
   location: string;

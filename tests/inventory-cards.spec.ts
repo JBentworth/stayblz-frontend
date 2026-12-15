@@ -33,7 +33,7 @@ const person = {
   joinedAt: "2026-01-01T00:00:00.000Z",
 };
 
-function horse(id: string, name: string, sire: string, dam: string) {
+function horse(id: string, name: string, sire: string, dam: string, damSire?: string | null) {
   return {
     id,
     ownerId: ME,
@@ -44,6 +44,7 @@ function horse(id: string, name: string, sire: string, dam: string) {
     color: "Bay",
     sire,
     dam,
+    ...(damSire === undefined ? {} : { damSire }),
     status: "racing",
     trainer: "",
     location: "",
@@ -64,8 +65,8 @@ function horse(id: string, name: string, sire: string, dam: string) {
 }
 
 const horses = [
-  horse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Sota Summers", "Omaha Beach", "Blenheim Palace"),
-  horse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Partial Pedigree", "Justify", ""),
+  horse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Sota Summers", "Omaha Beach", "Blenheim Palace", "Northern Dancer"),
+  horse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Partial Pedigree", "Justify", "", null),
   horse("cccccccc-cccc-4ccc-8ccc-cccccccccccc", "Unnamed Lines", "", ""),
 ];
 
@@ -122,13 +123,23 @@ test("inventory cards and the papers row", async ({ page }) => {
     await expect(cards.first().getByRole("link", { name: "File next" })).toHaveCount(0);
     await expect(cards.first().getByText("Breed not yet confirmed")).toHaveCount(0);
     await expect(cards.nth(0).getByText("Omaha Beach")).toBeVisible();
-    await expect(cards.nth(1).getByRole("link", { name: "Add", exact: true })).toBeVisible();
+    await expect(cards.nth(0).getByText("Blenheim Palace")).toBeVisible();
+    await expect(cards.nth(0).getByText("Dam Sire")).toBeVisible();
+    await expect(cards.nth(0).getByText("Northern Dancer")).toBeVisible();
+    await expect(cards.nth(0).getByRole("link", { name: "Add", exact: true })).toHaveCount(0);
+    await expect(cards.nth(1).getByText("Justify")).toBeVisible();
+    await expect(cards.nth(1).getByText("Dam Sire")).toBeVisible();
+    await expect(cards.nth(1).getByRole("link", { name: "Add", exact: true })).toHaveCount(2);
     await expect(cards.nth(2).getByRole("link", { name: "Add pedigree" })).toBeVisible();
+    await expect(cards.nth(2).getByRole("link", { name: "Add", exact: true })).toHaveCount(0);
+    await expect(cards.nth(2).getByText("Dam Sire")).toHaveCount(0);
     const heights = await cards.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over).toBeLessThanOrEqual(1);
-    const clipped = await cards.evaluateAll((nodes) => nodes.some((node) => node.scrollWidth > node.clientWidth + 1));
+    const clipped = await cards.evaluateAll((nodes) =>
+      nodes.some((node) => node.scrollWidth > node.clientWidth + 1 || [...node.querySelectorAll(".cm-pedigree dt")].some((el) => el.scrollWidth > el.clientWidth + 1)),
+    );
     expect(clipped).toBe(false);
     const add = cards.nth(2).getByRole("link", { name: "Add pedigree" });
     expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -151,6 +162,8 @@ test("inventory cards and the papers row", async ({ page }) => {
     });
     await page.goto(`/community/horses/${horses[0].id}`);
     const summary = page.getByRole("button", { name: /Registration & papers/ });
+    await expect(page.getByRole("term").filter({ hasText: "Dam Sire" })).toBeVisible();
+    await expect(page.getByText("Northern Dancer")).toBeVisible();
     await expect(summary).toBeVisible();
     await expect(summary).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("heading", { name: "Jockey Club forms" })).toBeHidden();
@@ -169,4 +182,19 @@ test("inventory cards and the papers row", async ({ page }) => {
     expect(over).toBeLessThanOrEqual(1);
     await page.screenshot({ path: `${SHOTS}/inventory-papers-expanded-${width}.png`, fullPage: true, animations: "disabled" });
   }
+});
+
+test("the horse editor offers Dam Sire beside Dam", async ({ page }) => {
+  await mkdir(SHOTS, { recursive: true });
+  await mock(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account/horses");
+  await page.getByRole("button", { name: "Edit Sota Summers" }).click();
+  const damSire = page.getByLabel("Dam Sire");
+  await expect(damSire).toBeVisible();
+  await expect(damSire).toHaveValue("Northern Dancer");
+  const box = await damSire.boundingBox();
+  expect(box!.height ?? 0).toBeGreaterThanOrEqual(44);
+  await damSire.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/inventory-editor-390.png`, animations: "disabled" });
 });

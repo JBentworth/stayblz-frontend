@@ -149,6 +149,7 @@ export default function HorseProfile() {
     ["Colour", horse.color],
     ["Sire", horse.sire],
     ["Dam", horse.dam],
+    ["Dam Sire", horse.damSire ?? ""],
     ["Trainer", horse.trainer],
     ["Location", horse.location],
   ].filter(([, v]) => v) as [string, string][];
