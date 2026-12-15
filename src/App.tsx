@@ -78,6 +78,8 @@ const RaceDayEditor = page(() => import("./pages/admin/RaceDayEditor"));
 const BillingAdmin = page(() => import("./pages/admin/BillingAdmin"));
 const CarePage = page(() => import("./care/CarePage"));
 const InvitesPage = page(() => import("./care/InvitesPage"));
+const AssignedHorses = page(() => import("./care/AssignedHorses"));
+const ShareAccept = page(() => import("./care/ShareAccept"));
 const InvitePage = page(() => import("./care/InvitePage"));
 const Auctions = page(() => import("./pages/Auctions"));
 const CatalogPage = page(() => import("./components/auction/CatalogPage"));
@@ -252,6 +254,8 @@ export default function App() {
         <Route path="/account/notifications" element={<AccountNotifications />} />
         <Route path="/account/horses" element={<MyHorses />} />
         <Route path="/account/horses/:horseId/care" element={<CarePage />} />
+        <Route path="/account/assigned" element={<AssignedHorses />} />
+        <Route path="/care/share/:token" element={<ShareAccept />} />
         <Route path="/care/invites" element={<InvitesPage />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/:token" element={<InvitePage />} />

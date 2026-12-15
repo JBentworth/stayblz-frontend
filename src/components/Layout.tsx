@@ -320,6 +320,12 @@ export default function Layout() {
   const featureFlags = useFeatures();
   const catalogOn = catalogScreensOn(featureFlags);
   const navGroups = GROUPS.map((group) => {
+    if (group.label === "My racing" && featureFlags.careSimpleShare) {
+      const items = [...group.items];
+      const at = items.findIndex((item) => item.to === "/account/horses");
+      items.splice(at + 1, 0, { to: "/account/assigned", label: "Assigned horses", icon: <HorseIcon /> });
+      return { ...group, items };
+    }
     if (group.label !== "Explore" || !catalogOn) return group;
     const items = [...group.items];
     const at = items.findIndex((item) => item.to === "/auctions");

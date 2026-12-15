@@ -62,6 +62,7 @@ export default function TransferOwnership({
   onBreed,
   confirmed = false,
   onClaim,
+  papersUploadedAbove = false,
 }: {
   horseId: string;
   horseName: string;
@@ -71,6 +72,8 @@ export default function TransferOwnership({
   onBreed?: (patch: BreedPatch) => void;
   confirmed?: boolean;
   onClaim?: () => void;
+  /** The claim form above is the one upload for registry papers. */
+  papersUploadedAbove?: boolean;
 }) {
   const { user } = useAuth();
   const breedCode = lockedBreed(breed);
@@ -287,7 +290,11 @@ export default function TransferOwnership({
           {!frozen && (
             <div className="care-actions">
               {onClaim && <button type="button" className="cm-btn cm-btn-primary" onClick={onClaim}>Start ownership claim</button>}
-              <Link className="cm-btn" to={`/community/horses/${horseId}#horse-documents`}>Upload registry papers</Link>
+              {papersUploadedAbove ? (
+                <p className="care-note">Registry papers are uploaded in the claim form above.</p>
+              ) : (
+                <Link className="cm-btn" to={`/community/horses/${horseId}#horse-documents`}>Upload registry papers</Link>
+              )}
             </div>
           )}
         </>
