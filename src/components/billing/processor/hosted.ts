@@ -43,6 +43,8 @@ export interface FieldsHandle {
 
 export interface HostedFieldsProps {
   config: ProcessorConfig;
+  /** What the form is for, known before it's drawn: a card used once must not ask to be kept for future charges. */
+  purpose: CollectContext["purpose"];
   allowCard: boolean;
   allowBank: boolean;
   disabled: boolean;

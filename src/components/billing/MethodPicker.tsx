@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import CardFields, { emptyCard, type CardValue, type FieldsHandle } from "./CardFields";
 import { billingApi, methodLabel, type Method } from "./billingApi";
+import { takesBanks, useProcessor } from "./processor/processor";
 
 /** Pick a saved card / bank account, or add a new one (saved to the account, so renewals can use it). */
 export type MethodChoice = { mode: "saved"; id: string } | { mode: "new"; value: CardValue };
@@ -64,7 +65,10 @@ export default function MethodPicker({
   /** Read the new card's form through this (methodIdFor). */
   fieldsRef: RefObject<FieldsHandle>;
 }) {
+  const processor = useProcessor();
   const usable = methods.filter((m) => (m.type === "card" ? allowCard : allowBank));
+  /** What can be added here. Empty = only a bank account would do and the processor can't take one: the form says so. */
+  const addable = [allowCard && "card", allowBank && takesBanks(processor) && "bank account"].filter(Boolean).join(" or ");
   return (
     <fieldset className="bl-picker" disabled={disabled}>
       <legend>Pay with</legend>
@@ -80,18 +84,20 @@ export default function MethodPicker({
           </span>
         </label>
       ))}
-      <label className={`bl-pick${choice.mode === "new" ? " is-on" : ""}`}>
-        <input
-          type="radio"
-          name="bl-method"
-          checked={choice.mode === "new"}
-          onChange={() => onChange({ mode: "new", value: emptyCard(allowCard ? "card" : "bank") })}
-        />
-        <span className="bl-pick-main">
-          <strong>{usable.length ? "Use a new card or bank account" : "Add a card or bank account"}</strong>
-          <small>Saved to your account so renewals and autopay can use it</small>
-        </span>
-      </label>
+      {addable && (
+        <label className={`bl-pick${choice.mode === "new" ? " is-on" : ""}`}>
+          <input
+            type="radio"
+            name="bl-method"
+            checked={choice.mode === "new"}
+            onChange={() => onChange({ mode: "new", value: emptyCard(allowCard ? "card" : "bank") })}
+          />
+          <span className="bl-pick-main">
+            <strong>{`${usable.length ? "Use a new" : "Add a"} ${addable}`}</strong>
+            <small>Saved to your account so renewals and autopay can use it</small>
+          </span>
+        </label>
+      )}
       {choice.mode === "new" && (
         <div className="bl-pick-new">
           <CardFields ref={fieldsRef} value={choice.value} onChange={(value) => onChange({ mode: "new", value })} allowBank={allowBank} allowCard={allowCard} errorField={errorField} disabled={disabled} />

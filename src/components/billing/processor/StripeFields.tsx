@@ -221,6 +221,8 @@ const ELEMENT_OPTIONS: StripePaymentElementOptions = {
   // Apple Pay and Google Pay need the site registered with Stripe and the page's payment permission; Link isn't offered.
   wallets: { applePay: "never", googlePay: "never", link: "never" },
 };
+/** A card used once is never kept, so Stripe's "allow future charges" wording would be wrong. */
+const PAY_ONCE_OPTIONS: StripePaymentElementOptions = { ...ELEMENT_OPTIONS, terms: { card: "never" } };
 
 /** Stripe's test cards (test keys only; any future expiry, any security code and any ZIP code). */
 const TEST_CARDS = [
@@ -233,8 +235,10 @@ const TEST_CARDS = [
 ];
 
 type Status = "loading" | "ready" | "failed";
+/** Stripe can stall without saying so. After this long the form offers "Try again" (and still shows if Stripe answers late). */
+const LOAD_LIMIT_MS = 20_000;
 
-const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function StripeFields({ config, allowCard, disabled, errorField }, ref) {
+const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function StripeFields({ config, purpose, allowCard, disabled, errorField }, ref) {
   const key = usableKey(config);
   const [theme] = useTheme();
   const holder = useRef<HTMLDivElement>(null);
@@ -252,6 +256,7 @@ const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function Stripe
     let gone = false;
     let element: StripePaymentElement | null = null;
     setStatus("loading");
+    const limit = setTimeout(() => setStatus((now) => (now === "loading" ? "failed" : now)), LOAD_LIMIT_MS);
     stripeFor(key)
       .then((stripe) => {
         if (gone) return;
@@ -269,7 +274,7 @@ const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function Stripe
           fonts: fontsHere(),
           locale: "en",
         });
-        element = elements.create("payment", ELEMENT_OPTIONS);
+        element = elements.create("payment", purpose === "pay" ? PAY_ONCE_OPTIONS : ELEMENT_OPTIONS);
         element.on("ready", () => {
           if (!gone) setStatus("ready");
         });
@@ -284,11 +289,12 @@ const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function Stripe
       });
     return () => {
       gone = true;
+      clearTimeout(limit);
       drawn.current = null;
       element?.destroy();
     };
     // Not on theme changes: the next effect restyles the fields; drawing them again would clear what was typed.
-  }, [show, key, attempt]);
+  }, [show, key, attempt, purpose]);
 
   useEffect(() => {
     // If restyling fails, the fields keep working in the previous colours.

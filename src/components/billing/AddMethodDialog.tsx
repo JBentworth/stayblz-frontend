@@ -3,6 +3,7 @@ import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import CardFields, { emptyCard, type FieldsHandle } from "./CardFields";
 import { FieldsError, saveNewMethod } from "./MethodPicker";
+import { takesBanks, useProcessor } from "./processor/processor";
 import TestModeNotice from "./TestModeNotice";
 import "./billing.css";
 
@@ -14,6 +15,7 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
   const [error, setError] = useState("");
   const [field, setField] = useState<string>();
   const fields = useRef<FieldsHandle>(null);
+  const processor = useProcessor();
 
   async function save() {
     if (busy) return;
@@ -33,7 +35,7 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
 
   return (
     <Modal label="Add a payment method" onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog">
-      <DialogHead kicker="PAYMENT METHODS" title="Add a card or bank account" onClose={busy ? undefined : onClose} />
+      <DialogHead kicker="PAYMENT METHODS" title={takesBanks(processor) ? "Add a card or bank account" : "Add a card"} onClose={busy ? undefined : onClose} />
       <form
         className="dlg bl-checkout"
         onSubmit={(e) => {

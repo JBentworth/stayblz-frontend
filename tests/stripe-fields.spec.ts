@@ -8,7 +8,8 @@ const KEY = "pk_test_" + "Ab12".repeat(6);
 const LIVE_KEY = "pk_live_" + "Ab12".repeat(6);
 const STRIPE = { provider: "stripe", live: false, label: "Stripe", publishableKey: KEY, payoutBankInStayblz: false };
 
-type Plan = { submitErrors?: object[]; createErrors?: object[]; confirmErrors?: object[] };
+// `stall`: the fields never say they're ready (until __stripeReady()). `holdBank`: the bank's check waits for __bankDone().
+type Plan = { submitErrors?: object[]; createErrors?: object[]; confirmErrors?: object[]; stall?: boolean; holdBank?: boolean };
 type Call = [string, ...unknown[]];
 
 // A stand-in for Stripe.js: it records every call in window.__stripeCalls and answers from window.__stripePlan.
@@ -33,7 +34,9 @@ const FAKE_STRIPE_JS = `(() => {
                 box.setAttribute("data-fake-stripe", "");
                 box.textContent = "Stripe's card fields";
                 node.appendChild(box);
-                setTimeout(() => (handlers.ready || []).forEach((fn) => fn({ elementType: "payment" })), 0);
+                const ready = () => (handlers.ready || []).forEach((fn) => fn({ elementType: "payment" }));
+                window.__stripeReady = ready;
+                if (!plan.stall) setTimeout(ready, 0);
                 return element;
               },
               update(options) { calls.push(["element.update", options]); return element; },
@@ -57,6 +60,7 @@ const FAKE_STRIPE_JS = `(() => {
       },
       async handleNextAction(options) {
         calls.push(["handleNextAction", options.clientSecret]);
+        if (plan.holdBank) await new Promise((resolve) => (window.__bankDone = resolve));
         return { paymentIntent: { status: "succeeded" } };
       },
     };
@@ -162,6 +166,8 @@ test("pay link with Stripe: Stripe's own card fields, only Stripe's card id is s
   expect(elements).toMatchObject({ appearance: { theme: "night", variables: { colorPrimary: "#5fe3a9", colorText: "#ecf5ef", colorBackground: "#0b1f14" } } });
   const [[, , options]] = await callsNamed(page, "create");
   expect(options).toMatchObject({ wallets: { applePay: "never", googlePay: "never", link: "never" }, fields: { billingDetails: { name: "never" } } });
+  // Used once: Stripe must not ask to charge the card again later.
+  expect(options).toMatchObject({ terms: { card: "never" } });
   expect(await callsNamed(page, "createPaymentMethod")).toEqual([
     ["createPaymentMethod", { params: { billing_details: { name: "Joe Jones" } }, withElements: true }],
     ["createPaymentMethod", { params: { billing_details: { name: "Joe Jones" } }, withElements: true }],
@@ -186,10 +192,16 @@ test("pay link with Stripe: a missing name or unfinished card is caught before a
 });
 
 test("pay link with Stripe: the bank's check (3-D Secure) runs in Stripe's own step, then the API says how it ended", async ({ page }) => {
-  await fakeStripe(page);
+  await fakeStripe(page, { holdBank: true });
   const { sent, box } = await payLink(page, "u".repeat(64), STRIPE, { needsCheck: true });
   await box.getByLabel("Name on the card").fill("Joe Jones");
   await box.getByRole("button", { name: "Pay $1,432.50" }).click();
+  // While the bank's window is open, nothing asks the API how it ended and nothing says paid.
+  await expect.poll(async () => (await callsNamed(page, "handleNextAction")).length).toBe(1);
+  await page.waitForTimeout(500);
+  expect(sent.check).toEqual([]);
+  await expect(box.getByRole("button", { name: "Paying…" })).toBeDisabled();
+  await page.evaluate(() => (window as unknown as { __bankDone: () => void }).__bankDone());
   await expect(box.getByText("Paid. Thank you.")).toBeVisible();
   // No Stayblz test-mode stand-in for the bank, and no test answer sent: Stripe's answer is checked by the server.
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -223,9 +235,17 @@ test("saving a card with Stripe: Stripe checks it first (setup), then only its i
     return route.fulfill({ status: 403, json: { error: "Private workspace" } });
   });
   await page.goto("/billing/methods");
+  // Stripe takes cards only for now, so nothing here promises a bank account.
+  await expect(page.getByRole("heading", { name: "Cards", exact: true })).toBeVisible();
+  await expect(page.getByText("Add a card to subscribe or pay bills.")).toBeVisible();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add a payment method" });
+  await expect(dialog.getByRole("heading", { name: "Add a card", exact: true })).toBeVisible();
+  await expect(page.getByText(/bank account/i)).toHaveCount(0);
   await expect(dialog.locator("[data-fake-stripe]")).toBeVisible();
+  // Kept for later charges: Stripe's own wording about that stays.
+  const [[, , options]] = await callsNamed(page, "create");
+  expect(options).not.toHaveProperty("terms");
   // Light mode: Stripe's light base with Stayblz's own green and text.
   const [[, elements]] = await callsNamed(page, "elements");
   expect(elements).toMatchObject({ appearance: { theme: "stripe", variables: { colorPrimary: "#0d9f74", colorText: "#0b1324", colorBackground: "#ffffff" } } });
@@ -299,6 +319,59 @@ test("Stripe.js that can't load says so honestly, and Try again loads it", async
   // The form's own notice is gone (the page keeps its message about the earlier Pay click until the next one).
   await expect(box.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
+
+test("Stripe's fields that stall offer Try again after 20 seconds, and still show if Stripe answers late", async ({ page }) => {
+  await page.clock.install();
+  await fakeStripe(page, { stall: true });
+  const { sent, box } = await payLink(page, "r".repeat(64), STRIPE);
+  await expect(box.locator("[data-fake-stripe]")).toBeAttached();
+  await page.clock.runFor(15_000);
+  await expect(box.getByText("Loading the secure card form…")).toBeVisible();
+  await expect(box.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await page.clock.runFor(10_000);
+  await expect(box.getByText("The card form couldn't load. Check your connection, then try again.")).toBeVisible();
+
+  // Try again draws new fields, with a new 20 seconds.
+  await box.getByRole("button", { name: "Try again" }).click();
+  await expect(box.getByText("Loading the secure card form…")).toBeVisible();
+  expect(await callsNamed(page, "create")).toHaveLength(2);
+  await page.clock.runFor(25_000);
+  await expect(box.getByRole("button", { name: "Try again" })).toBeVisible();
+
+  // A very slow connection: Stripe answers after all.
+  await page.evaluate(() => (window as unknown as { __stripeReady: () => void }).__stripeReady());
+  await expect(box.locator("[data-fake-stripe]").last()).toBeVisible();
+  await expect(box.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  // Fields that are ready stay ready.
+  await page.clock.runFor(60_000);
+  await expect(box.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  expect(sent.pay).toEqual([]);
+});
+
+for (const { name, processor, hint, add } of [
+  { name: "Stripe", processor: STRIPE, hint: 0, add: "Add a card" },
+  { name: "the test processor", processor: { provider: "test", live: false, label: "Stayblz test processor", publishableKey: null, payoutBankInStayblz: true }, hint: 1, add: "Add a card or bank account" },
+])
+  test(`a bill that takes cards and bank payments, with ${name}: only what can be paid online is offered`, async ({ page }) => {
+    await fakeStripe(page);
+    const token = "n".repeat(64);
+    const out = await payLink(page, token, processor);
+    await expect(out.box.getByText("The stable never sees your card number.")).toBeVisible();
+    await expect(out.box.getByText("Bank transfers cost the stable less.")).toHaveCount(hint);
+
+    // Signed in, the same bill offers saved cards or a new one.
+    await page.route("**/api/auth/me", (route) => route.fulfill({ json: { user: { id: "m", username: "m", displayName: "Racing Member", role: "member", email: "m@example.test" } } }));
+    await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [] } }));
+    await page.route("**/api/billing/overview", (route) =>
+      route.fulfill({
+        json: { settings: { mode: "test", enforcePaywalls: false }, provider: { name: processor.provider, live: false }, processor, profile: null, methods: [], subscriptions: [], features: [], trialUsed: [], bills: [], autopay: [], billers: [], catalog: [] },
+      }),
+    );
+    await page.goto(`/pay/${token}`);
+    await expect(out.box.getByRole("radio", { name: add })).toBeChecked();
+    await expect(out.box.getByText(add, { exact: true })).toBeVisible();
+    await expect(out.box.getByText("Bank transfers cost the stable less.")).toHaveCount(hint);
+  });
 
 test("a bank-only bill with Stripe says bank payments aren't online yet, without loading Stripe", async ({ page }) => {
   const stripe = await fakeStripe(page);
