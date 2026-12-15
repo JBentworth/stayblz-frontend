@@ -39,6 +39,11 @@
 .nom-howto p { margin: 0; color: var(--gx-text-2); font-size: 0.95rem; line-height: 1.4; }
 .nom-verify { color: var(--gx-muted); font-size: 0.85rem; }
 .nom-head { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* The sticky header paints over whatever scrolls underneath it. */
+.nom-head,
+.nom-section {
+  scroll-margin-top: calc(var(--gx-header-h, 64px) + var(--gx-gap, 14px) + 12px);
+}
 .nom-toolbar,
 .nom-toolbar-links,
 .nom-row-actions,
@@ -229,6 +234,30 @@
 .nom-sheet { display: flex; flex-direction: column; gap: 12px; }
 .nom-modal { max-width: min(440px, calc(100vw - 24px)); }
 .cm-field.is-target { outline: 2px solid var(--gx-accent); outline-offset: 4px; border-radius: 12px; }
+
+.nom-more { align-self: stretch; }
+
+/* Phone and tablet: the header sticks and the tab bar is fixed over the window. */
+@media (max-width: 900px) {
+  .nom-head,
+  .nom-section,
+  .nom h1,
+  .nom-lead {
+    scroll-margin-top: calc(var(--gx-header-h, 58px) + 16px + env(safe-area-inset-top, 0px));
+  }
+  .nom:not(.nom-section) {
+    /* Room between the last card and the page footer. */
+    padding-bottom: 28px;
+  }
+  .gx-main:has(.nom):not(:has(.cm-horse-page)) {
+    /* Tab bar (86px) plus the home-indicator inset, then a gap so the last
+       button and the footer finish above the bar. */
+    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 72px);
+  }
+  .nom :is(.nom-card, .nom-btn, .nom-more) {
+    scroll-margin-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px);
+  }
+}
 
 @media (min-width: 768px) {
   .nom { gap: 16px; }

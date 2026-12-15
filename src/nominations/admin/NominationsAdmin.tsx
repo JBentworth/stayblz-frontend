@@ -357,9 +357,7 @@ function VerifyPanel({ rows, error, reload }: { rows: StagingRow[] | null; error
     if (!url.trim() || busy) return;
     setBusy(true);
     try {
-      const saved = await nominationsApi.verifyStaging(id, { officialUrl: url.trim(), lastVerifiedOn: verifiedOn.trim(), sourceLabel: source.trim() });
-      const raceId = saved.deadline?.raceId || saved.deadline?.race_id;
-      if (raceId) await nominationsApi.publishRace(raceId);
+      await nominationsApi.verifyStaging(id, { officialUrl: url.trim(), lastVerifiedOn: verifiedOn.trim(), sourceLabel: source.trim() });
       setOpen(null);
       setUrl("");
       setVerifiedOn("");

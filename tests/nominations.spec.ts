@@ -233,17 +233,21 @@ async function install(page: Page, options: { signedIn?: boolean; flag?: boolean
     if (path === "/api/nominations/reminders") return json({ ok: true });
     if (path === `/api/nominations/horses/${YEARLING}/suggestions`)
       return json({
-        eligible: [{ raceId: RACE, raceName: "Preview Cup", trackName: "Example Downs", year: 2027, reasons: ["Foaled 2025, yearling race"] }],
-        unclear: [
-          {
-            raceId: FUTURITY,
-            raceName: "Practice Futurity",
-            trackName: "Demo Park",
-            year: 2027,
-            reasons: ["Foaling state is not on the profile"],
-            fixes: [{ horseId: YEARLING, field: "foalingState", label: "Add foaling state" }],
-          },
-        ],
+        eligible: Array.from({ length: 7 }, (_, i) => ({
+          raceId: i === 0 ? RACE : `race-e-${i}`,
+          raceName: i === 0 ? "Preview Cup" : `Eligible Cup ${i}`,
+          trackName: "Example Downs",
+          year: 2027,
+          reasons: i === 0 ? ["Foaled 2025, yearling race"] : [`Eligible reason ${i}`],
+        })),
+        unclear: Array.from({ length: 7 }, (_, i) => ({
+          raceId: i === 0 ? FUTURITY : `race-u-${i}`,
+          raceName: i === 0 ? "Practice Futurity" : `Unclear Cup ${i}`,
+          trackName: "Demo Park",
+          year: 2027,
+          reasons: ["Foaling state is not on the profile"],
+          fixes: i === 6 ? [{ horseId: YEARLING, field: "stateBred", label: "Add foaling state" }] : [],
+        })),
       });
     if (path === `/api/nominations/horses/${YEARLING}/nominations`)
       return json({
@@ -421,8 +425,12 @@ test("my schedule, pay flow, suggestions, and screenshots", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Eligibility unclear" })).toBeVisible();
   await expect(page.getByText("Foaled 2025, yearling race")).toBeVisible();
   await expect(page.getByRole("link", { name: "Add foaling state" })).toBeVisible();
+  await expect(page.getByText("Eligible Cup 6")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Show all (7)" })).toHaveCount(2);
   await shot(page, "nominations-foal-suggestions-390");
   await shot(page, "nominations-horse-390");
+  await page.getByRole("button", { name: "Show all (7)" }).first().click();
+  await expect(page.getByText("Eligible Cup 6")).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
   await shot(page, "nominations-horse-1280");
 

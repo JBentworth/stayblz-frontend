@@ -28,6 +28,7 @@ import { Icon, StatusBadge } from "./ui";
 import { usDistance } from "../stayblz-data/usDistance";
 import { zoneDateInput } from "../../appTime";
 import { horseFieldDomId } from "./horseField";
+import FoalingStatePicker from "./FoalingStatePicker";
 
 type Tab = "details" | "photos" | "records" | "owners";
 
@@ -45,7 +46,9 @@ const blankHorse: HorseInput = {
   status: "racing",
   trainer: "",
   location: "",
-  foalingState: "",
+  stateBred: "",
+  inFoalTo: "",
+  coverDate: "",
   description: "",
   visibility: "inherit",
 };
@@ -61,7 +64,9 @@ const toInput = (h: HorseDetail): HorseInput => ({
   status: h.status,
   trainer: h.trainer,
   location: h.location,
-  foalingState: h.foalingState ?? "",
+  stateBred: h.stateBred || h.foalingState || "",
+  inFoalTo: h.inFoalTo || "",
+  coverDate: h.coverDate || "",
   description: h.description,
   visibility: h.visibility ?? "inherit",
 });
@@ -341,9 +346,26 @@ function Chips<T extends string>({
 
 /* ============================== 01 Details ============================== */
 
-function forSave(input: HorseInput, hadFoalingState: boolean): HorseInput {
+function forSave(
+  input: HorseInput,
+  had: { stateBred: boolean; inFoalTo: boolean; coverDate: boolean },
+  mare: boolean,
+): HorseInput {
   const next = { ...input };
-  if (!next.foalingState?.trim() && !hadFoalingState) delete next.foalingState;
+  const state = (next.stateBred ?? "").trim().toUpperCase();
+  if (!state && !had.stateBred) delete next.stateBred;
+  else next.stateBred = state;
+  if (!mare) {
+    delete next.inFoalTo;
+    delete next.coverDate;
+    return next;
+  }
+  const stallion = (next.inFoalTo ?? "").trim();
+  if (!stallion && !had.inFoalTo) delete next.inFoalTo;
+  else next.inFoalTo = stallion;
+  const cover = (next.coverDate ?? "").trim();
+  if (!cover && !had.coverDate) delete next.coverDate;
+  else next.coverDate = cover;
   return next;
 }
 
@@ -380,7 +402,11 @@ function DetailsForm({
     setSent(false);
   };
   const thisYear = new Date().getFullYear();
-  const hadFoalingState = Boolean(horse?.foalingState);
+  const had = {
+    stateBred: Boolean(horse?.stateBred || horse?.foalingState),
+    inFoalTo: Boolean(horse?.inFoalTo),
+    coverDate: Boolean(horse?.coverDate),
+  };
   useEffect(() => {
     if (!focusField) return;
     const el = document.getElementById(horseFieldDomId(focusField));
@@ -394,11 +420,24 @@ function DetailsForm({
     setBusy(true);
     setError("");
     try {
+      const mare = f.sex === "mare";
+      const state = (f.stateBred ?? "").trim();
+      if (state && !/^[A-Za-z]{2}$/.test(state)) {
+        setError("Foaling state is a two-letter code.");
+        setBusy(false);
+        return;
+      }
+      const cover = (f.coverDate ?? "").trim();
+      if (mare && cover && !/^\d{4}-\d{2}-\d{2}$/.test(cover)) {
+        setError("Cover date is YYYY-MM-DD.");
+        setBusy(false);
+        return;
+      }
       if (isNew) {
-        const r = await community.createHorse({ ...pedigreeBody(forSave(f, hadFoalingState), false), share, shareText });
+        const r = await community.createHorse({ ...pedigreeBody(forSave(f, had, mare), false), share, shareText });
         onSaved({ ...r.horse, images: [], records: [], owner: { id: r.horse.ownerId, name: "", headline: "", isFollowing: false, me: true } }, true);
       } else if (horse) {
-        const r = await community.updateHorse(horse.id, pedigreeBody(forSave(f, hadFoalingState), "damSire" in horse));
+        const r = await community.updateHorse(horse.id, pedigreeBody(forSave(f, had, mare), "damSire" in horse));
         if (r.pending) {
           // Nothing changed yet: the form goes back to the horse as it is.
           setF(base);
@@ -509,10 +548,23 @@ function DetailsForm({
             <span>Location</span>
             <input id="horse-field-location" value={f.location} maxLength={80} onChange={(e) => set("location", e.target.value)} placeholder="Track, farm or city" />
           </label>
-          <label className={`cm-field${focusField === "foalingState" || focusField === "foaling_state" || focusField === "state" || focusField === "foaledState" ? " is-target" : ""}`}>
-            <span>Foaling state</span>
-            <input id="horse-field-foalingState" value={f.foalingState ?? ""} maxLength={40} onChange={(e) => set("foalingState", e.target.value)} placeholder="State or province" />
-          </label>
+          <FoalingStatePicker
+            value={f.stateBred ?? ""}
+            highlighted={focusField === "foalingState" || focusField === "foaling_state" || focusField === "stateBred" || focusField === "state_bred" || focusField === "state" || focusField === "foaledState"}
+            onChange={(code) => set("stateBred", code)}
+          />
+          {f.sex === "mare" && (
+            <>
+              <label className={`cm-field${focusField === "inFoal" || focusField === "inFoalTo" || focusField === "in_foal_to" ? " is-target" : ""}`}>
+                <span>In foal to</span>
+                <input id="horse-field-inFoalTo" value={f.inFoalTo ?? ""} maxLength={80} onChange={(e) => set("inFoalTo", e.target.value)} placeholder="Covering stallion" />
+              </label>
+              <label className={`cm-field${focusField === "coverDate" || focusField === "cover_date" ? " is-target" : ""}`}>
+                <span>Cover date</span>
+                <input id="horse-field-coverDate" value={f.coverDate ?? ""} maxLength={10} inputMode="numeric" onChange={(e) => set("coverDate", e.target.value)} placeholder="YYYY-MM-DD" />
+              </label>
+            </>
+          )}
         </div>
       </Section>
 

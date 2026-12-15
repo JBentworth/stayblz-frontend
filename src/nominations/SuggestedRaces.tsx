@@ -63,6 +63,55 @@ function RaceOffer({
   );
 }
 
+const PREVIEW = 5;
+
+/** Top 5, plus any later row that still has a one-tap fix. */
+function visibleSuggestions(items: Suggestion[], open: boolean, keepFixes: boolean): Suggestion[] {
+  if (open || items.length <= PREVIEW) return items;
+  const head = items.slice(0, PREVIEW);
+  if (!keepFixes) return head;
+  const shown = new Set(head.map((item) => item.raceId));
+  return [...head, ...items.filter((item) => item.fixes.length > 0 && !shown.has(item.raceId))];
+}
+
+function SuggestionGroup({
+  title,
+  note,
+  items,
+  keepFixes,
+  horseId,
+  pointed,
+  onPoint,
+}: {
+  title: string;
+  note?: string;
+  items: Suggestion[];
+  keepFixes: boolean;
+  horseId: string;
+  pointed: string[];
+  onPoint: (raceId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const shown = visibleSuggestions(items, open, keepFixes);
+  const hidden = items.length - shown.length;
+  return (
+    <>
+      <h3 className="nom-sub">{title}</h3>
+      {note ? <p className="nom-lead">{note}</p> : null}
+      <ul className="nom-list">
+        {shown.map((item) => (
+          <RaceOffer key={item.raceId} horseId={horseId} item={item} pointed={pointed.includes(item.raceId)} onPoint={onPoint} />
+        ))}
+      </ul>
+      {hidden > 0 && (
+        <button type="button" className="nom-btn nom-btn-quiet nom-more" onClick={() => setOpen(true)}>
+          Show all ({items.length})
+        </button>
+      )}
+    </>
+  );
+}
+
 /** Eligible races, plus an Eligibility unclear group that stays visible. */
 export default function SuggestedRaces({ horseId, horseName }: { horseId: string; horseName: string }) {
   const [data, setData] = useState<Suggestions | null>(null);
@@ -100,25 +149,25 @@ export default function SuggestedRaces({ horseId, horseName }: { horseId: string
         <p className="nom-lead">No race suggestions yet. Open the calendar and point {horseName} at a race yourself.</p>
       )}
       {data && data.eligible.length > 0 && (
-        <>
-          <h3 className="nom-sub">Eligible</h3>
-          <ul className="nom-list">
-            {data.eligible.map((item) => (
-              <RaceOffer key={item.raceId} horseId={horseId} item={item} pointed={pointed.includes(item.raceId)} onPoint={(id) => setPointed((list) => [...list, id])} />
-            ))}
-          </ul>
-        </>
+        <SuggestionGroup
+          title="Eligible"
+          items={data.eligible}
+          keepFixes={false}
+          horseId={horseId}
+          pointed={pointed}
+          onPoint={(id) => setPointed((list) => [...list, id])}
+        />
       )}
       {data && data.unclear.length > 0 && (
-        <>
-          <h3 className="nom-sub">Eligibility unclear</h3>
-          <p className="nom-lead">These stay listed. A missing profile detail is one tap away.</p>
-          <ul className="nom-list">
-            {data.unclear.map((item) => (
-              <RaceOffer key={item.raceId} horseId={horseId} item={item} pointed={pointed.includes(item.raceId)} onPoint={(id) => setPointed((list) => [...list, id])} />
-            ))}
-          </ul>
-        </>
+        <SuggestionGroup
+          title="Eligibility unclear"
+          note="These stay listed. A missing profile detail is one tap away."
+          items={data.unclear}
+          keepFixes
+          horseId={horseId}
+          pointed={pointed}
+          onPoint={(id) => setPointed((list) => [...list, id])}
+        />
       )}
       {data && data.eligible.length === 0 && data.unclear.length > 0 && (
         <p className="nom-lead">Nothing is a clear fit until the missing detail is on the profile.</p>

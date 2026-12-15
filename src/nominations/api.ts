@@ -538,9 +538,10 @@ export const nominationsApi = {
   staging: () => api.get<unknown>("/api/admin/nominations/staging").then(stagingList),
 
   verifyStaging: (id: string, input: { officialUrl: string; lastVerifiedOn: string; sourceLabel: string }) =>
-    api.post<{ deadline?: { raceId?: string; race_id?: string } }>(`/api/admin/nominations/staging/${id}/verify`, { ...input, publish: true }),
-
-  publishRace: (id: string) => api.patch<unknown>(`/api/admin/nominations/races/${id}`, { status: "published" }),
+    api.post<{ deadline?: { raceId?: string; race_id?: string }; raceId?: string; published?: boolean }>(
+      `/api/admin/nominations/staging/${id}/verify`,
+      { ...input, publish: true },
+    ),
 
   corrections: () => api.get<unknown>("/api/admin/nominations/corrections").then((body) => rows(body, ["corrections", "items"]).map(correction)),
   decideCorrection: (id: string, status: "applied" | "declined") =>

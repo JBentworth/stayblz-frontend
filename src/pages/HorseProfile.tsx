@@ -154,7 +154,9 @@ export default function HorseProfile() {
     ["Dam Sire", horse.damSire ?? ""],
     ["Trainer", horse.trainer],
     ["Location", horse.location],
-    ["Foaling state", horse.foalingState ?? ""],
+    ["Foaling state", horse.stateBred || horse.foalingState || ""],
+    ["In foal to", horse.inFoalTo || ""],
+    ["Cover date", horse.coverDate || ""],
   ].filter(([, v]) => v) as [string, string][];
 
   return (
