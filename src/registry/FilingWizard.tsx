@@ -368,10 +368,13 @@ export default function FilingWizard({
       </div>
       {discardOpen && (
         <Modal label="Discard this draft?" role="alertdialog" className="modal-sm gx-glass" onClose={() => setDiscardOpen(false)}>
-          <p>This removes the filing started on this device. Nothing has been sent to the registry.</p>
-          <div className="fw-actions">
-            <button type="button" className="cm-btn cm-btn-primary" onClick={discardDraft}>Discard draft</button>
-            <button type="button" className="cm-btn" onClick={() => setDiscardOpen(false)}>Keep it</button>
+          <div className="dlg">
+            <h2 className="dlg-title">Discard this draft?</h2>
+            <p>This removes the filing started on this device. Nothing has been sent to the registry.</p>
+            <div className="fw-actions">
+              <button type="button" className="cm-btn cm-btn-primary" onClick={discardDraft}>Discard draft</button>
+              <button type="button" className="cm-btn" onClick={() => setDiscardOpen(false)}>Keep it</button>
+            </div>
           </div>
         </Modal>
       )}
