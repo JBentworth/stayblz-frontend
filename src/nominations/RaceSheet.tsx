@@ -82,7 +82,7 @@ export default function RaceSheet() {
       {race && (
         <>
           <VerifyNote />
-          <SourceLine label={race.sourceLabel} url={race.sourceUrl} verifiedOn={race.lastVerifiedOn} />
+          <SourceLine label={race.sourceLabel} url={race.sourceUrl} verifiedOn={race.lastVerifiedOn} line={race.sourceLine} />
           {formHost ? (
             <a className="nom-link" href={race.formUrl} target="_blank" rel="noreferrer">
               Nomination form · {formHost}
@@ -93,7 +93,7 @@ export default function RaceSheet() {
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">
                 <DeadlineFacts {...deadline} />
                 <PayActions payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
-                <SourceLine label={deadline.sourceLabel} url={deadline.sourceUrl} verifiedOn={deadline.lastVerifiedOn} />
+                <SourceLine label={deadline.sourceLabel} url={deadline.sourceUrl} verifiedOn={deadline.lastVerifiedOn} line={deadline.sourceLine} />
               </li>
             ))}
           </ol>

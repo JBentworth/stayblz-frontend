@@ -97,7 +97,7 @@ export default function CalendarPage() {
 
   const shown = useMemo(() => {
     return (races ?? []).filter((race) => {
-      if (region && !race.regionIds.includes(region)) return false;
+      if (region && !race.regionIds.includes(region) && !race.regionSlugs.includes(region)) return false;
       if (track && race.trackId !== track) return false;
       return true;
     });
@@ -151,7 +151,7 @@ export default function CalendarPage() {
           label="Region"
           value={region}
           onChange={(value) => setQuery({ region: value })}
-          options={[{ value: "", label: "All regions" }, ...regions.map((item) => ({ value: item.id, label: item.name }))]}
+          options={[{ value: "", label: "All regions" }, ...regions.map((item) => ({ value: item.slug || item.id, label: item.name }))]}
         />
         <GlassSelect
           label="Track"

@@ -2,6 +2,8 @@
 const ALIASES: Record<string, string> = {
   foalingState: "foalingState",
   foaling_state: "foalingState",
+  stateBred: "foalingState",
+  state_bred: "foalingState",
   state: "foalingState",
   foaledState: "foalingState",
   foaledYear: "foaledYear",

@@ -74,7 +74,7 @@ export function inWindow(dueOn: string | null, window: "week" | "month" | "unpai
   if (!dueOn) return false;
   const today = todayIso();
   if (window === "week") return dueOn >= today && dueOn <= plusDays(today, 6);
-  return dueOn.slice(0, 7) === today.slice(0, 7);
+  return dueOn >= today && dueOn <= plusDays(today, 30);
 }
 
 const STATUS_LABEL: Record<string, string> = {

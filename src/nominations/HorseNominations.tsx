@@ -129,6 +129,7 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
               sourceLabel: "",
               sourceUrl: "",
               lastVerifiedOn: null,
+              sourceLine: "",
               paymentStatus: item.paymentStatus,
             })),
           };

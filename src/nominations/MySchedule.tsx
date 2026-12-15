@@ -88,7 +88,7 @@ export default function MySchedule() {
               <div className="nom-card-main">
                 <p className="nom-horse">
                   {horseLabel(item)}
-                  {item.ageBand ? <span className="nom-band">{item.ageBand}</span> : null}
+                  {item.ageBand && item.ageBand !== "expected_foal" ? <span className="nom-band">{item.ageBand}</span> : null}
                 </p>
                 <p className="nom-race">
                   <RaceLink id={item.raceId} name={item.raceName} />

@@ -288,8 +288,9 @@ function ImportPanel({ onImported }: { onImported: () => void }) {
     setBusy(true);
     setNote("");
     try {
-      const rows = await nominationsApi.importCsv(text, tab);
-      setNote(`${rows.length} row${rows.length === 1 ? "" : "s"} staged. Nothing was published.`);
+      const result = await nominationsApi.importCsv(text, tab);
+      const count = result.imported;
+      setNote(`${count} row${count === 1 ? "" : "s"} staged. Nothing was published.`);
       setCsv("");
       onImported();
     } catch (reason) {
@@ -356,12 +357,14 @@ function VerifyPanel({ rows, error, reload }: { rows: StagingRow[] | null; error
     if (!url.trim() || busy) return;
     setBusy(true);
     try {
-      await nominationsApi.verifyStaging(id, { officialUrl: url.trim(), lastVerifiedOn: verifiedOn.trim(), sourceLabel: source.trim() });
+      const saved = await nominationsApi.verifyStaging(id, { officialUrl: url.trim(), lastVerifiedOn: verifiedOn.trim(), sourceLabel: source.trim() });
+      const raceId = saved.deadline?.raceId || saved.deadline?.race_id;
+      if (raceId) await nominationsApi.publishRace(raceId);
       setOpen(null);
       setUrl("");
       setVerifiedOn("");
       setSource("");
-      setNote("Verified. Publish it from the race when you are ready for members to see it.");
+      setNote("Verified and published. Members can see this deadline.");
       reload();
     } catch (reason) {
       setNote(reason instanceof ApiError ? reason.message : "That row couldn't be verified.");
@@ -401,8 +404,8 @@ function VerifyPanel({ rows, error, reload }: { rows: StagingRow[] | null; error
                   <span>Source label</span>
                   <input value={source} maxLength={120} onChange={(event) => setSource(event.target.value)} />
                 </label>
-                <button type="submit" className="nom-btn" disabled={busy || !url.trim()}>
-                  {busy ? "Saving…" : "Verify against the official form"}
+                <button type="submit" className="nom-btn" disabled={busy || !url.trim() || !verifiedOn.trim()}>
+                  {busy ? "Saving…" : "Verify and publish"}
                 </button>
               </form>
             ) : (

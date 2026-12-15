@@ -78,6 +78,7 @@ export type DeadlineFact = {
   sourceLabel: string;
   sourceUrl: string;
   lastVerifiedOn: string | null;
+  sourceLine: string;
   paymentStatus: PaymentStatus;
 };
 
@@ -89,6 +90,7 @@ export type RaceSummary = {
   trackId: string;
   trackName: string;
   regionIds: string[];
+  regionSlugs: string[];
   nextDueOn: string | null;
   nextLabel: string;
   nextAmountCents: number | null;
@@ -108,6 +110,7 @@ export type RaceDetail = {
   sourceLabel: string;
   sourceUrl: string;
   lastVerifiedOn: string | null;
+  sourceLine: string;
   deadlines: DeadlineFact[];
 };
 
@@ -222,11 +225,10 @@ export function verifiedPaymentUrl(raw: Record<string, unknown>, payee: Record<s
   const url = httpUrl(str(pick(source, ["paymentUrl", "payment_url", "payUrl", "pay_url"])));
   if (!url) return null;
   const flag = pick(source, ["paymentUrlVerified", "payment_url_verified", "payUrlVerified", "pay_url_verified"]);
+  // The schedule sends paymentUrl only after the server has checked the payee.
+  // A deadline also sends paymentUrlVerified, and false means the link stays hidden.
   if (flag === false) return null;
-  const status = str(pick(source, ["payeeStatus", "payee_status", "verification"]));
-  const payeeStatus = str(pick(payee, ["status", "verification"]));
-  if (flag === true || status === "verified" || payeeStatus === "verified") return url;
-  return null;
+  return url;
 }
 
 function paymentStatus(value: unknown): PaymentStatus {
@@ -246,9 +248,20 @@ function payeeOf(raw: Record<string, unknown>): { name: string; url: string | nu
   };
 }
 
+function provenanceOf(raw: Record<string, unknown>) {
+  const prov = bag(raw.provenance);
+  return {
+    sourceLabel: str(pick(raw, ["sourceLabel", "source_label"])) || str(prov.sourceLabel),
+    sourceUrl: httpUrl(str(pick(raw, ["sourceUrl", "source_url"])) || str(prov.sourceUrl)),
+    lastVerifiedOn: str(pick(raw, ["lastVerifiedOn", "last_verified_on"])) || str(prov.lastVerifiedOn) || null,
+    line: str(prov.line),
+  };
+}
+
 function deadlineFact(value: unknown): DeadlineFact {
   const raw = bag(value);
   const pay = payeeOf(raw);
+  const source = provenanceOf(raw);
   return {
     id: str(pick(raw, ["id", "deadlineId", "deadline_id"])),
     label: str(pick(raw, ["label", "kind"])) || "Payment",
@@ -264,9 +277,10 @@ function deadlineFact(value: unknown): DeadlineFact {
     paymentUrl: pay.url,
     howToPay: pay.howToPay,
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
-    sourceLabel: str(pick(raw, ["sourceLabel", "source_label"])),
-    sourceUrl: httpUrl(str(pick(raw, ["sourceUrl", "source_url"]))),
-    lastVerifiedOn: str(pick(raw, ["lastVerifiedOn", "last_verified_on"])) || null,
+    sourceLabel: source.sourceLabel,
+    sourceUrl: source.sourceUrl,
+    lastVerifiedOn: source.lastVerifiedOn,
+    sourceLine: source.line,
     paymentStatus: paymentStatus(pick(raw, ["paymentStatus", "payment_status", "paidStatus", "status"])),
   };
 }
@@ -364,9 +378,9 @@ function raceSummary(value: unknown): RaceSummary {
       label: str(pick(row, ["label"])) || "Payment",
     };
   });
-  const regionIds = list(pick(raw, ["regionIds", "region_ids", "regions"]))
-    .map((item) => (typeof item === "string" ? item : str(bag(item).id) || str(bag(item).slug)))
-    .filter(Boolean);
+  const regionRows = list(pick(raw, ["regions"])).map(bag);
+  const regionIds = list(pick(raw, ["regionIds", "region_ids"])).map((item) => str(item)).filter(Boolean);
+  const regionSlugs = regionRows.map((item) => str(item.slug)).filter(Boolean);
   return {
     id: str(raw.id),
     name: str(raw.name),
@@ -374,7 +388,8 @@ function raceSummary(value: unknown): RaceSummary {
     grade: str(raw.grade),
     trackId: str(pick(raw, ["trackId", "track_id"])) || str(track.id),
     trackName: str(pick(raw, ["trackName", "track_name"])) || str(track.name),
-    regionIds,
+    regionIds: regionIds.length ? regionIds : regionRows.map((item) => str(item.id)).filter(Boolean),
+    regionSlugs,
     nextDueOn: str(pick(raw, ["nextDueOn", "next_due_on"])) || deadlines.find((item) => item.dueOn)?.dueOn || null,
     nextLabel: str(pick(raw, ["nextLabel", "next_label"])) || deadlines[0]?.label || "",
     nextAmountCents: num(pick(raw, ["nextAmountCents", "next_amount_cents"])),
@@ -386,6 +401,8 @@ function raceDetail(value: unknown): RaceDetail {
   const raw = bag(value);
   const race = bag(raw.race && typeof raw.race === "object" ? raw.race : raw);
   const track = bag(pick(race, ["track"]));
+  const source = provenanceOf(race);
+  const deadlines = list(race.deadlines).length ? list(race.deadlines) : list(raw.deadlines);
   return {
     id: str(race.id),
     name: str(race.name),
@@ -396,10 +413,11 @@ function raceDetail(value: unknown): RaceDetail {
     eligibilityNote: str(pick(race, ["eligibilityNote", "eligibility_note"])),
     formUrl: httpUrl(str(pick(race, ["formUrl", "form_url"]))),
     officialPageUrl: httpUrl(str(pick(race, ["officialPageUrl", "official_page_url"]))),
-    sourceLabel: str(pick(race, ["sourceLabel", "source_label"])),
-    sourceUrl: httpUrl(str(pick(race, ["sourceUrl", "source_url"]))),
-    lastVerifiedOn: str(pick(race, ["lastVerifiedOn", "last_verified_on"])) || null,
-    deadlines: list(pick(race, ["deadlines"])).map(deadlineFact),
+    sourceLabel: source.sourceLabel,
+    sourceUrl: source.sourceUrl,
+    lastVerifiedOn: source.lastVerifiedOn,
+    sourceLine: source.line,
+    deadlines: deadlines.map(deadlineFact),
   };
 }
 
@@ -510,12 +528,19 @@ export const nominationsApi = {
       : api.post<unknown>("/api/admin/nominations/payees", input),
 
   importCsv: (csv: string, sheetTab: string) =>
-    api.post<unknown>("/api/admin/nominations/import", { csv, sheetTab }).then(stagingList),
+    api.post<unknown>("/api/admin/nominations/import", { csv, sheetTab }).then((body) => {
+      const raw = bag(body);
+      if (typeof raw.imported === "number") return { imported: raw.imported, rows: [] as StagingRow[] };
+      const rows = stagingList(body);
+      return { imported: rows.length, rows };
+    }),
 
   staging: () => api.get<unknown>("/api/admin/nominations/staging").then(stagingList),
 
   verifyStaging: (id: string, input: { officialUrl: string; lastVerifiedOn: string; sourceLabel: string }) =>
-    api.post<unknown>(`/api/admin/nominations/staging/${id}/verify`, input),
+    api.post<{ deadline?: { raceId?: string; race_id?: string } }>(`/api/admin/nominations/staging/${id}/verify`, { ...input, publish: true }),
+
+  publishRace: (id: string) => api.patch<unknown>(`/api/admin/nominations/races/${id}`, { status: "published" }),
 
   corrections: () => api.get<unknown>("/api/admin/nominations/corrections").then((body) => rows(body, ["corrections", "items"]).map(correction)),
   decideCorrection: (id: string, status: "applied" | "declined") =>
@@ -571,7 +596,7 @@ function stagingList(body: unknown): StagingRow[] {
       rowNumber: num(pick(raw, ["rowNumber", "row_number"])),
       state: str(raw.state) || "new",
       note: str(raw.note),
-      summary: str(pick(raw, ["summary", "label"])) || str(bag(raw.normalized).name) || "Lead row",
+      summary: str(pick(raw, ["summary", "label"])) || str(bag(raw.normalized).race_name) || str(bag(raw.normalized).name) || "Lead row",
     };
   });
 }
