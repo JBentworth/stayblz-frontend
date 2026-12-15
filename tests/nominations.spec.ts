@@ -238,15 +238,15 @@ async function install(page: Page, options: { signedIn?: boolean; flag?: boolean
           raceName: i === 0 ? "Preview Cup" : `Eligible Cup ${i}`,
           trackName: "Example Downs",
           year: 2027,
-          reasons: i === 0 ? ["Foaled 2025, yearling race"] : [`Eligible reason ${i}`],
+          reasons: i === 0 ? ["Foaled 2025 -> 2025 crop"] : [`Eligible reason ${i}`],
         })),
         unclear: Array.from({ length: 7 }, (_, i) => ({
           raceId: i === 0 ? FUTURITY : `race-u-${i}`,
           raceName: i === 0 ? "Practice Futurity" : `Unclear Cup ${i}`,
           trackName: "Demo Park",
           year: 2027,
-          reasons: ["Foaling state is not on the profile"],
-          fixes: i === 6 ? [{ horseId: YEARLING, field: "stateBred", label: "Add foaling state" }] : [],
+          reasons: i === 6 ? ["Add foaling state to check eligibility"] : ["Foaling state is not on the profile"],
+          fixes: i === 6 ? [{ horseId: YEARLING, field: "stateBred", label: "Add foaling state to check eligibility" }] : [],
         })),
       });
     if (path === `/api/nominations/horses/${YEARLING}/nominations`)
@@ -423,8 +423,10 @@ test("my schedule, pay flow, suggestions, and screenshots", async ({ page }) => 
   await page.goto(`/community/horses/${YEARLING}`);
   await expect(page.getByRole("heading", { name: "Suggested races" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Eligibility unclear" })).toBeVisible();
-  await expect(page.getByText("Foaled 2025, yearling race")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Add foaling state" })).toBeVisible();
+  await expect(page.getByText("Foaled 2025 · eligible for the 2025 crop")).toBeVisible();
+  await expect(page.getByText("Foaling state missing")).toBeVisible();
+  await expect(page.locator("#suggested-races .nom-reason", { hasText: "Add foaling state to check eligibility" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Add foaling state to check eligibility" })).toBeVisible();
   await expect(page.getByText("Eligible Cup 6")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Show all (7)" })).toHaveCount(2);
   await shot(page, "nominations-foal-suggestions-390");
@@ -435,7 +437,7 @@ test("my schedule, pay flow, suggestions, and screenshots", async ({ page }) => 
   await shot(page, "nominations-horse-1280");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("link", { name: "Add foaling state" }).click();
+  await page.getByRole("link", { name: "Add foaling state to check eligibility" }).click();
   await expect(page.locator("#horse-field-foalingState")).toBeFocused();
   await shot(page, "nominations-foaling-state-390");
 

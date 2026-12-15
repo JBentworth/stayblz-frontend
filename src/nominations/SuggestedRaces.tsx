@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { horseFieldHref } from "../components/community/horseField";
 import { ApiError, nominationsApi, type Suggestion, type Suggestions } from "./api";
+import { suggestionReason } from "./format";
 import { LoadState } from "./ui";
 import "./nominations.css";
 
@@ -39,7 +40,7 @@ function RaceOffer({
       <p className="nom-meta">{[item.trackName, item.year ? String(item.year) : ""].filter(Boolean).join(" · ")}</p>
       {item.reasons.map((reason) => (
         <p key={reason} className="nom-reason">
-          {reason}
+          {suggestionReason(reason, item.fixes)}
         </p>
       ))}
       {item.fixes.map((fix) => (

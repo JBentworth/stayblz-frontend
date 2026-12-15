@@ -1,5 +1,5 @@
 import { fmtDay, zoneParts } from "../appTime";
-import type { PaymentStatus, ScheduleItem } from "./api";
+import type { PaymentStatus, ProfileFix, ScheduleItem } from "./api";
 
 /** Expected foals use the dam's profile: "Example Mare 2027 foal". */
 export function horseLabel(item: Pick<ScheduleItem, "horseName" | "expectedFoal" | "damName" | "foalYear">): string {
@@ -88,4 +88,28 @@ const STATUS_LABEL: Record<string, string> = {
 
 export function nominationLabel(status: string): string {
   return STATUS_LABEL[status] || "Nominated";
+}
+
+const MISSING: Record<string, string> = {
+  stateBred: "Foaling state missing",
+  foalingState: "Foaling state missing",
+  foaledYear: "Foaling year missing",
+  breed: "Breed missing",
+  sex: "Sex missing",
+  sire: "Sire missing",
+  coverDate: "Cover date missing",
+  inFoal: "In-foal status missing",
+  inFoalTo: "In-foal status missing",
+};
+
+/** Suggestion copy from the API, written as a sentence. A gap that already has a button is one short line. */
+export function suggestionReason(text: string, fixes: Pick<ProfileFix, "field" | "label">[]): string {
+  const same = fixes.find((fix) => fix.label.trim() === text.trim());
+  if (same) return MISSING[same.field] ?? "A profile detail is missing";
+  return text
+    .replace(/^Foaled (\d{4}) -> (.+) crop$/, "Foaled $1 · eligible for the $2 crop")
+    .replace(/^Foaled (\d{4}) -> yearling race$/, "Foaled $1 · eligible as a yearling")
+    .replace(/^Foaled (\d{4}) -> foal of that year$/, "Foaled $1 · eligible as a foal of that year")
+    .replace(/^Foaled (\d{4}) -> (\d+)-year-old race$/, "Foaled $1 · eligible for a $2-year-old race")
+    .replace(/^Foaled (\d{4}) -> age (\d+) is inside (.+)$/, "Foaled $1 · age $2 is inside $3");
 }
