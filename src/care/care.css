@@ -1,6 +1,7 @@
 /* Care network, phase 1. One column, phone first. No prices. */
 .care-page { width: min(720px, 100%); margin: 0 auto; display: grid; gap: 16px; padding-bottom: 32px; min-width: 0; }
 @media (max-width: 900px) {
+  .care-page h3 { scroll-margin-bottom: calc(128px + env(safe-area-inset-bottom, 0px)); }
   /* Room under the form, plus a scroll margin taller than the tab bar, so the
      last field and the submit button can scroll fully above the nav. */
   .care-page {
@@ -48,8 +49,14 @@
   box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.22), inset 0 0 0 1px var(--gx-line);
   scroll-margin-inline: 12px;
 }
-.breed-set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
-.breed-chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--gx-accent) 14%, transparent); font-weight: 750; }
+.breed-set { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }
+.breed-chip { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: color-mix(in srgb, var(--gx-accent) 14%, transparent); font-weight: 750; }
+.breed-edit { justify-self: end; min-height: 44px; }
+.breed-status { grid-column: 1 / -1; margin: 0; color: var(--gx-text-2); font-size: 0.84rem; line-height: 1.4; }
+.care-page .cm-btn,
+.breed-picker .cm-btn,
+.dc-forms > li > .cm-btn { min-height: 44px; height: auto; }
+.dc-vault .cm-seg button { height: 44px; min-height: 44px; }
 .care-skel, .reg-skel { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .care-skel li, .reg-skel li { display: grid; gap: 8px; min-height: 64px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--gx-field, #eef2f7) 80%, transparent); }
 .care-skel span, .reg-skel li::before, .reg-skel li::after { content: ""; display: block; height: 12px; border-radius: 999px; background: color-mix(in srgb, var(--gx-text, #111) 8%, transparent); }
@@ -101,7 +108,7 @@
 }
 .care-option strong { display: block; }
 .care-option small { color: var(--gx-muted); font-size: 0.8rem; }
-.care-card { display: grid; gap: 14px; padding: 16px; }
+.care-card { display: grid; gap: 14px; padding: 16px; border-radius: 22px; }
 /* The page entrance fades each block in from transparent. That fade is the blank
    panel under the tabs until the delay ends. Care cards stay painted. */
 .ws-page > .care-page > .care-card {
@@ -110,6 +117,7 @@
 }
 /* A frosted card taller than the screen drops its text in screenshots. Keep the solid surface. */
 .care-card.gx-glass {
+  border-radius: 22px;
   background: var(--gx-surface-solid);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -291,10 +299,10 @@
   opacity: 0; overflow: hidden; clip: auto; white-space: normal; border: 0; cursor: pointer;
 }
 .breed-note {
-  display: inline-flex; width: fit-content; max-width: 100%;
-  border: 1px solid color-mix(in srgb, #c5a468 50%, transparent);
+  display: inline-flex; align-items: center; width: fit-content; max-width: 100%;
+  min-height: 44px; border: 1px solid color-mix(in srgb, #c5a468 50%, transparent);
   background: color-mix(in srgb, #c5a468 14%, transparent);
-  color: #6e5424; border-radius: 999px; padding: 4px 10px;
+  color: #6e5424; border-radius: 999px; padding: 8px 14px;
   font: inherit; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.01em;
   cursor: pointer; text-align: left;
 }

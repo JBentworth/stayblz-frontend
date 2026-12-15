@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { API_BASE } from "../api";
 import { Avatar } from "../components/messenger/icons";
@@ -99,6 +100,43 @@ function ToastCard({ alert, onOpen, onClose }: { alert: AppAlert; onOpen: () => 
   );
 }
 
+/** On Care and a horse profile the note sits at the top of the page, so it cannot cover the stats or the access controls. */
+function NotificationNote({ pathname, onClose, onSetup }: { pathname: string; onClose: () => void; onSetup: () => void }) {
+  const { search } = useLocation();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const find = () => {
+      const next = document.getElementById("page-note-slot");
+      setSlot((current) => (current === next ? current : next));
+    };
+    find();
+    const observer = new MutationObserver(find);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [pathname, search]);
+  const setup = <button type="button" className="page-note-setup" onClick={onSetup}>Set up</button>;
+  if (!slot) {
+    return (
+      <BriefNotice seconds={0} title="Turn on notifications." icon={<BellIcon size={13} />} onClose={onClose}>
+        Hear about messages, calls and your horses. {setup}
+      </BriefNotice>
+    );
+  }
+  return createPortal(
+    <div className="page-note gx-glass" role="note" aria-label="Turn on notifications">
+      <span className="brief-notice-icon" aria-hidden="true"><BellIcon size={13} /></span>
+      <p><strong>Turn on notifications.</strong> Hear about messages, calls and your horses.</p>
+      {setup}
+      <button type="button" className="page-note-close" aria-label="Dismiss" onClick={onClose}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>,
+    slot,
+  );
+}
+
 /**
  * When this device isn't set up yet (first time, a new phone, an iPhone in the browser), a small "Turn on
  * notifications" note waits in the corner a few seconds after you arrive — never a dialog that opens by itself
@@ -121,19 +159,14 @@ export function NotificationPrompt() {
   return (
     <>
       {ready && shouldPrompt && !quiet && !setupOpen && (
-        <BriefNotice seconds={0} title="Turn on notifications." icon={<BellIcon size={13} />} onClose={dismissPrompt}>
-          Hear about messages, calls and your horses.{" "}
-          <button
-            type="button"
-            className="brief-notice-link"
-            onClick={() => {
-              setFromNote(true);
-              openSetup();
-            }}
-          >
-            Set up
-          </button>
-        </BriefNotice>
+        <NotificationNote
+          pathname={pathname}
+          onClose={dismissPrompt}
+          onSetup={() => {
+            setFromNote(true);
+            openSetup();
+          }}
+        />
       )}
       {setupOpen && (
         <NotificationSetup

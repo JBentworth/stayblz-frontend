@@ -71,6 +71,7 @@ export default function CarePage() {
 
   return (
     <div className="cm care-page">
+      <div id="page-note-slot" />
       {(!horse && !error || (horse && waitingOnDoor)) && <p role="status">Loading…</p>}
       {horse && !waitingOnDoor && !allowed && (
         <section className="care-card gx-glass care-denied">

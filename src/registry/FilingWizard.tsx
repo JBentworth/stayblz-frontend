@@ -280,7 +280,7 @@ export default function FilingWizard({
         <button type="button" className="pdf-icon" aria-label="Close" onClick={onClose}><span aria-hidden="true">×</span></button>
       </header>
       <div className="fw-meter-wrap">
-        <div className="fw-meter" aria-hidden="true"><span style={{ width: `${Math.min(100, (index / total) * 100)}%` }} /></div>
+        <div className="fw-meter" aria-hidden="true"><span style={{ width: `${Math.min(100, (place / total) * 100)}%` }} /></div>
         <ol className="fw-progress" aria-label="Filing progress">
           {steps.filter((item) => item.id !== "done").map((item, itemIndex) => (
             <li key={`${item.id}-${item.label}`} className={itemIndex === index ? "is-now" : itemIndex < index ? "is-done" : ""}>{item.label}</li>
@@ -864,6 +864,35 @@ function Done({ jc, horseName, toast, onUndo, onClose }: { jc: boolean; horseNam
   );
 }
 
+function AddressText({ address }: { address: string }) {
+  const at = address.lastIndexOf("@");
+  const head = at > 0 ? address.slice(0, at) : address;
+  const tail = at > 0 ? address.slice(at) : "";
+  return (
+    <span className="jc-address-text" title={address}>
+      <span className="is-head">{head}</span>
+      {tail && <span className="is-tail">{tail}</span>}
+    </span>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12.5 9.5 17 19 7" />
+    </svg>
+  );
+}
+
 function holdThen(run: () => void) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.setTimeout(run, reduce ? 0 : 160);
@@ -927,19 +956,23 @@ export function JockeyClubMessages({ horse }: { horse: HorseDetail }) {
       <h3 id="jc-mail-title">Jockey Club messages</h3>
       <p className="care-note">This opens your own email to inquiries@jockeyclub.com. Stayblz does not send it.</p>
       {address ? (
-        <p className="jc-forward">
-          Forward their reply to <strong>{address}</strong>
-          <button
-            type="button"
-            className="cm-btn"
-            onClick={() => {
-              void navigator.clipboard.writeText(address).then(() => setCopied(true), () => setCopied(false));
-            }}
-          >
-            {copied ? "Copied" : "Copy address"}
-          </button>
-          and it shows on this horse.
-        </p>
+        <div className="jc-forward">
+          <p>Forward their reply to this address and it shows on this horse.</p>
+          <div className="jc-address gx-glass">
+            <AddressText address={address} />
+            {copied && <span className="jc-copied" role="status">Copied</span>}
+            <button
+              type="button"
+              className="jc-copy"
+              aria-label={copied ? "Copied" : "Copy address"}
+              onClick={() => {
+                void navigator.clipboard.writeText(address).then(() => setCopied(true), () => setCopied(false));
+              }}
+            >
+              {copied ? <CheckIcon /> : <CopyIcon />}
+            </button>
+          </div>
+        </div>
       ) : soon ? <p>A private forward address is coming soon. The horse needs <code>GET /api/my-horses/:id/registry-inbox</code> from the breed-confirmation inbox (<code>reg-&lt;token&gt;@stayblz-app.com</code>).</p> : <p role="status">Looking up the forward address…</p>}
       <div className="dc-chips" role="group" aria-label="Suggested questions">
         {TEMPLATES.map(([label, text]) => (

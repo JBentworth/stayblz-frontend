@@ -49,8 +49,8 @@ export default function BreedPicker({
         <p className="care-kicker">Breed</p>
         <div className="breed-set">
           <span className="breed-chip">{named}</span>
-          <span>Not yet confirmed by registry</span>
-          <button type="button" className="cm-btn" onClick={() => setEditing(true)}>Edit</button>
+          <button type="button" className="cm-btn breed-edit" onClick={() => setEditing(true)}>Edit</button>
+          <p className="breed-status">Not yet confirmed by registry</p>
         </div>
         {withConfirm && flags.breedConfirmation && lockedBreed(named) && (
           <BreedConfirm horse={live} />
