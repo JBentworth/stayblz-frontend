@@ -201,6 +201,7 @@ test("registry document center lists forms, a filing record, copy values, and a 
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto(`/community/horses/${QH}`);
     await expect(page.getByRole("heading", { name: "Jes Golden", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /Registration documents/ }).click();
     const forms = page.getByRole("heading", { name: "AQHA forms" });
     await forms.scrollIntoViewIfNeeded();
     await expect(page.getByText("6 of 29 filled from Stayblz")).toBeVisible();
@@ -224,6 +225,7 @@ test("registry document center lists forms, a filing record, copy values, and a 
     await page.screenshot({ path: `/opt/cursor/artifacts/dc-vault-${size.tag}.png` });
 
     await page.goto(`/community/horses/${TB}`);
+    await page.getByRole("button", { name: /Registration documents/ }).click();
     await expect(page.getByRole("heading", { name: "Jockey Club forms" })).toBeVisible();
     await page.getByRole("button", { name: /Registration Application/ }).click();
     await expect(page.getByRole("link", { name: "Open on Jockey Club" })).toHaveAttribute("href", "https://registry.jockeyclub.com");

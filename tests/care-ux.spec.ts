@@ -144,6 +144,7 @@ test("care screenshots at phone width", async ({ page }) => {
 
   await page.goto(`/community/horses/${listed}`);
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Registration documents/ }).click();
   await expect(page.getByRole("heading", { name: "AQHA forms" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Registration Application/i })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Register" })).toHaveCount(0);
@@ -151,6 +152,7 @@ test("care screenshots at phone width", async ({ page }) => {
   await page.locator("#horse-documents").scrollIntoViewIfNeeded();
 
   await page.goto(`/community/horses/${tb}`);
+  await page.getByRole("button", { name: /Registration documents/ }).click();
   await expect(page.getByRole("heading", { name: "Jockey Club forms" })).toBeVisible();
   await expect(page.getByRole("button", { name: /embryo/i })).toHaveCount(0);
   await page.getByRole("button", { name: /Registration Application/i }).click();

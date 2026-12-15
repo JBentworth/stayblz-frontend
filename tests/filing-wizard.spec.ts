@@ -427,6 +427,7 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${TB}`);
+  await page.getByRole("button", { name: /Registration documents/ }).click();
   await expect(jcMessages(page)).toBeVisible();
   await expect(page.getByText("reg-0123456789abcdef0123456789abcdef@stayblz-app.com")).toBeVisible();
   await atWidths(page, async (width) => {
@@ -463,6 +464,7 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/community/horses/${TB}`);
+  await page.getByRole("button", { name: /Registration documents/ }).click();
   await expect(jcMessages(page)).toBeVisible();
   await expect(page.getByText("reg-0123456789abcdef0123456789abcdef@stayblz-app.com")).toBeVisible();
   await settle(page);
