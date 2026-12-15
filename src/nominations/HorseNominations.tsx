@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { ApiError, nominationsApi, type HorseNomination, type NominationStatus } from "./api";
-import { isPaid, nominationLabel } from "./format";
+import { Link } from "react-router-dom";
+import { ApiError, nominationsApi, type HorseNomination, type NominationStatus, type ScheduleItem } from "./api";
+import { isPaid, nominationLabel, todayIso } from "./format";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
+import RaceYear from "./RaceYear";
+import { assembleRaceYear, isPointed, sortNominations, type RaceYearRow } from "./raceYear";
 import { DeadlineFacts, LoadState, PayActions } from "./ui";
 import "./nominations.css";
 
@@ -100,7 +103,7 @@ function RaceSteps({
 
 /** Nominations for one horse. Hidden when the viewer has no tie to that horse (404). */
 export default function HorseNominations({ horseId, horseName }: { horseId: string; horseName: string }) {
-  const [data, setData] = useState<{ canEdit: boolean; nominations: HorseNomination[] } | null>(null);
+  const [data, setData] = useState<{ canEdit: boolean; nominations: HorseNomination[]; schedule: ScheduleItem[] } | null>(null);
   const [hidden, setHidden] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -114,7 +117,7 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
         if (!live) return;
         const withDeadlines = nominations.nominations.map((nomination) => {
           if (nomination.deadlines.length) return nomination;
-          const extra = schedule.filter((item) => item.raceId === nomination.raceId);
+          const extra = schedule.filter((item) => item.raceId === nomination.raceId && item.eventKind === "deadline");
           return {
             ...nomination,
             deadlines: extra.map((item) => ({
@@ -141,7 +144,7 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
             })),
           };
         });
-        setData({ canEdit: nominations.canEdit, nominations: withDeadlines });
+        setData({ canEdit: nominations.canEdit, nominations: withDeadlines, schedule });
       })
       .catch((reason) => {
         if (!live) return;
@@ -155,22 +158,46 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
 
   if (hidden) return null;
 
+  const pointed = data?.nominations.filter((item) => isPointed(item.status)) ?? [];
+  const rows: RaceYearRow[] = data ? assembleRaceYear(data.schedule, data.nominations) : [];
+  const cards = data ? sortNominations(pointed, todayIso()) : [];
+
+  function markPaid(deadlineId: string) {
+    setData((current) =>
+      current
+        ? {
+            ...current,
+            schedule: current.schedule.map((item) => (item.deadlineId === deadlineId ? { ...item, paymentStatus: "paid" } : item)),
+            nominations: current.nominations.map((nomination) => ({
+              ...nomination,
+              deadlines: nomination.deadlines.map((deadline) => (deadline.id === deadlineId ? { ...deadline, paymentStatus: "paid" } : deadline)),
+            })),
+          }
+        : current,
+    );
+  }
+
   return (
     <section className="nom nom-section cm-card gx-glass" id="nominations" aria-labelledby="nom-horse-title">
       <h2 id="nom-horse-title">Nominations</h2>
       <LoadState loading={!data && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
-      {data && !data.nominations.length && (
-        <p className="nom-lead">
-          {horseName} isn't pointed at a race yet. Suggested races are just below, and one tap points them.
-        </p>
+      {data && pointed.length > 0 && <RaceYear horseId={horseId} rows={rows} canEdit={data.canEdit} onPaid={markPaid} />}
+      {data && !pointed.length && (
+        <div className="nom-year-empty">
+          <p className="nom-lead">Not nominated to any races yet.</p>
+          <p className="nom-meta">Suggested races are listed below.</p>
+          <Link className="nom-btn" to="/nominations">
+            Find races
+          </Link>
+        </div>
       )}
-      {data?.nominations.map((nomination) => (
+      {cards.map((nomination) => (
         <RaceSteps
           key={nomination.raceId}
           horseId={horseId}
           horseName={horseName}
           nomination={nomination}
-          canEdit={data.canEdit}
+          canEdit={!!data?.canEdit}
           onStatus={(status) =>
             setData((current) =>
               current

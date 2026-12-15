@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Modal from "../components/Modal";
 import DialogHead from "../components/ui/DialogHead";
 import { ApiError, nominationsApi, type ExtraReminder } from "./api";
+import { zonedTime } from "../appTime";
 import { plusDays, todayIso } from "./format";
 
 const HOURS = ["06:00", "08:00", "12:00", "17:00"];
@@ -36,7 +37,13 @@ export default function DeadlineReminders({ horseId, deadlineId }: { horseId: st
     };
   }, [horseId, deadlineId]);
 
-  async function add(input: { preset?: string; fireAt?: string; note?: string }) {
+  function remindAt(day: string, time: string) {
+    const [year, month, date] = day.split("-").map(Number);
+    const [hour, minute] = time.split(":").map(Number);
+    return new Date(zonedTime(year, month, date, hour, minute)).toISOString();
+  }
+
+  async function add(input: { daysBefore?: 14 | 7 | 1; remindAt?: string; note?: string }) {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -85,9 +92,9 @@ export default function DeadlineReminders({ horseId, deadlineId }: { horseId: st
           <div className="nom-sheet">
             <DialogHead kicker="Nominations" title="Add reminder" onClose={() => setOpen(false)} />
             <div className="nom-chips" role="group" aria-label="Preset reminders">
-              <button type="button" className="nom-chip" disabled={busy} onClick={() => void add({ preset: "3" })}>3 days</button>
-              <button type="button" className="nom-chip" disabled={busy} onClick={() => void add({ preset: "2" })}>2 days</button>
-              <button type="button" className="nom-chip" disabled={busy} onClick={() => void add({ preset: "morning" })}>Morning of</button>
+              <button type="button" className="nom-chip" disabled={busy} onClick={() => void add({ daysBefore: 14 })}>14 days</button>
+              <button type="button" className="nom-chip" disabled={busy} onClick={() => void add({ daysBefore: 7 })}>7 days</button>
+              <button type="button" className="nom-chip" disabled={busy} onClick={() => void add({ daysBefore: 1 })}>1 day</button>
             </div>
             <button type="button" className="nom-btn nom-btn-quiet" aria-expanded={custom} onClick={() => setCustom((value) => !value)}>
               Custom date and time
@@ -114,7 +121,7 @@ export default function DeadlineReminders({ horseId, deadlineId }: { horseId: st
                   <span>Note, optional</span>
                   <textarea value={note} maxLength={200} rows={2} onChange={(event) => setNote(event.target.value)} />
                 </label>
-                <button type="button" className="nom-btn" disabled={busy} onClick={() => void add({ fireAt: `${when}T${hour}:00`, note: note.trim() })}>
+                <button type="button" className="nom-btn" disabled={busy} onClick={() => void add({ remindAt: remindAt(when, hour), note: note.trim() })}>
                   {busy ? "Saving…" : "Save reminder"}
                 </button>
               </div>

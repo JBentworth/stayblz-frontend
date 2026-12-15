@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import GlassSelect from "../components/stallions/GlassSelect";
-import { ApiError, nominationsApi, type RaceSummary, type Region, type Track } from "./api";
+import { ApiError, nominationsApi, type RaceCalendar, type Region, type Track } from "./api";
 import { dayLabel } from "./format";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { FilterChips, LoadState, NomEmpty, RaceLink, TypeFilters } from "./ui";
@@ -18,7 +18,7 @@ export default function CalendarPage() {
   const track = params.get("track") ?? "";
   const [regions, setRegions] = useState<Region[]>([]);
   const [tracks, setTracks] = useState<Track[]>([]);
-  const [races, setRaces] = useState<RaceSummary[] | null>(null);
+  const [board, setBoard] = useState<RaceCalendar | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [alerts, setAlerts] = useState(false);
@@ -43,8 +43,8 @@ export default function CalendarPage() {
     setError("");
     nominationsApi
       .races({ region: region || undefined, track: track || undefined })
-      .then((rows) => {
-        if (live) setRaces(rows);
+      .then((next) => {
+        if (live) setBoard(next);
       })
       .catch((reason) => {
         if (live) setError(reason instanceof ApiError ? reason.message : "The calendar couldn't be loaded.");
@@ -63,6 +63,7 @@ export default function CalendarPage() {
     setParams(merged, { replace: true });
   }
 
+  const races = board?.races ?? null;
   const shown = useMemo(() => {
     return (races ?? []).filter((race) => {
       if (region && !race.regionIds.includes(region) && !race.regionSlugs.includes(region)) return false;
@@ -73,6 +74,21 @@ export default function CalendarPage() {
 
   const calItems = useMemo(() => {
     const items: CalItem[] = [];
+    if (board?.items) {
+      const ids = new Set(shown.map((race) => race.id));
+      for (const item of board.items) {
+        if (!ids.has(item.raceId) || !types.includes(eventGroup(item.kind))) continue;
+        items.push({
+          key: item.id,
+          dueOn: item.date,
+          title: item.raceName,
+          detail: item.label,
+          href: `/nominations/races/${item.raceId}`,
+          kind: item.kind,
+        });
+      }
+      return items;
+    }
     for (const race of shown) {
       const dated = race.events.length ? [...race.deadlines, ...race.events] : race.deadlines.length ? race.deadlines : [{ dueOn: race.nextDueOn, label: race.nextLabel, kind: "deadline" as EventKind }];
       for (const item of dated) {
@@ -88,7 +104,7 @@ export default function CalendarPage() {
       }
     }
     return items;
-  }, [shown, types]);
+  }, [board, shown, types]);
 
   return (
     <div className="nom">

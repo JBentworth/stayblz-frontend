@@ -97,7 +97,19 @@ const KINDS = new Set<EventKind>(["deadline", "trial", "final", "consolation", "
 
 export function eventKind(value: unknown): EventKind {
   const text = typeof value === "string" ? value : "";
+  if (text === "stakes") return "stakes_day";
   return KINDS.has(text as EventKind) ? (text as EventKind) : "deadline";
+}
+
+/** Prefer a real event kind. `event` and `race` are schedule wrappers, and `stakes` is the filter name for a stakes day. */
+export function eventKindFrom(...values: unknown[]): EventKind {
+  for (const value of values) {
+    const text = typeof value === "string" ? value : "";
+    if (!text || text === "event" || text === "race") continue;
+    if (text === "stakes") return "stakes_day";
+    if (KINDS.has(text as EventKind)) return text as EventKind;
+  }
+  return "deadline";
 }
 
 export function eventGroup(kind: EventKind): EventGroup {

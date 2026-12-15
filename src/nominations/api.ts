@@ -7,7 +7,7 @@
  * has no tie to a horse. A payment URL is used only when the payload marks it verified.
  */
 import { api, apiRaw, ApiError } from "../api";
-import { eventKind, type EventKind } from "./format";
+import { eventKindFrom, type EventKind } from "./format";
 
 export { ApiError };
 
@@ -312,7 +312,7 @@ function deadlineFact(value: unknown): DeadlineFact {
     lastVerifiedOn: source.lastVerifiedOn,
     sourceLine: source.line,
     paymentStatus: paymentStatus(pick(raw, ["paymentStatus", "payment_status", "paidStatus"])),
-    eventKind: eventKind(pick(raw, ["type", "eventType", "event_type"])),
+    eventKind: eventKindFrom(pick(raw, ["kind", "eventKind", "event_kind"]), pick(raw, ["type", "eventType", "event_type"])),
   };
 }
 
@@ -327,6 +327,8 @@ function scheduleItem(value: unknown): ScheduleItem {
     flat.expectedFoal === true || flat.expected_foal === true || kind === "expected_foal" || kind === "expected";
   const pay = payeeOf(flat);
   const fact = deadlineFact(flat);
+  const rawPay = pick(flat, ["paymentStatus", "payment_status", "paidStatus"]);
+  const payMissing = rawPay == null || rawPay === "";
   return {
     horseId: str(pick(flat, ["horseId", "horse_id"])) || str(horse.id),
     horseName: str(pick(flat, ["horseName", "horse_name"])) || str(horse.name),
@@ -344,7 +346,7 @@ function scheduleItem(value: unknown): ScheduleItem {
     payeeName: pay.name,
     paymentUrl: pay.url,
     howToPay: pay.howToPay,
-    paymentStatus: paymentStatus(pick(flat, ["paymentStatus", "payment_status", "paidStatus"])),
+    paymentStatus: fact.eventKind !== "deadline" && payMissing ? "not_applicable" : paymentStatus(rawPay),
   };
 }
 
@@ -400,13 +402,50 @@ function parseSuggestions(body: unknown, horseId: string): Suggestions {
   };
 }
 
+export type CalendarEntry = {
+  id: string;
+  kind: EventKind;
+  date: string;
+  raceId: string;
+  raceName: string;
+  trackName: string;
+  label: string;
+};
+
+export type RaceCalendar = { races: RaceSummary[]; items: CalendarEntry[] | null };
+
+function calendarEntry(value: unknown): CalendarEntry | null {
+  const raw = bag(value);
+  const raceId = str(pick(raw, ["raceId", "race_id"]));
+  const date = str(pick(raw, ["date", "dueOn", "due_on"]));
+  if (!raceId || !date) return null;
+  return {
+    id: str(raw.id) || `${raceId}-${date}-${str(raw.label)}`,
+    kind: eventKindFrom(pick(raw, ["kind", "eventKind", "event_kind"]), pick(raw, ["type", "eventType", "event_type"])),
+    date: date.slice(0, 10),
+    raceId,
+    raceName: str(pick(raw, ["raceName", "race_name", "name"])),
+    trackName: str(pick(raw, ["trackName", "track_name"])),
+    label: str(pick(raw, ["label", "name"])) || "Deadline",
+  };
+}
+
+function raceCalendar(body: unknown): RaceCalendar {
+  const raw = bag(body);
+  const raceRows = Array.isArray(raw.races) ? raw.races : Array.isArray(body) ? (body as unknown[]) : rows(body, ["races"]);
+  return {
+    races: raceRows.map(raceSummary),
+    items: Array.isArray(raw.items) ? raw.items.map(calendarEntry).filter((item): item is CalendarEntry => !!item) : null,
+  };
+}
+
 function raceSummary(value: unknown): RaceSummary {
   const raw = bag(value);
   const track = bag(pick(raw, ["track"]));
   const dated = (items: unknown[]) =>
     items.map((item) => {
       const row = bag(item);
-      const kind = eventKind(pick(row, ["type", "eventType", "event_type", "kind"]));
+      const kind = eventKindFrom(pick(row, ["kind", "eventKind", "event_kind"]), pick(row, ["type", "eventType", "event_type"]));
       return {
         dueOn: str(pick(row, ["dueOn", "due_on", "on", "date"])) || null,
         label: str(pick(row, ["label", "name"])) || "Payment",
@@ -521,7 +560,7 @@ export const nominationsApi = {
     if (filter.region) query.set("region", filter.region);
     if (filter.track) query.set("track", filter.track);
     const suffix = query.toString() ? `?${query}` : "";
-    return api.get<unknown>(`/api/nominations/races${suffix}`).then((body) => rows(body, ["races", "items"]).map(raceSummary));
+    return api.get<unknown>(`/api/nominations/races${suffix}`).then(raceCalendar);
   },
 
   race: (id: string) => api.get<unknown>(`/api/nominations/races/${id}`).then(raceDetail),
@@ -529,20 +568,20 @@ export const nominationsApi = {
 
   raceDocuments: (raceId: string) => quietList(`/api/nominations/races/${raceId}/documents`, documentList),
   saveRaceDocument: (raceId: string, input: { file?: File; sourceUrl?: string; title?: string }) =>
-    postDocument(`/api/admin/nominations/races/${raceId}/documents`, input, "official_form"),
+    postDocument(`/api/admin/nominations/races/${raceId}/documents`, input, "nomination_form"),
   deleteRaceDocument: (raceId: string, id: string) =>
     api.delete(`/api/admin/nominations/races/${raceId}/documents/${id}`),
 
   horseDocuments: (horseId: string, raceId: string) =>
     quietList(`/api/nominations/horses/${horseId}/nominations/${raceId}/documents`, documentList),
-  saveHorseDocument: (horseId: string, raceId: string, file: File) =>
-    postDocument(`/api/nominations/horses/${horseId}/nominations/${raceId}/documents`, { file, title: file.name }, "copy"),
+  saveHorseDocument: (horseId: string, raceId: string, file: File, kind: "filled_form" | "receipt" | "check_photo" = "filled_form") =>
+    postDocument(`/api/nominations/horses/${horseId}/nominations/${raceId}/documents`, { file, title: file.name }, kind),
   deleteHorseDocument: (horseId: string, raceId: string, id: string) =>
     api.delete(`/api/nominations/horses/${horseId}/nominations/${raceId}/documents/${id}`),
 
   deadlineReminders: (horseId: string, deadlineId: string) =>
     quietList(`/api/nominations/horses/${horseId}/deadlines/${deadlineId}/reminders`, reminderList),
-  addReminder: (horseId: string, deadlineId: string, input: { preset?: string; fireAt?: string; note?: string }) =>
+  addReminder: (horseId: string, deadlineId: string, input: { daysBefore?: 14 | 7 | 1; remindAt?: string; note?: string }) =>
     api.post<unknown>(`/api/nominations/horses/${horseId}/deadlines/${deadlineId}/reminders`, input).then((body) => {
       const raw = bag(body);
       const saved = extraReminder(raw.reminder ?? raw);
@@ -557,15 +596,23 @@ export const nominationsApi = {
       const raw = bag(bag(body).prefs ?? body);
       const days = list(pick(raw, ["daysBefore", "days_before"]))
         .map((item) => num(item))
-        .filter((item): item is number => item !== null);
+        .filter((item): item is number => item === 14 || item === 7 || item === 1);
       return {
         enabled: raw.enabled !== false,
-        daysBefore: days.length ? days : [14, 5, 1],
+        daysBefore: days.length ? days : [14, 7, 1],
         remindTrainers: raw.remindTrainers === true || raw.remind_trainers === true,
       } satisfies ReminderPrefs;
     }),
 
-  saveReminders: (prefs: ReminderPrefs) => api.put<unknown>("/api/nominations/reminders", prefs),
+  saveReminders: (prefs: ReminderPrefs) =>
+    api.put<unknown>("/api/nominations/reminders", {
+      enabled: prefs.enabled,
+      daysBefore: (prefs.daysBefore.filter((day) => day === 14 || day === 7 || day === 1).length
+        ? prefs.daysBefore.filter((day) => day === 14 || day === 7 || day === 1)
+        : [14, 7, 1]),
+      remindTrainers: prefs.remindTrainers,
+      timezone: "America/Denver",
+    }),
 
   suggestCorrection: (input: { raceId?: string; deadlineId?: string; message: string }) =>
     api.post<unknown>("/api/nominations/corrections", input),
@@ -624,7 +671,7 @@ function nomDocument(value: unknown): NomDocument | null {
     viewUrl,
     downloadUrl: str(pick(raw, ["downloadUrl", "download_url"])) || viewUrl,
     sourceLabel: str(pick(raw, ["sourceLabel", "source_label", "source"])),
-    fetchedOn: (str(pick(raw, ["fetchedOn", "fetched_on", "fetchedAt", "fetched_at"])) || "").slice(0, 10) || null,
+    fetchedOn: (str(pick(raw, ["fetchedOn", "fetched_on", "fetchedAt", "fetched_at", "uploadedAt", "uploaded_at"])) || "").slice(0, 10) || null,
   };
 }
 
@@ -632,21 +679,20 @@ function documentList(body: unknown): NomDocument[] {
   return rows(body, ["documents", "items", "rows"]).map(nomDocument).filter((item): item is NomDocument => !!item);
 }
 
-function presetLabel(preset: string): string {
-  if (preset === "3") return "3 days before";
-  if (preset === "2") return "2 days before";
-  if (preset === "morning") return "Morning of";
-  return "";
-}
-
 function extraReminder(value: unknown): ExtraReminder | null {
   const raw = bag(value);
   const id = str(raw.id) || str(pick(raw, ["reminderId", "reminder_id"]));
   if (!id) return null;
-  const preset = str(raw.preset);
-  const fireAt = str(pick(raw, ["fireAt", "fire_at", "at"])) || null;
+  const fireAt = str(pick(raw, ["remindAt", "remind_at", "fireAt", "fire_at", "at"])) || null;
+  const days = num(pick(raw, ["daysBefore", "days_before"]));
   const note = str(raw.note);
-  return { id, label: str(raw.label) || presetLabel(preset) || note || "Reminder", preset, fireAt, note };
+  const label =
+    str(raw.label) ||
+    (days === 14 ? "14 days before" : days === 7 ? "7 days before" : days === 1 ? "1 day before" : "") ||
+    (fireAt ? fireAt.slice(0, 16).replace("T", " ") : "") ||
+    note ||
+    "Reminder";
+  return { id, label, preset: days ? String(days) : "", fireAt, note };
 }
 
 function reminderList(body: unknown): ExtraReminder[] {
@@ -656,13 +702,13 @@ function reminderList(body: unknown): ExtraReminder[] {
 function timelineList(body: unknown): TimelineStep[] {
   return rows(body, ["timeline", "steps", "events", "items"]).map((item) => {
     const raw = bag(item);
-    const kind = eventKind(pick(raw, ["type", "eventType", "event_type", "kind"]));
+    const kind = eventKindFrom(pick(raw, ["kind", "eventKind", "event_kind"]), pick(raw, ["type", "eventType", "event_type"]));
     return {
       id: str(raw.id) || `${kind}-${str(pick(raw, ["on", "dueOn", "due_on", "date"]))}`,
       kind,
       label: str(pick(raw, ["label", "name", "title"])) || "Step",
       on: str(pick(raw, ["on", "dueOn", "due_on", "date"])) || null,
-      note: str(raw.note),
+      note: str(pick(raw, ["note", "notes"])),
     };
   });
 }
@@ -671,23 +717,25 @@ async function quietList<T>(path: string, parse: (body: unknown) => T[]): Promis
   try {
     return parse(await api.get<unknown>(path));
   } catch (reason) {
-    if (reason instanceof ApiError && (reason.status === 404 || reason.status === 501)) return [];
+    if (reason instanceof ApiError && (reason.status === 404 || reason.status === 501 || reason.status === 503)) return [];
     throw reason;
   }
 }
 
 async function postDocument(path: string, input: { file?: File; sourceUrl?: string; title?: string }, kind: string): Promise<NomDocument> {
   const file = input.file;
+  const title = input.title || file?.name || "Document";
   const payload = file
     ? await (async () => {
-        const body = new FormData();
-        body.set("file", file);
-        body.set("title", input.title || file.name);
-        body.set("kind", kind);
-        const res = await apiRaw(path, { method: "POST", body });
+        const query = new URLSearchParams({ title, kind });
+        const res = await apiRaw(`${path}?${query}`, {
+          method: "POST",
+          body: file,
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+        });
         return res.json();
       })()
-    : await api.post<unknown>(path, { sourceUrl: input.sourceUrl, title: input.title, kind });
+    : await api.post<unknown>(path, { fetchFromUrl: input.sourceUrl, title, kind });
   const raw = bag(payload);
   const saved = nomDocument(raw.document ?? raw);
   if (!saved) throw new ApiError(500, "The document couldn't be saved.");

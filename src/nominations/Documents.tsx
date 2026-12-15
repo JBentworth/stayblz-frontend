@@ -3,8 +3,12 @@ import { ApiError, nominationsApi, type NomDocument } from "./api";
 import { fmtDay } from "../appTime";
 
 function kindLabel(kind: string): string {
-  if (kind === "official_form") return "Official form";
-  if (kind === "copy") return "Your copy";
+  if (kind === "nomination_form" || kind === "official_form") return "Official form";
+  if (kind === "conditions") return "Conditions";
+  if (kind === "payment_form") return "Payment form";
+  if (kind === "filled_form" || kind === "copy") return "Your copy";
+  if (kind === "receipt") return "Receipt";
+  if (kind === "check_photo") return "Check photo";
   return kind.replaceAll("_", " ") || "Document";
 }
 
@@ -97,13 +101,13 @@ export function YourCopies({ horseId, raceId }: { horseId: string; raceId: strin
     };
   }, [horseId, raceId]);
 
-  async function add(list: FileList | null) {
+  async function add(list: FileList | null, kind: "check_photo" | "filled_form") {
     const picked = list?.[0];
     if (!picked || busy) return;
     setBusy(true);
     setError("");
     try {
-      const saved = await nominationsApi.saveHorseDocument(horseId, raceId, picked);
+      const saved = await nominationsApi.saveHorseDocument(horseId, raceId, picked, kind);
       setDocs((current) => [...(current ?? []), saved]);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "That copy couldn't be saved.");
@@ -132,8 +136,8 @@ export function YourCopies({ horseId, raceId }: { horseId: string; raceId: strin
         <button type="button" className="nom-btn nom-btn-quiet" onClick={() => file.current?.click()} disabled={busy}>
           Choose a file
         </button>
-        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(event) => void add(event.target.files)} />
-        <input ref={file} type="file" accept="image/*,application/pdf" hidden onChange={(event) => void add(event.target.files)} />
+        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(event) => void add(event.target.files, "check_photo")} />
+        <input ref={file} type="file" accept="image/*,application/pdf" hidden onChange={(event) => void add(event.target.files, "filled_form")} />
       </div>
       <ul className="nom-docs">
         {(docs ?? []).map((doc) => (

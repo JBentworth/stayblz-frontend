@@ -389,3 +389,100 @@
 @media (min-width: 1440px) {
   .nom { max-width: 1120px; }
 }
+
+/* Race year: a strip under the hero, and the full block inside Nominations. */
+#nominations,
+#race-year {
+  scroll-margin-top: calc(var(--gx-header-h, 58px) + 16px + env(safe-area-inset-top, 0px));
+}
+a.nom-year-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  align-self: stretch;
+  flex: none;
+  height: auto;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--gx-radius, 18px);
+  text-decoration: none;
+  color: inherit;
+  min-height: 44px;
+  min-width: 0;
+  width: auto;
+}
+.nom-year-strip span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nom-year-strip small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.nom-year-strip strong { display: block; font-weight: 750; overflow-wrap: anywhere; }
+.nom-year-strip .is-paid,
+.nom-year-stat .is-paid { color: var(--gx-accent); }
+.nom-year { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.nom-year-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.nom-year-head h3 { margin: 0; }
+.nom-year-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nom-year-current { margin: 0; min-width: 4.5ch; text-align: center; font-weight: 750; }
+.nom-year-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.nom-year-stat {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 16px;
+}
+.nom-year-stat p {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.nom-year-stat strong,
+.nom-year-stat span { overflow-wrap: anywhere; }
+.nom-year-stat .nom-btn,
+.nom-year-stat a.nom-btn {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  padding: 8px 10px;
+}
+.nom-year-months,
+.nom-year-months ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nom-year-months h4 { margin: 8px 0 0; font-size: 0.95rem; }
+.nom-year-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  text-decoration: none;
+  color: inherit;
+  background: var(--gx-field);
+  min-width: 0;
+}
+.nom-year-row.is-unpaid { box-shadow: inset 3px 0 0 var(--gx-warn); }
+.nom-year-row.is-paid { box-shadow: inset 3px 0 0 var(--gx-accent); }
+.nom-year-row.is-missed { color: var(--gx-muted); }
+.nom-year-race { font-weight: 750; min-width: 0; }
+.nom-year-amount { margin-left: auto; font-weight: 750; }
+.nom-year-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+@media (min-width: 768px) {
+  a.nom-year-strip { flex-direction: row; align-items: center; gap: 16px; }
+  a.nom-year-strip > span { flex: 1 1 0; }
+  .nom-year-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

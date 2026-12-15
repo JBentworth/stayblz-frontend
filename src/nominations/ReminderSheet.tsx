@@ -3,10 +3,10 @@ import Modal from "../components/Modal";
 import DialogHead from "../components/ui/DialogHead";
 import { ApiError, nominationsApi, type ReminderPrefs } from "./api";
 
-const DAYS = [14, 5, 1];
+const DAYS = [14, 7, 1];
 
 export default function ReminderSheet({ onClose }: { onClose: () => void }) {
-  const [prefs, setPrefs] = useState<ReminderPrefs>({ enabled: true, daysBefore: [14, 5, 1], remindTrainers: false });
+  const [prefs, setPrefs] = useState<ReminderPrefs>({ enabled: true, daysBefore: [14, 7, 1], remindTrainers: false });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -50,7 +50,7 @@ export default function ReminderSheet({ onClose }: { onClose: () => void }) {
     <Modal label="Nomination reminders" className="modal-sm gx-layer nom-modal" onClose={onClose}>
       <div className="nom-sheet">
         <DialogHead kicker="Nominations" title="Alert me" onClose={onClose} />
-        <p className="nom-lead">A bell on this device when a payment is coming due. Nothing is sent before 8 AM Mountain Time. No email or text.</p>
+        <p className="nom-lead">A bell on this device when a payment is coming due. Nothing is sent before 9 AM Mountain Time. No email or text.</p>
         <div className="nom-chips" role="group" aria-label="Reminders">
           <button type="button" className="nom-chip" aria-pressed={prefs.enabled} onClick={() => setPrefs((current) => ({ ...current, enabled: !current.enabled }))}>
             {prefs.enabled ? "Automatic nomination reminders on" : "Automatic nomination reminders off"}

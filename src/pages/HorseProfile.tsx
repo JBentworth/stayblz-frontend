@@ -29,6 +29,7 @@ import { HorseWorkouts } from "../components/tv/WorkoutRows";
 import AuctionHistory from "../components/auction/AuctionHistory";
 import SaleCatalogSection from "../components/auction/SaleCatalogSection";
 import HorseNominations from "../nominations/HorseNominations";
+import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
 
 function papersStatus(horse: HorseDetail, count: number | null) {
@@ -258,6 +259,8 @@ export default function HorseProfile() {
           {!horse.mine && <AddToVirtualButton target={{ communityHorseId: horse.id }} name={horse.name} />}
         </div>
       </section>
+
+      {flags.nominationsCalendar && <RaceYearStrip horseId={horse.id} />}
 
       {flags.workoutVideos && (
         <SectionBoundary label="Workouts">
