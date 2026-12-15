@@ -2,9 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 
-// The version shown next to the logo comes from package.json; the build id from Vercel's commit.
+// The version shown next to the logo comes from package.json; the build id from Vercel's commit, or GitHub's when Actions builds it.
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-const build = (process.env.VERCEL_GIT_COMMIT_SHA ?? 'local').slice(0, 7);
+const build = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || 'local').slice(0, 7);
 // Preview deployments have no auction rows until the backend is live. Production must not invent sales.
 const auctionExamples = process.env.VITE_AUCTION_EXAMPLES === '1' || process.env.VERCEL_ENV === 'preview';
 
