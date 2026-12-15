@@ -5,7 +5,6 @@ import { API_BASE } from "../api";
 import { Avatar } from "../components/messenger/icons";
 import { useNotifications, type AppAlert } from "./NotificationsContext";
 import NotificationSetup from "./NotificationSetup";
-import BriefNotice from "../components/ui/BriefNotice";
 import "./notifications.css";
 
 const BellIcon = ({ size = 18 }: { size?: number }) => (
@@ -115,15 +114,8 @@ function NotificationNote({ pathname, onClose, onSetup }: { pathname: string; on
     return () => observer.disconnect();
   }, [pathname, search]);
   const setup = <button type="button" className="page-note-setup" onClick={onSetup}>Set up</button>;
-  if (!slot) {
-    return (
-      <BriefNotice seconds={0} title="Turn on notifications." icon={<BellIcon size={13} />} onClose={onClose}>
-        Hear about messages, calls and your horses. {setup}
-      </BriefNotice>
-    );
-  }
-  return createPortal(
-    <div className="page-note gx-glass" role="note" aria-label="Turn on notifications">
+  const note = (
+    <div className={`page-note gx-glass${slot ? "" : " is-global"}`} role="note" aria-label="Turn on notifications">
       <span className="brief-notice-icon" aria-hidden="true"><BellIcon size={13} /></span>
       <p><strong>Turn on notifications</strong> for messages, calls and horses.</p>
       {setup}
@@ -132,9 +124,9 @@ function NotificationNote({ pathname, onClose, onSetup }: { pathname: string; on
           <path d="M6 6l12 12M18 6 6 18" />
         </svg>
       </button>
-    </div>,
-    slot,
+    </div>
   );
+  return slot ? createPortal(note, slot) : note;
 }
 
 /**

@@ -106,10 +106,9 @@ export default function MyHorses() {
     (t, h) => ({ starts: t.starts + h.stats.starts, wins: t.wins + h.stats.wins, earnings: t.earnings + (h.stats.earningsCents ?? 0) }),
     { starts: 0, wins: 0, earnings: 0 },
   );
-  const statuses = [...new Set((horses ?? []).map((h) => h.status))];
-
   return (
     <div className="cm cm-my">
+      <div id="page-note-slot" />
       <AccountHeader title="My horses" intro="Your horse inventory: profiles, photos and race records, shared the way you choose." />
 
       <section className="cm-summary gx-glass">
@@ -159,16 +158,20 @@ export default function MyHorses() {
         <section className="cm-my-main" aria-labelledby="cm-inventory-title">
           <header className="cm-section-head">
             <h2 id="cm-inventory-title">Inventory</h2>
-            {statuses.length > 1 && (
-              <div className="cm-seg" role="group" aria-label="Filter by status">
-                <button type="button" aria-pressed={!filter} onClick={() => setFilter("")}>All</button>
-                {statuses.map((s) => (
-                  <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}>
-                    {s.replace("_", " ").replace(/^\w/, (c) => c.toUpperCase())}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="cm-seg" role="group" aria-label="Filter by status">
+              {([
+                ["", "All"],
+                ["racing", "Racing"],
+                ["breeding", "Breeding"],
+                ["for_sale", "For sale"],
+                ["retired", "Retired"],
+                ["training", "Training"],
+              ] as const).map(([id, label]) => (
+                <button key={label} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
           </header>
           {horses === null ? (
             <Skeletons kind="card" count={3} />
@@ -187,7 +190,6 @@ export default function MyHorses() {
                   showOwnerTools
                   onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
                   onShare={() => setSharing(h)}
-                  careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
                 />
               ))}
             </div>

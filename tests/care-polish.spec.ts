@@ -103,6 +103,8 @@ test("care polish: empty drafts, send, transfer, tabs, and the filing header", a
   expect(left).toBeNull();
 
   await file.click();
+  await expect(page.getByRole("heading", { name: /Live Foal Report/i })).toHaveCount(0);
+  await page.locator(".dc-form", { hasText: /Live Foal/i }).click();
   await expect(page.getByRole("heading", { name: /Live Foal Report/i })).toBeVisible();
   await expect(page.getByText(/^Step 1 of /)).toBeVisible();
   const close = page.getByRole("button", { name: "Close" });

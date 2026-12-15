@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
-import { fmtDay, zoneParts } from "../appTime";
+import { fmtDay } from "../appTime";
 import {
   SEX_LABELS,
   SURFACE_LABELS,
+  ageOf,
+  ageYears,
   community,
   errorText,
   horseImageUrl,
@@ -129,7 +131,7 @@ export default function HorseProfile() {
   const current = images[active];
   const photoUrl = current ? urls[active] : "";
   const showPhoto = !!current && brokenPhoto !== photoUrl;
-  const age = horse.foaledYear ? zoneParts().year - horse.foaledYear : null;
+  const age = ageYears(horse.foaledYear);
   const winRate = stats.starts ? Math.round((stats.wins / stats.starts) * 100) : 0;
   const itm = stats.starts ? Math.round(((stats.wins + stats.places + stats.shows) / stats.starts) * 100) : 0;
   const facts: [string, string][] = [
@@ -188,14 +190,16 @@ export default function HorseProfile() {
             )}
           </div>
           <h1>{horse.name}</h1>
-          <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
+          <p className="cm-horse-sub">{[horse.breed, ageOf(horse.foaledYear), horse.color].filter(Boolean).join(" · ")}</p>
           <SectionBoundary label="Sale catalog">
             <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} />
           </SectionBoundary>
           {horse.mine && flags.filingWizard && flags.registryDocumentCenter && <div id="file-next-slot" />}
           {flags.ownershipStates && (
             <>
-              <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
+              {!(claimStatusFromHorse(horse) === "unverified" && horse.registryDocumented) && (
+                <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
+              )}
               {claimStatusFromHorse(horse) === "registry_documented" && papersOnFile(horse.registry, horse.registrationNumber) && (
                 <p className="care-note">{papersOnFile(horse.registry, horse.registrationNumber)}</p>
               )}

@@ -43,6 +43,7 @@ export default function BreedPicker({
   const [live, setLive] = useState(horse);
   if (breedIsLocked(horse)) return null;
   const named = live.breed.trim();
+  const onRecord = !!horse.registryDocumented;
   if (named && !editing) {
     return (
       <div className="breed-picker">
@@ -50,7 +51,7 @@ export default function BreedPicker({
         <div className="breed-set">
           <span className="breed-chip">{named}</span>
           <button type="button" className="cm-btn breed-edit" onClick={() => setEditing(true)}>Edit</button>
-          <p className="breed-status">Not yet confirmed by registry</p>
+          {!onRecord && <p className="breed-status">Not yet confirmed by registry</p>}
         </div>
         {withConfirm && flags.breedConfirmation && lockedBreed(named) && (
           <BreedConfirm horse={live} />

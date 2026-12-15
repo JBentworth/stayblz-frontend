@@ -1,6 +1,6 @@
 import { api, apiRaw } from "../../api";
 import { inspectVideo, videoType } from "../marketplace/media";
-import { fmt } from "../../appTime";
+import { fmt, zoneParts } from "../../appTime";
 
 /* ==========================================================================
    Stayblz Community — types and calls for /api/community.
@@ -67,6 +67,8 @@ export type Horse = {
   color: string;
   sire: string;
   dam: string;
+  /** Dam's sire, when the list or profile has it. Empty means the line is omitted. */
+  damSire?: string;
   status: HorseStatus;
   trainer: string;
   location: string;
@@ -508,7 +510,19 @@ export const money = (cents: number | null | undefined, compact = false) =>
         notation: compact && cents >= 100_000_00 ? "compact" : "standard",
       }).format(cents / 100);
 
-export const ageOf = (year: number | null) => (year ? `${Math.max(0, new Date().getFullYear() - year)} yrs` : "—");
+/** Years from the foaling year, in Stayblz Mountain Time. The same number on the card and the profile. */
+export function ageYears(year: number | null | undefined): number | null {
+  if (!year) return null;
+  const age = zoneParts().year - year;
+  return age < 0 ? null : age;
+}
+
+/** "1 yr", "6 yrs", or nothing when the year is missing. */
+export function ageOf(year: number | null | undefined): string {
+  const age = ageYears(year);
+  if (age === null) return "";
+  return age === 1 ? "1 yr" : `${age} yrs`;
+}
 
 export const ordinal = (n: number) => {
   const s = ["th", "st", "nd", "rd"];
