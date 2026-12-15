@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 
 interface Props {
@@ -57,7 +58,7 @@ export default function Modal({ onClose, children, label, role = 'dialog', class
     };
   }, []);
 
-  return (
+  return createPortal(
     <div className="modal-overlay" onClick={onClose}>
       <div
         className={`modal panel${className ? ` ${className}` : ''}`}
@@ -71,6 +72,7 @@ export default function Modal({ onClose, children, label, role = 'dialog', class
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

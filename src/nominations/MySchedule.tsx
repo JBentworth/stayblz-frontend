@@ -135,7 +135,9 @@ export default function MySchedule() {
                   {dayLabel(item.dueOn)} · {moneyCents(item.amountCents)} · {paidLabel(item.paymentStatus)}
                 </p>
                 {item.raceId ? <YourCopies horseId={item.horseId} raceId={item.raceId} /> : null}
-                {item.deadlineId ? <DeadlineReminders horseId={item.horseId} deadlineId={item.deadlineId} /> : null}
+                {item.deadlineId && !isPaid(item.paymentStatus) ? (
+                  <DeadlineReminders horseId={item.horseId} deadlineId={item.deadlineId} />
+                ) : null}
               </div>
               {!isPaid(item.paymentStatus) && (
                 <PayActions

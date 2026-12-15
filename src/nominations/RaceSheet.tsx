@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, nominationsApi, type RaceDetail, type ScheduleItem } from "./api";
-import { siteName } from "./format";
+import { isPaid, siteName } from "./format";
 import { RacePaperwork } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
 import { DeadlineFacts, LoadState, PayActions, SourceLine, VerifyNote } from "./ui";
@@ -47,7 +47,7 @@ export default function RaceSheet() {
         setMine(
           [...monthRows, ...unpaidRows].filter((item) => {
             const key = `${item.horseId}-${item.deadlineId}`;
-            if (item.raceId !== raceId || !item.deadlineId || seen.has(key)) return false;
+            if (item.raceId !== raceId || !item.deadlineId || isPaid(item.paymentStatus) || seen.has(key)) return false;
             seen.add(key);
             return true;
           }),

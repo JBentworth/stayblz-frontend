@@ -279,12 +279,28 @@
   .nom-day-dots { display: none; }
 }
 @media (max-width: 900px) {
-  .nom-reminder-sheet {
-    align-self: end;
+  /* Above the fixed tab bar. The overlay keeps a band clear for that bar. */
+  .modal-overlay:has(> .nom-reminder-sheet) {
+    z-index: 80;
+    place-items: end stretch;
+    padding: 0 0 calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+  .modal.nom-reminder-sheet {
     width: 100%;
     max-width: none;
     margin: 0;
     border-radius: 22px 22px 0 0;
+    border-bottom: 0;
+    padding: 0;
+    max-height: min(70dvh, calc(100dvh - 86px - env(safe-area-inset-bottom, 0px) - 12px));
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .nom-reminder-sheet .nom-sheet {
+    overflow-y: auto;
+    padding: 4px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+    box-sizing: border-box;
   }
 }
 .nom-sheet { display: flex; flex-direction: column; gap: 12px; }
