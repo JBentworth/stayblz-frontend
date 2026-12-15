@@ -7,7 +7,8 @@ import ClaimOwnership from "./ClaimOwnership";
 import CareRecords from "./CareRecords";
 import SendPanel from "./SendPanel";
 import TransferOwnership from "./TransferOwnership";
-import { useFeatures } from "../features/flags";
+import { useFeatureGate } from "../features/flags";
+import CareSharePage from "./CareShare";
 import "./care.css";
 
 const PANELS = ["claim", "transfer", "send", "records", "access"] as const;
@@ -17,7 +18,7 @@ type Panel = (typeof PANELS)[number];
 export default function CarePage() {
   const { horseId = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const flags = useFeatures();
+  const { flags, ready } = useFeatureGate();
   const tabsRef = useRef<HTMLDivElement>(null);
   const asked = params.get("panel");
   const requested: Panel = PANELS.includes(asked as Panel) ? (asked as Panel) : "claim";
@@ -68,6 +69,9 @@ export default function CarePage() {
   useEffect(() => {
     tabsRef.current?.querySelector<HTMLButtonElement>("[aria-pressed='true']")?.scrollIntoView({ inline: "nearest", block: "nearest" });
   }, [panel]);
+
+  if (!ready) return <div className="cm care-page"><p role="status">Loading…</p></div>;
+  if (flags.careSimpleShare) return <CareSharePage />;
 
   return (
     <div className="cm care-page">

@@ -486,3 +486,30 @@
 }
 .acct-section .cm-seg { display: flex; flex-wrap: nowrap; width: 100%; overflow-x: auto; }
 .acct-section .cm-seg button { height: 44px; }
+
+.care-share-head, .care-share-card h3, .care-share-card h4 { margin: 0; }
+.care-share-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.care-share-card { display: grid; gap: 14px; }
+.care-stay, .care-bill { display: grid; gap: 10px; }
+.care-bill dl { display: grid; gap: 6px; margin: 0; }
+.care-bill dl div { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; }
+.care-bill dt { color: var(--gx-muted); }
+.care-audit { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.care-audit li { min-height: 44px; display: flex; align-items: center; }
+.care-extra, .care-assigned { display: grid; gap: 12px; }
+.care-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.care-fold summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 750; }
+.care-date { display: grid; gap: 6px; position: relative; }
+.care-date-btn, .care-date-nav button, .care-date-grid button {
+  min-height: 44px; min-width: 44px; border: 0; border-radius: 12px; font: inherit; cursor: pointer;
+  background: color-mix(in srgb, var(--gx-surface-solid, #fff) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--gx-line);
+}
+.care-date-btn { text-align: left; padding: 0 12px; }
+.care-date-panel {
+  position: absolute; z-index: 5; top: 100%; left: 0; right: 0; display: grid; gap: 8px; padding: 12px;
+  border-radius: 16px; background: var(--gx-surface-solid, #fff); box-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.4);
+}
+.care-date-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.care-date-week, .care-date-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.care-date-grid button[aria-pressed="true"] { background: color-mix(in srgb, var(--gx-accent, #0d9f74) 18%, #fff); }

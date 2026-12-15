@@ -422,3 +422,70 @@ export function sendAccess(status: ClaimStatus, frozen: boolean): { allowed: Car
     note: "Open Claim ownership and submit a claim before sending this horse. A pending claim can share View only.",
   };
 }
+
+export type ShareRole = "trainer" | "vet" | "farrier";
+export type SharePermission = "view" | "add_records";
+export type ShareStatus = "invited" | "active" | "ended";
+
+export type ShareEvent = {
+  id: string;
+  field: string;
+  from: string;
+  to: string;
+  changedBy: string;
+  changedAt: string;
+  needsConfirm: boolean;
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+  canConfirm: boolean;
+};
+
+export type ShareCharge = { id: string; description: string; date: string; amountCents: number; createdAt: string };
+
+export type CareShare = {
+  id: string;
+  horseId: string;
+  role: ShareRole;
+  permission: SharePermission;
+  name: string;
+  email: string;
+  phone: string;
+  accountId: string | null;
+  status: ShareStatus;
+  arrivedAt: string | null;
+  leftAt: string | null;
+  accessAfterLeave: "view" | "end";
+  dayRateCents: number | null;
+  createdAt: string;
+  endedAt: string | null;
+  bill: { days: number; dayRateCents: number | null; subtotalCents: number; extrasCents: number; totalCents: number; rule: string };
+  events: ShareEvent[];
+  charges: ShareCharge[];
+  horseName?: string;
+  breed?: string;
+  ownerName?: string;
+};
+
+export const SHARE_ROLE: Record<ShareRole, string> = { trainer: "Trainer", vet: "Vet", farrier: "Farrier" };
+export const SHARE_PERMISSION: Record<SharePermission, string> = { view: "View only", add_records: "Can add records" };
+export const SHARE_STATUS: Record<ShareStatus, string> = { invited: "Invited", active: "Active", ended: "Ended" };
+
+export function money(cents: number | null | undefined) {
+  if (cents == null) return "—";
+  return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
+
+export const careShare = {
+  list: (horseId: string) => api.get<{ shares: CareShare[]; canInvite: boolean; rule: string }>(`/api/horses/${horseId}/shares`),
+  create: (horseId: string, body: Record<string, unknown>) =>
+    api.post<{ share: CareShare; link: string | null; suggestedText: string | null }>(`/api/horses/${horseId}/shares`, body),
+  remove: (horseId: string, shareId: string) => api.delete<{ ok: true }>(`/api/horses/${horseId}/shares/${shareId}`),
+  stay: (horseId: string, shareId: string, body: Record<string, unknown>) =>
+    api.patch<{ share: CareShare }>(`/api/horses/${horseId}/shares/${shareId}`, body),
+  confirm: (horseId: string, shareId: string) => api.post<{ share: CareShare; confirmed: number }>(`/api/horses/${horseId}/shares/${shareId}/confirm`, {}),
+  charge: (horseId: string, shareId: string, body: { description: string; date: string; amountCents: number }) =>
+    api.post<{ share: CareShare }>(`/api/horses/${horseId}/shares/${shareId}/charges`, body),
+  accept: (horseId: string, shareId: string) => api.post<{ share: CareShare }>(`/api/horses/${horseId}/shares/${shareId}/accept`, {}),
+  acceptToken: (token: string) => api.post<{ share: CareShare }>(`/api/care-shares/accept`, { token }),
+  assigned: () => api.get<{ horses: CareShare[]; rule: string }>(`/api/care-shares/assigned`),
+};

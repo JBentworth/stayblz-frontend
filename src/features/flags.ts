@@ -27,6 +27,8 @@ export type FeatureFlags = {
   catalogAnyHorse: boolean;
   aiMarkings: boolean;
   filingWizard: boolean;
+  /** Care opens on Share. A missing key stays off, so the claim and Send tabs stay as they are. */
+  careSimpleShare: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -46,6 +48,7 @@ const ON: FeatureFlags = {
   catalogAnyHorse: false,
   aiMarkings: true,
   filingWizard: true,
+  careSimpleShare: false,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
@@ -71,6 +74,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.catalogLookup = source.catalogLookup === true || source.FEATURE_CATALOG_LOOKUP === true;
   next.catalogPaywall = source.catalogPaywall === true || source.FEATURE_CATALOG_PAYWALL === true;
   next.catalogAnyHorse = source.catalogAnyHorse === true || source.FEATURE_CATALOG_ANY_HORSE === true;
+  next.careSimpleShare = source.careSimpleShare === true;
   return next;
 }
 
