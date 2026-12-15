@@ -355,7 +355,7 @@ export function SearchSuggestions({
                     <>
                       <strong><Highlight text={hit.sale || catalogDisplayTitle(hit)} query={text} /></strong>
                       <small>Hip {hit.hip}</small>
-                      <small>{hit.sire} × {hit.dam}</small>
+                      <small>{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</small>
                     </>
                   ) : (
                     <>

@@ -50,7 +50,9 @@ export default function CatalogLookupPage() {
     loadCatalogHip(hipId, controller.signal)
       .then((preview) => {
         if (controller.signal.aborted) return;
-        setHip(preview);
+        // Without the facts the page still opens. Waiting for them would leave "Loading" on the screen for good.
+        if (preview) setHip(preview);
+        else setHipError("This catalog hip could not be loaded.");
       })
       .catch((error) => {
         if (!controller.signal.aborted) setHipError(error instanceof Error ? error.message : "This catalog hip could not be loaded.");
@@ -251,7 +253,7 @@ function PreviewFacts({ hip }: { hip: CatalogSuggestion }) {
     <div className="sc-preview-facts">
       <p>{hip.saleName}</p>
       <p><strong>Hip {hip.hip}</strong></p>
-      <p>{hip.sire} × {hip.dam}</p>
+      <p>{[hip.sire, hip.dam].filter(Boolean).join(" × ")}</p>
       {hip.year && <p>{hip.year}</p>}
     </div>
   );

@@ -930,8 +930,10 @@ export function catalogHitLine(hit: CatalogSearchHit): string {
   return `Hip ${hit.hip}${sale ? ` · ${sale}` : ""}`;
 }
 
+/** Some sale lists print only one parent. The line shows what is known. */
 export function catalogPedigreeLine(hit: CatalogSearchHit): string {
-  return `by ${hit.sire} – ${hit.dam}`;
+  if (!hit.sire) return hit.dam ? `out of ${hit.dam}` : "";
+  return hit.dam ? `by ${hit.sire} – ${hit.dam}` : `by ${hit.sire}`;
 }
 
 const UNNAMED_TITLE = /^(?:dark |light )?(?:bay or brown |bay\/br\.? )?(?:filly|colt|mare|gelding|horse|ridgling)$|^(?:bay|brown|chestnut|gray|grey|black|roan|sorrel)\s+(?:filly|colt|mare|gelding)$/i;
@@ -942,7 +944,7 @@ export function catalogDisplayTitle(hit: CatalogSearchHit): string {
   if (given && !UNNAMED_TITLE.test(given)) return given;
   const sex = (/\b(filly|colt|mare|gelding|ridgling)\b/i.exec(given)?.[1] ?? "horse").toLowerCase();
   const year = hit.foalingYear && /^\d{4}$/.test(hit.foalingYear) ? hit.foalingYear : "";
-  const titled = `${hit.sire} – ${hit.dam} ${sex}`;
+  const titled = `${[hit.sire, hit.dam].filter(Boolean).join(" – ")} ${sex}`.trim();
   return year ? `${titled}, ${year}` : titled;
 }
 
@@ -954,6 +956,7 @@ export function catalogMatchTitle(hit: CatalogSearchHit, horseName?: string): st
   const rest = given.toLowerCase().replace(sire.toLowerCase(), "").replace(dam.toLowerCase(), "").replace(/[^a-z0-9]+/g, "");
   const crossTitle = !!(sire && dam && given.toLowerCase().includes(sire.toLowerCase()) && given.toLowerCase().includes(dam.toLowerCase()) && rest.length <= 4);
   const unnamed = !given || UNNAMED_TITLE.test(given) || crossTitle;
+  if (/^unnamed, by /i.test(given)) return horseName?.trim() || given;
   if (!unnamed) return given;
   if (horseName?.trim()) return horseName.trim();
   const cross = [sire, dam].filter(Boolean).join(" – ");
@@ -1181,14 +1184,15 @@ export function catalogProvenance(input: {
   return { line: parts.join(" · "), url };
 }
 
-function suggestionFrom(value: unknown, canConfirm: boolean): CatalogSuggestion | null {
+/** A suggested match needs both parents. A hip the reader opened needs only one (some sale lists print no dam). */
+function suggestionFrom(value: unknown, canConfirm: boolean, needsBoth = true): CatalogSuggestion | null {
   const bag = record(value);
   if (!bag) return null;
   if (bag.status === "rejected" || bag.match === "rejected") return null;
   const id = catalogRecordId(bag.hipIndexId ?? bag.hip_index_id) || catalogRecordId(bag.id) || catalogRecordId(bag.hipId ?? bag.hip_id);
   const sire = str(bag.sire);
   const dam = str(bag.dam);
-  if (!id || !sire || !dam) return null;
+  if (!id || (needsBoth ? !sire || !dam : !sire && !dam)) return null;
   const sale = record(bag.sale);
   return {
     id,
@@ -1270,7 +1274,7 @@ export async function loadCatalogHip(id: string, signal?: AbortSignal): Promise<
   if (!id || isCatalogUrl(id)) return null;
   const body = await api.get<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}`, { signal });
   const bag = record(body);
-  return suggestionFrom(record(bag?.hip) ?? record(bag?.preview) ?? body, false);
+  return suggestionFrom(record(bag?.hip) ?? record(bag?.preview) ?? body, false, false);
 }
 
 export async function confirmCatalogHip(id: string, accept: boolean): Promise<void> {

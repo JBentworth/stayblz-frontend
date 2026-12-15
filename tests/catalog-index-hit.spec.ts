@@ -79,3 +79,46 @@ test("an index hit with an empty catalog page id is kept and opens that hip", as
   await expect(page.getByText("Dark Bay or Brown Filly")).toBeVisible();
   await expect(page.getByRole("heading", { name: "We couldn't open this catalog page" })).toHaveCount(0);
 });
+
+test("a hip whose sale list prints no dam still opens its page", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") {
+      return route.fulfill({ json: { user: { id: ME, username: "demo", displayName: "Demo Owner", role: "member" }, passSeconds: 3600 } });
+    }
+    if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogPaywall: false } });
+    if (path === `/api/catalog-hips/${HIP}`) {
+      return route.fulfill({ json: { id: HIP, sire: "Vekoma", dam: "", hip: "41", saleName: "January Horses of All Ages", year: "2025" } });
+    }
+    if (path === `/api/catalog-hips/${HIP}/page`) {
+      return route.fulfill({
+        json: {
+          state: "page",
+          page: { id: "page-41", hip: "41", title: "Unnamed, by Vekoma", saleName: "January Horses of All Ages", sire: "Vekoma", dam: "", pedigree: { subject: "Unnamed", sire: { name: "Vekoma" } } },
+        },
+      });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.goto(`/auction/catalog/hip/${HIP}`);
+  await expect(page.getByText("January Horses of All Ages").first()).toBeVisible();
+  await expect(page.getByText("Vekoma").first()).toBeVisible();
+  await expect(page.locator(".sc-lookup-status")).toHaveCount(0);
+});
+
+test("a catalog line names only the parents that are known", async ({ page }) => {
+  await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
+  await page.goto("/login");
+  const words = await page.evaluate(async (hit) => {
+    const module = "/src/components/auction/saleCatalog.ts";
+    const { catalogDisplayTitle, catalogMatchTitle, catalogPedigreeLine } = await import(/* @vite-ignore */ module);
+    return [
+      catalogPedigreeLine(hit),
+      catalogPedigreeLine({ ...hit, dam: "" }),
+      catalogDisplayTitle({ ...hit, dam: "", displayName: "Bay filly", foalingYear: "2022" }),
+      catalogMatchTitle({ ...hit, dam: "", displayName: "Unnamed, by Omaha Beach" }, "Sota Summers"),
+      catalogMatchTitle({ ...hit, dam: "", displayName: "Unnamed, by Omaha Beach" }),
+    ];
+  }, omahaBeach);
+  expect(words).toEqual(["by Omaha Beach – Blenheim Palace", "by Omaha Beach", "Omaha Beach filly, 2022", "Sota Summers", "Unnamed, by Omaha Beach"]);
+});
