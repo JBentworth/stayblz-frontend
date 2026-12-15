@@ -20,6 +20,7 @@
 .cm-papers-empty { display: flex; flex-direction: column; gap: 12px; }
 .cm-papers-empty p { line-height: 1.55; }
 .cm-papers-starts { display: flex; flex-wrap: wrap; gap: 8px; }
+.cm-papers-starts .cm-btn { min-height: 44px; height: auto; }
 
 .cm-papers-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .cm-paper {

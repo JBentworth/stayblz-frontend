@@ -5,7 +5,7 @@
   /* Room under the form, plus a scroll margin taller than the tab bar, so the
      last field and the submit button can scroll fully above the nav. */
   .care-page {
-    padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px);
   }
   .care-page :is(input, textarea, button, .care-option, .care-seg, .cm-btn) {
     scroll-margin-bottom: calc(128px + env(safe-area-inset-bottom, 0px));
@@ -56,6 +56,13 @@
 .care-page .cm-btn,
 .breed-picker .cm-btn,
 .dc-forms > li > .cm-btn { min-height: 44px; height: auto; }
+.care-page .cm-field :is(input, select) { min-height: 44px; }
+.care-page .care-note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 2px;
+}
 .dc-vault .cm-seg button { height: 44px; min-height: 44px; }
 .care-skel, .reg-skel { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .care-skel li, .reg-skel li { display: grid; gap: 8px; min-height: 64px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--gx-field, #eef2f7) 80%, transparent); }
@@ -361,6 +368,7 @@
 .breed-confirm { display: grid; gap: 8px; justify-items: start; }
 .breed-nudge {
   margin: 0; padding: 10px 12px; border: 0; border-radius: 14px; width: 100%;
+  min-height: 44px; display: flex; align-items: center;
   text-align: left; font: inherit; font-size: 0.84rem; line-height: 1.4; cursor: pointer;
   color: #6e5424;
   background: color-mix(in srgb, #c5a468 16%, var(--gx-surface-solid, #fff));

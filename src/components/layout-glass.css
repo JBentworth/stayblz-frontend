@@ -263,7 +263,7 @@ html[data-theme="dark"] .gx-layer,
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 44px;
+  height: 52px;
   padding: 0 5px 0 14px;
   border-radius: 999px;
   background: var(--gx-field);
@@ -305,7 +305,8 @@ html[data-theme="dark"] .gx-layer,
 .gx-search:focus-within .gx-kbd,
 .gx-search input:not(:placeholder-shown) ~ .gx-kbd { display: none; }
 .gx-search-go {
-  height: 34px;
+  height: 44px;
+  min-height: 44px;
   padding: 0 16px;
   border: 0;
   border-radius: 999px;
@@ -397,6 +398,14 @@ html[data-theme="dark"] .gx-layer,
   cursor: pointer;
   flex: none;
 }
+.gx-theme::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -5px;
+  bottom: -5px;
+}
 .gx-theme-track {
   position: absolute;
   inset: 0;
@@ -433,6 +442,7 @@ html[data-theme="dark"] .gx-layer,
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
   padding: 4px 14px 4px 4px;
   margin-left: 4px;
   border-radius: 999px;
@@ -511,7 +521,7 @@ html[data-theme="dark"] .gx-layer,
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 10px;
   border: 0;
   border-radius: var(--gx-radius-sm);
@@ -846,7 +856,10 @@ html[data-theme="dark"] .gx-layer,
 }
 .gx-footer-links { display: flex; flex-wrap: wrap; gap: 4px; }
 .gx-footer-links a {
-  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
   border-radius: 999px;
   color: var(--gx-text-2);
   text-decoration: none;
@@ -992,7 +1005,7 @@ html[data-theme="dark"] .gx-layer,
   .gx-main {
     grid-column: 1;
     /* Extra room past the tab bar so the footer links clear it after the page is scrolled to the end. */
-    padding: 14px 12px calc(var(--gx-tabbar-space) + 28px);
+    padding: 14px 12px calc(86px + env(safe-area-inset-bottom, 0px) + 24px);
   }
   .gx-main.is-app {
     height: calc(100dvh - var(--gx-header-h) - 8px - env(safe-area-inset-top));
