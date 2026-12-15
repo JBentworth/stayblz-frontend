@@ -8,10 +8,10 @@ test.use({ timezoneId: "Asia/Manila", launchOptions: FAKE_MEDIA.launchOptions, p
 /** Load one of the app's own modules (Vite serves the source) inside this Manila-zoned browser. */
 async function inBrowser<T>(page: Page, fn: string): Promise<T> {
   return page.evaluate(async (code) => {
-    const time = await import("/src/appTime.ts");
-    const chat = await import("/src/components/messenger/format.tsx");
-    const paddock = await import("/src/components/paddock/time.ts");
-    const schedule = await import("/src/components/messenger/scheduleApi.ts");
+    const time = await import("../src/appTime.ts");
+    const chat = await import("../src/components/messenger/format.tsx");
+    const paddock = await import("../src/components/paddock/time.ts");
+    const schedule = await import("../src/components/messenger/scheduleApi.ts");
     // eslint-disable-next-line no-new-func
     return new Function("time", "chat", "paddock", "schedule", `return (${code})`)(time, chat, paddock, schedule);
   }, fn);
@@ -52,7 +52,7 @@ test("Paddock on a Manila device shows meeting times in Mountain Time", async ({
   await page.goto("/status");
   // Tomorrow 9:00 AM in Utah.
   const start = await page.evaluate(async () => {
-    const t = await import("/src/appTime.ts");
+    const t = await import("../src/appTime.ts");
     const p = t.zoneParts(Date.now());
     return new Date(t.zonedTime(p.year, p.month, p.day + 1, 9, 0)).toISOString();
   });
@@ -62,7 +62,7 @@ test("Paddock on a Manila device shows meeting times in Mountain Time", async ({
   // The header clock (every signed-in page) ticks in Utah time too, never the device's Manila time.
   const clock = page.locator("header .gx-clock");
   await expect(clock).toContainText(/M[SD]T/);
-  const utahNow = await page.evaluate(async () => (await import("/src/appTime.ts")).fmt(Date.now(), { hour: "numeric", minute: "2-digit" }));
+  const utahNow = await page.evaluate(async () => (await import("../src/appTime.ts")).fmt(Date.now(), { hour: "numeric", minute: "2-digit" }));
   await expect(clock).toContainText(utahNow.replace(/ [AP]M$/, ""));
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Schedule a meeting" }).getByText(/Times are in Mountain Time \(Utah, M[SD]T\)/)).toBeVisible();

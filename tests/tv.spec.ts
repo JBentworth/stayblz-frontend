@@ -632,3 +632,313 @@ for (const width of [320, 375, 414]) {
     expect(Math.abs(video.height - (video.width * 9) / 16)).toBeLessThan(2);
   });
 }
+
+/* ---------- Broadcast search: what the card shows, words in any order ---------- */
+
+// Finger Lakes, as on the live Replays list: the card reads "Tuesday race card", "Tue, Nov 24, 2026", "Finger Lakes",
+// but the raw YouTube title says none of that. A single-race clip from the same day names a horse in its title.
+const FL = "UCrz1qpBkxIfPzgirQwLMgtw";
+const FL_CARD = {
+  id: "FLtue24card",
+  channelId: FL,
+  title: "Finger Lakes Racing | Live Stream 11-24-2026",
+  kind: "card",
+  heading: "Tuesday race card",
+  publishedAt: "2026-11-25T03:12:00.000Z",
+  raceDay: "2026-11-24",
+  races: 9,
+  firstPost: "1:30 PM",
+  highlight: null,
+  description: "9 Races starting at 1:30 PM.",
+  views: 47453,
+  durationSec: 27703,
+  wasLive: true,
+};
+const FL_RACE = {
+  id: "FLrace05xyz",
+  channelId: FL,
+  title: "Finger Lakes Race 5 - November 24, 2026 - Lucky Strike Again",
+  kind: "race",
+  heading: "Finger Lakes Race 5 - November 24, 2026 - Lucky Strike Again",
+  publishedAt: "2026-11-24T21:40:00.000Z",
+  raceDay: "2026-11-24",
+  races: null,
+  firstPost: null,
+  highlight: null,
+  description: "",
+  views: 312,
+  durationSec: 140,
+  wasLive: false,
+};
+const SEARCH_YT = {
+  status: 200,
+  json: {
+    channels: [
+      ...YT.json.channels,
+      { id: FL, name: "Finger Lakes", url: `https://www.youtube.com/channel/${FL}`, track: "Finger Lakes Gaming & Racetrack", breed: "Thoroughbred", streamsCards: true },
+    ],
+    videos: [FL_CARD, FL_RACE, ...YT.json.videos],
+  },
+};
+
+const replaysRegion = (page: Page) => page.getByRole("region", { name: "Replays" });
+const replayCards = (page: Page) => replaysRegion(page).locator(".tvg-card:not(.tvg-skeleton)");
+const finderRegion = (page: Page) => page.getByRole("region", { name: "Horse finder" });
+// The TV page's own search (the site header has another Search box).
+const tvSearch = (page: Page) => page.locator("form.tvg-search");
+
+async function openSearch(page: Page, query: string, extra = "") {
+  await mockTv(page, { youtube: SEARCH_YT });
+  await stubYouTube(page);
+  await page.goto(`/tv?tab=replays&horse=${encodeURIComponent(query)}${extra}`);
+}
+
+test("search: the card heading finds the broadcast", async ({ page }) => {
+  await openSearch(page, "Tuesday race card");
+  await expect(replayCards(page)).toHaveCount(1);
+  await expect(replaysRegion(page).getByRole("heading", { name: "Tuesday race card" })).toBeVisible();
+  await expect(page.locator(".tvg-count")).toContainText("1 video from all channels matching “Tuesday race card”");
+});
+
+test("search: channel name and track name find the channel's broadcasts", async ({ page }) => {
+  await openSearch(page, "Finger Lakes");
+  await expect(replayCards(page)).toHaveCount(2);
+  await expect(replaysRegion(page).getByRole("heading", { name: "Tuesday race card" })).toBeVisible();
+  await expect(replaysRegion(page).getByRole("heading", { name: "Sunday night card" })).toHaveCount(0);
+
+  await tvSearch(page).getByRole("searchbox", { name: "Search for a horse in live races and replays" }).fill("Gaming Racetrack");
+  await tvSearch(page).getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/horse=Gaming\+Racetrack/);
+  await expect(replayCards(page)).toHaveCount(2);
+});
+
+test("search: the date as the card shows it, the long form and the ISO form all match", async ({ page }) => {
+  await openSearch(page, "Tue, Nov 24, 2026");
+  await expect(replayCards(page)).toHaveCount(2);
+  for (const query of ["November 24", "Nov 24th", "2026-11-24", "11/24/2026"]) {
+    await page.goto(`/tv?tab=replays&horse=${encodeURIComponent(query)}`);
+    await expect(replayCards(page), query).toHaveCount(2);
+    await expect(replaysRegion(page).getByRole("heading", { name: "Sunday night card" }), query).toHaveCount(0);
+  }
+});
+
+test("search: words match in any order", async ({ page }) => {
+  await openSearch(page, "card race Tuesday");
+  await expect(replayCards(page)).toHaveCount(1);
+  await expect(replaysRegion(page).getByRole("heading", { name: "Tuesday race card" })).toBeVisible();
+});
+
+test("search: heading and date together find the Finger Lakes card (the reported search)", async ({ page }) => {
+  await openSearch(page, "Tuesday race card Tue, Nov 24, 2026");
+  await expect(replayCards(page)).toHaveCount(1);
+  await expect(replaysRegion(page).getByRole("heading", { name: "Tuesday race card" })).toBeVisible();
+  await expect(replaysRegion(page).getByText("No broadcasts match.")).toHaveCount(0);
+});
+
+test("search: with no type picked it looks through every type, not only race cards", async ({ page }) => {
+  await openSearch(page, "Lucky Strike");
+  await expect(page.getByRole("button", { name: "Everything", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).not.toHaveURL(/type=/);
+  await expect(replayCards(page)).toHaveCount(1);
+  await expect(replaysRegion(page).locator(".tvg-card .tvg-thumb-top")).toContainText("Race replay");
+});
+
+test("search: a type picked by the viewer still applies", async ({ page }) => {
+  await openSearch(page, "Finger Lakes", "&type=card");
+  await expect(page.getByRole("button", { name: "Race cards", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(replayCards(page)).toHaveCount(1);
+  await expect(replaysRegion(page).getByRole("heading", { name: "Tuesday race card" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Single races", exact: true }).click();
+  await expect(page).toHaveURL(/type=race/);
+  await expect(replayCards(page)).toHaveCount(1);
+  await expect(replaysRegion(page).locator(".tvg-card .tvg-thumb-top")).toContainText("Race replay");
+});
+
+test("no search: All channels still opens on race cards; clearing a search goes back to it", async ({ page }) => {
+  await mockTv(page, { youtube: SEARCH_YT });
+  await stubYouTube(page);
+  await page.goto("/tv?tab=replays");
+  await expect(page.getByRole("button", { name: "Race cards", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".tvg-count")).toContainText("2 race cards from all channels");
+
+  await tvSearch(page).getByRole("searchbox", { name: "Search for a horse in live races and replays" }).fill("Lucky Strike");
+  await tvSearch(page).getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Everything", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(replayCards(page)).toHaveCount(1);
+  await tvSearch(page).getByRole("button", { name: "Clear search" }).click();
+  await expect(page).not.toHaveURL(/horse=/);
+  await expect(page.getByRole("button", { name: "Race cards", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".tvg-count")).toContainText("2 race cards from all channels");
+});
+
+test("horse finder: matching broadcasts are not horse matches, and lead to Replays", async ({ page }) => {
+  await openSearch(page, "Tuesday race card Tue, Nov 24, 2026", `&yt=${CH}`);
+  const finder = finderRegion(page);
+  await expect(finder).toContainText("No horse in a live race or replay is named “Tuesday race card Tue, Nov 24, 2026”.");
+  await expect(finder.locator(".tvg-finder-list")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Not found yet" })).toHaveCount(0);
+  const broadcasts = finder.getByRole("group", { name: "Matching broadcasts" });
+  await expect(broadcasts).toContainText("1 broadcast matches “Tuesday race card Tue, Nov 24, 2026”");
+
+  // Los Alamitos is picked, which hides the match: the button clears the channel so the match shows.
+  await expect(replayCards(page)).toHaveCount(0);
+  await broadcasts.getByRole("button", { name: "See matching replays" }).click();
+  await expect(page).toHaveURL(/tab=replays/);
+  await expect(page).not.toHaveURL(/yt=/);
+  await expect(replayCards(page)).toHaveCount(1);
+  await expect(replaysRegion(page).getByRole("heading", { name: "Tuesday race card" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Replays", exact: true })).toBeInViewport();
+});
+
+test("horse finder: Not found yet only when no horse and no broadcast matches", async ({ page }) => {
+  await openSearch(page, "Zzyzx Nowhere");
+  const finder = finderRegion(page);
+  await expect(finder).toContainText("Nothing in a live race or replay is named “Zzyzx Nowhere”.");
+  await expect(page.getByRole("region", { name: "Not found yet" })).toBeVisible();
+  await expect(finder.getByRole("group", { name: "Matching broadcasts" })).toHaveCount(0);
+  await expect(replaysRegion(page).getByText("No broadcasts match.")).toBeVisible();
+});
+
+/* ---------- Typing in the search box: no lost letters; Clear and Back/Forward still drive the box ---------- */
+
+// About as many broadcasts as production loads (22 channels × 15), so each address update takes real work.
+const MANY_YT = {
+  status: 200,
+  json: {
+    channels: SEARCH_YT.json.channels,
+    videos: [
+      ...SEARCH_YT.json.videos,
+      ...Array.from({ length: 330 }, (_, i) => ({
+        ...FL_RACE,
+        id: `vid${String(i).padStart(8, "0")}`,
+        title: `Finger Lakes Race ${(i % 10) + 1} - clip ${i}`,
+        heading: `Finger Lakes Race ${(i % 10) + 1} - clip ${i}`,
+        description: "Pick 6 carryover and late Pick 4.",
+      })),
+    ],
+  },
+};
+const searchBox = (page: Page) => tvSearch(page).getByRole("searchbox", { name: "Search for a horse in live races and replays" });
+
+for (const delay of [150, 250, 300, 400]) {
+  test(`typing "november" one key every ${delay}ms keeps every letter`, async ({ page }) => {
+    await mockTv(page, { youtube: MANY_YT });
+    await stubYouTube(page);
+    await page.goto("/tv?tab=replays");
+    await expect(page.locator(".tvg-count")).toBeVisible();
+    await searchBox(page).click();
+    await searchBox(page).pressSequentially("november", { delay });
+    // The box's own address updates never take letters back out of the box.
+    await expect(page).toHaveURL(/horse=november(&|$)/);
+    await expect(searchBox(page)).toHaveValue("november");
+  });
+}
+
+test("search box: Clear search empties the box and the address, and typing works again after", async ({ page }) => {
+  await mockTv(page, { youtube: SEARCH_YT });
+  await stubYouTube(page);
+  await page.goto("/tv?tab=replays");
+  await searchBox(page).fill("november");
+  await expect(page).toHaveURL(/horse=november/);
+  await expect(finderRegion(page)).toBeVisible();
+
+  await tvSearch(page).getByRole("button", { name: "Clear search" }).click();
+  await expect(searchBox(page)).toHaveValue("");
+  await expect(page).not.toHaveURL(/horse=/);
+  await expect(finderRegion(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Race cards", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  await searchBox(page).pressSequentially("lucky", { delay: 250 });
+  await expect(page).toHaveURL(/horse=lucky(&|$)/);
+  await expect(searchBox(page)).toHaveValue("lucky");
+});
+
+test("search box: Back and Forward bring back each entry's search", async ({ page }) => {
+  await mockTv(page, { youtube: SEARCH_YT });
+  await stubYouTube(page);
+  await page.goto("/tv?tab=replays");
+  await searchBox(page).fill("november");
+  await expect(page).toHaveURL(/horse=november/);
+
+  // Watching a replay adds a history entry; a new search then replaces that entry's ?horse=.
+  await page.getByRole("button", { name: /Watch replay: Tuesday race card/ }).click();
+  await expect(page).toHaveURL(/watch=FLtue24card/);
+  await searchBox(page).fill("Lucky Strike");
+  await expect(page).toHaveURL(/horse=Lucky\+Strike/);
+
+  await page.goBack();
+  await expect(page).not.toHaveURL(/watch=/);
+  await expect(page).toHaveURL(/horse=november/);
+  await expect(searchBox(page)).toHaveValue("november");
+
+  await page.goForward();
+  await expect(page).toHaveURL(/watch=FLtue24card/);
+  await expect(page).toHaveURL(/horse=Lucky\+Strike/);
+  await expect(searchBox(page)).toHaveValue("Lucky Strike");
+});
+
+/* ---------- Matching rules: partial words, filler words, dates kept to the broadcast's own date ---------- */
+
+test("search: words of 4+ letters match inside a word; shorter words and numbers don't", async ({ page }) => {
+  // "lamitos" is inside "Alamitos": the Los Alamitos card and preview show.
+  await openSearch(page, "lamitos");
+  await expect(replayCards(page)).toHaveCount(2);
+  await expect(replaysRegion(page).getByRole("heading", { name: "Sunday night card" })).toBeVisible();
+  // "ace" (3 letters) must start a word, so "race" doesn't count; "202" must be a whole number, so "2026" doesn't.
+  for (const query of ["ace", "202"]) {
+    await page.goto(`/tv?tab=replays&horse=${encodeURIComponent(query)}`);
+    await expect(replaysRegion(page).getByText("No broadcasts match."), query).toBeVisible();
+  }
+});
+
+test("search: filler words are left out, unless they're all that was typed", async ({ page }) => {
+  // "for" and "the" appear nowhere on the Finger Lakes card; left out, the rest still finds it.
+  await openSearch(page, "race card for the Finger Lakes");
+  await expect(replayCards(page)).toHaveCount(1);
+  await expect(replaysRegion(page).getByRole("heading", { name: "Tuesday race card" })).toBeVisible();
+  // Only filler typed: it is searched as typed, not dropped (which would list everything).
+  await page.goto("/tv?tab=replays&horse=the");
+  await expect(replayCards(page)).toHaveCount(1);
+  await expect(replaysRegion(page).getByRole("heading", { name: "Preview show" })).toBeVisible();
+});
+
+test("search: date words must be the broadcast's own date, not numbers elsewhere on its card", async ({ page }) => {
+  // The Nov 24 clip of race 5 is not a Nov 5 broadcast.
+  await openSearch(page, "Nov 5");
+  await expect(replaysRegion(page).getByText("No broadcasts match.")).toBeVisible();
+  // "Race 5" is card text and "November 24" is the date: only that clip matches.
+  await page.goto(`/tv?tab=replays&horse=${encodeURIComponent("Race 5 November 24")}`);
+  await expect(replayCards(page)).toHaveCount(1);
+  await expect(replaysRegion(page).locator(".tvg-card .tvg-thumb-top")).toContainText("Race replay");
+  // A weekday has to be the broadcast's own weekday (Nov 24, 2026 was a Tuesday).
+  await page.goto(`/tv?tab=replays&horse=${encodeURIComponent("Sunday 24")}`);
+  await expect(replaysRegion(page).getByText("No broadcasts match.")).toBeVisible();
+});
+
+test("horse finder: the broadcast count is what Replays shows after See matching replays", async ({ page }) => {
+  // Red Shores is picked, and it holds only 1 of the 5 November broadcasts.
+  await openSearch(page, "November", `&yt=${CH2}`);
+  await expect(replayCards(page)).toHaveCount(1);
+  const broadcasts = finderRegion(page).getByRole("group", { name: "Matching broadcasts" });
+  await expect(broadcasts).toContainText("5 broadcasts match “November”");
+  await broadcasts.getByRole("button", { name: "See matching replays" }).click();
+  await expect(page).not.toHaveURL(/yt=/);
+  await expect(replayCards(page)).toHaveCount(5);
+  await expect(page.locator(".tvg-count")).toContainText("5 videos from all channels");
+});
+
+for (const width of [320, 375]) {
+  test(`phone ${width}px: the matching-broadcasts card wraps on screen with a 44px button`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await openSearch(page, "Finger Lakes Gaming Racetrack Tuesday race card November");
+    const card = finderRegion(page).getByRole("group", { name: "Matching broadcasts" });
+    await expect(card).toBeVisible();
+    await noOverflow(page);
+    const box = (await card.boundingBox())!;
+    const button = (await card.getByRole("button", { name: "See matching replays" }).boundingBox())!;
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(button.x).toBeGreaterThanOrEqual(box.x);
+    expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  });
+}

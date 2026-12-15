@@ -27,7 +27,7 @@ import SearchMiss from "../components/community/SearchMiss";
 import "../components/overview/overview.css";
 import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
-import { fmt, fmtDate, fmtDay } from "../appTime";
+import { fmt, fmtDate, fmtDay, zoneDateInput } from "../appTime";
 import { WorkoutShelf } from "../components/tv/WorkoutRows";
 import { TilePreview } from "../components/tv/TilePreview";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
@@ -96,6 +96,151 @@ const watchers = (n: number | null) => (n === null ? null : `${new Intl.NumberFo
 const startTime = (iso: string) =>
   fmt(iso, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 const raceDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? fmtDay(iso) : fmtDate(iso));
+
+/* ---------- Broadcast search ---------- */
+/** The chip each kind of broadcast shows on its card. */
+const KIND_LABEL: Record<YouTubeVideo["kind"], string> = { card: "Full card", race: "Race replay", preview: "Preview", video: "" };
+
+/** Small words a search can leave out ("race card at Finger Lakes"). Kept when nothing else was typed. */
+const FILLER = new Set(["at", "the", "of", "in", "on", "for", "a", "an", "and"]);
+const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const WEEKDAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+/** Strips st/nd/rd/th from numbers in normalized text: "24th" → "24". */
+const plainNumbers = (text: string) => text.replace(/\b(\d+)(?:st|nd|rd|th)\b/g, "$1");
+
+/** A search as normalized words: "Tue, Nov 24th at" → ["tue", "nov", "24"]. Filler words drop out unless they are all there is. */
+function searchWords(query: string) {
+  const words = plainNumbers(normalize(query)).split(" ").filter(Boolean);
+  const kept = words.filter((w) => !FILLER.has(w));
+  return kept.length ? kept : words;
+}
+
+/**
+ * The month or weekday a word names ("nov", "november", "tues"), or null. `sure` is false for a short form or "may":
+ * those are also ordinary words ("Del Mar", "Sun Ray") and only count as a date beside a day number.
+ */
+function calendarWord(word: string, names: string[]) {
+  if (word.length < 3) return null;
+  const index = names.findIndex((name) => name.startsWith(word));
+  return index < 0 ? null : { index, sure: word === names[index] && word !== "may" };
+}
+
+/** A search split in two: date parts, which must be the broadcast's own date, and words, which may match any card text. */
+type BroadcastSearch = { words: string[]; dates: string[]; years: number[]; months: number[]; days: number[]; weekdays: number[] };
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const isoDayOf = (y: number, m: number, d: number) => (m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${pad2(m)}-${pad2(d)}` : null);
+
+/**
+ * Reads the date in a search so it is matched against the broadcast's date, not its other text ("Nov 5" must not
+ * match a Nov 24 clip of race 5). Dates: "2026-11-24", "11/24/2026", month and weekday names ("Tue, Nov 24th",
+ * "24 November", "Tuesday"), day numbers beside them and, with any of those, a year. A short form ("Mar", "Sun")
+ * stays an ordinary word unless a day number is next to it. Everything else is matched as card text.
+ */
+function parseBroadcastSearch(query: string): BroadcastSearch {
+  const dates: string[] = [];
+  const take = (all: string, y: number, m: number, d: number) => {
+    const iso = isoDayOf(y, m, d);
+    if (!iso) return all;
+    dates.push(iso);
+    return " ";
+  };
+  const rest = query
+    .replace(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/g, (all, y, m, d) => take(all, +y, +m, +d))
+    .replace(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b/g, (all, m, d, y: string) => take(all, y.length === 2 ? 2000 + +y : +y, +m, +d));
+  const words = searchWords(rest);
+  const month = words.map((w) => calendarWord(w, MONTH_NAMES));
+  const weekday = words.map((w) => calendarWord(w, WEEKDAY_NAMES));
+  const isDay = (i: number) => /^\d{1,2}$/.test(words[i] ?? "") && +words[i] >= 1 && +words[i] <= 31;
+  const beside = (i: number, test: (j: number) => boolean) => test(i - 1) || test(i + 1);
+  const dateMonth = words.map((_, i) => !!month[i] && (month[i]!.sure || beside(i, isDay)));
+  const dateWeekday = words.map((_, i) => !!weekday[i] && (weekday[i]!.sure || beside(i, (j) => isDay(j) || dateMonth[j])));
+  // A month, or a weekday with no month beside it, takes one day number: the one after it ("November 24"), else the
+  // one before ("24 November"). Other numbers stay card text: in "Race 5 November 24" the 5 is the race.
+  const dateDay = words.map(() => false);
+  const takeDay = (i: number) => {
+    if (isDay(i + 1) && !dateDay[i + 1]) dateDay[i + 1] = true;
+    else if (isDay(i - 1) && !dateDay[i - 1]) dateDay[i - 1] = true;
+  };
+  words.forEach((_, i) => {
+    if (dateMonth[i] || (dateWeekday[i] && !beside(i, (j) => dateMonth[j]))) takeDay(i);
+  });
+  const anyDate = dates.length > 0 || [...dateMonth, ...dateDay, ...dateWeekday].includes(true);
+  const search: BroadcastSearch = { words: [], dates, years: [], months: [], days: [], weekdays: [] };
+  words.forEach((w, i) => {
+    if (dateMonth[i]) search.months.push(month[i]!.index + 1);
+    else if (dateWeekday[i]) search.weekdays.push(weekday[i]!.index);
+    else if (dateDay[i]) search.days.push(+w);
+    else if (anyDate && /^(19|20)\d{2}$/.test(w)) search.years.push(+w);
+    else search.words.push(w);
+  });
+  return search;
+}
+
+const hasDateParts = (s: BroadcastSearch) =>
+  s.dates.length + s.years.length + s.months.length + s.days.length + s.weekdays.length > 0;
+const searchIsEmpty = (s: BroadcastSearch) => !s.words.length && !hasDateParts(s);
+
+/** A broadcast ready for search: its card text, normalized, and its date (race day, else publish day in Mountain time). */
+type BroadcastIndex = { text: string; date: { iso: string; y: number; m: number; d: number; weekday: number } | null };
+
+/**
+ * Everything a broadcast card shows, normalized for search: the YouTube title and description, the heading
+ * ("Tuesday race card"), channel and track, the date as the card shows it ("Tue, Nov 24, 2026") plus the long,
+ * ISO and numeric forms ("Tuesday, November 24, 2026", "2026-11-24", "11/24/2026"), and the kind chip.
+ * The date is the race day when the title names one, else the publish date in Stayblz (Mountain) time, as on the card.
+ */
+function broadcastIndex(v: YouTubeVideo, channel: YouTubeChannel | undefined): BroadcastIndex {
+  const day = v.raceDay ?? zoneDateInput(v.publishedAt);
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(day);
+  const dates = valid
+    ? [
+        day,
+        fmtDay(day, { weekday: "long", month: "long", day: "numeric", year: "numeric" }),
+        fmtDay(day, { weekday: "short", month: "short", day: "numeric", year: "numeric" }),
+        fmtDay(day, { month: "numeric", day: "numeric", year: "numeric" }),
+      ]
+    : [];
+  const text = plainNumbers(
+    normalize(
+      [v.title, v.heading, v.description, v.highlight, channel?.name, channel?.track, broadcastDate(v), ...dates, KIND_LABEL[v.kind]]
+        .filter(Boolean)
+        .join(" "),
+    ),
+  );
+  if (!valid) return { text, date: null };
+  const [y, m, d] = day.split("-").map(Number);
+  return { text, date: { iso: day, y, m, d, weekday: new Date(Date.UTC(y, m - 1, d)).getUTCDay() } };
+}
+
+/**
+ * One search word in card text (normalized, padded with spaces). Numbers must be whole ("24" is not "2024");
+ * words of 4+ letters may sit inside a word ("lamitos" finds "Los Alamitos"); shorter ones must start a word
+ * ("on" does not find "racing").
+ */
+function wordFound(padded: string, word: string) {
+  if (/^\d+$/.test(word)) return padded.includes(` ${word} `);
+  if (word.length >= 4) return padded.includes(word);
+  return padded.includes(` ${word}`);
+}
+
+/** Every date part names the broadcast's own date, and every other word is somewhere in its card text. */
+function matchesBroadcast(b: BroadcastIndex, s: BroadcastSearch) {
+  if (hasDateParts(s)) {
+    const d = b.date;
+    if (!d) return false;
+    if (
+      !s.dates.every((x) => x === d.iso) ||
+      !s.years.every((x) => x === d.y) ||
+      !s.months.every((x) => x === d.m) ||
+      !s.days.every((x) => x === d.d) ||
+      !s.weekdays.every((x) => x === d.weekday)
+    )
+      return false;
+  }
+  const padded = ` ${b.text} `;
+  return s.words.every((w) => wordFound(padded, w));
+}
 
 /* ---------- Icons ---------- */
 const I = {
@@ -218,11 +363,52 @@ export default function StayblzTV() {
   const [params, setParams] = useSearchParams();
   const urlHorse = (params.get("horse") ?? "").slice(0, 60);
   const [horse, setHorse] = useState(urlHorse);
-  useEffect(() => setHorse((typed) => (typed.trim() === urlHorse ? typed : urlHorse)), [urlHorse]);
+  /**
+   * Search values this box wrote to the address that haven't come back yet. When one comes back it is the box's own
+   * write, and the box may already hold newer letters typed meanwhile, so it is left alone. Any other change of
+   * ?horse= (Back/Forward, Clear search, a link) still replaces what the box shows.
+   */
+  const sentHorse = useRef<string[]>([]);
+  /** The search box's pending 250ms address write, so Back/Forward can cancel it at once. */
+  const pendingWrite = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const own = sentHorse.current.indexOf(urlHorse);
+    if (own >= 0) {
+      sentHorse.current = sentHorse.current.slice(own + 1);
+      return;
+    }
+    sentHorse.current = [];
+    setHorse((typed) => (typed.trim() === urlHorse ? typed : urlHorse));
+  }, [urlHorse]);
+  /**
+   * Back/Forward: show the restored entry's search straight from the address. React Router can render two quick
+   * history changes as one, so ?horse= may look unchanged to the effect above and the box would keep the old text.
+   */
+  useEffect(() => {
+    const onHistoryMove = () => {
+      window.clearTimeout(pendingWrite.current); // first: an older write must never land on the restored entry
+      pendingWrite.current = undefined;
+      sentHorse.current = [];
+      const restored = (new URLSearchParams(window.location.search).get("horse") ?? "").slice(0, 60);
+      setHorse((typed) => (typed.trim() === restored ? typed : restored));
+    };
+    window.addEventListener("popstate", onHistoryMove);
+    return () => window.removeEventListener("popstate", onHistoryMove);
+  }, []);
   useEffect(() => {
     if (horse.trim() === urlHorse) return;
-    const t = window.setTimeout(() => setParam({ horse: horse.trim() }), 250);
-    return () => window.clearTimeout(t);
+    const t = window.setTimeout(() => {
+      pendingWrite.current = undefined;
+      const next = horse.trim();
+      if ((liveParams().get("horse") ?? "") === next) return; // address already says this
+      sentHorse.current.push(next);
+      setParam({ horse: next });
+    }, 250);
+    pendingWrite.current = t;
+    return () => {
+      window.clearTimeout(t);
+      if (pendingWrite.current === t) pendingWrite.current = undefined;
+    };
   }, [horse]);
   const track = params.get("track") ?? "";
   const surface = params.get("surface") ?? "";
@@ -231,8 +417,14 @@ export default function StayblzTV() {
   /** Broadcast type filter (?type=): "all" or a video kind. */
   const typeParam = params.get("type");
   const watchId = params.get("watch") ?? "";
+  /**
+   * The address's query as it is right now. React Router renders location changes in a transition, so `params`
+   * can lag behind the address bar, and a write that fires later (the search box's 250ms write) keeps the `params`
+   * of the render that scheduled it. Starting from the live address keeps every write from dropping newer params.
+   */
+  const liveParams = () => new URLSearchParams(window.location.search);
   function setParam(changes: Record<string, string>) {
-    const next = new URLSearchParams(params);
+    const next = liveParams();
     for (const [k, v] of Object.entries(changes)) (v ? next.set(k, v) : next.delete(k));
     setParams(next, { replace: true });
   }
@@ -296,14 +488,36 @@ export default function StayblzTV() {
   const youtube = useYouTubeReplays();
   const channelName = (id: string) => youtube.channels.find((c) => c.id === id)?.name ?? "YouTube";
   // All channels together lead with race cards (single-race clips would bury them); one channel shows everything.
-  const typeValue = typeParam ?? (yt === "all" && youtube.videos.some((v) => v.kind === "card") ? "card" : "all");
+  // A search looks through every type unless a type was picked (?type=), so a match isn't hidden by that default.
+  const typeValue = typeParam ?? (yt === "all" && !q && youtube.videos.some((v) => v.kind === "card") ? "card" : "all");
   const kind = typeValue === "all" ? "" : typeValue;
-  const ytShown = youtube.videos.filter(
-    (v) =>
-      (yt === "all" || v.channelId === yt) &&
-      (!kind || v.kind === kind) &&
-      (!q || normalize(`${v.title} ${v.description}`).includes(q)),
-  );
+  const search = useMemo(() => parseBroadcastSearch(urlHorse), [urlHorse]);
+  /** Each broadcast's searchable card text and date, built once per broadcast list (not again for every search). */
+  const ytIndex = useMemo(() => {
+    const byId = new Map(youtube.channels.map((c) => [c.id, c]));
+    return new Map(youtube.videos.map((v) => [v.id, broadcastIndex(v, byId.get(v.channelId))]));
+  }, [youtube.videos, youtube.channels]);
+  /** Broadcasts that match the search, in any word order (all channels and types). */
+  const ytMatches = useMemo(() => {
+    if (searchIsEmpty(search)) return youtube.videos;
+    return youtube.videos.filter((v) => {
+      const indexed = ytIndex.get(v.id);
+      return !!indexed && matchesBroadcast(indexed, search);
+    });
+  }, [youtube.videos, ytIndex, search]);
+  const ytShown = ytMatches.filter((v) => (yt === "all" || v.channelId === yt) && (!kind || v.kind === kind));
+  /** The broadcast list hasn't arrived yet: the Horse finder waits instead of saying nothing matches. */
+  const broadcastsLoading = youtube.loading && !youtube.videos.length;
+  /**
+   * Opens Replays on the matching broadcasts. When a channel or type hides any of them, it is cleared, so Replays
+   * shows exactly the number the Horse finder announced.
+   */
+  function showMatchingReplays() {
+    localStorage.setItem(TAB_KEY, "replays");
+    setParam({ tab: "replays", ...(ytShown.length === ytMatches.length ? {} : { yt: "", type: "" }) });
+    // After the list renders (it may be a tab switch away), bring it into view.
+    window.setTimeout(() => document.getElementById("tvg-replays-title")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  }
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [yt, kind, q]);
   const liveIds = new Set((status?.live ?? []).map((l) => l.channelId));
@@ -350,7 +564,7 @@ export default function StayblzTV() {
   const screenRef = useRef<HTMLElement>(null);
   /** Pushes a history entry, so the browser's Back button also returns to live. */
   function watch(id: string) {
-    const next = new URLSearchParams(params);
+    const next = liveParams();
     if (id) next.set("watch", id);
     else next.delete("watch");
     setParams(next);
@@ -647,11 +861,15 @@ export default function StayblzTV() {
               <p>
                 {finder.length
                   ? `${finder.length} ${finder.length === 1 ? "horse matches" : "horses match"} “${urlHorse}”`
-                  : `Nothing in a live race or replay is named “${urlHorse}”.`}
+                  : broadcastsLoading
+                    ? `Looking for “${urlHorse}”…`
+                    : ytMatches.length
+                      ? `No horse in a live race or replay is named “${urlHorse}”.`
+                      : `Nothing in a live race or replay is named “${urlHorse}”.`}
               </p>
             </div>
           </header>
-          {finder.length === 0 && <SearchMiss query={urlHorse} />}
+          {finder.length === 0 && !broadcastsLoading && ytMatches.length === 0 && <SearchMiss query={urlHorse} />}
           {finder.length > 0 && (
             <ul className="tvg-finder-list">
               {finder.map((h) => {
@@ -692,6 +910,20 @@ export default function StayblzTV() {
                 );
               })}
             </ul>
+          )}
+          {/* Broadcasts are not horses: they get their own line and a way to the Replays list. */}
+          {ytMatches.length > 0 && (
+            <div className="tvg-finder-broadcasts" role="group" aria-label="Matching broadcasts">
+              <p>
+                <strong>
+                  {ytMatches.length} {ytMatches.length === 1 ? "broadcast matches" : "broadcasts match"} “{urlHorse}”
+                </strong>{" "}
+                in Replays.
+              </p>
+              <button type="button" className="tvg-btn tvg-btn-sm" onClick={showMatchingReplays}>
+                <ReplayIcon /> See matching replays
+              </button>
+            </div>
           )}
         </section>
       )}

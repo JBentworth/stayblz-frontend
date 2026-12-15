@@ -518,6 +518,23 @@
 .tvg-app-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tvg-app-text strong { font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tvg-app-text small { font-size: 0.72rem; color: var(--gx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A search's own words can be one long unbroken string: they wrap instead of widening the page. */
+.tvg-finder .tvg-section-head p { overflow-wrap: anywhere; }
+/* Broadcasts that match the search: a card like a horse's, the text beside its button, wrapping when narrow. */
+.tvg-finder-broadcasts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  min-width: 0;
+}
+.tvg-finder-broadcasts p { flex: 1 1 16rem; min-width: 0; font-size: 0.84rem; line-height: 1.45; color: var(--gx-text-2); overflow-wrap: anywhere; }
+.tvg-finder-broadcasts strong { color: var(--gx-text); font-weight: 750; }
+.tvg-finder-broadcasts .tvg-btn { flex: none; }
 
 .tvg-pos {
   display: inline-grid;
@@ -1068,6 +1085,8 @@
   .tvg-search { height: 48px; padding-left: 12px; }
   /* Phones: full-size buttons are 44px touch targets. */
   .tvg-btn:not(.tvg-btn-sm) { height: 44px; }
+  /* The Horse finder's way to matching replays: full width under its text, and a 44px touch target. */
+  .tvg-finder-broadcasts .tvg-btn { flex: 1 1 100%; height: 44px; font-size: 0.86rem; }
   .tvg-search .tvg-btn { padding: 0 12px; }
   .tvg-screen { aspect-ratio: auto; min-height: 300px; border-radius: 16px; }
   .tvg-screen.has-bar { min-height: 0; }
