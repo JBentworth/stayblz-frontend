@@ -1,6 +1,7 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const DEADLINE = "d-pay";
@@ -141,14 +142,61 @@ const HORSES = [
   { id: "horse-mare", name: "Example Mare", amountCents: 15000 },
 ];
 
-let samplePdf = "";
-
 test.beforeAll(async () => {
-  const doc = await PDFDocument.create();
-  doc.addPage([612, 792]);
-  samplePdf = Buffer.from(await doc.save()).toString("base64");
   mkdirSync(SHOTS, { recursive: true });
 });
+
+type StoredHorse = {
+  id: string;
+  name: string;
+  breed: string;
+  sex: string;
+  foaledYear: number | null;
+  sire: string;
+  dam: string;
+  color: string;
+  status: string;
+  trainer: string;
+  location: string;
+  description: string;
+  visibility: string;
+};
+
+type PrintedForm = {
+  horseId: string;
+  horseName: string;
+  sire: string;
+  dam: string;
+  sex: string;
+  foalYear: string;
+  ownerName: string;
+};
+
+function pdfText(bytes: Buffer) {
+  const raw = bytes.toString("latin1");
+  const parts: string[] = [];
+  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    const body = Buffer.from(match[1], "latin1");
+    try {
+      parts.push(inflateSync(body).toString("latin1"));
+    } catch {
+      parts.push(match[1]);
+    }
+  }
+  return parts.join("\n").replace(/<([0-9A-Fa-f\s]+)>/g, (token, hex: string) => {
+    const clean = hex.replace(/\s+/g, "");
+    if (!clean || clean.length % 2) return token;
+    return Buffer.from(clean, "hex").toString("latin1");
+  });
+}
+
+async function formPdf(lines: string[]) {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([612, 792]);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  lines.forEach((line, index) => page.drawText(line, { x: 48, y: 740 - index * 16, size: 11, font }));
+  return Buffer.from(await doc.save()).toString("base64");
+}
 
 function cover(amountCents: number | null) {
   return {
@@ -172,10 +220,11 @@ async function installHorses(
   const posts: { horseId: string; signaturePng: string }[] = [];
   const kits: string[] = [];
   const mailed: string[] = [];
-  const created: { name: string; breed: string; sex: string; foaledYear: number | null }[] = [];
-  let addedName = "";
-  let addedSex = "";
-  let addedYear = "";
+  const created: { name: string; breed: string; sex: string; foaledYear: number | null; sire: string; dam: string }[] = [];
+  const patches: Record<string, unknown>[] = [];
+  const printed: PrintedForm[] = [];
+  const calls: string[] = [];
+  const inventory = new Map<string, StoredHorse>();
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
@@ -204,18 +253,66 @@ async function installHorses(
       });
     }
     if (path === "/api/community/horses" && route.request().method() === "POST") {
-      const body = route.request().postDataJSON() as { name?: string; breed?: string; sex?: string; foaledYear?: number | null };
+      const body = route.request().postDataJSON() as {
+        name?: string;
+        breed?: string;
+        sex?: string;
+        foaledYear?: number | null;
+        sire?: string;
+        dam?: string;
+      };
       if (options.failSave) return json({ error: "The horse couldn't be saved." }, 500);
-      created.push({
+      const stored: StoredHorse = {
+        id: "horse-new",
         name: String(body.name ?? ""),
         breed: String(body.breed ?? ""),
         sex: String(body.sex ?? ""),
         foaledYear: typeof body.foaledYear === "number" ? body.foaledYear : null,
+        sire: String(body.sire ?? ""),
+        dam: String(body.dam ?? ""),
+        color: "",
+        status: "racing",
+        trainer: "",
+        location: "",
+        description: "",
+        visibility: "inherit",
+      };
+      inventory.set(stored.id, stored);
+      created.push({
+        name: stored.name,
+        breed: stored.breed,
+        sex: stored.sex,
+        foaledYear: stored.foaledYear,
+        sire: stored.sire,
+        dam: stored.dam,
       });
-      addedName = String(body.name ?? "New Colt");
-      addedSex = String(body.sex ?? "");
-      addedYear = body.foaledYear == null ? "" : String(body.foaledYear);
-      return json({ horse: { id: "horse-new", name: addedName, breed: body.breed, sex: body.sex, foaledYear: body.foaledYear, ownerId: USER } });
+      return json({ horse: { ...stored, ownerId: USER } });
+    }
+    const horsePath = path.match(/^\/api\/community\/horses\/([^/]+)$/);
+    if (horsePath && route.request().method() === "GET") {
+      calls.push(`get:${horsePath[1]}`);
+      const stored = inventory.get(horsePath[1]);
+      if (!stored) return json({ error: "That horse" }, 404);
+      return json({ horse: stored });
+    }
+    if (horsePath && route.request().method() === "PATCH") {
+      calls.push(`patch:${horsePath[1]}`);
+      const stored = inventory.get(horsePath[1]);
+      if (!stored) return json({ error: "That horse" }, 404);
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      patches.push(body);
+      const next: StoredHorse = {
+        ...stored,
+        name: String(body.name ?? stored.name),
+        breed: String(body.breed ?? stored.breed),
+        sex: String(body.sex ?? stored.sex),
+        foaledYear: typeof body.foaledYear === "number" ? body.foaledYear : body.foaledYear === null ? null : stored.foaledYear,
+        sire: String(body.sire ?? ""),
+        dam: String(body.dam ?? ""),
+        color: String(body.color ?? ""),
+      };
+      inventory.set(stored.id, next);
+      return json({ horse: next });
     }
     if (path === "/api/nominations/races/race-preview/documents") {
       return json({ documents: [{ id: "doc-preview", title: "Preview Cup nomination form", kind: "nomination_form" }] });
@@ -225,27 +322,44 @@ async function installHorses(
         ? String((route.request().postDataJSON() as { horseId?: string }).horseId ?? "")
         : new URL(route.request().url()).searchParams.get("horseId") ?? "";
       const known = horses.find((item) => item.id === horseId);
-      const horse = known ?? (horseId === "horse-new"
-        ? { id: "horse-new", name: addedName || "New Colt", amountCents: 25000, sex: addedSex, foalYear: addedYear }
-        : horses[0] ?? { id: horseId, name: "Horse", amountCents: 25000, sex: "", foalYear: "" });
+      const stored = inventory.get(horseId);
+      const horse = known ?? { id: horseId, name: stored?.name || "Horse", amountCents: 25000 };
+      const form: PrintedForm = {
+        horseId,
+        horseName: stored?.name ?? horse.name,
+        sire: stored?.sire ?? "Example Sire",
+        dam: stored?.dam ?? "Example Dam",
+        sex: stored ? stored.sex : ("sex" in horse && horse.sex ? String(horse.sex) : "colt"),
+        foalYear: stored ? (stored.foaledYear == null ? "" : String(stored.foaledYear)) : ("foalYear" in horse && horse.foalYear ? String(horse.foalYear) : "2024"),
+        ownerName: "Example Owner",
+      };
       if (route.request().method() === "POST") {
         const body = route.request().postDataJSON() as { horseId: string; signaturePng: string };
         posts.push({ horseId: body.horseId, signaturePng: body.signaturePng });
+        calls.push(`kit:${body.horseId}`);
+        printed.push(form);
         return json({
           filledForm: { id: `filled-${body.horseId}`, strategy: "overlay" },
           cover: cover(horse.amountCents),
-          pdfBase64: samplePdf,
+          pdfBase64: await formPdf([
+            `Horse: ${form.horseName}`,
+            `Sire: ${form.sire}`,
+            `Dam: ${form.dam}`,
+            `Sex: ${form.sex}`,
+            `Foal year: ${form.foalYear}`,
+            `Owner: ${form.ownerName}`,
+          ]),
         });
       }
       kits.push(horseId);
       return json({
         facts: {
-          horseName: horse.name,
-          sire: "Example Sire",
-          dam: "Example Dam",
-          sex: "sex" in horse ? horse.sex : "colt",
-          foalYear: "foalYear" in horse ? horse.foalYear : "2024",
-          ownerName: "Example Owner",
+          horseName: form.horseName,
+          sire: form.sire,
+          dam: form.dam,
+          sex: form.sex,
+          foalYear: form.foalYear,
+          ownerName: form.ownerName,
         },
         strategy: "overlay",
         cover: cover(horse.amountCents),
@@ -259,7 +373,7 @@ async function installHorses(
     }
     return json({});
   });
-  return { posts, kits, mailed, created };
+  return { posts, kits, mailed, created, patches, printed, calls };
 }
 
 async function drawSignature(page: Page) {
@@ -398,13 +512,109 @@ test("a new inventory horse is saved and paid with the horses already selected",
   await page.getByRole("button", { name: "Thoroughbred" }).click();
   await page.getByRole("button", { name: "Colt", exact: true }).click();
   await page.getByRole("textbox", { name: "Foal year" }).fill("2024");
+  await page.getByRole("textbox", { name: "Sire" }).fill("Dash For Cash");
+  await page.getByRole("textbox", { name: "Dam" }).fill("Royal Mare");
   await page.getByRole("button", { name: "Save and pay" }).click();
   await expect(page.getByRole("heading", { name: "Looks right" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Horse" })).toHaveValue("New Colt");
   await expect(page.getByRole("textbox", { name: "Sex" })).toHaveValue("colt");
   await expect(page.getByRole("textbox", { name: "Foal year" })).toHaveValue("2024");
-  await expect(page.getByRole("textbox", { name: "Sire" })).toHaveValue("Example Sire");
-  expect(flow.created).toEqual([{ name: "New Colt", breed: "Thoroughbred", sex: "colt", foaledYear: 2024 }]);
+  await expect(page.getByRole("textbox", { name: "Sire" })).toHaveValue("Dash For Cash");
+  await expect(page.getByRole("textbox", { name: "Dam" })).toHaveValue("Royal Mare");
+  await page.getByRole("textbox", { name: "Horse" }).fill("New Colt Jr");
+  await page.getByRole("textbox", { name: "Sire" }).fill("First Down Dash");
+  await page.getByRole("textbox", { name: "Sex" }).fill("filly");
+  await page.getByRole("textbox", { name: "Foal year" }).fill("2025");
+  await page.getByRole("textbox", { name: "Owner" }).fill("Pat Owner");
+  expect(flow.created).toEqual([{
+    name: "New Colt",
+    breed: "Thoroughbred",
+    sex: "colt",
+    foaledYear: 2024,
+    sire: "Dash For Cash",
+    dam: "Royal Mare",
+  }]);
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await drawSignature(page);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Use this signature" }).click(),
+  ]);
+  await expect(page.getByRole("heading", { name: "Get my kit" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New Colt Jr" })).toBeVisible();
+  const file = await download.path();
+  expect(file, "kit download").toBeTruthy();
+  const pdf = pdfText(readFileSync(file!));
+  expect(pdf).toContain("Horse: New Colt Jr");
+  expect(pdf).toContain("Sire: First Down Dash");
+  expect(pdf).toContain("Dam: Royal Mare");
+  expect(pdf).toContain("Sex: filly");
+  expect(pdf).toContain("Foal year: 2025");
+  expect(pdf).toContain("Owner: Example Owner");
+  expect(pdf).not.toContain("Pat Owner");
+  expect(flow.calls).toEqual(["get:horse-new", "patch:horse-new", "kit:horse-new"]);
+  expect(flow.patches[0]).toMatchObject({
+    name: "New Colt Jr",
+    breed: "Thoroughbred",
+    sex: "filly",
+    foaledYear: 2025,
+    sire: "First Down Dash",
+    dam: "Royal Mare",
+  });
+  expect(flow.patches[0]).not.toHaveProperty("ownerName");
+  expect(flow.printed).toEqual([{
+    horseId: "horse-new",
+    horseName: "New Colt Jr",
+    sire: "First Down Dash",
+    dam: "Royal Mare",
+    sex: "filly",
+    foalYear: "2025",
+    ownerName: "Example Owner",
+  }]);
+});
+
+test("a new horse with sire and dam left blank prints those lines blank", async ({ page }) => {
+  const flow = await installHorses(page, { multi: true });
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+  await page.getByRole("button", { name: "Preview Yearling" }).click();
+  await page.getByRole("button", { name: "Example Mare" }).click();
+  await page.getByRole("button", { name: "Add a horse" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("New Colt");
+  await page.getByRole("button", { name: "Quarter Horse" }).click();
+  await page.getByRole("button", { name: "Colt", exact: true }).click();
+  await page.getByRole("textbox", { name: "Foal year" }).fill("2024");
+  await expect(page.getByRole("textbox", { name: "Sire" })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Dam" })).toHaveValue("");
+  await page.getByRole("button", { name: "Save and pay" }).click();
+  await expect(page.getByRole("heading", { name: "Looks right" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Sire" })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Dam" })).toHaveValue("");
+  expect(flow.created).toEqual([{
+    name: "New Colt",
+    breed: "Quarter Horse",
+    sex: "colt",
+    foaledYear: 2024,
+    sire: "",
+    dam: "",
+  }]);
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await drawSignature(page);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Use this signature" }).click(),
+  ]);
+  await expect(page.getByRole("heading", { name: "Get my kit" })).toBeVisible();
+  const file = await download.path();
+  expect(file, "kit download").toBeTruthy();
+  const pdf = pdfText(readFileSync(file!));
+  expect(pdf).toContain("Horse: New Colt");
+  expect(pdf).toMatch(/Sire:\s+Tj/);
+  expect(pdf).toMatch(/Dam:\s+Tj/);
+  expect(pdf).not.toContain("Example Sire");
+  expect(pdf).toContain("Owner: Example Owner");
+  expect(flow.calls).toEqual(["kit:horse-new"]);
+  expect(flow.patches).toEqual([]);
+  expect(flow.printed[0]).toMatchObject({ sire: "", dam: "", horseName: "New Colt", ownerName: "Example Owner" });
 });
 
 test("add a horse can be cancelled and a failed save stays on the form", async ({ page }) => {

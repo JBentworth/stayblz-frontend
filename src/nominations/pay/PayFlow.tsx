@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api";
-import { community, type HorseSex } from "../../components/community/api";
+import { community, type HorseSex, type HorseStatus, type HorseVisibility } from "../../components/community/api";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi } from "../api";
 import { moneyCents } from "../format";
@@ -32,6 +32,7 @@ function SingleHorsePay() {
   const [step, setStep] = useState<Step>(requestedHorse ? "review" : "horse");
   const [kit, setKit] = useState<PayKit | null>(null);
   const [facts, setFacts] = useState<Record<string, string>>({});
+  const [loadedFacts, setLoadedFacts] = useState<Record<string, string>>({});
   const [signature, setSignature] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,13 +42,13 @@ function SingleHorsePay() {
   const [filledFormId, setFilledFormId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
-  async function addHorse(name: string, breed: string, sex: HorseSex, foaledYear: number) {
+  async function addHorse(horse: NewPayHorse) {
     setBusy(true);
     setError("");
     try {
-      const horse = await saveInventoryHorse(name, breed, sex, foaledYear);
-      setChoices((list) => (list.some((item) => item.id === horse.id) ? list : [...list, horse]));
-      setHorseId(horse.id);
+      const saved = await saveInventoryHorse(horse);
+      setChoices((list) => (list.some((item) => item.id === saved.id) ? list : [...list, saved]));
+      setHorseId(saved.id);
       setAdding(false);
       setStep("review");
     } catch (reason) {
@@ -91,6 +92,7 @@ function SingleHorsePay() {
       if (gone || !next) return;
       setKit(next);
       setFacts(next.facts);
+      setLoadedFacts(next.facts);
     }).catch((reason) => {
       if (!gone) setError(reason instanceof ApiError ? reason.message : "The form couldn't load.");
     });
@@ -108,6 +110,7 @@ function SingleHorsePay() {
     setBusy(true);
     setError("");
     try {
+      await applyConfirmedHorse(kit.horseId, loadedFacts, facts);
       const saved = await postKit(kit.raceId, {
         horseId: kit.horseId,
         documentId: kit.documentId,
@@ -169,7 +172,7 @@ function SingleHorsePay() {
 
       {step === "horse" ? (
         adding ? (
-          <AddPayHorse busy={busy} onCancel={() => setAdding(false)} onSave={(name, breed, sex, year) => void addHorse(name, breed, sex, year)} />
+          <AddPayHorse busy={busy} onCancel={() => setAdding(false)} onSave={(horse) => void addHorse(horse)} />
         ) : (
           <div className="nom-horse-step">
             <h2>Which horse?</h2>
@@ -261,6 +264,8 @@ type Draft = {
   name: string;
   kit: PayKit | null;
   facts: Record<string, string>;
+  /** Facts the kit loaded. Review edits are compared with these before the form is printed. */
+  loadedFacts: Record<string, string>;
   filledFormId: string | null;
 };
 
@@ -325,13 +330,13 @@ function MultiHorsePay() {
   const [adding, setAdding] = useState(false);
   const activeKey = active.join("\0");
 
-  async function addHorse(name: string, breed: string, sex: HorseSex, foaledYear: number) {
+  async function addHorse(horse: NewPayHorse) {
     setBusy(true);
     setError("");
     try {
-      const horse = await saveInventoryHorse(name, breed, sex, foaledYear);
-      const nextChoices = choices.some((item) => item.id === horse.id) ? choices : [...choices, horse];
-      const ids = nextChoices.map((item) => item.id).filter((id) => picked.includes(id) || id === horse.id);
+      const saved = await saveInventoryHorse(horse);
+      const nextChoices = choices.some((item) => item.id === saved.id) ? choices : [...choices, saved];
+      const ids = nextChoices.map((item) => item.id).filter((id) => picked.includes(id) || id === saved.id);
       setChoices(nextChoices);
       setPicked(ids);
       setActive(ids);
@@ -403,6 +408,7 @@ function MultiHorsePay() {
             name: kit.facts.horseName || "Horse",
             kit,
             facts: kit.facts,
+            loadedFacts: kit.facts,
             filledFormId: null,
           });
           return;
@@ -448,6 +454,11 @@ function MultiHorsePay() {
     setBusy(true);
     setError("");
     try {
+      for (const row of drafts) {
+        const kit = row.kit;
+        if (!kit) continue;
+        await applyConfirmedHorse(kit.horseId, row.loadedFacts, row.facts);
+      }
       const saved: { pdf: string | null; cover: PayCover | null; filledFormId: string | null }[] = [];
       for (const row of drafts) {
         const kit = row.kit;
@@ -567,7 +578,7 @@ function MultiHorsePay() {
       {step === "horse" && !listReady ? <p className="nom-wait">Loading this payment…</p> : null}
       {step === "horse" && listReady ? (
         adding ? (
-          <AddPayHorse busy={busy} onCancel={() => setAdding(false)} onSave={(name, breed, sex, year) => void addHorse(name, breed, sex, year)} />
+          <AddPayHorse busy={busy} onCancel={() => setAdding(false)} onSave={(horse) => void addHorse(horse)} />
         ) : (
           <div className="nom-horse-step">
             <h2>Which horse?</h2>
@@ -774,23 +785,107 @@ const PAY_SEXES: { id: HorseSex; label: string }[] = [
   { id: "gelding", label: "Gelding" },
 ];
 
-/** Same save as My horses: POST /api/community/horses. The kit reads sex and foal year from that horse. */
-async function saveInventoryHorse(name: string, breed: string, sex: HorseSex, foaledYear: number) {
+/** Same save as My horses: POST /api/community/horses. The kit reads sire, dam, sex, and foal year from that horse. */
+async function saveInventoryHorse(horse: NewPayHorse) {
   const created = await community.createHorse({
-    name,
-    breed,
-    sex,
-    foaledYear,
+    name: horse.name,
+    breed: horse.breed,
+    sex: horse.sex,
+    foaledYear: horse.foaledYear,
     color: "",
-    sire: "",
-    dam: "",
+    sire: horse.sire,
+    dam: horse.dam,
     status: "racing",
     trainer: "",
     location: "",
     description: "",
     visibility: "inherit",
   });
-  return { id: created.horse.id, name: created.horse.name || name };
+  return { id: created.horse.id, name: created.horse.name || horse.name };
+}
+
+type NewPayHorse = {
+  name: string;
+  breed: string;
+  sex: HorseSex;
+  foaledYear: number;
+  sire: string;
+  dam: string;
+};
+
+/** Facts the official PDF reads from the horse, not from the account. */
+const HORSE_PRINT_KEYS = ["horseName", "sire", "dam", "sex", "foalYear", "color"] as const;
+const PAY_STATUSES: HorseStatus[] = ["racing", "training", "resting", "injured", "retired", "for_sale", "breeding"];
+const PAY_VISIBILITY: HorseVisibility[] = ["inherit", "members", "followers", "private"];
+const PAY_SEX_IDS: HorseSex[] = ["", "colt", "filly", "mare", "stallion", "gelding", "ridgling"];
+
+function reviewedText(facts: Record<string, string>, key: string) {
+  return (facts[key] ?? "").trim();
+}
+
+function horsePrintChanged(loaded: Record<string, string>, facts: Record<string, string>) {
+  return HORSE_PRINT_KEYS.some((key) => reviewedText(loaded, key) !== reviewedText(facts, key));
+}
+
+function sexForSave(value: string): HorseSex {
+  const raw = value.trim().toLowerCase();
+  if ((PAY_SEX_IDS as string[]).includes(raw)) return raw as HorseSex;
+  throw new ApiError(400, "Sex is colt, filly, mare, stallion, gelding, or ridgling.", "invalid");
+}
+
+function yearForSave(value: string): number | null {
+  const text = value.trim();
+  if (!text) return null;
+  if (!/^\d{4}$/.test(text)) throw new ApiError(400, "Foal year is a 4-digit year.", "invalid");
+  return Number(text);
+}
+
+/**
+ * The kit PDF is rebuilt from the horse. Review edits to the horse's name, sire, dam, sex,
+ * foal year, and color are saved with the existing horse update before that PDF is built.
+ * Owner, address, phone, and email print from the account, and registration is not on this save.
+ */
+async function applyConfirmedHorse(horseId: string, loaded: Record<string, string>, facts: Record<string, string>) {
+  if (!horsePrintChanged(loaded, facts)) return;
+  const { horse } = await community.horse(horseId);
+  const name = ("horseName" in facts ? facts.horseName : horse.name).trim();
+  if (!name) throw new ApiError(400, "Enter the horse's name.", "invalid");
+  const breed = horse.breed.trim();
+  if (!breed) throw new ApiError(400, "This horse needs a breed before the form can be printed.", "invalid");
+  const sex = "sex" in facts ? sexForSave(facts.sex) : horse.sex;
+  const foaledYear = "foalYear" in facts ? yearForSave(facts.foalYear) : horse.foaledYear;
+  const sire = ("sire" in facts ? facts.sire : horse.sire).trim();
+  const dam = ("dam" in facts ? facts.dam : horse.dam).trim();
+  const color = ("color" in facts ? facts.color : horse.color).trim();
+  const status = (PAY_STATUSES as string[]).includes(horse.status) ? horse.status : "racing";
+  const visibility = horse.visibility && (PAY_VISIBILITY as string[]).includes(horse.visibility) ? horse.visibility : "inherit";
+  const saved = await community.updateHorse(horseId, {
+    name,
+    breed,
+    sex,
+    foaledYear,
+    color,
+    sire,
+    dam,
+    status,
+    trainer: horse.trainer ?? "",
+    location: horse.location ?? "",
+    description: horse.description ?? "",
+    visibility,
+  });
+  if (saved.pending || !saved.horse) {
+    throw new ApiError(409, "Those details are waiting for another owner to approve them, so the form wasn't printed.", "pending");
+  }
+  const wrote = saved.horse;
+  const applied = wrote.name.trim() === name
+    && wrote.sire.trim() === sire
+    && wrote.dam.trim() === dam
+    && wrote.sex === sex
+    && (wrote.foaledYear ?? null) === foaledYear
+    && (!("color" in facts) || wrote.color.trim() === color);
+  if (!applied) {
+    throw new ApiError(409, "Those details couldn't be saved on the horse, so the form wasn't printed.", "not_applied");
+  }
 }
 
 function AddPayHorse({
@@ -800,12 +895,14 @@ function AddPayHorse({
 }: {
   busy: boolean;
   onCancel: () => void;
-  onSave: (name: string, breed: string, sex: HorseSex, foaledYear: number) => void;
+  onSave: (horse: NewPayHorse) => void;
 }) {
   const [name, setName] = useState("");
   const [breed, setBreed] = useState("");
   const [sex, setSex] = useState<HorseSex>("");
   const [year, setYear] = useState("");
+  const [sire, setSire] = useState("");
+  const [dam, setDam] = useState("");
   const thisYear = new Date().getFullYear();
   const yearNumber = Number(year);
   const yearOk = /^\d{4}$/.test(year) && yearNumber >= 1970 && yearNumber <= thisYear + 1;
@@ -815,7 +912,7 @@ function AddPayHorse({
       className="nom-add"
       onSubmit={(event) => {
         event.preventDefault();
-        if (ready) onSave(name.trim(), breed, sex, yearNumber);
+        if (ready) onSave({ name: name.trim(), breed, sex, foaledYear: yearNumber, sire: sire.trim(), dam: dam.trim() });
       }}
     >
       <h2>Add a horse</h2>
@@ -843,6 +940,14 @@ function AddPayHorse({
         <input value={year} inputMode="numeric" maxLength={4} required autoComplete="off" onChange={(event) => setYear(event.target.value.replace(/\D/g, "").slice(0, 4))} />
       </label>
       {year.length > 0 && !yearOk ? <p className="nom-error" role="alert">Foal year is a 4-digit year.</p> : null}
+      <label className="nom-field">
+        <span>Sire</span>
+        <input value={sire} maxLength={80} placeholder="Optional" autoComplete="off" onChange={(event) => setSire(event.target.value)} />
+      </label>
+      <label className="nom-field">
+        <span>Dam</span>
+        <input value={dam} maxLength={80} placeholder="Optional" autoComplete="off" onChange={(event) => setDam(event.target.value)} />
+      </label>
       <div className="nom-horse-actions">
         <button type="submit" className="nom-btn nom-continue" disabled={!ready || busy}>
           {busy ? "Saving…" : "Save and pay"}
