@@ -12,6 +12,12 @@ While `qhCatalogs` is off, Sale catalogs says those pages are not turned on yet 
 
 Shop is the stakes directory. Quarter Horse and Thoroughbred lists stay separate. The last breed is `stayblz.nominations.breed` in this browser and `breed` on the URL. Track and race photos live in `public/nominations/tracks` and `src/nominations/trackMedia.ts`. Set `hidden: true` on a row to drop that picture without deleting the file. There is no schema. To take the directory down, revert this pull request.
 
+## Nominations track directory
+
+`GET /api/features` reports `nominationsHub`. The Tracks tab and `/nominations/tracks/:id` stay hidden unless that value is true, or `FEATURE_NOMINATIONS_HUB` is exactly `on`. The API sets `nominationsHub` only when its own `FEATURE_NOMINATIONS_HUB` is exactly `on`. The Shop, My nominations, Calendar, and Reminders tabs stay as they are.
+
+The directory reads `GET /api/nominations/tracks?q=` and the track page reads `GET /api/nominations/tracks/:id`. A null link, phone, city, or state is left off the page. A null photo, or a photo with `takedown: true`, is pastel initials. The credit and licence render only when the payload sends them, and the licence line links to `creditUrl`. To take the directory down, set the flag off or revert this pull request. No schema.
+
 ## Nomination search and verify all
 
 Member race search on `/nominations` follows the nominations calendar flag. It calls `GET /api/nominations/filters` and `GET /api/nominations/races` with `q`, `state`, and `track`. A missing filters route leaves the search box in place and shows no state chips.

@@ -20,6 +20,8 @@ export function TrackHero({
   mark = true,
   overlay,
   priority = false,
+  /** Track pages show the licensed track photo. Race pages may use an action shot. */
+  photo: photoKind = "any",
 }: {
   slug: string;
   name: string;
@@ -33,9 +35,10 @@ export function TrackHero({
   overlay?: HeroOverlay;
   /** First hero only. Later photos stay lazy. */
   priority?: boolean;
+  photo?: "any" | "track";
 }) {
-  const race = raceName ? raceCredit(raceName) : null;
-  const action = race ? null : actionCredit(slug, seed || raceName || name);
+  const race = photoKind === "track" || !raceName ? null : raceCredit(raceName);
+  const action = photoKind === "track" || race ? null : actionCredit(slug, seed || raceName || name);
   const track = trackCredit(slug);
   const photo = race ?? action ?? track;
   const logo = track && track.logo && !track.hidden ? track : null;

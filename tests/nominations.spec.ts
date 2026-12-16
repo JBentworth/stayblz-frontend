@@ -676,8 +676,13 @@ test("a deadline with eligible horses loads each horse and never an empty id", a
     return json({});
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/nominations");
-  await expect(page.getByText("Demo Weanling, Preview Yearling")).toBeVisible();
+  await page.goto("/nominations?tab=mine");
+  await expect(page.getByRole("heading", { name: "Demo Weanling" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Preview Yearling" })).toBeVisible();
+  await expect(page.getByText("No id")).toHaveCount(0);
+  await expect(page.getByText("Also missing")).toHaveCount(0);
+  expect(paths.some((item) => item.includes("//") || item.includes("/horses//"))).toBe(false);
+  await page.goto(`/nominations/races/${RACE}`);
   await expect.poll(() => paths.filter((item) => item.includes("/documents") || item.endsWith("/reminders"))).toEqual(expect.arrayContaining([
     `/api/nominations/horses/${WEANLING}/nominations/${RACE}/documents`,
     `/api/nominations/horses/${YEARLING}/nominations/${RACE}/documents`,
@@ -685,6 +690,5 @@ test("a deadline with eligible horses loads each horse and never an empty id", a
     `/api/nominations/horses/${YEARLING}/deadlines/d-shared/reminders`,
   ]));
   expect(paths.some((item) => item.includes("//") || item.includes("/horses//"))).toBe(false);
-  await page.goto(`/nominations/races/${RACE}`);
   await expect.poll(() => paths.includes(`/api/nominations/races/${RACE}/documents`)).toBe(true);
 });

@@ -1,0 +1,164 @@
+import { expect, test } from "@playwright/test";
+
+const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+const CHURCHILL = {
+  id: "churchill-downs",
+  name: "Churchill Downs",
+  city: "Louisville",
+  state: "KY",
+  surfaces: ["dirt", "turf"],
+  photo: {
+    url: "/nominations/tracks/churchill-downs.webp",
+    credit: "Ted Liggett",
+    creditUrl: "https://commons.wikimedia.org/wiki/File:Churchill_Downs_-_Louisville_Kentucky.jpg",
+    licence: "CC BY-SA 4.0",
+    takedown: false,
+  },
+  nextRaceDays: [{ date: "2026-12-18", name: "Churchill Downs", slug: "churchill-downs", country: "us", code: "gallops" }],
+  website: "https://www.churchilldowns.com/",
+  racingOffice: null,
+  horsemen: "https://www.churchilldowns.com/horsemen/",
+  conditionBook: "https://www.churchilldowns.com/wp-content/uploads/sites/3/2026/10/RACE-2277_2026-Fall-Meet-Condition-Book_FINAL_nc32.pdf",
+  stallApplication: null,
+  stakes: "https://www.churchilldowns.com/wp-content/uploads/sites/3/2026/09/Fall-Stakes.pdf",
+  association: null,
+  phone: "+15026364400",
+  upcomingStakes: [{ id: "race-clark", name: "Clark Stakes", deadlines: [{ id: "d1", label: "Nomination", dueOn: "2026-12-20" }] }],
+  lastVerified: null,
+};
+
+const KEENELAND = {
+  id: "keeneland",
+  name: "Keeneland",
+  city: null,
+  state: "KY",
+  surfaces: null,
+  photo: {
+    url: "/nominations/tracks/churchill-downs.webp",
+    credit: "Should stay hidden",
+    creditUrl: "https://commons.wikimedia.org/wiki/File:Example.jpg",
+    licence: "CC BY 4.0",
+    takedown: true,
+  },
+  nextRaceDays: [],
+  website: "https://www.keeneland.com/",
+  racingOffice: null,
+  horsemen: null,
+  conditionBook: null,
+  stallApplication: null,
+  stakes: null,
+  association: null,
+  phone: null,
+  upcomingStakes: [],
+  lastVerified: null,
+};
+
+function card(track: typeof CHURCHILL) {
+  return {
+    id: track.id,
+    name: track.name,
+    city: track.city,
+    state: track.state,
+    surfaces: track.surfaces,
+    photo: track.photo,
+    nextRaceDays: track.nextRaceDays,
+  };
+}
+
+async function install(page: import("@playwright/test").Page, hub: "on" | "off" | true | "env") {
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (path === "/api/auth/session" || path === "/api/auth/me") {
+      return json({
+        user: {
+          id: USER,
+          username: "owner",
+          displayName: "Example Owner",
+          role: "member",
+          emailVerified: true,
+          profile: { firstName: "Example" },
+          preferences: { updatesSeenAt: "2099-01-01T00:00:00.000Z", updatesPopup: false },
+        },
+        passSeconds: 3600,
+      });
+    }
+    if (path === "/api/features") {
+      if (hub === "on") return json({ nominationsCalendar: true, nominationsHub: true });
+      if (hub === "env") return json({ nominationsCalendar: true, FEATURE_NOMINATIONS_HUB: "on" });
+      if (hub === true) return json({ nominationsCalendar: true, FEATURE_NOMINATIONS_HUB: true });
+      return json({ nominationsCalendar: true, nominationsHub: false });
+    }
+    if (path === "/api/nominations/tracks") {
+      const q = (url.searchParams.get("q") ?? "").toLowerCase();
+      const tracks = [card(CHURCHILL), card(KEENELAND)].filter((track) => !q || track.name.toLowerCase().includes(q) || (track.state ?? "").toLowerCase().includes(q));
+      return json({ tracks });
+    }
+    if (path === "/api/nominations/tracks/churchill-downs") return json({ track: CHURCHILL });
+    if (path === "/api/nominations/tracks/keeneland") return json({ track: KEENELAND });
+    if (path === "/api/nominations/my-schedule") return json({ items: [] });
+    if (path === "/api/nominations/reminders") return json({ prefs: { enabled: true, daysBefore: [14, 7, 1] } });
+    if (path.startsWith("/api/messages/unread")) return json({ personal: 0, team: 0, requests: 0 });
+    if (path === "/api/workspaces") return json({ stables: [] });
+    return json({});
+  });
+}
+
+test("the track directory stays hidden unless nominationsHub is on", async ({ page }) => {
+  await install(page, "off");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nominations?tab=tracks");
+  await expect(page.getByRole("tab", { name: "Shop" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Tracks" })).toHaveCount(0);
+  await page.goto("/nominations/tracks/churchill-downs");
+  await expect(page).toHaveURL(/\/nominations\?/);
+  await expect(page).not.toHaveURL(/\/tracks\//);
+});
+
+test("a boolean true on the env name does not turn the track directory on", async ({ page }) => {
+  await install(page, true);
+  await page.goto("/nominations?tab=tracks");
+  await expect(page.getByRole("tab", { name: "Shop" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Tracks" })).toHaveCount(0);
+});
+
+test("FEATURE_NOMINATIONS_HUB exactly on shows the directory", async ({ page }) => {
+  await install(page, "env");
+  await page.goto("/nominations?tab=tracks");
+  await expect(page.getByRole("tab", { name: "Tracks" })).toBeVisible();
+});
+
+test("tracks use the hub payload, hide nulls, and honour takedown", async ({ page }) => {
+  await install(page, "on");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nominations?tab=tracks");
+  await expect(page.getByRole("tab", { name: "Tracks" })).toBeVisible();
+  await page.getByLabel("Search tracks").fill("zzzz");
+  await expect(page.getByText("No results")).toHaveCount(0);
+  await expect(page.getByText(/different spelling/i)).toBeVisible();
+  await page.getByLabel("Search tracks").fill("Churchill");
+  const card = page.getByRole("link", { name: /Churchill Downs/ });
+  await expect(card).toBeVisible();
+  await expect(card.locator("img")).toHaveAttribute("src", /churchill-downs\.webp/);
+  await expect(page.getByRole("link", { name: /Keeneland/ })).toHaveCount(0);
+  await page.getByLabel("Search tracks").fill("");
+  const keeneland = page.getByRole("link", { name: /Keeneland/ });
+  await expect(keeneland.locator("img")).toHaveCount(0);
+  await expect(keeneland).toContainText("Keeneland");
+  await card.click();
+  await expect(page.getByRole("heading", { name: "Churchill Downs" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Official website" })).toHaveAttribute("href", "https://www.churchilldowns.com/");
+  await expect(page.getByRole("link", { name: "Official website" })).toHaveAttribute("target", "_blank");
+  await expect(page.getByRole("link", { name: "Horsemen's office" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Stall application" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Racing office" })).toHaveCount(0);
+  await expect(page.getByText("Address")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Ted Liggett/ })).toHaveAttribute("href", /commons\.wikimedia\.org/);
+  await expect(page.getByRole("link", { name: "Call +15026364400" })).toBeVisible();
+  await expect(page.getByText("Upcoming race days")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Clark Stakes" })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});

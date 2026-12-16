@@ -59,7 +59,7 @@
 }
 .nom-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
   gap: 4px;
   max-width: 100%;
   padding: 4px;
@@ -70,10 +70,11 @@
 .nom-tabs .nom-chip {
   width: 100%;
   min-width: 0;
-  padding-inline: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-inline: 6px;
+  overflow: visible;
+  white-space: normal;
+  line-height: 1.15;
+  height: auto;
 }
 .nom-breed {
   display: grid;
@@ -1095,6 +1096,50 @@ a.nom-year-strip {
     max-width: 100%;
   }
   .nom-stakes .nom-state-chips .nom-chip { flex: none; max-width: 100%; white-space: normal; }
+}
+
+.nom-track-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; min-width: 0; }
+.nom-tracks .nom-track-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px;
+  text-decoration: none;
+  color: inherit;
+  overflow: hidden;
+}
+.nom-tracks .nom-track-card img, .nom-tracks .nom-track-initials {
+  width: 112px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.nom-tracks .nom-track-initials {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink);
+  font-weight: 750;
+}
+.nom-tracks .nom-track-card strong, .nom-tracks .nom-track-card small { display: block; overflow-wrap: anywhere; }
+.nom-tracks .nom-track-card small { color: var(--gx-muted, inherit); font-weight: 500; }
+.nom-track-page { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.nom-track-page .nom-chips { min-width: 0; }
+.nom-track-page .nom-credit a { min-height: 44px; display: inline-flex; align-items: center; }
+.nom-track-page .nom-btn { max-width: 100%; white-space: normal; text-align: center; }
+.nom-track-days { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nom-track-days li { display: grid; gap: 2px; min-width: 0; }
+.nom-track-days a { min-height: 44px; display: inline-flex; align-items: center; }
+@media (min-width: 768px) {
+  .nom-track-list { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1280px) {
+  .nom-track-list { grid-template-columns: 1fr 1fr 1fr; }
+}
+@media (max-width: 900px) {
+  .nom-track-page { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 16px); }
 }
 
 @media (max-width: 900px) {

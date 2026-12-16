@@ -200,6 +200,51 @@ export type ExtraReminder = {
 export type Region = { id: string; slug: string; name: string };
 export type Track = { id: string; name: string };
 
+/** Photo on a hub track. `takedown` hides the file; a null photo is initials. */
+export type HubPhoto = {
+  url: string;
+  credit: string | null;
+  creditUrl: string | null;
+  licence: string | null;
+  takedown: boolean;
+};
+
+export type HubRaceDay = {
+  date: string;
+  name: string | null;
+  slug: string | null;
+  country: string | null;
+  code: string | null;
+};
+
+export type HubDeadline = { id: string | null; label: string | null; dueOn: string | null };
+export type HubStake = { id: string; name: string; deadlines: HubDeadline[] };
+
+/** One row from GET /api/nominations/tracks. Null fields stay null. */
+export type HubTrackCard = {
+  id: string;
+  name: string;
+  city: string | null;
+  state: string | null;
+  surfaces: string[] | null;
+  photo: HubPhoto | null;
+  nextRaceDays: HubRaceDay[];
+};
+
+/** GET /api/nominations/tracks/:id. Link fields are null when the track site had no page. */
+export type HubTrack = HubTrackCard & {
+  website: string | null;
+  racingOffice: string | null;
+  horsemen: string | null;
+  conditionBook: string | null;
+  stallApplication: string | null;
+  stakes: string | null;
+  association: string | null;
+  phone: string | null;
+  upcomingStakes: HubStake[];
+  lastVerified: string | null;
+};
+
 export type NomFilters = {
   states: { state: string; name: string; count: number }[];
   tracks: { id: string; slug: string; name: string; state: string; count: number }[];
@@ -698,6 +743,95 @@ function horseNominations(body: unknown): HorseNominations {
   return { canEdit, nominations };
 }
 
+function orNull(value: unknown): string | null {
+  const text = str(value);
+  return text || null;
+}
+
+function orUrl(value: unknown): string | null {
+  const text = str(value);
+  if (httpUrl(text)) return text;
+  if (text.startsWith("/") && !text.startsWith("//")) return text;
+  return null;
+}
+
+function hubSurfaces(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const items = value.map((item) => str(item)).filter(Boolean);
+  return items.length ? items : null;
+}
+
+function hubPhoto(value: unknown): HubPhoto | null {
+  if (value == null) return null;
+  const raw = bag(value);
+  const url = orUrl(raw.url);
+  if (!url) return null;
+  return {
+    url,
+    credit: orNull(raw.credit),
+    creditUrl: orUrl(raw.creditUrl),
+    licence: orNull(raw.licence),
+    takedown: raw.takedown === true,
+  };
+}
+
+function hubRaceDay(value: unknown): HubRaceDay | null {
+  const raw = bag(value);
+  const date = orNull(raw.date);
+  if (!date) return null;
+  return { date, name: orNull(raw.name), slug: orNull(raw.slug), country: orNull(raw.country), code: orNull(raw.code) };
+}
+
+function hubStake(value: unknown): HubStake | null {
+  const raw = bag(value);
+  const id = str(raw.id);
+  const name = orNull(raw.name);
+  const deadlines = list(raw.deadlines)
+    .map((item) => {
+      const row = bag(item);
+      const deadline: HubDeadline = { id: orNull(row.id), label: orNull(row.label), dueOn: orNull(row.dueOn) };
+      return deadline.id || deadline.label || deadline.dueOn ? deadline : null;
+    })
+    .filter((item): item is HubDeadline => !!item);
+  if (!id && !name) return null;
+  return { id, name: name || "", deadlines };
+}
+
+function hubCard(value: unknown): HubTrackCard | null {
+  const raw = bag(value);
+  const id = str(raw.id);
+  const name = orNull(raw.name);
+  if (!id || !name) return null;
+  return {
+    id,
+    name,
+    city: orNull(raw.city),
+    state: orNull(raw.state),
+    surfaces: hubSurfaces(raw.surfaces),
+    photo: hubPhoto(raw.photo),
+    nextRaceDays: list(raw.nextRaceDays).map(hubRaceDay).filter((item): item is HubRaceDay => !!item),
+  };
+}
+
+function hubDetail(value: unknown): HubTrack | null {
+  const card = hubCard(value);
+  if (!card) return null;
+  const raw = bag(value);
+  return {
+    ...card,
+    website: orUrl(raw.website),
+    racingOffice: orUrl(raw.racingOffice),
+    horsemen: orUrl(raw.horsemen),
+    conditionBook: orUrl(raw.conditionBook),
+    stallApplication: orUrl(raw.stallApplication),
+    stakes: orUrl(raw.stakes),
+    association: orUrl(raw.association),
+    phone: orNull(raw.phone),
+    upcomingStakes: list(raw.upcomingStakes).map(hubStake).filter((item): item is HubStake => !!item && !!item.name),
+    lastVerified: orNull(raw.lastVerified),
+  };
+}
+
 export const nominationsApi = {
   mySchedule: (window: WindowFilter, signal?: AbortSignal) =>
     api
@@ -748,6 +882,24 @@ export const nominationsApi = {
         return { id: str(row.id), name: str(row.name) };
       }),
     ),
+
+  /** Hub directory. Same path as the calendar list; the API switches the body when nominationsHub is on. */
+  hubTracks: (q = "") => {
+    const suffix = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : "?q=";
+    return api.get<unknown>(`/api/nominations/tracks${suffix}`).then((body) =>
+      rows(body, ["tracks", "items"]).map(hubCard).filter((item): item is HubTrackCard => !!item),
+    );
+  },
+
+  hubTrack: (id: string) => {
+    const key = id.trim();
+    if (!key || key.includes("/") || key.includes("?")) return Promise.reject(new ApiError(404, "That track was not found."));
+    return api.get<unknown>(`/api/nominations/tracks/${encodeURIComponent(key)}`).then((body) => {
+      const track = hubDetail(bag(body).track ?? body);
+      if (!track) throw new ApiError(404, "That track was not found.");
+      return track;
+    });
+  },
 
   races: (filter: { region?: string; track?: string; q?: string; state?: string; breed?: string; limit?: number; offset?: number; month?: string } = {}) => {
     const query = new URLSearchParams();

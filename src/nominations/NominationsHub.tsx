@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useFeatures } from "../features/flags";
+import { useFeatureGate, useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type ScheduleItem } from "./api";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
@@ -8,11 +8,12 @@ import { dayLabel, horseLabel, inWindow, isPaid, moneyCents, todayIso } from "./
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { loadMonth, loadSchedule, peekSchedule } from "./scheduleCache";
 import StakesDirectory from "./StakesDirectory";
+import TrackDirectory from "./TrackDirectory";
 import { thumbForTrack } from "./trackMedia";
 import { NomEmpty, NomSkeleton, PayActions } from "./ui";
 import "./nominations.css";
 
-type TabId = "shop" | "mine" | "calendar" | "reminders";
+type TabId = "shop" | "mine" | "calendar" | "reminders" | "tracks";
 type ChipId = "soon" | "unpaid" | "trials" | "finals";
 
 const TABS: { id: TabId; short: string; full: string }[] = [
@@ -214,11 +215,18 @@ function readReminderUi(): ReminderUi {
 }
 
 export default function NominationsHub() {
+  const { flags, ready } = useFeatureGate();
+  const tabs = flags.nominationsHub ? [...TABS, { id: "tracks" as const, short: "Tracks", full: "Tracks" }] : TABS;
   const [params, setParams] = useSearchParams();
   const [schedule, setSchedule] = useState<ScheduleItem[] | null>(() => peekSchedule());
   const [seen, setSeen] = useState<Set<TabId>>(() => new Set());
   const legacy = legacyRedirect(params);
   const tab = (params.get("tab") as TabId | null) ?? null;
+
+  useEffect(() => {
+    if (!ready || flags.nominationsHub || tab !== "tracks") return;
+    select("shop");
+  }, [ready, flags.nominationsHub, tab]);
 
   useEffect(() => {
     if (!legacy) return;
@@ -284,11 +292,11 @@ export default function NominationsHub() {
   }
 
   function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
-    const index = TABS.findIndex((item) => item.id === tab);
+    const index = tabs.findIndex((item) => item.id === tab);
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     event.preventDefault();
     const delta = event.key === "ArrowRight" ? 1 : -1;
-    const next = TABS[(index + delta + TABS.length) % TABS.length];
+    const next = tabs[(index + delta + tabs.length) % tabs.length];
     select(next.id);
     const button = document.getElementById(`nom-tab-${next.id}`);
     button?.focus();
@@ -304,7 +312,7 @@ export default function NominationsHub() {
         <h1>Nominations</h1>
       </header>
       <div className="nom-tabs" role="tablist" aria-label="Nominations" onKeyDown={onTabKey}>
-        {TABS.map((item) => (
+        {tabs.map((item) => (
           <button
             key={item.id}
             id={`nom-tab-${item.id}`}
@@ -336,6 +344,11 @@ export default function NominationsHub() {
       {seen.has("calendar") ? (
         <div id="nom-panel-calendar" role="tabpanel" aria-labelledby="nom-tab-calendar" hidden={tab !== "calendar"}>
           <CalendarPanel />
+        </div>
+      ) : null}
+      {flags.nominationsHub && seen.has("tracks") ? (
+        <div id="nom-panel-tracks" role="tabpanel" aria-labelledby="nom-tab-tracks" hidden={tab !== "tracks"}>
+          <TrackDirectory />
         </div>
       ) : null}
       {seen.has("reminders") ? (

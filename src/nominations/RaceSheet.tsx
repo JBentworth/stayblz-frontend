@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, nominationsApi, scheduleHorses, type RaceDetail, type ScheduleItem } from "./api";
 import { isPaid, siteName } from "./format";
-import { RacePaperwork } from "./Documents";
+import { RacePaperwork, YourCopies } from "./Documents";
 import RaceTimeline from "./RaceTimeline";
 import DeadlineReminders from "./DeadlineReminders";
 import { DeadlineFacts, LoadState, PayActions, SourceLine, VerifyNote } from "./ui";
@@ -127,7 +127,10 @@ export default function RaceSheet() {
           <RacePaperwork raceId={raceId} />
           {mine.flatMap((item) =>
             scheduleHorses(item).map((horse) => (
-              <DeadlineReminders key={`${horse.id}-${item.deadlineId}`} horseId={horse.id} deadlineId={item.deadlineId} />
+              <div key={`${horse.id}-${item.deadlineId}`}>
+                <YourCopies horseId={horse.id} raceId={raceId} />
+                <DeadlineReminders horseId={horse.id} deadlineId={item.deadlineId} />
+              </div>
             )),
           )}
           <ol className="nom-list">
