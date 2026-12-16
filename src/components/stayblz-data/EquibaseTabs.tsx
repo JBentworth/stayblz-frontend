@@ -6,6 +6,7 @@ import { dateLabel, money, ordinal } from "../racing/format";
 import { stayblzData, type HorseDetail, type HorseSummary, type Meta, type RaceSummary } from "./api";
 import { DetailShell, DetailState, useDetail } from "./detail";
 import PagedList from "./PagedList";
+import SaddleTowel from "../SaddleTowel";
 
 const PAGE_SIZE = 20;
 
@@ -240,7 +241,7 @@ function RaceDialog({ id, onClose, onHorse }: { id: string; onClose: () => void;
                 {entries.map((e, i) => (
                   <tr key={`${e.program_number}-${i}`} className={e.is_scratched ? "is-scratched" : undefined}>
                     {race.results_available && <td>{e.is_scratched ? "SCR" : ordinal(e.finish_position)}</td>}
-                    <td>{e.program_number ?? "—"}</td>
+                    <td><SaddleTowel program={e.program_number} /></td>
                     <td>
                       {e.horse_refno ? (
                         <button type="button" className="cm-link" onClick={() => onHorse(e.horse_refno!)}>
@@ -279,7 +280,7 @@ function RaceDialog({ id, onClose, onHorse }: { id: string; onClose: () => void;
                       {wps.map((p) => (
                         <tr key={p.program_number}>
                           <td>
-                            {p.program_number} {p.horse_name}
+                            <SaddleTowel program={p.program_number} /> {p.horse_name}
                           </td>
                           <td>{p.win_payout?.toFixed(2) ?? "—"}</td>
                           <td>{p.place_payout?.toFixed(2) ?? "—"}</td>

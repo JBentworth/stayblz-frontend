@@ -31,6 +31,7 @@ import { fmt, fmtDate, fmtDay, zoneDateInput } from "../appTime";
 import { WorkoutShelf } from "../components/tv/WorkoutRows";
 import { TilePreview } from "../components/tv/TilePreview";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
+import SaddleTowel from "../components/SaddleTowel";
 
 /** A track that is live on its YouTube channel right now. */
 type LiveTrack = {
@@ -814,7 +815,7 @@ export default function StayblzTV() {
                   const hit = !!q && normalize(name).includes(q);
                   return (
                     <li key={name} className={hit ? "is-hit" : undefined}>
-                      <span className="tvg-post">{i + 1}</span>
+                      <SaddleTowel program={i + 1} />
                       <button type="button" onClick={() => { setHorse(name); setParam({ horse: name }); }}>
                         {name}
                       </button>

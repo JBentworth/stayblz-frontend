@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import StatStrip from '../components/StatStrip';
+import SaddleTowel from '../components/SaddleTowel';
 
 interface Runner { pp: number; horse: string; ml: string; silksColor: string; decimal: number; }
 interface Market {
@@ -137,7 +138,7 @@ export default function Betting() {
                           onClick={() => setSelection(active ? null : { market: m, runner: r })}
                           aria-pressed={active}
                         >
-                          <span className="saddlecloth sm" style={{ background: r.silksColor }}>{r.pp}</span>
+                          <SaddleTowel program={r.pp} />
                           <span className="rn">{r.horse}</span>
                           <span className="odds">{r.ml}</span>
                         </button>
@@ -189,9 +190,7 @@ export default function Betting() {
               {selection && (
                 <>
                   <div className="slip-pick">
-                    <span className="saddlecloth sm" style={{ background: selection.runner.silksColor }}>
-                      {selection.runner.pp}
-                    </span>
+                    <SaddleTowel program={selection.runner.pp} />
                     <div className="body">
                       <div className="t">{selection.runner.horse}</div>
                       <div className="d">

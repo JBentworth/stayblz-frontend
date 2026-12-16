@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import StatStrip from '../components/StatStrip';
 import MiniBar from '../components/MiniBar';
+import SaddleTowel from '../components/SaddleTowel';
 
 interface RaceEntry { pp: number; silksColor: string; horse: string; ml: string; jockey: string; trainer: string; weight: number; }
 interface RaceCard { raceNo: number; postTime: string; distance: string; surface: string; type: string; purse: string; entries: RaceEntry[]; }
@@ -85,7 +86,7 @@ export default function Entries() {
               <tbody>
                 {r.entries.map((e) => (
                   <tr key={e.pp}>
-                    <td><span className="saddlecloth" style={{ background: e.silksColor }}>{e.pp}</span></td>
+                    <td><SaddleTowel program={e.pp} /></td>
                     <td><span className="horse-cell"><span className="n">{e.horse}</span></span></td>
                     <td className="num">
                       <span className="bar-cell">

@@ -1345,6 +1345,7 @@ section + section .league-label { margin-top: 22px; }
 .runner-btn {
   display: flex; align-items: center; gap: 12px;
   width: 100%;
+  min-height: 44px;
   padding: 9px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-soft);

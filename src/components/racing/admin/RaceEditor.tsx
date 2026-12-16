@@ -4,6 +4,7 @@ import LookupField, { type Picked } from "./LookupField";
 import { conditionLabels, raceTypeLabels, raceTitle, surfaceLabels } from "../format";
 import type { Payout, Race, RaceDay, Runner } from "../types";
 import { useConfirm } from "../../ui/Confirm";
+import SaddleTowel from "../../SaddleTowel";
 
 type Save = (request: () => Promise<{ day: RaceDay | null }>, done: string) => Promise<boolean>;
 
@@ -250,7 +251,7 @@ function ResultsForm({ race, save }: { race: Race; save: Save }) {
           <tbody>
             {runners.map((runner, index) => (
               <tr key={runner.id}>
-                <td>{runner.program}</td>
+                <td><SaddleTowel program={runner.program} /></td>
                 <td>{runner.horse.name}</td>
                 <td>
                   <input aria-label={`Finish for ${runner.horse.name}`} inputMode="numeric" value={lines[index]?.finish ?? ""} onChange={(e) => setLine(index, { finish: e.target.value })} />
@@ -402,7 +403,7 @@ export default function RaceEditor({ race, harness, save }: { race: Race; harnes
                 <tbody>
                   {runners.map((runner) => (
                     <tr key={runner.id} className={runner.scratched ? "is-scratched" : undefined}>
-                      <td>{runner.program}</td>
+                      <td><SaddleTowel program={runner.program} /></td>
                       <td>{runner.post ?? "—"}</td>
                       <td>
                         {runner.horse.name}

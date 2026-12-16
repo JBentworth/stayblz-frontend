@@ -5,6 +5,81 @@
    the shell can use the --gx-* tokens.
    ========================================================================== */
 
+:root {
+  /* Pastel saddle cloths. Each ink meets WCAG AA on its tint. */
+  --gx-towel-1: #e7a3a8; --gx-towel-ink-1: #6e1522;
+  --gx-towel-2: #f4f1ea; --gx-towel-ink-2: #1c1917;
+  --gx-towel-3: #9ec4ef; --gx-towel-ink-3: #0e2f57;
+  --gx-towel-4: #f3e4a4; --gx-towel-ink-4: #3d3208;
+  --gx-towel-5: #8fd4ae; --gx-towel-ink-5: #0d3320;
+  --gx-towel-6: #4e5963; --gx-towel-ink-6: #f6e7a2;
+  --gx-towel-7: #f3c49a; --gx-towel-ink-7: #3d2208;
+  --gx-towel-8: #f4c6d8; --gx-towel-ink-8: #4a1830;
+  --gx-towel-9: #9ed8d4; --gx-towel-ink-9: #0e3331;
+  --gx-towel-10: #cbb6ea; --gx-towel-ink-10: #2a1848;
+  --gx-towel-11: #d5d8de; --gx-towel-ink-11: #8b1e2c;
+  --gx-towel-12: #d7eba8; --gx-towel-ink-12: #243008;
+  --gx-towel-13: #c9a48c; --gx-towel-ink-13: #3a2216;
+  --gx-towel-14: #c98b98; --gx-towel-ink-14: #3a101c;
+  --gx-towel-15: #e6d7b2; --gx-towel-ink-15: #2e2916;
+  --gx-towel-16: #c5dff6; --gx-towel-ink-16: #8f2432;
+  --gx-towel-17: #8aa3c8; --gx-towel-ink-17: #10203c;
+  --gx-towel-18: #8fbf9c; --gx-towel-ink-18: #142e18;
+  --gx-towel-19: #93b0d2; --gx-towel-ink-19: #64101c;
+  --gx-towel-20: #e8b4d6; --gx-towel-ink-20: #4a1840;
+  --gx-towel-neutral-bg: rgba(255, 255, 255, 0.9);
+  --gx-towel-neutral-ink: #0b1324;
+  --gx-towel-neutral-line: rgba(15, 23, 42, 0.18);
+}
+html[data-theme="dark"] {
+  --gx-towel-neutral-bg: rgba(12, 32, 22, 0.92);
+  --gx-towel-neutral-ink: #ecf5ef;
+  --gx-towel-neutral-line: rgba(200, 255, 225, 0.28);
+}
+.gx-towel {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 5px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--gx-towel-ink, var(--gx-towel-neutral-ink)) 32%, transparent);
+  background: var(--gx-towel-bg, var(--gx-towel-neutral-bg));
+  color: var(--gx-towel-ink, var(--gx-towel-neutral-ink));
+  font-weight: 750;
+  font-size: 0.78rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  flex: none;
+}
+.gx-towel.is-neutral {
+  --gx-towel-bg: var(--gx-towel-neutral-bg);
+  --gx-towel-ink: var(--gx-towel-neutral-ink);
+  border-color: var(--gx-towel-neutral-line);
+}
+.gx-towel.is-1 { --gx-towel-bg: var(--gx-towel-1); --gx-towel-ink: var(--gx-towel-ink-1); }
+.gx-towel.is-2 { --gx-towel-bg: var(--gx-towel-2); --gx-towel-ink: var(--gx-towel-ink-2); }
+.gx-towel.is-3 { --gx-towel-bg: var(--gx-towel-3); --gx-towel-ink: var(--gx-towel-ink-3); }
+.gx-towel.is-4 { --gx-towel-bg: var(--gx-towel-4); --gx-towel-ink: var(--gx-towel-ink-4); }
+.gx-towel.is-5 { --gx-towel-bg: var(--gx-towel-5); --gx-towel-ink: var(--gx-towel-ink-5); }
+.gx-towel.is-6 { --gx-towel-bg: var(--gx-towel-6); --gx-towel-ink: var(--gx-towel-ink-6); }
+.gx-towel.is-7 { --gx-towel-bg: var(--gx-towel-7); --gx-towel-ink: var(--gx-towel-ink-7); }
+.gx-towel.is-8 { --gx-towel-bg: var(--gx-towel-8); --gx-towel-ink: var(--gx-towel-ink-8); }
+.gx-towel.is-9 { --gx-towel-bg: var(--gx-towel-9); --gx-towel-ink: var(--gx-towel-ink-9); }
+.gx-towel.is-10 { --gx-towel-bg: var(--gx-towel-10); --gx-towel-ink: var(--gx-towel-ink-10); }
+.gx-towel.is-11 { --gx-towel-bg: var(--gx-towel-11); --gx-towel-ink: var(--gx-towel-ink-11); }
+.gx-towel.is-12 { --gx-towel-bg: var(--gx-towel-12); --gx-towel-ink: var(--gx-towel-ink-12); }
+.gx-towel.is-13 { --gx-towel-bg: var(--gx-towel-13); --gx-towel-ink: var(--gx-towel-ink-13); }
+.gx-towel.is-14 { --gx-towel-bg: var(--gx-towel-14); --gx-towel-ink: var(--gx-towel-ink-14); }
+.gx-towel.is-15 { --gx-towel-bg: var(--gx-towel-15); --gx-towel-ink: var(--gx-towel-ink-15); }
+.gx-towel.is-16 { --gx-towel-bg: var(--gx-towel-16); --gx-towel-ink: var(--gx-towel-ink-16); }
+.gx-towel.is-17 { --gx-towel-bg: var(--gx-towel-17); --gx-towel-ink: var(--gx-towel-ink-17); }
+.gx-towel.is-18 { --gx-towel-bg: var(--gx-towel-18); --gx-towel-ink: var(--gx-towel-ink-18); }
+.gx-towel.is-19 { --gx-towel-bg: var(--gx-towel-19); --gx-towel-ink: var(--gx-towel-ink-19); }
+.gx-towel.is-20 { --gx-towel-bg: var(--gx-towel-20); --gx-towel-ink: var(--gx-towel-ink-20); }
+td:has(.gx-towel) { padding-top: 8px; padding-bottom: 8px; }
+tr:has(.gx-towel) { min-height: 44px; }
 .gx-shell,
 .gx-drawer,
 .gx-layer {
