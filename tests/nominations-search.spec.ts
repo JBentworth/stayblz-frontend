@@ -252,8 +252,7 @@ test("members search by state and text, and the empty state offers a clear", asy
     overflows: el.scrollWidth > el.clientWidth + 1,
     overflowX: getComputedStyle(el).overflowX,
   }));
-  expect(chipScroll.overflows).toBe(true);
-  expect(chipScroll.overflowX).toMatch(/auto|scroll/);
+  expect(chipScroll.overflows).toBe(false);
   const searchOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(searchOverflow).toBeLessThanOrEqual(1);
   await search.getByRole("button", { name: "California · 1" }).click();

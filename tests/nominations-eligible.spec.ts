@@ -66,9 +66,13 @@ async function install(page: Page, suggestions: unknown) {
 
 async function shot(page: Page, name: string) {
   for (const dir of shots) mkdirSync(dir, { recursive: true });
-  const target = page.locator("#suggested-races");
-  await expect(target).toBeVisible();
-  for (const dir of shots) await target.screenshot({ path: `${dir}/${name}.png` });
+  await page.locator("#suggested-races").evaluate((el) => {
+    const bar = document.querySelector("header");
+    const top = bar instanceof HTMLElement ? bar.getBoundingClientRect().height + 8 : 64;
+    const y = el.getBoundingClientRect().top + window.scrollY - top;
+    window.scrollTo(0, Math.max(0, y));
+  });
+  for (const dir of shots) await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
 test("a 4-year-old mare sees only races she can run", async ({ page }) => {
@@ -77,11 +81,19 @@ test("a 4-year-old mare sees only races she can run", async ({ page }) => {
   await install(page, {
     eligible: [
       {
-        raceId: "burke",
-        raceName: "Ed Burke Memorial",
+        raceId: "maturity",
+        raceName: "Vessels Maturity",
         trackName: "Los Alamitos",
         year: 2026,
-        summary: "4-year-olds · Mares",
+        summary: "4-year-olds",
+        reasons: ["Breed is Quarter Horse"],
+      },
+      {
+        raceId: "mildred",
+        raceName: "Mildred N. Vessels Memorial",
+        trackName: "Los Alamitos",
+        year: 2026,
+        summary: "3 & up · Fillies & Mares",
         reasons: ["Breed is Quarter Horse"],
       },
       {
@@ -89,7 +101,7 @@ test("a 4-year-old mare sees only races she can run", async ({ page }) => {
         raceName: "Champion of Champions",
         trackName: "Los Alamitos",
         year: 2026,
-        summary: "3-year-olds and up · Mares",
+        summary: "3 & up",
         reasons: ["Breed is Quarter Horse"],
       },
     ],
@@ -100,16 +112,19 @@ test("a 4-year-old mare sees only races she can run", async ({ page }) => {
   await page.goto(`/community/horses/${MARE}`);
   const section = page.locator("#suggested-races");
   await expect(section.getByRole("heading", { name: "Eligible" })).toBeVisible();
-  await expect(section.getByText("Ed Burke Memorial")).toBeVisible();
-  await expect(section.getByText("4-year-olds · Mares")).toBeVisible();
+  await expect(section.getByText("Vessels Maturity")).toBeVisible();
+  await expect(section.getByText("4-year-olds")).toBeVisible();
+  await expect(section.getByText("3 & up · Fillies & Mares")).toBeVisible();
   await expect(section.getByText("Breed is Quarter Horse")).toHaveCount(0);
-  await expect(section.getByText(/Futurity/)).toHaveCount(0);
+  await expect(section.getByText(/Futurity|Derby|Oaks|Ed Burke/)).toHaveCount(0);
   await expect(section.getByText("No results")).toHaveCount(0);
   const paint = await section.getByRole("button", { name: "Point to this race" }).first().evaluate((el) => getComputedStyle(el).backgroundImage);
   expect(paint).toContain("linear-gradient");
   const height = await section.getByRole("button", { name: "Point to this race" }).first().evaluate((el) => el.getBoundingClientRect().height);
   expect(height).toBeGreaterThanOrEqual(44);
   await shot(page, "nominations-eligible-mare-390");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await shot(page, "nominations-eligible-mare-768");
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-eligible-mare-1440");
 });

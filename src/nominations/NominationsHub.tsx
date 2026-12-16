@@ -566,14 +566,13 @@ function HorseRows({ horses }: { horses: ScheduleItem["eligibleHorses"] }) {
       <ul>
         {shown.map((horse) => (
           <li key={`${horse.id}-${horse.name}`}>
-            <span className="nom-avatar" aria-hidden="true">{horse.name.slice(0, 1).toUpperCase()}</span>
             <span>{horse.name}</span>
             {horse.status !== usual ? <span className={`nom-pill is-${horse.status}`}>{horse.status === "paid" ? "Paid" : horse.status === "nominated" ? "Nominated" : "Eligible"}</span> : null}
           </li>
         ))}
       </ul>
       {rest > 0 ? (
-        <button type="button" className="nom-text-btn" onClick={() => setMore(true)}>+{rest} more</button>
+        <button type="button" className="nom-more-link" onClick={() => setMore(true)}>+{rest} more</button>
       ) : null}
     </div>
   );

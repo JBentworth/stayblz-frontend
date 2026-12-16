@@ -166,15 +166,19 @@ async function install(page: Page, mode: "ok" | "empty" | "error" | "slow" = "ok
   return { hits, saved };
 }
 
-async function shot(page: Page, name: string) {
+async function shot(page: Page, name: string, focus?: string) {
   for (const dir of shots) mkdirSync(dir, { recursive: true });
-  await page.evaluate(() => {
-    const bar = document.querySelector(".gx-tabbar");
-    if (bar instanceof HTMLElement) bar.style.visibility = "hidden";
-  });
-  const target = page.locator(".nom");
-  await expect(target).toBeVisible();
-  for (const dir of shots) await target.screenshot({ path: `${dir}/${name}.png` });
+  if (focus) {
+    await page.locator(focus).evaluate((el) => {
+      const bar = document.querySelector("header");
+      const top = bar instanceof HTMLElement ? bar.getBoundingClientRect().height + 8 : 64;
+      const y = el.getBoundingClientRect().top + window.scrollY - top;
+      window.scrollTo(0, Math.max(0, y));
+    });
+  } else {
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+  for (const dir of shots) await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
 async function ready(page: Page) {
@@ -190,12 +194,16 @@ test("shop reaches nominate and pay in three taps", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Shop" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Find a stake" })).toBeVisible();
   await shot(page, "nominations-tab-shop-390");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await shot(page, "nominations-tab-shop-768");
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-tab-shop-1440");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: /Champion of Champions/ }).first().click();
   await expect(page.getByRole("heading", { name: "Champion of Champions" })).toBeVisible();
   await shot(page, "nominations-tab-race-390");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await shot(page, "nominations-tab-race-768");
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-tab-race-1440");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -214,6 +222,8 @@ test("my nominations filters, calendar months, and reminders persist", async ({ 
   await expect(page).toHaveURL(/chip=unpaid/);
   await expect(page.getByText("Nominated").first()).toBeVisible();
   await shot(page, "nominations-tab-mine-390");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await shot(page, "nominations-tab-mine-768");
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-tab-mine-1440");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -231,8 +241,11 @@ test("my nominations filters, calendar months, and reminders persist", async ({ 
   expect(calendarCalls).toHaveLength(1);
   await expect(page.locator("#nom-panel-calendar").getByText("Aintnoloveinoaklahoma").first()).toBeVisible();
   await expect(page.getByText("12 eligible · not nominated").first()).toBeVisible();
+  await shot(page, "nominations-tab-calendar-390", ".nom-day-list");
   await page.getByRole("button", { name: "+9 more" }).click();
-  await shot(page, "nominations-tab-calendar-390");
+  await expect(page.locator("#nom-panel-calendar").getByText("Eligible Horse 9")).toBeVisible();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await shot(page, "nominations-tab-calendar-768", ".nom-day-list");
   const beforeNext = hits.length;
   await page.getByRole("button", { name: "Next" }).click();
   await expect.poll(() => hits.slice(beforeNext).filter((hit) => hit.includes("month=")).length).toBe(1);
@@ -243,17 +256,18 @@ test("my nominations filters, calendar months, and reminders persist", async ({ 
   expect(Date.now() - started).toBeLessThan(300);
   expect(hits.slice(beforePrev).filter((hit) => hit.includes("/api/nominations/"))).toHaveLength(0);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await shot(page, "nominations-tab-calendar-1440");
+  await shot(page, "nominations-tab-calendar-1440", ".nom-day-list");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const beforeReminders = hits.length;
   await page.getByRole("tab", { name: "Reminders" }).click();
   await expect(page.getByRole("heading", { name: "Reminders" })).toBeVisible();
-  expect(hits.slice(beforeReminders).filter((hit) => hit.includes("/api/nominations/reminders"))).toHaveLength(1);
+  await expect.poll(() => hits.filter((hit) => hit.startsWith("GET") && hit.includes("/api/nominations/reminders")).length).toBe(1);
   await page.getByRole("button", { name: "2 days" }).click();
   await page.getByRole("button", { name: "Save reminders" }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
   await shot(page, "nominations-tab-reminders-390");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await shot(page, "nominations-tab-reminders-768");
   await page.reload();
   await page.getByRole("tab", { name: "Reminders" }).click();
   await expect(page.getByRole("button", { name: "2 days" })).toHaveAttribute("aria-pressed", "true");

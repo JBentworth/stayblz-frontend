@@ -309,7 +309,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
       {races && !open && featured.length > 0 && (
         <div className="nom-featured-wrap">
           <h2>Featured stakes</h2>
-          <div className="nom-featured">
+          <div className={`nom-featured${featured.length > 1 ? " is-many" : ""}`}>
             {featured.map((race) => (
               <Link key={race.id} className="nom-feature gx-glass" to={`/nominations/races/${race.id}`}>
                 <TrackHero
