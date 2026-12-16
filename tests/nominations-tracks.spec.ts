@@ -162,12 +162,12 @@ test("tracks use the hub payload, hide nulls, and honour takedown", async ({ pag
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText(/different spelling/i)).toBeVisible();
   await page.getByLabel("Search tracks").fill("Churchill");
-  const card = page.getByRole("link", { name: /Churchill Downs/ });
+  const card = page.locator(".nom-track-card", { hasText: "Churchill Downs" });
   await expect(card).toBeVisible();
   await expect(card.locator("img")).toHaveAttribute("src", /churchill-downs\.webp/);
   await expect(page.getByRole("link", { name: /Keeneland/ })).toHaveCount(0);
   await page.getByLabel("Search tracks").fill("");
-  const keeneland = page.getByRole("link", { name: /Keeneland/ });
+  const keeneland = page.locator(".nom-track-card", { hasText: "Keeneland" });
   await expect(keeneland.locator("img")).toHaveCount(0);
   await expect(keeneland).toContainText("Keeneland");
   await card.click();

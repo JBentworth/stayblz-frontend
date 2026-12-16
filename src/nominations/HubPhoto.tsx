@@ -34,30 +34,30 @@ export function shownPhoto(photo: HubPhoto | null): HubPhoto | null {
   return photo;
 }
 
-/** Track still from the hub payload. Credit and the licence link render only when the API sent them. */
-export function TrackStill({ name, photo, large = false }: { name: string; photo: HubPhoto | null; large?: boolean }) {
+/** Wide banner. The name sits on the photo. Credit is a small linked caption. No photo is a short pastel band. */
+export function TrackBanner({ name, place, photo }: { name: string; place: string; photo: HubPhoto | null }) {
   const [failed, setFailed] = useState(false);
   const payload = shownPhoto(photo);
   const shown = failed ? null : payload;
   const line = payload ? [payload.credit, payload.licence].filter(Boolean).join(" · ") : "";
   return (
-    <div className="nom-visual">
-      <figure className={`nom-hero${large ? " is-large" : ""}`}>
-        {shown ? (
-          <img src={photoSrc(shown.url)} alt="" width={800} height={450} referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-        ) : (
-          <span className="nom-hero-fallback" aria-hidden="true">{trackInitials(name)}</span>
-        )}
-      </figure>
+    <figure className={`nom-banner${shown ? "" : " is-plain"}`}>
+      {shown ? (
+        <img src={photoSrc(shown.url)} alt="" width={960} height={540} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      ) : (
+        <span className="nom-banner-plain" aria-hidden="true">{trackInitials(name)}</span>
+      )}
+      <figcaption>
+        {place ? <small>{place}</small> : null}
+        <h1>{name}</h1>
+      </figcaption>
       {payload && line ? (
-        <p className="nom-credit">
-          {payload.creditUrl ? (
-            <a href={payload.creditUrl} target="_blank" rel="noreferrer">{line}</a>
-          ) : (
-            line
-          )}
-        </p>
+        payload.creditUrl ? (
+          <a className="nom-banner-credit" href={payload.creditUrl} target="_blank" rel="noreferrer">{line}</a>
+        ) : (
+          <span className="nom-banner-credit">{line}</span>
+        )
       ) : null}
-    </div>
+    </figure>
   );
 }
