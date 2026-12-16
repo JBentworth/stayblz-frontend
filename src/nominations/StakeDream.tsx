@@ -15,6 +15,7 @@ type Dream = {
   ageMin: number | null;
   ageMax: number | null;
   eligibilityNote: string;
+  distance: string;
   formUrl: string;
 };
 
@@ -31,6 +32,7 @@ export function dreamFromSummary(race: RaceSummary): Dream {
     ageMin: race.ageMin,
     ageMax: race.ageMax,
     eligibilityNote: "",
+    distance: "",
     formUrl: race.formUrl,
   };
 }
@@ -49,6 +51,7 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
     ageMin: race.ageMin,
     ageMax: race.ageMax,
     eligibilityNote: race.eligibilityNote,
+    distance: race.distance,
     formUrl: race.formUrl,
   };
 }
@@ -58,7 +61,7 @@ export default function StakeDream({ race, compact, bare }: { race: Dream; compa
   const flags = useFeatures();
   const purse = purseLine(race.purseAddedCents, race.purseEstimatedCents);
   const due = dueChip(race.nextKind, race.nextDueOn);
-  const conditions = conditionsLine(race.sexes, race.ageMin, race.ageMax, compact ? "" : race.eligibilityNote);
+  const conditions = conditionsLine(race.sexes, race.ageMin, race.ageMax, compact ? "" : "", race.distance);
   const pay = flags.nominationPay;
   return (
     <div className="nom-dream">

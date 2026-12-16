@@ -102,7 +102,6 @@ export default function RaceSheet() {
         </Link>
         {race ? <TrackHero slug={race.trackSlug} name={race.trackName || race.name} state={race.state} raceName={race.name} large /> : null}
         {race ? <StakeDream race={dreamFromDetail(race)} /> : <h1>Race</h1>}
-        {race?.distance ? <p className="nom-lead">{race.distance}</p> : null}
       </header>
       <LoadState loading={!race && !error && !missing} error={error} onRetry={() => setAttempt((n) => n + 1)} />
       {race && (
@@ -125,7 +124,7 @@ export default function RaceSheet() {
             {race.deadlines.map((deadline) => (
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">
                 <DeadlineFacts {...deadline} />
-                <PayActions raceId={raceId} deadlineId={deadline.id} payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
+                <PayActions secondary raceId={raceId} deadlineId={deadline.id} payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
                 <SourceLine label={deadline.sourceLabel} url={deadline.sourceUrl} verifiedOn={deadline.lastVerifiedOn} line={deadline.sourceLine} />
               </li>
             ))}

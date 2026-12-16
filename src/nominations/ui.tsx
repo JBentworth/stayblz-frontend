@@ -52,6 +52,8 @@ type PayProps = {
   status: PaymentStatus;
   canMark?: boolean;
   onMarked?: () => void;
+  /** Glass secondary. The race page already has Nominate & pay as the primary action. */
+  secondary?: boolean;
 };
 
 /**
@@ -59,7 +61,7 @@ type PayProps = {
  * then one tap records that they paid. With no verified URL, only the stored payee
  * and how-to-pay text are shown.
  */
-export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl, howToPay, status, canMark, onMarked }: PayProps) {
+export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl, howToPay, status, canMark, onMarked, secondary }: PayProps) {
   const flags = useFeatures();
   const [asked, setAsked] = useState(!paymentUrl);
   const [busy, setBusy] = useState(false);
@@ -88,7 +90,7 @@ export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl,
     if (horseId) query.set("horseId", horseId);
     return (
       <div className="nom-pay">
-        <Link className="nom-btn" to={`/nominations/races/${raceId}/pay?${query}`}>Pay</Link>
+        <Link className={secondary ? "nom-btn nom-btn-quiet" : "nom-btn"} to={`/nominations/races/${raceId}/pay?${query}`}>Pay</Link>
       </div>
     );
   }

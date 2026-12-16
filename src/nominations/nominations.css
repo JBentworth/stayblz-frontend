@@ -93,6 +93,7 @@
   border-color: transparent;
   color: var(--gx-accent-ink);
 }
+.nom a.nom-btn.nom-btn-quiet,
 .nom-btn-quiet {
   background: var(--gx-surface-strong);
   border-color: var(--gx-border-strong);
@@ -463,8 +464,8 @@
     scroll-margin-top: calc(var(--gx-header-h, 58px) + 16px + env(safe-area-inset-top, 0px));
   }
   .nom:not(.nom-section) {
-    /* Room between the last card and the page footer. */
-    padding-bottom: 28px;
+    /* The phone tab bar is fixed. This keeps the timeline and the last card above it. */
+    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 28px);
   }
   .gx-main:has(.nom):not(:has(.cm-horse-page)) {
     /* Tab bar (86px) plus the home-indicator inset, then a gap so the last
@@ -703,15 +704,33 @@ a.nom-year-strip {
 .nom-track-page,
 .nom-featured-wrap,
 .nom-state-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.nom-visual { width: 100%; min-width: 0; }
 .nom-hero {
   position: relative;
+  width: 100%;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: 16px 16px 0 0;
+  margin: 0;
+  border-radius: 0;
   background: linear-gradient(135deg, var(--gx-accent-soft), color-mix(in srgb, var(--gx-accent-2) 24%, var(--gx-surface-strong)));
 }
-.nom-hero.is-large { border-radius: var(--gx-radius); min-height: 180px; }
-.nom-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.nom-hero.is-large { border-radius: var(--gx-radius); }
+.nom-hero > img,
+.nom-hero-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+.nom-hero .nom-logo {
+  position: static;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
 .nom-hero-fallback {
   display: flex;
   align-items: center;
@@ -773,14 +792,19 @@ a.nom-year-strip {
 .nom-due {
   margin: 0;
   align-self: flex-start;
+  max-width: 100%;
   min-height: 44px;
+  height: auto;
   display: inline-flex;
   align-items: center;
-  padding: 0 12px;
-  border-radius: 999px;
+  padding: 8px 12px;
+  border-radius: 16px;
   background: var(--gx-accent-soft);
   color: var(--gx-text);
   font-weight: 700;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .nom-featured {
   display: flex;
@@ -791,7 +815,7 @@ a.nom-year-strip {
   padding-bottom: 4px;
 }
 .nom-feature {
-  flex: 0 0 min(260px, 78vw);
+  flex: 0 0 calc(100% - 28px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -801,6 +825,7 @@ a.nom-year-strip {
   color: inherit;
   scroll-snap-align: start;
   min-height: 44px;
+  min-width: 0;
 }
 .nom-feature .nom-horse,
 .nom-feature .nom-dream,
@@ -837,9 +862,12 @@ a.nom-year-strip {
   .nom-track-grid { grid-template-columns: 1fr 1fr; }
   .nom-purse { font-size: 2.1rem; }
 }
+@media (min-width: 768px) {
+  .nom-feature { flex-basis: calc(50% - 18px); }
+}
 @media (min-width: 1280px) {
   .nom-track-grid { grid-template-columns: 1fr 1fr 1fr; }
-  .nom-feature { flex-basis: 280px; }
+  .nom-feature { flex-basis: calc(33.333% - 16px); }
 }
 @media (max-width: 767px) {
   .nom-stakes .nom-state-chips {

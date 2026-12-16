@@ -1,14 +1,4 @@
-import { raceCredit, trackCredit, trackInitials, type MediaCredit } from "./trackMedia";
-
-function Credit({ row }: { row: MediaCredit }) {
-  return (
-    <p className="nom-credit">
-      <a href={row.sourceUrl} target="_blank" rel="noreferrer">
-        {row.credit}
-      </a>
-    </p>
-  );
-}
+import { raceCredit, trackCredit, trackInitials } from "./trackMedia";
 
 /** Track or race picture. A missing or hidden photo is a pastel tile with the track initials. */
 export function TrackHero({
@@ -55,12 +45,19 @@ export function TrackHero({
           </span>
         </figcaption>
       </figure>
-      {credits && photo ? <Credit row={photo} /> : null}
-      {credits && logo?.logoCredit ? (
+      {credits && (photo || logo?.logoCredit) ? (
         <p className="nom-credit">
-          <a href={logo.logoSourceUrl} target="_blank" rel="noreferrer">
-            {logo.logoCredit}
-          </a>
+          {photo ? (
+            <a href={photo.sourceUrl} target="_blank" rel="noreferrer">
+              {photo.credit}
+            </a>
+          ) : null}
+          {photo && logo?.logoCredit ? " · " : null}
+          {logo?.logoCredit ? (
+            <a href={logo.logoSourceUrl} target="_blank" rel="noreferrer">
+              {logo.logoCredit}
+            </a>
+          ) : null}
         </p>
       ) : null}
     </div>

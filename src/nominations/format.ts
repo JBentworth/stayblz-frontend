@@ -56,7 +56,7 @@ export function purseLine(added: number | null, estimated: number | null): { lab
   return null;
 }
 
-export function conditionsLine(sexes: string[], ageMin: number | null, ageMax: number | null, note: string): string {
+export function conditionsLine(sexes: string[], ageMin: number | null, ageMax: number | null, note: string, distance = ""): string {
   const sex = sexes
     .map((item) => item.replaceAll("_", " "))
     .filter(Boolean)
@@ -72,7 +72,12 @@ export function conditionsLine(sexes: string[], ageMin: number | null, ageMax: n
           : ageMax !== null
             ? `Through age ${ageMax}`
             : "";
-  return [sex, age, note].filter(Boolean).join(" · ");
+  const span = distance
+    .replace(/\byards\b/gi, "yds")
+    .replace(/\byard\b/gi, "yd")
+    .replace(/\s+/g, " ")
+    .trim();
+  return [sex, age, span || note].filter(Boolean).join(" · ");
 }
 
 const BASIS: Record<string, string> = {

@@ -38,7 +38,7 @@ const races = [
     ageMin: 3,
     ageMax: 3,
     purseAddedCents: 200000000,
-    formUrl: "https://example.com/forms/champions.pdf",
+    formUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
     track: { id: "la", name: "Los Alamitos", slug: "los-alamitos", state: "CA" },
     nextDeadline: { id: "d1", kind: "sustaining", label: "Sustaining payment", dueOn: due, amountCents: 250000 },
   }),
@@ -66,7 +66,7 @@ const races = [
     grade: "G1",
     state: "KY",
     purseAddedCents: 500000000,
-    formUrl: "https://example.com/forms/derby.pdf",
+    formUrl: "https://www.churchilldowns.com/",
     track: { id: "cd", name: "Churchill Downs", slug: "churchill-downs", state: "KY" },
     nextDeadline: { id: "d4", kind: "sustaining", label: "Sustaining payment", dueOn: denverPlus(40), amountCents: 2500000 },
   }),
@@ -133,9 +133,9 @@ async function install(page: Page, options: { horses?: { breed: string }[]; pay?
           eligibilityNote: "Open to nominated 3-year-olds.",
           eligibility: { breed: "quarter_horse", sexes: ["colt", "gelding"], ageMin: 3, ageMax: 3 },
           purseAddedCents: 200000000,
-          formUrl: "https://example.com/forms/champions.pdf",
+          formUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
           sourceLabel: "Los Alamitos",
-          sourceUrl: "https://example.com/forms/champions.pdf",
+          sourceUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
           lastVerifiedOn: "2026-12-01",
           deadlines: [
             {
@@ -145,9 +145,9 @@ async function install(page: Page, options: { horses?: { breed: string }[]; pay?
               dueOn: due,
               amountCents: 250000,
               basis: "postmark",
-              formUrl: "https://example.com/forms/champions.pdf",
+              formUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
               sourceLabel: "Los Alamitos",
-              sourceUrl: "https://example.com/forms/champions.pdf",
+              sourceUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
               lastVerifiedOn: "2026-12-01",
             },
           ],
@@ -160,9 +160,17 @@ async function install(page: Page, options: { horses?: { breed: string }[]; pay?
 
 async function shot(page: Page, name: string) {
   for (const dir of shots) mkdirSync(dir, { recursive: true });
+  await page.evaluate(() => {
+    const bar = document.querySelector(".gx-tabbar");
+    if (bar instanceof HTMLElement) bar.style.visibility = "hidden";
+  });
   const target = page.locator(".nom");
   await expect(target).toBeVisible();
   for (const dir of shots) await target.screenshot({ path: `${dir}/${name}.png` });
+  await page.evaluate(() => {
+    const bar = document.querySelector(".gx-tabbar");
+    if (bar instanceof HTMLElement) bar.style.visibility = "";
+  });
 }
 
 async function ready(page: Page) {
@@ -199,20 +207,39 @@ test("stakes stay split by breed and a stake is three taps", async ({ page }) =>
   const stored = await page.evaluate(() => localStorage.getItem("stayblz.nominations.breed"));
   expect(stored).toBe("thoroughbred");
   await shot(page, "nominations-stakes-tb-390");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await shot(page, "nominations-stakes-tb-1440");
 
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Quarter Horse" }).click();
   await page.getByRole("button", { name: /Los Alamitos/ }).click();
   await expect(page.getByRole("link", { name: "Champion of Champions" })).toBeVisible();
   await expect(page.getByText("Heritage Place Futurity")).toHaveCount(0);
   await shot(page, "nominations-stakes-track-390");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await shot(page, "nominations-stakes-track-1440");
+  await page.setViewportSize({ width: 390, height: 844 });
 
   await page.getByRole("link", { name: "Champion of Champions" }).click();
   await expect(page.getByRole("heading", { name: "Champion of Champions" })).toBeVisible();
   await expect(page.getByText("$2,000,000")).toBeVisible();
   await expect(page.getByText("Sustaining due in 12 days")).toBeVisible();
+  await expect(page.getByText("Colt, Gelding · 3-year-olds · 440 yds")).toBeVisible();
   await expect(page.getByRole("link", { name: "Nominate & pay" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Pay", exact: true })).toHaveClass(/nom-btn-quiet/);
+  await expect(page.getByText("example.com")).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const clearsNav = await page.evaluate(() => {
+    const last = document.querySelector(".nom")?.lastElementChild;
+    const bar = document.querySelector(".gx-tabbar");
+    if (!(last instanceof HTMLElement) || !(bar instanceof HTMLElement)) return false;
+    return last.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top + 1;
+  });
+  expect(clearsNav).toBe(true);
   await expect(page.locator(".nom select, .nom input[type='checkbox']")).toHaveCount(0);
   await shot(page, "nominations-stakes-race-390");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await shot(page, "nominations-stakes-race-1440");
 });
 
 test("a thoroughbred stable opens on Thoroughbred stakes", async ({ page }) => {
@@ -232,6 +259,9 @@ test("an empty stakes search offers to clear the filters", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "No Quarter Horse stakes match this search" })).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
   await shot(page, "nominations-stakes-empty-390");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await shot(page, "nominations-stakes-empty-1440");
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByText("Champion of Champions").first()).toBeVisible();
 });
