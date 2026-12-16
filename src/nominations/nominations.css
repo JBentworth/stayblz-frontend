@@ -1144,6 +1144,76 @@ a.nom-year-strip {
   .nom-track-page { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 16px); }
 }
 
+.nom-pay-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nom-mail-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nom-mail-offer .nom-btn, .nom-mail-sheet .nom-btn, .nom-mail-horses .nom-btn { min-height: 44px; min-width: 44px; }
+.nom-mail-reason { margin: 0; color: var(--gx-muted, inherit); }
+.nom-mail-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--gx-accent-soft);
+  color: var(--gx-text);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+.nom-mail-back {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(16, 24, 32, 0.28);
+  padding: 12px;
+}
+.nom-mail-sheet {
+  width: min(100%, 520px);
+  max-height: min(78vh, 640px);
+  overflow: auto;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  border-radius: 22px 22px 18px 18px;
+  display: grid;
+  gap: 12px;
+  background: #f7faf8;
+  color: var(--gx-text);
+  border: 1px solid var(--gx-border);
+  box-shadow: 0 18px 50px -24px rgba(0, 0, 0, 0.45);
+}
+.nom-mail-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nom-mail-bar h2 { margin: 0; font-size: 1.2rem; }
+.nom-mail-kicker { margin: 0; font-size: 0.78rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gx-muted, inherit); }
+.nom-mail-facts { margin: 0; display: grid; gap: 8px; }
+.nom-mail-facts div { display: grid; gap: 2px; }
+.nom-mail-facts dt { font-size: 0.78rem; color: var(--gx-muted, inherit); }
+.nom-mail-facts dd { margin: 0; overflow-wrap: anywhere; }
+.nom-mail-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nom-mail-lines li { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; }
+.nom-mail-horses { display: grid; gap: 8px; }
+.nom-mail-status { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 16px); }
+.nom-mail-now { display: flex; align-items: center; gap: 8px; font-size: 1.15rem; font-weight: 700; }
+.nom-mail-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nom-mail-timeline li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--gx-surface-strong);
+}
+@media (min-width: 768px) {
+  .nom-mail-back { align-items: center; }
+  .nom-mail-sheet { border-radius: 22px; }
+}
+@media (max-width: 900px) {
+  .nom-mail-back { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 12px); }
+  .nom-mail-status { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 16px); }
+}
+
 @media (max-width: 900px) {
   .nom-payflow { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px); }
   .nom-payflow .nom-form-page { height: 132px; aspect-ratio: auto; }

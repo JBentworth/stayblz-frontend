@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-16: Mail my nomination stays hidden unless `GET /api/features` sends `nominationMail: true`. The sheet reviews the payee and address, then the nomination amount plus a $9 fee, then pay. The owner has to open it.
 - Begin with only essential setup files.
 - Decide architecture, data, theme, and UI/UX as the relevant work begins.
 - 2026-11-01: User requested a new public landing/login/sign-up design using forest green, warm gold, and cream, with racing summaries inspired by the supplied Equibase content reference. Design and interactions first; auth implementation follows separately.
