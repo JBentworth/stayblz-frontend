@@ -125,6 +125,7 @@ export type RaceSummary = {
   sexes: string[];
   ageMin: number | null;
   ageMax: number | null;
+  summary: string;
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
   formUrl: string;
@@ -154,6 +155,7 @@ export type RaceDetail = {
   sexes: string[];
   ageMin: number | null;
   ageMax: number | null;
+  summary: string;
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
   formUrl: string;
@@ -606,6 +608,7 @@ function raceSummary(value: unknown): RaceSummary {
     sexes: sexesOf(raw),
     ageMin: num(pick(eligibilityOf(raw), ["ageMin", "age_min"])) ?? num(bag(raw.age).min),
     ageMax: num(pick(eligibilityOf(raw), ["ageMax", "age_max"])) ?? num(bag(raw.age).max),
+    summary: str(pick(raw, ["summary", "eligibilitySummary", "eligibility_summary"])) || str(pick(eligibilityOf(raw), ["summary"])),
     purseAddedCents: listedPurse(raw).added,
     purseEstimatedCents: listedPurse(raw).estimated,
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
@@ -664,6 +667,7 @@ function raceDetail(value: unknown): RaceDetail {
     sexes: sexesOf(race),
     ageMin: num(pick(eligibilityOf(race), ["ageMin", "age_min"])),
     ageMax: num(pick(eligibilityOf(race), ["ageMax", "age_max"])),
+    summary: str(pick(race, ["summary", "eligibilitySummary", "eligibility_summary"])) || str(pick(eligibilityOf(race), ["summary"])),
     purseAddedCents: num(pick(race, ["purseAddedCents", "purse_added_cents"])),
     purseEstimatedCents: num(pick(race, ["purseEstimatedCents", "purse_estimated_cents"])),
     formUrl: httpUrl(str(pick(race, ["formUrl", "form_url"]))),
@@ -832,10 +836,10 @@ export const nominationsApi = {
       const raw = bag(bag(body).prefs ?? body);
       const days = list(pick(raw, ["daysBefore", "days_before"]))
         .map((item) => num(item))
-        .filter((item): item is number => item === 14 || item === 7 || item === 1);
+        .filter((item): item is number => item === 14 || item === 7 || item === 2 || item === 1 || item === 0);
       return {
         enabled: raw.enabled !== false,
-        daysBefore: days.length ? days : [14, 7, 1],
+        daysBefore: days.length ? [...new Set(days)].sort((a, b) => b - a) : [14, 7, 1],
         remindTrainers: raw.remindTrainers === true || raw.remind_trainers === true,
       } satisfies ReminderPrefs;
     }),
@@ -843,8 +847,8 @@ export const nominationsApi = {
   saveReminders: (prefs: ReminderPrefs) =>
     api.put<unknown>("/api/nominations/reminders", {
       enabled: prefs.enabled,
-      daysBefore: (prefs.daysBefore.filter((day) => day === 14 || day === 7 || day === 1).length
-        ? prefs.daysBefore.filter((day) => day === 14 || day === 7 || day === 1)
+      daysBefore: (prefs.daysBefore.filter((day) => day === 14 || day === 7 || day === 2 || day === 1 || day === 0).length
+        ? [...new Set(prefs.daysBefore.filter((day) => day === 14 || day === 7 || day === 2 || day === 1 || day === 0))].sort((a, b) => b - a)
         : [14, 7, 1]),
       remindTrainers: prefs.remindTrainers,
       timezone: "America/Denver",

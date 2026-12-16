@@ -66,12 +66,7 @@ async function install(page: Page, suggestions: unknown) {
 
 async function shot(page: Page, name: string) {
   for (const dir of shots) mkdirSync(dir, { recursive: true });
-  await page.locator("#suggested-races").evaluate((el) => {
-    const bar = document.querySelector("header");
-    const top = bar instanceof HTMLElement ? bar.getBoundingClientRect().height + 8 : 64;
-    const y = el.getBoundingClientRect().top + window.scrollY - top;
-    window.scrollTo(0, Math.max(0, y));
-  });
+  await page.evaluate(() => window.scrollTo(0, 0));
   for (const dir of shots) await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
@@ -110,6 +105,7 @@ test("a 4-year-old mare sees only races she can run", async ({ page }) => {
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${MARE}`);
+  await expect(page.locator(".cm-horse-sub")).toHaveText("Quarter Horse · 4 yrs · Filly");
   const section = page.locator("#suggested-races");
   await expect(section.getByRole("heading", { name: "Eligible" })).toBeVisible();
   await expect(section.getByText("Vessels Maturity")).toBeVisible();

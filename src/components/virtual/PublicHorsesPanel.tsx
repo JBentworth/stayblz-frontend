@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { HorseViewer } from "../community/HorseShare";
 import {
   SEX_LABELS,
+  racingSexLabel,
   STATUS_LABELS,
   community,
   horseImageUrl,
@@ -217,7 +218,7 @@ export default function PublicHorsesPanel({ q, filters: withFilters }: { q: stri
                 </span>
                 <span role="cell" data-label="Breed">{h.breed || "—"}</span>
                 <span role="cell" data-label="Sex · Age">
-                  {[h.sex ? SEX_LABELS[h.sex] : "", age !== null ? `${age} yrs` : ""].filter(Boolean).join(" · ") || "—"}
+                  {[h.sex ? racingSexLabel(h.sex, age) : "", age !== null ? `${age} yrs` : ""].filter(Boolean).join(" · ") || "—"}
                 </span>
                 <span role="cell" data-label="Status">
                   <span className={`vs-status is-${h.status}`}>{STATUS_LABELS[h.status] ?? h.status}</span>

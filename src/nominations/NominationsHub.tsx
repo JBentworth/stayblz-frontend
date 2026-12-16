@@ -33,8 +33,10 @@ const LEADS = [
   { day: 14, label: "14 days" },
   { day: 7, label: "7 days" },
   { day: 2, label: "2 days" },
+  { day: 1, label: "1 day" },
   { day: 0, label: "Day of" },
 ];
+const ACCOUNT_DAYS = new Set(LEADS.map((lead) => lead.day));
 
 const REMINDER_KEY = "stayblz.nominations.reminder-ui";
 let reminderLoad: Promise<unknown> | null = null;
@@ -46,7 +48,7 @@ function loadReminders() {
       throw error;
     });
   }
-  return reminderLoad;
+  return reminderLoad as Promise<{ enabled: boolean; daysBefore: number[] }>;
 }
 
 type RaceRow = {
@@ -201,7 +203,7 @@ function readReminderUi(): ReminderUi {
   try {
     const raw = JSON.parse(localStorage.getItem(REMINDER_KEY) || "") as Partial<ReminderUi>;
     return {
-      days: Array.isArray(raw.days) ? raw.days.filter((day) => LEADS.some((lead) => lead.day === day)) : [14, 7],
+      days: [14, 7, 1],
       email: raw.email !== false,
       inApp: raw.inApp !== false,
       scope: typeof raw.scope === "string" ? raw.scope : "all",
@@ -566,7 +568,7 @@ function HorseRows({ horses }: { horses: ScheduleItem["eligibleHorses"] }) {
       <ul>
         {shown.map((horse) => (
           <li key={`${horse.id}-${horse.name}`}>
-            <span>{horse.name}</span>
+            <span className="nom-horse-name">{horse.name}</span>
             {horse.status !== usual ? <span className={`nom-pill is-${horse.status}`}>{horse.status === "paid" ? "Paid" : horse.status === "nominated" ? "Nominated" : "Eligible"}</span> : null}
           </li>
         ))}
@@ -613,8 +615,11 @@ function Reminders({ horses }: { horses: HorseCardModel[] }) {
   useEffect(() => {
     let live = true;
     loadReminders()
-      .then(() => {
-        if (live) setReady(true);
+      .then((prefs) => {
+        if (!live) return;
+        const days = (prefs.enabled ? prefs.daysBefore : []).filter((day) => ACCOUNT_DAYS.has(day));
+        setUi((current) => ({ ...current, days }));
+        setReady(true);
       })
       .catch((reason) => {
         if (!live) return;
@@ -637,14 +642,16 @@ function Reminders({ horses }: { horses: HorseCardModel[] }) {
   async function save() {
     setBusy(true);
     setError("");
-    localStorage.setItem(REMINDER_KEY, JSON.stringify(ui));
-    const daysBefore = ui.days.filter((day) => day === 14 || day === 7 || day === 1);
+    const phone = { email: ui.email, inApp: ui.inApp, scope: ui.scope };
+    localStorage.setItem(REMINDER_KEY, JSON.stringify(phone));
+    const daysBefore = [...ui.days].filter((day) => ACCOUNT_DAYS.has(day)).sort((a, b) => b - a);
     try {
       await nominationsApi.saveReminders({
-        enabled: ui.days.length > 0,
+        enabled: daysBefore.length > 0,
         daysBefore: daysBefore.length ? daysBefore : [14, 7, 1],
         remindTrainers: false,
       });
+      reminderLoad = null;
       setSaved(true);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "Reminders couldn't be saved.");
@@ -658,9 +665,11 @@ function Reminders({ horses }: { horses: HorseCardModel[] }) {
       <h2>Reminders</h2>
       <p className="nom-lead">A note before a payment is due. Nothing is sent before 9 AM Mountain Time.</p>
       {!ready && !error ? <NomSkeleton rows={2} /> : null}
+      {ready ? (
+      <>
       <fieldset className="nom-field">
         <legend>Who</legend>
-        <div className="nom-chips" role="group" aria-label="Who is reminded">
+        <div className="nom-chips nom-who" role="group" aria-label="Who is reminded">
           <button type="button" className="nom-chip" aria-pressed={ui.scope === "all"} onClick={() => setUi((current) => ({ ...current, scope: "all" }))}>
             All horses
           </button>
@@ -686,7 +695,6 @@ function Reminders({ horses }: { horses: HorseCardModel[] }) {
             </button>
           ))}
         </div>
-        <p className="nom-meta">2 days and day-of stay on this phone. The account still reminds you 14, 7, and 1 day before.</p>
       </fieldset>
       <fieldset className="nom-field">
         <legend>How</legend>
@@ -706,6 +714,8 @@ function Reminders({ horses }: { horses: HorseCardModel[] }) {
       <button type="button" className="nom-btn nom-btn-glass" onClick={() => void save()} disabled={busy}>
         {busy ? "Saving…" : saved ? "Saved" : "Save reminders"}
       </button>
+      </>
+      ) : null}
     </div>
   );
 }

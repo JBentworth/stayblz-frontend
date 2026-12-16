@@ -4,7 +4,7 @@ import { fmtDay } from "../appTime";
 import HorseEditor from "../components/HorseEditor";
 import HorsePhoto from "../components/HorsePhoto";
 import { StatusBadge } from "../components/community/ui";
-import { SEX_LABELS, type HorseSex, type HorseStatus } from "../components/community/api";
+import { racingSexLabel, type HorseSex, type HorseStatus } from "../components/community/api";
 import { stablePhotoUrl } from "../components/stablePhoto";
 import HorseProfile, { type BarnContext } from "./HorseProfile";
 import { inventoryReturn } from "./InventoryCards";
@@ -101,11 +101,13 @@ export default function InventoryHorse() {
   }
 
   const sex = SEX[item.sex.trim().toLowerCase()];
-  const age = item.age > 0 ? `${item.age} yrs` : "";
+  const years = item.age > 0 ? item.age : null;
+  const age = years === null ? "" : years === 1 ? "1 yr" : `${years} yrs`;
+  const sexLabel = sex ? racingSexLabel(sex, years) : item.sex;
   const photo = item.photoVersion ? stablePhotoUrl(item.id, item.photoVersion) : null;
   const lines = [
     ["Breed", item.breed],
-    ["Sex", sex ? SEX_LABELS[sex] : item.sex],
+    ["Sex", sexLabel],
     ["Age", age],
     ["Sire", item.sire ?? ""],
     ["Dam", item.dam ?? ""],
@@ -123,7 +125,7 @@ export default function InventoryHorse() {
         </div>
         <div className="cm-horse-identity">
           <h1>{item.horseName}</h1>
-          <p className="cm-horse-sub">{[item.breed, sex ? SEX_LABELS[sex] : item.sex, age].filter(Boolean).join(" · ")}</p>
+          <p className="cm-horse-sub">{[item.breed, sexLabel, age].filter(Boolean).join(" · ")}</p>
           <div className="sg-stable-summary gx-glass">
             <StatusBadge status={toneOf(item.status)} label={item.status} />
             <p>

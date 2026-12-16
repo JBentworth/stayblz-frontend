@@ -36,8 +36,9 @@ const races = [
     state: "CA",
     purseCents: 200000000,
     distance: "440 yards",
-    age: { min: 3, max: 3 },
-    sex: ["colt", "gelding"],
+    age: { min: 3 },
+    sex: [],
+    summary: "3 & up",
     formUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
     track: { id: "la", name: "Los Alamitos", slug: "los-alamitos", state: "CA" },
     nextDeadline: { id: "d1", kind: "sustaining", label: "Sustaining payment", dueOn: due, amountCents: 250000 },
@@ -130,8 +131,9 @@ async function install(page: Page, options: { horses?: { breed: string }[]; pay?
           track: { id: "la", name: "Los Alamitos", slug: "los-alamitos", state: "CA" },
           state: "CA",
           distance: "440 yards",
-          eligibilityNote: "Open to nominated 3-year-olds.",
-          eligibility: { breed: "quarter_horse", sexes: ["colt", "gelding"], ageMin: 3, ageMax: 3 },
+          summary: "3 & up",
+          eligibilityNote: "Open to nominated horses, 3-year-olds and up.",
+          eligibility: { breed: "quarter_horse", sexes: [], ageMin: 3, ageMax: null, summary: "3 & up" },
           purseAddedCents: 200000000,
           formUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
           sourceLabel: "Los Alamitos",
@@ -223,7 +225,8 @@ test("stakes stay split by breed and a stake is three taps", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Champion of Champions" })).toBeVisible();
   await expect(page.getByText("$2,000,000")).toBeVisible();
   await expect(page.getByText("Sustaining due in 12 days")).toBeVisible();
-  await expect(page.getByText("Colt, Gelding · 3-year-olds · 440 yds")).toBeVisible();
+  await expect(page.getByText("3 & up · 440 yds")).toBeVisible();
+  await expect(page.getByText("Colt, Gelding")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Nominate & pay" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Pay", exact: true })).toHaveClass(/nom-btn-quiet/);
   await expect(page.getByText("example.com")).toHaveCount(0);

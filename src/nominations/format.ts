@@ -56,28 +56,53 @@ export function purseLine(added: number | null, estimated: number | null): { lab
   return null;
 }
 
-export function conditionsLine(sexes: string[], ageMin: number | null, ageMax: number | null, note: string, distance = ""): string {
-  const sex = sexes
-    .map((item) => item.replaceAll("_", " "))
-    .filter(Boolean)
-    .map((item) => item.charAt(0).toUpperCase() + item.slice(1))
-    .join(", ");
-  const age =
-    ageMin !== null && ageMax !== null && ageMin === ageMax
-      ? `${ageMin}-year-olds`
-      : ageMin !== null && ageMax !== null
-        ? `Ages ${ageMin}–${ageMax}`
-        : ageMin !== null
-          ? `${ageMin} and up`
-          : ageMax !== null
-            ? `Through age ${ageMax}`
-            : "";
+function agePhrase(min: number | null, max: number | null) {
+  if (min == null && max == null) return "";
+  if (min != null && max != null && min === max) return min === 2 ? "2-year-olds" : min === 3 ? "3-year-olds" : `${min}-year-olds`;
+  if (min != null && max == null) return `${min} & up`;
+  if (min != null && max != null) return `${min} to ${max}`;
+  return max != null ? `up to ${max}` : "";
+}
+
+function sexRule(sexes: string[]) {
+  const set = new Set(sexes.map((sex) => sex.toLowerCase()));
+  if (!set.size) return "open";
+  const female = set.has("filly") || set.has("mare");
+  const male = set.has("colt") || set.has("gelding") || set.has("stallion") || set.has("horse") || set.has("ridgling");
+  if (female && male) return "open";
+  if (set.has("filly") && set.has("mare")) return "female";
+  if (set.has("filly")) return "filly";
+  if (set.has("mare")) return "mare";
+  if (set.has("colt") && set.has("gelding")) return "male";
+  if (set.has("gelding")) return "gelding";
+  if (male) return "male";
+  return "open";
+}
+
+function sexPhrase(rule: string) {
+  if (rule === "filly") return "Fillies";
+  if (rule === "mare") return "Mares";
+  if (rule === "female") return "Fillies & Mares";
+  if (rule === "male") return "Colts & Geldings";
+  if (rule === "gelding") return "Geldings";
+  if (rule === "colt") return "Colts";
+  return "";
+}
+
+/** Same summary the backend eligibility check prints, such as `3 & up` or `3 & up · Fillies & Mares`. */
+export function eligibilitySummary(sexes: string[], ageMin: number | null, ageMax: number | null): string {
+  return [agePhrase(ageMin, ageMax), sexPhrase(sexRule(sexes))].filter(Boolean).join(" · ") || "Open";
+}
+
+export function conditionsLine(sexes: string[], ageMin: number | null, ageMax: number | null, note: string, distance = "", summary = ""): string {
+  const phrase = summary || eligibilitySummary(sexes, ageMin, ageMax);
   const span = distance
     .replace(/\byards\b/gi, "yds")
     .replace(/\byard\b/gi, "yd")
     .replace(/\s+/g, " ")
     .trim();
-  return [sex, age, span || note].filter(Boolean).join(" · ");
+  if (phrase === "Open" && !summary) return [span || note].filter(Boolean).join(" · ");
+  return [phrase, span].filter(Boolean).join(" · ");
 }
 
 const BASIS: Record<string, string> = {

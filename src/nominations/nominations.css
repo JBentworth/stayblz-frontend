@@ -467,14 +467,26 @@
 }
 .nom-horse-rows li {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   min-height: 36px;
   padding: 4px 10px;
   border-radius: 12px;
   background: var(--gx-field);
+  text-align: left;
+}
+.nom-horse-rows .nom-horse-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.nom-who { flex-direction: column; align-items: stretch; }
+.nom-who .nom-chip {
+  width: 100%;
+  justify-content: flex-start;
   text-align: left;
 }
 .nom-horse-rows .nom-more-link {

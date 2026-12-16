@@ -31,6 +31,7 @@ export function NomEmpty({ title, children, action }: { title: string; children:
 export function SourceLine({ label, url, verifiedOn, line }: { label: string; url: string; verifiedOn: string | null; line?: string }) {
   if (line) return <p className="nom-source">{line}</p>;
   const when = verifiedOn ? dayLabel(verifiedOn, "") : "";
+  if (!when && !label && !url) return null;
   return (
     <p className="nom-source">
       Source
@@ -43,7 +44,7 @@ export function SourceLine({ label, url, verifiedOn, line }: { label: string; ur
           </a>
         </>
       ) : null}
-      {when ? ` · Last verified ${when}` : " · Last verified not recorded"}
+      {when ? ` · Last verified ${when}` : ""}
     </p>
   );
 }

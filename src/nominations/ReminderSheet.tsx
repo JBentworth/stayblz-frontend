@@ -3,7 +3,13 @@ import Modal from "../components/Modal";
 import DialogHead from "../components/ui/DialogHead";
 import { ApiError, nominationsApi, type ReminderPrefs } from "./api";
 
-const DAYS = [14, 7, 1];
+const DAYS = [
+  { day: 14, label: "14 days before" },
+  { day: 7, label: "7 days before" },
+  { day: 2, label: "2 days before" },
+  { day: 1, label: "1 day before" },
+  { day: 0, label: "Day of" },
+];
 
 export default function ReminderSheet({ onClose }: { onClose: () => void }) {
   const [prefs, setPrefs] = useState<ReminderPrefs>({ enabled: true, daysBefore: [14, 7, 1], remindTrainers: false });
@@ -57,9 +63,9 @@ export default function ReminderSheet({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="nom-chips" role="group" aria-label="How many days before">
-          {DAYS.map((day) => (
-            <button key={day} type="button" className="nom-chip" aria-pressed={prefs.daysBefore.includes(day)} disabled={!prefs.enabled} onClick={() => toggleDay(day)}>
-              {day} {day === 1 ? "day" : "days"} before
+          {DAYS.map((lead) => (
+            <button key={lead.day} type="button" className="nom-chip" aria-pressed={prefs.daysBefore.includes(lead.day)} disabled={!prefs.enabled} onClick={() => toggleDay(lead.day)}>
+              {lead.label}
             </button>
           ))}
         </div>

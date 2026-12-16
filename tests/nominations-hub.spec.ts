@@ -43,10 +43,11 @@ const races = [
     state: "CA",
     purseCents: 200000000,
     distance: "440 yards",
-    age: { min: 3, max: 3 },
-    sex: ["colt", "gelding"],
+    age: { min: 3 },
+    sex: [],
+    summary: "3 & up",
     formUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
-    eligibility: { breed: "quarter_horse" },
+    eligibility: { breed: "quarter_horse", sexes: [], ageMin: 3, ageMax: null, summary: "3 & up" },
     track: { id: "la", name: "Los Alamitos", slug: "los-alamitos", state: "CA" },
     nextDeadline: { id: "d1", kind: "sustaining", label: "Sustaining payment", dueOn: soon.iso, amountCents: 250000 },
   },
@@ -112,6 +113,7 @@ function monthRows(month: string) {
 
 async function install(page: Page, mode: "ok" | "empty" | "error" | "slow" = "ok") {
   const saved: { daysBefore?: number[]; enabled?: boolean }[] = [];
+  let reminderDays = [14, 7, 1];
   const hits: string[] = [];
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
@@ -149,7 +151,8 @@ async function install(page: Page, mode: "ok" | "empty" | "error" | "slow" = "ok
           track: { id: "la", name: "Los Alamitos", slug: "los-alamitos", state: "CA" },
           state: "CA",
           distance: "440 yards",
-          eligibility: { breed: "quarter_horse", sexes: ["colt", "gelding"], ageMin: 3, ageMax: 3 },
+          summary: "3 & up",
+          eligibility: { breed: "quarter_horse", sexes: [], ageMin: 3, ageMax: null, summary: "3 & up" },
           purseAddedCents: 200000000,
           formUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
           deadlines: [{ id: "d1", label: "Sustaining payment", kind: "sustaining", dueOn: soon.iso, amountCents: 250000 }],
@@ -157,10 +160,12 @@ async function install(page: Page, mode: "ok" | "empty" | "error" | "slow" = "ok
       });
     }
     if (path === "/api/nominations/reminders" && route.request().method() === "PUT") {
-      saved.push(route.request().postDataJSON() as { daysBefore?: number[]; enabled?: boolean });
-      return json({ enabled: true, daysBefore: [14, 7, 1] });
+      const body = route.request().postDataJSON() as { daysBefore?: number[]; enabled?: boolean };
+      saved.push(body);
+      if (Array.isArray(body.daysBefore)) reminderDays = body.daysBefore;
+      return json({ enabled: body.enabled !== false, daysBefore: reminderDays, remindTrainers: false });
     }
-    if (path === "/api/nominations/reminders") return json({ enabled: true, daysBefore: [14, 7, 1], remindTrainers: false });
+    if (path === "/api/nominations/reminders") return json({ enabled: true, daysBefore: reminderDays, remindTrainers: false });
     return json({});
   });
   return { hits, saved };
@@ -201,6 +206,9 @@ test("shop reaches nominate and pay in three taps", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: /Champion of Champions/ }).first().click();
   await expect(page.getByRole("heading", { name: "Champion of Champions" })).toBeVisible();
+  await expect(page.getByText("3 & up · 440 yds")).toBeVisible();
+  await expect(page.getByText("Last verified not recorded")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Nomination form · losalamitos.com" })).toBeVisible();
   await shot(page, "nominations-tab-race-390");
   await page.setViewportSize({ width: 768, height: 1024 });
   await shot(page, "nominations-tab-race-768");
@@ -213,7 +221,7 @@ test("shop reaches nominate and pay in three taps", async ({ page }) => {
 
 test("my nominations filters, calendar months, and reminders persist", async ({ page }) => {
   await ready(page);
-  const { hits } = await install(page);
+  const { hits, saved } = await install(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/nominations");
   await expect(page.getByRole("tab", { name: "My nominations" })).toHaveAttribute("aria-selected", "true");
@@ -240,6 +248,13 @@ test("my nominations filters, calendar months, and reminders persist", async ({ 
   const calendarCalls = hits.slice(beforeCalendar).filter((hit) => hit.includes("/api/nominations/my-schedule"));
   expect(calendarCalls).toHaveLength(1);
   await expect(page.locator("#nom-panel-calendar").getByText("Aintnoloveinoaklahoma").first()).toBeVisible();
+  const align = await page.locator("#nom-panel-calendar .nom-horse-name").first().evaluate((el) => {
+    const row = el.parentElement?.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return { gap: Math.round(box.x - (row?.x ?? 0)), direction: getComputedStyle(el.parentElement!).flexDirection };
+  });
+  expect(align.direction).toBe("row");
+  expect(align.gap).toBeLessThanOrEqual(16);
   await expect(page.getByText("12 eligible · not nominated").first()).toBeVisible();
   await shot(page, "nominations-tab-calendar-390", ".nom-day-list");
   await page.getByRole("button", { name: "+9 more" }).click();
@@ -262,9 +277,12 @@ test("my nominations filters, calendar months, and reminders persist", async ({ 
   await page.getByRole("tab", { name: "Reminders" }).click();
   await expect(page.getByRole("heading", { name: "Reminders" })).toBeVisible();
   await expect.poll(() => hits.filter((hit) => hit.startsWith("GET") && hit.includes("/api/nominations/reminders")).length).toBe(1);
+  await expect(page.getByText("2 days and day-of stay on this phone")).toHaveCount(0);
   await page.getByRole("button", { name: "2 days" }).click();
+  await page.getByRole("button", { name: "Day of" }).click();
   await page.getByRole("button", { name: "Save reminders" }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  expect(saved.at(-1)?.daysBefore).toEqual([14, 7, 2, 1, 0]);
   await shot(page, "nominations-tab-reminders-390");
   await page.setViewportSize({ width: 768, height: 1024 });
   await shot(page, "nominations-tab-reminders-768");

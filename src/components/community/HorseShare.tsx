@@ -5,7 +5,7 @@ import Modal from "../Modal";
 import { useBackToClose } from "../ui/useBackToClose";
 import { PlayIcon } from "../marketplace/ListingMedia";
 import {
-  SEX_LABELS,
+  racingSexLabel,
   community,
   errorText,
   horseImageUrl,
@@ -258,7 +258,7 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
   const facts = (
     [
       ["Breed", horse.breed],
-      ["Sex", horse.sex ? SEX_LABELS[horse.sex] : ""],
+      ["Sex", horse.sex ? racingSexLabel(horse.sex, age) : ""],
       ["Age", age !== null ? `${age} (foaled ${horse.foaledYear})` : ""],
       ["Colour", horse.color],
       ["Sire", horse.sire],
@@ -274,7 +274,7 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
       <header className="cm-hv-title">
         <StatusBadge status={horse.status} />
         <h2>{horse.name}</h2>
-        <p>{[horse.breed, age !== null ? `${age} yrs` : "", horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        <p>{[horse.breed, age !== null ? `${age} yrs` : "", horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ") || "Details not added yet"}</p>
       </header>
 
       <dl className="cm-hv-stats">

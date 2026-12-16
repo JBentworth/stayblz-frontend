@@ -4,7 +4,7 @@ import { useConfirm } from "../ui/Confirm";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import { TopLayer } from "../community/HorseShare";
-import { STATUS_LABELS, horseImageUrl, money, ordinal, type HorseDetail, type HorseStatus } from "../community/api";
+import { STATUS_LABELS, horseImageUrl, money, ordinal, racingSexLabel, type HorseDetail, type HorseStatus } from "../community/api";
 import { EarlierStarts, StartsTable, StatTiles, WorkoutTable } from "../../pages/racing/ProfilePages";
 import EntryDialog from "./EntryDialog";
 import AddToVirtualButton from "./AddToVirtualButton";
@@ -214,7 +214,7 @@ export default function VirtualHorseDetail({
   const raceData = data.raceData ?? null;
   const linked = !!horse.formfav;
   const age = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
-  const facts = [horse.breed, horse.sex && cap(horse.sex), age !== null ? `${age} yrs (${horse.foaledYear})` : "", horse.color].filter(Boolean);
+  const facts = [horse.breed, horse.sex && racingSexLabel(horse.sex, age), age !== null ? `${age} yrs (${horse.foaledYear})` : "", horse.color].filter(Boolean);
   const cover = community?.coverImageId;
   const sourceLink = horse.communityHorseId && community ? `/community/horses/${horse.communityHorseId}` : horse.racingHorseId && racing ? `/racing/horses/${horse.racingHorseId}` : null;
 
@@ -399,7 +399,6 @@ export default function VirtualHorseDetail({
 }
 
 const PLURALS: Record<EntryKind, string> = { workout: "workouts", race: "races", sale: "sales entries", note: "dated notes" };
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const sortEntries = (list: VirtualEntry[]) =>
   [...list].sort((a, b) => (a.entryDate === b.entryDate ? b.createdAt.localeCompare(a.createdAt) : b.entryDate.localeCompare(a.entryDate)));
 
