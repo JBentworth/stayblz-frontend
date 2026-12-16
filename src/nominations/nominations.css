@@ -152,6 +152,17 @@
 }
 .nom-card-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .nom-horse { margin: 0; font-weight: 700; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nom-card a.nom-link,
+.nom-day-list a.nom-link {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+  text-align: left;
+}
 .nom-band {
   font-size: 0.75rem;
   font-weight: 700;
@@ -297,12 +308,35 @@
   }
   .nom-upcoming-list li span { text-align: right; }
 }
-.nom-month-bar h2 { flex: 1; text-align: center; font-size: 1rem; }
+.nom-month-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+.nom-month-bar h2 {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 1rem;
+}
+.nom-month-bar .nom-btn { padding-inline: 12px; }
 .nom-weekdays,
-.nom-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.nom-weekdays span { text-align: center; color: var(--gx-muted); font-size: 0.72rem; }
+.nom-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; min-width: 0; }
+.nom-weekdays span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  color: var(--gx-muted);
+  font-size: 0.72rem;
+}
 .nom-day {
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   min-height: 44px;
   padding: 4px;
   border-radius: 12px;
@@ -319,7 +353,7 @@
 .nom-day.is-out { opacity: 0.4; }
 .nom-day-num { font-size: 0.85rem; line-height: 1; }
 .nom-day-names { display: none; }
-.nom-day-dots { display: inline-flex; align-items: center; gap: 3px; min-height: 12px; }
+.nom-day-dots { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-height: 12px; max-width: 100%; min-width: 0; }
 .nom-day-dots small { font-size: 0.68rem; color: var(--gx-text); line-height: 1; }
 .nom-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gx-accent); }
 .nom-dot.is-unpaid { background: var(--gx-warn); }

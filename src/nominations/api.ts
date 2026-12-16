@@ -412,7 +412,7 @@ export type CalendarEntry = {
   label: string;
 };
 
-export type RaceCalendar = { races: RaceSummary[]; items: CalendarEntry[] | null };
+export type RaceCalendar = { races: RaceSummary[]; items: CalendarEntry[] | null; total: number };
 
 function calendarEntry(value: unknown): CalendarEntry | null {
   const raw = bag(value);
@@ -433,9 +433,11 @@ function calendarEntry(value: unknown): CalendarEntry | null {
 function raceCalendar(body: unknown): RaceCalendar {
   const raw = bag(body);
   const raceRows = Array.isArray(raw.races) ? raw.races : Array.isArray(body) ? (body as unknown[]) : rows(body, ["races"]);
+  const total = num(raw.total);
   return {
     races: raceRows.map(raceSummary),
     items: Array.isArray(raw.items) ? raw.items.map(calendarEntry).filter((item): item is CalendarEntry => !!item) : null,
+    total: total ?? raceRows.length,
   };
 }
 
@@ -555,10 +557,13 @@ export const nominationsApi = {
       }),
     ),
 
-  races: (filter: { region?: string; track?: string }) => {
+  races: (filter: { region?: string; track?: string; limit?: number; offset?: number; month?: string } = {}) => {
     const query = new URLSearchParams();
     if (filter.region) query.set("region", filter.region);
     if (filter.track) query.set("track", filter.track);
+    if (typeof filter.limit === "number" && Number.isFinite(filter.limit)) query.set("limit", String(Math.trunc(filter.limit)));
+    if (typeof filter.offset === "number" && Number.isFinite(filter.offset)) query.set("offset", String(Math.max(0, Math.trunc(filter.offset))));
+    if (filter.month && /^\d{4}-\d{2}$/.test(filter.month)) query.set("month", filter.month);
     const suffix = query.toString() ? `?${query}` : "";
     return api.get<unknown>(`/api/nominations/races${suffix}`).then(raceCalendar);
   },
