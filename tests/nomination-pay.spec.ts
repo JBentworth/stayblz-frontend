@@ -166,14 +166,16 @@ function cover(amountCents: number | null) {
 
 async function installHorses(
   page: Page,
-  options: { multi?: boolean | "omit"; horses?: typeof HORSES },
+  options: { multi?: boolean | "omit"; horses?: typeof HORSES; failSave?: boolean },
 ) {
   const horses = options.horses ?? HORSES;
   const posts: { horseId: string; signaturePng: string }[] = [];
   const kits: string[] = [];
   const mailed: string[] = [];
-  const created: { name: string; breed: string }[] = [];
+  const created: { name: string; breed: string; sex: string; foaledYear: number | null }[] = [];
   let addedName = "";
+  let addedSex = "";
+  let addedYear = "";
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
@@ -202,10 +204,18 @@ async function installHorses(
       });
     }
     if (path === "/api/community/horses" && route.request().method() === "POST") {
-      const body = route.request().postDataJSON() as { name?: string; breed?: string };
-      created.push({ name: String(body.name ?? ""), breed: String(body.breed ?? "") });
+      const body = route.request().postDataJSON() as { name?: string; breed?: string; sex?: string; foaledYear?: number | null };
+      if (options.failSave) return json({ error: "The horse couldn't be saved." }, 500);
+      created.push({
+        name: String(body.name ?? ""),
+        breed: String(body.breed ?? ""),
+        sex: String(body.sex ?? ""),
+        foaledYear: typeof body.foaledYear === "number" ? body.foaledYear : null,
+      });
       addedName = String(body.name ?? "New Colt");
-      return json({ horse: { id: "horse-new", name: addedName, breed: body.breed, ownerId: USER } });
+      addedSex = String(body.sex ?? "");
+      addedYear = body.foaledYear == null ? "" : String(body.foaledYear);
+      return json({ horse: { id: "horse-new", name: addedName, breed: body.breed, sex: body.sex, foaledYear: body.foaledYear, ownerId: USER } });
     }
     if (path === "/api/nominations/races/race-preview/documents") {
       return json({ documents: [{ id: "doc-preview", title: "Preview Cup nomination form", kind: "nomination_form" }] });
@@ -216,8 +226,8 @@ async function installHorses(
         : new URL(route.request().url()).searchParams.get("horseId") ?? "";
       const known = horses.find((item) => item.id === horseId);
       const horse = known ?? (horseId === "horse-new"
-        ? { id: "horse-new", name: addedName || "New Colt", amountCents: 25000 }
-        : horses[0] ?? { id: horseId, name: "Horse", amountCents: 25000 });
+        ? { id: "horse-new", name: addedName || "New Colt", amountCents: 25000, sex: addedSex, foalYear: addedYear }
+        : horses[0] ?? { id: horseId, name: "Horse", amountCents: 25000, sex: "", foalYear: "" });
       if (route.request().method() === "POST") {
         const body = route.request().postDataJSON() as { horseId: string; signaturePng: string };
         posts.push({ horseId: body.horseId, signaturePng: body.signaturePng });
@@ -229,7 +239,14 @@ async function installHorses(
       }
       kits.push(horseId);
       return json({
-        facts: { horseName: horse.name, sire: "Example Sire", dam: "Example Dam", ownerName: "Example Owner" },
+        facts: {
+          horseName: horse.name,
+          sire: "Example Sire",
+          dam: "Example Dam",
+          sex: "sex" in horse ? horse.sex : "colt",
+          foalYear: "foalYear" in horse ? horse.foalYear : "2024",
+          ownerName: "Example Owner",
+        },
         strategy: "overlay",
         cover: cover(horse.amountCents),
         document: { id: "doc-preview", title: "Preview Cup nomination form" },
@@ -335,7 +352,7 @@ test("several horses are reviewed together, signed once, and mailed together", a
   await expect(horseFields.nth(1)).toHaveValue("Example Mare");
   await page.getByRole("button", { name: "Looks right" }).click();
   await expect(page.getByRole("heading", { name: "Sign" })).toBeVisible();
-  await expect(page.getByText("One signature goes on each form")).toBeVisible();
+  await expect(page.getByText("One signature goes on each form. It isn't saved for later.")).toBeVisible();
   await drawSignature(page);
   await page.getByRole("button", { name: "Use this signature" }).click();
   await expect(page.getByRole("heading", { name: "Get my kit" })).toBeVisible();
@@ -351,6 +368,8 @@ test("several horses are reviewed together, signed once, and mailed together", a
   expect(flow.posts.map((item) => item.horseId).sort()).toEqual(["horse-colt", "horse-mare"]);
   expect(flow.posts[0].signaturePng.length).toBeGreaterThan(20);
   expect(flow.posts[0].signaturePng).toBe(flow.posts[1].signaturePng);
+  await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
   await page.getByRole("button", { name: "Mark as mailed" }).click();
   await expect(page.getByRole("button", { name: "Marked as mailed" })).toBeVisible();
   expect(flow.mailed.sort()).toEqual(["horse-colt", "horse-mare"]);
@@ -375,11 +394,49 @@ test("a new inventory horse is saved and paid with the horses already selected",
   await page.getByRole("button", { name: "Example Mare" }).click();
   await page.getByRole("button", { name: "Add a horse" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("New Colt");
+  await expect(page.getByRole("button", { name: "Save and pay" })).toBeDisabled();
   await page.getByRole("button", { name: "Thoroughbred" }).click();
+  await page.getByRole("button", { name: "Colt", exact: true }).click();
+  await page.getByRole("textbox", { name: "Foal year" }).fill("2024");
   await page.getByRole("button", { name: "Save and pay" }).click();
   await expect(page.getByRole("heading", { name: "Looks right" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Horse" })).toHaveValue("New Colt");
-  expect(flow.created).toEqual([{ name: "New Colt", breed: "Thoroughbred" }]);
+  await expect(page.getByRole("textbox", { name: "Sex" })).toHaveValue("colt");
+  await expect(page.getByRole("textbox", { name: "Foal year" })).toHaveValue("2024");
+  await expect(page.getByRole("textbox", { name: "Sire" })).toHaveValue("Example Sire");
+  expect(flow.created).toEqual([{ name: "New Colt", breed: "Thoroughbred", sex: "colt", foaledYear: 2024 }]);
+});
+
+test("add a horse can be cancelled and a failed save stays on the form", async ({ page }) => {
+  const flow = await installHorses(page, { multi: true, failSave: true });
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+  await page.getByRole("button", { name: "Add a horse" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("heading", { name: "Which horse?" })).toBeVisible();
+  expect(flow.created).toEqual([]);
+  await page.getByRole("button", { name: "Add a horse" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("New Colt");
+  await page.getByRole("button", { name: "Quarter Horse" }).click();
+  await page.getByRole("button", { name: "Filly" }).click();
+  await page.getByRole("textbox", { name: "Foal year" }).fill("24");
+  await expect(page.getByRole("alert")).toContainText("Foal year is a 4-digit year.");
+  await expect(page.getByRole("button", { name: "Save and pay" })).toBeDisabled();
+  await page.getByRole("textbox", { name: "Foal year" }).fill("2023");
+  await page.getByRole("button", { name: "Save and pay" }).click();
+  await expect(page.getByRole("alert")).toContainText("The horse couldn't be saved.");
+  await expect(page.getByRole("heading", { name: "Add a horse" })).toBeVisible();
+});
+
+test("one inventory horse skips to review and a direct horse link stays selected", async ({ page }) => {
+  await installHorses(page, { multi: true, horses: [{ id: "horse-colt", name: "Preview Yearling", amountCents: 25000 }] });
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+  await expect(page.getByRole("heading", { name: "Looks right" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Which horse?" })).toHaveCount(0);
+  await installHorses(page, { multi: true });
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}&horseId=horse-mare`);
+  await expect(page.getByRole("heading", { name: "Which horse?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Example Mare" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Preview Yearling" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a deadline with no fitting inventory horses still offers add a horse", async ({ page }) => {

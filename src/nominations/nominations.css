@@ -583,7 +583,8 @@ a.nom-year-strip {
   box-shadow: inset 0 0 0 1px var(--gx-accent);
 }
 .nom-horse-mark { width: 1.1rem; flex: none; text-align: center; font-weight: 750; color: var(--gx-accent); }
-.nom-payflow .nom-continue { width: 100%; }
+.nom-horse-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.nom-payflow .nom-horse-actions .nom-btn { width: 100%; }
 .nom-payflow > .nom-add { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; animation: none; }
 .nom-add .nom-chips { width: 100%; }
 .nom-add .nom-chip { flex: 1 1 auto; }
@@ -682,13 +683,32 @@ a.nom-year-strip {
 }
 @media (max-width: 900px) {
   .nom-payflow { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px); }
-  .nom-payflow .nom-form-page { height: 132px; aspect-ratio: auto; }
+  .nom-payflow .nom-form-page {
+    height: auto;
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 12px;
+  }
+  .nom-payflow .nom-form-spot {
+    position: static;
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    font-size: 0.95rem;
+    min-height: 0;
+  }
+  .nom-payflow .nom-kit dd { text-align: left; }
   .nom-payflow .nom-field { display: grid; grid-template-columns: minmax(72px, 92px) minmax(0, 1fr); align-items: center; gap: 8px; }
   .nom-payflow .nom-field span { margin: 0; }
 }
 @media (min-width: 768px) {
   .nom-payflow .nom-horse-picks { display: grid; grid-template-columns: 1fr 1fr; }
-  .nom-payflow .nom-continue { width: auto; align-self: flex-start; }
+  .nom-payflow .nom-horse-actions { flex-direction: row; }
+  .nom-payflow .nom-horse-actions .nom-btn { width: auto; flex: 1 1 12rem; }
 }
 @media (min-width: 1100px) {
   .nom-pay-horses { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }

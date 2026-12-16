@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api";
-import { community } from "../../components/community/api";
+import { community, type HorseSex } from "../../components/community/api";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi } from "../api";
 import { moneyCents } from "../format";
@@ -41,11 +41,11 @@ function SingleHorsePay() {
   const [filledFormId, setFilledFormId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
-  async function addHorse(name: string, breed: string) {
+  async function addHorse(name: string, breed: string, sex: HorseSex, foaledYear: number) {
     setBusy(true);
     setError("");
     try {
-      const horse = await saveInventoryHorse(name, breed);
+      const horse = await saveInventoryHorse(name, breed, sex, foaledYear);
       setChoices((list) => (list.some((item) => item.id === horse.id) ? list : [...list, horse]));
       setHorseId(horse.id);
       setAdding(false);
@@ -169,7 +169,7 @@ function SingleHorsePay() {
 
       {step === "horse" ? (
         adding ? (
-          <AddPayHorse busy={busy} onCancel={() => setAdding(false)} onSave={(name, breed) => void addHorse(name, breed)} />
+          <AddPayHorse busy={busy} onCancel={() => setAdding(false)} onSave={(name, breed, sex, year) => void addHorse(name, breed, sex, year)} />
         ) : (
           <div className="nom-horse-step">
             <h2>Which horse?</h2>
@@ -182,7 +182,9 @@ function SingleHorsePay() {
                 ))}
               </div>
             )}
-            <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setAdding(true)}>Add a horse</button>
+            <div className="nom-horse-actions">
+              <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setAdding(true)}>Add a horse</button>
+            </div>
           </div>
         )
       ) : null}
@@ -323,11 +325,11 @@ function MultiHorsePay() {
   const [adding, setAdding] = useState(false);
   const activeKey = active.join("\0");
 
-  async function addHorse(name: string, breed: string) {
+  async function addHorse(name: string, breed: string, sex: HorseSex, foaledYear: number) {
     setBusy(true);
     setError("");
     try {
-      const horse = await saveInventoryHorse(name, breed);
+      const horse = await saveInventoryHorse(name, breed, sex, foaledYear);
       const nextChoices = choices.some((item) => item.id === horse.id) ? choices : [...choices, horse];
       const ids = nextChoices.map((item) => item.id).filter((id) => picked.includes(id) || id === horse.id);
       setChoices(nextChoices);
@@ -565,7 +567,7 @@ function MultiHorsePay() {
       {step === "horse" && !listReady ? <p className="nom-wait">Loading this payment…</p> : null}
       {step === "horse" && listReady ? (
         adding ? (
-          <AddPayHorse busy={busy} onCancel={() => setAdding(false)} onSave={(name, breed) => void addHorse(name, breed)} />
+          <AddPayHorse busy={busy} onCancel={() => setAdding(false)} onSave={(name, breed, sex, year) => void addHorse(name, breed, sex, year)} />
         ) : (
           <div className="nom-horse-step">
             <h2>Which horse?</h2>
@@ -583,12 +585,16 @@ function MultiHorsePay() {
                     );
                   })}
                 </div>
+              </>
+            )}
+            <div className="nom-horse-actions">
+              {choices.length > 0 ? (
                 <button type="button" className="nom-btn nom-continue" disabled={picked.length === 0} onClick={commit}>
                   {continueLabel}
                 </button>
-              </>
-            )}
-            <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setAdding(true)}>Add a horse</button>
+              ) : null}
+              <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setAdding(true)}>Add a horse</button>
+            </div>
           </div>
         )
       ) : null}
@@ -658,8 +664,8 @@ function MultiHorsePay() {
           <h2>Sign</h2>
           <p className="nom-meta">
             {many
-              ? "Draw it here. One signature goes on each form and is not saved."
-              : "Draw it here. It is used for this kit only and is not saved."}
+              ? "Draw it here. One signature goes on each form. It isn't saved for later."
+              : "Draw it here. This signature is for this kit only. It isn't saved for later."}
           </p>
           <SignaturePad onChange={setSignature} />
           <button type="button" className="nom-btn" disabled={!signature || busy || !formsReady} onClick={() => void finishSign()}>
@@ -760,13 +766,21 @@ function MultiHorsePay() {
 
 const PAY_BREEDS = ["Quarter Horse", "Thoroughbred", "Other"] as const;
 
-/** Same save as My horses: POST /api/community/horses. Name and breed are the fields this payment needs. */
-async function saveInventoryHorse(name: string, breed: string) {
+const PAY_SEXES: { id: HorseSex; label: string }[] = [
+  { id: "colt", label: "Colt" },
+  { id: "filly", label: "Filly" },
+  { id: "mare", label: "Mare" },
+  { id: "stallion", label: "Stallion" },
+  { id: "gelding", label: "Gelding" },
+];
+
+/** Same save as My horses: POST /api/community/horses. The kit reads sex and foal year from that horse. */
+async function saveInventoryHorse(name: string, breed: string, sex: HorseSex, foaledYear: number) {
   const created = await community.createHorse({
     name,
     breed,
-    sex: "",
-    foaledYear: null,
+    sex,
+    foaledYear,
     color: "",
     sire: "",
     dam: "",
@@ -779,15 +793,29 @@ async function saveInventoryHorse(name: string, breed: string) {
   return { id: created.horse.id, name: created.horse.name || name };
 }
 
-function AddPayHorse({ busy, onCancel, onSave }: { busy: boolean; onCancel: () => void; onSave: (name: string, breed: string) => void }) {
+function AddPayHorse({
+  busy,
+  onCancel,
+  onSave,
+}: {
+  busy: boolean;
+  onCancel: () => void;
+  onSave: (name: string, breed: string, sex: HorseSex, foaledYear: number) => void;
+}) {
   const [name, setName] = useState("");
   const [breed, setBreed] = useState("");
+  const [sex, setSex] = useState<HorseSex>("");
+  const [year, setYear] = useState("");
+  const thisYear = new Date().getFullYear();
+  const yearNumber = Number(year);
+  const yearOk = /^\d{4}$/.test(year) && yearNumber >= 1970 && yearNumber <= thisYear + 1;
+  const ready = !!name.trim() && !!breed && !!sex && yearOk;
   return (
     <form
       className="nom-add"
       onSubmit={(event) => {
         event.preventDefault();
-        if (name.trim() && breed) onSave(name.trim(), breed);
+        if (ready) onSave(name.trim(), breed, sex, yearNumber);
       }}
     >
       <h2>Add a horse</h2>
@@ -803,8 +831,20 @@ function AddPayHorse({ busy, onCancel, onSave }: { busy: boolean; onCancel: () =
           </button>
         ))}
       </div>
-      <div className="nom-choice">
-        <button type="submit" className="nom-btn nom-continue" disabled={!name.trim() || !breed || busy}>
+      <div className="nom-chips" role="group" aria-label="Sex">
+        {PAY_SEXES.map((item) => (
+          <button key={item.id} type="button" className="nom-chip" aria-pressed={sex === item.id} onClick={() => setSex(item.id)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <label className="nom-field">
+        <span>Foal year</span>
+        <input value={year} inputMode="numeric" maxLength={4} required autoComplete="off" onChange={(event) => setYear(event.target.value.replace(/\D/g, "").slice(0, 4))} />
+      </label>
+      {year.length > 0 && !yearOk ? <p className="nom-error" role="alert">Foal year is a 4-digit year.</p> : null}
+      <div className="nom-horse-actions">
+        <button type="submit" className="nom-btn nom-continue" disabled={!ready || busy}>
           {busy ? "Saving…" : "Save and pay"}
         </button>
         <button type="button" className="nom-btn nom-btn-quiet" onClick={onCancel}>Cancel</button>
