@@ -148,10 +148,10 @@ test("inventory cards, filters, and the horse profile", async ({ page }) => {
 
   await page.getByRole("link", { name: "Open Preview Yearling's profile" }).click();
   await expect(page.getByRole("heading", { name: "Preview Yearling", level: 1 })).toBeVisible();
-  const record = page.getByRole("heading", { name: "Stable record" });
+  const record = page.getByText("Stable-owned");
   await expect(record).toBeVisible();
   await record.scrollIntoViewIfNeeded();
-  await expect(page.getByText("This stable")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit stable record" })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/stable-inventory-profile-390.png`, animations: "disabled" });
 
   await page.goto("/inventory");

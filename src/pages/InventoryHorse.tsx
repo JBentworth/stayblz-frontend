@@ -3,10 +3,11 @@ import { Link, useParams } from "react-router-dom";
 import { fmtDay } from "../appTime";
 import HorseEditor from "../components/HorseEditor";
 import HorsePhoto from "../components/HorsePhoto";
-import { Icon, StatusBadge } from "../components/community/ui";
+import { StatusBadge } from "../components/community/ui";
 import { SEX_LABELS, type HorseSex, type HorseStatus } from "../components/community/api";
 import { stablePhotoUrl } from "../components/stablePhoto";
 import HorseProfile, { type BarnContext } from "./HorseProfile";
+import { inventoryReturn } from "./InventoryCards";
 import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem } from "../types";
 import "../components/community/community-glass.css";
@@ -92,7 +93,7 @@ export default function InventoryHorse() {
   if (item.ownerHorseId) {
     return (
       <>
-        <p className="sg-profile-back"><Link to="/inventory">Inventory</Link></p>
+        <p className="sg-profile-back"><Link to={inventoryReturn()}>Inventory</Link></p>
         <HorseProfile profileId={item.ownerHorseId} barn={barnOf(item, canEdit, () => setEditing(true))} />
         {editor}
       </>
@@ -112,8 +113,8 @@ export default function InventoryHorse() {
   ].filter(([, value]) => value);
 
   return (
-    <div className="cm cm-horse-page">
-      <p className="sg-profile-back"><Link to="/inventory">Inventory</Link></p>
+    <div className="cm cm-horse-page is-stable">
+      <p className="sg-profile-back"><Link to={inventoryReturn()}>Inventory</Link></p>
       <section className="cm-horse-hero gx-glass">
         <div className="cm-gallery">
           <div className="cm-gallery-main">
@@ -121,30 +122,32 @@ export default function InventoryHorse() {
           </div>
         </div>
         <div className="cm-horse-identity">
-          <div className="cm-horse-identity-top">
+          <div className="sg-stable-summary">
             <StatusBadge status={toneOf(item.status)} label={item.status} />
+            <p>
+              {item.ownership === "client" ? <><span className="cm-tag">Client</span> {item.clientName || "Name not added"}</> : "Stable-owned"}
+              {item.stable ? ` · ${item.stable}` : ""}
+              {item.acquiredAt ? ` · Acquired ${fmtDay(item.acquiredAt)}` : ""}
+              {item.valueUsd > 0 ? ` · ${usd.format(item.valueUsd)}` : ""}
+            </p>
             {canEdit && (
-              <button type="button" className="cm-btn" onClick={() => setEditing(true)}><Icon.Edit /> Edit horse</button>
+              <button type="button" className="cm-btn" onClick={() => setEditing(true)}>Edit stable record</button>
             )}
           </div>
           <h1>{item.horseName}</h1>
           <p className="cm-horse-sub">{[item.breed, sex ? SEX_LABELS[sex] : item.sex, age].filter(Boolean).join(" · ")}</p>
         </div>
       </section>
-      <section className="cm-card gx-glass sg-barn" aria-label="Stable record">
-        <h2>Stable record</h2>
-        <p className="cm-muted">This horse isn't linked to an owner profile yet, so the race history stays on My horses once an owner sends it in.</p>
-        <dl className="cm-facts">
-          {lines.map(([label, value]) => (
-            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-          ))}
-          <div><dt>Owner</dt><dd>{item.ownership === "client" ? <> <span className="cm-tag">Client</span> {item.clientName || "Name not added"}</> : "This stable"}</dd></div>
-          {item.stable ? <div><dt>Stable</dt><dd>{item.stable}</dd></div> : null}
-          {item.acquiredAt ? <div><dt>Acquired</dt><dd>{fmtDay(item.acquiredAt)}</dd></div> : null}
-          {item.valueUsd > 0 ? <div><dt>Value</dt><dd>{usd.format(item.valueUsd)}</dd></div> : null}
-          {item.saddlecloth > 0 ? <div><dt>Saddlecloth</dt><dd>{item.saddlecloth}</dd></div> : null}
-        </dl>
-      </section>
+      {lines.length > 0 && (
+        <section className="cm-card gx-glass" aria-label="Pedigree">
+          <h2>Details</h2>
+          <dl className="cm-facts">
+            {lines.map(([label, value]) => (
+              <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+            ))}
+          </dl>
+        </section>
+      )}
       {editor}
     </div>
   );
