@@ -345,7 +345,7 @@ export function thumbForTrack(nameOrSlug: string): string {
 
 export function trackInitials(name: string): string {
   const skip = new Set(["the", "of", "and", "at", "park", "downs", "race", "course", "racetrack", "racecourse"]);
-  const words = name.split(/\s+/).filter(Boolean);
+  const words = name.split(/\s+/).map((word) => word.replace(/[^A-Za-z]/g, "")).filter(Boolean);
   const picked = words.filter((word) => !skip.has(word.toLowerCase()));
   const source = picked.length ? picked : words;
   return source

@@ -22,8 +22,10 @@ const CHURCHILL = {
   conditionBook: "https://www.churchilldowns.com/wp-content/uploads/sites/3/2026/10/RACE-2277_2026-Fall-Meet-Condition-Book_FINAL_nc32.pdf",
   stallApplication: null,
   stakes: "https://www.churchilldowns.com/wp-content/uploads/sites/3/2026/09/Fall-Stakes.pdf",
-  association: null,
+  association: "https://nationalhbpa.com/kentucky-hbpa/",
+  bookkeeper: "https://www.churchilldowns.com/wp-content/uploads/sites/3/2024/10/Horsemens-Bookkeeper-1-v4_1.pdf",
   phone: "+15026364400",
+  sources: { city: "https://en.wikipedia.org/wiki/Churchill_Downs", state: "https://en.wikipedia.org/wiki/Churchill_Downs", surfaces: null },
   upcomingStakes: [{ id: "race-clark", name: "Clark Stakes", deadlines: [{ id: "d1", label: "Nomination", dueOn: "2026-12-20" }] }],
   lastVerified: null,
 };
@@ -152,6 +154,8 @@ test("tracks use the hub payload, hide nulls, and honour takedown", async ({ pag
   await expect(page.getByRole("link", { name: "Official website" })).toHaveAttribute("href", "https://www.churchilldowns.com/");
   await expect(page.getByRole("link", { name: "Official website" })).toHaveAttribute("target", "_blank");
   await expect(page.getByRole("link", { name: "Horsemen's office" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Bookkeeper" })).toHaveAttribute("href", /churchilldowns\.com/);
+  await expect(page.getByRole("link", { name: "Wikipedia" })).toHaveAttribute("href", /en\.wikipedia\.org/);
   await expect(page.getByRole("link", { name: "Stall application" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Racing office" })).toHaveCount(0);
   await expect(page.getByText("Address")).toHaveCount(0);

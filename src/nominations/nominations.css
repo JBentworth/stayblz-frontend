@@ -658,6 +658,7 @@
   .nom-list { gap: 14px; }
 }
 @media (min-width: 1280px) {
+  .nom-tracks .nom-card { flex-direction: column; align-items: stretch; }
   .nom { max-width: 1040px; }
   .nom-card { flex-direction: row; align-items: flex-start; justify-content: space-between; }
   .nom-card .nom-pay,
@@ -1125,6 +1126,7 @@ a.nom-year-strip {
 }
 .nom-tracks .nom-track-card strong, .nom-tracks .nom-track-card small { display: block; overflow-wrap: anywhere; }
 .nom-tracks .nom-track-card small { color: var(--gx-muted, inherit); font-weight: 500; }
+.nom-tracks .nom-chip, .nom-track-page .nom-btn { max-width: 100%; white-space: normal; }
 .nom-track-page { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .nom-track-page .nom-chips { min-width: 0; }
 .nom-track-page .nom-credit a { min-height: 44px; display: inline-flex; align-items: center; }

@@ -16,7 +16,7 @@ Shop is the stakes directory. Quarter Horse and Thoroughbred lists stay separate
 
 `GET /api/features` reports `nominationsHub`. The Tracks tab and `/nominations/tracks/:id` stay hidden unless that value is true, or `FEATURE_NOMINATIONS_HUB` is exactly `on`. The API sets `nominationsHub` only when its own `FEATURE_NOMINATIONS_HUB` is exactly `on`. The Shop, My nominations, Calendar, and Reminders tabs stay as they are.
 
-The directory reads `GET /api/nominations/tracks?q=` and the track page reads `GET /api/nominations/tracks/:id`. A null link, phone, city, or state is left off the page. A null photo, or a photo with `takedown: true`, is pastel initials. The credit and licence render only when the payload sends them, and the licence line links to `creditUrl`. To take the directory down, set the flag off or revert this pull request. No schema.
+The directory reads `GET /api/nominations/tracks?q=` and the track page reads `GET /api/nominations/tracks/:id`. A null link, phone, city, state, surface, bookkeeper, or Wikipedia source is left off the page. A null photo, or a photo with `takedown: true`, is pastel initials. The credit and licence render only when the payload sends them, and the licence line links to `creditUrl`. To take the directory down, set the flag off or revert this pull request. No schema.
 
 ## Nomination search and verify all
 

@@ -14,7 +14,16 @@ const LINKS: { key: keyof HubTrack; label: string }[] = [
   { key: "stallApplication", label: "Stall application" },
   { key: "stakes", label: "Stakes schedule" },
   { key: "association", label: "Horsemen's association" },
+  { key: "bookkeeper", label: "Bookkeeper" },
 ];
+
+function surfaceLabel(value: string): string {
+  const key = value.toLowerCase();
+  if (key === "dirt") return "Dirt";
+  if (key === "turf") return "Turf";
+  if (key === "all-weather") return "All-weather";
+  return value.slice(0, 1).toUpperCase() + value.slice(1);
+}
 
 type HorseReminder = { id: string; horse: string; reminder: ExtraReminder };
 
@@ -123,6 +132,8 @@ export default function TrackPage() {
     return typeof href === "string" && href ? [{ label: item.label, href }] : [];
   });
   const where = [track.city, track.state].filter(Boolean).join(", ");
+  const surfaces = (track.surfaces ?? []).map(surfaceLabel);
+  const sourceLinks = [...new Set([track.sources?.city, track.sources?.state, track.sources?.surfaces].filter((href): href is string => !!href))];
 
   async function copy(number: string) {
     try {
@@ -140,7 +151,18 @@ export default function TrackPage() {
       <header className="nom-head">
         {where ? <p className="nom-kicker">{where}</p> : null}
         <h1>{track.name}</h1>
+        {surfaces.length ? <p className="nom-lead">{surfaces.join(" · ")}</p> : null}
         {track.lastVerified ? <p className="nom-lead">Last verified {dayLabel(track.lastVerified)}</p> : null}
+        {sourceLinks.length ? (
+          <p className="nom-credit">
+            {sourceLinks.map((href, index) => (
+              <span key={href}>
+                {index ? " · " : null}
+                <a href={href} target="_blank" rel="noreferrer">Wikipedia</a>
+              </span>
+            ))}
+          </p>
+        ) : null}
       </header>
       {links.length ? (
         <div className="nom-chips">

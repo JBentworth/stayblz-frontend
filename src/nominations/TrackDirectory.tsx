@@ -6,14 +6,30 @@ import { trackInitials } from "./trackMedia";
 import { LoadState } from "./ui";
 
 const STATE_NAMES: Record<string, string> = {
-  KY: "Kentucky",
-  NY: "New York",
+  AR: "Arkansas",
+  AZ: "Arizona",
   CA: "California",
+  CO: "Colorado",
+  DE: "Delaware",
   FL: "Florida",
-  TX: "Texas",
-  OK: "Oklahoma",
-  NM: "New Mexico",
+  IA: "Iowa",
+  IL: "Illinois",
+  IN: "Indiana",
+  KY: "Kentucky",
+  LA: "Louisiana",
   MD: "Maryland",
+  MN: "Minnesota",
+  NE: "Nebraska",
+  NJ: "New Jersey",
+  NM: "New Mexico",
+  NY: "New York",
+  OH: "Ohio",
+  OK: "Oklahoma",
+  PA: "Pennsylvania",
+  TX: "Texas",
+  VA: "Virginia",
+  WA: "Washington",
+  WV: "West Virginia",
 };
 
 function stateLabel(code: string): string {
@@ -30,6 +46,7 @@ function surfaceLabel(value: string): string {
   const key = value.toLowerCase();
   if (key === "dirt") return "Dirt";
   if (key === "turf") return "Turf";
+  if (key === "all-weather") return "All-weather";
   return value.slice(0, 1).toUpperCase() + value.slice(1);
 }
 
@@ -73,8 +90,8 @@ export default function TrackDirectory() {
   const surfaces = useMemo(() => {
     const found = new Set<string>();
     for (const track of tracks ?? []) for (const item of track.surfaces ?? []) found.add(item.toLowerCase());
-    const extras = [...found].filter((item) => item !== "dirt" && item !== "turf").sort();
-    return ["dirt", "turf", ...extras];
+    const order = ["dirt", "turf", "synthetic", "all-weather"];
+    return [...found].sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)) || a.localeCompare(b));
   }, [tracks]);
 
   const shown = (tracks ?? []).filter((track) => {
@@ -85,14 +102,25 @@ export default function TrackDirectory() {
     return hay.includes(q);
   });
 
-  const suggestions = shown.length
+  const suggestedStates = shown.length
+    ? []
+    : states
+        .filter((code) => {
+          if (!q) return true;
+          const label = `${code} ${stateLabel(code)}`.toLowerCase();
+          return label.includes(q) || label.startsWith(q.slice(0, 1));
+        })
+        .slice(0, 6);
+  const stateIdeas = suggestedStates.length ? suggestedStates : states.slice(0, 6);
+  const ideas = shown.length
     ? []
     : (tracks ?? [])
-        .filter((track) => (state ? (track.state ?? "").toUpperCase() === state.toUpperCase() : true))
-        .filter((track) => (q ? track.name.toLowerCase().startsWith(q.slice(0, 1)) : true))
+        .filter((track) => {
+          if (state && (track.state ?? "").toUpperCase() === state.toUpperCase()) return true;
+          if (q && track.name.toLowerCase().startsWith(q.slice(0, 1))) return true;
+          return stateIdeas.some((code) => (track.state ?? "").toUpperCase() === code.toUpperCase());
+        })
         .slice(0, 4);
-  const nearby = suggestions.length ? suggestions : (tracks ?? []).filter((track) => track.state && state && track.state !== state).slice(0, 4);
-  const ideas = shown.length ? [] : suggestions.length ? suggestions : nearby.length ? nearby : (tracks ?? []).slice(0, 4);
 
   return (
     <div className="nom-panel nom-tracks">
@@ -135,11 +163,18 @@ export default function TrackDirectory() {
           <p>{q ? "Nothing in this list matches that spelling." : "Nothing in this list matches those filters."}</p>
           <p className="nom-lead">
             {surface
-              ? "No track in this list is marked with that surface. Try Any surface, or a different spelling."
-              : state
-                ? `Other tracks${ideas.length ? "" : ` in ${stateLabel(state)}`}, or try a different spelling.`
-                : "Try a different spelling, or pick a state."}
+              ? "No track in this list is marked with that surface. Try Any surface, a different spelling, or another state."
+              : "Try a different spelling, or one of these states."}
           </p>
+          {stateIdeas.length ? (
+            <div className="nom-chips" role="group" aria-label="Suggested states">
+              {stateIdeas.map((code) => (
+                <button key={code} type="button" className="nom-chip" onClick={() => { setState(code); setQuery(""); setSurface(""); }}>
+                  {stateLabel(code)}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {ideas.length ? (
             <ul className="nom-track-list">
               {ideas.map((track) => (
@@ -156,11 +191,12 @@ export default function TrackDirectory() {
 }
 
 function TrackCard({ track }: { track: HubTrackCard }) {
-  const photo = shownPhoto(track.photo);
+  const [failed, setFailed] = useState(false);
+  const photo = failed ? null : shownPhoto(track.photo);
   const where = place(track);
   return (
     <Link className="nom-track-card gx-glass" to={`/nominations/tracks/${track.id}`}>
-      {photo ? <img src={photo.url} alt="" /> : <span className="nom-track-initials" aria-hidden="true">{trackInitials(track.name)}</span>}
+      {photo ? <img src={photo.url} alt="" onError={() => setFailed(true)} /> : <span className="nom-track-initials" aria-hidden="true">{trackInitials(track.name)}</span>}
       <span>
         <strong>{track.name}</strong>
         {where ? <small>{where}</small> : null}

@@ -220,6 +220,13 @@ export type HubRaceDay = {
 export type HubDeadline = { id: string | null; label: string | null; dueOn: string | null };
 export type HubStake = { id: string; name: string; deadlines: HubDeadline[] };
 
+/** Wikipedia article URLs for city, state, and surfaces. Null when that fact was not read. */
+export type HubSources = {
+  city: string | null;
+  state: string | null;
+  surfaces: string | null;
+};
+
 /** One row from GET /api/nominations/tracks. Null fields stay null. */
 export type HubTrackCard = {
   id: string;
@@ -240,7 +247,9 @@ export type HubTrack = HubTrackCard & {
   stallApplication: string | null;
   stakes: string | null;
   association: string | null;
+  bookkeeper: string | null;
   phone: string | null;
+  sources: HubSources | null;
   upcomingStakes: HubStake[];
   lastVerified: string | null;
 };
@@ -782,6 +791,13 @@ function hubRaceDay(value: unknown): HubRaceDay | null {
   return { date, name: orNull(raw.name), slug: orNull(raw.slug), country: orNull(raw.country), code: orNull(raw.code) };
 }
 
+function hubSources(value: unknown): HubSources | null {
+  if (value == null) return null;
+  const raw = bag(value);
+  const sources = { city: orUrl(raw.city), state: orUrl(raw.state), surfaces: orUrl(raw.surfaces) };
+  return sources.city || sources.state || sources.surfaces ? sources : null;
+}
+
 function hubStake(value: unknown): HubStake | null {
   const raw = bag(value);
   const id = str(raw.id);
@@ -826,7 +842,9 @@ function hubDetail(value: unknown): HubTrack | null {
     stallApplication: orUrl(raw.stallApplication),
     stakes: orUrl(raw.stakes),
     association: orUrl(raw.association),
+    bookkeeper: orUrl(raw.bookkeeper),
     phone: orNull(raw.phone),
+    sources: hubSources(raw.sources),
     upcomingStakes: list(raw.upcomingStakes).map(hubStake).filter((item): item is HubStake => !!item && !!item.name),
     lastVerified: orNull(raw.lastVerified),
   };
