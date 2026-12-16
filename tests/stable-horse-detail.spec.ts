@@ -116,6 +116,30 @@ test("a stable horse profile leads with the barn summary", async ({ page }) => {
   await page.getByRole("dialog", { name: "Filter horses" }).getByRole("button", { name: "All" }).click();
   await page.getByRole("link", { name: "Open Preview Yearling's profile" }).click();
   await expect(page.getByRole("heading", { name: "Preview Yearling", level: 1 })).toBeVisible();
+  const order = await page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+    const name = box(".cm-horse-identity h1");
+    const summary = box(".sg-stable-summary");
+    const listed = box(".cm-owner");
+    const track = box(".vs-add");
+    const fold = window.innerHeight - 86;
+    return {
+      nameBeforeSummary: !!name && !!summary && name.bottom <= summary.top + 1,
+      summaryBeforeListed: !!summary && !!listed && summary.bottom <= listed.top + 1,
+      listedBeforeTrack: !!listed && !!track && listed.bottom <= track.top + 1,
+      nameAboveFold: !!name && name.top >= 0 && name.bottom <= fold,
+      summaryAboveFold: !!summary && summary.bottom <= fold + 1,
+      glass: document.querySelector(".sg-stable-summary")?.classList.contains("gx-glass") ?? false,
+    };
+  });
+  expect(order).toEqual({
+    nameBeforeSummary: true,
+    summaryBeforeListed: true,
+    listedBeforeTrack: true,
+    nameAboveFold: true,
+    summaryAboveFold: true,
+    glass: true,
+  });
   await expect(page.getByText("Stable-owned")).toBeVisible();
   await expect(page.getByText("Stable-owned · North Barn")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit stable record" })).toBeVisible();

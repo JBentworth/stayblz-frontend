@@ -122,7 +122,9 @@ export default function InventoryHorse() {
           </div>
         </div>
         <div className="cm-horse-identity">
-          <div className="sg-stable-summary">
+          <h1>{item.horseName}</h1>
+          <p className="cm-horse-sub">{[item.breed, sex ? SEX_LABELS[sex] : item.sex, age].filter(Boolean).join(" · ")}</p>
+          <div className="sg-stable-summary gx-glass">
             <StatusBadge status={toneOf(item.status)} label={item.status} />
             <p>
               {item.ownership === "client" ? <><span className="cm-tag">Client</span> {item.clientName || "Name not added"}</> : "Stable-owned"}
@@ -134,8 +136,6 @@ export default function InventoryHorse() {
               <button type="button" className="cm-btn" onClick={() => setEditing(true)}>Edit stable record</button>
             )}
           </div>
-          <h1>{item.horseName}</h1>
-          <p className="cm-horse-sub">{[item.breed, sex ? SEX_LABELS[sex] : item.sex, age].filter(Boolean).join(" · ")}</p>
         </div>
       </section>
       {lines.length > 0 && (

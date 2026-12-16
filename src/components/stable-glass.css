@@ -502,15 +502,19 @@
   gap: 12px;
 }
 .sg-filter-panel .sg-filter-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.sg-stable-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.sg-stable-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; box-sizing: border-box; padding: 12px 14px; border-radius: 16px; }
 .sg-stable-summary p { margin: 0; color: var(--gx-text-2); }
 .sg-stable-summary .cm-btn,
 .sg-barn .cm-btn,
 .sg-inventory-tools .cm-btn,
 .cm-horse-page.is-stable .cm-follow,
 .cm-horse-page.is-stable .vs-add-toggle { height: 44px; min-height: 44px; }
+.cm-horse-page.is-stable .cm-owner { margin-top: 0; }
 @media (max-width: 1024px) {
-  .cm-horse-page.is-stable .cm-gallery-main { max-height: 280px; }
+  .cm-horse-page.is-stable .cm-gallery-main { max-height: 240px; }
+}
+@media (max-width: 480px) {
+  .cm-horse-page.is-stable .cm-gallery-main { max-height: 168px; }
 }
 .sg-profile-back { margin: 0 0 8px; }
 .sg-view-note, .sg-back-note { margin: 0; color: var(--gx-muted); font-size: 0.9rem; }

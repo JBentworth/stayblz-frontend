@@ -177,6 +177,37 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     ["In foal to", horse.inFoalTo || ""],
     ["Cover date", horse.coverDate || ""],
   ].filter(([, v]) => v) as [string, string][];
+  const showOwnerTools = ownerActions && (horse.mine || (flags.ownershipStates && horse.careAccess === "provider"));
+  const listedBy = (
+    <>
+      <div className="cm-owner">
+        <Link to={`/community/people/${horse.owner.id}`} className="cm-owner-id">
+          <Avatar id={horse.owner.id} name={horse.owner.name} size={40} />
+          <span>
+            <small>{horse.registryDocumented || horse.owned ? "Registry papers on file" : "Listed by"}</small>
+            <strong>{horse.owner.name}{horse.owner.me && " (you)"}</strong>
+          </span>
+        </Link>
+        {!horse.owner.me && <FollowButton personId={horse.owner.id} isFollowing={horse.owner.isFollowing} size="sm" />}
+      </div>
+      {coOwners.length > 0 && (
+        <ul className="cm-coowners" aria-label="Co-owners">
+          {coOwners.map((o) => (
+            <li key={o.id}>
+              <Link to={`/community/people/${o.id}`} className="cm-owner-id">
+                <Avatar id={o.id} name={o.name} size={32} />
+                <span>
+                  <small>Co-owner</small>
+                  <strong>{o.name}{o.me && " (you)"}</strong>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!horse.mine && <AddToVirtualButton target={{ communityHorseId: horse.id }} name={horse.name} />}
+    </>
+  );
 
   return (
     <div className={`cm cm-horse-page${trainer ? " is-stable" : ""}`}>
@@ -207,8 +238,27 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
           )}
         </div>
         <div className="cm-horse-identity">
+          {!trainer && (
+            <div className="cm-horse-identity-top">
+              <StatusBadge status={horse.status} />
+              {showOwnerTools && (
+                <div className="cm-horse-actions">
+                  {flags.ownershipStates && (horse.mine || horse.careAccess === "provider") && (
+                    <Link className="cm-btn" to={`/account/horses/${horse.id}/care`}>Care</Link>
+                  )}
+                  {horse.mine && (
+                    <Link className="cm-btn" to={`/account/horses?edit=${horse.id}${horse.pendingChanges ? "&tab=owners" : ""}`}>
+                      <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          <h1>{horse.name}</h1>
+          <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
           {trainer && barn && (
-            <div className="sg-stable-summary">
+            <div className="sg-stable-summary gx-glass">
               <StatusBadge status={horse.status} label={barn.status || undefined} />
               <p>
                 {barn.client ? <><span className="cm-tag">Client</span> {barn.owner}</> : "Stable-owned"}
@@ -221,23 +271,19 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               )}
             </div>
           )}
-          {(!trainer || ownerActions) && <div className="cm-horse-identity-top">
-            {!trainer && <StatusBadge status={horse.status} />}
-            {ownerActions && (horse.mine || (flags.ownershipStates && horse.careAccess === "provider")) && (
-              <div className="cm-horse-actions">
-                {flags.ownershipStates && (horse.mine || horse.careAccess === "provider") && (
-                  <Link className="cm-btn" to={`/account/horses/${horse.id}/care`}>Care</Link>
-                )}
-                {horse.mine && (
-                  <Link className="cm-btn" to={`/account/horses?edit=${horse.id}${horse.pendingChanges ? "&tab=owners" : ""}`}>
-                    <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
-                  </Link>
-                )}
-              </div>
-            )}
-          </div>}
-          <h1>{horse.name}</h1>
-          <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
+          {trainer && listedBy}
+          {trainer && showOwnerTools && (
+            <div className="cm-horse-actions">
+              {flags.ownershipStates && (horse.mine || horse.careAccess === "provider") && (
+                <Link className="cm-btn" to={`/account/horses/${horse.id}/care`}>Care</Link>
+              )}
+              {horse.mine && (
+                <Link className="cm-btn" to={`/account/horses?edit=${horse.id}${horse.pendingChanges ? "&tab=owners" : ""}`}>
+                  <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
+                </Link>
+              )}
+            </div>
+          )}
           {ownerActions && (
             <SectionBoundary label="Sale catalog">
               <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} />
@@ -269,32 +315,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               <strong>{itm}%</strong>
             </div>
           )}
-          <div className="cm-owner">
-            <Link to={`/community/people/${horse.owner.id}`} className="cm-owner-id">
-              <Avatar id={horse.owner.id} name={horse.owner.name} size={40} />
-              <span>
-                <small>{horse.registryDocumented || horse.owned ? "Registry papers on file" : "Listed by"}</small>
-                <strong>{horse.owner.name}{horse.owner.me && " (you)"}</strong>
-              </span>
-            </Link>
-            {!horse.owner.me && <FollowButton personId={horse.owner.id} isFollowing={horse.owner.isFollowing} size="sm" />}
-          </div>
-          {coOwners.length > 0 && (
-            <ul className="cm-coowners" aria-label="Co-owners">
-              {coOwners.map((o) => (
-                <li key={o.id}>
-                  <Link to={`/community/people/${o.id}`} className="cm-owner-id">
-                    <Avatar id={o.id} name={o.name} size={32} />
-                    <span>
-                      <small>Co-owner</small>
-                      <strong>{o.name}{o.me && " (you)"}</strong>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {!horse.mine && <AddToVirtualButton target={{ communityHorseId: horse.id }} name={horse.name} />}
+          {!trainer && listedBy}
         </div>
       </section>
 
