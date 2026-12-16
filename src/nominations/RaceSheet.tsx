@@ -6,6 +6,8 @@ import { RacePaperwork } from "./Documents";
 import RaceTimeline from "./RaceTimeline";
 import DeadlineReminders from "./DeadlineReminders";
 import { DeadlineFacts, LoadState, PayActions, SourceLine, VerifyNote } from "./ui";
+import StakeDream, { dreamFromDetail } from "./StakeDream";
+import { TrackHero } from "./TrackVisual";
 import "./nominations.css";
 
 export default function RaceSheet() {
@@ -95,13 +97,12 @@ export default function RaceSheet() {
   return (
     <div className="nom">
       <header className="nom-head">
-        <Link className="nom-back" to="/nominations/calendar">
-          Calendar
+        <Link className="nom-back" to="/nominations?view=stakes">
+          Stakes
         </Link>
-        <p className="nom-kicker">{[race?.trackName, race?.year ? String(race.year) : "", race?.grade].filter(Boolean).join(" · ") || "Race"}</p>
-        <h1>{race?.name || "Race"}</h1>
+        {race ? <TrackHero slug={race.trackSlug} name={race.trackName || race.name} state={race.state} raceName={race.name} large /> : null}
+        {race ? <StakeDream race={dreamFromDetail(race)} /> : <h1>Race</h1>}
         {race?.distance ? <p className="nom-lead">{race.distance}</p> : null}
-        {race?.eligibilityNote ? <p className="nom-lead">{race.eligibilityNote}</p> : null}
       </header>
       <LoadState loading={!race && !error && !missing} error={error} onRetry={() => setAttempt((n) => n + 1)} />
       {race && (

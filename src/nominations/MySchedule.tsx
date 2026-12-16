@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ApiError, nominationsApi, scheduleHorses, type ScheduleItem, type WindowFilter } from "./api";
 import { eventGroup, eventLabel, horseLabel, inWindow, isPaid, moneyCents, paidLabel, dayLabel, type EventGroup } from "./format";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
 import { FilterChips, LoadState, NomEmpty, PayActions, RaceLink, TypeFilters } from "./ui";
+import NominationsViews from "./NominationsViews";
 import RaceSearch from "./RaceSearch";
 import ReminderSheet from "./ReminderSheet";
+import StakesDirectory from "./StakesDirectory";
 import "./nominations.css";
 
 const WINDOWS: { value: WindowFilter; label: string }[] = [
@@ -101,6 +104,8 @@ function ScheduleRow({ item, autoOn }: { item: ScheduleItem; autoOn: boolean }) 
 }
 
 export default function MySchedule() {
+  const [params] = useSearchParams();
+  const stakes = params.get("view") === "stakes";
   const [window, setWindow] = useState<WindowFilter>("week");
   const [items, setItems] = useState<ScheduleItem[] | null>(null);
   const [error, setError] = useState("");
@@ -176,8 +181,18 @@ export default function MySchedule() {
     .sort(byDue);
   const copy = EMPTY[window];
 
+  if (stakes) {
+    return (
+      <div className="nom">
+        <NominationsViews current="stakes" />
+        <StakesDirectory />
+      </div>
+    );
+  }
+
   return (
     <div className="nom">
+      <NominationsViews current="schedule" />
       <header className="nom-head">
         <p className="nom-kicker">Nominations</p>
         <h1>My schedule</h1>

@@ -6,6 +6,7 @@ import { dayLabel, todayIso } from "./format";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { FilterChips, LoadState, NomEmpty, RaceLink, TypeFilters } from "./ui";
 import { eventGroup, eventLabel, type EventGroup, type EventKind } from "./format";
+import NominationsViews from "./NominationsViews";
 import ReminderSheet from "./ReminderSheet";
 import "./nominations.css";
 
@@ -152,6 +153,7 @@ export default function CalendarPage() {
 
   return (
     <div className="nom">
+      <NominationsViews current="calendar" />
       <header className="nom-head">
         <p className="nom-kicker">Nominations</p>
         <h1>Calendar</h1>

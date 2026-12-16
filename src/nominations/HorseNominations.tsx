@@ -125,6 +125,7 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
               id: item.deadlineId,
               label: item.label,
               eventKind: item.eventKind,
+              paymentKind: "",
               dueOn: item.dueOn,
               dueNote: "",
               basis: "",

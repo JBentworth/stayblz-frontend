@@ -4,6 +4,10 @@
 
 While `qhCatalogs` is off, Sale catalogs says those pages are not turned on yet and still links the sale company. To take this down, revert this pull request.
 
+## Stakes directory
+
+`/nominations?view=stakes` is the stakes directory. Quarter Horse and Thoroughbred lists stay separate. The last breed is `stayblz.nominations.breed` in this browser and `breed` on the URL. Track and race photos live in `public/nominations/tracks` and `src/nominations/trackMedia.ts`. Set `hidden: true` on a row to drop that picture without deleting the file. There is no schema. To take the directory down, revert this pull request.
+
 ## Nomination search and verify all
 
 Member race search on `/nominations` follows the nominations calendar flag. It calls `GET /api/nominations/filters` and `GET /api/nominations/races` with `q`, `state`, and `track`. A missing filters route leaves the search box in place and shows no state chips.

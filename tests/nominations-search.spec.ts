@@ -52,6 +52,7 @@ const filters = {
     { id: "track-demo", slug: "remington-park", name: "Demo Park", state: "OK", count: 1 },
   ],
   unmapped: [],
+  unsetBreed: 2,
 };
 
 type BulkBody = { scope?: string; dryRun?: boolean; raceIds?: string[] };
@@ -196,6 +197,7 @@ test("verify all previews drafts, confirms in one tap, and can undo", async ({ p
   await page.goto("/admin/nominations");
   const panel = page.locator(".nom-verify-all");
   await expect(panel.getByRole("heading", { name: "Ready to verify" })).toBeVisible();
+  await expect(page.getByText("Breed not set (2)")).toBeVisible();
   await expect(panel.getByText("Ready Futurity")).toBeVisible();
   await expect(panel.getByText("Example Downs")).toBeVisible();
   await expect(panel.getByText(/Jun 1, 2026/)).toBeVisible();

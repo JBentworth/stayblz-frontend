@@ -5,7 +5,7 @@ import { ApiError, nominationsApi, type NomFilters, type RaceCalendar } from "./
 import { dayLabel, moneyCents, paymentKindLabel } from "./format";
 import { LoadState, NomEmpty, RaceLink } from "./ui";
 
-const EMPTY: NomFilters = { states: [], tracks: [], unmapped: [] };
+const EMPTY: NomFilters = { states: [], tracks: [], unmapped: [], unsetBreed: null };
 
 function writeParam(current: URLSearchParams, key: string, value: string) {
   const next = new URLSearchParams(current);

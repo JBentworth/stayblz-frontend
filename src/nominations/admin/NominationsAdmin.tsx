@@ -9,6 +9,24 @@ import { FilterChips, LoadState, NomEmpty } from "../ui";
 import VerifyAll from "./VerifyAll";
 import "../nominations.css";
 
+function UnsetBreed() {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    nominationsApi
+      .filters()
+      .then((filters) => {
+        if (live && typeof filters.unsetBreed === "number") setCount(filters.unsetBreed);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (count === null) return null;
+  return <p className="nom-countline">Breed not set ({count})</p>;
+}
+
 type Section = "races" | "deadlines" | "payees" | "import" | "verify" | "corrections";
 const SECTIONS: { value: Section; label: string }[] = [
   { value: "races", label: "Races" },
@@ -56,6 +74,7 @@ export default function NominationsAdmin() {
         <p className="nom-kicker">Admin</p>
         <h1>Nominations</h1>
         <p className="nom-lead">Drafts stay here until you verify them against the official form. Members never see an unverified row.</p>
+        <UnsetBreed />
       </header>
       <VerifyAll />
       <FilterChips label="Nominations admin" value={section} options={SECTIONS} onChange={(value) => setParams({ section: value }, { replace: true })} />

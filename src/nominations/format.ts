@@ -17,6 +17,64 @@ export function dayLabel(iso: string | null, empty = "Due date not stated"): str
   return fmtDay(iso);
 }
 
+/** Whole days from today in Mountain Time until a calendar date. Negative means it has passed. */
+export function daysUntil(iso: string | null): number | null {
+  if (!iso) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!match) return null;
+  const today = todayIso().split("-").map(Number);
+  const due = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const now = Date.UTC(today[0], today[1] - 1, today[2]);
+  return Math.round((due - now) / 86_400_000);
+}
+
+/** "Sustaining due in 12 days". Empty when there is no date. */
+export function dueChip(kind: string, iso: string | null): string {
+  const days = daysUntil(iso);
+  if (days === null) return "";
+  const name = kind ? paymentKindLabel(kind) : "Payment";
+  if (days === 0) return `${name} due today`;
+  if (days === 1) return `${name} due tomorrow`;
+  if (days > 1) return `${name} due in ${days} days`;
+  return `${name} date has passed`;
+}
+
+function purseMoney(cents: number): string {
+  const whole = cents % 100 === 0;
+  return (cents / 100).toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: whole ? 0 : 2,
+    minimumFractionDigits: whole ? 0 : 2,
+  });
+}
+
+/** Purse or estimated value, only when the payload includes a positive amount. */
+export function purseLine(added: number | null, estimated: number | null): { label: string; amount: string } | null {
+  if (added !== null && added > 0) return { label: "Purse", amount: purseMoney(added) };
+  if (estimated !== null && estimated > 0) return { label: "Estimated value", amount: purseMoney(estimated) };
+  return null;
+}
+
+export function conditionsLine(sexes: string[], ageMin: number | null, ageMax: number | null, note: string): string {
+  const sex = sexes
+    .map((item) => item.replaceAll("_", " "))
+    .filter(Boolean)
+    .map((item) => item.charAt(0).toUpperCase() + item.slice(1))
+    .join(", ");
+  const age =
+    ageMin !== null && ageMax !== null && ageMin === ageMax
+      ? `${ageMin}-year-olds`
+      : ageMin !== null && ageMax !== null
+        ? `Ages ${ageMin}–${ageMax}`
+        : ageMin !== null
+          ? `${ageMin} and up`
+          : ageMax !== null
+            ? `Through age ${ageMax}`
+            : "";
+  return [sex, age, note].filter(Boolean).join(" · ");
+}
+
 const BASIS: Record<string, string> = {
   postmark: "Postmark",
   received: "Received by",

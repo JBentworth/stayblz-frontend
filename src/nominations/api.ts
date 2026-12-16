@@ -87,6 +87,7 @@ export type DeadlineFact = {
   sourceLine: string;
   paymentStatus: PaymentStatus;
   eventKind: EventKind;
+  paymentKind: string;
 };
 
 export type RaceSummary = {
@@ -104,6 +105,15 @@ export type RaceSummary = {
   nextLabel: string;
   nextKind: string;
   nextAmountCents: number | null;
+  /** Set only when the payload names a breed. An empty string with breedKnown means the race has no breed. */
+  breed: string;
+  breedKnown: boolean;
+  sexes: string[];
+  ageMin: number | null;
+  ageMax: number | null;
+  purseAddedCents: number | null;
+  purseEstimatedCents: number | null;
+  formUrl: string;
   deadlines: { dueOn: string | null; label: string; kind: EventKind }[];
   events: { dueOn: string | null; label: string; kind: EventKind }[];
 };
@@ -122,8 +132,15 @@ export type RaceDetail = {
   year: number | null;
   grade: string;
   trackName: string;
+  trackSlug: string;
+  state: string;
   distance: string;
   eligibilityNote: string;
+  sexes: string[];
+  ageMin: number | null;
+  ageMax: number | null;
+  purseAddedCents: number | null;
+  purseEstimatedCents: number | null;
   formUrl: string;
   officialPageUrl: string;
   sourceLabel: string;
@@ -170,6 +187,8 @@ export type NomFilters = {
   states: { state: string; name: string; count: number }[];
   tracks: { id: string; slug: string; name: string; state: string; count: number }[];
   unmapped: { id: string; name: string; year: number | null; missing: string[] }[];
+  /** Races with no breed. Null when the API does not report the count. */
+  unsetBreed: number | null;
 };
 
 export type IneligibleRow = { kind: string; id: string; raceId: string; name: string; reasons: string[] };
@@ -349,6 +368,7 @@ function deadlineFact(value: unknown): DeadlineFact {
     sourceLine: source.line,
     paymentStatus: paymentStatus(pick(raw, ["paymentStatus", "payment_status", "paidStatus"])),
     eventKind: eventKindFrom(pick(raw, ["kind", "eventKind", "event_kind"]), pick(raw, ["type", "eventType", "event_type"])),
+    paymentKind: str(raw.kind),
   };
 }
 
@@ -543,9 +563,34 @@ function raceSummary(value: unknown): RaceSummary {
     nextLabel: str(pick(raw, ["nextLabel", "next_label"])) || str(next.label) || deadlines[0]?.label || "",
     nextKind: str(next.kind),
     nextAmountCents: statedAmount ?? num(pick(next, ["amountCents", "amount_cents"])),
+    ...breedFacts(raw),
+    sexes: sexesOf(raw),
+    ageMin: num(pick(eligibilityOf(raw), ["ageMin", "age_min"])),
+    ageMax: num(pick(eligibilityOf(raw), ["ageMax", "age_max"])),
+    purseAddedCents: num(pick(raw, ["purseAddedCents", "purse_added_cents"])),
+    purseEstimatedCents: num(pick(raw, ["purseEstimatedCents", "purse_estimated_cents"])),
+    formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
     deadlines,
     events,
   };
+}
+
+function eligibilityOf(raw: Record<string, unknown>): Record<string, unknown> {
+  return bag(pick(raw, ["eligibility"]));
+}
+
+function breedFacts(raw: Record<string, unknown>): { breed: string; breedKnown: boolean } {
+  const eligibility = eligibilityOf(raw);
+  const known = "breed" in eligibility || "eligibilityBreed" in raw || "eligibility_breed" in raw;
+  const value = str(eligibility.breed) || str(pick(raw, ["eligibilityBreed", "eligibility_breed", "breed"]));
+  if (value === "quarter_horse" || value === "thoroughbred") return { breed: value, breedKnown: true };
+  if (known) return { breed: "", breedKnown: true };
+  return { breed: "", breedKnown: false };
+}
+
+function sexesOf(raw: Record<string, unknown>): string[] {
+  const eligibility = eligibilityOf(raw);
+  return list(pick(eligibility, ["sexes"])).concat(list(pick(raw, ["eligibilitySexes", "eligibility_sexes"]))).map((item) => str(item)).filter(Boolean);
 }
 
 function raceDetail(value: unknown): RaceDetail {
@@ -560,8 +605,15 @@ function raceDetail(value: unknown): RaceDetail {
     year: num(race.year),
     grade: str(race.grade),
     trackName: str(pick(race, ["trackName", "track_name"])) || str(track.name),
+    trackSlug: str(track.slug) || str(pick(race, ["trackSlug", "track_slug"])),
+    state: str(race.state) || str(track.state),
     distance: str(race.distance),
     eligibilityNote: str(pick(race, ["eligibilityNote", "eligibility_note"])),
+    sexes: sexesOf(race),
+    ageMin: num(pick(eligibilityOf(race), ["ageMin", "age_min"])),
+    ageMax: num(pick(eligibilityOf(race), ["ageMax", "age_max"])),
+    purseAddedCents: num(pick(race, ["purseAddedCents", "purse_added_cents"])),
+    purseEstimatedCents: num(pick(race, ["purseEstimatedCents", "purse_estimated_cents"])),
     formUrl: httpUrl(str(pick(race, ["formUrl", "form_url"]))),
     officialPageUrl: httpUrl(str(pick(race, ["officialPageUrl", "official_page_url"]))),
     sourceLabel: source.sourceLabel,
@@ -643,13 +695,15 @@ export const nominationsApi = {
     return api.get<unknown>(`/api/nominations/races${suffix}`).then(raceCalendar);
   },
 
-  filters: () =>
-    api.get<unknown>("/api/nominations/filters").then(nomFilters).catch((reason) => {
+  filters: (breed?: string) => {
+    const suffix = breed ? `?breed=${encodeURIComponent(breed)}` : "";
+    return api.get<unknown>(`/api/nominations/filters${suffix}`).then(nomFilters).catch((reason) => {
       if (reason instanceof ApiError && (reason.status === 404 || reason.status === 501 || reason.status === 503)) {
-        return { states: [], tracks: [], unmapped: [] } satisfies NomFilters;
+        return { states: [], tracks: [], unmapped: [], unsetBreed: null } satisfies NomFilters;
       }
       throw reason;
-    }),
+    });
+  },
 
   race: (id: string) => api.get<unknown>(`/api/nominations/races/${id}`).then(raceDetail),
   raceTimeline: (id: string) => quietList(`/api/nominations/races/${id}/timeline`, timelineList),
@@ -933,6 +987,7 @@ function nomFilters(body: unknown): NomFilters {
       })
       .filter((item) => item.id || item.slug),
     unmapped: unmappedRows(raw.unmapped),
+    unsetBreed: num(pick(raw, ["unsetBreed", "unset_breed", "missingBreed", "missing_breed"])),
   };
 }
 
