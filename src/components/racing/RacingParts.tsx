@@ -5,6 +5,7 @@ import SectionNav from "../SectionNav";
 import { conditionLabels, currencySymbol, odds, ordinal, payout, raceFacts, raceTitle, shiftDate, dateLabel, todayISO } from "./format";
 import type { Race, Runner } from "./types";
 import "./racing.css";
+import SaddleTowel from "../SaddleTowel";
 
 export const racingLinks = [
   { to: "/dashboard", label: "Overview" },
@@ -273,7 +274,7 @@ export function RaceView({ race, compact = false }: { race: Race; compact?: bool
                 <tr key={runner.id} className={runner.scratched ? "is-scratched" : runner.finish === 1 ? "is-winner" : undefined}>
                   {official && <td>{runner.scratched ? "SCR" : ordinal(runner.finish)}</td>}
                   <td>
-                    <span className="rc-program">{runner.program}</span>
+                    <SaddleTowel program={runner.program} />
                   </td>
                   <td>
                     <Link to={`/racing/horses/${runner.horse.id}`} className="rc-horse">

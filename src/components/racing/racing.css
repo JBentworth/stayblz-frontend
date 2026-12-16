@@ -464,6 +464,7 @@
   background: var(--gold-tint-soft);
   font-weight: 650;
 }
+.rc-table td:has(.gx-towel) { height: 44px; }
 .rc-program {
   display: inline-grid;
   place-items: center;

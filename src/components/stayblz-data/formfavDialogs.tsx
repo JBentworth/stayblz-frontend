@@ -5,6 +5,7 @@ import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere 
 import { Bar, Facts, Table, clock, label, n, pct, rateCols, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
+import SaddleTowel from "../SaddleTowel";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
 
@@ -104,7 +105,7 @@ export function RaceDialog({
                 key: `${r.number}-${r.name}`,
                 scratched: r.scratched,
                 cells: [
-                  r.number ?? "—",
+                  <SaddleTowel program={r.number} />,
                   <>
                     {runner(r.name)}
                     {(r.age || r.sex) && <small> {[r.age ? `${r.age}yo` : null, r.sex].filter(Boolean).join(" ")}</small>}
@@ -147,7 +148,7 @@ export function RaceDialog({
                       key: `${p.number}-${p.name}`,
                       cells: [
                         p.rank ?? "—",
-                        p.number ?? "—",
+                        <SaddleTowel program={p.number} />,
                         runner(p.name),
                         <Bar value={p.winProb} />,
                         <Bar value={p.placeProb} />,
@@ -174,7 +175,7 @@ export function RaceDialog({
                       scratched: p.scratched,
                       cells: [
                         p.scratched ? "SCR" : (p.position ?? "—"),
-                        p.number ?? "—",
+                        <SaddleTowel program={p.number} />,
                         runner(p.name),
                         p.margin ?? "—",
                         p.startingPrice !== null ? `$${p.startingPrice.toFixed(2)}` : "—",
