@@ -198,7 +198,9 @@ test("tracks use the hub payload, hide nulls, and honour takedown", async ({ pag
   await expect(page.getByRole("link", { name: "Racing office" })).toHaveCount(0);
   await expect(page.getByText("Address")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Ted Liggett/ })).toHaveAttribute("href", /commons\.wikimedia\.org/);
-  await expect(page.getByRole("link", { name: "Call +15026364400" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Call (502) 636-4400" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy number" })).toBeVisible();
+  await expect(page.getByText("Copy number", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Upcoming race days")).toBeVisible();
   await expect(page.getByRole("link", { name: "Clark Stakes" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Contacts" })).toBeVisible();

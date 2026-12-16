@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { trackInitials } from "./trackMedia";
+import { pastelFor, trackInitials } from "./trackMedia";
 import type { HubPhoto } from "./api";
 
 /** Drop a trailing Wikipedia qualifier such as "(race track)" or "(casino)". */
@@ -35,7 +35,7 @@ export function shownPhoto(photo: HubPhoto | null): HubPhoto | null {
 }
 
 /** Wide banner. The name sits on the photo. Credit is a small linked caption. No photo is a short pastel band. */
-export function TrackBanner({ name, place, photo }: { name: string; place: string; photo: HubPhoto | null }) {
+export function TrackBanner({ name, place, state, photo }: { name: string; place: string; state?: string; photo: HubPhoto | null }) {
   const [failed, setFailed] = useState(false);
   const payload = shownPhoto(photo);
   const shown = failed ? null : payload;
@@ -45,7 +45,10 @@ export function TrackBanner({ name, place, photo }: { name: string; place: strin
       {shown ? (
         <img src={photoSrc(shown.url)} alt="" width={960} height={540} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       ) : (
-        <span className="nom-banner-plain" aria-hidden="true">{trackInitials(name)}</span>
+        <span className="nom-banner-plain" style={{ ["--nom-pastel" as string]: pastelFor(state || name) }} aria-hidden="true">
+          <strong>{trackInitials(name)}</strong>
+          {state ? <small>{state}</small> : null}
+        </span>
       )}
       <figcaption>
         {place ? <small>{place}</small> : null}

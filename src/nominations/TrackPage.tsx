@@ -5,6 +5,7 @@ import PageLoading from "../components/ui/PageLoading";
 import { ApiError, nominationsApi, scheduleHorses, type ExtraReminder, type HubTrack } from "./api";
 import { dayLabel } from "./format";
 import { displayTrackName, TrackBanner } from "./HubPhoto";
+import { stateLabel } from "./TrackDirectory";
 import TrackContacts from "./TrackContacts";
 import TrackDirectory from "./TrackDirectory";
 
@@ -31,7 +32,20 @@ function sameName(trackName: string, track: HubTrack): boolean {
 }
 
 function phoneHref(phone: string): string {
-  return phone.startsWith("+") ? `tel:${phone}` : `tel:${phone.replace(/[^\d+]/g, "")}`;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("1")) return `tel:+${digits}`;
+  if (digits.length === 10) return `tel:+1${digits}`;
+  return phone.startsWith("+") ? `tel:${phone}` : `tel:${digits}`;
+}
+
+/** US numbers read as (502) 636-4400. An extension stays on the end. */
+export function formatUsPhone(phone: string): string {
+  const ext = phone.match(/(?:ext\.?|x)\s*[\d, ]+$/i);
+  const digits = phone.replace(/\D/g, "");
+  const core = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+  if (core.length !== 10) return phone.trim();
+  const formatted = `(${core.slice(0, 3)}) ${core.slice(3, 6)}-${core.slice(6)}`;
+  return ext ? `${formatted} ${ext[0].replace(/\s+/g, " ").trim()}` : formatted;
 }
 
 /** One track from GET /api/nominations/tracks/:id. Null fields stay off the page. */
@@ -129,7 +143,9 @@ export default function TrackPage() {
   }
 
   const name = displayTrackName(track.name);
-  const where = [track.city, track.state].filter(Boolean).join(", ");
+  const state = track.state ? stateLabel(track.state) : "";
+  const phone = track.phone ?? "";
+  const where = [track.city, state].filter(Boolean).join(", ");
   const links = LINKS.flatMap((item) => {
     const href = track[item.key];
     return typeof href === "string" && href ? [{ ...item, href }] : [];
@@ -148,8 +164,8 @@ export default function TrackPage() {
   return (
     <div className="nom nom-track-page">
       <Link className="nom-back" to="/nominations?tab=tracks">Tracks</Link>
-      <TrackBanner name={name} place={where} photo={track.photo} />
-      {links.length || track.phone ? (
+      <TrackBanner name={name} place={where} state={state} photo={track.photo} />
+      {links.length || phone ? (
         <div className="nom-quick" aria-label="Quick links">
           {links.map((link) => (
             <a key={link.href} className="nom-tile" href={link.href} target="_blank" rel="noreferrer">
@@ -157,24 +173,26 @@ export default function TrackPage() {
               <span>{link.label}</span>
             </a>
           ))}
-          {track.phone ? (
-            <a className="nom-tile" href={phoneHref(track.phone)}>
-              <TileIcon name="phone" />
-              <span>Call {track.phone}</span>
-            </a>
-          ) : null}
-          {track.phone ? (
-            <button type="button" className="nom-tile" onClick={() => void copy(track.phone as string)}>
-              <TileIcon name="phone" />
-              <span>{copied ? "Copied" : "Copy number"}</span>
-            </button>
+          {phone ? (
+            <div className="nom-tile nom-tile-call">
+              <a href={phoneHref(phone)} aria-label={`Call ${formatUsPhone(phone)}`}>
+                <TileIcon name="phone" />
+                <span className="nom-tile-call-text">
+                  <strong>Call</strong>
+                  <small>{formatUsPhone(phone)}</small>
+                </span>
+              </a>
+              <button type="button" className="nom-icon-btn" aria-label={copied ? "Number copied" : "Copy number"} onClick={() => void copy(formatUsPhone(phone))}>
+                <CopyIcon />
+              </button>
+            </div>
           ) : null}
         </div>
       ) : null}
       <TrackContacts contacts={track.contacts} />
-      <section>
-        <h2>Upcoming race days</h2>
-        {track.nextRaceDays.length ? (
+      {track.nextRaceDays.length ? (
+        <section>
+          <h2>Upcoming race days</h2>
           <ul className="nom-quiet-list">
             {track.nextRaceDays.map((day) => (
               <li key={`${day.date}-${day.slug ?? day.name ?? "day"}`}>
@@ -183,13 +201,13 @@ export default function TrackPage() {
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="nom-fine">No race days in the next two weeks.</p>
-        )}
-      </section>
-      <section>
-        <h2>Stakes & deadlines</h2>
-        {track.upcomingStakes.length ? (
+        </section>
+      ) : (
+        <EmptyGuide track={track} kind="days" />
+      )}
+      {track.upcomingStakes.length ? (
+        <section>
+          <h2>Stakes & deadlines</h2>
           <ul className="nom-quiet-list">
             {track.upcomingStakes.map((stake) => (
               <li key={stake.id || stake.name}>
@@ -202,11 +220,11 @@ export default function TrackPage() {
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="nom-fine">No upcoming stakes are listed.</p>
-        )}
-        {track.upcomingStakes.length ? <Link className="nom-text-link" to="/nominations?tab=reminders">Set a reminder</Link> : null}
-      </section>
+          <Link className="nom-text-link" to="/nominations?tab=reminders">Set a reminder</Link>
+        </section>
+      ) : (
+        <EmptyGuide track={track} kind="stakes" />
+      )}
       {reminders && reminders.length ? (
         <section>
           <h2>Reminders</h2>
@@ -233,6 +251,33 @@ export default function TrackPage() {
         </p>
       ) : null}
     </div>
+  );
+}
+
+function EmptyGuide({ track, kind }: { track: HubTrack; kind: "days" | "stakes" }) {
+  const book = typeof track.conditionBook === "string" ? track.conditionBook : "";
+  const stakes = typeof track.stakes === "string" ? track.stakes : "";
+  const href = kind === "stakes" ? stakes || book : book || stakes;
+  if (!href) return null;
+  const label = href === book ? "condition book" : "stakes page";
+  const lead = kind === "stakes" ? "No upcoming stakes are listed yet." : "No race days are listed for the next two weeks.";
+  return (
+    <section>
+      <h2>{kind === "stakes" ? "Stakes & deadlines" : "Upcoming race days"}</h2>
+      <p className="nom-fine">
+        {lead}{" "}
+        <a href={href} target="_blank" rel="noreferrer">Open the {label}</a>
+      </p>
+    </section>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M4 16V6a2 2 0 0 1 2-2h10" strokeLinecap="round" />
+    </svg>
   );
 }
 

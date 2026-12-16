@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ApiError, nominationsApi, type HubRaceDay, type HubTrackCard } from "./api";
 import { displayTrackName, photoSrc, shownPhoto } from "./HubPhoto";
 import { dayLabel } from "./format";
-import { trackInitials } from "./trackMedia";
+import { pastelFor, trackInitials } from "./trackMedia";
 import { LoadState } from "./ui";
 
 const STATE_NAMES: Record<string, string> = {
@@ -13,7 +13,7 @@ const STATE_NAMES: Record<string, string> = {
   OK: "Oklahoma", PA: "Pennsylvania", TX: "Texas", VA: "Virginia", WA: "Washington", WV: "West Virginia",
 };
 
-function stateLabel(code: string): string {
+export function stateLabel(code: string): string {
   const key = code.trim().toUpperCase();
   return key.length === 2 ? STATE_NAMES[key] ?? code : code;
 }
@@ -202,7 +202,10 @@ function TrackCard({ track }: { track: HubTrackCard }) {
       {photo ? (
         <img src={photoSrc(photo.url)} alt="" width={640} height={360} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       ) : (
-        <span className="nom-track-initials" aria-hidden="true">{trackInitials(name)}</span>
+        <span className="nom-track-initials" style={{ ["--nom-pastel" as string]: pastelFor(track.state ?? name) }} aria-hidden="true">
+          <strong>{trackInitials(name)}</strong>
+          {track.state ? <small>{stateLabel(track.state)}</small> : null}
+        </span>
       )}
       <span className="nom-track-copy">
         <strong>{name}</strong>

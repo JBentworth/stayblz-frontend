@@ -291,6 +291,14 @@ export default function NominationsHub() {
     }, { replace: true });
   }
 
+  useEffect(() => {
+    const button = document.getElementById(`nom-tab-${tab || "shop"}`);
+    const list = button?.parentElement;
+    if (!button || !list) return;
+    const left = button.offsetLeft - (list.clientWidth - button.offsetWidth) / 2;
+    list.scrollTo({ left: Math.max(0, left) });
+  }, [tab]);
+
   function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
     const index = tabs.findIndex((item) => item.id === tab);
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
