@@ -7,8 +7,10 @@ import {
   catalogHitPath,
   followCatalogSearch,
   loadRecentCatalogs,
+  officialLinkLabel,
   THOROUGHBRED_HOUSES,
   QUARTER_HORSE_HOUSES,
+  type CatalogConflict,
   type CatalogSearchHit,
 } from "./saleCatalog";
 import "./saleCatalog.css";
@@ -20,6 +22,7 @@ export default function CatalogLanding() {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [conflict, setConflict] = useState<CatalogConflict | null>(null);
   const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState("");
   const [recent, setRecent] = useState<CatalogSearchHit[] | null>(null);
@@ -51,6 +54,7 @@ export default function CatalogLanding() {
     setTrouble(false);
     setHits(null);
     setSuggestions([]);
+    setConflict(null);
     setSearchError("");
     setSearched(name);
     try {
@@ -61,6 +65,7 @@ export default function CatalogLanding() {
         if (!waiting) {
           setHits(found.results);
           setSuggestions(found.suggestions);
+          setConflict(found.conflict);
         }
       });
     } catch (error) {
@@ -128,6 +133,17 @@ export default function CatalogLanding() {
             </li>
           ))}
         </ul>
+      )}
+      {conflict && (
+        <section className="sc-lookup gx-glass" aria-labelledby="sc-conflict-title">
+          <h2 id="sc-conflict-title">This page can't be shown accurately</h2>
+          <p>{conflict.name ? `${conflict.name} is listed in catalogs that disagree.` : "Two catalogs disagree on this horse."} The official catalog is the place to read it.</p>
+          <div className="sc-official">
+            {conflict.sources.map((link) => (
+              <a key={link.url} className="sc-tap" href={link.url} target="_blank" rel="noreferrer">{officialLinkLabel(link)}</a>
+            ))}
+          </div>
+        </section>
       )}
       {(checking || trouble) && <p className="sc-lookup-status" role="status">Checking sale catalogs…</p>}
       {trouble && <button type="button" className="sc-tap" onClick={() => void search(searched || q)}>Try again</button>}

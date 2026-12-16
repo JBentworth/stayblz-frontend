@@ -474,7 +474,8 @@ function HorseChooser({ name, choices, from }: { name: string; choices: CatalogC
       <ul className="sc-choose-list">
         {choices.map((choice) => {
           const parents = [choice.sire, choice.dam].filter(Boolean).join(" × ");
-          const facts = [choice.foalYear ? `Foaled ${choice.foalYear}` : "", choice.breed].filter(Boolean).join(" · ");
+          const breed = choice.breed === "QH" ? "Quarter Horse" : "Thoroughbred";
+          const facts = [choice.foalYear ? `Foaled ${choice.foalYear}` : "", breed].filter(Boolean).join(" · ");
           return (
             <li key={`${choice.hipId}:${choice.name}:${choice.foalYear}:${choice.sire}`}>
               <article className="sc-choose-card gx-glass">
@@ -498,6 +499,7 @@ export default function StayblzCatalogRoute() {
   const from = params.get("from") || "/";
   const seeded = (location.state as { built?: StayblzBuiltPage } | null)?.built;
   const name = params.get("name") || "";
+  const hipId = params.get("hipId") || "";
   const on = catalogScreensOn(flags);
   const [built, setBuilt] = useState<StayblzBuiltPage | null>(seeded ?? null);
   const [choose, setChoose] = useState<CatalogChoice[]>([]);
@@ -507,8 +509,10 @@ export default function StayblzCatalogRoute() {
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
-    if (!ready || !on || seeded || name.length < 2) return;
-    const query = new URLSearchParams({ name });
+    if (!ready || !on || seeded || (name.length < 2 && !hipId)) return;
+    const query = new URLSearchParams();
+    if (name) query.set("name", name);
+    if (hipId) query.set("hipId", hipId);
     for (const key of ["sire", "dam", "year"] as const) {
       const value = params.get(key);
       if (value) query.set(key, value);
@@ -536,9 +540,9 @@ export default function StayblzCatalogRoute() {
       window.clearTimeout(hint);
       controller.abort();
     };
-  }, [ready, on, seeded, name, params, attempt]);
+  }, [ready, on, seeded, name, hipId, params, attempt]);
 
-  if (!seeded && name.length < 2) {
+  if (!seeded && name.length < 2 && !hipId) {
     if (!ready) {
       return (
         <div className="sc-page sc-built-page">

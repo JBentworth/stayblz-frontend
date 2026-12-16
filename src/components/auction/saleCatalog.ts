@@ -1002,7 +1002,7 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
     sire,
     dam,
     matchReason: reasonOf(bag.matchReason ?? bag.match_reason),
-    foalingYear: str(bag.foalingYear ?? bag.foaling_year ?? bag.year) || undefined,
+    foalingYear: str(bag.foalingYear ?? bag.foaling_year) || undefined,
     source,
     hipIndexId: indexId || undefined,
     officialCatalogUrl: official || prov.url || undefined,
@@ -1109,8 +1109,27 @@ export function catalogResolveStatus(body: unknown): CatalogResolve {
   return "";
 }
 
-/** GET /api/search/catalog answers { q, results, suggestions, resolveStatus }. Older lists are still read. */
-export function catalogSearchFrom(body: unknown): { results: CatalogSearchHit[]; suggestions: string[]; resolveStatus: CatalogResolve } {
+export type CatalogConflict = { name: string; sources: OfficialCatalogLink[] };
+
+/** A Quarter Horse conflict uses the same `{ url, sale, hip }` links as a Thoroughbred official list. */
+export function catalogConflictFrom(body: unknown): CatalogConflict | null {
+  const bag = record(body);
+  const conflict = record(bag?.conflict);
+  if (!conflict) return null;
+  const sources = officialFrom(conflict.sources ?? conflict.official);
+  if (!sources.length) return null;
+  return { name: str(conflict.name), sources };
+}
+
+export type CatalogSearchAnswer = {
+  results: CatalogSearchHit[];
+  suggestions: string[];
+  resolveStatus: CatalogResolve;
+  conflict: CatalogConflict | null;
+};
+
+/** GET /api/search/catalog answers { q, results, suggestions, resolveStatus, conflict? }. Older lists are still read. */
+export function catalogSearchFrom(body: unknown): CatalogSearchAnswer {
   const bag = record(body);
   const nested = record(bag?.catalog);
   const list = Array.isArray(body)
@@ -1133,6 +1152,7 @@ export function catalogSearchFrom(body: unknown): { results: CatalogSearchHit[];
     results: list.map(catalogHitFrom).filter((hit): hit is CatalogSearchHit => !!hit),
     suggestions,
     resolveStatus: catalogResolveStatus(body),
+    conflict: catalogConflictFrom(body),
   };
 }
 
@@ -1153,7 +1173,7 @@ export async function searchCatalog(q: string, signal?: AbortSignal): Promise<Ca
 export type CatalogQuery = { q?: string; name?: string; sire?: string; dam?: string; year?: string };
 
 /** Name, sire, and dam travel as their own fields. A mashed line matches nothing useful. */
-export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSignal): Promise<{ results: CatalogSearchHit[]; suggestions: string[]; resolveStatus: CatalogResolve }> {
+export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSignal): Promise<CatalogSearchAnswer> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(fields)) {
     const text = value?.trim() ?? "";
@@ -1163,13 +1183,13 @@ export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSig
   try {
     const body = await api.get<unknown>(`/api/search/catalog?${params.toString()}`, { signal });
     const parsed = catalogSearchFrom(body);
-    if (parsed.resolveStatus === "pending" || parsed.results.length || !auctionExamplesEnabled()) return parsed;
-    return { results: fixtureCatalogSearch(phrase), suggestions: parsed.suggestions, resolveStatus: parsed.resolveStatus };
+    if (parsed.resolveStatus === "pending" || parsed.results.length || parsed.conflict || !auctionExamplesEnabled()) return parsed;
+    return { results: fixtureCatalogSearch(phrase), suggestions: parsed.suggestions, resolveStatus: parsed.resolveStatus, conflict: parsed.conflict };
   } catch (error) {
     if (signal?.aborted) throw error;
-    if (auctionExamplesEnabled() && auctionMissing(error)) return { results: fixtureCatalogSearch(phrase), suggestions: [], resolveStatus: "" };
+    if (auctionExamplesEnabled() && auctionMissing(error)) return { results: fixtureCatalogSearch(phrase), suggestions: [], resolveStatus: "", conflict: null };
     const missed = error instanceof ApiError && error.status === 404;
-    return { results: [], suggestions: [], resolveStatus: missed ? "miss" : "error" };
+    return { results: [], suggestions: [], resolveStatus: missed ? "miss" : "error", conflict: null };
   }
 }
 
@@ -1177,9 +1197,9 @@ export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSig
 export async function followCatalogSearch(
   fields: CatalogQuery,
   signal: AbortSignal | undefined,
-  onUpdate: (found: { results: CatalogSearchHit[]; suggestions: string[]; resolveStatus: CatalogResolve }) => void,
+  onUpdate: (found: CatalogSearchAnswer) => void,
   deadlineMs = 15_000,
-): Promise<{ results: CatalogSearchHit[]; suggestions: string[]; resolveStatus: CatalogResolve }> {
+): Promise<CatalogSearchAnswer> {
   const deadline = Date.now() + deadlineMs;
   for (;;) {
     const found = await searchCatalogQuery(fields, signal);
@@ -1505,10 +1525,13 @@ export type CatalogChoice = {
   name: string;
   sire: string;
   dam: string;
+  /** Foal year from `foalYear`. Empty when the catalog sent null. */
   foalYear: string;
-  breed: string;
+  breed: "TB" | "QH";
   hipId: string;
 };
+
+const CHOICE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function catalogChoicesFrom(body: unknown): CatalogChoice[] {
   const bag = record(body);
@@ -1518,33 +1541,48 @@ export function catalogChoicesFrom(body: unknown): CatalogChoice[] {
     const row = record(item);
     if (!row) continue;
     const name = str(row.name);
-    const hipId = str(row.hipId ?? row.hip_id ?? row.hipIndexId ?? row.hip_index_id);
+    const hipId = str(row.hipId);
     const sire = str(row.sire);
     const dam = str(row.dam);
-    if (!name && !hipId) continue;
-    const year = str(row.foalYear ?? row.foal_year ?? row.year);
+    if (!name || !hipId) continue;
+    const year = row.foalYear == null ? "" : str(row.foalYear);
     choices.push({
-      name: name || "Catalog horse",
+      name,
       sire,
       dam,
-      foalYear: /^\d{4}/.test(year) ? year.slice(0, 4) : year,
-      breed: str(row.breed),
+      foalYear: /^\d{4}/.test(year) ? year.slice(0, 4) : "",
+      breed: row.breed === "QH" ? "QH" : "TB",
       hipId,
     });
   }
   return choices;
 }
 
-/** Opens the horse the reader picked. A hip id is that catalog page. Otherwise name, sire, dam, and year. */
+/** Opens one horse on the built catalog. A hip id, or sire, dam, and year. */
 export function catalogChoicePath(choice: CatalogChoice, from = "/auction/catalog/built"): string {
-  if (choice.hipId && !isCatalogUrl(choice.hipId)) return `/auction/catalog/hip/${encodeURIComponent(choice.hipId)}`;
   const query = new URLSearchParams();
   if (choice.name) query.set("name", choice.name);
-  if (choice.sire) query.set("sire", choice.sire);
-  if (choice.dam) query.set("dam", choice.dam);
-  if (choice.foalYear) query.set("year", choice.foalYear);
+  if (CHOICE_ID.test(choice.hipId)) query.set("hipId", choice.hipId);
+  else {
+    if (choice.sire) query.set("sire", choice.sire);
+    if (choice.dam) query.set("dam", choice.dam);
+    if (choice.foalYear) query.set("year", choice.foalYear);
+  }
   if (from) query.set("from", from);
   return `/auction/catalog/built?${query}`;
+}
+
+/** A Quarter Horse conflict is the same official links as a blocked Thoroughbred page, and no pedigree. */
+function conflictBuilt(body: unknown): StayblzBuiltPage | undefined {
+  const conflict = catalogConflictFrom(body);
+  if (!conflict) return undefined;
+  return blockedPage({
+    title: conflict.name || "Catalog page",
+    status: "blocked",
+    blockedReason: "conflict",
+    note: "Two catalogs disagree on this page. See the official catalog.",
+    official: conflict.sources,
+  });
 }
 
 export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSignal): Promise<{ built: StayblzBuiltPage | null; missing: boolean; error: string; choose: CatalogChoice[] }> {
@@ -1564,7 +1602,9 @@ export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSig
       };
     }
     const choose = catalogChoicesFrom(body);
-    if (choose.length) return { built: null, missing: false, error: "", choose };
+    if (choose.length > 1) return { built: null, missing: false, error: "", choose };
+    const conflict = conflictBuilt(body);
+    if (conflict) return { built: conflict, missing: false, error: "", choose: [] };
     const built = builtFrom(record(body)?.built ?? body);
     if (built) return { built, missing: false, error: "", choose: [] };
     const wait = pendingWait(body);

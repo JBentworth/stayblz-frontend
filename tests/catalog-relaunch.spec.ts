@@ -150,13 +150,30 @@ async function install(page: Page) {
     }
     if (path === "/api/catalog/recent") return route.fulfill({ json: { recent: [] } });
     if (path === "/api/catalog/built") {
-      if (/^anonymity$/i.test(params.get("name") ?? "") && !params.get("sire")) {
+      const asked = params.get("name") ?? "";
+      const hip = params.get("hipId") ?? "";
+      if (hip || params.get("sire")) return route.fulfill({ json: { built: okPage } });
+      if (/^anonymity$/i.test(asked)) {
         return route.fulfill({
           json: {
             choose: [
-              { name: "Anonymity", sire: "Tapit", dam: "Stormy Sunday", foalYear: 2014, breed: "Thoroughbred", hipId: "ok-hip" },
-              { name: "Anonymity", sire: "Not For Love", dam: "Sunday Silence", foalYear: 2018, breed: "Thoroughbred", hipId: "plain-hip" },
+              { name: "Anonymity", sire: "Tapit", dam: "Stormy Sunday", foalYear: 2014, breed: "TB", hipId: "11111111-1111-4111-8111-111111111111" },
+              { name: "Anonymity", sire: "Dash For Cash", dam: "Easy Date", foalYear: null, breed: "QH", hipId: "qh-row" },
             ],
+          },
+        });
+      }
+      if (/^conflict$/i.test(asked)) {
+        return route.fulfill({
+          json: {
+            status: "conflict",
+            conflict: {
+              name: "Gunsumoke",
+              sources: [
+                { url: "https://www.heritageplace.com/catalogs/a.pdf", sale: "Heritage Place", hip: "609" },
+                { url: "https://www.heritageplace.com/catalogs/b.pdf", sale: "Heritage Place", hip: "610" },
+              ],
+            },
           },
         });
       }
@@ -164,6 +181,23 @@ async function install(page: Page) {
     }
     if (path === "/api/search/catalog") {
       const q = params.get("q") ?? "";
+      if (/gunsumoke/i.test(q)) {
+        return route.fulfill({
+          json: {
+            q,
+            resolveStatus: "ready",
+            suggestions: [],
+            results: [],
+            conflict: {
+              name: "Gunsumoke",
+              sources: [
+                { url: "https://www.heritageplace.com/catalogs/a.pdf", sale: "Heritage Place", hip: "609" },
+                { url: "https://www.heritageplace.com/catalogs/b.pdf", sale: "Heritage Place", hip: "610" },
+              ],
+            },
+          },
+        });
+      }
       if (/gun runner/i.test(q)) {
         return route.fulfill({
           json: {
@@ -348,12 +382,18 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(chooser.getByRole("heading", { name: "Pick the right horse" })).toBeVisible();
     await expect(chooser.getByRole("heading", { name: "Anonymity" }).first()).toBeVisible();
     await expect(chooser.getByText("Tapit × Stormy Sunday")).toBeVisible();
-    await expect(chooser.getByText("Foaled 2014")).toBeVisible();
-    await expect(chooser.getByText("Not For Love × Sunday Silence")).toBeVisible();
-    await expect(chooser.getByText("Foaled 2018")).toBeVisible();
-    await expect(chooser.getByText("Thoroughbred").first()).toBeVisible();
+    await expect(chooser.getByText("Foaled 2014 · Thoroughbred")).toBeVisible();
+    await expect(chooser.getByText("Dash For Cash × Easy Date")).toBeVisible();
+    await expect(chooser.getByText("Quarter Horse")).toBeVisible();
+    await expect(chooser.getByText("Foaled")).toHaveCount(1);
     const open = chooser.getByRole("link", { name: "Open catalog page" }).first();
-    await expect(open).toHaveAttribute("href", "/auction/catalog/hip/ok-hip");
+    await expect(open).toHaveAttribute("href", /hipId=11111111-1111-4111-8111-111111111111/);
+    await expect(open).not.toHaveAttribute("href", /sire=/);
+    const quarter = chooser.getByRole("link", { name: "Open catalog page" }).nth(1);
+    await expect(quarter).toHaveAttribute("href", /sire=Dash\+For\+Cash|sire=Dash%20For%20Cash/);
+    await expect(quarter).toHaveAttribute("href", /dam=Easy\+Date|dam=Easy%20Date/);
+    await expect(quarter).not.toHaveAttribute("href", /year=/);
+    await expect(quarter).not.toHaveAttribute("href", /hipId=/);
     const openBox = await open.boundingBox();
     expect(Math.round(openBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
     await layout(page, `choose ${width}`);
@@ -379,12 +419,21 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await expect(page.getByRole("button", { name: "Anonymity" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Fasig-Tipton" }).first()).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
+  await expect(page.getByText("Quarter Horse catalog pages aren't available.")).toBeVisible();
   await page.getByLabel("Horse, sire, or dam").fill("Gun Runner");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("Candy Ride × Quiet Giant")).toBeVisible();
   await expect(page.getByText(/foaled 2013/)).toBeVisible();
   await expect(page.getByText(/Hip 12/)).toBeVisible();
-  await expect(page.getByText("Quarter Horse catalog pages aren't available.")).toBeVisible();
+  await page.getByLabel("Horse, sire, or dam").fill("Gunsumoke");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Heritage Place · Hip 609" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Heritage Place · Hip 610" })).toBeVisible();
+  await expect(page.getByText("SECRET PEDIGREE")).toHaveCount(0);
+  await page.goto("/auction/catalog/built?name=Conflict");
+  await expect(page.locator(".sc-built")).toHaveAttribute("data-status", "blocked");
+  await expect(page.getByRole("link", { name: "Heritage Place · Hip 609" })).toBeVisible();
+  await expect(page.locator(".sc-ped")).toHaveCount(0);
 
   await page.goto("/auction/catalog/hip/qh-off");
   await expect(page.getByRole("heading", { name: "This page can't be shown accurately" })).toBeVisible();
