@@ -55,11 +55,17 @@ export function parseKit(raceId: string, horseId: string, documentId: string, de
   };
 }
 
+function exampleHorse(horseId: string): { horseName: string; amountCents: number } {
+  if (horseId === "horse-other" || horseId === "horse-mare") return { horseName: "Example Mare", amountCents: 15000 };
+  return { horseName: "Preview Yearling", amountCents: 25000 };
+}
+
 export function previewKit(raceId: string, horseId: string, documentId: string, deadlineId: string, mode: "ready" | "sheet" = "ready"): PayKit {
+  const example = exampleHorse(horseId);
   return parseKit(raceId, horseId, documentId || "doc-preview", deadlineId, {
     strategy: mode === "sheet" ? "sheet" : "overlay",
     facts: {
-      horseName: mode === "sheet" ? "" : "Preview Yearling",
+      horseName: mode === "sheet" ? "" : example.horseName,
       sire: mode === "sheet" ? "" : "Example Sire",
       dam: mode === "sheet" ? "" : "Example Mare",
       ownerName: mode === "sheet" ? "" : "Example Owner",
@@ -71,7 +77,7 @@ export function previewKit(raceId: string, horseId: string, documentId: string, 
       payeeVerified: true,
       deadlineLabel: "Sustaining payment",
       dueOn: "2026-12-17",
-      amountCents: 25000,
+      amountCents: example.amountCents,
       certifiedMail: true,
       email: null,
       fax: null,
@@ -80,7 +86,47 @@ export function previewKit(raceId: string, horseId: string, documentId: string, 
   });
 }
 
-export async function horsesForPay(raceId: string, deadlineId: string): Promise<{ id: string; name: string }[]> {
+function paidStatus(value: unknown): boolean {
+  const status = String(value ?? "");
+  return status === "paid" || status === "confirmed" || status === "not_applicable";
+}
+
+function expectedFoal(row: Record<string, unknown>): boolean {
+  return row.expectedFoal === true || row.expected_foal === true || row.kind === "expected_foal" || row.subject === "expected_foal";
+}
+
+/**
+ * Inventory horses for this race and deadline.
+ * Live rows nest them in eligibleHorses. An expected foal reuses the dam's id,
+ * so the kit would be the dam's form; those stay off this list.
+ * A flat horseId row is the older schedule shape.
+ */
+function horsesOnRow(row: Record<string, unknown>, includeId: string, seen: Map<string, string>) {
+  const nested = Array.isArray(row.eligibleHorses)
+    ? row.eligibleHorses
+    : Array.isArray(row.eligible_horses)
+      ? row.eligible_horses
+      : null;
+  if (nested) {
+    for (const item of nested) {
+      if (!item || typeof item !== "object") continue;
+      const horse = item as Record<string, unknown>;
+      if (expectedFoal(horse)) continue;
+      const id = String(horse.id ?? horse.horseId ?? horse.horse_id ?? "");
+      if (!id) continue;
+      if (id !== includeId && paidStatus(horse.status ?? horse.paymentStatus ?? horse.payment_status)) continue;
+      seen.set(id, String(horse.name ?? horse.horseName ?? horse.horse_name ?? "Horse"));
+    }
+    return;
+  }
+  const id = String(row.horseId ?? row.horse_id ?? "");
+  if (!id || expectedFoal(row)) return;
+  if (id !== includeId && paidStatus(row.paymentStatus ?? row.payment_status ?? row.status)) return;
+  seen.set(id, String(row.horseName ?? row.horse_name ?? row.name ?? "Horse"));
+}
+
+/** Paid horses are left out. `includeId` stays, so a direct link still opens. */
+export async function horsesForPay(raceId: string, deadlineId: string, includeId = ""): Promise<{ id: string; name: string }[]> {
   try {
     const body = await api.get<unknown>("/api/nominations/my-schedule");
     const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
@@ -89,13 +135,13 @@ export async function horsesForPay(raceId: string, deadlineId: string): Promise<
     for (const item of list) {
       if (!item || typeof item !== "object") continue;
       const row = item as Record<string, unknown>;
-      const rowRace = String(row.raceId ?? row.race_id ?? "");
-      const rowDeadline = String(row.deadlineId ?? row.deadline_id ?? "");
+      const race = row.race && typeof row.race === "object" ? (row.race as Record<string, unknown>) : {};
+      const deadline = row.deadline && typeof row.deadline === "object" ? (row.deadline as Record<string, unknown>) : {};
+      const rowRace = String(row.raceId ?? row.race_id ?? race.id ?? "");
+      const rowDeadline = String(row.deadlineId ?? row.deadline_id ?? deadline.id ?? "");
       if (raceId && rowRace && rowRace !== raceId) continue;
       if (deadlineId && rowDeadline && rowDeadline !== deadlineId) continue;
-      const id = String(row.horseId ?? row.horse_id ?? "");
-      if (!id) continue;
-      seen.set(id, String(row.horseName ?? row.horse_name ?? "Horse"));
+      horsesOnRow(row, includeId, seen);
     }
     return [...seen.entries()].map(([id, name]) => ({ id, name }));
   } catch (error) {
