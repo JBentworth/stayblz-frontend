@@ -148,6 +148,7 @@ export default function MySchedule() {
               </div>
               {!isPaid(item.paymentStatus) && (
                 <PayActions
+                  raceId={item.raceId}
                   horseId={item.horseId}
                   deadlineId={item.deadlineId}
                   payeeName={item.payeeName}

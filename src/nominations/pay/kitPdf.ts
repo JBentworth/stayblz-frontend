@@ -1,9 +1,10 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import type { PayBundle } from "./contract";
+import type { PayKit } from "./contract";
+import { FACT_LABELS } from "./contract";
 import { moneyCents, dayLabel } from "../format";
 
 /** Cover sheet for this mailing only. The signature image is not stored. */
-export async function buildCoverSheet(bundle: PayBundle, fields: { label: string; value: string }[], signaturePng: string): Promise<Uint8Array> {
+export async function buildCoverSheet(bundle: PayKit, fields: Record<string, string>, signaturePng: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const page = doc.addPage([612, 792]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -14,17 +15,16 @@ export async function buildCoverSheet(bundle: PayBundle, fields: { label: string
     y -= strong ? 28 : 18;
   };
   line("Stayblz mailing kit", true);
-  line(bundle.raceName, true);
-  line(bundle.deadlineLabel);
-  line(`Payable to: ${bundle.payableTo || bundle.payeeName}`);
-  line(`Payee: ${bundle.payeeName}`);
-  for (const row of bundle.address) line(row);
-  line(`Deadline: ${dayLabel(bundle.dueOn)}`);
-  line(`Amount: ${moneyCents(bundle.amountCents)}`);
-  if (bundle.certifiedMail) line("Send this by certified mail.");
+  line(bundle.documentTitle, true);
+  line(bundle.cover.deadlineLabel || "Payment");
+  line(`Payable to: ${bundle.cover.payableTo || "the association"}`);
+  for (const row of bundle.cover.addressLines) line(row);
+  line(`Deadline: ${dayLabel(bundle.cover.dueOn)}`);
+  line(`Amount: ${bundle.cover.amountCents == null ? "see the form" : moneyCents(bundle.cover.amountCents)}`);
+  if (bundle.cover.certifiedMail) line("Send this by certified mail.");
   y -= 8;
   line("Form details", true);
-  for (const field of fields) line(`${field.label}: ${field.value || "—"}`);
+  for (const [key, value] of Object.entries(fields)) line(`${FACT_LABELS[key] ?? key}: ${value || "—"}`);
   if (signaturePng.startsWith("data:image/png")) {
     const bytes = Uint8Array.from(atob(signaturePng.split(",")[1] ?? ""), (char) => char.charCodeAt(0));
     const image = await doc.embedPng(bytes);
@@ -34,8 +34,11 @@ export async function buildCoverSheet(bundle: PayBundle, fields: { label: string
   return doc.save();
 }
 
-export function downloadPdf(bytes: Uint8Array, filename: string) {
-  const copy = new Uint8Array(bytes);
+export function downloadPdf(bytes: Uint8Array | string, filename: string) {
+  const body = typeof bytes === "string"
+    ? Uint8Array.from(atob(bytes.includes(",") ? bytes.slice(bytes.indexOf(",") + 1) : bytes), (char) => char.charCodeAt(0))
+    : bytes;
+  const copy = new Uint8Array(body);
   const blob = new Blob([copy], { type: "application/pdf" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

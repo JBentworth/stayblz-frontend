@@ -1,226 +1,245 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ApiError, nominationsApi } from "../api";
-import { dayLabel, moneyCents } from "../format";
+import { useEffect, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { ApiError } from "../../api";
 import { useFeatures } from "../../features/flags";
-import { loadPayBundle } from "./api";
-import type { PayBundle, PayField, PayHorse } from "./contract";
-import { startDigitalPay } from "./digitalPay";
+import { nominationsApi } from "../api";
+import { moneyCents } from "../format";
+import { createCheckPayment, digitalPrice, horsesForPay, loadKit, officialDocumentId, postKit } from "./api";
+import { FACT_LABELS, type CheckPayment, type PayKit } from "./contract";
 import { buildCoverSheet, downloadPdf } from "./kitPdf";
 import SignaturePad from "./SignaturePad";
 import "../nominations.css";
 
 type Step = "horse" | "review" | "sign" | "kit";
+const STEPS: Step[] = ["horse", "review", "sign", "kit"];
+
+type Choice = { id: string; name: string };
 
 export default function PayFlow() {
-  const { deadlineId = "" } = useParams();
-  const [params] = useSearchParams();
+  const { raceId = "" } = useParams();
+  const [search] = useSearchParams();
   const flags = useFeatures();
-  const [bundle, setBundle] = useState<PayBundle | null>(null);
-  const [error, setError] = useState("");
-  const [horse, setHorse] = useState<PayHorse | null>(null);
-  const [fields, setFields] = useState<PayField[]>([]);
-  const [step, setStep] = useState<Step>("review");
+  const deadlineId = search.get("deadlineId") ?? search.get("deadline") ?? "";
+  const documentId = search.get("documentId") ?? "";
+  const requestedHorse = search.get("horseId") ?? search.get("horse") ?? "";
+  const [choices, setChoices] = useState<Choice[]>([]);
+  const [horseId, setHorseId] = useState(requestedHorse);
+  const [step, setStep] = useState<Step>(requestedHorse ? "review" : "horse");
+  const [kit, setKit] = useState<PayKit | null>(null);
+  const [facts, setFacts] = useState<Record<string, string>>({});
   const [signature, setSignature] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [mailed, setMailed] = useState(false);
-  const [digitalNote, setDigitalNote] = useState("");
+  const [digital, setDigital] = useState("");
+  const [quote, setQuote] = useState<CheckPayment | null>(null);
+  const [filledFormId, setFilledFormId] = useState<string | null>(null);
 
   useEffect(() => {
-    let live = true;
-    loadPayBundle(deadlineId)
-      .then((next) => {
-        if (!live) return;
-        setBundle(next);
-        setFields(next.fields);
-        const requested = params.get("horse");
-        const match = next.horses.find((item) => item.id === requested);
-        if (match) {
-          setHorse(match);
-          setStep("review");
-        } else if (next.horses.length === 1) {
-          setHorse(next.horses[0]);
-          setStep("review");
-        } else {
-          setStep("horse");
-        }
-      })
-      .catch((reason) => {
-        if (live) setError(reason instanceof ApiError ? reason.message : "This payment couldn't be opened.");
-      });
+    if (requestedHorse) return;
+    let gone = false;
+    horsesForPay(raceId, deadlineId).then((list) => {
+      if (gone) return;
+      setChoices(list);
+      if (list.length === 1) {
+        setHorseId(list[0].id);
+        setStep("review");
+      }
+    }).catch((reason) => {
+      if (!gone) setError(reason instanceof ApiError ? reason.message : "The horses couldn't load.");
+    });
     return () => {
-      live = false;
+      gone = true;
     };
-  }, [deadlineId, params]);
+  }, [deadlineId, raceId, requestedHorse]);
 
-  const values = useMemo(() => fields.map((field) => ({ label: field.label, value: field.value })), [fields]);
+  useEffect(() => {
+    if (!raceId || !horseId || !deadlineId) return;
+    let gone = false;
+    setError("");
+    setKit(null);
+    const open = documentId
+      ? Promise.resolve(documentId)
+      : officialDocumentId(raceId);
+    open.then((formId) => {
+      if (gone) return null;
+      if (!formId) throw new ApiError(404, "That official form isn't ready yet.", "not_found");
+      return loadKit(raceId, horseId, formId, deadlineId);
+    }).then((next) => {
+      if (gone || !next) return;
+      setKit(next);
+      setFacts(next.facts);
+    }).catch((reason) => {
+      if (!gone) setError(reason instanceof ApiError ? reason.message : "The form couldn't load.");
+    });
+    return () => {
+      gone = true;
+    };
+  }, [deadlineId, documentId, horseId, raceId]);
+
+  const index = STEPS.indexOf(step);
+  const prefilled = kit ? kit.strategy !== "sheet" : true;
+  const price = digitalPrice(quote, moneyCents);
 
   async function finishSign() {
-    if (!bundle || !horse || !signature || busy) return;
+    if (!kit || !signature || busy) return;
     setBusy(true);
     setError("");
     try {
-      const bytes = await buildCoverSheet(bundle, values, signature);
-      downloadPdf(bytes, "preview-cup-mailing-kit.pdf");
+      const saved = await postKit(kit.raceId, {
+        horseId: kit.horseId,
+        documentId: kit.documentId,
+        deadlineId: kit.deadlineId,
+        signaturePng: signature,
+      });
+      setFilledFormId(saved.filledFormId);
+      if (saved.cover) setKit({ ...kit, cover: saved.cover });
+      if (saved.pdfBase64) downloadPdf(saved.pdfBase64, "nomination-kit.pdf");
+      else downloadPdf(await buildCoverSheet(kit, facts, signature), "nomination-kit.pdf");
       setSignature(null);
       setStep("kit");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The kit couldn't be built.");
+      setError(reason instanceof ApiError ? reason.message : "The kit couldn't be saved.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function digitalPay() {
+    setDigital("Pay digitally — coming soon");
+    if (!filledFormId) return;
+    try {
+      const payment = await createCheckPayment(filledFormId);
+      setQuote(payment);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "The payment record couldn't be opened.");
     }
   }
 
   async function markMailed() {
-    if (!horse || busy) return;
+    if (!kit || busy) return;
     setBusy(true);
     try {
-      await nominationsApi.markPaid(horse.id, deadlineId);
+      await nominationsApi.markPaid(kit.horseId, kit.deadlineId);
       setMailed(true);
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : "That mark couldn't be saved.");
+      setError(reason instanceof ApiError ? reason.message : "That status couldn't be saved.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function shareCard() {
-    const text = `Nominated! ${horse?.name ?? "Horse"} is pointed at ${bundle?.raceName ?? "the race"}.`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "Nominated!", text });
-        return;
-      } catch {
-        /* The member closed the share sheet. */
-      }
-    }
-    await navigator.clipboard?.writeText(text);
+  function share() {
+    const text = `${facts.horseName || "Horse"} is nominated for ${kit?.cover.deadlineLabel || "the race"}.`;
+    if (navigator.share) void navigator.share({ title: "Nominated!", text });
+    else void navigator.clipboard?.writeText(text);
   }
-
-  if (error && !bundle) {
-    return (
-      <div className="nom nom-payflow">
-        <p className="nom-error" role="alert">{error}</p>
-        <Link className="nom-btn nom-btn-quiet" to="/nominations">Back to My schedule</Link>
-      </div>
-    );
-  }
-  if (!bundle) return <p className="nom-wait">Loading this payment…</p>;
 
   return (
-    <div className="nom nom-payflow">
+    <section className="nom nom-payflow">
+      <ol className="nom-steps">
+        {STEPS.map((name, place) => (
+          <li key={name}>
+            <span className={`nom-chip${place === index ? " is-current" : ""}${place < index ? " is-done" : ""}`} aria-current={place === index ? "step" : undefined}>
+              {place < index ? "Done · " : ""}{name[0].toUpperCase()}{name.slice(1)}
+            </span>
+          </li>
+        ))}
+      </ol>
       <header className="nom-head">
         <p className="nom-kicker">Nominations</p>
         <h1>Pay</h1>
-        <p className="nom-lead">{bundle.raceName} · {bundle.deadlineLabel}</p>
       </header>
-      <ol className="nom-steps" aria-label="Pay steps">
-        {bundle.horses.length > 1 ? <li><span className="nom-chip" aria-current={step === "horse" ? "step" : undefined}>Horse</span></li> : null}
-        <li><span className="nom-chip" aria-current={step === "review" ? "step" : undefined}>Review</span></li>
-        <li><span className="nom-chip" aria-current={step === "sign" ? "step" : undefined}>Sign</span></li>
-        <li><span className="nom-chip" aria-current={step === "kit" ? "step" : undefined}>Kit</span></li>
-      </ol>
+      {error ? <p className="nom-error" role="alert">{error}</p> : null}
+      {step !== "horse" && !kit ? <p className="nom-wait">Loading this payment…</p> : null}
 
-      {step === "horse" && (
-        <section className="nom-card gx-glass" aria-labelledby="pay-horse">
-          <h2 id="pay-horse">Which horse?</h2>
-          <div className="nom-chips">
-            {bundle.horses.map((item) => (
-              <button key={item.id} type="button" className="nom-chip" onClick={() => { setHorse(item); setStep("review"); }}>
-                {item.name}
+      {step === "horse" ? (
+        <div>
+          <h2>Which horse?</h2>
+          <div className="nom-choice">
+            {choices.map((horse) => (
+              <button key={horse.id} type="button" className="nom-btn" onClick={() => { setHorseId(horse.id); setStep("review"); }}>
+                {horse.name}
               </button>
             ))}
           </div>
-        </section>
-      )}
+        </div>
+      ) : null}
 
-      {step === "review" && (
-        <section className="nom-card gx-glass" aria-labelledby="pay-review">
-          <h2 id="pay-review">{bundle.prefill ? "Looks right" : "Type the details"}</h2>
-          {!bundle.prefill && (
-            <p className="nom-lead">We couldn't fill the form from the profile. Use the official form and type the details here.</p>
+      {step === "review" && kit ? (
+        <div>
+          <h2>Looks right</h2>
+          <p className="nom-meta">{kit.documentTitle}</p>
+          {prefilled ? <FormPreview facts={facts} /> : (
+            <p className="nom-state">The form couldn't be filled in. Use the official form and the typed details below.</p>
           )}
-          {bundle.formUrl ? (
-            <a className="nom-btn nom-btn-quiet" href={bundle.formUrl} target="_blank" rel="noreferrer">Official form</a>
-          ) : null}
-          <FormPreview title={bundle.formTitle} fields={fields} pageCount={bundle.pageCount} />
-          <div className="nom-form-fields">
-            {fields.map((field) => (
-              <label key={field.id} className="nom-field">
-                <span>{field.label}</span>
-                <input
-                  value={field.value}
-                  onChange={(event) => setFields((current) => current.map((item) => item.id === field.id ? { ...item, value: event.target.value } : item))}
-                />
+          <div className="nom-form">
+            {Object.entries(facts).map(([key, value]) => (
+              <label key={key} className="nom-field"><span>{FACT_LABELS[key] ?? key}</span>
+                <input value={value} onChange={(event) => setFacts({ ...facts, [key]: event.target.value })} />
               </label>
             ))}
           </div>
-          <button type="button" className="nom-btn" onClick={() => setStep("sign")}>Looks right</button>
-          {flags.nominationChecks && (
-            <button
-              type="button"
-              className="nom-btn nom-btn-quiet"
-              onClick={() => setDigitalNote(startDigitalPay().status === "coming_soon" ? "Pay digitally — coming soon" : "")}
-            >
-              Pay digitally — coming soon
-            </button>
-          )}
-          {digitalNote ? <p className="nom-meta">{digitalNote}</p> : null}
-        </section>
-      )}
+          <div className="nom-choice">
+            <button type="button" className="nom-btn" onClick={() => setStep("sign")}>Looks right</button>
+            {flags.nominationChecks ? (
+              <button type="button" className="nom-btn nom-btn-quiet" onClick={() => void digitalPay()}>Pay digitally — coming soon</button>
+            ) : null}
+          </div>
+          {digital ? <p className="nom-meta">{digital}{price ? ` · ${price}` : ""}</p> : null}
+        </div>
+      ) : null}
 
-      {step === "sign" && (
-        <section className="nom-card gx-glass" aria-labelledby="pay-sign">
-          <h2 id="pay-sign">Sign</h2>
-          <p className="nom-lead">Draw a new signature for this form. It is not saved for next time.</p>
+      {step === "sign" ? (
+        <div>
+          <h2>Sign</h2>
+          <p className="nom-meta">Draw it here. It is used for this kit only and is not saved.</p>
           <SignaturePad onChange={setSignature} />
-          <button type="button" className="nom-btn" disabled={!signature || busy} onClick={() => void finishSign()}>
-            {busy ? "Building…" : "Use this signature"}
-          </button>
-        </section>
-      )}
+          <button type="button" className="nom-btn" disabled={!signature || busy} onClick={() => void finishSign()}>Use this signature</button>
+        </div>
+      ) : null}
 
-      {step === "kit" && (
-        <section className="nom-card gx-glass" aria-labelledby="pay-kit">
-          <h2 id="pay-kit">Get my kit</h2>
-          <p className="nom-lead">The cover sheet downloaded. Print it with the form.</p>
+      {step === "kit" && kit ? (
+        <div>
+          <h2>Get my kit</h2>
           <dl className="nom-kit">
-            <div><dt>Payee</dt><dd>{bundle.payeeName}</dd></div>
-            <div><dt>Payable to</dt><dd>{bundle.payableTo}</dd></div>
-            <div><dt>Mail to</dt><dd>{bundle.address.join(", ")}</dd></div>
-            <div><dt>Deadline</dt><dd>{dayLabel(bundle.dueOn)}</dd></div>
-            <div><dt>Amount</dt><dd>{moneyCents(bundle.amountCents)}</dd></div>
+            <div><dt>Payable to</dt><dd>{kit.cover.payableTo || "The association"}</dd></div>
+            <div><dt>Mail to</dt><dd>{kit.cover.addressLines.join(", ") || "The address on the form"}</dd></div>
+            <div><dt>Deadline</dt><dd>{kit.cover.deadlineLabel || "Payment"}{kit.cover.dueOn ? ` · ${kit.cover.dueOn}` : ""}</dd></div>
+            <div><dt>Amount</dt><dd>{kit.cover.amountCents == null ? "See the form" : moneyCents(kit.cover.amountCents)}</dd></div>
           </dl>
-          {bundle.certifiedMail ? <p className="nom-state">Send this by certified mail.</p> : null}
-          <button type="button" className="nom-btn nom-btn-quiet" onClick={() => window.print()}>Print</button>
-          <article className="nom-nominated gx-glass" aria-labelledby="pay-done">
+          {kit.cover.certifiedMail ? <p className="nom-meta">Send this by certified mail.</p> : null}
+          {digital && price ? <p className="nom-meta">{digital} · {price}</p> : null}
+          <div className="nom-choice">
+            <button type="button" className="nom-btn" onClick={() => window.print()}>Print</button>
+            {flags.nominationChecks ? (
+              <button type="button" className="nom-btn nom-btn-quiet" onClick={() => void digitalPay()}>Pay digitally — coming soon</button>
+            ) : null}
+          </div>
+          <div className="nom-nominated gx-glass">
             <p className="nom-kicker">Nominated!</p>
-            <h2 id="pay-done">{horse?.name}</h2>
-            <p>{bundle.raceName}</p>
-            <button type="button" className="nom-btn nom-btn-quiet" onClick={() => void shareCard()}>Share</button>
-            <button type="button" className="nom-btn" onClick={() => void markMailed()} disabled={busy || mailed}>
-              {mailed ? "Marked as mailed" : "Mark as mailed"}
-            </button>
-          </article>
-        </section>
-      )}
-      {error ? <p className="nom-error" role="alert">{error}</p> : null}
-    </div>
+            <h2>{facts.horseName || "Horse"}</h2>
+            <p>{kit.cover.deadlineLabel || kit.documentTitle}</p>
+            <div className="nom-choice">
+              <button type="button" className="nom-btn" onClick={share}>Share</button>
+              <button type="button" className="nom-btn nom-btn-quiet" disabled={mailed || busy} onClick={() => void markMailed()}>
+                {mailed ? "Marked as mailed" : "Mark as mailed"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
-function FormPreview({ title, fields, pageCount }: { title: string; fields: PayField[]; pageCount: number }) {
-  const pageFields = fields.filter((field) => field.page === 1);
+function FormPreview({ facts }: { facts: Record<string, string> }) {
+  const rows = Object.entries(facts).slice(0, 6);
   return (
-    <div className="nom-form-preview">
-      <p className="nom-meta">{title} · Page 1 of {pageCount}</p>
-      <div className="nom-form-page" aria-hidden="true">
-        {pageFields.map((field) => (
-          <span key={field.id} className="nom-form-spot" style={{ left: `${field.x * 100}%`, top: `${field.y * 100}%`, width: `${field.w * 100}%` }}>
-            {field.value || field.label}
-          </span>
-        ))}
-      </div>
+    <div className="nom-form-page" aria-hidden="true">
+      {rows.map(([key, value], index) => (
+        <span key={key} className="nom-form-spot" style={{ left: "8%", top: `${18 + index * 12}%` }}>{value}</span>
+      ))}
     </div>
   );
 }

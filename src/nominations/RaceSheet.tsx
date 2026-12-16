@@ -122,7 +122,7 @@ export default function RaceSheet() {
             {race.deadlines.map((deadline) => (
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">
                 <DeadlineFacts {...deadline} />
-                <PayActions payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
+                <PayActions raceId={raceId} deadlineId={deadline.id} payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
                 <SourceLine label={deadline.sourceLabel} url={deadline.sourceUrl} verifiedOn={deadline.lastVerifiedOn} line={deadline.sourceLine} />
               </li>
             ))}

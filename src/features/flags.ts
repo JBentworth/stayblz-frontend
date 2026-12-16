@@ -90,7 +90,11 @@ function readFlags(body: unknown): FeatureFlags {
     source.nominationPay === "on" ||
     source.FEATURE_NOMINATION_PAY === true ||
     source.FEATURE_NOMINATION_PAY === "on";
-  next.nominationChecks = source.nominationChecks === true || source.NOMINATION_CHECKS === true;
+  next.nominationChecks =
+    source.nominationChecks === true ||
+    source.nominationChecks === "on" ||
+    source.NOMINATION_CHECKS === true ||
+    source.NOMINATION_CHECKS === "on";
   return next;
 }
 

@@ -262,8 +262,8 @@ export default function App() {
         <Route path="/account/horses" element={<MyHorses />} />
         <Route path="/nominations" element={<NominationsOn><MySchedule /></NominationsOn>} />
         <Route path="/nominations/calendar" element={<NominationsOn><NominationsCalendar /></NominationsOn>} />
+        <Route path="/nominations/races/:raceId/pay" element={<PayOn><NominationPay /></PayOn>} />
         <Route path="/nominations/races/:raceId" element={<NominationsOn><NominationRace /></NominationsOn>} />
-        <Route path="/nominations/pay/:deadlineId" element={<PayOn><NominationPay /></PayOn>} />
         <Route path="/account/horses/:horseId/care" element={<CarePage />} />
         <Route path="/care/invites" element={<InvitesPage />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />

@@ -42,6 +42,7 @@ export function VerifyNote() {
 }
 
 type PayProps = {
+  raceId?: string;
   horseId?: string;
   deadlineId?: string;
   payeeName: string;
@@ -57,7 +58,7 @@ type PayProps = {
  * then one tap records that they paid. With no verified URL, only the stored payee
  * and how-to-pay text are shown.
  */
-export function PayActions({ horseId, deadlineId, payeeName, paymentUrl, howToPay, status, canMark, onMarked }: PayProps) {
+export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl, howToPay, status, canMark, onMarked }: PayProps) {
   const flags = useFeatures();
   const [asked, setAsked] = useState(!paymentUrl);
   const [busy, setBusy] = useState(false);
@@ -81,11 +82,12 @@ export function PayActions({ horseId, deadlineId, payeeName, paymentUrl, howToPa
     }
   }
 
-  if (flags.nominationPay && deadlineId) {
-    const query = horseId ? `?horse=${encodeURIComponent(horseId)}` : "";
+  if (flags.nominationPay && deadlineId && raceId) {
+    const query = new URLSearchParams({ deadlineId });
+    if (horseId) query.set("horseId", horseId);
     return (
       <div className="nom-pay">
-        <Link className="nom-btn" to={`/nominations/pay/${deadlineId}${query}`}>Pay</Link>
+        <Link className="nom-btn" to={`/nominations/races/${raceId}/pay?${query}`}>Pay</Link>
       </div>
     );
   }

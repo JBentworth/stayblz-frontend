@@ -75,6 +75,7 @@ function RaceSteps({
             <li key={deadline.id || deadline.label}>
               <DeadlineFacts {...deadline} />
               <PayActions
+                raceId={nomination.raceId}
                 horseId={horseId}
                 deadlineId={deadline.id}
                 payeeName={deadline.payeeName}
