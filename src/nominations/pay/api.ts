@@ -55,11 +55,17 @@ export function parseKit(raceId: string, horseId: string, documentId: string, de
   };
 }
 
+function exampleHorse(horseId: string): { horseName: string; amountCents: number } {
+  if (horseId === "horse-other" || horseId === "horse-mare") return { horseName: "Example Mare", amountCents: 15000 };
+  return { horseName: "Preview Yearling", amountCents: 25000 };
+}
+
 export function previewKit(raceId: string, horseId: string, documentId: string, deadlineId: string, mode: "ready" | "sheet" = "ready"): PayKit {
+  const example = exampleHorse(horseId);
   return parseKit(raceId, horseId, documentId || "doc-preview", deadlineId, {
     strategy: mode === "sheet" ? "sheet" : "overlay",
     facts: {
-      horseName: mode === "sheet" ? "" : "Preview Yearling",
+      horseName: mode === "sheet" ? "" : example.horseName,
       sire: mode === "sheet" ? "" : "Example Sire",
       dam: mode === "sheet" ? "" : "Example Mare",
       ownerName: mode === "sheet" ? "" : "Example Owner",
@@ -71,7 +77,7 @@ export function previewKit(raceId: string, horseId: string, documentId: string, 
       payeeVerified: true,
       deadlineLabel: "Sustaining payment",
       dueOn: "2026-12-17",
-      amountCents: 25000,
+      amountCents: example.amountCents,
       certifiedMail: true,
       email: null,
       fax: null,
@@ -80,7 +86,8 @@ export function previewKit(raceId: string, horseId: string, documentId: string, 
   });
 }
 
-export async function horsesForPay(raceId: string, deadlineId: string): Promise<{ id: string; name: string }[]> {
+/** Paid and not-applicable rows are left out. `includeId` stays, so a direct link still opens. */
+export async function horsesForPay(raceId: string, deadlineId: string, includeId = ""): Promise<{ id: string; name: string }[]> {
   try {
     const body = await api.get<unknown>("/api/nominations/my-schedule");
     const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
@@ -95,6 +102,8 @@ export async function horsesForPay(raceId: string, deadlineId: string): Promise<
       if (deadlineId && rowDeadline && rowDeadline !== deadlineId) continue;
       const id = String(row.horseId ?? row.horse_id ?? "");
       if (!id) continue;
+      const status = String(row.paymentStatus ?? row.payment_status ?? "");
+      if (id !== includeId && (status === "paid" || status === "confirmed" || status === "not_applicable")) continue;
       seen.set(id, String(row.horseName ?? row.horse_name ?? "Horse"));
     }
     return [...seen.entries()].map(([id, name]) => ({ id, name }));

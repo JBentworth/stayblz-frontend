@@ -13,6 +13,8 @@
  * GET  /api/nominations/payments/:id
  *
  * nominationPay and nominationChecks come from GET /api/features.
+ * nominationMultiHorse stays on unless that payload sends false or "off".
+ * Several horses call the kit route once per horse. There is no batch kit route.
  * A check price is stayblzFeeCents plus providerCostCents from the payment object.
  */
 

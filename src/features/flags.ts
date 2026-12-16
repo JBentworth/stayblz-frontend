@@ -33,6 +33,11 @@ export type FeatureFlags = {
   nominationsCalendar: boolean;
   /** Check kit: filled form, signature, and mailing cover. On only when true or "on". */
   nominationPay: boolean;
+  /**
+   * Several horses on one nomination payment. A missing key stays on.
+   * false or "off" restores the single-horse tap path.
+   */
+  nominationMultiHorse: boolean;
   /** Shows "Pay digitally — coming soon". A missing key stays off. */
   nominationChecks: boolean;
   /** Stable inventory uses the My horses cards. A missing key stays off. */
@@ -59,6 +64,7 @@ const ON: FeatureFlags = {
   filingWizard: true,
   nominationsCalendar: false,
   nominationPay: false,
+  nominationMultiHorse: true,
   nominationChecks: false,
   stableInventoryCards: false,
 };
@@ -101,6 +107,14 @@ function readFlags(body: unknown): FeatureFlags {
     source.nominationPay === "on" ||
     source.FEATURE_NOMINATION_PAY === true ||
     source.FEATURE_NOMINATION_PAY === "on";
+  if (
+    source.nominationMultiHorse === false ||
+    source.nominationMultiHorse === "off" ||
+    source.FEATURE_NOMINATION_MULTI_HORSE === false ||
+    source.FEATURE_NOMINATION_MULTI_HORSE === "off"
+  ) {
+    next.nominationMultiHorse = false;
+  }
   next.nominationChecks =
     source.nominationChecks === true ||
     source.nominationChecks === "on" ||

@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { PDFDocument } from "pdf-lib";
 
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const DEADLINE = "d-pay";
@@ -129,4 +131,227 @@ test("a real not-found stays an error instead of the example kit", async ({ page
   await page.goto("/nominations/races/missing/pay?deadlineId=d-pay&horseId=horse-colt");
   await expect(page.getByRole("alert")).toContainText("That race was not found.");
   await expect(page.getByText("Preview Yearling")).toHaveCount(0);
+});
+
+const SHOTS = "/opt/cursor/artifacts/nomination-multi-horse";
+const HORSES = [
+  { id: "horse-colt", name: "Preview Yearling", amountCents: 25000 },
+  { id: "horse-mare", name: "Example Mare", amountCents: 15000 },
+];
+
+let samplePdf = "";
+
+test.beforeAll(async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([612, 792]);
+  samplePdf = Buffer.from(await doc.save()).toString("base64");
+  mkdirSync(SHOTS, { recursive: true });
+});
+
+function cover(amountCents: number | null) {
+  return {
+    payableTo: "Preview Cup Sustaining",
+    addressLines: ["100 Example Ave", "Cypress, CA 90630"],
+    payeeVerified: true,
+    deadlineLabel: "Sustaining payment",
+    dueOn: "2026-12-17",
+    amountCents,
+    certifiedMail: true,
+    email: null,
+    fax: null,
+  };
+}
+
+async function installHorses(
+  page: Page,
+  options: { multi?: boolean | "omit"; horses?: typeof HORSES },
+) {
+  const horses = options.horses ?? HORSES;
+  const posts: { horseId: string; signaturePng: string }[] = [];
+  const kits: string[] = [];
+  const mailed: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (path === "/api/auth/session") return json({ user: member, passSeconds: 3600 });
+    if (path === "/api/features") {
+      const features: Record<string, unknown> = { nominationsCalendar: true, nominationPay: true, nominationChecks: false };
+      if (options.multi !== "omit") features.nominationMultiHorse = options.multi ?? true;
+      return json(features);
+    }
+    if (path === "/api/workspaces") return json({ stables: [] });
+    if (path.startsWith("/api/messages")) return json({ personal: 0, alerts: [], alertsUnread: 0 });
+    if (path === "/api/nominations/my-schedule") {
+      return json({
+        schedule: horses.map((horse) => ({
+          horseId: horse.id,
+          horseName: horse.name,
+          raceId: "race-preview",
+          raceName: "Preview Cup",
+          deadlineId: DEADLINE,
+          label: "Sustaining payment",
+          dueOn: "2026-12-17",
+          amountCents: horse.amountCents,
+          paymentStatus: "unpaid",
+          payeeName: "Preview Cup Sustaining",
+        })),
+      });
+    }
+    if (path === "/api/nominations/races/race-preview/documents") {
+      return json({ documents: [{ id: "doc-preview", title: "Preview Cup nomination form", kind: "nomination_form" }] });
+    }
+    if (path === "/api/nominations/races/race-preview/kit") {
+      const horseId = route.request().method() === "POST"
+        ? String((route.request().postDataJSON() as { horseId?: string }).horseId ?? "")
+        : new URL(route.request().url()).searchParams.get("horseId") ?? "";
+      const horse = horses.find((item) => item.id === horseId) ?? horses[0];
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON() as { horseId: string; signaturePng: string };
+        posts.push({ horseId: body.horseId, signaturePng: body.signaturePng });
+        return json({
+          filledForm: { id: `filled-${body.horseId}`, strategy: "overlay" },
+          cover: cover(horse.amountCents),
+          pdfBase64: samplePdf,
+        });
+      }
+      kits.push(horseId);
+      return json({
+        facts: { horseName: horse.name, sire: "Example Sire", dam: "Example Dam", ownerName: "Example Owner" },
+        strategy: "overlay",
+        cover: cover(horse.amountCents),
+        document: { id: "doc-preview", title: "Preview Cup nomination form" },
+      });
+    }
+    const paid = path.match(/^\/api\/nominations\/horses\/([^/]+)\/payments\//);
+    if (paid && route.request().method() === "PUT") {
+      mailed.push(paid[1]);
+      return json({ ok: true });
+    }
+    return json({});
+  });
+  return { posts, kits, mailed };
+}
+
+async function drawSignature(page: Page) {
+  const pad = page.getByLabel("Draw your signature");
+  await pad.scrollIntoViewIfNeeded();
+  const box = await pad.boundingBox();
+  if (!box) throw new Error("missing pad");
+  await page.mouse.move(box.x + 20, box.y + 36);
+  await page.mouse.down();
+  await page.mouse.move(box.x + Math.min(140, box.width - 12), box.y + 72);
+  await page.mouse.up();
+}
+
+async function shoot(page: Page, name: string) {
+  await page.waitForFunction(() => {
+    const step = document.querySelector(".nom-horse-step");
+    if (!step) return true;
+    return Number.parseFloat(getComputedStyle(step).opacity) > 0.95;
+  });
+  await page.addStyleTag({ content: ".gx-tabbar, .gx-shell.has-tabbar::after { visibility: hidden !important; }" });
+  await page.locator(".nom-payflow").screenshot({ path: `${SHOTS}/${name}.png` });
+}
+
+async function expectFits(page: Page) {
+  const box = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const offenders: string[] = [];
+    for (const node of document.querySelectorAll(".nom-payflow, .nom-payflow *")) {
+      const el = node as HTMLElement;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) continue;
+      if (rect.left < -2 || rect.right > width + 2) offenders.push(`${el.tagName}.${String(el.className)}`.slice(0, 90));
+    }
+    return {
+      overflow: document.documentElement.scrollWidth > width + 2,
+      offenders: offenders.slice(0, 8),
+    };
+  });
+  expect(box.overflow, JSON.stringify(box.offenders)).toBe(false);
+  expect(box.offenders).toEqual([]);
+}
+
+test("several horses are reviewed together, signed once, and mailed together", async ({ page }) => {
+  const flow = await installHorses(page, { multi: "omit" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+  await expect(page.getByRole("heading", { name: "Which horse?" })).toBeVisible();
+  const yearling = page.getByRole("button", { name: "Preview Yearling" });
+  const mare = page.getByRole("button", { name: "Example Mare" });
+  await expect(yearling).toHaveAttribute("aria-pressed", "true");
+  await expect(mare).toHaveAttribute("aria-pressed", "true");
+  await mare.click();
+  await expect(mare).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
+  await mare.click();
+  await page.getByRole("button", { name: "Continue with 2 horses", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Looks right" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Preview Yearling" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Example Mare" })).toBeVisible();
+  const horseFields = page.getByRole("textbox", { name: "Horse" });
+  await expect(horseFields.nth(0)).toHaveValue("Preview Yearling");
+  await expect(horseFields.nth(1)).toHaveValue("Example Mare");
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await expect(page.getByRole("heading", { name: "Sign" })).toBeVisible();
+  await expect(page.getByText("One signature goes on each form")).toBeVisible();
+  await drawSignature(page);
+  await page.getByRole("button", { name: "Use this signature" }).click();
+  await expect(page.getByRole("heading", { name: "Get my kit" })).toBeVisible();
+  await expect(page.getByText("Payable to")).toBeVisible();
+  await expect(page.getByText("Preview Cup Sustaining").first()).toBeVisible();
+  await expect(page.getByText("100 Example Ave, Cypress, CA 90630")).toBeVisible();
+  await expect(page.getByText("Sustaining payment · 2026-12-17")).toBeVisible();
+  await expect(page.locator(".nom-kit")).toContainText("250.00");
+  await expect(page.locator(".nom-kit")).toContainText("150.00");
+  await expect(page.locator(".is-total")).toContainText("400.00");
+  await expect(page.getByText("Send this by certified mail.")).toBeVisible();
+  expect(new Set(flow.kits)).toEqual(new Set(["horse-colt", "horse-mare"]));
+  expect(flow.posts.map((item) => item.horseId).sort()).toEqual(["horse-colt", "horse-mare"]);
+  expect(flow.posts[0].signaturePng.length).toBeGreaterThan(20);
+  expect(flow.posts[0].signaturePng).toBe(flow.posts[1].signaturePng);
+  await page.getByRole("button", { name: "Mark as mailed" }).click();
+  await expect(page.getByRole("button", { name: "Marked as mailed" })).toBeVisible();
+  expect(flow.mailed.sort()).toEqual(["horse-colt", "horse-mare"]);
+});
+
+test("nominationMultiHorse off keeps one tap from the horse list into review", async ({ page }) => {
+  await installHorses(page, { multi: false });
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+  await expect(page.getByRole("heading", { name: "Which horse?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Continue/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Example Mare" }).click();
+  await expect(page.getByRole("heading", { name: "Looks right" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Horse" })).toHaveValue("Example Mare");
+  await expect(page.getByText("Preview Yearling")).toHaveCount(0);
+});
+
+test("two horses fit the horse, review, sign, and kit steps at 390, 768, and 1440", async ({ page }) => {
+  const widths = [
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1440, height: 900 },
+  ];
+  await installHorses(page, { multi: true });
+  for (const size of widths) {
+    await page.setViewportSize(size);
+    await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+    await expect(page.getByRole("heading", { name: "Which horse?" })).toBeVisible();
+    await expectFits(page);
+    await shoot(page, `horse-${size.width}`);
+    await page.getByRole("button", { name: "Continue with 2 horses", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Preview Yearling" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Example Mare" })).toBeVisible();
+    await expectFits(page);
+    await shoot(page, `review-${size.width}`);
+    await page.getByRole("button", { name: "Looks right" }).click();
+    await expect(page.getByRole("heading", { name: "Sign" })).toBeVisible();
+    await expectFits(page);
+    await shoot(page, `sign-${size.width}`);
+    await drawSignature(page);
+    await page.getByRole("button", { name: "Use this signature" }).click();
+    await expect(page.locator(".is-total")).toContainText("400.00");
+    await expectFits(page);
+    await shoot(page, `kit-${size.width}`);
+  }
 });
