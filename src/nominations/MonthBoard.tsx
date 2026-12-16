@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { fmtDay } from "../appTime";
+import type { ScheduleItem } from "./api";
 import { dayLabel, eventGroup, eventLabel, plusDays, todayIso, type EventGroup, type EventKind } from "./format";
 
 export type CalItem = {
@@ -9,17 +10,15 @@ export type CalItem = {
   title: string;
   detail: string;
   href?: string;
-  tone?: "paid" | "unpaid";
+  tone?: "paid" | "unpaid" | "passed";
   kind?: EventKind;
+  thumb?: string;
+  source?: ScheduleItem;
 };
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function monthKey(iso: string): string {
-  return iso.slice(0, 7);
-}
-
-function shiftMonth(key: string, delta: number): string {
+export function shiftMonth(key: string, delta: number): string {
   const [year, month] = key.split("-").map(Number);
   const next = new Date(Date.UTC(year, month - 1 + delta, 1));
   return next.toISOString().slice(0, 7);
@@ -37,30 +36,36 @@ function monthGrid(key: string): { iso: string; inMonth: boolean }[] {
   return cells;
 }
 
-/** Month grid. Desktop shows up to two names; a phone shows colored dots and a count.
- * Pass `month` (`YYYY-MM`) and `onMonth` when the parent loads that month from the API. */
+/** Today when it has a marker, otherwise the next marked day. Never an empty day 1. */
+export function preferredDay(month: string, dates: string[], today = todayIso()): string {
+  const inMonth = dates.filter((iso) => iso.startsWith(month)).sort();
+  if (!inMonth.length) return "";
+  if (today.startsWith(month)) {
+    if (inMonth.includes(today)) return today;
+    return inMonth.find((iso) => iso > today) ?? inMonth[inMonth.length - 1];
+  }
+  return inMonth[0];
+}
+
 export default function MonthBoard({
   items,
-  month: monthProp,
+  month,
   onMonth,
+  dots = false,
+  dayPanel,
 }: {
   items: CalItem[];
   month?: string;
   onMonth?: (month: string) => void;
+  dots?: boolean;
+  dayPanel?: (day: string, items: CalItem[]) => ReactNode;
 }) {
   const dates = useMemo(() => [...new Set(items.map((item) => item.dueOn))].filter(Boolean).sort(), [items]);
-  const first = dates[0] ?? todayIso();
-  const [month, setMonth] = useState("");
-  const [day, setDay] = useState("");
-  const activeMonth = monthProp ?? (month || monthKey(first));
-  function move(delta: number) {
-    const next = shiftMonth(activeMonth, delta);
-    setDay("");
-    if (onMonth) onMonth(next);
-    if (monthProp === undefined) setMonth(next);
-  }
-  const inMonth = dates.filter((iso) => iso.startsWith(activeMonth));
-  const activeDay = day && (day.startsWith(activeMonth) || !inMonth.length) ? day : inMonth[0] ?? `${activeMonth}-01`;
+  const today = todayIso();
+  const [localMonth, setLocalMonth] = useState("");
+  const [picked, setPicked] = useState("");
+  const activeMonth = month || localMonth || dates[0]?.slice(0, 7) || today.slice(0, 7);
+  const activeDay = picked.startsWith(activeMonth) ? picked : preferredDay(activeMonth, dates, today);
   const byDay = useMemo(() => {
     const map = new Map<string, CalItem[]>();
     for (const item of items) {
@@ -70,10 +75,17 @@ export default function MonthBoard({
     }
     return map;
   }, [items]);
-  const dayItems = byDay.get(activeDay) ?? [];
+  const dayItems = activeDay ? byDay.get(activeDay) ?? [] : [];
+
+  function move(delta: number) {
+    const next = shiftMonth(activeMonth, delta);
+    setPicked("");
+    if (onMonth) onMonth(next);
+    else setLocalMonth(next);
+  }
 
   return (
-    <section className="nom-month gx-glass" aria-label="Month">
+    <section className={`nom-month gx-glass${dots ? " is-dots" : ""}`} aria-label="Month">
       <div className="nom-month-bar">
         <button type="button" className="nom-btn nom-btn-quiet" onClick={() => move(-1)}>
           Previous
@@ -93,13 +105,25 @@ export default function MonthBoard({
           const rows = byDay.get(cell.iso) ?? [];
           const extra = Math.max(0, rows.length - 2);
           const groups = [...new Set(rows.map((row) => eventGroup(row.kind ?? "deadline")))] as EventGroup[];
+          const passed = rows.length > 0 && rows.every((row) => row.tone === "passed");
+          const classes = [
+            "nom-day",
+            cell.inMonth ? "" : "is-out",
+            cell.iso === activeDay ? "is-on" : "",
+            cell.iso === today ? "is-today" : "",
+            passed ? "is-passed" : "",
+            rows.length ? "is-marked" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
           return (
             <button
               key={cell.iso}
               type="button"
-              className={`nom-day${cell.inMonth ? "" : " is-out"}${cell.iso === activeDay ? " is-on" : ""}`}
+              className={classes}
               aria-pressed={cell.iso === activeDay}
-              onClick={() => setDay(cell.iso)}
+              aria-label={`${dayLabel(cell.iso)}${rows.length ? `, ${rows.length} deadline${rows.length === 1 ? "" : "s"}` : ""}`}
+              onClick={() => setPicked(cell.iso)}
             >
               <span className="nom-day-num">{Number(cell.iso.slice(-2))}</span>
               <span className="nom-day-names">
@@ -112,14 +136,14 @@ export default function MonthBoard({
                     </span>
                   );
                 })}
-                {extra > 0 ? <span className="nom-day-more">+{extra}</span> : null}
+                {!dots && extra > 0 ? <span className="nom-day-more">+{extra}</span> : null}
               </span>
               {rows.length > 0 ? (
                 <span className="nom-day-dots">
-                  {groups.map((group) => (
-                    <i key={group} className={`nom-dot is-${group}`} />
+                  {(dots ? rows.slice(0, 2) : groups.map((group) => rows.find((row) => eventGroup(row.kind ?? "deadline") === group)!)).map((row) => (
+                    <i key={row.key} className={`nom-dot is-${eventGroup(row.kind ?? "deadline")}`} />
                   ))}
-                  <small>{rows.length}</small>
+                  {extra > 0 ? <small>+{extra}</small> : dots ? null : <small>{rows.length}</small>}
                 </span>
               ) : (
                 <span className="nom-day-dots nom-day-gap"> </span>
@@ -128,28 +152,35 @@ export default function MonthBoard({
           );
         })}
       </div>
-      <ul className="nom-legend" aria-label="Event types">
-        <li><i className="nom-dot is-deadlines" /> Deadlines</li>
-        <li><i className="nom-dot is-trials" /> Trials</li>
-        <li><i className="nom-dot is-finals" /> Finals</li>
-        <li><i className="nom-dot is-stakes" /> Stakes</li>
-      </ul>
-      <div className="nom-day-list">
-        <h3>{dayLabel(activeDay)}</h3>
-        {dayItems.length ? (
-          <ul>
-            {dayItems.map((item) => (
-              <li key={item.key} className={item.tone ? `is-${item.tone}` : undefined}>
-                <span className={`nom-badge is-${eventGroup(item.kind ?? "deadline")}`}>{eventLabel(item.kind ?? "deadline")}</span>
-                {item.href ? <Link className="nom-link" to={item.href}>{item.title}</Link> : <strong>{item.title}</strong>}
-                {item.detail ? <span> · {item.detail}</span> : null}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>Nothing falls on this day. Pick a day with a marker.</p>
-        )}
-      </div>
+      {dots ? null : (
+        <ul className="nom-legend" aria-label="Event types">
+          <li><i className="nom-dot is-deadlines" /> Deadlines</li>
+          <li><i className="nom-dot is-trials" /> Trials</li>
+          <li><i className="nom-dot is-finals" /> Finals</li>
+          <li><i className="nom-dot is-stakes" /> Stakes</li>
+        </ul>
+      )}
+      {dayPanel ? (
+        dayPanel(activeDay, dayItems)
+      ) : (
+        <div className="nom-day-list">
+          <h3>{activeDay ? dayLabel(activeDay) : "Nothing this month"}</h3>
+          {dayItems.length ? (
+            <ul>
+              {dayItems.map((item) => (
+                <li key={item.key} className={item.tone ? `is-${item.tone}` : undefined}>
+                  {item.thumb ? <img className="nom-thumb" src={item.thumb} alt="" width={44} height={44} /> : null}
+                  <span className={`nom-badge is-${eventGroup(item.kind ?? "deadline")}`}>{eventLabel(item.kind ?? "deadline")}</span>
+                  {item.href ? <Link className="nom-link" to={item.href}>{item.title}</Link> : <strong>{item.title}</strong>}
+                  {item.detail ? <span> · {item.detail}</span> : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{activeDay ? "Nothing falls on this day. Pick a day with a marker." : "Nothing falls in this month."}</p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

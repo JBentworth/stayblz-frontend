@@ -34,10 +34,10 @@ const races = [
     breed: "quarter_horse",
     grade: "G1",
     state: "CA",
-    sexes: ["colt", "gelding"],
-    ageMin: 3,
-    ageMax: 3,
-    purseAddedCents: 200000000,
+    purseCents: 200000000,
+    distance: "440 yards",
+    age: { min: 3, max: 3 },
+    sex: ["colt", "gelding"],
     formUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
     track: { id: "la", name: "Los Alamitos", slug: "los-alamitos", state: "CA" },
     nextDeadline: { id: "d1", kind: "sustaining", label: "Sustaining payment", dueOn: due, amountCents: 250000 },
@@ -183,9 +183,8 @@ test("stakes stay split by breed and a stake is three taps", async ({ page }) =>
   await install(page, { pay: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/nominations");
-  await expect(page.getByRole("heading", { name: "My schedule" })).toBeVisible();
-  await page.getByRole("link", { name: "Stakes" }).click();
-  await expect(page.getByRole("heading", { name: "Stakes" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Shop" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Stakes", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Quarter Horse" })).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/breed=quarter_horse/);
   await expect(page.getByText("Champion of Champions").first()).toBeVisible();
@@ -262,6 +261,6 @@ test("an empty stakes search offers to clear the filters", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-stakes-empty-1440");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.locator(".nom-stakes").getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByText("Champion of Champions").first()).toBeVisible();
 });

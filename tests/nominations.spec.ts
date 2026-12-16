@@ -358,7 +358,7 @@ test("my schedule, pay flow, suggestions, and screenshots", async ({ page }) => 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/nominations");
-  await expect(page.getByRole("heading", { name: "My schedule" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nominations" })).toBeVisible();
   await expect(page.getByText("Example Mare 2027 foal")).toBeVisible();
   await expect(page.getByText("Preview Yearling")).toBeVisible();
   await expect(page.getByText("Sample Foal")).toBeVisible();
@@ -385,12 +385,11 @@ test("my schedule, pay flow, suggestions, and screenshots", async ({ page }) => 
   await shot(page, "nominations-schedule-1280");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Alert me" }).click();
-  await expect(page.getByRole("heading", { name: "Alert me" })).toBeVisible();
+  await page.getByRole("tab", { name: "Reminders" }).click();
+  await expect(page.getByRole("heading", { name: "Reminders" })).toBeVisible();
   await shot(page, "nominations-reminders-390");
   await page.setViewportSize({ width: 1280, height: 900 });
   await shot(page, "nominations-reminders-1280");
-  await page.getByRole("button", { name: "Close" }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/nominations/calendar");
@@ -484,7 +483,8 @@ test("admin screens and an empty schedule", async ({ page }) => {
   await install(page, { empty: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/nominations");
-  await expect(page.getByRole("heading", { name: "Nothing is due in the next 7 days" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Shop" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Stakes", exact: true })).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
   await shot(page, "nominations-empty-390");
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -496,7 +496,7 @@ test("nomination controls are at least 44px and do not overflow", async ({ page 
   await install(page, {});
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/nominations");
-  await expect(page.getByRole("heading", { name: "My schedule" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nominations" })).toBeVisible();
   const small = await page.locator(".nom button, .nom a.nom-btn, .nom a.nom-link").evaluateAll((elements) =>
     elements
       .filter((element) => {

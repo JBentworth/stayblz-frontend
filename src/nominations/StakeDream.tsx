@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
 import { conditionsLine, dueChip, purseLine } from "./format";
 import type { RaceDetail, RaceSummary } from "./api";
+import type { HeroOverlay } from "./TrackVisual";
 
 type Dream = {
   id: string;
@@ -32,7 +33,7 @@ export function dreamFromSummary(race: RaceSummary): Dream {
     ageMin: race.ageMin,
     ageMax: race.ageMax,
     eligibilityNote: "",
-    distance: "",
+    distance: race.distance,
     formUrl: race.formUrl,
   };
 }
@@ -56,8 +57,20 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
   };
 }
 
+export function heroOverlay(race: Dream): HeroOverlay {
+  const purse = purseLine(race.purseAddedCents, race.purseEstimatedCents);
+  const due = dueChip(race.nextKind, race.nextDueOn);
+  return {
+    title: race.name,
+    purse: purse?.amount,
+    purseLabel: purse?.label,
+    grade: race.grade,
+    due: due || undefined,
+  };
+}
+
 /** Purse, the race, the next payment, and the way in. */
-export default function StakeDream({ race, compact, bare }: { race: Dream; compact?: boolean; bare?: boolean }) {
+export default function StakeDream({ race, compact, bare, onHero }: { race: Dream; compact?: boolean; bare?: boolean; onHero?: boolean }) {
   const flags = useFeatures();
   const purse = purseLine(race.purseAddedCents, race.purseEstimatedCents);
   const due = dueChip(race.nextKind, race.nextDueOn);
@@ -65,16 +78,16 @@ export default function StakeDream({ race, compact, bare }: { race: Dream; compa
   const pay = flags.nominationPay;
   return (
     <div className="nom-dream">
-      {purse ? (
+      {!onHero && purse ? (
         <p className="nom-purse">
           <span>{purse.label}</span>
           {purse.amount}
         </p>
       ) : null}
       {compact ? null : <h1>{race.name}</h1>}
-      {race.grade ? <p className="nom-kicker">{race.grade}</p> : null}
+      {!onHero && race.grade ? <p className="nom-kicker">{race.grade}</p> : null}
       {conditions ? <p className="nom-meta">{conditions}</p> : null}
-      {due ? <p className="nom-due">{due}</p> : null}
+      {!onHero && due ? <p className="nom-due">{due}</p> : null}
       {bare ? null : pay ? (
         <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${race.id}/pay`}>
           Nominate & pay

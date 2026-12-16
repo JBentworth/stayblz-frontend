@@ -5,6 +5,16 @@ import { ApiError, nominationsApi, type PaymentStatus } from "./api";
 import { basisLabel, dayLabel, eventGroup, eventLabel, graceLabel, isPaid, moneyCents, paidLabel, siteName, type EventGroup, type EventKind } from "./format";
 import "./nominations.css";
 
+export function NomSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="nom-skel" role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="nom-skel-card" />
+      ))}
+    </div>
+  );
+}
+
 export function NomEmpty({ title, children, action }: { title: string; children: string; action?: ReactNode }) {
   return (
     <div className="nom-empty gx-glass">
@@ -238,7 +248,7 @@ export function LoadState({ loading, error, onRetry }: { loading: boolean; error
         </button>
       </p>
     );
-  if (loading) return <p className="nom-wait" role="status">Loading…</p>;
+  if (loading) return <NomSkeleton />;
   return null;
 }
 

@@ -348,10 +348,13 @@ test("reminder prefs load once, and copies wait until a row opens", async ({ pag
   await expect(page.getByText("Preview Yearling")).toBeVisible();
   await expect(page.getByText("Sample Foal")).toBeVisible();
   await expect(page.getByText("Demo Weanling")).toBeVisible();
-  await expect.poll(() => hits.prefs).toBe(1);
+  await expect.poll(() => hits.prefs).toBe(0);
   expect(hits.copies.size).toBe(0);
   expect(hits.extras.size).toBe(0);
-  await page.getByRole("button", { name: "Copies and reminders" }).first().click();
+  await page.getByRole("tab", { name: "Reminders" }).click();
+  await expect.poll(() => hits.prefs).toBe(1);
+  await page.getByRole("tab", { name: "My nominations" }).click();
+  await page.locator(".nom-horse-card", { hasText: "Preview Yearling" }).getByRole("button", { name: "Copies and reminders" }).click();
   await expect(page.getByText("Your copies").first()).toBeVisible();
   await expect.poll(() => hits.copies.size).toBe(1);
   await expect.poll(() => hits.extras.size).toBe(1);

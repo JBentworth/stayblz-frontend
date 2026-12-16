@@ -30,17 +30,24 @@ export type NominationStatus =
 
 export type ScheduleHorse = { id: string; name: string };
 
+export type HorseOnDeadline = {
+  id: string;
+  name: string;
+  status: "nominated" | "eligible" | "paid";
+};
+
 export type ScheduleItem = {
   horseId: string;
   horseName: string;
   /** Horses on this deadline. A schedule row may have no top-level horseId. */
-  eligibleHorses: ScheduleHorse[];
   expectedFoal: boolean;
   damName: string;
   foalYear: number | null;
   ageBand: string;
   raceId: string;
   raceName: string;
+  trackName: string;
+  breed: string;
   deadlineId: string;
   label: string;
   eventKind: EventKind;
@@ -51,6 +58,11 @@ export type ScheduleItem = {
   paymentUrl: string | null;
   howToPay: string;
   paymentStatus: PaymentStatus;
+  /** True when the row is one deadline with eligibleHorses, from backend #102. */
+  grouped: boolean;
+  passed: boolean;
+  eligibleHorses: HorseOnDeadline[];
+  horseCount: number;
 };
 
 export type ProfileFix = { horseId: string; field: string; label: string };
@@ -114,6 +126,7 @@ export type RaceSummary = {
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
   formUrl: string;
+  distance: string;
   deadlines: { dueOn: string | null; label: string; kind: EventKind }[];
   events: { dueOn: string | null; label: string; kind: EventKind }[];
 };
@@ -418,7 +431,6 @@ function scheduleItem(value: unknown): ScheduleItem {
   return {
     horseId: str(pick(flat, ["horseId", "horse_id"])) || str(horse.id),
     horseName,
-    eligibleHorses,
     expectedFoal: expected,
     damName: str(pick(flat, ["damName", "dam_name", "dam"])),
     foalYear: num(pick(flat, ["foalYear", "foal_year"])),
@@ -434,7 +446,28 @@ function scheduleItem(value: unknown): ScheduleItem {
     paymentUrl: pay.url,
     howToPay: pay.howToPay,
     paymentStatus: fact.eventKind !== "deadline" && payMissing ? "not_applicable" : paymentStatus(rawPay),
+    trackName: str(pick(race, ["trackName", "track_name"])) || str(pick(flat, ["trackName", "track_name"])),
+    breed: breedOf(race) || breedOf(flat),
+    grouped: Array.isArray(raw.eligibleHorses) || Array.isArray(raw.eligible_horses),
+    passed: str(raw.status) === "passed" || raw.passed === true,
+    eligibleHorses: list(pick(raw, ["eligibleHorses", "eligible_horses"])).map(horseMark).filter((item): item is HorseOnDeadline => !!item),
+    horseCount: num(pick(raw, ["count"])) ?? list(pick(raw, ["eligibleHorses", "eligible_horses"])).length,
   };
+}
+
+function horseMark(value: unknown): HorseOnDeadline | null {
+  const raw = bag(value);
+  const id = str(pick(raw, ["id", "horseId", "horse_id"]));
+  const name = str(pick(raw, ["name", "horseName", "horse_name"]));
+  if (!id) return null;
+  const status = str(pick(raw, ["status"]));
+  const mark = status === "paid" || status === "nominated" || status === "eligible" ? status : "eligible";
+  return { id, name: name || "Horse", status: mark };
+}
+
+function breedOf(raw: Record<string, unknown>): string {
+  const value = str(pick(raw, ["breed", "eligibilityBreed", "eligibility_breed"])) || str(bag(raw.eligibility).breed);
+  return value === "quarter_horse" || value === "thoroughbred" ? value : "";
 }
 
 function rows(body: unknown, keys: string[]): unknown[] {
@@ -565,11 +598,12 @@ function raceSummary(value: unknown): RaceSummary {
     nextAmountCents: statedAmount ?? num(pick(next, ["amountCents", "amount_cents"])),
     ...breedFacts(raw),
     sexes: sexesOf(raw),
-    ageMin: num(pick(eligibilityOf(raw), ["ageMin", "age_min"])),
-    ageMax: num(pick(eligibilityOf(raw), ["ageMax", "age_max"])),
-    purseAddedCents: num(pick(raw, ["purseAddedCents", "purse_added_cents"])),
-    purseEstimatedCents: num(pick(raw, ["purseEstimatedCents", "purse_estimated_cents"])),
+    ageMin: num(pick(eligibilityOf(raw), ["ageMin", "age_min"])) ?? num(bag(raw.age).min),
+    ageMax: num(pick(eligibilityOf(raw), ["ageMax", "age_max"])) ?? num(bag(raw.age).max),
+    purseAddedCents: listedPurse(raw).added,
+    purseEstimatedCents: listedPurse(raw).estimated,
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
+    distance: str(raw.distance),
     deadlines,
     events,
   };
@@ -590,7 +624,19 @@ function breedFacts(raw: Record<string, unknown>): { breed: string; breedKnown: 
 
 function sexesOf(raw: Record<string, unknown>): string[] {
   const eligibility = eligibilityOf(raw);
-  return list(pick(eligibility, ["sexes"])).concat(list(pick(raw, ["eligibilitySexes", "eligibility_sexes"]))).map((item) => str(item)).filter(Boolean);
+  return list(pick(eligibility, ["sexes"]))
+    .concat(list(pick(raw, ["sex", "eligibilitySexes", "eligibility_sexes"])))
+    .map((item) => str(item))
+    .filter(Boolean);
+}
+
+/** Backend #98 sends one `purseCents` (added, otherwise estimated). Specific fields still win. */
+function listedPurse(raw: Record<string, unknown>): { added: number | null; estimated: number | null } {
+  const added = num(pick(raw, ["purseAddedCents", "purse_added_cents"]));
+  const estimated = num(pick(raw, ["purseEstimatedCents", "purse_estimated_cents"]));
+  const combined = num(pick(raw, ["purseCents", "purse_cents"]));
+  if (added == null && estimated == null && combined != null) return { added: combined, estimated: null };
+  return { added, estimated };
 }
 
 function raceDetail(value: unknown): RaceDetail {
@@ -646,6 +692,18 @@ export const nominationsApi = {
   mySchedule: (window: WindowFilter, signal?: AbortSignal) =>
     api
       .get<unknown>(`/api/nominations/my-schedule?window=${window}`, { signal, timeoutMs: 8_000 })
+      .then((body) => rows(body, ["items", "schedule", "deadlines"]).map(scheduleItem)),
+
+  /** Every future deadline for this member, one request, no window. */
+  scheduleBrowse: () =>
+    api
+      .get<unknown>("/api/nominations/my-schedule")
+      .then((body) => rows(body, ["items", "schedule", "deadlines"]).map(scheduleItem)),
+
+  /** Whole calendar month. One row per race deadline, including dates that already passed. */
+  scheduleMonth: (month: string) =>
+    api
+      .get<unknown>(`/api/nominations/my-schedule?month=${encodeURIComponent(month)}`)
       .then((body) => rows(body, ["items", "schedule", "deadlines"]).map(scheduleItem)),
 
   horseSchedule: (horseId: string) =>

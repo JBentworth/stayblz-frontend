@@ -4,9 +4,13 @@
 
 While `qhCatalogs` is off, Sale catalogs says those pages are not turned on yet and still links the sale company. To take this down, revert this pull request.
 
+## Nominations hub
+
+`/nominations` is one hub with Shop, My nominations, Calendar, and Reminders (`tab` on the URL). Shop is the default when the member has no nomination. My nominations is the default once any horse is nominated or paid. `view=stakes` still opens Shop. `window=week` opens My nominations on Due soon, `window=unpaid` opens Unpaid, and `window=month` opens Calendar. Reminder lead times and channels for 2 days and day-of are stored in this browser at `stayblz.nominations.reminder-ui`. The account reminder route still stores 14, 7, and 1. No schema. Revert this pull request to restore the old schedule pills.
+
 ## Stakes directory
 
-`/nominations?view=stakes` is the stakes directory. Quarter Horse and Thoroughbred lists stay separate. The last breed is `stayblz.nominations.breed` in this browser and `breed` on the URL. Track and race photos live in `public/nominations/tracks` and `src/nominations/trackMedia.ts`. Set `hidden: true` on a row to drop that picture without deleting the file. There is no schema. To take the directory down, revert this pull request.
+Shop is the stakes directory. Quarter Horse and Thoroughbred lists stay separate. The last breed is `stayblz.nominations.breed` in this browser and `breed` on the URL. Track and race photos live in `public/nominations/tracks` and `src/nominations/trackMedia.ts`. Set `hidden: true` on a row to drop that picture without deleting the file. There is no schema. To take the directory down, revert this pull request.
 
 ## Nomination search and verify all
 

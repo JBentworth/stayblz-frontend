@@ -3,10 +3,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import GlassSelect from "../components/stallions/GlassSelect";
 import { community } from "../components/community/api";
 import { ApiError, nominationsApi, type RaceSummary } from "./api";
-import { conditionsLine, dayLabel, paymentKindLabel } from "./format";
-import { LoadState, NomEmpty, RaceLink } from "./ui";
+import { LoadState, NomEmpty } from "./ui";
 import ReminderSheet from "./ReminderSheet";
-import StakeDream, { dreamFromSummary } from "./StakeDream";
+import StakeDream, { dreamFromSummary, heroOverlay } from "./StakeDream";
 import { TrackHero } from "./TrackVisual";
 
 export type BreedChoice = "quarter_horse" | "thoroughbred";
@@ -46,7 +45,8 @@ function breedFromHorses(values: string[]): BreedChoice {
 
 function write(current: URLSearchParams, patch: Record<string, string>) {
   const next = new URLSearchParams(current);
-  next.set("view", "stakes");
+  next.delete("view");
+  if (!next.get("tab")) next.set("tab", "shop");
   for (const [key, value] of Object.entries(patch)) {
     if (value) next.set(key, value);
     else next.delete(key);
@@ -59,27 +59,27 @@ function belongs(race: RaceSummary, breed: BreedChoice): boolean {
   return race.breed === breed;
 }
 
+const raceCache = new Map<string, RaceSummary[]>();
+
 async function allRaces(breed: BreedChoice, q: string): Promise<RaceSummary[]> {
-  const collected: RaceSummary[] = [];
-  let offset = 0;
-  let total = Number.POSITIVE_INFINITY;
-  while (offset < total && offset < 300) {
-    const page = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset });
-    collected.push(...page.races.filter((race) => belongs(race, breed)));
-    total = page.total ?? collected.length;
-    if (!page.races.length || page.races.length < 100) break;
-    offset += page.races.length;
-  }
-  return collected;
+  const key = `${breed}:${q}`;
+  const cached = raceCache.get(key);
+  if (cached) return cached;
+  const page = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset: 0 });
+  const races = page.races.filter((race) => belongs(race, breed));
+  raceCache.set(key, races);
+  return races;
 }
 
 /** Stakes by breed, then state, then track. One list never mixes Quarter Horse and Thoroughbred. */
-export default function StakesDirectory() {
+export default function StakesDirectory({ fits = {} }: { fits?: Record<string, number> }) {
   const [params, setParams] = useSearchParams();
   const urlBreed = params.get("breed");
   const qParam = params.get("q") ?? "";
   const state = (params.get("state") ?? "").toUpperCase();
   const track = params.get("track") ?? "";
+  const horse = params.get("horse") ?? "";
+  const onlyFits = params.get("fits") === "1" || Boolean(horse);
   const [breed, setBreed] = useState<BreedChoice | null>(isBreed(urlBreed) ? urlBreed : null);
   const [draft, setDraft] = useState(qParam);
   const [races, setRaces] = useState<RaceSummary[] | null>(null);
@@ -178,6 +178,7 @@ export default function StakesDirectory() {
   const shown = (races ?? []).filter((race) => {
     if (state && race.state !== state) return false;
     if (track && race.trackSlug !== track && race.trackId !== track) return false;
+    if (onlyFits && !fits[race.id]) return false;
     return true;
   });
 
@@ -196,13 +197,13 @@ export default function StakesDirectory() {
 
   const open = tracks.find((item) => item.slug === track) ?? null;
   const featured = useMemo(() => {
-    const ranked = [...(races ?? [])].filter((race) => !state || race.state === state);
+    const ranked = [...(races ?? [])].filter((race) => (!state || race.state === state) && (!onlyFits || fits[race.id]));
     const withPurse = ranked.filter((race) => (race.purseAddedCents ?? 0) > 0 || (race.purseEstimatedCents ?? 0) > 0);
     const source = withPurse.length ? withPurse : ranked;
     return source
       .sort((a, b) => (b.purseAddedCents ?? b.purseEstimatedCents ?? 0) - (a.purseAddedCents ?? a.purseEstimatedCents ?? 0) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999"))
       .slice(0, 6);
-  }, [races, state]);
+  }, [races, state, onlyFits, fits]);
 
   const groups = useMemo(() => {
     const map = new Map<string, typeof tracks>();
@@ -230,6 +231,14 @@ export default function StakesDirectory() {
         </button>
         <button type="button" className="nom-chip" aria-pressed={breed === "thoroughbred"} onClick={() => chooseBreed("thoroughbred")}>
           Thoroughbred
+        </button>
+        <button
+          type="button"
+          className="nom-chip"
+          aria-pressed={onlyFits}
+          onClick={() => setParams((current) => write(current, { fits: onlyFits && !horse ? "" : "1", horse: "" }), { replace: true })}
+        >
+          Fits my horses
         </button>
       </div>
       <form
@@ -275,9 +284,18 @@ export default function StakesDirectory() {
           <div className="nom-featured">
             {featured.map((race) => (
               <Link key={race.id} className="nom-feature gx-glass" to={`/nominations/races/${race.id}`}>
-                <TrackHero slug={race.trackSlug} name={race.trackName || race.name} state={race.state} raceName={race.name} credits={false} />
-                <p className="nom-horse">{race.name}</p>
-                <StakeDream race={dreamFromSummary(race)} compact bare />
+                <TrackHero
+                  slug={race.trackSlug}
+                  name={race.trackName || race.name}
+                  state={race.state}
+                  raceName={race.name}
+                  seed={race.id}
+                  credits={false}
+                  mark={false}
+                  overlay={heroOverlay(dreamFromSummary(race))}
+                  priority={featured[0]?.id === race.id}
+                />
+                {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
               </Link>
             ))}
           </div>
@@ -309,14 +327,16 @@ export default function StakesDirectory() {
           <ol className="nom-list">
             {shown.map((race) => (
               <li key={race.id} className="nom-card gx-glass nom-stake-card">
-                <TrackHero slug={race.trackSlug} name={race.trackName || open.name} state={race.state} raceName={race.name} />
-                <p className="nom-horse">
-                  <RaceLink id={race.id} name={race.name} />
-                </p>
-                <p className="nom-meta">
-                  {[race.grade, conditionsLine(race.sexes, race.ageMin, race.ageMax, ""), race.nextKind ? paymentKindLabel(race.nextKind) : race.nextLabel, dayLabel(race.nextDueOn, "")].filter(Boolean).join(" · ")}
-                </p>
-                <StakeDream race={dreamFromSummary(race)} compact />
+                <TrackHero
+                  slug={race.trackSlug}
+                  name={race.trackName || open.name}
+                  state={race.state}
+                  raceName={race.name}
+                  seed={race.id}
+                  overlay={heroOverlay(dreamFromSummary(race))}
+                />
+                {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
+                <StakeDream race={dreamFromSummary(race)} compact onHero />
               </li>
             ))}
           </ol>

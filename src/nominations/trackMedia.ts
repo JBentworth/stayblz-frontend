@@ -5,6 +5,8 @@
  * Logos are from the track's own site, where robots.txt allowed the file.
  * Set hidden to true to take a picture down. A missing or hidden picture falls back to initials.
  */
+export type MediaSource = "commons" | "official_site" | "official_social";
+
 export type MediaCredit = {
   slug: string;
   photo: string;
@@ -13,6 +15,9 @@ export type MediaCredit = {
   license: string;
   credit: string;
   hidden: boolean;
+  sourceType?: MediaSource;
+  /** Horses running. Race pages prefer this over the track photo. */
+  action?: boolean;
 };
 
 export type TrackCredit = MediaCredit & {
@@ -113,8 +118,52 @@ export const TRACK_MEDIA: TrackCredit[] = [
   },
 ];
 
-/** No race photo cleared the license check. Race cards use the track photo instead. */
+/** Horses-running shots. A race page uses one of these before the track photo. */
+export const ACTION_MEDIA: MediaCredit[] = [];
+
+/** Named stakes. A matching race name wins over the track action shot. */
 export const RACE_MEDIA: RaceCredit[] = [];
+
+const TRACK_ALIASES: Record<string, string> = {
+  "los alamitos": "los-alamitos",
+  "los alamitos race course": "los-alamitos",
+  "remington park": "remington-park",
+  "ruidoso downs": "ruidoso-downs",
+  "churchill downs": "churchill-downs",
+  "santa anita": "santa-anita",
+  "santa anita park": "santa-anita",
+  saratoga: "saratoga",
+  "saratoga race course": "saratoga",
+  "lone star": "lone-star",
+  "lone star park": "lone-star",
+  "belmont park": "belmont-park",
+  belmont: "belmont-park",
+  keeneland: "keeneland",
+  "del mar": "del-mar",
+  "del mar racetrack": "del-mar",
+  gulfstream: "gulfstream-park",
+  "gulfstream park": "gulfstream-park",
+  aqueduct: "aqueduct",
+  "aqueduct racetrack": "aqueduct",
+  pimlico: "pimlico",
+  "pimlico race course": "pimlico",
+  oaklawn: "oaklawn",
+  "oaklawn park": "oaklawn",
+  "fair grounds": "fair-grounds",
+  "fair grounds race course": "fair-grounds",
+  "sunland park": "sunland-park",
+  "prairie meadows": "prairie-meadows",
+  "delta downs": "delta-downs",
+  "turf paradise": "turf-paradise",
+  "canterbury park": "canterbury-park",
+  "indiana grand": "indiana-grand",
+  "horseshoe indianapolis": "indiana-grand",
+  "evangeline downs": "evangeline-downs",
+  "sam houston": "sam-houston",
+  "sam houston race park": "sam-houston",
+  "will rogers downs": "will-rogers",
+  "zia park": "zia-park",
+};
 
 export function trackCredit(slug: string): TrackCredit | null {
   const row = TRACK_MEDIA.find((item) => item.slug === slug);
@@ -127,6 +176,25 @@ export function raceCredit(name: string): RaceCredit | null {
   const row = RACE_MEDIA.find((item) => item.name.trim().toLowerCase() === key);
   if (!row || row.hidden || !row.photo) return null;
   return row;
+}
+
+export function trackSlugFromName(name: string): string {
+  const key = name.trim().toLowerCase();
+  if (TRACK_ALIASES[key]) return TRACK_ALIASES[key];
+  return key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** Rotate a horses-running shot for this track. The seed keeps one race on one photo. */
+export function actionCredit(slug: string, seed = ""): MediaCredit | null {
+  const rows = ACTION_MEDIA.filter((item) => item.slug === slug && !item.hidden && item.photo);
+  if (!rows.length) return null;
+  const index = [...seed].reduce((sum, char) => sum + char.charCodeAt(0), 0) % rows.length;
+  return rows[index];
+}
+
+export function thumbForTrack(nameOrSlug: string): string {
+  const slug = trackCredit(nameOrSlug) ? nameOrSlug : trackSlugFromName(nameOrSlug);
+  return trackCredit(slug)?.photo || actionCredit(slug)?.photo || "";
 }
 
 export function trackInitials(name: string): string {

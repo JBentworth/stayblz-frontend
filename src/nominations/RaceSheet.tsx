@@ -6,7 +6,7 @@ import { RacePaperwork } from "./Documents";
 import RaceTimeline from "./RaceTimeline";
 import DeadlineReminders from "./DeadlineReminders";
 import { DeadlineFacts, LoadState, PayActions, SourceLine, VerifyNote } from "./ui";
-import StakeDream, { dreamFromDetail } from "./StakeDream";
+import StakeDream, { dreamFromDetail, heroOverlay } from "./StakeDream";
 import { TrackHero } from "./TrackVisual";
 import "./nominations.css";
 
@@ -97,11 +97,21 @@ export default function RaceSheet() {
   return (
     <div className="nom">
       <header className="nom-head">
-        <Link className="nom-back" to="/nominations?view=stakes">
+        <Link className="nom-back" to="/nominations?tab=shop">
           Stakes
         </Link>
-        {race ? <TrackHero slug={race.trackSlug} name={race.trackName || race.name} state={race.state} raceName={race.name} large /> : null}
-        {race ? <StakeDream race={dreamFromDetail(race)} /> : <h1>Race</h1>}
+        {race ? (
+          <TrackHero
+            slug={race.trackSlug}
+            name={race.trackName || race.name}
+            state={race.state}
+            raceName={race.name}
+            seed={race.id}
+            large
+            overlay={heroOverlay(dreamFromDetail(race))}
+          />
+        ) : null}
+        {race ? <StakeDream race={dreamFromDetail(race)} onHero /> : <h1>Race</h1>}
       </header>
       <LoadState loading={!race && !error && !missing} error={error} onRetry={() => setAttempt((n) => n + 1)} />
       {race && (
