@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { catalogScreensOn, useFeatureGate } from "../../features/flags";
+import Brand from "../Brand";
 import CatalogLanding from "./CatalogLanding";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { loadBuiltCatalog, readProvenance, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import { loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -65,7 +66,7 @@ function markSpans(parts: CatalogSpan[] | undefined): CatalogSpan[] | null {
   return spans.map((part) => ({ text: part.text, bold: part.bold === true, italic: part.italic === true }));
 }
 
-function LineBody({ line }: { line: { text: string; spans?: CatalogSpan[]; runs?: CatalogSpan[] } }) {
+function LineBody({ line, plain = false }: { line: { text: string; spans?: CatalogSpan[]; runs?: CatalogSpan[] }; plain?: boolean }) {
   const spans = markSpans(line.spans) ?? markSpans(line.runs);
   if (!spans) return <>{paint(line.text)}</>;
   let previous = "";
@@ -74,7 +75,7 @@ function LineBody({ line }: { line: { text: string; spans?: CatalogSpan[]; runs?
     previous = span.text;
     const text = paint(joined);
     const body = span.italic ? <em>{text}</em> : text;
-    if (span.bold) return <strong key={index} className="sc-black" data-bold="true">{body}</strong>;
+    if (span.bold && !plain) return <strong key={index} className="sc-black" data-bold="true">{body}</strong>;
     return <span key={index} className="sc-roman" data-bold="false">{body}</span>;
   });
 }
@@ -171,6 +172,43 @@ function sourceLabel(relative: string, own: boolean): { text: string; iso: strin
   return { text: parts.join(" · ") || peeled.text, iso: peeled.iso };
 }
 
+function SectionProvenance({ section }: { section: StayblzBuiltPage["sections"][number] }) {
+  const label = (section.asOfLabel ?? "").trim();
+  const from = (section.source?.from || section.source?.citation || "").trim();
+  const url = section.source?.sourceUrl || "";
+  const extra = (section.dates ?? []).map((date) => date.trim()).filter((date) => date && date !== (section.asOf ?? "").trim());
+  if (!label && !from && !extra.length) return null;
+  return (
+    <p className="sc-section-prov">
+      {label ? <span className="sc-asof">{label}</span> : null}
+      {from ? (
+        url ? <a className="sc-hit sc-prov-link" href={url}>{from}</a> : <span>{from}</span>
+      ) : null}
+      {extra.length ? <span className="sc-asof-dates">Also kept: {extra.join(", ")}</span> : null}
+    </p>
+  );
+}
+
+function OfficialActions({ built, allPrimary = false }: { built: StayblzBuiltPage; allPrimary?: boolean }) {
+  const links = officialCatalogLinks(built);
+  if (!links.length) {
+    return (
+      <div className="sc-official">
+        {THOROUGHBRED_HOUSES.map((sale) => (
+          <a key={sale.name} className="sc-tap" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="sc-official">
+      {links.map((link, index) => (
+        <a key={link.url} className={allPrimary || index === 0 ? "sc-tap" : "sc-tap is-quiet"} href={link.url} target="_blank" rel="noreferrer">{officialLinkLabel(link)}</a>
+      ))}
+    </div>
+  );
+}
+
 function saleBit(value: string | undefined): string {
   const text = (value ?? "").replace(/\s+/g, " ").trim();
   if (!text || text === "—" || text === "-" || text === "–") return "";
@@ -179,6 +217,9 @@ function saleBit(value: string | undefined): string {
 
 export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string }) {
   const found = built.identity === "exact";
+  const status = built.status === "blocked" || built.status === "emphasis-unknown" ? built.status : built.emphasisKnown === false ? "emphasis-unknown" : "ok";
+  const plain = status === "emphasis-unknown";
+  const sheetNote = built.note.trim();
   const sale = built.sales[0];
   const hip = sale?.hip ?? "";
   const ownNames = [built.header.name, built.title].map((name) => name.trim().toLowerCase()).filter(Boolean);
@@ -227,6 +268,30 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
     if (at == null) return null;
     return <sup><a className="sc-hit" href="#catalog-sources">{at + 1}</a></sup>;
   };
+  if (status === "blocked") {
+    return (
+      <article className="sc-built" data-status="blocked">
+        <div className="sc-frame gx-glass">
+          <div className="sc-paper">
+            <header className="sc-id">
+              <p className="sc-sheet-mark">
+                <Brand />
+                <span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span>
+              </p>
+              <div className="sc-title">
+                <h1>{built.title}</h1>
+              </div>
+            </header>
+            <section className="sc-withheld" aria-labelledby="sc-withheld-title">
+              <h2 id="sc-withheld-title">This page can't be shown accurately</h2>
+              <p>{sheetNote || "The pedigree is withheld. The official catalog is the place to read this horse."}</p>
+              <OfficialActions built={built} allPrimary />
+            </section>
+          </div>
+        </div>
+      </article>
+    );
+  }
   const profile = built.profiles ?? {};
   const pedigreeNamed = built.bracket.some((row) => row.name.trim());
   const fallbackSire = pedigreeNamed ? "" : (built.header.sire || "").trim() || sire.trim() || (profile.sire || "").trim();
@@ -236,11 +301,14 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
     ? printed.join(" · ")
     : [[built.header.color, built.header.sex].filter(Boolean).join(" "), built.header.foaled ? `foaled ${built.header.foaled}` : ""].filter(Boolean).join(" · ");
   return (
-    <article className="sc-built">
+    <article className="sc-built" data-status={status}>
       <div className="sc-frame gx-glass">
         <div className="sc-paper">
           <header className={`sc-id${built.header.breed === "QH" ? " is-qh" : ""}`}>
-            <p className="sc-sheet-mark"><span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span></p>
+            <p className="sc-sheet-mark">
+              <Brand />
+              <span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span>
+            </p>
             {hip && built.header.breed === "QH" ? (
               <p className="sc-hipno sc-hip-left">
                 <span>Hip No.</span>
@@ -259,6 +327,8 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
               {built.header.bookTitle ? <p className="sc-title-book">{built.header.bookTitle}</p> : null}
             </div>
           </header>
+          {sheetNote ? <p className="sc-sheet-note" data-note="true">{sheetNote}</p> : null}
+          {plain ? <OfficialActions built={built} /> : null}
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
           {idLine && !(pedigreeNamed && printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
           {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
@@ -310,17 +380,19 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
               ? <p className="sc-missing">{section.missing}</p>
               : lines.map((line, index) => (
                 <p key={`${section.id}-${index}`} className={line.kind === "entry" ? "sc-foal" : line.kind === "footer" ? "sc-footline" : "sc-hang"}>
-                  <LineBody line={line} />
+                  <LineBody line={line} plain={plain} />
                   {index === lines.length - 1 ? mark(section.source) : null}
                 </p>
               ));
-            if (section.id === "footer") return <div key={section.id} className="sc-footlines">{body}</div>;
+            const meta = <SectionProvenance section={section} />;
+            if (section.id === "footer") return <div key={section.id} className="sc-footlines">{meta}{body}</div>;
             if (section.id === "sire" || section.id === "race" || section.id === "produce") {
-              return <div key={section.id} className="sc-built-block sc-plain">{body}</div>;
+              return <div key={section.id} className="sc-built-block sc-plain">{meta}{body}</div>;
             }
             return (
               <section key={section.id} className="sc-built-block">
-                <h2>{section.label}{section.asOf ? ` · as of ${section.asOf}` : ""}{mark(section.source)}</h2>
+                <h2>{section.label}{section.asOf && !section.asOfLabel ? ` · as of ${section.asOf}` : ""}{mark(section.source)}</h2>
+                {meta}
                 {body}
               </section>
             );
@@ -466,6 +538,11 @@ export default function StayblzCatalogRoute() {
           <h1>Sale catalog</h1>
           <p>That catalog page isn't on file.</p>
           <Link className="sc-tap" to="/auction/catalog/built">Search catalog pages</Link>
+          <div className="sc-official">
+            {THOROUGHBRED_HOUSES.map((sale) => (
+              <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
+            ))}
+          </div>
         </section>
       ) : (
         <CatalogWait slow={slow} detail={name ? `Looking up ${name}.` : ""} />

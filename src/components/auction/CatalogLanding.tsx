@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
+import { useFeatures } from "../../features/flags";
 import {
   catalogHitLine,
   catalogHitPath,
@@ -15,8 +16,10 @@ import "./saleCatalog.css";
 /** Member landing for sale catalogs. A bare address is a search, never a dead end. */
 export default function CatalogLanding() {
   const { user, loading } = useAuth();
+  const flags = useFeatures();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState("");
   const [recent, setRecent] = useState<CatalogSearchHit[] | null>(null);
@@ -47,6 +50,7 @@ export default function CatalogLanding() {
     setChecking(true);
     setTrouble(false);
     setHits(null);
+    setSuggestions([]);
     setSearchError("");
     setSearched(name);
     try {
@@ -54,7 +58,10 @@ export default function CatalogLanding() {
         const waiting = found.resolveStatus === "pending" || found.resolveStatus === "error";
         setChecking(waiting);
         setTrouble(found.resolveStatus === "error");
-        if (!waiting) setHits(found.results);
+        if (!waiting) {
+          setHits(found.results);
+          setSuggestions(found.suggestions);
+        }
       });
     } catch (error) {
       setHits([]);
@@ -128,6 +135,20 @@ export default function CatalogLanding() {
         <section className="sc-lookup gx-glass">
           <h2>Nothing matched</h2>
           <p>Check the spelling, or search by the dam. A catalog page may use the sale name instead of the horse's name.</p>
+          {suggestions.length > 0 && (
+            <div className="sc-find-links">
+              <p>Try one of these</p>
+              {suggestions.slice(0, 5).map((item) => (
+                <button key={item} type="button" className="sc-tap is-quiet" onClick={() => { setQ(item); void search(item); }}>{item}</button>
+              ))}
+            </div>
+          )}
+          <p>Official catalogs</p>
+          <div className="sc-find-links is-catalogs">
+            {THOROUGHBRED_HOUSES.map((sale) => (
+              <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
+            ))}
+          </div>
         </section>
       )}
       {!recentHidden && (
@@ -157,7 +178,7 @@ export default function CatalogLanding() {
             <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
           ))}
         </div>
-        <p>Quarter Horse</p>
+        <p>{flags.qhCatalogs ? "Quarter Horse" : "Quarter Horse catalog pages aren't available. These open the sale company's site."}</p>
         <div className="sc-find-links is-catalogs">
           {QUARTER_HORSE_HOUSES.map((sale) => (
             <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>

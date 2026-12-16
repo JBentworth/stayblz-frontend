@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { api } from "../../api";
 import { fmtDayOrDate } from "../../appTime";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
-import { showDate } from "./format";
+import { catalogBreed, showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
 import { closeCatalogNames } from "./catalogCloseNames";
 import {
@@ -130,12 +130,12 @@ export default function SaleCatalogSection({
           );
         })}
       </ul>
-      {lookupEmpty && pages.length === 0 && <CatalogAutoFind name={horseName} sire={sire} dam={dam} year={year} breed={breed} />}
+      {lookupEmpty && pages.length === 0 && <CatalogAutoFind name={horseName} sire={sire} dam={dam} year={year} breed={breed} qhCatalogs={flags.qhCatalogs} />}
     </section>
   );
 }
 
-function CatalogAutoFind({ name, sire, dam, year, breed }: { name: string; sire: string; dam: string; year: string; breed: string }) {
+function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: string; sire: string; dam: string; year: string; breed: string; qhCatalogs: boolean }) {
   const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -226,6 +226,9 @@ function CatalogAutoFind({ name, sire, dam, year, breed }: { name: string; sire:
       {hits && !best && !busy && !checking && !trouble && (
         <div className="sc-find-empty">
           <p>No catalog page matched this horse.</p>
+          {!qhCatalogs && catalogBreed(breed) === "quarter_horse" && (
+            <p>Quarter Horse catalog pages aren't available. These open the sale company's site.</p>
+          )}
           <div className="sc-find-links is-catalogs">
             {catalogHousesForBreed(breed).map((sale) => (
               <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer" aria-label={`${sale.name} catalogs`}>{sale.name}</a>

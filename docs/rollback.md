@@ -1,5 +1,17 @@
 # Rollback
 
+## Catalog page
+
+The catalog sheet reads `status` from `GET /api/catalog-hips/:id/page` (`{ state, page, charged, blackTypeNote? }`) and from `GET /api/catalog/built` (`{ built }`).
+
+- `ok`: the classic sheet. Each section prints `asOfLabel` and `source.from` (linked to `source.sourceUrl`) under its heading. The Sources list stays. That provenance is part of the sheet, including print.
+- `emphasis-unknown`: plain text, no bold. `page.note` sits near the top (`Black type not verified, see official catalog.` when the font weight was not read) with a link to the official catalog.
+- `blocked`: no pedigree and no partial family. The note says why, and the official catalog links are the action. `blockedReason` is `conflict`, `undated`, or `shifted-index`.
+
+Catalog screens stay hidden unless `/api/features` sets both `catalogLookup` and `catalogAnyHorse` to true. `qhCatalogs` stays off unless it is true or `on` (or `FEATURE_QH_CATALOGS`). Off, the landing says Quarter Horse catalog pages aren't available and still links the sale company's site. A Quarter Horse with no Stayblz page does the same.
+
+To pull the catalog UI back, set `FEATURE_CATALOG_LOOKUP` or `FEATURE_CATALOG_ANY_HORSE` off on the API and reload it so `/api/features` returns false for one of them. The screens hide. Revert this pull request to remove the three states. Nothing is deleted.
+
 ## Saddle towels
 
 Program numbers use pastel saddle-cloth badges (`SaddleTowel`, tokens `--gx-towel-1` through `--gx-towel-20`). This is visual only. To take it down, revert this pull request. No schema and no feature flag.

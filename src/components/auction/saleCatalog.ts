@@ -744,7 +744,13 @@ export type CatalogSource = "stayblz" | "index" | "catalog";
 
 export type CatalogLine = { label: string; value: string; sourceUrl: string; fetchedAt: string };
 
-export type StayblzSource = { sourceUrl: string; fetchedAt: string; from: string; citation?: string };
+export type StayblzSource = { sourceUrl: string; fetchedAt: string; from: string; citation?: string; date?: string };
+
+export type CatalogPageStatus = "ok" | "emphasis-unknown" | "blocked";
+
+export type OfficialCatalogLink = { url: string; sale: string; hip: string };
+
+export const EMPHASIS_UNKNOWN_NOTE = "Black type not verified, see official catalog.";
 
 /** A catalog page Stayblz built from catalog words. Sales are not part of the pedigree. */
 export type StayblzBuiltPage = {
@@ -753,13 +759,20 @@ export type StayblzBuiltPage = {
   title: string;
   header: { name: string; sex: string; color: string; foaled: string; state: string; printed?: string[]; bookTitle?: string; registration?: string; breed?: "TB" | "QH"; sire?: string; dam?: string; source: StayblzSource };
   bracket: { role: string; name: string; year?: string }[];
-  sections: { id: string; label: string; text: string; lines?: { text: string; caps: boolean; kind?: "lead" | "entry" | "footer"; spans?: { text: string; bold: boolean; italic?: boolean }[]; runs?: { text: string; bold?: boolean; italic?: boolean }[] }[]; paragraphs?: { indentLevel?: number; runs?: { text: string; bold?: boolean; italic?: boolean }[] }[]; missing?: string; asOf?: string; source: StayblzSource }[];
+  sections: { id: string; label: string; text: string; lines?: { text: string; caps: boolean; kind?: "lead" | "entry" | "footer"; spans?: { text: string; bold: boolean; italic?: boolean }[]; runs?: { text: string; bold?: boolean; italic?: boolean }[] }[]; paragraphs?: { indentLevel?: number; runs?: { text: string; bold?: boolean; italic?: boolean }[] }[]; missing?: string; asOf?: string; asOfLabel?: string; dates?: string[]; source: StayblzSource }[];
   /** Dam prose from the book. Each run's bold is black type. */
   dams?: { label: string; paragraphs: { indentLevel?: number; runs?: { text: string; bold?: boolean; italic?: boolean }[] }[] }[];
   sireParagraph?: { runs?: { text: string; bold?: boolean; italic?: boolean }[] };
   profiles?: { sire?: string; dam?: string };
   sectionSources: { section: string; relative: string; sourceUrl: string }[];
   sales: { sale: string; hip: string; date: string; price: string; buyer: string; consignor: string; inFoalTo: string; sourceUrl: string; fetchedAt: string }[];
+  /** ok, a visible emphasis note, or blocked with the official catalog only. Missing means the classic sheet. */
+  status?: CatalogPageStatus;
+  emphasisKnown?: boolean;
+  chargeable?: boolean;
+  blockedReason?: "" | "conflict" | "undated" | "shifted-index";
+  official?: OfficialCatalogLink[];
+  officialCatalogUrl?: string;
 };
 
 export interface CatalogSearchHit {
@@ -821,9 +834,84 @@ function reasonOf(value: unknown): CatalogMatchReason {
   return "name";
 }
 
+function statusOf(value: unknown): CatalogPageStatus | undefined {
+  const raw = str(value).toLowerCase();
+  if (raw === "ok" || raw === "emphasis-unknown" || raw === "blocked") return raw;
+  return undefined;
+}
+
+function blockedReasonOf(value: unknown): "" | "conflict" | "undated" | "shifted-index" {
+  const raw = str(value);
+  if (raw === "conflict" || raw === "undated" || raw === "shifted-index") return raw;
+  return "";
+}
+
+function officialFrom(value: unknown): OfficialCatalogLink[] {
+  if (!Array.isArray(value)) return [];
+  const links: OfficialCatalogLink[] = [];
+  for (const item of value) {
+    const bag = record(item);
+    if (!bag) continue;
+    const url = safeHttp(bag.url);
+    if (!url) continue;
+    links.push({ url, sale: str(bag.sale), hip: str(bag.hip) });
+  }
+  return links;
+}
+
+function headerOf(bag: Record<string, unknown>, title: string): StayblzBuiltPage["header"] {
+  const header = record(bag.header);
+  const source = record(header?.source) ?? {};
+  const breed = header?.breed === "QH" ? "QH" : header?.breed === "TB" ? "TB" : undefined;
+  return {
+    name: str(header?.name) || title,
+    sex: str(header?.sex),
+    color: str(header?.color),
+    foaled: str(header?.foaled),
+    state: str(header?.state),
+    printed: Array.isArray(header?.printed) ? header.printed.map((line) => str(line)).filter(Boolean) : undefined,
+    bookTitle: str(header?.bookTitle) || undefined,
+    registration: str(header?.registration) || undefined,
+    breed,
+    sire: str(header?.sire),
+    dam: str(header?.dam),
+    source: {
+      sourceUrl: safeHttp(source.sourceUrl ?? source.source_url) ?? "",
+      fetchedAt: str(source.fetchedAt ?? source.fetched_at),
+      from: str(source.from),
+      citation: str(source.citation) || undefined,
+      date: str(source.date) || undefined,
+    },
+  };
+}
+
+/** A blocked page is the note and the official catalog. Pedigree fields are dropped here. */
+function blockedPage(bag: Record<string, unknown>): StayblzBuiltPage {
+  const title = str(bag.title) || "Catalog page";
+  return {
+    identity: bag.identity === "suggested" ? "suggested" : "exact",
+    note: str(bag.note),
+    title,
+    header: headerOf(bag, title),
+    bracket: [],
+    sections: [],
+    sectionSources: [],
+    sales: [],
+    status: "blocked",
+    emphasisKnown: false,
+    chargeable: false,
+    blockedReason: blockedReasonOf(bag.blockedReason),
+    official: officialFrom(bag.official),
+    officialCatalogUrl: safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url) ?? "",
+  };
+}
+
 function builtFrom(value: unknown): StayblzBuiltPage | undefined {
   const bag = record(value);
-  if (!bag || (bag.identity !== "exact" && bag.identity !== "suggested") || !str(bag.title)) return undefined;
+  if (!bag) return undefined;
+  const status = statusOf(bag.status);
+  if (status === "blocked") return blockedPage(bag);
+  if ((bag.identity !== "exact" && bag.identity !== "suggested") || !str(bag.title)) return undefined;
   if (!Array.isArray(bag.sections) || !Array.isArray(bag.sales)) return undefined;
   const page = bag as unknown as StayblzBuiltPage;
   if (!Array.isArray(page.bracket)) page.bracket = [];
@@ -831,7 +919,40 @@ function builtFrom(value: unknown): StayblzBuiltPage | undefined {
   if (header) {
     page.header = { ...page.header, sire: str(header.sire), dam: str(header.dam) };
   }
+  if (status) page.status = status;
+  if (bag.emphasisKnown === true || bag.emphasisKnown === false) page.emphasisKnown = bag.emphasisKnown === true;
+  page.chargeable = bag.chargeable === true;
+  page.blockedReason = blockedReasonOf(bag.blockedReason);
+  page.official = officialFrom(bag.official);
+  const officialUrl = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url);
+  if (officialUrl) page.officialCatalogUrl = officialUrl;
+  if ((status === "emphasis-unknown" || page.emphasisKnown === false) && !str(page.note)) page.note = EMPHASIS_UNKNOWN_NOTE;
   return page;
+}
+
+/** The links a reader can open when Stayblz will not print the pedigree. */
+export function officialCatalogLinks(built: StayblzBuiltPage): OfficialCatalogLink[] {
+  const links: OfficialCatalogLink[] = [];
+  const seen = new Set<string>();
+  const add = (url: string, sale = "", hip = "") => {
+    const safe = safeHttp(url);
+    if (!safe || seen.has(safe)) return;
+    seen.add(safe);
+    links.push({ url: safe, sale: sale.trim(), hip: hip.trim() });
+  };
+  for (const link of built.official ?? []) add(link.url, link.sale, link.hip);
+  if (built.status !== "blocked") {
+    for (const sale of built.sales ?? []) add(sale.sourceUrl, sale.sale, sale.hip);
+  }
+  add(built.officialCatalogUrl || "");
+  add(built.header?.source?.sourceUrl || "");
+  return links;
+}
+
+export function officialLinkLabel(link: OfficialCatalogLink): string {
+  const hip = link.hip && link.hip !== "—" ? `Hip ${link.hip}` : "";
+  const bits = [link.sale, hip].filter(Boolean);
+  return bits.join(" · ") || "Official catalog";
 }
 
 function linesFrom(value: unknown): CatalogLine[] | undefined {
@@ -1098,7 +1219,7 @@ export interface UnlockQuote {
 
 export type HipPageResult =
   | { ok: true; page: SaleCatalogPage | null; built: StayblzBuiltPage | null }
-  | { ok: false; pending?: boolean; waitMs?: number; message: string; charged: boolean };
+  | { ok: false; pending?: boolean; withheld?: boolean; officialUrl?: string; waitMs?: number; message: string; charged: boolean };
 
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);
 
@@ -1319,8 +1440,26 @@ export async function fetchCatalogHipPage(id: string, signal?: AbortSignal): Pro
     if (!id || isCatalogUrl(id)) return { ok: false, message: "This catalog page didn't open.", charged: false };
     const body = await api.get<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/page`, { signal, timeoutMs: 40_000 });
     const bag = record(body);
-    const built = builtFrom(bag?.built) ?? builtFrom(bag?.page) ?? builtFrom(bag?.identity === "exact" || bag?.identity === "suggested" ? body : undefined);
+    const state = str(bag?.state).toLowerCase();
+    if (state === "unavailable") {
+      const warnings = Array.isArray(bag?.warnings) ? bag.warnings.map((item) => str(item)).filter(Boolean).join(" ") : "";
+      return {
+        ok: false,
+        withheld: true,
+        officialUrl: safeHttp(bag?.officialUrl ?? bag?.officialCatalogUrl ?? bag?.official_url) ?? "",
+        message: warnings || "This catalog page can't be shown accurately.",
+        charged: bag?.charged === true,
+      };
+    }
+    const blackTypeNote = str(bag?.blackTypeNote ?? bag?.black_type_note);
+    let built = builtFrom(bag?.built) ?? builtFrom(bag?.page) ?? builtFrom(bag?.identity === "exact" || bag?.identity === "suggested" ? body : undefined);
+    if (built && blackTypeNote && !built.note.includes(blackTypeNote)) {
+      built = { ...built, note: [built.note, blackTypeNote].filter(Boolean).join(" ") };
+    }
     if (built) return { ok: true, page: null, built };
+    if (statusOf(record(bag?.page)?.status) === "blocked") {
+      return { ok: true, page: null, built: blockedPage(record(bag?.page) ?? bag ?? {}) };
+    }
     const page = pageFrom(body);
     if (page) return { ok: true, page, built: null };
     const wait = pendingWait(body);

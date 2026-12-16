@@ -25,6 +25,8 @@ export type FeatureFlags = {
   catalogPaywall: boolean;
   /** Stayblz-built catalog page. A missing key stays off. */
   catalogAnyHorse: boolean;
+  /** Quarter Horse sale catalogs. A missing key stays off. */
+  qhCatalogs: boolean;
   aiMarkings: boolean;
   filingWizard: boolean;
   /** Nominations calendar. On only when /api/features says true or "on". A missing key stays off. */
@@ -52,6 +54,7 @@ const ON: FeatureFlags = {
   catalogLookup: false,
   catalogPaywall: false,
   catalogAnyHorse: false,
+  qhCatalogs: false,
   aiMarkings: true,
   filingWizard: true,
   nominationsCalendar: false,
@@ -83,6 +86,11 @@ function readFlags(body: unknown): FeatureFlags {
   next.catalogLookup = source.catalogLookup === true || source.FEATURE_CATALOG_LOOKUP === true;
   next.catalogPaywall = source.catalogPaywall === true || source.FEATURE_CATALOG_PAYWALL === true;
   next.catalogAnyHorse = source.catalogAnyHorse === true || source.FEATURE_CATALOG_ANY_HORSE === true;
+  next.qhCatalogs =
+    source.qhCatalogs === true ||
+    source.qhCatalogs === "on" ||
+    source.FEATURE_QH_CATALOGS === true ||
+    source.FEATURE_QH_CATALOGS === "on";
   next.nominationsCalendar =
     source.nominationsCalendar === true ||
     source.nominationsCalendar === "on" ||
