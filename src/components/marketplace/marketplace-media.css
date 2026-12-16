@@ -276,6 +276,47 @@
 }
 .mkm-add-doc:hover:not(:disabled) { border-color: var(--mkm-accent); background: var(--mkm-accent-soft); }
 
+/* ---------- Photos & videos: Add photo / Add video buttons (Marketplace listing form) ---------- */
+.mkm-section.is-buttons .mkm-photos:empty { display: none; }
+.mkm-section.is-buttons .mkm-photos { margin-bottom: 12px; }
+.mkm-section.is-buttons.is-drag { border-color: var(--mkm-accent); }
+/* The drop area: dashed like the old box, with the Add buttons inside. */
+.mkm-add-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 14px;
+  border: 1.5px dashed var(--mkm-border-strong);
+  border-radius: 12px;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.mkm-add-zone > svg { color: var(--mkm-accent); }
+.mkm-add-zone.is-compact { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 10px 12px; }
+.mkm-section.is-buttons.is-drag .mkm-add-zone { border-color: var(--mkm-accent); background: var(--mkm-accent-soft); }
+.mkm-add-hint { margin: 0; color: var(--mkm-muted); font-size: 0.85rem; }
+.mkm-hint-touch { display: none; }
+/* Phones and tablets can't drag files in: just say what the buttons do. */
+@media (hover: none) {
+  .mkm-hint-drag { display: none; }
+  .mkm-hint-touch { display: inline; }
+  .mkm-add-zone.is-compact .mkm-add-hint { display: none; }
+}
+.mkm-add-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.mkm-add-zone .mkm-add-media { border-style: solid; background: var(--mkm-field); }
+.mkm-add-media { justify-content: center; min-height: 44px; }
+.mkm-add-media svg { color: var(--mkm-accent); }
+.mkm-add-media:disabled { opacity: 0.45; cursor: default; }
+.mkm-add-media:focus-visible { outline: 2px solid var(--mkm-accent); outline-offset: 2px; }
+.mkm-counts { margin: 10px 0 0; color: var(--mkm-muted); font-size: 0.8rem; }
+.mkm-counts:empty { display: none; }
+.mkm-counts .mkm-note { margin: 0; }
+/* The cover takes its height from the tiles beside it; with no add box in the grid, a cover on its own needs its own. */
+@media (min-width: 561px) {
+  .mkm-section.is-buttons .mkm-photo.is-cover:only-child { aspect-ratio: 4 / 3; min-height: 0; }
+}
+
 /* ---------- Cards: cover photo ---------- */
 .mkm-card-media {
   width: 100%;
@@ -470,6 +511,8 @@
   .mkm-card-media.has-photo { height: 200px; }
   .mkm-stage { border-radius: 12px; }
   .mkm-nav { width: 34px; height: 34px; margin-top: -17px; }
+  .mkm-add-zone .mkm-add-row { width: 100%; }
+  .mkm-add-media { flex: 1 1 0; min-width: 0; }
 }
 
 /* ---------- Videos ---------- */

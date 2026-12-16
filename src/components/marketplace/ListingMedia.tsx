@@ -140,7 +140,12 @@ function useUploader(items: MediaItem[], setItems: (update: (items: MediaItem[])
   };
 }
 
-/** Photos (up to 8) and videos (up to 3), in one ordered list. Item 1 is the cover. */
+/**
+ * Photos (up to 8) and videos (up to 3), in one ordered list. Item 1 is the cover.
+ * `layout="buttons"` (the Marketplace listing form): an "Add photo" and an "Add video" button instead of the big drop
+ * box, tiles only once something is added, and plain counts instead of the meter. Files can still be dropped anywhere
+ * on the section. Other forms (Stallions) keep the drop box.
+ */
 export function MediaManager({
   items,
   setItems,
@@ -148,6 +153,7 @@ export function MediaManager({
   invalid = false,
   api = MARKETPLACE_MEDIA,
   audience = "buyers",
+  layout = "drop",
 }: {
   items: MediaItem[];
   setItems: (update: (items: MediaItem[]) => MediaItem[]) => void;
@@ -157,8 +163,13 @@ export function MediaManager({
   api?: MediaApi;
   /** Who sees the cover first ("buyers", "breeders"). */
   audience?: string;
+  /** "drop": one big box to choose or drop files (default). "buttons": separate Add photo / Add video buttons. */
+  layout?: "drop" | "buttons";
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
+  const buttons = layout === "buttons";
   const [drag, setDrag] = useState(false);
   const [note, setNote] = useState("");
   const add = useUploader(items, setItems, api);
@@ -197,16 +208,42 @@ export function MediaManager({
     setDrag(false);
     if (!disabled && e.dataTransfer.files.length) pick([...e.dataTransfer.files]);
   };
+  // Buttons layout: the whole section takes dropped files (leaving it only when the pointer really leaves it).
+  const sectionDrop = buttons
+    ? {
+        onDragOver: (e: DragEvent) => {
+          e.preventDefault();
+          if (!disabled) setDrag(true);
+        },
+        onDragLeave: (e: DragEvent) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false);
+        },
+        onDrop,
+      }
+    : {};
+  const photosFull = photos >= MAX_PHOTOS;
+  const videosFull = videos >= MAX_VIDEOS;
 
   return (
-    <fieldset className={`mkm-section${invalid ? " is-invalid" : ""}`} aria-describedby="mkm-media-help">
+    <fieldset
+      className={`mkm-section${invalid ? " is-invalid" : ""}${buttons ? " is-buttons" : ""}${buttons && drag ? " is-drag" : ""}`}
+      aria-describedby="mkm-media-help"
+      {...sectionDrop}
+    >
       <legend>
         Photos &amp; videos <span className="mkm-opt">Optional</span>
       </legend>
-      <p id="mkm-media-help" className="mkm-help">
-        Up to {MAX_PHOTOS} photos (JPG, PNG, WebP) and {MAX_VIDEOS} videos (MP4, MOV or WebM, up to 3 minutes and{" "}
-        {megabytes(videoBytes)} each). The first one is the cover {audience} see first. You can also publish without any.
-      </p>
+      {buttons ? (
+        <p id="mkm-media-help" className="mkm-help">
+          Add a photo or video whenever you like; the first one is the cover {audience} see first. Up to {MAX_PHOTOS} photos
+          (JPG, PNG, WebP) and {MAX_VIDEOS} videos (MP4, MOV or WebM, up to 3 minutes and {megabytes(videoBytes)} each).
+        </p>
+      ) : (
+        <p id="mkm-media-help" className="mkm-help">
+          Up to {MAX_PHOTOS} photos (JPG, PNG, WebP) and {MAX_VIDEOS} videos (MP4, MOV or WebM, up to 3 minutes and{" "}
+          {megabytes(videoBytes)} each). The first one is the cover {audience} see first. You can also publish without any.
+        </p>
+      )}
       <div className="mkm-photos">
         {items.map((item, index) => {
           const label = `${item.kind === "video" ? "Video" : "Photo"} ${index + 1}`;
@@ -260,7 +297,7 @@ export function MediaManager({
             </figure>
           );
         })}
-        {!full && (
+        {!buttons && !full && (
           <button
             type="button"
             className={`mkm-drop${drag ? " is-drag" : ""}${items.length === 0 ? " is-empty" : ""}`}
@@ -279,24 +316,92 @@ export function MediaManager({
           </button>
         )}
       </div>
-      <input
-        ref={input}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif,image/*,video/mp4,video/quicktime,video/webm,.mov,.mp4,.webm"
-        multiple
-        hidden
-        onChange={(e) => {
-          pick([...(e.target.files ?? [])]);
-          e.target.value = "";
-        }}
-      />
-      <p className="mkm-meter" aria-live="polite">
-        <span className="mkm-meter-bar" aria-hidden="true">
-          <span style={{ width: `${(Math.min(photos, MAX_PHOTOS) / MAX_PHOTOS) * 100}%` }} />
-        </span>
-        {photos}/{MAX_PHOTOS} photos · {videos}/{MAX_VIDEOS} videos
-        {note && <span className="mkm-note"> · {note}</span>}
-      </p>
+      {buttons ? (
+        <>
+          {/* A drop target you can see (as the old box was), with the two buttons in it. Compact once files are in. */}
+          <div className={`mkm-add-zone${items.length ? " is-compact" : ""}`}>
+            {items.length === 0 && <CameraIcon />}
+            <p className="mkm-add-hint">
+              <span className="mkm-hint-drag">{drag ? "Drop to add them" : items.length ? "Drop more here, or" : "Drop photos or videos here, or"}</span>
+              <span className="mkm-hint-touch">Add photos or videos</span>
+            </p>
+            <div className="mkm-add-row">
+              <button
+                type="button"
+                className="mkm-add-doc mkm-add-media"
+                onClick={() => photoInput.current?.click()}
+                disabled={disabled || photosFull}
+                title={photosFull ? `Up to ${MAX_PHOTOS} photos` : undefined}
+              >
+                <PlusIcon /> Add photo
+              </button>
+              <button
+                type="button"
+                className="mkm-add-doc mkm-add-media"
+                onClick={() => videoInput.current?.click()}
+                disabled={disabled || videosFull}
+                title={videosFull ? `Up to ${MAX_VIDEOS} videos` : undefined}
+              >
+                <PlusIcon /> Add video
+              </button>
+            </div>
+          </div>
+          {/* One file or several: each goes through the same checks and limits as a drop. */}
+          <input
+            ref={photoInput}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              pick([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+          <input
+            ref={videoInput}
+            type="file"
+            accept="video/mp4,video/quicktime,video/webm,.mov,.mp4,.webm"
+            multiple
+            hidden
+            onChange={(e) => {
+              pick([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+          <p className="mkm-counts" aria-live="polite">
+            {items.length > 0 && (
+              <>
+                {left(photos, "photo")}
+                {photosFull && " (the most)"} · {left(videos, "video")}
+                {videosFull && " (the most)"}
+              </>
+            )}
+            {note && <span className="mkm-note">{items.length > 0 ? " · " : ""}{note}</span>}
+          </p>
+        </>
+      ) : (
+        <>
+          <input
+            ref={input}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/*,video/mp4,video/quicktime,video/webm,.mov,.mp4,.webm"
+            multiple
+            hidden
+            onChange={(e) => {
+              pick([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+          <p className="mkm-meter" aria-live="polite">
+            <span className="mkm-meter-bar" aria-hidden="true">
+              <span style={{ width: `${(Math.min(photos, MAX_PHOTOS) / MAX_PHOTOS) * 100}%` }} />
+            </span>
+            {photos}/{MAX_PHOTOS} photos · {videos}/{MAX_VIDEOS} videos
+            {note && <span className="mkm-note"> · {note}</span>}
+          </p>
+        </>
+      )}
     </fieldset>
   );
 }

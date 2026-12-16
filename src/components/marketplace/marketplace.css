@@ -446,3 +446,59 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ————— Listing form dropdowns on phones —————
+   A phone's own picker for a <select> is drawn by the system (a centred sheet that covers the form). Where the browser
+   supports a customizable select (appearance: base-select), the list opens under its field instead, as wide as the
+   field, with a capped height that scrolls; it flips above the field when there isn't room below. It is still a native
+   <select>: same value, keyboard, screen reader and form behaviour. Other browsers keep their own picker, and wider
+   screens keep the usual dropdown. Only this form (.mk-form): the filters and sort are unchanged. */
+@media (max-width: 560px) {
+  @supports (appearance: base-select) {
+    .mk-form select,
+    .mk-form select::picker(select) {
+      appearance: base-select;
+    }
+    .mk-form select {
+      display: flex;
+      align-items: center;
+    }
+    .mk-form select::picker(select) {
+      box-sizing: border-box;
+      min-inline-size: anchor-size(inline);
+      max-inline-size: calc(100vw - 24px);
+      max-block-size: min(45dvh, 320px);
+      /* Below the field first; above it only when the list doesn't fit below. */
+      position-try-order: normal;
+      margin-block: 4px;
+      padding: 4px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm, 8px);
+      background: var(--input-bg, var(--surface));
+      color: var(--ink);
+      box-shadow: var(--shadow-pop);
+    }
+    .mk-form select option {
+      min-block-size: 44px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: transparent;
+      font-size: 16px;
+      white-space: normal;
+    }
+    .mk-form select option:hover,
+    .mk-form select option:focus-visible {
+      background: var(--surface-3);
+      outline: none;
+    }
+    .mk-form select option:checked {
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .mk-form select option:disabled {
+      color: color-mix(in srgb, var(--ink) 50%, transparent);
+    }
+  }
+}

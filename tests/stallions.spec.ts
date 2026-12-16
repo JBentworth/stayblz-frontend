@@ -353,6 +353,26 @@ test("listing a stallion: the form sends whole-amount fees, live cover for Thoro
   expect(state.created[0]).toMatchObject({ name: "New Star", breed: "thoroughbred", fee: 5000, region: "US-FL", methods: ["live_cover"], confirm: true, publish: true, pedigree: { s: "Big Sire", d: "Star Dam" } });
 });
 
+test("listing a stallion: photos and videos keep the single add-or-drop box (the Marketplace's Add photo / Add video buttons aren't used here)", async ({ page }) => {
+  await mockApp(page);
+  await page.goto("/stallions/manage/new");
+  const box = page.getByRole("group", { name: /Photos & videos/ });
+  await expect(box).toContainText("cover breeders see first. You can also publish without any.");
+  const drop = box.locator(".mkm-drop");
+  await expect(drop).toContainText("Add photos or videos");
+  await expect(drop).toContainText("Tap to choose, or drop them here");
+  await expect(box.locator(".mkm-meter")).toContainText("0/8 photos · 0/3 videos");
+  await expect(box).not.toHaveClass(/is-buttons/);
+  await expect(box.getByRole("button", { name: "Add photo", exact: true })).toHaveCount(0);
+  await expect(box.getByRole("button", { name: "Add video", exact: true })).toHaveCount(0);
+  await expect(box.locator(".mkm-add-row")).toHaveCount(0);
+  // Still one file input for photos and videos together.
+  const accepts = await box.locator('input[type="file"]').evaluateAll((inputs) => inputs.map((i) => (i as HTMLInputElement).accept));
+  expect(accepts).toHaveLength(1);
+  expect(accepts[0]).toContain("image/");
+  expect(accepts[0]).toContain("video/mp4");
+});
+
 test("a stallion with no breed is kept out of both lists and the owner can set it", async ({ page }) => {
   const unfiled = {
     ...card(ID_D, "Unfiled", { breed: "", mine: true }),

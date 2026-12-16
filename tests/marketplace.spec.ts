@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 // Every API is mocked: these tests prove the page flow, not the real backend.
 type Row = Record<string, unknown> & { id: string; name: string; mine: boolean };
@@ -489,6 +489,343 @@ test("removing an upload before saving drops it; the form fits a 320px phone", a
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect.poll(() => state.dropped.length).toBe(2);
   expect(new Set(state.dropped)).toEqual(new Set(state.files.keys()));
+});
+
+/* ---------- Photos & videos: Add photo / Add video buttons ---------- */
+
+const mediaBox = (dialog: ReturnType<Page["getByRole"]>) => dialog.getByRole("group", { name: /Photos & videos/ });
+const pngFile = (name: string) => ({ name, mimeType: "image/png", buffer: PNG });
+
+/** Clicks an Add button and picks `files` in the file chooser it opens (which allows several files). */
+async function choose(page: Page, button: ReturnType<Page["getByRole"]>, files: { name: string; mimeType: string; buffer: Buffer }[]) {
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
+  expect(chooser.isMultiple()).toBe(true);
+  await chooser.setFiles(files);
+}
+
+test("photos & videos: separate Add photo and Add video buttons; empty is fine and the listing publishes without any", async ({ page }) => {
+  const state = await mockApp(page);
+  await page.goto("/marketplace");
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  const box = mediaBox(dialog);
+  await expect(box).toContainText("Optional");
+  await expect(box.getByRole("button", { name: "Add photo", exact: true })).toBeEnabled();
+  await expect(box.getByRole("button", { name: "Add video", exact: true })).toBeEnabled();
+  // No big upload box, no tiles, no meter and no counts until something is added.
+  await expect(box.locator(".mkm-drop")).toHaveCount(0);
+  await expect(box.locator(".mkm-meter")).toHaveCount(0);
+  await expect(box.locator(".mkm-photo")).toHaveCount(0);
+  await expect(box.locator(".mkm-photos")).toBeHidden();
+  await expect(box.locator(".mkm-counts")).toBeHidden();
+  // Each button has its own file input for its own kind of file.
+  const accepts = await box.locator('input[type="file"]').evaluateAll((inputs) => inputs.map((i) => (i as HTMLInputElement).accept));
+  expect(accepts).toHaveLength(2);
+  expect(accepts[0]).toContain("image/");
+  expect(accepts[0]).not.toContain("video/");
+  expect(accepts[1]).toContain("video/mp4");
+  expect(accepts[1]).not.toContain("image/");
+
+  await fillHorse(dialog, "Plain Listing");
+  await dialog.getByRole("button", { name: "Publish listing" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.posted[0]).toMatchObject({ name: "Plain Listing", mediaIds: [], documentIds: [] });
+});
+
+test("photos & videos: add files one at a time or several at once; tiles, cover and order work as before", async ({ page }) => {
+  const state = await mockApp(page);
+  await page.goto("/marketplace");
+  const clip = await recordClip(page);
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  const box = mediaBox(dialog);
+  const addPhoto = box.getByRole("button", { name: "Add photo", exact: true });
+  const addVideo = box.getByRole("button", { name: "Add video", exact: true });
+
+  // One photo.
+  await choose(page, addPhoto, [pngFile("one.png")]);
+  await expect(box.locator(".mkm-photo.is-ready")).toHaveCount(1);
+  await expect(box.locator(".mkm-photos")).toBeVisible();
+  await expect(box.locator(".mkm-counts")).toHaveText("1 photo · 0 videos");
+  // Later, two more at once.
+  await choose(page, addPhoto, [pngFile("two.png"), pngFile("three.png")]);
+  await expect(box.locator(".mkm-photo.is-ready")).toHaveCount(3);
+  // Then a video.
+  await choose(page, addVideo, [{ name: "trot.webm", mimeType: "video/webm", buffer: clip }]);
+  await expect(box.locator(".mkm-photo.is-ready")).toHaveCount(4);
+  await expect(box.locator(".mkm-counts")).toHaveText("3 photos · 1 video");
+  await expect(box.locator(".mkm-photo").first().locator(".mkm-cover-tag")).toHaveText("Cover");
+
+  // Cover, order and removal are unchanged.
+  await box.getByRole("button", { name: "Make video 4 the cover" }).click();
+  await expect(box.locator(".mkm-photo").first()).toHaveClass(/is-video/);
+  await box.getByRole("button", { name: "Remove photo 4" }).click();
+  await expect(box.locator(".mkm-photo")).toHaveCount(3);
+  await expect.poll(() => state.dropped.length).toBe(1);
+
+  await fillHorse(dialog, "Step By Step");
+  await dialog.getByRole("button", { name: "Publish listing" }).click();
+  await expect(dialog).toHaveCount(0);
+  const [videoId] = [...state.files.entries()].find(([, f]) => f.kind === "video")!;
+  expect((state.posted[0] as { mediaIds: string[] }).mediaIds).toHaveLength(3);
+  expect((state.posted[0] as { mediaIds: string[] }).mediaIds[0]).toBe(videoId);
+});
+
+test("photos & videos: each button stops at its own limit (8 photos, 3 videos)", async ({ page }) => {
+  await mockApp(page);
+  await page.goto("/marketplace");
+  const clip = await recordClip(page);
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  const box = mediaBox(dialog);
+  const addPhoto = box.getByRole("button", { name: "Add photo", exact: true });
+  const addVideo = box.getByRole("button", { name: "Add video", exact: true });
+
+  // Nine photos picked: eight are added, the ninth gets the usual message.
+  await choose(page, addPhoto, Array.from({ length: 9 }, (_, i) => pngFile(`p${i}.png`)));
+  await expect(box.locator(".mkm-photo.is-ready")).toHaveCount(8);
+  await expect(box.locator(".mkm-counts")).toContainText("8 photos (the most) · 0 videos");
+  await expect(box.locator(".mkm-counts")).toContainText("Up to 8 photos.");
+  await expect(addPhoto).toBeDisabled();
+  await expect(addVideo).toBeEnabled();
+
+  await choose(page, addVideo, [1, 2, 3].map((n) => ({ name: `v${n}.webm`, mimeType: "video/webm", buffer: clip })));
+  await expect(box.locator(".mkm-photo.is-ready")).toHaveCount(11);
+  await expect(addVideo).toBeDisabled();
+  await expect(box.locator(".mkm-counts")).toContainText("8 photos (the most) · 3 videos (the most)");
+
+  // Removing a photo makes room for a photo again; videos stay full.
+  await box.getByRole("button", { name: "Remove photo 2" }).click();
+  await expect(addPhoto).toBeEnabled();
+  await expect(addVideo).toBeDisabled();
+});
+
+test("photos & videos: files dropped anywhere on the section are added (and checked)", async ({ page }) => {
+  await mockApp(page);
+  await page.goto("/marketplace");
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  const box = mediaBox(dialog);
+  const files = await page.evaluateHandle((png) => {
+    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], "dropped.png", { type: "image/png" }));
+    data.items.add(new File([new Uint8Array([37, 80, 68, 70])], "papers.pdf", { type: "application/pdf" }));
+    return data;
+  }, PNG.toString("base64"));
+  // A visible drop area says files can be dropped (on a computer).
+  const zone = box.locator(".mkm-add-zone");
+  await expect(zone).toBeVisible();
+  await expect(zone).toContainText("Drop photos or videos here, or");
+  await expect(zone.locator(".mkm-hint-touch")).toBeHidden();
+  // Dropped on the help text, not on a button: the whole section takes files, and the area lights up meanwhile.
+  const help = box.locator(".mkm-help");
+  await help.dispatchEvent("dragover", { dataTransfer: files });
+  await expect(box).toHaveClass(/is-drag/);
+  await expect(zone).toContainText("Drop to add them");
+  await expect.poll(() => zone.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)"); // fades in
+  await help.dispatchEvent("drop", { dataTransfer: files });
+  await expect(box).not.toHaveClass(/is-drag/);
+  // With files in, the area becomes a slim row under the tiles.
+  await expect(zone).toHaveClass(/is-compact/);
+  await expect(zone).toContainText("Drop more here, or");
+  await expect(box.locator(".mkm-photo.is-ready")).toHaveCount(1);
+  await expect(box.locator(".mkm-counts")).toContainText("1 photo · 0 videos");
+  await expect(box.locator(".mkm-counts")).toContainText("papers.pdf isn't a photo or video (add PDFs under Documents).");
+});
+
+test("photos & videos: the Add buttons share one row and fit a 320px phone, empty and with files", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await mockApp(page);
+  await page.goto("/marketplace");
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  const box = mediaBox(dialog);
+  const fits = async () => {
+    // Both measured at the same moment (the dialog may still be sliding in).
+    const [photo, video] = await box
+      .locator(".mkm-add-media")
+      .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number }));
+    expect(Math.abs(photo.y - video.y)).toBeLessThan(1);
+    expect(photo.height).toBeGreaterThanOrEqual(44);
+    expect(video.height).toBeGreaterThanOrEqual(44);
+    expect(video.x + video.width).toBeLessThanOrEqual(320);
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll(".mk-form *")].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).length,
+    );
+    expect(wide).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  };
+  await fits();
+  await choose(page, box.getByRole("button", { name: "Add photo", exact: true }), [pngFile("a.png"), pngFile("b.png")]);
+  await expect(box.locator(".mkm-photo.is-ready")).toHaveCount(2);
+  await fits();
+});
+
+test("photos & videos: on a phone (no mouse to drag with) the area says Add photos or videos instead", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await mockApp(page);
+  await page.goto("/marketplace");
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const box = mediaBox(page.getByRole("dialog", { name: "List a horse" }));
+  const zone = box.locator(".mkm-add-zone");
+  await expect(zone.locator(".mkm-hint-touch")).toHaveText("Add photos or videos");
+  await expect(zone.locator(".mkm-hint-drag")).toBeHidden();
+  await choose(page, box.getByRole("button", { name: "Add photo", exact: true }), [pngFile("a.png")]);
+  await expect(box.locator(".mkm-photo.is-ready")).toHaveCount(1);
+  // Once there are files, just the two buttons.
+  await expect(zone.locator(".mkm-add-hint")).toBeHidden();
+  await expect(box.getByRole("button", { name: "Add video", exact: true })).toBeVisible();
+  await context.close();
+});
+
+/* ---------- Listing form dropdowns on phones (in-page lists where supported) ---------- */
+
+/** The List a horse form on a phone (touch, 390×844), in the given theme. Skips where the browser has no in-page select list. */
+async function phoneForm(browser: Browser, theme: "light" | "dark" = "light") {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const state = await mockApp(page);
+  await page.addInitScript((t) => localStorage.setItem("stayblz.theme", t), theme);
+  await page.goto("/marketplace");
+  test.skip(!(await page.evaluate(() => CSS.supports("appearance", "base-select"))), "This browser keeps the phone's own picker.");
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  await expect(dialog.getByLabel("Breed")).toBeVisible();
+  return { context, page, state, dialog };
+}
+
+/** Where an open select's list sits: the select, its first option, and how high the list may grow. */
+const listBox = (select: Locator) =>
+  select.evaluate((s: HTMLSelectElement) => {
+    const box = s.getBoundingClientRect();
+    const first = s.options[0].getBoundingClientRect();
+    const picker = getComputedStyle(s, "::picker(select)");
+    return {
+      open: s.matches(":open"),
+      select: { top: box.top, bottom: box.bottom, left: box.left, right: box.right, width: box.width },
+      first: { top: first.top, bottom: first.bottom, left: first.left, right: first.right, width: first.width },
+      maxHeight: parseFloat(picker.maxBlockSize),
+      viewport: { width: innerWidth, height: innerHeight },
+    };
+  });
+
+test("phone dropdowns: the list opens right under its field, as wide as the field, with a capped height", async ({ browser }) => {
+  const { context, dialog } = await phoneForm(browser);
+  const breed = dialog.getByLabel("Breed");
+  expect(await breed.evaluate((s) => getComputedStyle(s).appearance)).toBe("base-select");
+  await breed.evaluate((s) => s.scrollIntoView({ block: "center" }));
+  await breed.click();
+  const at = await listBox(breed);
+  expect(at.open).toBe(true);
+  // Connected: the list starts just below the field (a small gap), lines up with it and is about as wide.
+  expect(at.first.top - at.select.bottom).toBeGreaterThanOrEqual(0);
+  expect(at.first.top - at.select.bottom).toBeLessThanOrEqual(14);
+  expect(Math.abs(at.first.left - at.select.left)).toBeLessThanOrEqual(10);
+  expect(at.first.width).toBeGreaterThanOrEqual(at.select.width - 20);
+  expect(at.first.right).toBeLessThanOrEqual(at.viewport.width);
+  // A reasonable height on a phone, not the whole screen.
+  expect(at.maxHeight).toBeLessThanOrEqual(320);
+  expect(at.maxHeight).toBeLessThanOrEqual(at.viewport.height * 0.45 + 1);
+  await context.close();
+});
+
+test("phone dropdowns: Discipline's long list scrolls inside the menu; the tapped option is chosen and sent", async ({ browser }) => {
+  const { context, state, dialog } = await phoneForm(browser);
+  await fillHorse(dialog, "Scroll Test"); // selectOption still works on these selects
+  const discipline = dialog.getByLabel("Discipline");
+  await discipline.evaluate((s) => s.scrollIntoView({ block: "center" }));
+  const fieldTop = (await discipline.boundingBox())!.y;
+  await discipline.click();
+  const at = await listBox(discipline);
+  expect(at.open).toBe(true);
+  // The last choice is further down than the list is tall: it's reached by scrolling the list, not the page.
+  const last = discipline.getByRole("option", { name: "Unstarted / none yet" });
+  const lastTop = await last.evaluate((o) => o.getBoundingClientRect().top);
+  expect(lastTop - at.first.top).toBeGreaterThan(at.maxHeight);
+  const scrolled = await discipline.evaluate((s: HTMLSelectElement) => {
+    const option = [...s.options].at(-1)!;
+    option.scrollIntoView({ block: "nearest" });
+    const r = option.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, hit: document.elementFromPoint(r.left + 10, (r.top + r.bottom) / 2) === option };
+  });
+  expect(scrolled.hit).toBe(true);
+  expect(scrolled.bottom).toBeLessThanOrEqual(at.viewport.height);
+  expect(Math.abs((await discipline.boundingBox())!.y - fieldTop)).toBeLessThan(2); // the form didn't move
+  await last.click();
+  await expect(discipline).toHaveValue("unstarted");
+  expect(await discipline.evaluate((s) => s.matches(":open"))).toBe(false);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Publish listing" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.posted[0]).toMatchObject({ name: "Scroll Test", discipline: "unstarted" });
+  await context.close();
+});
+
+test("phone dropdowns: near the bottom of the screen the list opens above its field and stays on screen", async ({ browser }) => {
+  const { context, dialog } = await phoneForm(browser);
+  const height = dialog.getByLabel("Height (hands)");
+  await height.evaluate((s) => s.scrollIntoView({ block: "end" }));
+  await height.click();
+  const at = await listBox(height);
+  expect(at.open).toBe(true);
+  expect(at.viewport.height - at.select.bottom).toBeLessThan(at.maxHeight); // no room below
+  expect(at.first.bottom).toBeLessThanOrEqual(at.select.top); // so it opened above
+  expect(at.first.top).toBeGreaterThanOrEqual(0);
+  expect(at.select.top - at.first.top).toBeLessThanOrEqual(at.maxHeight + 16);
+  await context.close();
+});
+
+test("phone dropdowns: Escape or a tap outside an open list closes only the list, not the form", async ({ browser }) => {
+  const { context, page, dialog } = await phoneForm(browser);
+  const breed = dialog.getByLabel("Breed");
+  await breed.click();
+  expect(await breed.evaluate((s) => s.matches(":open"))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  expect(await breed.evaluate((s) => s.matches(":open"))).toBe(false);
+  await breed.click();
+  await page.mouse.click(195, 40); // the dimmed page above the form
+  await expect(dialog).toBeVisible();
+  expect(await breed.evaluate((s) => s.matches(":open"))).toBe(false);
+  // With no list open, Escape still closes the form as before.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await context.close();
+});
+
+for (const [theme, colors] of [
+  ["dark", { background: "rgb(10, 29, 19)", border: "rgb(36, 69, 58)", text: "rgb(236, 245, 239)" }],
+  ["light", { background: "rgb(255, 255, 255)", border: "rgb(219, 226, 236)", text: "rgb(11, 19, 36)" }],
+] as const)
+  test(`phone dropdowns: the list uses the ${theme} theme's field colours`, async ({ browser }) => {
+    const { context, dialog } = await phoneForm(browser, theme);
+    const color = dialog.getByLabel("Color");
+    await color.click();
+    const look = await color.evaluate((s: HTMLSelectElement) => {
+      const picker = getComputedStyle(s, "::picker(select)");
+      return { background: picker.backgroundColor, border: picker.borderTopColor, text: getComputedStyle(s.options[1]).color };
+    });
+    expect(look).toEqual(colors);
+    await context.close();
+  });
+
+test("dropdowns: desktop, and the Marketplace sort and filters, keep the usual select", async ({ page, browser }) => {
+  await mockApp(page);
+  await page.goto("/marketplace");
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  for (const label of ["Breed", "Discipline", "Height (hands)"])
+    expect(await dialog.getByLabel(label).evaluate((s) => getComputedStyle(s).appearance)).not.toBe("base-select");
+  // On a phone the form's selects change, but the page's sort and filters don't.
+  const { context, page: phone } = await phoneForm(browser);
+  const others = await phone
+    .locator("select")
+    .evaluateAll((all) => all.filter((s) => !s.closest(".mk-form")).map((s) => getComputedStyle(s).appearance));
+  expect(others.length).toBeGreaterThan(0);
+  expect(others).not.toContain("base-select");
+  await context.close();
 });
 
 const SELLER = "5e11e700-0000-4000-8000-000000000001";

@@ -158,6 +158,15 @@ function Select({
   );
 }
 
+/** Whether one of this form's dropdown lists is open in the page (phones, see "Listing form dropdowns" in marketplace.css). */
+function listOpen() {
+  try {
+    return !!document.querySelector(".mk-form select:open");
+  } catch {
+    return false; // browsers without :open keep the phone's own picker
+  }
+}
+
 /** Add a horse to the marketplace, or edit one of your listings. */
 export default function ListingForm({
   editing,
@@ -182,6 +191,25 @@ export default function ListingForm({
   const [error, setError] = useState("");
   // New listings only: the seller ticks the Marketplace rules (MarketDisclaimer) before publishing. Not saved on the server yet.
   const [agreed, setAgreed] = useState(false);
+
+  // With an in-page dropdown list open, Escape or a tap outside it closes just the list (as the phone's own picker
+  // does), not the whole form. Checked as the key or tap starts, while the list is still open.
+  const listWasOpen = useRef(false);
+  useEffect(() => {
+    const note = (e: Event) => {
+      listWasOpen.current = (e.type === "pointerdown" || (e as globalThis.KeyboardEvent).key === "Escape") && listOpen();
+    };
+    document.addEventListener("pointerdown", note, true);
+    document.addEventListener("keydown", note, true);
+    return () => {
+      document.removeEventListener("pointerdown", note, true);
+      document.removeEventListener("keydown", note, true);
+    };
+  }, []);
+  const closeUnlessList = () => {
+    if (listWasOpen.current) listWasOpen.current = false;
+    else onClose();
+  };
 
   /* ----- Photos, videos and documents ----- */
   const [photos, setPhotos] = useState<MediaItem[]>([]);
@@ -271,7 +299,7 @@ export default function ListingForm({
 
   const title = editing ? `Edit ${editing.name}` : "List a horse";
   return (
-    <Modal label={title} className="modal-wide" onClose={busy ? () => undefined : onClose}>
+    <Modal label={title} className="modal-wide" onClose={busy ? () => undefined : closeUnlessList}>
       <DialogHead kicker="Marketplace" title={title} onClose={busy ? undefined : onClose} />
       <form className="dlg mk-form" onSubmit={submit} noValidate>
         {restored && !editing && (
@@ -291,7 +319,7 @@ export default function ListingForm({
             </button>
           </div>
         ) : (
-          <MediaManager items={photos} setItems={setPhotos} disabled={busy} />
+          <MediaManager items={photos} setItems={setPhotos} disabled={busy} layout="buttons" />
         )}
         <div className="mk-form-grid">
           <label htmlFor="mk-name" className="mk-span">
