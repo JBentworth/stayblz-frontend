@@ -20,7 +20,7 @@ export default function RaceYearStrip({ horseId }: { horseId: string }) {
       nominationsApi.horseSchedule(horseId).catch(() => [] as ScheduleItem[]),
       nominationsApi.suggestions(horseId).catch((reason) => {
         if (reason instanceof ApiError && reason.status === 404) return null;
-        return { eligible: [], unclear: [] };
+        return { eligible: [], unclear: [], gaps: [] };
       }),
     ])
       .then(([nominations, schedule, suggestions]) => {

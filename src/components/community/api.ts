@@ -507,6 +507,28 @@ export const SEX_LABELS: Record<HorseSex, string> = {
   gelding: "Gelding",
   ridgling: "Ridgling",
 };
+
+/**
+ * Racing age label. A female is a filly through 4 and a mare from 5.
+ * An intact male is a colt through 4 and a horse from 5. A gelding stays a gelding.
+ */
+export function racingSexLabel(sex: string, age: number | null): string {
+  const raw = sex.trim().toLowerCase();
+  if (!raw) return "";
+  if (raw === "gelding") return "Gelding";
+  if (raw === "ridgling") return "Ridgling";
+  const female = raw === "filly" || raw === "mare";
+  const intact = raw === "colt" || raw === "stallion" || raw === "horse";
+  if (female) {
+    if (age == null) return raw === "mare" ? "Mare" : "Filly";
+    return age <= 4 ? "Filly" : "Mare";
+  }
+  if (intact) {
+    if (age == null) return raw === "colt" ? "Colt" : "Horse";
+    return age <= 4 ? "Colt" : "Horse";
+  }
+  return SEX_LABELS[raw as HorseSex] || sex;
+}
 export const SURFACE_LABELS: Record<Surface, string> = { "": "—", dirt: "Dirt", turf: "Turf", synthetic: "Synthetic" };
 export const VISIBILITY_LABELS: Record<HorseVisibility, string> = {
   inherit: "Same as my inventory",

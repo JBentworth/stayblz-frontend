@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, nominationsApi, scheduleHorses, type RaceDetail, type ScheduleItem } from "./api";
 import { isPaid, siteName } from "./format";
-import { RacePaperwork } from "./Documents";
+import { RacePaperwork, YourCopies } from "./Documents";
 import RaceTimeline from "./RaceTimeline";
 import DeadlineReminders from "./DeadlineReminders";
 import { DeadlineFacts, LoadState, PayActions, SourceLine, VerifyNote } from "./ui";
+import StakeDream, { dreamFromDetail, heroOverlay } from "./StakeDream";
+import { TrackHero } from "./TrackVisual";
 import "./nominations.css";
 
 export default function RaceSheet() {
@@ -95,13 +97,21 @@ export default function RaceSheet() {
   return (
     <div className="nom">
       <header className="nom-head">
-        <Link className="nom-back" to="/nominations/calendar">
-          Calendar
+        <Link className="nom-back" to="/nominations?tab=shop">
+          Stakes
         </Link>
-        <p className="nom-kicker">{[race?.trackName, race?.year ? String(race.year) : "", race?.grade].filter(Boolean).join(" · ") || "Race"}</p>
-        <h1>{race?.name || "Race"}</h1>
-        {race?.distance ? <p className="nom-lead">{race.distance}</p> : null}
-        {race?.eligibilityNote ? <p className="nom-lead">{race.eligibilityNote}</p> : null}
+        {race ? (
+          <TrackHero
+            slug={race.trackSlug}
+            name={race.trackName || race.name}
+            state={race.state}
+            raceName={race.name}
+            seed={race.id}
+            large
+            overlay={heroOverlay(dreamFromDetail(race))}
+          />
+        ) : null}
+        {race ? <StakeDream race={dreamFromDetail(race)} onHero /> : <h1>Race</h1>}
       </header>
       <LoadState loading={!race && !error && !missing} error={error} onRetry={() => setAttempt((n) => n + 1)} />
       {race && (
@@ -117,14 +127,17 @@ export default function RaceSheet() {
           <RacePaperwork raceId={raceId} />
           {mine.flatMap((item) =>
             scheduleHorses(item).map((horse) => (
-              <DeadlineReminders key={`${horse.id}-${item.deadlineId}`} horseId={horse.id} deadlineId={item.deadlineId} />
+              <div key={`${horse.id}-${item.deadlineId}`}>
+                <YourCopies horseId={horse.id} raceId={raceId} />
+                <DeadlineReminders horseId={horse.id} deadlineId={item.deadlineId} />
+              </div>
             )),
           )}
           <ol className="nom-list">
             {race.deadlines.map((deadline) => (
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">
                 <DeadlineFacts {...deadline} />
-                <PayActions raceId={raceId} deadlineId={deadline.id} payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
+                <PayActions secondary raceId={raceId} deadlineId={deadline.id} payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
                 <SourceLine label={deadline.sourceLabel} url={deadline.sourceUrl} verifiedOn={deadline.lastVerifiedOn} line={deadline.sourceLine} />
               </li>
             ))}

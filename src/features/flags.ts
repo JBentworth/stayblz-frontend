@@ -37,6 +37,10 @@ export type FeatureFlags = {
   nominationChecks: boolean;
   /** Stable inventory uses the My horses cards. A missing key stays off. */
   stableInventoryCards: boolean;
+  /** Bulk verify of nomination drafts. On only when /api/features says true or "on". A missing key stays off. */
+  nominationsBulkVerify: boolean;
+  /** Track directory. On when /api/features sends nominationsHub true (the API sets that only if FEATURE_NOMINATIONS_HUB is exactly "on"). */
+  nominationsHub: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -61,6 +65,8 @@ const OFF: FeatureFlags = {
   nominationPay: false,
   nominationChecks: false,
   stableInventoryCards: false,
+  nominationsBulkVerify: false,
+  nominationsHub: false,
 };
 
 function flagOn(value: unknown) {
@@ -122,6 +128,12 @@ function readFlags(body: unknown): FeatureFlags {
     source.stableInventoryCards === "on" ||
     source.FEATURE_STABLE_INVENTORY_CARDS === true ||
     source.FEATURE_STABLE_INVENTORY_CARDS === "on";
+  next.nominationsBulkVerify =
+    source.nominationsBulkVerify === true ||
+    source.nominationsBulkVerify === "on" ||
+    source.NOMINATIONS_BULK_VERIFY === true ||
+    source.NOMINATIONS_BULK_VERIFY === "on";
+  next.nominationsHub = source.nominationsHub === true || source.FEATURE_NOMINATIONS_HUB === "on";
   return next;
 }
 

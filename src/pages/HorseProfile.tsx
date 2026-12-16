@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { fmtDay, zoneParts } from "../appTime";
 import {
-  SEX_LABELS,
+  racingSexLabel,
   SURFACE_LABELS,
   community,
   errorText,
@@ -168,7 +168,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const ownerActions = !barn?.client || horse.mine;
   const facts: [string, string][] = [
     ["Breed", horse.breed],
-    ["Sex", horse.sex ? SEX_LABELS[horse.sex] : ""],
+    ["Sex", horse.sex ? racingSexLabel(horse.sex, age) : ""],
     ["Age", age !== null ? `${age} (foaled ${horse.foaledYear})` : ""],
     ["Colour", horse.color],
     ["Sire", horse.sire],
@@ -259,7 +259,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             </div>
           )}
           <h1>{horse.name}</h1>
-          <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? SEX_LABELS[horse.sex] : ""].filter(Boolean).join(" · ")}</p>
+          <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
           {trainer && barn && (
             <div className="sg-stable-summary gx-glass">
               <StatusBadge status={horse.status} label={barn.status || undefined} />

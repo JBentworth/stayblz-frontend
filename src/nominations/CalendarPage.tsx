@@ -6,6 +6,7 @@ import { dayLabel, todayIso } from "./format";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { FilterChips, LoadState, NomEmpty, RaceLink, TypeFilters } from "./ui";
 import { eventGroup, eventLabel, type EventGroup, type EventKind } from "./format";
+import NominationsViews from "./NominationsViews";
 import ReminderSheet from "./ReminderSheet";
 import "./nominations.css";
 
@@ -79,9 +80,9 @@ export default function CalendarPage() {
             added += 1;
           }
           items = mergeEntries(items, page.items);
-          total = page.total;
+          total = page.total ?? races.length;
           setBoard({ races: races.slice(), items, total });
-          if (added === 0 || page.races.length === 0 || races.length >= total) return;
+          if (added === 0 || page.races.length === 0 || (page.total != null && races.length >= page.total)) return;
           offset += page.races.length;
         }
       } catch (reason) {
@@ -152,6 +153,7 @@ export default function CalendarPage() {
 
   return (
     <div className="nom">
+      <NominationsViews current="calendar" />
       <header className="nom-head">
         <p className="nom-kicker">Nominations</p>
         <h1>Calendar</h1>
@@ -192,7 +194,7 @@ export default function CalendarPage() {
         />
       </div>
       <LoadState loading={races === null && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
-      {paging && races && board && races.length < board.total ? (
+      {paging && races && board && board.total != null && races.length < board.total ? (
         <p className="nom-wait" role="status">
           Loading more races…
         </p>

@@ -12,7 +12,7 @@ import { isEarningsNote } from "./earningsNote";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
 import {
-  SEX_LABELS,
+  racingSexLabel,
   STATUS_LABELS,
   community,
   errorText,
@@ -236,8 +236,9 @@ export function HorseCard({
   profileTo?: string;
   trainer?: HorseCardTrainer;
 }) {
-  const age = horse.foaledYear ? `${new Date().getFullYear() - horse.foaledYear} yrs` : null;
-  const sex = horse.sex ? SEX_LABELS[horse.sex] : "";
+  const years = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
+  const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
+  const sex = horse.sex ? racingSexLabel(horse.sex, years) : "";
   const canEdit = !!showOwnerTools && !!onEdit;
   const href = profileTo || `/community/horses/${horse.id}`;
   const picture = photoUrl || (horse.coverImageId ? horseImageUrl(horse.coverImageId) : "");

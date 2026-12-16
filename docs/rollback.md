@@ -4,6 +4,26 @@
 
 While `qhCatalogs` is off, Sale catalogs says those pages are not turned on yet and still links the sale company. To take this down, revert this pull request.
 
+## Nominations hub
+
+`/nominations` is one hub with Shop, My nominations, Calendar, and Reminders (`tab` on the URL). Shop is the default when the member has no nomination. My nominations is the default once any horse is nominated or paid. `view=stakes` still opens Shop. `window=week` opens My nominations on Due soon, `window=unpaid` opens Unpaid, and `window=month` opens Calendar. Reminder lead times and channels for 2 days and day-of are stored in this browser at `stayblz.nominations.reminder-ui`. The account reminder route still stores 14, 7, and 1. No schema. Revert this pull request to restore the old schedule pills.
+
+## Stakes directory
+
+Shop is the stakes directory. Quarter Horse and Thoroughbred lists stay separate. The last breed is `stayblz.nominations.breed` in this browser and `breed` on the URL. Track and race photos live in `public/nominations/tracks` and `src/nominations/trackMedia.ts`. Set `hidden: true` on a row to drop that picture without deleting the file. There is no schema. To take the directory down, revert this pull request.
+
+## Nominations track directory
+
+`GET /api/features` reports `nominationsHub`. The Tracks tab and `/nominations/tracks/:id` stay hidden unless that value is true, or `FEATURE_NOMINATIONS_HUB` is exactly `on`. The API sets `nominationsHub` only when its own `FEATURE_NOMINATIONS_HUB` is exactly `on`. The Shop, My nominations, Calendar, and Reminders tabs stay as they are.
+
+The directory reads `GET /api/nominations/tracks?q=` and the track page reads `GET /api/nominations/tracks/:id`. A null link, phone, city, state, surface, bookkeeper, or Wikipedia source is left off the page. A null photo, or a photo with `takedown: true`, is pastel initials. The credit and licence render only when the payload sends them, and the licence line links to `creditUrl`. To take the directory down, set the flag off or revert this pull request. No schema.
+
+## Nomination search and verify all
+
+Member race search on `/nominations` follows the nominations calendar flag. It calls `GET /api/nominations/filters` and `GET /api/nominations/races` with `q`, `state`, and `track`. A missing filters route leaves the search box in place and shows no state chips.
+
+`nominationsBulkVerify` stays off until `/api/features` sets it to true or `on` (or `NOMINATIONS_BULK_VERIFY` to true or `on`). A missing key hides Verify all on `/admin/nominations`. While it is on, the page reads draft counts and runs `POST /api/admin/nominations/verify-bulk` with `dryRun: true` before one confirm (`dryRun: false`, `scope: "all_drafts"`). Undo calls `POST /api/admin/nominations/unverify-bulk` for that same scope. Turn the flag off and Verify all disappears. The frontend writes no schema. To remove the search and the verify-all screen, revert this pull request. The backend flag and its tables are described in the API repo's `docs/rollback.md` (`NOMINATIONS_BULK_VERIFY`, migration `202612230001_nomination_bulk_search`).
+
 ## Endless loaders
 
 Overview, Feeds, Sale catalogs, Stallions, Billing, Auctions, and the Stayblz Data meetings list give a data request about 8 seconds. After that, or after a busy server, the screen keeps the last answer it had and shows Try again. A missing `/api/features` key stays off, including `aiMarkings`. The v0.38 update does not say Quarter Horse catalog pages are on while `qhCatalogs` is off. To take this down, revert this pull request.

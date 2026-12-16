@@ -6,6 +6,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  padding-inline: 16px;
   color: var(--gx-text);
 }
 .nom *,
@@ -56,6 +57,70 @@
   align-items: center;
   min-width: 0;
 }
+.nom-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--gx-surface-strong) 72%, transparent);
+  border: 1px solid var(--gx-border);
+}
+.nom-tabs .nom-chip {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 6px;
+  overflow: visible;
+  white-space: normal;
+  line-height: 1.15;
+  height: auto;
+}
+.nom-breed {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--gx-surface-strong) 72%, transparent);
+  border: 1px solid var(--gx-border);
+}
+.nom-breed .nom-chip { width: 100%; }
+.nom-tab-full { display: none; }
+@media (min-width: 768px) {
+  .nom-tab-short { display: none; }
+  .nom-tab-full { display: inline; }
+}
+.nom-tabs .nom-chip[aria-selected="true"] {
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink);
+  border-color: transparent;
+}
+.nom-skel { display: flex; flex-direction: column; gap: 12px; }
+.nom-skel-card {
+  height: 96px;
+  border-radius: var(--gx-radius);
+  background: linear-gradient(90deg, var(--gx-field), color-mix(in srgb, var(--gx-accent-soft) 70%, var(--gx-field)), var(--gx-field));
+  background-size: 200% 100%;
+}
+.nom-fit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 8px 12px 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--gx-accent-soft);
+  color: var(--gx-text);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+.nom-horse-card h2 { margin: 0; font-size: 1.15rem; }
+.nom-race-rows, .nom-pills { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.nom-pills { flex-direction: row; flex-wrap: wrap; }
+.nom-remind-guide { display: flex; flex-direction: column; gap: 14px; }
+.nom-field { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.nom-field legend { font-weight: 750; }
 .nom-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .nom-chip,
 .nom-btn,
@@ -82,6 +147,7 @@
   text-align: center;
 }
 .nom-chip[aria-pressed="true"],
+.nom-chip[aria-current="page"],
 .nom-day.is-on {
   background: var(--gx-accent-soft);
   border-color: var(--gx-accent);
@@ -92,10 +158,24 @@
   border-color: transparent;
   color: var(--gx-accent-ink);
 }
+.nom a.nom-btn.nom-btn-quiet,
 .nom-btn-quiet {
   background: var(--gx-surface-strong);
   border-color: var(--gx-border-strong);
   color: var(--gx-text);
+}
+/* Same pastel glass primary as the rest of Stayblz: accent into accent-2, not a flat green fill. */
+.nom a.nom-btn.nom-btn-glass,
+.nom-btn.nom-btn-glass {
+  border-color: transparent;
+  color: var(--gx-accent-ink);
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  box-shadow: 0 8px 22px -10px var(--gx-accent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.nom a.nom-btn.nom-btn-glass:hover,
+.nom-btn.nom-btn-glass:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  filter: brightness(1.08);
 }
 .nom-btn:disabled,
 .nom-chip:disabled { opacity: 0.55; cursor: default; }
@@ -351,11 +431,119 @@
   gap: 2px;
 }
 .nom-day.is-out { opacity: 0.4; }
+.nom-day.is-today { box-shadow: inset 0 0 0 2px var(--gx-accent); background: var(--gx-accent-soft); }
+.nom-day.is-passed { color: var(--gx-muted); }
+.nom-day.is-passed .nom-dot { background: var(--gx-muted); }
+.nom-month.is-dots .nom-day-names { display: none; }
+.nom-month.is-dots .nom-day-dots { display: inline-flex; }
+.nom-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 12px;
+  flex: none;
+}
+.nom-thumb.is-lg { width: 72px; height: 72px; border-radius: 16px; }
+.nom-text-btn {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gx-text-2);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+}
+.nom-horse-rows { width: 100%; text-align: left; }
+.nom-horse-rows ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+.nom-horse-rows li {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--gx-field);
+  text-align: left;
+}
+.nom-horse-rows .nom-horse-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.nom-who { flex-direction: column; align-items: stretch; }
+.nom-who .nom-chip {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+.nom-horse-rows .nom-more-link {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gx-accent-2);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nom-filter-sheet {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  padding: 16px;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.nom-deadline-row { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.nom-deadline.is-passed { opacity: 0.72; }
+.nom-horse-block { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.nom-horse-pills { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.nom-horse-pills li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.nom-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 750;
+  background: color-mix(in srgb, var(--gx-accent-2) 16%, transparent);
+  white-space: nowrap;
+}
+.nom-pill.is-nominated,
+.nom-pill.is-paid { background: var(--gx-accent-soft); color: var(--gx-accent); }
 .nom-day-num { font-size: 0.85rem; line-height: 1; }
 .nom-day-names { display: none; }
 .nom-day-dots { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-height: 12px; max-width: 100%; min-width: 0; }
 .nom-day-dots small { font-size: 0.68rem; color: var(--gx-text); line-height: 1; }
-.nom-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gx-accent); }
+.nom-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gx-accent); }
+.nom-month.is-dots .nom-dot { width: 14px; height: 14px; }
+.nom-month.is-dots .nom-day-dots small { font-size: 0.8rem; font-weight: 750; }
 .nom-dot.is-unpaid { background: var(--gx-warn); }
 .nom-dot.is-paid { background: var(--gx-accent); }
 .nom-dot.is-deadlines { background: var(--gx-accent); }
@@ -449,8 +637,8 @@
     scroll-margin-top: calc(var(--gx-header-h, 58px) + 16px + env(safe-area-inset-top, 0px));
   }
   .nom:not(.nom-section) {
-    /* Room between the last card and the page footer. */
-    padding-bottom: 28px;
+    /* The phone tab bar is fixed. This keeps the timeline and the last card above it. */
+    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 28px);
   }
   .gx-main:has(.nom):not(:has(.cm-horse-page)) {
     /* Tab bar (86px) plus the home-indicator inset, then a gap so the last
@@ -470,6 +658,7 @@
   .nom-list { gap: 14px; }
 }
 @media (min-width: 1280px) {
+  .nom-tracks .nom-card { flex-direction: column; align-items: stretch; }
   .nom { max-width: 1040px; }
   .nom-card { flex-direction: row; align-items: flex-start; justify-content: space-between; }
   .nom-card .nom-pay,
@@ -647,6 +836,314 @@ a.nom-year-strip {
   padding: 14px;
   border-radius: 16px;
 }
+.nom-search,
+.nom-verify-all { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.nom-search-grid { display: grid; gap: 12px; min-width: 0; }
+.nom-search .nom-chip,
+.nom-verify-all .nom-chip { max-width: 100%; white-space: normal; line-height: 1.2; }
+.nom-search .st-glass-select-btn { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.nom-countline { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.nom-note { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.nom-verify-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nom-verify-list h3 { margin: 0; padding-inline: 14px; }
+.nom-search .nom-card,
+.nom-verify-all .nom-card { flex-direction: column; }
+.nom-preview-pdf { align-self: flex-start; max-width: 100%; }
+.nom-empty .nom-btn { align-self: flex-start; }
+
+@media (min-width: 768px) {
+  .nom-search-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; }
+  .nom-verify-list h3 { padding-inline: 18px; }
+}
+
+@media (max-width: 767px) {
+  .nom-search .nom-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .nom-search .nom-chip {
+    flex: none;
+    max-width: none;
+    white-space: nowrap;
+  }
+}
+
+.nom-stakes,
+.nom-dream,
+.nom-visual,
+.nom-track-page,
+.nom-featured-wrap,
+.nom-state-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.nom-visual { width: 100%; min-width: 0; }
+.nom-hero {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  margin: 0;
+  border-radius: 0;
+  background: linear-gradient(135deg, var(--gx-accent-soft), color-mix(in srgb, var(--gx-accent-2) 24%, var(--gx-surface-strong)));
+}
+.nom-hero.is-large { border-radius: var(--gx-radius); }
+.nom-hero > img,
+.nom-hero-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+.nom-hero .nom-logo {
+  position: static;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+.nom-hero-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  color: var(--gx-text);
+}
+.nom-hero-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11, 19, 36, 0.28) 0%, transparent 32%, rgba(11, 19, 36, 0.72) 100%);
+}
+.nom-hero-dream {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 12px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  color: #fff;
+  min-width: 0;
+}
+.nom-hero-dream .nom-purse {
+  color: #fff;
+  font-size: clamp(1.6rem, 5vw, 2.4rem);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
+}
+.nom-hero-dream .nom-purse span { color: rgba(255, 255, 255, 0.86); }
+.nom-hero-chips { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.nom-grade {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+.nom-hero-dream .nom-due {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--gx-text);
+  min-height: 32px;
+}
+.nom-hero-copy {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  color: #fff;
+  text-align: left;
+}
+.nom-hero-copy strong { display: block; font-size: 1.05rem; }
+.nom-hero-copy small { display: block; font-weight: 600; opacity: 0.92; }
+.nom-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 12px;
+  flex: none;
+}
+.nom-logo-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gx-text);
+  font-weight: 750;
+  background: linear-gradient(135deg, var(--gx-accent-soft), color-mix(in srgb, var(--gx-accent-2) 28%, white));
+}
+.nom-credit { margin: 0; font-size: 0.75rem; color: var(--gx-text-2); }
+.nom-credit a { color: inherit; }
+.nom-purse { margin: 0; font-size: 1.7rem; font-weight: 750; letter-spacing: -0.03em; line-height: 1.05; }
+.nom-purse span {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+  font-weight: 700;
+}
+.nom-due {
+  margin: 0;
+  align-self: flex-start;
+  max-width: 100%;
+  min-height: 44px;
+  height: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--gx-accent-soft);
+  color: var(--gx-text);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.nom-featured {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  max-width: 100%;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 4px;
+}
+.nom-feature {
+  flex: 0 0 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  scroll-snap-align: start;
+  min-height: 44px;
+  min-width: 0;
+}
+.nom-feature .nom-horse,
+.nom-feature .nom-dream,
+.nom-stake-card .nom-dream { padding-inline: 12px; }
+.nom-track-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.nom-track-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: 44px;
+}
+.nom-track-card .nom-visual { border-radius: var(--gx-radius) var(--gx-radius) 0 0; overflow: hidden; }
+.nom-track-card .nom-countline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  background: var(--gx-surface-strong);
+}
+.nom-stake-card { overflow: hidden; padding: 0 0 12px; }
+.nom-stake-card .nom-horse,
+.nom-stake-card .nom-meta { padding-inline: 12px; }
+
+@media (min-width: 768px) {
+  .nom-track-grid { grid-template-columns: 1fr 1fr; }
+  .nom-purse { font-size: 2.1rem; }
+}
+@media (min-width: 768px) {
+  .nom-featured.is-many .nom-feature { flex-basis: calc(50% - 18px); }
+}
+@media (min-width: 1280px) {
+  .nom-track-grid { grid-template-columns: 1fr 1fr 1fr; }
+  .nom-featured.is-many .nom-feature { flex-basis: calc(33.333% - 16px); }
+}
+@media (max-width: 767px) {
+  .nom-featured.is-many .nom-feature { flex-basis: calc(100% - 48px); }
+  .nom-stakes .nom-state-chips {
+    flex-wrap: wrap;
+    overflow: visible;
+    max-width: 100%;
+  }
+  .nom-stakes .nom-state-chips .nom-chip { flex: none; max-width: 100%; white-space: normal; }
+}
+
+.nom-track-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; min-width: 0; }
+.nom-tracks .nom-track-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px;
+  text-decoration: none;
+  color: inherit;
+  overflow: hidden;
+}
+.nom-tracks .nom-track-card img, .nom-tracks .nom-track-initials {
+  width: 112px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.nom-tracks .nom-track-initials {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink);
+  font-weight: 750;
+}
+.nom-tracks .nom-track-card strong, .nom-tracks .nom-track-card small { display: block; overflow-wrap: anywhere; }
+.nom-tracks .nom-track-card small { color: var(--gx-muted, inherit); font-weight: 500; }
+.nom-tracks .nom-chip, .nom-track-page .nom-btn { max-width: 100%; white-space: normal; }
+.nom-track-page { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.nom-track-page .nom-chips { min-width: 0; }
+.nom-track-page .nom-credit a { min-height: 44px; display: inline-flex; align-items: center; }
+.nom-track-page .nom-btn { max-width: 100%; white-space: normal; text-align: center; }
+.nom-track-days { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nom-track-days li { display: grid; gap: 2px; min-width: 0; }
+.nom-track-days a { min-height: 44px; display: inline-flex; align-items: center; }
+@media (min-width: 768px) {
+  .nom-track-list { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1280px) {
+  .nom-track-list { grid-template-columns: 1fr 1fr 1fr; }
+}
+@media (max-width: 900px) {
+  .nom-track-page { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 16px); }
+}
+
 @media (max-width: 900px) {
   .nom-payflow { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px); }
   .nom-payflow .nom-form-page { height: 132px; aspect-ratio: auto; }

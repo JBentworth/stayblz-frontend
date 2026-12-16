@@ -1,11 +1,21 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type PaymentStatus } from "./api";
 import { basisLabel, dayLabel, eventGroup, eventLabel, graceLabel, isPaid, moneyCents, paidLabel, siteName, type EventGroup, type EventKind } from "./format";
 import "./nominations.css";
 
-export function NomEmpty({ title, children }: { title: string; children: string }) {
+export function NomSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="nom-skel" role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="nom-skel-card" />
+      ))}
+    </div>
+  );
+}
+
+export function NomEmpty({ title, children, action }: { title: string; children: string; action?: ReactNode }) {
   return (
     <div className="nom-empty gx-glass">
       <span className="nom-empty-mark" aria-hidden="true">
@@ -13,6 +23,7 @@ export function NomEmpty({ title, children }: { title: string; children: string 
       </span>
       <h2>{title}</h2>
       <p>{children}</p>
+      {action}
     </div>
   );
 }
@@ -20,6 +31,7 @@ export function NomEmpty({ title, children }: { title: string; children: string 
 export function SourceLine({ label, url, verifiedOn, line }: { label: string; url: string; verifiedOn: string | null; line?: string }) {
   if (line) return <p className="nom-source">{line}</p>;
   const when = verifiedOn ? dayLabel(verifiedOn, "") : "";
+  if (!when && !label && !url) return null;
   return (
     <p className="nom-source">
       Source
@@ -32,7 +44,7 @@ export function SourceLine({ label, url, verifiedOn, line }: { label: string; ur
           </a>
         </>
       ) : null}
-      {when ? ` · Last verified ${when}` : " · Last verified not recorded"}
+      {when ? ` · Last verified ${when}` : ""}
     </p>
   );
 }
@@ -51,6 +63,10 @@ type PayProps = {
   status: PaymentStatus;
   canMark?: boolean;
   onMarked?: () => void;
+  /** Glass secondary. The race page already has Nominate & pay as the primary action. */
+  secondary?: boolean;
+  /** Gradient primary. Mine uses this for Pay. */
+  glass?: boolean;
 };
 
 /**
@@ -58,7 +74,7 @@ type PayProps = {
  * then one tap records that they paid. With no verified URL, only the stored payee
  * and how-to-pay text are shown.
  */
-export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl, howToPay, status, canMark, onMarked }: PayProps) {
+export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl, howToPay, status, canMark, onMarked, secondary, glass }: PayProps) {
   const flags = useFeatures();
   const [asked, setAsked] = useState(!paymentUrl);
   const [busy, setBusy] = useState(false);
@@ -87,7 +103,9 @@ export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl,
     if (horseId) query.set("horseId", horseId);
     return (
       <div className="nom-pay">
-        <Link className="nom-btn" to={`/nominations/races/${raceId}/pay?${query}`}>Pay</Link>
+        <Link className={secondary ? "nom-btn nom-btn-quiet" : glass ? "nom-btn nom-btn-glass" : "nom-btn"} to={`/nominations/races/${raceId}/pay?${query}`}>
+          Pay
+        </Link>
       </div>
     );
   }
@@ -95,7 +113,7 @@ export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl,
   return (
     <div className="nom-pay">
       {paymentUrl && payeeName ? (
-        <a className="nom-btn" href={paymentUrl} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>
+        <a className={glass ? "nom-btn nom-btn-glass" : "nom-btn"} href={paymentUrl} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>
           Pay {payeeName}
         </a>
       ) : (
@@ -235,7 +253,7 @@ export function LoadState({ loading, error, onRetry }: { loading: boolean; error
         </button>
       </p>
     );
-  if (loading) return <p className="nom-wait" role="status">Loading…</p>;
+  if (loading) return <NomSkeleton />;
   return null;
 }
 
