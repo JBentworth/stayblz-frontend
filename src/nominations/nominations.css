@@ -1277,6 +1277,39 @@ a.nom-year-strip {
 }
 .nom-tile svg { flex: none; color: var(--gx-accent); }
 .nom-tile span { min-width: 0; overflow-wrap: anywhere; }
+.nom-contacts { display: grid; gap: 10px; min-width: 0; }
+.nom-contact-group { display: grid; gap: 8px; min-width: 0; }
+.nom-contact-group h3 { margin: 4px 0 0; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gx-muted, inherit); }
+.nom-contact {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface-strong) 88%, transparent);
+}
+.nom-contact strong, .nom-contact p { margin: 0; overflow-wrap: anywhere; }
+.nom-contact-hours, .nom-contact-address { color: var(--gx-muted, inherit); font-size: 0.92rem; }
+.nom-contact-actions { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; overflow-x: auto; }
+.nom-contact-actions a {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-strong);
+  color: var(--gx-text);
+  text-decoration: none;
+  font-weight: 700;
+}
+.nom-contact-actions svg { flex: none; color: var(--gx-accent); }
+.nom-contact-source { min-height: 44px; display: inline-flex; align-items: center; color: var(--gx-muted, inherit); font-size: 0.82rem; }
 .nom-track-page { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .nom-track-page section { display: grid; gap: 8px; min-width: 0; }
 .nom-track-page section h2 { margin: 0; font-size: 1.05rem; }

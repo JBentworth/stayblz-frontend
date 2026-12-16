@@ -220,6 +220,19 @@ export type HubRaceDay = {
 export type HubDeadline = { id: string | null; label: string | null; dueOn: string | null };
 export type HubStake = { id: string; name: string; deadlines: HubDeadline[] };
 
+/** One person or desk on a track. Null fields are omitted by the API and stay null here. */
+export type HubContact = {
+  role: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  fax: string | null;
+  address: string | null;
+  hours: string | null;
+  sourceUrl: string | null;
+  lastVerified: string | null;
+};
+
 /** Wikipedia article URLs for city, state, and surfaces. Null when that fact was not read. */
 export type HubSources = {
   city: string | null;
@@ -252,6 +265,8 @@ export type HubTrack = HubTrackCard & {
   sources: HubSources | null;
   upcomingStakes: HubStake[];
   lastVerified: string | null;
+  /** Empty when an older API omits `contacts`. */
+  contacts: HubContact[];
 };
 
 export type NomFilters = {
@@ -829,6 +844,28 @@ function hubCard(value: unknown): HubTrackCard | null {
   };
 }
 
+function hubContact(value: unknown): HubContact | null {
+  const raw = bag(value);
+  const contact: HubContact = {
+    role: orNull(raw.role) ?? "",
+    name: orNull(raw.name),
+    phone: orNull(raw.phone),
+    email: orNull(raw.email),
+    fax: orNull(raw.fax),
+    address: orNull(raw.address),
+    hours: orNull(raw.hours),
+    sourceUrl: orUrl(raw.sourceUrl),
+    lastVerified: orNull(raw.lastVerified),
+  };
+  const shown = contact.name || contact.phone || contact.email || contact.fax || contact.address || contact.hours;
+  return shown ? contact : null;
+}
+
+function hubContacts(value: unknown): HubContact[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(hubContact).filter((item): item is HubContact => !!item);
+}
+
 function hubDetail(value: unknown): HubTrack | null {
   const card = hubCard(value);
   if (!card) return null;
@@ -847,6 +884,7 @@ function hubDetail(value: unknown): HubTrack | null {
     sources: hubSources(raw.sources),
     upcomingStakes: list(raw.upcomingStakes).map(hubStake).filter((item): item is HubStake => !!item && !!item.name),
     lastVerified: orNull(raw.lastVerified),
+    contacts: hubContacts(raw.contacts),
   };
 }
 

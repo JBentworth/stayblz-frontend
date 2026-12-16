@@ -5,6 +5,7 @@ import PageLoading from "../components/ui/PageLoading";
 import { ApiError, nominationsApi, scheduleHorses, type ExtraReminder, type HubTrack } from "./api";
 import { dayLabel } from "./format";
 import { displayTrackName, TrackBanner } from "./HubPhoto";
+import TrackContacts from "./TrackContacts";
 import TrackDirectory from "./TrackDirectory";
 
 const LINKS: { key: keyof HubTrack; label: string; icon: IconName }[] = [
@@ -170,6 +171,7 @@ export default function TrackPage() {
           ) : null}
         </div>
       ) : null}
+      <TrackContacts contacts={track.contacts} />
       <section>
         <h2>Upcoming race days</h2>
         {track.nextRaceDays.length ? (
