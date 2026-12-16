@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
+import { useFeatures } from "../../features/flags";
 import {
   catalogHitLine,
   catalogHitPath,
   followCatalogSearch,
   loadRecentCatalogs,
+  officialLinkLabel,
   THOROUGHBRED_HOUSES,
   QUARTER_HORSE_HOUSES,
+  type CatalogConflict,
   type CatalogSearchHit,
 } from "./saleCatalog";
 import "./saleCatalog.css";
@@ -15,8 +18,11 @@ import "./saleCatalog.css";
 /** Member landing for sale catalogs. A bare address is a search, never a dead end. */
 export default function CatalogLanding() {
   const { user, loading } = useAuth();
+  const flags = useFeatures();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [conflict, setConflict] = useState<CatalogConflict | null>(null);
   const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState("");
   const [recent, setRecent] = useState<CatalogSearchHit[] | null>(null);
@@ -47,6 +53,8 @@ export default function CatalogLanding() {
     setChecking(true);
     setTrouble(false);
     setHits(null);
+    setSuggestions([]);
+    setConflict(null);
     setSearchError("");
     setSearched(name);
     try {
@@ -54,7 +62,11 @@ export default function CatalogLanding() {
         const waiting = found.resolveStatus === "pending" || found.resolveStatus === "error";
         setChecking(waiting);
         setTrouble(found.resolveStatus === "error");
-        if (!waiting) setHits(found.results);
+        if (!waiting) {
+          setHits(found.results);
+          setSuggestions(found.suggestions);
+          setConflict(found.conflict);
+        }
       });
     } catch (error) {
       setHits([]);
@@ -122,12 +134,37 @@ export default function CatalogLanding() {
           ))}
         </ul>
       )}
+      {conflict && (
+        <section className="sc-lookup gx-glass" aria-labelledby="sc-conflict-title">
+          <h2 id="sc-conflict-title">This page can't be shown accurately</h2>
+          <p>{conflict.name ? `${conflict.name} is listed in catalogs that disagree.` : "Two catalogs disagree on this horse."} The official catalog is the place to read it.</p>
+          <div className="sc-official">
+            {conflict.sources.map((link) => (
+              <a key={link.url} className="sc-tap" href={link.url} target="_blank" rel="noreferrer">{officialLinkLabel(link)}</a>
+            ))}
+          </div>
+        </section>
+      )}
       {(checking || trouble) && <p className="sc-lookup-status" role="status">Checking sale catalogs…</p>}
       {trouble && <button type="button" className="sc-tap" onClick={() => void search(searched || q)}>Try again</button>}
       {hits && !hits.length && !busy && !checking && !trouble && !searchError && (
         <section className="sc-lookup gx-glass">
           <h2>Nothing matched</h2>
           <p>Check the spelling, or search by the dam. A catalog page may use the sale name instead of the horse's name.</p>
+          {suggestions.length > 0 && (
+            <div className="sc-find-links">
+              <p>Try one of these</p>
+              {suggestions.slice(0, 5).map((item) => (
+                <button key={item} type="button" className="sc-tap is-quiet" onClick={() => { setQ(item); void search(item); }}>{item}</button>
+              ))}
+            </div>
+          )}
+          <p>Official catalogs</p>
+          <div className="sc-find-links is-catalogs">
+            {THOROUGHBRED_HOUSES.map((sale) => (
+              <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
+            ))}
+          </div>
         </section>
       )}
       {!recentHidden && (
@@ -157,7 +194,7 @@ export default function CatalogLanding() {
             <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
           ))}
         </div>
-        <p>Quarter Horse</p>
+        <p>{flags.qhCatalogs ? "Quarter Horse" : "Quarter Horse catalog pages aren't available. These open the sale company's site."}</p>
         <div className="sc-find-links is-catalogs">
           {QUARTER_HORSE_HOUSES.map((sale) => (
             <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>

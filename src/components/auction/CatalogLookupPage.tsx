@@ -9,7 +9,9 @@ import {
   dollars,
   fetchCatalogHipPage,
   loadCatalogHip,
+  QUARTER_HORSE_HOUSES,
   settleCatalogHip,
+  THOROUGHBRED_HOUSES,
   unlockCatalogHip,
   type CatalogSuggestion,
   type SaleCatalogPage,
@@ -29,7 +31,7 @@ export default function CatalogLookupPage() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [page, setPage] = useState<SaleCatalogPage | null>(null);
   const [built, setBuilt] = useState<StayblzBuiltPage | null>(null);
-  const [failure, setFailure] = useState({ message: "", afterPay: false });
+  const [failure, setFailure] = useState({ message: "", afterPay: false, withheld: false, officialUrl: "" });
   const [quote, setQuote] = useState<UnlockQuote | null>(null);
   const [sheet, setSheet] = useState(false);
   const [payError, setPayError] = useState("");
@@ -47,7 +49,7 @@ export default function CatalogLookupPage() {
     setQuote(null);
     setSheet(false);
     setKept(false);
-    setFailure({ message: "", afterPay: false });
+    setFailure({ message: "", afterPay: false, withheld: false, officialUrl: "" });
     loadCatalogHip(hipId, controller.signal)
       .then((preview) => {
         if (controller.signal.aborted) return;
@@ -92,13 +94,18 @@ export default function CatalogLookupPage() {
             await new Promise((resolve) => window.setTimeout(resolve, result.waitMs ?? 1500));
             continue;
           }
-          setFailure({ message: result.message, afterPay: false });
+          setFailure({
+            message: result.message,
+            afterPay: false,
+            withheld: !!result.withheld,
+            officialUrl: result.officialUrl || "",
+          });
           setPhase("failed");
           return;
         }
       } catch (error) {
         if (stopped || controller.signal.aborted) return;
-        setFailure({ message: error instanceof Error ? error.message : "We couldn't open this catalog page.", afterPay: false });
+        setFailure({ message: error instanceof Error ? error.message : "We couldn't open this catalog page.", afterPay: false, withheld: false, officialUrl: "" });
         setPhase("failed");
       }
     })();
@@ -136,7 +143,7 @@ export default function CatalogLookupPage() {
       setPhase("building");
       setAttempt((n) => n + 1);
     } else {
-      setFailure({ message: "No charge. This catalog page didn't open.", afterPay: true });
+      setFailure({ message: "No charge. This catalog page didn't open.", afterPay: true, withheld: false, officialUrl: "" });
       setPhase("failed");
     }
   }
@@ -209,7 +216,11 @@ export default function CatalogLookupPage() {
         <CatalogGiveUp message="This catalog page is taking too long to open." onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
-      {phase === "failed" && (
+      {phase === "failed" && failure.withheld && (
+        <WithheldLookup message={failure.message} officialUrl={failure.officialUrl} />
+      )}
+
+      {phase === "failed" && !failure.withheld && (
         <CatalogGiveUp message={failure.message || "This catalog page didn't open."} onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
@@ -246,6 +257,28 @@ export default function CatalogLookupPage() {
         />
       )}
     </article>
+  );
+}
+
+function WithheldLookup({ message, officialUrl }: { message: string; officialUrl: string }) {
+  const quarterHorse = /quarter horse/i.test(message);
+  const houses = quarterHorse ? QUARTER_HORSE_HOUSES : THOROUGHBRED_HOUSES;
+  const copy = quarterHorse
+    ? "Quarter Horse catalog pages aren't available. The sale company's catalog is the place to read this horse."
+    : message || "This catalog page can't be shown accurately.";
+  return (
+    <section className="sc-lookup gx-glass sc-withheld-card" aria-labelledby="sc-withheld-lookup">
+      <h1 id="sc-withheld-lookup">This page can't be shown accurately</h1>
+      <p>{copy}</p>
+      {officialUrl ? (
+        <a className="sc-tap" href={officialUrl} target="_blank" rel="noreferrer">Official catalog</a>
+      ) : null}
+      <div className="sc-official">
+        {houses.map((sale) => (
+          <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
+        ))}
+      </div>
+    </section>
   );
 }
 
