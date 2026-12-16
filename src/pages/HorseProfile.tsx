@@ -153,7 +153,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     },
     { starts: records.length, wins: 0, places: 0, shows: 0, lastRace: null as string | null },
   );
-  const earningsCents = horse.stats.earningsCents;
+  const earningsCents = horse.stats?.earningsCents ?? null;
   const urls = images.map((i) => horseImageUrl(i.id));
   const current = images[active];
   const photoUrl = current ? urls[active] : "";

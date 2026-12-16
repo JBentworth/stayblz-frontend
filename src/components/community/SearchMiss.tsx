@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api } from "../../api";
+import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { auctionExamplesEnabled } from "../auction/api";
-import { catalogSearchFrom } from "../auction/saleCatalog";
+import { catalogSearchFrom, QUARTER_HORSE_HOUSES, THOROUGHBRED_HOUSES } from "../auction/saleCatalog";
 import { community, type HorseInput } from "./api";
 import "./search-miss.css";
 
@@ -91,7 +92,9 @@ const BREEDS = [
  * Shown when a search matches nothing. Add is one tap, a breed chip is the second, Save is the third.
  */
 export default function SearchMiss({ query }: { query: string }) {
+  const flags = useFeatures();
   const text = query.trim();
+  const houses = flags.qhCatalogs ? [...THOROUGHBRED_HOUSES, ...QUARTER_HORSE_HOUSES] : THOROUGHBRED_HOUSES;
   const [hints, setHints] = useState<NameHint[]>([]);
   const [adding, setAdding] = useState(false);
   const [breed, setBreed] = useState("");
@@ -216,6 +219,16 @@ export default function SearchMiss({ query }: { query: string }) {
         <li>Try sire and dam, e.g. Omaha Beach Blenheim Palace</li>
         <li>Search a hip: Hip 155 Fasig</li>
       </ul>
+      {catalogScreensOn(flags) && (
+        <div className="sm-mean">
+          <p>Official catalogs</p>
+          <div className="sm-chips">
+            {houses.map((sale) => (
+              <a key={sale.name} className="sm-chip" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
+            ))}
+          </div>
+        </div>
+      )}
       {error && <p className="form-error" role="alert">{error}</p>}
       {toast && <p className="sm-toast" role="status">{toast}</p>}
     </section>
