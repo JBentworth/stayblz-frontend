@@ -303,6 +303,36 @@ test("phones: the chat follows the visible area above the keyboard; the tab bar 
     })
     .toBeLessThanOrEqual(421);
 
+  // iPhone (html.ios, set by src/viewport.ts): the ^ ˅ ✓ bar floats over the bottom of that area.
+  // The words being typed stay above it. Two lines, and neither one sits in the bar.
+  // Set the value without focusing: focus would make viewport.ts treat the desktop viewport as "keyboard down".
+  const typed = "Gallops at six\nBring the saddle";
+  await page.evaluate((value) => {
+    document.documentElement.classList.add("ios");
+    const el = document.querySelector(".mx-compose-field textarea");
+    if (!(el instanceof HTMLTextAreaElement)) return;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    setter?.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }, typed);
+  await expect(box(page)).toHaveValue(typed);
+  const typedField = page.locator(".mx-compose-field textarea");
+  await expect
+    .poll(async () => {
+      const paneBox = (await pane.boundingBox())!;
+      const text = (await typedField.boundingBox())!;
+      return Math.round(paneBox.y + paneBox.height - (text.y + text.height));
+    })
+    .toBeGreaterThanOrEqual(56);
+  const uncovered = await page.evaluate(() => {
+    const el = document.querySelector(".mx-compose-field textarea");
+    if (!(el instanceof HTMLTextAreaElement)) return false;
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return hit === el;
+  });
+  expect(uncovered).toBe(true);
+
   // Keyboard down again: back to the whole screen.
   await page.evaluate(() => document.documentElement.classList.remove("kb-open"));
   await expect.poll(async () => Math.round((await pane.boundingBox())!.height)).toBe(844);
