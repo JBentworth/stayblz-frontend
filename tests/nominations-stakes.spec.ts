@@ -184,7 +184,7 @@ test("stakes stay split by breed and a stake is three taps", async ({ page }) =>
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/nominations");
   await expect(page.getByRole("tab", { name: "Shop" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { name: "Stakes", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find a stake" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Quarter Horse" })).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/breed=quarter_horse/);
   await expect(page.getByText("Champion of Champions").first()).toBeVisible();

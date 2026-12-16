@@ -188,7 +188,7 @@ test("shop reaches nominate and pay in three taps", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/nominations?tab=shop&breed=quarter_horse");
   await expect(page.getByRole("tab", { name: "Shop" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { name: "Stakes", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find a stake" })).toBeVisible();
   await shot(page, "nominations-tab-shop-390");
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-tab-shop-1440");
@@ -229,9 +229,9 @@ test("my nominations filters, calendar months, and reminders persist", async ({ 
   await expect(page.getByText("Nothing falls on this day")).toHaveCount(0);
   const calendarCalls = hits.slice(beforeCalendar).filter((hit) => hit.includes("/api/nominations/my-schedule"));
   expect(calendarCalls).toHaveLength(1);
-  await page.getByRole("button", { name: "12 of your horses eligible" }).click();
-  await expect(page.locator("#nom-panel-calendar").getByText("Aintnoloveinoaklahoma")).toBeVisible();
-  await expect(page.getByText("Eligible · not nominated").first()).toBeVisible();
+  await expect(page.locator("#nom-panel-calendar").getByText("Aintnoloveinoaklahoma").first()).toBeVisible();
+  await expect(page.getByText("12 eligible · not nominated").first()).toBeVisible();
+  await page.getByRole("button", { name: "+9 more" }).click();
   await shot(page, "nominations-tab-calendar-390");
   const beforeNext = hits.length;
   await page.getByRole("button", { name: "Next" }).click();
@@ -337,7 +337,7 @@ test("throttled phone profile stays inside the time budget", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Reminders" })).toBeVisible();
   const started = await page.evaluate(() => performance.now());
   await page.getByRole("tab", { name: "Shop" }).click();
-  await expect(page.getByRole("heading", { name: "Stakes", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find a stake" })).toBeVisible();
   const elapsed = await page.evaluate((start) => performance.now() - start, started);
   console.log(`PERF cached-tab-switch-ms ${elapsed.toFixed(1)}`);
   expect(elapsed).toBeLessThan(300);

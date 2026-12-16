@@ -38,11 +38,14 @@ function RaceOffer({
     <li className="nom-card gx-glass">
       <p className="nom-horse">{item.raceName}</p>
       <p className="nom-meta">{[item.trackName, item.year ? String(item.year) : ""].filter(Boolean).join(" · ")}</p>
-      {item.reasons.map((reason) => (
-        <p key={reason} className="nom-reason">
-          {suggestionReason(reason, item.fixes)}
-        </p>
-      ))}
+      {item.summary ? <p className="nom-meta">{item.summary}</p> : null}
+      {item.reasons
+        .filter((reason) => !item.summary || !/^breed is /i.test(reason))
+        .map((reason) => (
+          <p key={reason} className="nom-reason">
+            {suggestionReason(reason, item.fixes)}
+          </p>
+        ))}
       {item.fixes.map((fix) => (
         <Link key={`${fix.field}-${fix.label}`} className="nom-btn nom-btn-quiet" to={horseFieldHref(fix.horseId, fix.field)}>
           {fix.label}
@@ -51,7 +54,7 @@ function RaceOffer({
       {pointed ? (
         <p className="nom-state is-paid">Pointed at this race</p>
       ) : (
-        <button type="button" className="nom-btn" onClick={() => void point()} disabled={busy}>
+        <button type="button" className="nom-btn nom-btn-glass" onClick={() => void point()} disabled={busy}>
           {busy ? "Saving…" : "Point to this race"}
         </button>
       )}
@@ -139,17 +142,28 @@ export default function SuggestedRaces({ horseId, horseName }: { horseId: string
   }, [horseId, attempt]);
 
   if (hidden) return null;
-  const empty = data && data.eligible.length === 0 && data.unclear.length === 0;
+  const missing = (data?.gaps ?? []).filter((gap) => gap.field === "breed" || gap.field === "sex" || gap.field === "foaledYear" || gap.field === "foalYear");
+  const empty = data && !missing.length && data.eligible.length === 0 && data.unclear.length === 0;
 
   return (
     <section className="nom nom-section cm-card gx-glass" id="suggested-races" aria-labelledby="nom-suggest-title">
       <h2 id="nom-suggest-title">Suggested races</h2>
       <p className="nom-lead">From {horseName}'s profile. Nothing here asks you to type the horse again.</p>
       <LoadState loading={!data && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
+      {missing.length > 0 && (
+        <div className="nom-gap">
+          <p className="nom-lead">
+            Add {missing.map((gap) => gap.label.replace(/^Add /i, "").replace(/ to check eligibility$/i, "")).join(", ")} before this list can show races {horseName} can run.
+          </p>
+          <Link className="nom-btn nom-btn-glass" to={horseFieldHref(missing[0].horseId || horseId, missing[0].field)}>
+            {missing[0].label || "Add it"}
+          </Link>
+        </div>
+      )}
       {empty && (
         <p className="nom-lead">No race suggestions yet. Open the calendar and point {horseName} at a race yourself.</p>
       )}
-      {data && data.eligible.length > 0 && (
+      {data && !missing.length && data.eligible.length > 0 && (
         <SuggestionGroup
           title="Eligible"
           items={data.eligible}
@@ -159,7 +173,7 @@ export default function SuggestedRaces({ horseId, horseName }: { horseId: string
           onPoint={(id) => setPointed((list) => [...list, id])}
         />
       )}
-      {data && data.unclear.length > 0 && (
+      {data && !missing.length && data.unclear.length > 0 && (
         <SuggestionGroup
           title="Eligibility unclear"
           note="These stay listed. A missing profile detail is one tap away."
@@ -170,7 +184,7 @@ export default function SuggestedRaces({ horseId, horseName }: { horseId: string
           onPoint={(id) => setPointed((list) => [...list, id])}
         />
       )}
-      {data && data.eligible.length === 0 && data.unclear.length > 0 && (
+      {data && !missing.length && data.eligible.length === 0 && data.unclear.length > 0 && (
         <p className="nom-lead">Nothing is a clear fit until the missing detail is on the profile.</p>
       )}
     </section>

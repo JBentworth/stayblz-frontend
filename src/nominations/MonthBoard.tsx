@@ -143,7 +143,7 @@ export default function MonthBoard({
                   {(dots ? rows.slice(0, 2) : groups.map((group) => rows.find((row) => eventGroup(row.kind ?? "deadline") === group)!)).map((row) => (
                     <i key={row.key} className={`nom-dot is-${eventGroup(row.kind ?? "deadline")}`} />
                   ))}
-                  {extra > 0 ? <small>+{extra}</small> : dots ? null : <small>{rows.length}</small>}
+                  {dots ? <small>{rows.length}</small> : extra > 0 ? <small>+{extra}</small> : <small>{rows.length}</small>}
                 </span>
               ) : (
                 <span className="nom-day-dots nom-day-gap"> </span>

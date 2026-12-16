@@ -6,7 +6,6 @@ import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
 import { dayLabel, horseLabel, inWindow, isPaid, moneyCents, todayIso } from "./format";
 import MonthBoard, { type CalItem } from "./MonthBoard";
-import RaceSearch from "./RaceSearch";
 import { loadMonth, loadSchedule, peekSchedule } from "./scheduleCache";
 import StakesDirectory from "./StakesDirectory";
 import { thumbForTrack } from "./trackMedia";
@@ -16,11 +15,11 @@ import "./nominations.css";
 type TabId = "shop" | "mine" | "calendar" | "reminders";
 type ChipId = "soon" | "unpaid" | "trials" | "finals";
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: "shop", label: "Shop" },
-  { id: "mine", label: "My nominations" },
-  { id: "calendar", label: "Calendar" },
-  { id: "reminders", label: "Reminders" },
+const TABS: { id: TabId; short: string; full: string }[] = [
+  { id: "shop", short: "Shop", full: "Shop" },
+  { id: "mine", short: "Mine", full: "My nominations" },
+  { id: "calendar", short: "Calendar", full: "Calendar" },
+  { id: "reminders", short: "Alerts", full: "Reminders" },
 ];
 
 const CHIPS: { id: ChipId; label: string }[] = [
@@ -310,12 +309,14 @@ export default function NominationsHub() {
             type="button"
             role="tab"
             className="nom-chip"
+            aria-label={item.full}
             aria-selected={tab === item.id}
             aria-controls={`nom-panel-${item.id}`}
             tabIndex={tab === item.id || (!tab && item.id === "shop") ? 0 : -1}
             onClick={() => select(item.id)}
           >
-            {item.label}
+            <span className="nom-tab-short">{item.short}</span>
+            <span className="nom-tab-full">{item.full}</span>
           </button>
         ))}
       </div>
@@ -348,7 +349,6 @@ function Shop({ fits, ready }: { fits: Record<string, number>; ready: boolean })
   if (!ready) return <NomSkeleton />;
   return (
     <div className="nom-panel">
-      <RaceSearch />
       <StakesDirectory fits={fits} />
     </div>
   );
@@ -428,9 +428,11 @@ function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded:
                   <RaceLine key={`${race.raceId}-${race.deadlineId}-${race.eventKind}`} race={race} />
                 ))}
               </ul>
-              <Link className="nom-link" to={`/nominations?tab=shop&horse=${card.id}`}>
-                Eligible races ({card.eligible})
-              </Link>
+              {card.eligible > 0 ? (
+                <Link className="nom-link" to={`/nominations?tab=shop&horse=${card.id}`}>
+                  Eligible races ({card.eligible})
+                </Link>
+              ) : null}
             </li>
           ))}
         </ol>
@@ -446,7 +448,7 @@ function RaceLine({ race }: { race: RaceRow }) {
   return (
     <li>
       <div className="nom-deadline-row">
-        {thumb ? <img className="nom-thumb" src={thumb} alt="" width={44} height={44} /> : null}
+        {thumb ? <img className="nom-thumb is-lg" src={thumb} alt="" width={72} height={72} /> : null}
         <div>
           <Link className="nom-link" to={`/nominations/races/${race.raceId}`}>{race.raceName}</Link>
           <p className="nom-pills">
@@ -454,7 +456,7 @@ function RaceLine({ race }: { race: RaceRow }) {
             {due ? <span className="nom-pill">{due}</span> : null}
           </p>
           {race.deadlineId ? (
-            <button type="button" className="nom-btn nom-btn-quiet" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            <button type="button" className="nom-text-btn" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
               {open ? "Hide copies and reminders" : "Copies and reminders"}
             </button>
           ) : null}
@@ -470,6 +472,7 @@ function RaceLine({ race }: { race: RaceRow }) {
               howToPay={race.howToPay}
               status={race.paymentStatus}
               canMark
+              glass
             />
           ) : null}
         </div>
@@ -544,9 +547,40 @@ function CalendarPanel() {
   );
 }
 
+function horseStatusLine(status: ScheduleItem["eligibleHorses"][number]["status"]): string {
+  if (status === "paid") return "Paid";
+  if (status === "nominated") return "Nominated";
+  return "eligible · not nominated";
+}
+
+function HorseRows({ horses }: { horses: ScheduleItem["eligibleHorses"] }) {
+  const [more, setMore] = useState(false);
+  const counts = new Map<string, number>();
+  for (const horse of horses) counts.set(horse.status, (counts.get(horse.status) ?? 0) + 1);
+  const usual = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "eligible";
+  const shown = more ? horses : horses.slice(0, 3);
+  const rest = horses.length - shown.length;
+  return (
+    <div className="nom-horse-rows">
+      <p className="nom-meta">{horses.length} {horseStatusLine(usual as "eligible" | "nominated" | "paid")}</p>
+      <ul>
+        {shown.map((horse) => (
+          <li key={`${horse.id}-${horse.name}`}>
+            <span className="nom-avatar" aria-hidden="true">{horse.name.slice(0, 1).toUpperCase()}</span>
+            <span>{horse.name}</span>
+            {horse.status !== usual ? <span className={`nom-pill is-${horse.status}`}>{horse.status === "paid" ? "Paid" : horse.status === "nominated" ? "Nominated" : "Eligible"}</span> : null}
+          </li>
+        ))}
+      </ul>
+      {rest > 0 ? (
+        <button type="button" className="nom-text-btn" onClick={() => setMore(true)}>+{rest} more</button>
+      ) : null}
+    </div>
+  );
+}
+
 function DayDeadline({ item, thumb }: { item: ScheduleItem; thumb?: string }) {
   const { nominationPay } = useFeatures();
-  const [open, setOpen] = useState(false);
   const count = item.horseCount || item.eligibleHorses.length;
   const amount = item.amountCents != null ? moneyCents(item.amountCents) : "";
   return (
@@ -556,23 +590,7 @@ function DayDeadline({ item, thumb }: { item: ScheduleItem; thumb?: string }) {
         <div className="nom-card-main">
           <h3>{item.raceName || "Race"}</h3>
           <p className="nom-meta">{[item.trackName, item.label, amount].filter(Boolean).join(" · ")}</p>
-          {count > 0 ? (
-            <button type="button" className="nom-chip" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-              {count} of your horses eligible
-            </button>
-          ) : null}
-          {open ? (
-            <ul className="nom-horse-pills">
-              {item.eligibleHorses.map((horse) => (
-                <li key={`${horse.id}-${horse.name}`}>
-                  <span>{horse.name}</span>
-                  <span className={`nom-pill is-${horse.status}`}>
-                    {horse.status === "paid" ? "Paid" : horse.status === "nominated" ? "Nominated" : "Eligible · not nominated"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          {count > 0 ? <HorseRows horses={item.eligibleHorses} /> : null}
           {nominationPay && !item.passed ? (
             <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${item.raceId}/pay?deadline=${item.deadlineId}`}>
               Nominate & pay
@@ -669,6 +687,7 @@ function Reminders({ horses }: { horses: HorseCardModel[] }) {
             </button>
           ))}
         </div>
+        <p className="nom-meta">2 days and day-of stay on this phone. The account still reminds you 14, 7, and 1 day before.</p>
       </fieldset>
       <fieldset className="nom-field">
         <legend>How</legend>

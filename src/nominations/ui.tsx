@@ -64,6 +64,8 @@ type PayProps = {
   onMarked?: () => void;
   /** Glass secondary. The race page already has Nominate & pay as the primary action. */
   secondary?: boolean;
+  /** Gradient primary. Mine uses this for Pay. */
+  glass?: boolean;
 };
 
 /**
@@ -71,7 +73,7 @@ type PayProps = {
  * then one tap records that they paid. With no verified URL, only the stored payee
  * and how-to-pay text are shown.
  */
-export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl, howToPay, status, canMark, onMarked, secondary }: PayProps) {
+export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl, howToPay, status, canMark, onMarked, secondary, glass }: PayProps) {
   const flags = useFeatures();
   const [asked, setAsked] = useState(!paymentUrl);
   const [busy, setBusy] = useState(false);
@@ -100,7 +102,9 @@ export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl,
     if (horseId) query.set("horseId", horseId);
     return (
       <div className="nom-pay">
-        <Link className={secondary ? "nom-btn nom-btn-quiet" : "nom-btn"} to={`/nominations/races/${raceId}/pay?${query}`}>Pay</Link>
+        <Link className={secondary ? "nom-btn nom-btn-quiet" : glass ? "nom-btn nom-btn-glass" : "nom-btn"} to={`/nominations/races/${raceId}/pay?${query}`}>
+          Pay
+        </Link>
       </div>
     );
   }
@@ -108,7 +112,7 @@ export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl,
   return (
     <div className="nom-pay">
       {paymentUrl && payeeName ? (
-        <a className="nom-btn" href={paymentUrl} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>
+        <a className={glass ? "nom-btn nom-btn-glass" : "nom-btn"} href={paymentUrl} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>
           Pay {payeeName}
         </a>
       ) : (

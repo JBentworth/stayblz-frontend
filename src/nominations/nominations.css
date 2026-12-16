@@ -6,6 +6,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  padding-inline: 16px;
   color: var(--gx-text);
 }
 .nom *,
@@ -57,16 +58,38 @@
   min-width: 0;
 }
 .nom-tabs {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
   max-width: 100%;
   padding: 4px;
   border-radius: 18px;
   background: color-mix(in srgb, var(--gx-surface-strong) 72%, transparent);
   border: 1px solid var(--gx-border);
 }
-.nom-tabs .nom-chip { flex: none; }
+.nom-tabs .nom-chip {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nom-breed {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--gx-surface-strong) 72%, transparent);
+  border: 1px solid var(--gx-border);
+}
+.nom-breed .nom-chip { width: 100%; }
+.nom-tab-full { display: none; }
+@media (min-width: 768px) {
+  .nom-tab-short { display: none; }
+  .nom-tab-full { display: inline; }
+}
 .nom-tabs .nom-chip[aria-selected="true"] {
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
   color: var(--gx-accent-ink);
@@ -419,6 +442,43 @@
   border-radius: 12px;
   flex: none;
 }
+.nom-thumb.is-lg { width: 72px; height: 72px; border-radius: 16px; }
+.nom-text-btn {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gx-text-2);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+}
+.nom-horse-rows ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.nom-horse-rows li { display: flex; align-items: center; gap: 10px; min-height: 44px; text-align: left; }
+.nom-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gx-accent-soft);
+  font-weight: 750;
+  flex: none;
+}
+.nom-filter-sheet {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  padding: 16px;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .nom-deadline-row { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
 .nom-deadline.is-passed { opacity: 0.72; }
 .nom-horse-block { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -447,7 +507,9 @@
 .nom-day-names { display: none; }
 .nom-day-dots { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-height: 12px; max-width: 100%; min-width: 0; }
 .nom-day-dots small { font-size: 0.68rem; color: var(--gx-text); line-height: 1; }
-.nom-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gx-accent); }
+.nom-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gx-accent); }
+.nom-month.is-dots .nom-dot { width: 14px; height: 14px; }
+.nom-month.is-dots .nom-day-dots small { font-size: 0.8rem; font-weight: 750; }
 .nom-dot.is-unpaid { background: var(--gx-warn); }
 .nom-dot.is-paid { background: var(--gx-accent); }
 .nom-dot.is-deadlines { background: var(--gx-accent); }

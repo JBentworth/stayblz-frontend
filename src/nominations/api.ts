@@ -72,11 +72,13 @@ export type Suggestion = {
   raceName: string;
   trackName: string;
   year: number | null;
+  /** Backend eligibility line, such as "2-year-olds · Fillies". */
+  summary: string;
   reasons: string[];
   fixes: ProfileFix[];
 };
 
-export type Suggestions = { eligible: Suggestion[]; unclear: Suggestion[] };
+export type Suggestions = { eligible: Suggestion[]; unclear: Suggestion[]; gaps: ProfileFix[] };
 
 export type DeadlineFact = {
   id: string;
@@ -505,6 +507,7 @@ function suggestion(value: unknown, fallbackHorseId: string): Suggestion {
     raceName: str(pick(raw, ["raceName", "race_name", "name"])) || str(race.name),
     trackName: str(pick(raw, ["trackName", "track_name"])) || str(bag(pick(raw, ["track"])).name),
     year: num(pick(raw, ["year"])),
+    summary: str(pick(raw, ["summary", "eligibilitySummary", "eligibility_summary"])),
     reasons: reasons.length ? reasons : single ? [single] : [],
     fixes: fixesOf(raw, fallbackHorseId),
   };
@@ -515,10 +518,13 @@ function parseSuggestions(body: unknown, horseId: string): Suggestions {
   const root = bag(raw.suggestions ?? raw);
   const eligible = list(pick(root, ["eligible", "matches", "clear"]));
   const unclear = list(pick(root, ["unclear", "eligibilityUnclear", "eligibility_unclear"]));
-  const fallback = !eligible.length && !unclear.length ? rows(body, ["suggestions", "races", "items"]) : [];
+  const named = "eligible" in root || "eligible" in raw;
+  const fallback = !named && !eligible.length && !unclear.length ? rows(body, ["suggestions", "races", "items"]) : [];
+  const gapRows = list(pick(root, ["gaps", "missing"])).concat(list(pick(raw, ["gaps", "missing"])));
   return {
     eligible: (eligible.length ? eligible : fallback).map((item) => suggestion(item, horseId)),
     unclear: unclear.map((item) => suggestion(item, horseId)),
+    gaps: fixesOf({ fixes: gapRows }, horseId),
   };
 }
 

@@ -245,7 +245,7 @@ test("members search by state and text, and the empty state offers a clear", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/nominations");
   const search = page.locator(".nom-search");
-  await expect(search.getByRole("heading", { name: "Find a race" })).toBeVisible();
+  await expect(search.getByRole("heading", { name: "Find a stake" })).toBeVisible();
   await expect(page.locator(".nom select, .nom input[type='checkbox'], .nom input[type='date']")).toHaveCount(0);
   const chips = search.locator(".nom-chips");
   const chipScroll = await chips.evaluate((el) => ({
@@ -274,7 +274,7 @@ test("members search by state and text, and the empty state offers a clear", asy
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/nominations?q=zzzz-not-a-race");
-  await expect(search.getByRole("heading", { name: "No races match this search" })).toBeVisible();
+  await expect(search.getByRole("heading", { name: "No Quarter Horse stakes match this search" })).toBeVisible();
   await expect(search.getByText(/Clear the filters/)).toBeVisible();
   const clearPaint = await search.getByRole("button", { name: "Clear filters" }).evaluate((el) => getComputedStyle(el).backgroundImage);
   expect(clearPaint).toContain("linear-gradient");
@@ -282,7 +282,7 @@ test("members search by state and text, and the empty state offers a clear", asy
   await shot(page, "nominations-search-empty-390", ".nom-search");
   await search.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).not.toHaveURL(/q=/);
-  await expect(search.getByRole("heading", { name: "No races match this search" })).toHaveCount(0);
+  await expect(search.getByRole("heading", { name: "No Quarter Horse stakes match this search" })).toHaveCount(0);
 
   const small = await page.locator(".nom-search button, .nom-search a.nom-link").evaluateAll((elements) =>
     elements

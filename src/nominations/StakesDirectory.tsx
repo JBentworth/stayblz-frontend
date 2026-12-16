@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import GlassSelect from "../components/stallions/GlassSelect";
 import { community } from "../components/community/api";
-import { ApiError, nominationsApi, type RaceSummary } from "./api";
+import { ApiError, nominationsApi, type NomFilters, type RaceSummary } from "./api";
 import { LoadState, NomEmpty } from "./ui";
 import ReminderSheet from "./ReminderSheet";
 import StakeDream, { dreamFromSummary, heroOverlay } from "./StakeDream";
@@ -86,6 +86,8 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [alerts, setAlerts] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [listedStates, setListedStates] = useState<NomFilters["states"]>([]);
 
   useEffect(() => {
     setDraft(qParam);
@@ -135,6 +137,22 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     }, 180);
     return () => window.clearTimeout(handle);
   }, [draft, qParam, setParams]);
+
+  useEffect(() => {
+    if (!breed) return;
+    let live = true;
+    nominationsApi
+      .filters(breed)
+      .then((next) => {
+        if (live) setListedStates(next.states);
+      })
+      .catch(() => {
+        if (live) setListedStates([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [breed]);
 
   useEffect(() => {
     if (!breed) return;
@@ -215,30 +233,23 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return [...map.entries()].sort((a, b) => (STATE_NAMES[a[0]] || a[0] || "ZZ").localeCompare(STATE_NAMES[b[0]] || b[0] || "ZZ"));
   }, [tracks, track]);
 
-  const filtered = Boolean(qParam.trim() || state || track);
+  const filtered = Boolean(qParam.trim() || state || track || onlyFits);
   const emptyTitle = open ? `No ${breedName} stakes at ${open.name}` : `No ${breedName} stakes match this search`;
+  const chipStates = listedStates.length
+    ? listedStates.map((item) => [item.state, item.count] as const)
+    : stateCounts;
 
   return (
-    <section className="nom-stakes" aria-labelledby="nom-stakes-title">
+    <section className="nom-stakes nom-search" aria-labelledby="nom-stakes-title">
       <header className="nom-head">
-        <p className="nom-kicker">Nominations</p>
-        <h1 id="nom-stakes-title">Stakes</h1>
-        <p className="nom-lead">The races worth pointing a horse at. Quarter Horses and Thoroughbreds stay in their own lists.</p>
+        <h1 id="nom-stakes-title">Find a stake</h1>
       </header>
-      <div className="nom-chips" role="group" aria-label="Breed">
+      <div className="nom-breed" role="group" aria-label="Breed">
         <button type="button" className="nom-chip" aria-pressed={breed === "quarter_horse"} onClick={() => chooseBreed("quarter_horse")}>
           Quarter Horse
         </button>
         <button type="button" className="nom-chip" aria-pressed={breed === "thoroughbred"} onClick={() => chooseBreed("thoroughbred")}>
           Thoroughbred
-        </button>
-        <button
-          type="button"
-          className="nom-chip"
-          aria-pressed={onlyFits}
-          onClick={() => setParams((current) => write(current, { fits: onlyFits && !horse ? "" : "1", horse: "" }), { replace: true })}
-        >
-          Fits my horses
         </button>
       </div>
       <form
@@ -252,31 +263,48 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
           <span>Race, track, or state</span>
           <input type="search" value={draft} maxLength={80} enterKeyHint="search" autoComplete="off" placeholder="Search stakes" onChange={(event) => setDraft(event.target.value)} />
         </label>
-        <GlassSelect
-          label="Track"
-          value={track}
-          onChange={(value) => setParams((current) => write(current, { track: value }), { replace: true })}
-          options={[{ value: "", label: "All tracks" }, ...tracks.map((item) => ({ value: item.slug, label: `${item.name} · ${item.count}` }))]}
-        />
       </form>
-      {stateCounts.length > 0 && (
-        <div className="nom-chips nom-state-chips" role="group" aria-label="State">
-          <button type="button" className="nom-chip" aria-pressed={state === ""} onClick={() => setParams((current) => write(current, { state: "" }), { replace: true })}>
-            All states
+      <div className="nom-chips nom-state-chips" role="group" aria-label="State">
+        <button
+          type="button"
+          className="nom-chip"
+          aria-pressed={onlyFits}
+          onClick={() => setParams((current) => write(current, { fits: onlyFits && !horse ? "" : "1", horse: "" }), { replace: true })}
+        >
+          Fits my horses
+        </button>
+        <button type="button" className="nom-chip" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}>
+          Filters
+        </button>
+        <button type="button" className="nom-chip" aria-pressed={state === ""} onClick={() => setParams((current) => write(current, { state: "" }), { replace: true })}>
+          All states
+        </button>
+        {chipStates.map(([code, count]) => (
+          <button
+            key={code}
+            type="button"
+            className="nom-chip"
+            aria-pressed={state === code}
+            onClick={() => setParams((current) => write(current, { state: state === code ? "" : code, track: "" }), { replace: true })}
+          >
+            {STATE_NAMES[code] || code} · {count}
           </button>
-          {stateCounts.map(([code, count]) => (
-            <button
-              key={code}
-              type="button"
-              className="nom-chip"
-              aria-pressed={state === code}
-              onClick={() => setParams((current) => write(current, { state: state === code ? "" : code, track: "" }), { replace: true })}
-            >
-              {STATE_NAMES[code] || code} · {count}
-            </button>
-          ))}
+        ))}
+      </div>
+      {filtered && races ? <p className="nom-countline">{shown.length === 1 ? "1 race" : `${shown.length} races`}</p> : null}
+      {filtersOpen ? (
+        <div className="nom-filter-sheet gx-glass" role="dialog" aria-label="Filters">
+          <GlassSelect
+            label="Track"
+            value={track}
+            onChange={(value) => setParams((current) => write(current, { track: value }), { replace: true })}
+            options={[{ value: "", label: "All tracks" }, ...tracks.map((item) => ({ value: item.slug, label: `${item.name} · ${item.count}` }))]}
+          />
+          <button type="button" className="nom-btn nom-btn-glass" onClick={() => setFiltersOpen(false)}>
+            Done
+          </button>
         </div>
-      )}
+      ) : null}
       <LoadState loading={races === null && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
       {races && !open && featured.length > 0 && (
         <div className="nom-featured-wrap">
@@ -327,14 +355,16 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
           <ol className="nom-list">
             {shown.map((race) => (
               <li key={race.id} className="nom-card gx-glass nom-stake-card">
-                <TrackHero
-                  slug={race.trackSlug}
-                  name={race.trackName || open.name}
-                  state={race.state}
-                  raceName={race.name}
-                  seed={race.id}
-                  overlay={heroOverlay(dreamFromSummary(race))}
-                />
+                <Link to={`/nominations/races/${race.id}`}>
+                  <TrackHero
+                    slug={race.trackSlug}
+                    name={race.trackName || open.name}
+                    state={race.state}
+                    raceName={race.name}
+                    seed={race.id}
+                    overlay={heroOverlay(dreamFromSummary(race))}
+                  />
+                </Link>
                 {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
                 <StakeDream race={dreamFromSummary(race)} compact onHero />
               </li>
