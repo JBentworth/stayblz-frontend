@@ -28,9 +28,13 @@ export type NominationStatus =
   | "withdrawn"
   | "ineligible";
 
+export type ScheduleHorse = { id: string; name: string };
+
 export type ScheduleItem = {
   horseId: string;
   horseName: string;
+  /** Horses on this deadline. A schedule row may have no top-level horseId. */
+  eligibleHorses: ScheduleHorse[];
   expectedFoal: boolean;
   damName: string;
   foalYear: number | null;
@@ -316,6 +320,31 @@ function deadlineFact(value: unknown): DeadlineFact {
   };
 }
 
+function eligibleHorsesOf(raw: Record<string, unknown>): ScheduleHorse[] {
+  const horses: ScheduleHorse[] = [];
+  for (const item of list(pick(raw, ["eligibleHorses", "eligible_horses"]))) {
+    const row = bag(item);
+    const id = str(row.id) || str(pick(row, ["horseId", "horse_id"]));
+    if (!id) continue;
+    horses.push({ id, name: str(row.name) || str(pick(row, ["horseName", "horse_name"])) });
+  }
+  return horses;
+}
+
+/** One entry per horse that has an id. An empty id is skipped so a path never contains //. */
+export function scheduleHorses(item: Pick<ScheduleItem, "horseId" | "horseName" | "eligibleHorses">): ScheduleHorse[] {
+  const listed = item.eligibleHorses.filter((horse) => horse.id.trim());
+  if (listed.length) return listed;
+  const id = item.horseId.trim();
+  return id ? [{ id, name: item.horseName }] : [];
+}
+
+function routeId(value: string): string | null {
+  const text = value.trim();
+  if (!text || text.includes("/") || text.includes("?")) return null;
+  return encodeURIComponent(text);
+}
+
 function scheduleItem(value: unknown): ScheduleItem {
   const raw = bag(value);
   const horse = bag(pick(raw, ["horse"]));
@@ -329,9 +358,15 @@ function scheduleItem(value: unknown): ScheduleItem {
   const fact = deadlineFact(flat);
   const rawPay = pick(flat, ["paymentStatus", "payment_status", "paidStatus"]);
   const payMissing = rawPay == null || rawPay === "";
+  const eligibleHorses = eligibleHorsesOf(raw);
+  const horseName =
+    str(pick(flat, ["horseName", "horse_name"])) ||
+    str(horse.name) ||
+    eligibleHorses.map((item) => item.name).filter(Boolean).join(", ");
   return {
     horseId: str(pick(flat, ["horseId", "horse_id"])) || str(horse.id),
-    horseName: str(pick(flat, ["horseName", "horse_name"])) || str(horse.name),
+    horseName,
+    eligibleHorses,
     expectedFoal: expected,
     damName: str(pick(flat, ["damName", "dam_name", "dam"])),
     foalYear: num(pick(flat, ["foalYear", "foal_year"])),
@@ -571,30 +606,60 @@ export const nominationsApi = {
   race: (id: string) => api.get<unknown>(`/api/nominations/races/${id}`).then(raceDetail),
   raceTimeline: (id: string) => quietList(`/api/nominations/races/${id}/timeline`, timelineList),
 
-  raceDocuments: (raceId: string) => quietList(`/api/nominations/races/${raceId}/documents`, documentList),
+  raceDocuments: (raceId: string) => {
+    const race = routeId(raceId);
+    if (!race) return Promise.resolve([]);
+    return quietList(`/api/nominations/races/${race}/documents`, documentList);
+  },
   saveRaceDocument: (raceId: string, input: { file?: File; sourceUrl?: string; title?: string }) =>
     postDocument(`/api/admin/nominations/races/${raceId}/documents`, input, "nomination_form"),
   deleteRaceDocument: (raceId: string, id: string) =>
     api.delete(`/api/admin/nominations/races/${raceId}/documents/${id}`),
 
-  horseDocuments: (horseId: string, raceId: string) =>
-    quietList(`/api/nominations/horses/${horseId}/nominations/${raceId}/documents`, documentList),
-  saveHorseDocument: (horseId: string, raceId: string, file: File, kind: "filled_form" | "receipt" | "check_photo" = "filled_form") =>
-    postDocument(`/api/nominations/horses/${horseId}/nominations/${raceId}/documents`, { file, title: file.name }, kind),
-  deleteHorseDocument: (horseId: string, raceId: string, id: string) =>
-    api.delete(`/api/nominations/horses/${horseId}/nominations/${raceId}/documents/${id}`),
+  horseDocuments: (horseId: string, raceId: string) => {
+    const horse = routeId(horseId);
+    const race = routeId(raceId);
+    if (!horse || !race) return Promise.resolve([]);
+    return quietList(`/api/nominations/horses/${horse}/nominations/${race}/documents`, documentList);
+  },
+  saveHorseDocument: (horseId: string, raceId: string, file: File, kind: "filled_form" | "receipt" | "check_photo" = "filled_form") => {
+    const horse = routeId(horseId);
+    const race = routeId(raceId);
+    if (!horse || !race) return Promise.reject(new ApiError(400, "Choose a horse before saving a copy."));
+    return postDocument(`/api/nominations/horses/${horse}/nominations/${race}/documents`, { file, title: file.name }, kind);
+  },
+  deleteHorseDocument: (horseId: string, raceId: string, id: string) => {
+    const horse = routeId(horseId);
+    const race = routeId(raceId);
+    const doc = routeId(id);
+    if (!horse || !race || !doc) return Promise.reject(new ApiError(400, "That copy couldn't be removed."));
+    return api.delete(`/api/nominations/horses/${horse}/nominations/${race}/documents/${doc}`);
+  },
 
-  deadlineReminders: (horseId: string, deadlineId: string) =>
-    quietList(`/api/nominations/horses/${horseId}/deadlines/${deadlineId}/reminders`, reminderList),
-  addReminder: (horseId: string, deadlineId: string, input: { daysBefore?: 14 | 7 | 1; remindAt?: string; note?: string }) =>
-    api.post<unknown>(`/api/nominations/horses/${horseId}/deadlines/${deadlineId}/reminders`, input).then((body) => {
+  deadlineReminders: (horseId: string, deadlineId: string) => {
+    const horse = routeId(horseId);
+    const deadline = routeId(deadlineId);
+    if (!horse || !deadline) return Promise.resolve([]);
+    return quietList(`/api/nominations/horses/${horse}/deadlines/${deadline}/reminders`, reminderList);
+  },
+  addReminder: (horseId: string, deadlineId: string, input: { daysBefore?: 14 | 7 | 1; remindAt?: string; note?: string }) => {
+    const horse = routeId(horseId);
+    const deadline = routeId(deadlineId);
+    if (!horse || !deadline) return Promise.reject(new ApiError(400, "Choose a horse before adding a reminder."));
+    return api.post<unknown>(`/api/nominations/horses/${horse}/deadlines/${deadline}/reminders`, input).then((body) => {
       const raw = bag(body);
       const saved = extraReminder(raw.reminder ?? raw);
       if (!saved) throw new ApiError(500, "The reminder couldn't be saved.");
       return saved;
-    }),
-  deleteReminder: (horseId: string, deadlineId: string, id: string) =>
-    api.delete(`/api/nominations/horses/${horseId}/deadlines/${deadlineId}/reminders/${id}`),
+    });
+  },
+  deleteReminder: (horseId: string, deadlineId: string, id: string) => {
+    const horse = routeId(horseId);
+    const deadline = routeId(deadlineId);
+    const reminder = routeId(id);
+    if (!horse || !deadline || !reminder) return Promise.reject(new ApiError(400, "That reminder couldn't be removed."));
+    return api.delete(`/api/nominations/horses/${horse}/deadlines/${deadline}/reminders/${reminder}`);
+  },
 
   reminders: () =>
     api.get<unknown>("/api/nominations/reminders").then((body) => {

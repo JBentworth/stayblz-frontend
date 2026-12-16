@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiError, nominationsApi, type ScheduleItem, type WindowFilter } from "./api";
+import { ApiError, nominationsApi, scheduleHorses, type ScheduleItem, type WindowFilter } from "./api";
 import { eventGroup, eventLabel, horseLabel, inWindow, isPaid, moneyCents, paidLabel, dayLabel, type EventGroup } from "./format";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { YourCopies } from "./Documents";
@@ -141,15 +141,21 @@ export default function MySchedule() {
                 <p className="nom-meta">
                   {dayLabel(item.dueOn)} · {moneyCents(item.amountCents)} · {paidLabel(item.paymentStatus)}
                 </p>
-                {item.raceId ? <YourCopies horseId={item.horseId} raceId={item.raceId} /> : null}
-                {item.deadlineId && !isPaid(item.paymentStatus) ? (
-                  <DeadlineReminders horseId={item.horseId} deadlineId={item.deadlineId} />
-                ) : null}
+                {item.raceId
+                  ? scheduleHorses(item).map((horse) => (
+                      <YourCopies key={`${horse.id}-copies`} horseId={horse.id} raceId={item.raceId} />
+                    ))
+                  : null}
+                {item.deadlineId && !isPaid(item.paymentStatus)
+                  ? scheduleHorses(item).map((horse) => (
+                      <DeadlineReminders key={`${horse.id}-remind`} horseId={horse.id} deadlineId={item.deadlineId} />
+                    ))
+                  : null}
               </div>
               {!isPaid(item.paymentStatus) && (
                 <PayActions
                   raceId={item.raceId}
-                  horseId={item.horseId}
+                  horseId={scheduleHorses(item)[0]?.id ?? ""}
                   deadlineId={item.deadlineId}
                   payeeName={item.payeeName}
                   paymentUrl={item.paymentUrl}

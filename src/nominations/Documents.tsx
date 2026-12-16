@@ -87,6 +87,10 @@ export function YourCopies({ horseId, raceId }: { horseId: string; raceId: strin
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (!horseId.trim() || !raceId.trim()) {
+      setDocs([]);
+      return;
+    }
     let live = true;
     nominationsApi
       .horseDocuments(horseId, raceId)
