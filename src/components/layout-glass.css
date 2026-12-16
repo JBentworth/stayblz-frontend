@@ -1036,6 +1036,43 @@ html[data-theme="dark"] .gx-layer,
 .gx-pill-danger { color: var(--gx-danger); }
 .gx-pill:disabled { opacity: 0.6; cursor: progress; }
 
+/* Phone and tablet: Menu opens as a panel in the visible screen.
+   The shared dialog sheet slides in with translateY. On an iPhone that shift stays
+   on, so the panel sits below the screen and only the Stayblz header peeks in. */
+@media (max-width: 900px) {
+  .modal-overlay:has(> .modal-drawer) {
+    place-items: stretch;
+    padding: 0;
+    top: var(--vv-offset, 0px);
+    right: 0;
+    bottom: auto;
+    left: 0;
+    height: var(--vvh, 100dvh);
+  }
+  .modal.modal-drawer {
+    width: min(400px, 100%);
+    max-width: none;
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+    align-self: stretch;
+    justify-self: start;
+    border-radius: 0 22px 22px 0;
+    border-bottom: 1px solid var(--line);
+    padding: var(--safe-top, 0px) 0 var(--safe-bottom, 0px);
+    overflow-y: auto;
+    transform: none !important;
+    animation: none !important;
+    background: var(--surface, #fff);
+  }
+  .modal.modal-drawer::before { display: none; }
+  /* The tab bar sits on top of a see-through sheet. Hide it while Menu is open. */
+  body:has(.modal-drawer) .gx-tabbar,
+  body:has(.modal-drawer) .gx-shell.has-tabbar::after {
+    display: none;
+  }
+}
+
 /* ---------- Mobile tab bar ---------- */
 .gx-tabbar { display: none; }
 
