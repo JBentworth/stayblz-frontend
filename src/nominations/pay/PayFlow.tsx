@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api";
+import { community } from "../../components/community/api";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi } from "../api";
 import { moneyCents } from "../format";
@@ -38,6 +39,23 @@ function SingleHorsePay() {
   const [digital, setDigital] = useState("");
   const [quote, setQuote] = useState<CheckPayment | null>(null);
   const [filledFormId, setFilledFormId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  async function addHorse(name: string, breed: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const horse = await saveInventoryHorse(name, breed);
+      setChoices((list) => (list.some((item) => item.id === horse.id) ? list : [...list, horse]));
+      setHorseId(horse.id);
+      setAdding(false);
+      setStep("review");
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "The horse couldn't be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (requestedHorse) return;
@@ -150,16 +168,23 @@ function SingleHorsePay() {
       {step !== "horse" && !kit ? <p className="nom-wait">Loading this payment…</p> : null}
 
       {step === "horse" ? (
-        <div>
-          <h2>Which horse?</h2>
-          <div className="nom-choice">
-            {choices.map((horse) => (
-              <button key={horse.id} type="button" className="nom-btn" onClick={() => { setHorseId(horse.id); setStep("review"); }}>
-                {horse.name}
-              </button>
-            ))}
+        adding ? (
+          <AddPayHorse busy={busy} onCancel={() => setAdding(false)} onSave={(name, breed) => void addHorse(name, breed)} />
+        ) : (
+          <div className="nom-horse-step">
+            <h2>Which horse?</h2>
+            {choices.length === 0 ? <p className="nom-state">None of your horses fit this payment.</p> : (
+              <div className="nom-choice">
+                {choices.map((horse) => (
+                  <button key={horse.id} type="button" className="nom-btn" onClick={() => { setHorseId(horse.id); setStep("review"); }}>
+                    {horse.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setAdding(true)}>Add a horse</button>
           </div>
-        </div>
+        )
       ) : null}
 
       {step === "review" && kit ? (
@@ -295,7 +320,27 @@ function MultiHorsePay() {
   const [mailed, setMailed] = useState(false);
   const [digital, setDigital] = useState("");
   const [quotes, setQuotes] = useState<CheckPayment[]>([]);
+  const [adding, setAdding] = useState(false);
   const activeKey = active.join("\0");
+
+  async function addHorse(name: string, breed: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const horse = await saveInventoryHorse(name, breed);
+      const nextChoices = choices.some((item) => item.id === horse.id) ? choices : [...choices, horse];
+      const ids = nextChoices.map((item) => item.id).filter((id) => picked.includes(id) || id === horse.id);
+      setChoices(nextChoices);
+      setPicked(ids);
+      setActive(ids);
+      setAdding(false);
+      setStep("review");
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "The horse couldn't be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     let gone = false;
@@ -519,28 +564,33 @@ function MultiHorsePay() {
 
       {step === "horse" && !listReady ? <p className="nom-wait">Loading this payment…</p> : null}
       {step === "horse" && listReady ? (
-        <div className="nom-horse-step">
-          <h2>Which horse?</h2>
-          {choices.length === 0 ? <p className="nom-state">No eligible horses for this payment.</p> : (
-            <>
-              <p className="nom-meta">These horses are in this payment. Uncheck any you are leaving out.</p>
-              <div className="nom-choice nom-horse-picks" role="group" aria-label="Horses in this payment">
-                {choices.map((horse) => {
-                  const on = picked.includes(horse.id);
-                  return (
-                    <button key={horse.id} type="button" className="nom-btn nom-btn-quiet" aria-pressed={on} onClick={() => toggle(horse.id)}>
-                      <span className="nom-horse-mark" aria-hidden="true">{on ? "✓" : ""}</span>
-                      {horse.name}
-                    </button>
-                  );
-                })}
-              </div>
-              <button type="button" className="nom-btn nom-continue" disabled={picked.length === 0} onClick={commit}>
-                {continueLabel}
-              </button>
-            </>
-          )}
-        </div>
+        adding ? (
+          <AddPayHorse busy={busy} onCancel={() => setAdding(false)} onSave={(name, breed) => void addHorse(name, breed)} />
+        ) : (
+          <div className="nom-horse-step">
+            <h2>Which horse?</h2>
+            {choices.length === 0 ? <p className="nom-state">None of your horses fit this payment.</p> : (
+              <>
+                <p className="nom-meta">These horses are in this payment. Uncheck any you are leaving out.</p>
+                <div className="nom-choice nom-horse-picks" role="group" aria-label="Horses in this payment">
+                  {choices.map((horse) => {
+                    const on = picked.includes(horse.id);
+                    return (
+                      <button key={horse.id} type="button" className="nom-btn nom-btn-quiet" aria-pressed={on} onClick={() => toggle(horse.id)}>
+                        <span className="nom-horse-mark" aria-hidden="true">{on ? "✓" : ""}</span>
+                        {horse.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button type="button" className="nom-btn nom-continue" disabled={picked.length === 0} onClick={commit}>
+                  {continueLabel}
+                </button>
+              </>
+            )}
+            <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setAdding(true)}>Add a horse</button>
+          </div>
+        )
       ) : null}
 
       {step === "review" && sole?.kit ? (
@@ -705,6 +755,61 @@ function MultiHorsePay() {
         </div>
       ) : null}
     </section>
+  );
+}
+
+const PAY_BREEDS = ["Quarter Horse", "Thoroughbred", "Other"] as const;
+
+/** Same save as My horses: POST /api/community/horses. Name and breed are the fields this payment needs. */
+async function saveInventoryHorse(name: string, breed: string) {
+  const created = await community.createHorse({
+    name,
+    breed,
+    sex: "",
+    foaledYear: null,
+    color: "",
+    sire: "",
+    dam: "",
+    status: "racing",
+    trainer: "",
+    location: "",
+    description: "",
+    visibility: "inherit",
+  });
+  return { id: created.horse.id, name: created.horse.name || name };
+}
+
+function AddPayHorse({ busy, onCancel, onSave }: { busy: boolean; onCancel: () => void; onSave: (name: string, breed: string) => void }) {
+  const [name, setName] = useState("");
+  const [breed, setBreed] = useState("");
+  return (
+    <form
+      className="nom-add"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (name.trim() && breed) onSave(name.trim(), breed);
+      }}
+    >
+      <h2>Add a horse</h2>
+      <p className="nom-meta">Saved to My horses, then added to this payment.</p>
+      <label className="nom-field">
+        <span>Name</span>
+        <input value={name} maxLength={80} required autoComplete="off" onChange={(event) => setName(event.target.value)} />
+      </label>
+      <div className="nom-chips" role="group" aria-label="Breed">
+        {PAY_BREEDS.map((item) => (
+          <button key={item} type="button" className="nom-chip" aria-pressed={breed === item} onClick={() => setBreed(item)}>
+            {item}
+          </button>
+        ))}
+      </div>
+      <div className="nom-choice">
+        <button type="submit" className="nom-btn nom-continue" disabled={!name.trim() || !breed || busy}>
+          {busy ? "Saving…" : "Save and pay"}
+        </button>
+        <button type="button" className="nom-btn nom-btn-quiet" onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
   );
 }
 

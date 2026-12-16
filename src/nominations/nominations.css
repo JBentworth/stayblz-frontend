@@ -584,6 +584,9 @@ a.nom-year-strip {
 }
 .nom-horse-mark { width: 1.1rem; flex: none; text-align: center; font-weight: 750; color: var(--gx-accent); }
 .nom-payflow .nom-continue { width: 100%; }
+.nom-payflow > .nom-add { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; animation: none; }
+.nom-add .nom-chips { width: 100%; }
+.nom-add .nom-chip { flex: 1 1 auto; }
 .nom-pay-horses { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .nom-horse-card {
   min-width: 0;
@@ -605,9 +608,14 @@ a.nom-year-strip {
   display: grid;
   grid-template-columns: minmax(7.5rem, 12rem) minmax(0, 1fr);
   column-gap: 16px;
+  row-gap: 4px;
   align-items: start;
-  padding: 10px 0;
+  padding: 14px 0;
   border-top: 1px solid var(--gx-border);
+}
+@media (max-width: 900px) {
+  .nom-payflow .nom-kit div { grid-template-columns: minmax(0, 1fr); }
+  .nom-payflow .nom-kit dd { text-align: left; }
 }
 .nom-payflow .nom-kit div:first-child { border-top: 0; padding-top: 0; }
 .nom-payflow .nom-kit dt,
