@@ -4,8 +4,33 @@ import { useConfirm } from "../ui/Confirm";
 // Race-data search (Stayblz Data's FormFav code) loads only when the dialog opens.
 const LinkRacingHorseDialog = lazy(() => import("../virtual/LinkRacingHorseDialog"));
 import { community, type HorseDetail } from "./api";
+import type { IndexCode } from "../stayblz-data/formfavApi";
 
-const CODE_LABEL = { gallops: "Thoroughbreds", harness: "Harness" } as const;
+function breedKind(breed: string): "quarter" | "thoroughbred" | "harness" | "other" {
+  const key = breed.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+  if (key === "qh" || key.includes("quarter")) return "quarter";
+  if (key === "tb" || key.includes("thorough")) return "thoroughbred";
+  if (key.includes("standard") || key.includes("harness")) return "harness";
+  return "other";
+}
+
+/** The race-data label follows the horse's breed. Gallops is not itself a breed. */
+export function raceDataLabel(breed: string): string {
+  const kind = breedKind(breed);
+  if (kind === "quarter") return "Quarter Horses";
+  if (kind === "thoroughbred") return "Thoroughbreds";
+  if (kind === "harness") return "Harness";
+  return breed.trim() || "Race data";
+}
+
+/** Which race-data list this horse may be linked to. A Quarter Horse is not sent to Thoroughbred-only results. */
+export function raceDataCodes(breed: string): IndexCode[] {
+  const kind = breedKind(breed);
+  if (kind === "harness") return ["harness"];
+  if (kind === "quarter") return ["gallops"];
+  if (kind === "thoroughbred") return ["gallops"];
+  return ["gallops", "harness"];
+}
 
 /**
  * A horse profile's race-data card. Owner: link the horse to the racing horse it is (US/Canada race cards; one owner
@@ -77,7 +102,7 @@ export default function RaceDataLink({ horse, onChange }: { horse: HorseDetail; 
         <>
           <p>
             {lead ? "Linked to " : horse.mine ? "Race data linked by the lead owner: " : "Race data linked by the owner: "}
-            <strong>{link.name}</strong> · {CODE_LABEL[link.code] ?? link.code}
+            <strong>{link.name}</strong> · {raceDataLabel(horse.breed)}
           </p>
           {lead && (
             <>
@@ -110,6 +135,8 @@ export default function RaceDataLink({ horse, onChange }: { horse: HorseDetail; 
         {linking && (
           <LinkRacingHorseDialog
             horseName={horse.name}
+            codes={raceDataCodes(horse.breed)}
+            breedLabel={raceDataLabel(horse.breed)}
             note="Pick the racing horse this is. Each racing horse can be linked by one owner only. Breed, year foaled, sex, sire, dam and trainer then come from race data."
             onClose={() => setLinking(false)}
             onPick={async (target) => {

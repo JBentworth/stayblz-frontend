@@ -8,6 +8,7 @@ import { warmFramedCards } from "../../share/warmCard";
 import { ShareButton } from "../../share/ShareButton";
 import "../../care/care.css";
 import { useConfirm } from "../ui/Confirm";
+import { isEarningsNote } from "./earningsNote";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
 import {
@@ -424,7 +425,8 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
     setP(next);
     onChange?.(next);
   };
-  const kind = KIND_LABEL[p.kind];
+  const earningsNote = isEarningsNote(p.result?.raceName);
+  const kind = earningsNote ? KIND_LABEL.horse_update : KIND_LABEL[p.kind];
 
   async function like() {
     const on = !p.liked;
@@ -517,7 +519,14 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
         p.body && <p className="cm-post-body">{p.body}</p>
       )}
 
-      {p.result && (
+      {earningsNote && p.result && !p.body.trim() && (
+        <p className="cm-post-body">
+          {p.result.raceName}
+          {p.result.earningsCents ? ` — ${money(p.result.earningsCents)}` : ""}
+        </p>
+      )}
+
+      {p.result && !earningsNote && (
         <div className={`cm-result${p.result.finish === 1 ? " is-win" : ""}`}>
           <span className="cm-result-pos">{p.result.finish ? ordinal(p.result.finish) : "DNF"}</span>
           <span className="cm-result-text">

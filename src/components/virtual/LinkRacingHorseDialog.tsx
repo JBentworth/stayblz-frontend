@@ -22,6 +22,8 @@ export default function LinkRacingHorseDialog({
   note,
   onClose,
   onPick,
+  codes = ["gallops", "harness"],
+  breedLabel = "",
 }: {
   horseName: string;
   /** What linking does for this kind of horse. */
@@ -29,6 +31,10 @@ export default function LinkRacingHorseDialog({
   onClose: () => void;
   /** Saves the link; a thrown error is shown in the dialog. */
   onPick: (target: { name: string; code: IndexCode; runnerId?: number | null }) => Promise<void>;
+  /** Race-data lists this horse may match. A Quarter Horse does not search the Thoroughbred list. */
+  codes?: IndexCode[];
+  /** Shown in place of the list's own name, from the Stayblz horse's breed. */
+  breedLabel?: string;
 }) {
   const [q, setQ] = useState(horseName);
   const [rows, setRows] = useState<HorseRow[] | null>(null);
@@ -41,7 +47,9 @@ export default function LinkRacingHorseDialog({
     const t = window.setTimeout(() => setDebounced(q.trim()), 300);
     return () => window.clearTimeout(t);
   }, [q]);
-  const older = useOlderHorses(debounced);
+  const codeKey = codes.join(",");
+  const older = useOlderHorses(debounced, codes);
+  const listName = (code: string) => breedLabel || codeLabel(code);
 
   useEffect(() => {
     const text = q.trim();
@@ -54,7 +62,7 @@ export default function LinkRacingHorseDialog({
     const c = new AbortController();
     const t = window.setTimeout(() => {
       formFav
-        .horses({ offset: 0, limit: 12, q: text, codes: ["gallops", "harness"], countries: ["us", "ca"] }, c.signal)
+        .horses({ offset: 0, limit: 12, q: text, codes: codeKey.split(",").filter(Boolean) as IndexCode[], countries: ["us", "ca"] }, c.signal)
         .then((r) => g === generation.current && setRows(r.records))
         .catch((e) => g === generation.current && !c.signal.aborted && setError(e instanceof Error ? e.message : "Race data couldn't be searched."));
     }, 300);
@@ -62,7 +70,7 @@ export default function LinkRacingHorseDialog({
       window.clearTimeout(t);
       c.abort();
     };
-  }, [q]);
+  }, [q, codeKey]);
 
   async function pick(h: HorseRow | OlderHorse) {
     setSaving(`${h.code}|${h.name}`);
@@ -111,7 +119,7 @@ export default function LinkRacingHorseDialog({
                     <span className="vs-result-text">
                       <strong>{h.name}</strong>
                       <small>
-                        {[codeLabel(h.code), h.countries.map(regionName).join(" · "), h.trainer && `Trainer ${h.trainer}`].filter(Boolean).join(" · ")}
+                        {[listName(h.code), h.countries.map(regionName).join(" · "), h.trainer && `Trainer ${h.trainer}`].filter(Boolean).join(" · ")}
                       </small>
                       <small>
                         {[
@@ -141,7 +149,7 @@ export default function LinkRacingHorseDialog({
                     <li key={`${h.source}|${h.key}|${h.runnerId ?? ""}`} className="vs-result">
                       <span className="vs-result-text">
                         <strong>{h.name}</strong>
-                        <small>{olderHorseFacts(h)}</small>
+                        <small>{breedLabel ? olderHorseFacts(h).replace(h.code === "harness" ? "Harness" : "Thoroughbred", breedLabel) : olderHorseFacts(h)}</small>
                       </span>
                       <button type="button" className="vs-btn vs-btn-primary" disabled={saving !== null} onClick={() => void pick(h)} aria-label={`Link to ${h.name}`}>
                         {saving === k ? "Linking…" : "Link"}

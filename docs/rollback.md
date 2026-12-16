@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse page facts
+
+The race-data line uses the horse's breed. A Quarter Horse linked under the gallops list reads Quarter Horses, and the link picker searches that list with the Quarter Horse label. A Thoroughbred still reads Thoroughbreds. Harness stays Harness. The earnings headline is `horse.stats.earningsCents`. Rows marked `earningsSummary`, and titles such as Life Time Earnings, stay out of the performance table. Those titles render as a horse update, not a DNF race card. To take this down, revert this pull request. No schema and no feature flag.
+
 ## Saddle towels
 
 Program numbers use pastel saddle-cloth badges (`SaddleTowel`, tokens `--gx-towel-1` through `--gx-towel-20`). This is visual only. To take it down, revert this pull request. No schema and no feature flag.
