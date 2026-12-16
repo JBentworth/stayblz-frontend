@@ -38,6 +38,7 @@
   border-color: transparent; color: var(--gx-accent-ink);
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2, var(--gx-accent)));
 }
+.vs-dialog .vs-btn { min-height: 44px; }
 .vs-btn-primary:hover { background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2, var(--gx-accent))); filter: brightness(1.08); }
 .vs-btn.is-danger { color: var(--danger-ink); border-color: var(--danger-line); }
 .vs-btn.is-danger:hover { background: var(--danger-tint); }

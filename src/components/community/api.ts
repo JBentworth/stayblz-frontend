@@ -157,6 +157,8 @@ export type RaceRecord = {
   notes: string;
   /** Added from race data: race details stay as race data has them while the horse is linked. */
   fromRaceData?: boolean;
+  /** A career-earnings note, not a start. The performance table leaves it out. */
+  earningsSummary?: boolean;
 };
 export type HorseRole = "lead" | "coowner";
 /** An owner of a horse. Status and share are only sent to the horse's owners. */

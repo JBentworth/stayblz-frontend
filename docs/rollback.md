@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse page facts
+
+The race-data line uses the horse's breed. A Quarter Horse linked under the gallops list reads Quarter Horses, and the link picker searches that list with the Quarter Horse label. A Thoroughbred still reads Thoroughbreds. Harness stays Harness. The earnings headline is `horse.stats.earningsCents`. Rows marked `earningsSummary`, and titles such as Life Time Earnings, stay out of the performance table. Those titles render as a horse update, not a DNF race card. To take this down, revert this pull request. No schema and no feature flag.
+
 ## Catalog page
 
 The catalog sheet reads `status` from `GET /api/catalog-hips/:id/page` (`{ state, page, charged, blackTypeNote? }`) and from `GET /api/catalog/built` (`{ built }`).
@@ -10,7 +14,7 @@ The catalog sheet reads `status` from `GET /api/catalog-hips/:id/page` (`{ state
 
 Catalog screens stay hidden unless `/api/features` sets both `catalogLookup` and `catalogAnyHorse` to true. `qhCatalogs` stays off unless it is true or `on` (or `FEATURE_QH_CATALOGS`). Off, the landing says Quarter Horse catalog pages aren't available and still links the sale company's site. A Quarter Horse with no Stayblz page does the same.
 
-To pull the catalog UI back, set `FEATURE_CATALOG_LOOKUP` or `FEATURE_CATALOG_ANY_HORSE` off on the API and reload it so `/api/features` returns false for one of them. The screens hide. Revert this pull request to remove the three states. Nothing is deleted.
+To pull the catalog UI back, set `FEATURE_CATALOG_LOOKUP` or `FEATURE_CATALOG_ANY_HORSE` off on the API and reload it so `/api/features` returns false for one of them. The screens hide. Revert the catalog pull request to remove the three states. Nothing is deleted.
 
 ## Saddle towels
 
