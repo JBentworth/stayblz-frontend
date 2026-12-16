@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useFeatureGate } from "../features/flags";
 import PageLoading from "../components/ui/PageLoading";
@@ -7,6 +7,7 @@ import { dayLabel } from "./format";
 import { displayTrackName, TrackBanner } from "./HubPhoto";
 import { stateLabel } from "./TrackDirectory";
 import TrackContacts from "./TrackContacts";
+import { useReveal } from "./useReveal";
 import TrackDirectory from "./TrackDirectory";
 
 const LINKS: { key: keyof HubTrack; label: string; icon: IconName }[] = [
@@ -58,6 +59,8 @@ export default function TrackPage() {
   const [attempt, setAttempt] = useState(0);
   const [reminders, setReminders] = useState<HorseReminder[] | null>(null);
   const [copied, setCopied] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+  useReveal(pageRef, !!track);
 
   useEffect(() => {
     if (!ready || !flags.nominationsHub || !slug) return;
@@ -162,7 +165,7 @@ export default function TrackPage() {
   }
 
   return (
-    <div className="nom nom-track-page">
+    <div className="nom nom-track-page" ref={pageRef}>
       <Link className="nom-back" to="/nominations?tab=tracks">Tracks</Link>
       <TrackBanner name={name} place={where} state={state} photo={track.photo} />
       {links.length || phone ? (
@@ -191,7 +194,7 @@ export default function TrackPage() {
       ) : null}
       <TrackContacts contacts={track.contacts} />
       {track.nextRaceDays.length ? (
-        <section>
+        <section data-reveal="">
           <h2>Upcoming race days</h2>
           <ul className="nom-quiet-list">
             {track.nextRaceDays.map((day) => (
@@ -206,7 +209,7 @@ export default function TrackPage() {
         <EmptyGuide track={track} kind="days" />
       )}
       {track.upcomingStakes.length ? (
-        <section>
+        <section data-reveal="">
           <h2>Stakes & deadlines</h2>
           <ul className="nom-quiet-list">
             {track.upcomingStakes.map((stake) => (
@@ -262,7 +265,7 @@ function EmptyGuide({ track, kind }: { track: HubTrack; kind: "days" | "stakes" 
   const label = href === book ? "condition book" : "stakes page";
   const lead = kind === "stakes" ? "No upcoming stakes are listed yet." : "No race days are listed for the next two weeks.";
   return (
-    <section>
+    <section data-reveal="">
       <h2>{kind === "stakes" ? "Stakes & deadlines" : "Upcoming race days"}</h2>
       <p className="nom-fine">
         {lead}{" "}

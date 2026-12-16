@@ -59,7 +59,7 @@ function mapHref(address: string): string {
 export default function TrackContacts({ contacts }: { contacts: HubContact[] | null | undefined }) {
   const groups = contactGroups(contacts ?? []);
   return (
-    <section className="nom-contacts" aria-labelledby="track-contacts">
+    <section className="nom-contacts" data-reveal="" aria-labelledby="track-contacts">
       <h2 id="track-contacts">Contacts</h2>
       {groups.length ? (
         groups.map((group) => (

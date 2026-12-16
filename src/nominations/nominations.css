@@ -1196,7 +1196,7 @@ a.nom-year-strip {
   display: block;
   background: color-mix(in srgb, var(--gx-accent-soft) 80%, white);
 }
-.nom-tracks .nom-track-card img { animation: nom-fade 280ms ease; }
+.nom-tracks .nom-track-card img { opacity: 1; }
 .nom-tracks .nom-track-initials,
 .nom-banner-plain {
   display: flex;
@@ -1320,7 +1320,7 @@ a.nom-year-strip {
   color: var(--gx-text);
   cursor: pointer;
 }
-.nom-contacts { display: grid; gap: 10px; min-width: 0; }
+.nom-contacts { display: grid; gap: 10px; min-width: 0; opacity: 1; }
 .nom-contact-group { display: grid; gap: 8px; min-width: 0; }
 .nom-contact-group h3 { margin: 4px 0 0; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gx-muted, inherit); }
 .nom-contact {
@@ -1362,10 +1362,16 @@ a.nom-year-strip {
 .nom-fine { margin: 0; color: var(--gx-muted, inherit); font-size: 0.82rem; }
 .nom-fine a { color: inherit; min-height: 44px; display: inline-flex; align-items: center; }
 .nom-text-link { min-height: 44px; display: inline-flex; align-items: center; color: var(--gx-accent); font-weight: 700; }
-@keyframes nom-fade { from { opacity: 0; } to { opacity: 1; } }
+.nom [data-reveal] { opacity: 1; }
+.nom [data-reveal].is-shown { animation: nom-rise 280ms ease; }
+@keyframes nom-rise {
+  from { transform: translateY(8px); }
+  to { transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .nom-tracks .nom-track-card, .nom-tracks .nom-track-card img { transition: none; animation: none; }
   .nom-tracks .nom-track-card:hover { transform: none; }
+  .nom [data-reveal].is-shown { animation: none; }
 }
 @media (min-width: 768px) {
   .nom-banner { height: 200px; }
