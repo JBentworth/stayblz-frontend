@@ -143,6 +143,9 @@ test("the owner reviews the mailing, then the $9 fee, and has to choose pay", as
   await expect(dialog.getByText("Stayblz mailing fee")).toBeVisible();
   await expect(dialog.getByText("$9.00")).toBeVisible();
   await expect(dialog.getByRole("listitem").filter({ hasText: "Total" })).toContainText("$259.00");
+  await expect(dialog.getByText("Once your check is mailed, this payment is final. No refunds or chargebacks.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Pay $259.00" })).toBeDisabled();
+  await dialog.getByRole("button", { name: /Once your check is mailed/ }).click();
   await expect(dialog.getByRole("button", { name: "Pay $259.00" })).toBeEnabled();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
@@ -157,4 +160,5 @@ test("after payment the mailing shows Paid, Mailed, and In transit", async ({ pa
   await expect(page.locator(".nom-mail-timeline")).toContainText("In transit");
   await expect(page.locator(".nom-mail-chip")).toHaveText("Mailed");
   await expect(page.getByText("9400111899223344")).toBeVisible();
+  await expect(page.getByText("Once your check is mailed, this payment is final. No refunds or chargebacks.")).toBeVisible();
 });

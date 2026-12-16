@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFeatures } from "../../features/flags";
 import { ApiError } from "../../api";
-import { mailedStatus, mailQuote, money, startMail, type MailQuote } from "./api";
+import { FINAL_PAYMENT, mailedStatus, mailQuote, money, startMail, type MailQuote } from "./api";
 
 type Horse = { id: string; name: string };
 
@@ -72,16 +72,17 @@ function MailSheet({
   onClose: () => void;
 }) {
   const [step, setStep] = useState<"horse" | "review" | "breakdown">(horses.length > 1 ? "horse" : "review");
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const horse = horses.find((item) => item.id === horseId) ?? horses[0];
 
   async function pay() {
-    if (busy || !horse) return;
+    if (busy || !horse || !agreed) return;
     setBusy(true);
     setError("");
     try {
-      const started = await startMail(horse.id, raceId);
+      const started = await startMail(horse.id, raceId, new Date().toISOString());
       if (started.checkoutUrl) {
         window.location.assign(started.checkoutUrl);
         return;
@@ -152,8 +153,12 @@ function MailSheet({
               <li><span>Stayblz mailing fee</span><strong>{money(quote.fee)}</strong></li>
               <li><span>Total</span><strong>{money(quote.total)}</strong></li>
             </ul>
+            <button type="button" className="nom-mail-ack" aria-pressed={agreed} onClick={() => setAgreed((on) => !on)}>
+              <span className="nom-mail-switch" aria-hidden="true"><i /></span>
+              <span>{FINAL_PAYMENT}</span>
+            </button>
             {error ? <p role="alert">{error}</p> : null}
-            <button type="button" className="nom-btn nom-btn-glass" onClick={() => void pay()} disabled={busy}>
+            <button type="button" className="nom-btn nom-btn-glass" onClick={() => void pay()} disabled={busy || !agreed}>
               {busy ? "Opening payment…" : `Pay ${money(quote.total)}`}
             </button>
           </div>

@@ -1191,6 +1191,46 @@ a.nom-year-strip {
 .nom-mail-facts dd { margin: 0; overflow-wrap: anywhere; }
 .nom-mail-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .nom-mail-lines li { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; }
+.nom-mail-final { margin: 0; font-weight: 650; }
+.nom-mail-ack {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border-strong);
+  background: color-mix(in srgb, var(--gx-surface-strong) 90%, white);
+  color: var(--gx-text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.nom-mail-ack[aria-pressed="true"] {
+  border-color: transparent;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--gx-accent) 30%, white), color-mix(in srgb, var(--gx-accent-2) 22%, white));
+}
+.nom-mail-switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 28px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gx-text) 14%, white);
+}
+.nom-mail-switch i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.nom-mail-ack[aria-pressed="true"] .nom-mail-switch { background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); }
+.nom-mail-ack[aria-pressed="true"] .nom-mail-switch i { transform: translateX(16px); }
 .nom-mail-horses { display: grid; gap: 8px; }
 .nom-mail-status { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 16px); }
 .nom-mail-now { display: flex; align-items: center; gap: 8px; font-size: 1.15rem; font-weight: 700; }

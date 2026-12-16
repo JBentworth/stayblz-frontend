@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api";
-import { mailedStatus, mailStatus, type MailStatusBody } from "./api";
+import { FINAL_PAYMENT, mailedStatus, mailStatus, type MailStatusBody } from "./api";
 
 const LABELS: Record<string, string> = {
   pending_payment: "Waiting for payment",
@@ -47,6 +47,7 @@ export default function MailStatus() {
             {mailedStatus(body.status) ? <span className="nom-mail-chip">Mailed</span> : null}
           </p>
           {body.tracking ? <p>Tracking {body.tracking}</p> : null}
+          <p className="nom-mail-final">{FINAL_PAYMENT}</p>
           <ol className="nom-mail-timeline">
             {body.timeline.map((step) => (
               <li key={step.label}>

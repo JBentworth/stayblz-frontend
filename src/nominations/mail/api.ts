@@ -31,8 +31,10 @@ export function mailQuote(horseId: string, raceId: string) {
   return api.get<MailQuote>(`/api/nominations/mail/quote?${query}`);
 }
 
-export function startMail(horseId: string, raceId: string) {
-  return api.post<MailStart>("/api/nominations/mail", { horseId, raceId });
+export const FINAL_PAYMENT = "Once your check is mailed, this payment is final. No refunds or chargebacks.";
+
+export function startMail(horseId: string, raceId: string, acknowledgedFinalAt: string) {
+  return api.post<MailStart>("/api/nominations/mail", { horseId, raceId, acknowledgedFinalAt });
 }
 
 export function mailStatus(mailingId: string) {
