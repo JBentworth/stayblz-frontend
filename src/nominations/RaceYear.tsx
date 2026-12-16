@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { dayLabel, eventGroup, eventLabel, moneyCents, todayIso } from "./format";
-import { payTone, raceYearMonths, raceYearSummary, type RaceYearRow } from "./raceYear";
+import { payTone, raceYearMonths, raceYearSummary, type RaceYearRow } from "./raceYearUtils";
 import { PayActions } from "./ui";
 
 /** Season summary and month timeline for one horse. The race cards sit underneath. */

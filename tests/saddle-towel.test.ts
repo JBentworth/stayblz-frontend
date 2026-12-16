@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { towelNumber } from "../src/components/saddleTowel.ts";
+import { towelNumber } from "../src/components/saddleTowelUtils.ts";
 
 const HUES = [
   "red",

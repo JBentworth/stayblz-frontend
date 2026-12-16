@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import "./nominations.css";
 import { ApiError, nominationsApi, type ScheduleItem } from "./api";
 import { dayLabel, moneyCents, todayIso } from "./format";
-import { assembleRaceYear, isPointed, raceYearSummary } from "./raceYear";
+import { assembleRaceYear, isPointed, raceYearSummary } from "./raceYearUtils";
 
 /**
  * Compact race year on the profile, under the hero and above the section chips.

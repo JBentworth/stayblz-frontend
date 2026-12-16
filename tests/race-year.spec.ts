@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { assembleRaceYear, raceYearMonths, raceYearSummary, sortNominations, type RaceYearRow } from "../src/nominations/raceYear";
+import { assembleRaceYear, raceYearMonths, raceYearSummary, sortNominations, type RaceYearRow } from "../src/nominations/raceYearUtils";
 import type { EventKind } from "../src/nominations/format";
 import type { PaymentStatus } from "../src/nominations/api";
 

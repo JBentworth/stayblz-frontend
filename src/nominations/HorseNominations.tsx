@@ -5,7 +5,7 @@ import { isPaid, nominationLabel, todayIso } from "./format";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
 import RaceYear from "./RaceYear";
-import { assembleRaceYear, isPointed, sortNominations, type RaceYearRow } from "./raceYear";
+import { assembleRaceYear, isPointed, sortNominations, type RaceYearRow } from "./raceYearUtils";
 import { DeadlineFacts, LoadState, PayActions } from "./ui";
 import "./nominations.css";
 

@@ -1,4 +1,4 @@
-import { towelLabel, towelNumber } from "./saddleTowel";
+import { towelLabel, towelNumber } from "./saddleTowelUtils";
 
 /** Rounded program badge. Colors are the pastel saddle-cloth tokens (--gx-towel-1 … 20). */
 export default function SaddleTowel({ program }: { program: string | number | null | undefined }) {
