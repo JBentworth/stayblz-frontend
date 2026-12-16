@@ -4,6 +4,7 @@ export type MailQuote = {
   available: boolean;
   reason?: string;
   nominationAmount: number | null;
+  mailingCost: number | null;
   fee: number;
   total: number | null;
   payee: string | null;

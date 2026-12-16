@@ -8,8 +8,9 @@ const MAILING = "99999999-9999-4999-8999-999999999999";
 const quote = {
   available: true,
   nominationAmount: 250,
+  mailingCost: 1.39,
   fee: 9,
-  total: 259,
+  total: 260.39,
   payee: "Los Alamitos Quarter Horse Racing Association",
   mailTo: { name: "Los Alamitos Quarter Horse Racing Association", address: "4961 Katella Ave, Cypress, CA 90630" },
   estDelivery: "2026-12-22",
@@ -92,7 +93,7 @@ async function install(page: Page, options: { mail?: boolean | "off"; available?
     if (path === `/api/nominations/races/${RACE}`) return json({ race: race() });
     if (path === "/api/nominations/mail/quote") {
       if (options.available === false) {
-        return json({ available: false, reason: "This race has no mailing address on file.", nominationAmount: null, fee: 9, total: null, payee: null, mailTo: null, estDelivery: null });
+        return json({ available: false, reason: "This race has no mailing address on file.", nominationAmount: null, mailingCost: null, fee: 9, total: null, payee: null, mailTo: null, estDelivery: null });
       }
       return json(quote);
     }
@@ -140,13 +141,14 @@ test("the owner reviews the mailing, then the $9 fee, and has to choose pay", as
   await expect(dialog.getByText("4961 Katella Ave, Cypress, CA 90630")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Continue" }).click();
-  await expect(dialog.getByText("Stayblz mailing fee")).toBeVisible();
-  await expect(dialog.getByText("$9.00")).toBeVisible();
-  await expect(dialog.getByRole("listitem").filter({ hasText: "Total" })).toContainText("$259.00");
+  await expect(dialog.getByText("Mailing & postage")).toBeVisible();
+  await expect(dialog.getByText("$1.39")).toBeVisible();
+  await expect(dialog.getByText("Stayblz fee $9.00")).toBeVisible();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Total" })).toContainText("$260.39");
   await expect(dialog.getByText("Once your check is mailed, this payment is final. No refunds or chargebacks.")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Pay $259.00" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Pay $260.39" })).toBeDisabled();
   await dialog.getByRole("button", { name: /Once your check is mailed/ }).click();
-  await expect(dialog.getByRole("button", { name: "Pay $259.00" })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Pay $260.39" })).toBeEnabled();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });

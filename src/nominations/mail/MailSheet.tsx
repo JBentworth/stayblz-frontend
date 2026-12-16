@@ -23,7 +23,7 @@ export function MailOffer({ raceId, raceName, horses }: { raceId: string; raceNa
         if (live) setQuote(next);
       })
       .catch(() => {
-        if (live) setQuote({ available: false, reason: "Mailing couldn't be checked just now.", nominationAmount: null, fee: 9, total: null, payee: null, mailTo: null, estDelivery: null });
+        if (live) setQuote({ available: false, reason: "Mailing couldn't be checked just now.", nominationAmount: null, mailingCost: null, fee: 9, total: null, payee: null, mailTo: null, estDelivery: null });
       });
     return () => {
       live = false;
@@ -139,7 +139,7 @@ function MailSheet({
               <div><dt>Mail to</dt><dd>{quote.mailTo?.address}</dd></div>
               {quote.estDelivery ? <div><dt>Estimated delivery</dt><dd>{quote.estDelivery}</dd></div> : null}
             </dl>
-            <p>We'll mail the nomination and a check for the nomination amount. You pay that amount plus a $9 mailing fee.</p>
+            <p>We'll mail the nomination and a check for the nomination amount. You pay the nomination, postage, and a $9 fee.</p>
             <button type="button" className="nom-btn nom-btn-glass" onClick={() => setStep("breakdown")}>
               Continue
             </button>
@@ -150,7 +150,8 @@ function MailSheet({
             <p className="nom-mail-kicker">Amount</p>
             <ul className="nom-mail-lines">
               <li><span>Nomination</span><strong>{money(quote.nominationAmount)}</strong></li>
-              <li><span>Stayblz mailing fee</span><strong>{money(quote.fee)}</strong></li>
+              <li><span>Mailing & postage</span><strong>{money(quote.mailingCost)}</strong></li>
+              <li><span>Stayblz fee $9.00</span><strong>{money(quote.fee)}</strong></li>
               <li><span>Total</span><strong>{money(quote.total)}</strong></li>
             </ul>
             <button type="button" className="nom-mail-ack" aria-pressed={agreed} onClick={() => setAgreed((on) => !on)}>
