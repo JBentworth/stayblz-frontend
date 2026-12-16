@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pastelFor, trackInitials } from "./trackMedia";
 import type { HubPhoto } from "./api";
 
@@ -28,21 +28,31 @@ export function photoSrc(url: string): string {
   }
 }
 
-/** A photo with no url, or with takedown set, is not shown. */
+/** A file photo with no url, or with takedown set, is not shown. A social post is not a file. */
 export function shownPhoto(photo: HubPhoto | null): HubPhoto | null {
-  if (!photo || photo.takedown || !photo.url) return null;
+  if (!photo || photo.takedown || photo.type === "social_embed" || !photo.url) return null;
+  return photo;
+}
+
+export function socialEmbed(photo: HubPhoto | null): HubPhoto | null {
+  if (!photo || photo.takedown || photo.type !== "social_embed" || !photo.postUrl || !photo.handle) return null;
   return photo;
 }
 
 /** Wide banner. The name sits on the photo. Credit is a small linked caption. No photo is a short pastel band. */
 export function TrackBanner({ name, place, state, photo }: { name: string; place: string; state?: string; photo: HubPhoto | null }) {
   const [failed, setFailed] = useState(false);
-  const payload = shownPhoto(photo);
-  const shown = failed ? null : payload;
-  const line = payload ? [payload.credit, payload.licence].filter(Boolean).join(" · ") : "";
+  const social = socialEmbed(photo);
+  const file = shownPhoto(photo);
+  const embed = social && !failed ? social : null;
+  const shown = embed ? null : failed || !file ? null : file;
+  const creditPhoto = embed ?? (shown ? file : null);
+  const line = creditPhoto ? [creditPhoto.credit, creditPhoto.licence].filter(Boolean).join(" · ") : "";
   return (
-    <figure className={`nom-banner${shown ? "" : " is-plain"}`}>
-      {shown ? (
+    <figure className={`nom-banner${embed ? " is-embed" : shown ? "" : " is-plain"}`}>
+      {embed ? (
+        <SocialEmbed photo={embed} onFail={() => setFailed(true)} />
+      ) : shown?.url ? (
         <img src={photoSrc(shown.url)} alt="" width={960} height={540} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       ) : (
         <span className="nom-banner-plain" style={{ ["--nom-pastel" as string]: pastelFor(state || name) }} aria-hidden="true">
@@ -54,13 +64,78 @@ export function TrackBanner({ name, place, state, photo }: { name: string; place
         {place ? <small>{place}</small> : null}
         <h1>{name}</h1>
       </figcaption>
-      {payload && line ? (
-        payload.creditUrl ? (
-          <a className="nom-banner-credit" href={payload.creditUrl} target="_blank" rel="noreferrer">{line}</a>
+      {creditPhoto && line ? (
+        creditPhoto.creditUrl ? (
+          <a className="nom-banner-credit" href={creditPhoto.creditUrl} target="_blank" rel="noreferrer">{line}</a>
         ) : (
           <span className="nom-banner-credit">{line}</span>
         )
       ) : null}
     </figure>
+  );
+}
+
+/** Official post in the hero. The box stays the banner height if the embed never arrives. */
+function SocialEmbed({ photo, onFail }: { photo: HubPhoto; onFail: () => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const failed = useRef(false);
+  const failRef = useRef(onFail);
+  failRef.current = onFail;
+  useEffect(() => {
+    const node = host.current;
+    if (!node || photo.platform !== "x" || !photo.postUrl) {
+      failRef.current();
+      return;
+    }
+    let cancelled = false;
+    const giveUp = () => {
+      if (cancelled || failed.current) return;
+      failed.current = true;
+      failRef.current();
+    };
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const load = () => {
+      const ready = () => {
+        const tw = (window as unknown as { twttr?: { widgets?: { load: (el: HTMLElement) => void } } }).twttr;
+        tw?.widgets?.load(node);
+      };
+      if (document.querySelector("script[data-stayblz-x]")) {
+        ready();
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "https://platform.twitter.com/widgets.js";
+      script.async = true;
+      script.dataset.stayblzX = "1";
+      script.onload = () => { if (!cancelled) ready(); };
+      script.onerror = giveUp;
+      document.body.appendChild(script);
+    };
+    let observer: IntersectionObserver | undefined;
+    if (typeof IntersectionObserver === "function" && !reduced.matches) {
+      observer = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer?.disconnect();
+        load();
+      }, { rootMargin: "40% 0px" });
+      observer.observe(node);
+    } else {
+      load();
+    }
+    const timer = window.setTimeout(() => {
+      if (!node.querySelector("iframe")) giveUp();
+    }, 6000);
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [photo.handle, photo.platform, photo.postUrl]);
+  return (
+    <div className="nom-embed" ref={host}>
+      <blockquote className="twitter-tweet" data-dnt="true" data-conversation="none">
+        <a href={photo.postUrl}>{photo.credit || `Photo: @${photo.handle} on X`}</a>
+      </blockquote>
+    </div>
   );
 }

@@ -1231,6 +1231,46 @@ a.nom-year-strip {
 .nom-track-skel span:nth-child(3) { height: 12px; width: 40%; border-radius: 8px; background: var(--gx-accent-soft); }
 .nom-miss { display: grid; gap: 8px; }
 .nom-miss p { margin: 0; }
+.nom-banner.is-embed {
+  height: auto;
+  max-height: none;
+  overflow: hidden;
+  background: transparent;
+}
+.nom-banner.is-embed figcaption {
+  position: static;
+  padding: 12px 2px 0;
+  background: none;
+  color: var(--gx-text);
+  text-shadow: none;
+}
+.nom-banner.is-embed figcaption small,
+.nom-banner.is-embed figcaption h1 { color: var(--gx-text); }
+.nom-banner.is-embed .nom-banner-credit {
+  position: static;
+  display: inline-flex;
+  margin-top: 8px;
+  max-width: 100%;
+  background: var(--gx-surface-strong);
+  color: var(--gx-text);
+}
+.nom-embed {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-height: 148px;
+  max-height: 520px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--gx-surface-strong);
+}
+.nom-embed .twitter-tweet,
+.nom-embed iframe {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0;
+  border: 0;
+}
 .nom-banner {
   position: relative;
   height: 148px;

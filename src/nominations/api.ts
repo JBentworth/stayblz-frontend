@@ -200,9 +200,13 @@ export type ExtraReminder = {
 export type Region = { id: string; slug: string; name: string };
 export type Track = { id: string; name: string };
 
-/** Photo on a hub track. `takedown` hides the file; a null photo is initials. */
+/** A licensed file, or an official social post. `takedown` hides either one. A null photo is initials. */
 export type HubPhoto = {
-  url: string;
+  type?: "file" | "social_embed";
+  url?: string;
+  platform?: "x" | "instagram" | "facebook";
+  postUrl?: string;
+  handle?: string;
   credit: string | null;
   creditUrl: string | null;
   licence: string | null;
@@ -788,14 +792,32 @@ function hubSurfaces(value: unknown): string[] | null {
 function hubPhoto(value: unknown): HubPhoto | null {
   if (value == null) return null;
   const raw = bag(value);
+  const takedown = raw.takedown === true;
+  if (raw.type === "social_embed") {
+    const postUrl = orUrl(raw.postUrl);
+    const platform = raw.platform === "x" || raw.platform === "instagram" || raw.platform === "facebook" ? raw.platform : null;
+    const handle = str(raw.handle).replace(/^@/, "");
+    if (!postUrl || !platform || !/^[A-Za-z0-9._]+$/.test(handle)) return null;
+    return {
+      type: "social_embed",
+      platform,
+      postUrl,
+      handle,
+      credit: orNull(raw.credit),
+      creditUrl: orUrl(raw.creditUrl) ?? postUrl,
+      licence: null,
+      takedown,
+    };
+  }
   const url = orUrl(raw.url);
   if (!url) return null;
   return {
+    type: "file",
     url,
     credit: orNull(raw.credit),
     creditUrl: orUrl(raw.creditUrl),
     licence: orNull(raw.licence),
-    takedown: raw.takedown === true,
+    takedown,
   };
 }
 

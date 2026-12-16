@@ -199,7 +199,7 @@ function TrackCard({ track }: { track: HubTrackCard }) {
   const name = displayTrackName(track.name);
   return (
     <Link className="nom-track-card" to={`/nominations/tracks/${track.id}`}>
-      {photo ? (
+      {photo?.url ? (
         <img src={photoSrc(photo.url)} alt="" width={640} height={360} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       ) : (
         <span className="nom-track-initials" style={{ ["--nom-pastel" as string]: pastelFor(track.state ?? name) }} aria-hidden="true">
