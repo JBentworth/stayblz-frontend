@@ -854,8 +854,9 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
     width: auto;
     height: auto;
   }
-  /* Keyboard up (or iOS left the page out of line after it closed): follow the visible area instead, so the message
-     box sits right above the keyboard and iOS's ^ ˅ ✓ bar, never behind them. --vvh / --vv-offset: src/viewport.ts. */
+  /* Keyboard up (or iOS left the page out of line after it closed): follow the visible area. That area ends at the
+     keys. iOS still draws the ^ ˅ ✓ bar over the bottom of it, so the message field also clears --kb-accessory.
+     --vvh / --vv-offset / --kb-accessory: src/viewport.ts. */
   html:is(.kb-open, .vv-drift) .mx-has-thread .mx-thread-pane,
   html:is(.kb-open, .vv-drift) .mx-info-pane {
     inset: auto 0;
@@ -872,9 +873,13 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   body:has(.mx-has-thread) {
     overflow: hidden;
   }
-  /* Keyboard up: it already covers the home-indicator strip, so the message box drops that extra padding. */
+  /* Keyboard up: it already covers the home-indicator strip, so the message box drops that extra padding.
+     On iPhone the ^ ˅ ✓ bar still covers the field, so keep the words above that bar. */
   html.kb-open .mx-has-thread .mx-composer {
     padding-bottom: 8px;
+  }
+  html.ios.kb-open .mx-has-thread .mx-composer {
+    padding-bottom: calc(8px + max(56px, var(--kb-accessory, 0px)));
   }
   /* The pane slides in from the right; clip it so the page never scrolls sideways meanwhile. */
   html:has(.mx-has-thread) {
