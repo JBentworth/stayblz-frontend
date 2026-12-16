@@ -6,6 +6,7 @@ import GlassSelect from "../../components/stallions/GlassSelect";
 import { ApiError, nominationsApi, type AdminDeadline, type AdminPayee, type AdminRace, type Correction, type StagingRow } from "../api";
 import { AdminRaceDocuments } from "../Documents";
 import { FilterChips, LoadState, NomEmpty } from "../ui";
+import VerifyAll from "./VerifyAll";
 import "../nominations.css";
 
 type Section = "races" | "deadlines" | "payees" | "import" | "verify" | "corrections";
@@ -56,6 +57,7 @@ export default function NominationsAdmin() {
         <h1>Nominations</h1>
         <p className="nom-lead">Drafts stay here until you verify them against the official form. Members never see an unverified row.</p>
       </header>
+      <VerifyAll />
       <FilterChips label="Nominations admin" value={section} options={SECTIONS} onChange={(value) => setParams({ section: value }, { replace: true })} />
       {section === "races" && <RacesPanel rows={races.rows} error={races.error} reload={races.reload} />}
       {section === "deadlines" && (

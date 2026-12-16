@@ -90,6 +90,28 @@ export function nominationLabel(status: string): string {
   return STATUS_LABEL[status] || "Nominated";
 }
 
+const PAYMENT_KIND: Record<string, string> = {
+  original_nomination: "Original nomination",
+  new_nomination: "New nomination",
+  sustaining: "Sustaining",
+  late_nomination: "Late nomination",
+  late_payment: "Late payment",
+  double_payment: "Double payment",
+  double_late: "Double late",
+  supplement: "Supplement",
+  entry_fee: "Entry fee",
+  trial_entry_fee: "Trial entry",
+  other: "Other",
+};
+
+/** Deadline kind, written as a payment name. */
+export function paymentKindLabel(kind: string): string {
+  if (PAYMENT_KIND[kind]) return PAYMENT_KIND[kind];
+  if (!kind) return "Payment";
+  const words = kind.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export type EventKind = "deadline" | "trial" | "final" | "consolation" | "stakes_day" | "entry_box";
 export type EventGroup = "deadlines" | "trials" | "finals" | "stakes";
 

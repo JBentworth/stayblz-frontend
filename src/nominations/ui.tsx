@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type PaymentStatus } from "./api";
 import { basisLabel, dayLabel, eventGroup, eventLabel, graceLabel, isPaid, moneyCents, paidLabel, siteName, type EventGroup, type EventKind } from "./format";
 import "./nominations.css";
 
-export function NomEmpty({ title, children }: { title: string; children: string }) {
+export function NomEmpty({ title, children, action }: { title: string; children: string; action?: ReactNode }) {
   return (
     <div className="nom-empty gx-glass">
       <span className="nom-empty-mark" aria-hidden="true">
@@ -13,6 +13,7 @@ export function NomEmpty({ title, children }: { title: string; children: string 
       </span>
       <h2>{title}</h2>
       <p>{children}</p>
+      {action}
     </div>
   );
 }

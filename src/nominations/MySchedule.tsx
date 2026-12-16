@@ -5,6 +5,7 @@ import MonthBoard, { type CalItem } from "./MonthBoard";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
 import { FilterChips, LoadState, NomEmpty, PayActions, RaceLink, TypeFilters } from "./ui";
+import RaceSearch from "./RaceSearch";
 import ReminderSheet from "./ReminderSheet";
 import "./nominations.css";
 
@@ -108,6 +109,7 @@ export default function MySchedule() {
         <h1>My schedule</h1>
         <p className="nom-lead">Every horse you own or train, including foals, yearlings, and a mare's expected foal. You pay the association yourself.</p>
       </header>
+      <RaceSearch />
       <div className="nom-toolbar">
         <FilterChips label="Schedule" value={window} options={WINDOWS} onChange={setWindow} />
         <TypeFilters value={types} onChange={setTypes} />

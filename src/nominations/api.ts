@@ -94,12 +94,15 @@ export type RaceSummary = {
   name: string;
   year: number | null;
   grade: string;
+  state: string;
   trackId: string;
   trackName: string;
+  trackSlug: string;
   regionIds: string[];
   regionSlugs: string[];
   nextDueOn: string | null;
   nextLabel: string;
+  nextKind: string;
   nextAmountCents: number | null;
   deadlines: { dueOn: string | null; label: string; kind: EventKind }[];
   events: { dueOn: string | null; label: string; kind: EventKind }[];
@@ -162,6 +165,35 @@ export type ExtraReminder = {
 
 export type Region = { id: string; slug: string; name: string };
 export type Track = { id: string; name: string };
+
+export type NomFilters = {
+  states: { state: string; name: string; count: number }[];
+  tracks: { id: string; slug: string; name: string; state: string; count: number }[];
+  unmapped: { id: string; name: string; year: number | null; missing: string[] }[];
+};
+
+export type IneligibleRow = { kind: string; id: string; raceId: string; name: string; reasons: string[] };
+
+export type BulkCounts = { races: number; deadlines: number; documents: number };
+
+export type DraftReport = {
+  ready: number;
+  attention: number;
+  counts: BulkCounts;
+  ineligible: IneligibleRow[];
+  unmapped: { id: string; name: string; year: number | null; missing: string[] }[];
+};
+
+export type BulkResult = {
+  dryRun: boolean;
+  batchId: string | null;
+  counts: BulkCounts;
+  alreadyVerified: BulkCounts;
+  ineligible: IneligibleRow[];
+  alreadyUndone: boolean;
+};
+
+export type AdminTrack = { id: string; name: string; slug: string; state: string };
 
 export type AdminRace = {
   id: string;
@@ -447,7 +479,7 @@ export type CalendarEntry = {
   label: string;
 };
 
-export type RaceCalendar = { races: RaceSummary[]; items: CalendarEntry[] | null; total: number };
+export type RaceCalendar = { races: RaceSummary[]; items: CalendarEntry[] | null; total: number | null };
 
 function calendarEntry(value: unknown): CalendarEntry | null {
   const raw = bag(value);
@@ -472,7 +504,7 @@ function raceCalendar(body: unknown): RaceCalendar {
   return {
     races: raceRows.map(raceSummary),
     items: Array.isArray(raw.items) ? raw.items.map(calendarEntry).filter((item): item is CalendarEntry => !!item) : null,
-    total: total ?? raceRows.length,
+    total,
   };
 }
 
@@ -494,18 +526,23 @@ function raceSummary(value: unknown): RaceSummary {
   const regionRows = list(pick(raw, ["regions"])).map(bag);
   const regionIds = list(pick(raw, ["regionIds", "region_ids"])).map((item) => str(item)).filter(Boolean);
   const regionSlugs = regionRows.map((item) => str(item.slug)).filter(Boolean);
+  const next = bag(pick(raw, ["nextDeadline", "next_deadline"]));
+  const statedAmount = num(pick(raw, ["nextAmountCents", "next_amount_cents"]));
   return {
     id: str(raw.id),
     name: str(raw.name),
     year: num(raw.year),
     grade: str(raw.grade),
+    state: str(raw.state) || str(track.state),
     trackId: str(pick(raw, ["trackId", "track_id"])) || str(track.id),
     trackName: str(pick(raw, ["trackName", "track_name"])) || str(track.name),
+    trackSlug: str(track.slug),
     regionIds: regionIds.length ? regionIds : regionRows.map((item) => str(item.id)).filter(Boolean),
     regionSlugs,
-    nextDueOn: str(pick(raw, ["nextDueOn", "next_due_on"])) || deadlines.find((item) => item.dueOn)?.dueOn || null,
-    nextLabel: str(pick(raw, ["nextLabel", "next_label"])) || deadlines[0]?.label || "",
-    nextAmountCents: num(pick(raw, ["nextAmountCents", "next_amount_cents"])),
+    nextDueOn: str(pick(raw, ["nextDueOn", "next_due_on"])) || str(pick(next, ["dueOn", "due_on"])) || deadlines.find((item) => item.dueOn)?.dueOn || null,
+    nextLabel: str(pick(raw, ["nextLabel", "next_label"])) || str(next.label) || deadlines[0]?.label || "",
+    nextKind: str(next.kind),
+    nextAmountCents: statedAmount ?? num(pick(next, ["amountCents", "amount_cents"])),
     deadlines,
     events,
   };
@@ -592,16 +629,27 @@ export const nominationsApi = {
       }),
     ),
 
-  races: (filter: { region?: string; track?: string; limit?: number; offset?: number; month?: string } = {}) => {
+  races: (filter: { region?: string; track?: string; q?: string; state?: string; breed?: string; limit?: number; offset?: number; month?: string } = {}) => {
     const query = new URLSearchParams();
     if (filter.region) query.set("region", filter.region);
     if (filter.track) query.set("track", filter.track);
+    if (filter.q) query.set("q", filter.q);
+    if (filter.state) query.set("state", filter.state);
+    if (filter.breed) query.set("breed", filter.breed);
     if (typeof filter.limit === "number" && Number.isFinite(filter.limit)) query.set("limit", String(Math.trunc(filter.limit)));
     if (typeof filter.offset === "number" && Number.isFinite(filter.offset)) query.set("offset", String(Math.max(0, Math.trunc(filter.offset))));
     if (filter.month && /^\d{4}-\d{2}$/.test(filter.month)) query.set("month", filter.month);
     const suffix = query.toString() ? `?${query}` : "";
     return api.get<unknown>(`/api/nominations/races${suffix}`).then(raceCalendar);
   },
+
+  filters: () =>
+    api.get<unknown>("/api/nominations/filters").then(nomFilters).catch((reason) => {
+      if (reason instanceof ApiError && (reason.status === 404 || reason.status === 501 || reason.status === 503)) {
+        return { states: [], tracks: [], unmapped: [] } satisfies NomFilters;
+      }
+      throw reason;
+    }),
 
   race: (id: string) => api.get<unknown>(`/api/nominations/races/${id}`).then(raceDetail),
   raceTimeline: (id: string) => quietList(`/api/nominations/races/${id}/timeline`, timelineList),
@@ -687,7 +735,19 @@ export const nominationsApi = {
   suggestCorrection: (input: { raceId?: string; deadlineId?: string; message: string }) =>
     api.post<unknown>("/api/nominations/corrections", input),
 
-  adminRaces: () => api.get<unknown>("/api/admin/nominations/races").then((body) => rows(body, ["races", "items"]).map(adminRace)),
+  adminRaces: (filter?: { status?: string; q?: string }) => {
+    const query = new URLSearchParams();
+    if (filter?.status) query.set("status", filter.status);
+    if (filter?.q) query.set("q", filter.q);
+    const suffix = query.toString() ? `?${query}` : "";
+    return api.get<unknown>(`/api/admin/nominations/races${suffix}`).then((body) => rows(body, ["races", "items"]).map(adminRace));
+  },
+  adminTracks: () => api.get<unknown>("/api/admin/nominations/tracks").then((body) => rows(body, ["tracks", "items"]).map(adminTrack)),
+  drafts: () => api.get<unknown>("/api/admin/nominations/drafts").then(draftReport),
+  verifyBulk: (input: { scope: "all_drafts"; dryRun: boolean }) =>
+    api.post<unknown>("/api/admin/nominations/verify-bulk", input).then(bulkResult),
+  unverifyBulk: (input: { scope: "all_drafts"; dryRun: boolean }) =>
+    api.post<unknown>("/api/admin/nominations/unverify-bulk", input).then(bulkResult),
   saveRace: (input: Partial<AdminRace> & { name: string }, id?: string) =>
     id
       ? api.patch<unknown>(`/api/admin/nominations/races/${id}`, input)
@@ -810,6 +870,105 @@ async function postDocument(path: string, input: { file?: File; sourceUrl?: stri
   const saved = nomDocument(raw.document ?? raw);
   if (!saved) throw new ApiError(500, "The document couldn't be saved.");
   return saved;
+}
+
+function countTrio(value: unknown): BulkCounts {
+  const raw = bag(value);
+  return {
+    races: num(raw.races) ?? 0,
+    deadlines: num(raw.deadlines) ?? 0,
+    documents: num(raw.documents) ?? 0,
+  };
+}
+
+function ineligibleRow(value: unknown): IneligibleRow | null {
+  const raw = bag(value);
+  const id = str(raw.id);
+  const name = str(raw.name);
+  if (!id && !name) return null;
+  const reasons = list(raw.reasons).map((item) => str(item)).filter(Boolean);
+  return {
+    kind: str(raw.kind) || "race",
+    id,
+    raceId: str(pick(raw, ["raceId", "race_id"])) || id,
+    name: name || "Draft",
+    reasons,
+  };
+}
+
+function unmappedRows(value: unknown): DraftReport["unmapped"] {
+  return list(value)
+    .map((item) => {
+      const row = bag(item);
+      return {
+        id: str(row.id),
+        name: str(row.name) || "Race",
+        year: num(row.year),
+        missing: list(row.missing).map((part) => str(part)).filter(Boolean),
+      };
+    })
+    .filter((item) => item.id);
+}
+
+function nomFilters(body: unknown): NomFilters {
+  const raw = bag(body);
+  return {
+    states: list(raw.states)
+      .map((item) => {
+        const row = bag(item);
+        const state = str(row.state).toUpperCase();
+        return { state, name: str(row.name) || state, count: num(row.count) ?? 0 };
+      })
+      .filter((item) => /^[A-Z]{2}$/.test(item.state)),
+    tracks: list(raw.tracks)
+      .map((item) => {
+        const row = bag(item);
+        return {
+          id: str(row.id),
+          slug: str(row.slug),
+          name: str(row.name) || "Track",
+          state: str(row.state).toUpperCase(),
+          count: num(row.count) ?? 0,
+        };
+      })
+      .filter((item) => item.id || item.slug),
+    unmapped: unmappedRows(raw.unmapped),
+  };
+}
+
+function draftReport(body: unknown): DraftReport {
+  const raw = bag(body);
+  const counts = countTrio(raw.counts);
+  return {
+    ready: num(raw.ready) ?? counts.races,
+    attention: num(raw.attention) ?? 0,
+    counts,
+    ineligible: list(raw.ineligible).map(ineligibleRow).filter((item): item is IneligibleRow => !!item),
+    unmapped: unmappedRows(raw.unmapped),
+  };
+}
+
+function bulkResult(body: unknown): BulkResult {
+  const raw = bag(body);
+  const id = str(pick(raw, ["batchId", "batch_id"]));
+  return {
+    dryRun: raw.dryRun === true || raw.dry_run === true,
+    batchId: id || null,
+    counts: countTrio(raw.counts),
+    alreadyVerified: countTrio(pick(raw, ["alreadyVerified", "already_verified"])),
+    ineligible: list(raw.ineligible).map(ineligibleRow).filter((item): item is IneligibleRow => !!item),
+    alreadyUndone: raw.alreadyUndone === true || raw.already_undone === true,
+  };
+}
+
+function adminTrack(value: unknown): AdminTrack {
+  const raw = bag(value);
+  return {
+    id: str(raw.id),
+    name: str(raw.name) || "Track",
+    slug: str(raw.slug),
+    state: str(raw.state).toUpperCase(),
+  };
 }
 
 function adminRace(value: unknown): AdminRace {
