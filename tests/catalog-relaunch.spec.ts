@@ -382,7 +382,8 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(chooser.getByRole("heading", { name: "Pick the right horse" })).toBeVisible();
     await expect(chooser.getByRole("heading", { name: "Anonymity" }).first()).toBeVisible();
     await expect(chooser.getByText("Tapit × Stormy Sunday")).toBeVisible();
-    await expect(chooser.getByText("Foaled 2014 · Thoroughbred")).toBeVisible();
+    await expect(chooser.getByText("Foaled 2014")).toBeVisible();
+    await expect(chooser.getByText("Thoroughbred")).toBeVisible();
     await expect(chooser.getByText("Dash For Cash × Easy Date")).toBeVisible();
     await expect(chooser.getByText("Quarter Horse")).toBeVisible();
     await expect(chooser.getByText("Foaled")).toHaveCount(1);
@@ -415,11 +416,12 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await page.goto("/auction/catalog/built");
   await page.getByLabel("Horse, sire, or dam").fill("Zephyr");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Nothing matched" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages aren't available" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing matched" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Anonymity" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Fasig-Tipton" }).first()).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
-  await expect(page.getByText("Quarter Horse catalog pages aren't available.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages aren't available" })).toBeVisible();
   await page.getByLabel("Horse, sire, or dam").fill("Gun Runner");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("Candy Ride × Quiet Giant")).toBeVisible();

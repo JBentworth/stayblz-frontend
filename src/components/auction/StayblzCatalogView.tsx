@@ -3,8 +3,9 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { catalogScreensOn, useFeatureGate } from "../../features/flags";
 import Brand from "../Brand";
 import CatalogLanding from "./CatalogLanding";
+import HorseChooser from "./HorseChooser";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { catalogChoicePath, loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import { loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -464,38 +465,10 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
   );
 }
 
-function HorseChooser({ name, choices, from }: { name: string; choices: CatalogChoice[]; from: string }) {
-  return (
-    <section className="sc-choose" aria-labelledby="sc-choose-title">
-      <header className="sc-home-head">
-        <h1 id="sc-choose-title">Pick the right horse</h1>
-        <p>{name ? `${name} matches more than one horse.` : "More than one horse matches."} Open the catalog page for the horse you mean.</p>
-      </header>
-      <ul className="sc-choose-list">
-        {choices.map((choice) => {
-          const parents = [choice.sire, choice.dam].filter(Boolean).join(" × ");
-          const breed = choice.breed === "QH" ? "Quarter Horse" : "Thoroughbred";
-          const facts = [choice.foalYear ? `Foaled ${choice.foalYear}` : "", breed].filter(Boolean).join(" · ");
-          return (
-            <li key={`${choice.hipId}:${choice.name}:${choice.foalYear}:${choice.sire}`}>
-              <article className="sc-choose-card gx-glass">
-                <h2>{choice.name}</h2>
-                {parents ? <p>{parents}</p> : null}
-                {facts ? <p>{facts}</p> : null}
-                <Link className="sc-tap" to={catalogChoicePath(choice, from)}>Open catalog page</Link>
-              </article>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
 export default function StayblzCatalogRoute() {
   const location = useLocation();
   const [params] = useSearchParams();
-  const { flags, ready } = useFeatureGate();
+  const { flags, ready, failed, retry } = useFeatureGate();
   const from = params.get("from") || "/";
   const seeded = (location.state as { built?: StayblzBuiltPage } | null)?.built;
   const name = params.get("name") || "";
@@ -509,7 +482,7 @@ export default function StayblzCatalogRoute() {
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
-    if (!ready || !on || seeded || (name.length < 2 && !hipId)) return;
+    if (!ready || failed || !on || seeded || (name.length < 2 && !hipId)) return;
     const query = new URLSearchParams();
     if (name) query.set("name", name);
     if (hipId) query.set("hipId", hipId);
@@ -540,16 +513,25 @@ export default function StayblzCatalogRoute() {
       window.clearTimeout(hint);
       controller.abort();
     };
-  }, [ready, on, seeded, name, hipId, params, attempt]);
+  }, [ready, failed, on, seeded, name, hipId, params, attempt]);
+
+  if (!ready) {
+    return (
+      <div className="sc-page sc-built-page">
+        <CatalogWait detail={name ? `Looking up ${name}.` : "Opening sale catalogs."} />
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <div className="sc-page sc-built-page">
+        <CatalogGiveUp message="Stayblz couldn't check catalog pages. This usually clears when you try again." onRetry={retry} />
+      </div>
+    );
+  }
 
   if (!seeded && name.length < 2 && !hipId) {
-    if (!ready) {
-      return (
-        <div className="sc-page sc-built-page">
-          <CatalogWait detail="Opening sale catalogs." />
-        </div>
-      );
-    }
     if (!on) {
       return (
         <div className="sc-page sc-built-page">
@@ -561,14 +543,6 @@ export default function StayblzCatalogRoute() {
       );
     }
     return <CatalogLanding />;
-  }
-
-  if (!ready) {
-    return (
-      <div className="sc-page sc-built-page">
-        <CatalogWait detail={name ? `Looking up ${name}.` : ""} />
-      </div>
-    );
   }
 
   if (!on) {

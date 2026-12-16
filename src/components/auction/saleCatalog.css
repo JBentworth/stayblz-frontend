@@ -1723,6 +1723,7 @@ a.sc-entry-name {
 }
 .sc-choose-card h2 { margin: 0; font-size: 1.2rem; overflow-wrap: anywhere; }
 .sc-choose-card p { margin: 0; overflow-wrap: anywhere; }
+.sc-choose-breed { font-weight: 600; }
 @media (min-width: 768px) {
   .sc-choose-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
