@@ -4,7 +4,7 @@ import { catalogScreensOn, useFeatureGate } from "../../features/flags";
 import Brand from "../Brand";
 import CatalogLanding from "./CatalogLanding";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import { catalogChoicePath, loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -150,7 +150,7 @@ function withoutLabel(value: string, label: string): string {
   return value.replace(new RegExp(`^\\s*${escapeRegExp(lab)}\\s*[:.]?\\s*`, "i"), "");
 }
 
-/** Drop a trailing catalog date so the list can print that date once, from fetchedAt. */
+/** Drop a trailing catalog date so the list can print that date once. */
 function peelSourceDate(label: string): { text: string; iso: string } {
   const match = /\s*·\s*(\d{4}-\d{2}-\d{2})\s*$/.exec(label.trim());
   if (!match) return { text: label.trim(), iso: "" };
@@ -209,6 +209,26 @@ function OfficialActions({ built, allPrimary = false }: { built: StayblzBuiltPag
   );
 }
 
+/** Catalog date for a source line. A fetch time is not a catalog date. */
+function catalogDateText(value: string): string {
+  const raw = value.trim();
+  if (!raw || /^\d{4}-\d{2}-\d{2}T/.test(raw)) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return when(raw) || raw.slice(0, 10);
+  return raw;
+}
+
+function sheetCatalogDate(built: StayblzBuiltPage): string {
+  for (const section of built.sections) {
+    const dated = catalogDateText(section.asOf || section.source?.date || "");
+    if (dated) return dated;
+  }
+  for (const sale of built.sales) {
+    const dated = catalogDateText(sale.date || "");
+    if (dated) return dated;
+  }
+  return "";
+}
+
 function saleBit(value: string | undefined): string {
   const text = (value ?? "").replace(/\s+/g, " ").trim();
   if (!text || text === "—" || text === "-" || text === "–") return "";
@@ -219,7 +239,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
   const found = built.identity === "exact";
   const status = built.status === "blocked" || built.status === "emphasis-unknown" ? built.status : built.emphasisKnown === false ? "emphasis-unknown" : "ok";
   const plain = status === "emphasis-unknown";
-  const sheetNote = built.note.trim();
+  const sheetNote = built.note.replace(/\s*\b\d{4}-\d{2}-\d{2}T[0-9:.Z+-]*/g, " ").replace(/\s+/g, " ").trim();
   const sale = built.sales[0];
   const hip = sale?.hip ?? "";
   const ownNames = [built.header.name, built.title].map((name) => name.trim().toLowerCase()).filter(Boolean);
@@ -251,8 +271,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
     const labeledWords = sourceWords(labeled.text);
     let text = labeled.text;
     if (cited && labeledWords && !labeledWords.includes(cited) && !cited.includes(labeledWords)) text = `${text} · ${citation}`;
-    const stamp = (value: string) => (/^\d{4}-\d{2}-\d{2}/.test(value.trim()) ? when(value) : "");
-    const date = stamp(section?.source?.fetchedAt || "") || stamp(labeled.iso);
+    const date = catalogDateText(section?.asOf || section?.source?.date || labeled.iso);
     if (date && !text.toLowerCase().endsWith(date.toLowerCase())) text = `${text} · ${date}`;
     addSource(url || text, url, text, "");
   }
@@ -401,7 +420,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             company={readProvenance(built).company}
             sale={readProvenance(built).sale || sale?.sale}
             hip={readProvenance(built).hip || hip}
-            sourceDate={readProvenance(built).sourceDate || sale?.fetchedAt || built.header.source.fetchedAt}
+            sourceDate={sheetCatalogDate(built)}
             url={readProvenance(built).url || sale?.sourceUrl || built.header.source.sourceUrl}
           />
           <section id="catalog-sources" className="sc-sources">
@@ -445,6 +464,33 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
   );
 }
 
+function HorseChooser({ name, choices, from }: { name: string; choices: CatalogChoice[]; from: string }) {
+  return (
+    <section className="sc-choose" aria-labelledby="sc-choose-title">
+      <header className="sc-home-head">
+        <h1 id="sc-choose-title">Pick the right horse</h1>
+        <p>{name ? `${name} matches more than one horse.` : "More than one horse matches."} Open the catalog page for the horse you mean.</p>
+      </header>
+      <ul className="sc-choose-list">
+        {choices.map((choice) => {
+          const parents = [choice.sire, choice.dam].filter(Boolean).join(" × ");
+          const facts = [choice.foalYear ? `Foaled ${choice.foalYear}` : "", choice.breed].filter(Boolean).join(" · ");
+          return (
+            <li key={`${choice.hipId}:${choice.name}:${choice.foalYear}:${choice.sire}`}>
+              <article className="sc-choose-card gx-glass">
+                <h2>{choice.name}</h2>
+                {parents ? <p>{parents}</p> : null}
+                {facts ? <p>{facts}</p> : null}
+                <Link className="sc-tap" to={catalogChoicePath(choice, from)}>Open catalog page</Link>
+              </article>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export default function StayblzCatalogRoute() {
   const location = useLocation();
   const [params] = useSearchParams();
@@ -454,6 +500,7 @@ export default function StayblzCatalogRoute() {
   const name = params.get("name") || "";
   const on = catalogScreensOn(flags);
   const [built, setBuilt] = useState<StayblzBuiltPage | null>(seeded ?? null);
+  const [choose, setChoose] = useState<CatalogChoice[]>([]);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -468,6 +515,7 @@ export default function StayblzCatalogRoute() {
     }
     const controller = new AbortController();
     setBuilt(null);
+    setChoose([]);
     setMissing(false);
     setError("");
     setSlow(false);
@@ -476,7 +524,8 @@ export default function StayblzCatalogRoute() {
       .then((result) => {
         if (controller.signal.aborted) return;
         setBuilt(result.built);
-        setMissing(result.missing);
+        setChoose(result.choose);
+        setMissing(result.missing && result.choose.length === 0);
         setError(result.error);
       })
       .catch((err) => {
@@ -531,7 +580,9 @@ export default function StayblzCatalogRoute() {
 
   return (
     <div className="sc-page sc-built-page">
-      {built ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} /> : error ? (
+      {built ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} /> : choose.length ? (
+        <HorseChooser name={name} choices={choose} from={from} />
+      ) : error ? (
         <CatalogGiveUp message={error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : missing ? (
         <section className="sc-lookup gx-glass">

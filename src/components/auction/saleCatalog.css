@@ -1691,13 +1691,40 @@ a.sc-entry-name {
   overflow-wrap: anywhere;
 }
 .sc-built .sc-section-prov a.sc-prov-link {
+  display: inline-flex;
+  align-items: center;
   justify-content: flex-start;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: 0;
+  padding: 10px 2px;
   text-align: left;
   white-space: normal;
   text-decoration: underline;
   text-underline-offset: 2px;
   font-weight: 400;
   overflow-wrap: anywhere;
+}
+.sc-choose { display: grid; gap: 12px; width: 100%; min-width: 0; }
+.sc-choose-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.sc-choose-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  min-width: 0;
+}
+.sc-choose-card h2 { margin: 0; font-size: 1.2rem; overflow-wrap: anywhere; }
+.sc-choose-card p { margin: 0; overflow-wrap: anywhere; }
+@media (min-width: 768px) {
+  .sc-choose-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .sc-built .sc-provenance {
   margin: 0.85em 0 0;

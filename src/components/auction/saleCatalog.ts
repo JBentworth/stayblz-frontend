@@ -1048,7 +1048,10 @@ export function catalogHitPath(hit: CatalogSearchHit, from = "/"): string {
 export function catalogHitLine(hit: CatalogSearchHit): string {
   const year = /^\d{4}/.test(hit.saleDate) ? hit.saleDate.slice(0, 4) : "";
   const sale = year && !hit.sale.includes(year) ? `${hit.sale} ${year}` : hit.sale;
-  return `Hip ${hit.hip}${sale ? ` · ${sale}` : ""}`;
+  const hip = hit.hip && hit.hip !== "—" ? `Hip ${hit.hip}` : "";
+  const parents = [hit.sire, hit.dam].filter(Boolean).join(" × ");
+  const foal = hit.foalingYear && /^\d{4}/.test(hit.foalingYear) ? `foaled ${hit.foalingYear.slice(0, 4)}` : "";
+  return [hip, sale, parents, foal].filter(Boolean).join(" · ");
 }
 
 /** Some sale lists print only one parent. The line shows what is known. */
@@ -1452,14 +1455,22 @@ export async function fetchCatalogHipPage(id: string, signal?: AbortSignal): Pro
       };
     }
     const blackTypeNote = str(bag?.blackTypeNote ?? bag?.black_type_note);
-    let built = builtFrom(bag?.built) ?? builtFrom(bag?.page) ?? builtFrom(bag?.identity === "exact" || bag?.identity === "suggested" ? body : undefined);
+    const pageBag = record(bag?.page);
+    // A blocked page is official links only. Check it before builtFrom or pageFrom, which would draw a pedigree.
+    if (statusOf(pageBag?.status) === "blocked" || statusOf(bag?.status) === "blocked") {
+      const source = pageBag && statusOf(pageBag.status) === "blocked" ? pageBag : (bag ?? {});
+      let blocked = blockedPage(source);
+      if (blackTypeNote && !blocked.note.includes(blackTypeNote)) {
+        blocked = { ...blocked, note: [blocked.note, blackTypeNote].filter(Boolean).join(" ") };
+      }
+      return { ok: true, page: null, built: blocked };
+    }
+    let built = builtFrom(bag?.built) ?? builtFrom(pageBag) ?? builtFrom(bag?.identity === "exact" || bag?.identity === "suggested" ? body : undefined);
     if (built && blackTypeNote && !built.note.includes(blackTypeNote)) {
       built = { ...built, note: [built.note, blackTypeNote].filter(Boolean).join(" ") };
     }
+    if (built?.status === "blocked") return { ok: true, page: null, built: blockedPage(pageBag ?? bag ?? {}) };
     if (built) return { ok: true, page: null, built };
-    if (statusOf(record(bag?.page)?.status) === "blocked") {
-      return { ok: true, page: null, built: blockedPage(record(bag?.page) ?? bag ?? {}) };
-    }
     const page = pageFrom(body);
     if (page) return { ok: true, page, built: null };
     const wait = pendingWait(body);
@@ -1490,7 +1501,53 @@ export async function openCatalogHipPage(id: string, signal?: AbortSignal, deadl
   }
 }
 
-export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSignal): Promise<{ built: StayblzBuiltPage | null; missing: boolean; error: string }> {
+export type CatalogChoice = {
+  name: string;
+  sire: string;
+  dam: string;
+  foalYear: string;
+  breed: string;
+  hipId: string;
+};
+
+export function catalogChoicesFrom(body: unknown): CatalogChoice[] {
+  const bag = record(body);
+  const list = Array.isArray(bag?.choose) ? bag.choose : [];
+  const choices: CatalogChoice[] = [];
+  for (const item of list) {
+    const row = record(item);
+    if (!row) continue;
+    const name = str(row.name);
+    const hipId = str(row.hipId ?? row.hip_id ?? row.hipIndexId ?? row.hip_index_id);
+    const sire = str(row.sire);
+    const dam = str(row.dam);
+    if (!name && !hipId) continue;
+    const year = str(row.foalYear ?? row.foal_year ?? row.year);
+    choices.push({
+      name: name || "Catalog horse",
+      sire,
+      dam,
+      foalYear: /^\d{4}/.test(year) ? year.slice(0, 4) : year,
+      breed: str(row.breed),
+      hipId,
+    });
+  }
+  return choices;
+}
+
+/** Opens the horse the reader picked. A hip id is that catalog page. Otherwise name, sire, dam, and year. */
+export function catalogChoicePath(choice: CatalogChoice, from = "/auction/catalog/built"): string {
+  if (choice.hipId && !isCatalogUrl(choice.hipId)) return `/auction/catalog/hip/${encodeURIComponent(choice.hipId)}`;
+  const query = new URLSearchParams();
+  if (choice.name) query.set("name", choice.name);
+  if (choice.sire) query.set("sire", choice.sire);
+  if (choice.dam) query.set("dam", choice.dam);
+  if (choice.foalYear) query.set("year", choice.foalYear);
+  if (from) query.set("from", from);
+  return `/auction/catalog/built?${query}`;
+}
+
+export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSignal): Promise<{ built: StayblzBuiltPage | null; missing: boolean; error: string; choose: CatalogChoice[] }> {
   const deadline = Date.now() + 15_000;
   for (;;) {
     let body: unknown;
@@ -1503,17 +1560,20 @@ export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSig
         built: null,
         missing: false,
         error: timedOut ? "This catalog page is taking too long to open." : error instanceof Error && error.message ? error.message : "This catalog page could not be loaded.",
+        choose: [],
       };
     }
+    const choose = catalogChoicesFrom(body);
+    if (choose.length) return { built: null, missing: false, error: "", choose };
     const built = builtFrom(record(body)?.built ?? body);
-    if (built) return { built, missing: false, error: "" };
+    if (built) return { built, missing: false, error: "", choose: [] };
     const wait = pendingWait(body);
     if (wait != null && Date.now() + wait < deadline) {
       await waitFor(wait, signal);
       continue;
     }
-    if (wait != null) return { built: null, missing: false, error: "This catalog page is taking too long to open." };
-    return { built: null, missing: true, error: "" };
+    if (wait != null) return { built: null, missing: false, error: "This catalog page is taking too long to open.", choose: [] };
+    return { built: null, missing: true, error: "", choose: [] };
   }
 }
 

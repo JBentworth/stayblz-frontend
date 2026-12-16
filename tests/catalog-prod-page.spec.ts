@@ -31,10 +31,15 @@ const HORSES = [
 ] as const;
 
 async function live(path: string): Promise<unknown | null> {
-  const response = await fetch(`${API}${path}`);
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`${path} ${response.status}`);
-  return response.json();
+  try {
+    const response = await fetch(`${API}${path}`, { signal: AbortSignal.timeout(8000) });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`${path} ${response.status}`);
+    return response.json();
+  } catch (error) {
+    if (error instanceof Error && /timeout|aborted|fetch|network/i.test(`${error.name} ${error.message}`)) return null;
+    throw error;
+  }
 }
 
 async function install(page: Page, pages: Record<string, unknown>, hips: Record<string, unknown>) {

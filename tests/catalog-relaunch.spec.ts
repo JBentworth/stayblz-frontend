@@ -107,11 +107,12 @@ const plainPage = {
 
 const blockedPage = {
   ...okPage,
+  id: "blocked-hip",
   status: "blocked",
   emphasisKnown: false,
   chargeable: false,
   blockedReason: "conflict",
-  note: "Two catalogs disagree on this page. See the official catalog.",
+  note: "Two catalogs disagree on this page. See the official catalog. 2026-12-14T00:00:00.000Z",
   official: [
     { url: SOURCE, sale: "December Digital", hip: "659" },
     { url: OTHER, sale: "Other sale", hip: "2" },
@@ -119,6 +120,9 @@ const blockedPage = {
   sections: [section("dam-1", "1st dam", true)],
   bracket,
   sales,
+  sireParagraph: "By SECRET SIRE",
+  dams: [{ label: "1st dam", paragraphs: [{ indentLevel: 0, runs: [{ text: "SECRET PEDIGREE", bold: true }] }] }],
+  pedigree: { subject: "Anonymity", sire: { name: "Secret Sire" }, dam: { name: "Secret Dam" } },
 };
 
 const pages: Record<string, unknown> = {
@@ -145,9 +149,44 @@ async function install(page: Page) {
       return route.fulfill({ json: { settings: { enabled: false, promptedAt: "2026-12-01T00:00:00.000Z", devices: 0 }, categories: [], push: { available: false, publicKey: null } } });
     }
     if (path === "/api/catalog/recent") return route.fulfill({ json: { recent: [] } });
+    if (path === "/api/catalog/built") {
+      if (/^anonymity$/i.test(params.get("name") ?? "") && !params.get("sire")) {
+        return route.fulfill({
+          json: {
+            choose: [
+              { name: "Anonymity", sire: "Tapit", dam: "Stormy Sunday", foalYear: 2014, breed: "Thoroughbred", hipId: "ok-hip" },
+              { name: "Anonymity", sire: "Not For Love", dam: "Sunday Silence", foalYear: 2018, breed: "Thoroughbred", hipId: "plain-hip" },
+            ],
+          },
+        });
+      }
+      return route.fulfill({ json: {} });
+    }
     if (path === "/api/search/catalog") {
+      const q = params.get("q") ?? "";
+      if (/gun runner/i.test(q)) {
+        return route.fulfill({
+          json: {
+            q,
+            resolveStatus: "ready",
+            suggestions: [],
+            results: [{
+              catalogPageId: "ok-hip",
+              displayName: "Gun Runner",
+              hip: "12",
+              sale: "September Yearling",
+              saleDate: "2024-09-12",
+              sire: "Candy Ride",
+              dam: "Quiet Giant",
+              foalingYear: "2013",
+              source: "catalog",
+              matchReason: "name",
+            }],
+          },
+        });
+      }
       return route.fulfill({
-        json: { q: params.get("q") ?? "", results: [], suggestions: ["Anonymity"], resolveStatus: "ready" },
+        json: { q, results: [], suggestions: ["Anonymity"], resolveStatus: "ready" },
       });
     }
     const hip = path.split("/").filter(Boolean).pop() ?? "";
@@ -176,7 +215,7 @@ async function install(page: Page) {
 async function layout(page: Page, name: string) {
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(extra, `${name} overflow`).toBeLessThanOrEqual(1);
-  const clipped = await page.locator(".sc-built, .sc-withheld-card").evaluate((root) => {
+  const clipped = await page.locator(".sc-built, .sc-withheld-card, .sc-choose").evaluate((root) => {
     const nodes = [...root.querySelectorAll("h1, h2, p, a, button")];
     return nodes.flatMap((el) => {
       const style = getComputedStyle(el);
@@ -212,8 +251,14 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(ok.locator(".sc-title")).toHaveCSS("text-align", "center");
     const prov = ok.locator(".sc-section-prov").first();
     await expect(prov).toBeVisible();
-    const provBox = await prov.locator("a").first().boundingBox();
+    const provLink = prov.locator("a").first();
+    const provBox = await provLink.boundingBox();
+    const provMin = await provLink.evaluate((el) => parseFloat(getComputedStyle(el).minHeight));
+    expect(provMin).toBeGreaterThanOrEqual(44);
     expect(Math.round(provBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    const sources = await ok.locator("#catalog-sources").innerText();
+    expect(sources).toContain("Dec 9, 2026");
+    expect(sources).not.toContain("Dec 14");
     await layout(page, `ok ${width}`);
     if (width <= 900) {
       const info = await ok.locator(".sc-built-sales a").last().evaluate((el) => {
@@ -261,6 +306,9 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(blocked.getByRole("link", { name: "Other sale · Hip 2" })).toBeVisible();
     await expect(blocked.locator(".sc-ped")).toHaveCount(0);
     await expect(blocked.getByText("HANSEN")).toHaveCount(0);
+    await expect(blocked.getByText("SECRET PEDIGREE")).toHaveCount(0);
+    await expect(blocked.getByText("SECRET SIRE")).toHaveCount(0);
+    await expect(blocked.getByText("2026-12-14T00:00:00.000Z")).toHaveCount(0);
     await expect(blocked.getByText("Tapit")).toHaveCount(0);
     await expect(blocked.getByText("Stormy Sunday")).toHaveCount(0);
     await expect(blocked.locator(".sc-black")).toHaveCount(0);
@@ -293,6 +341,36 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await expect(printed.getByRole("link", { name: "Anonymity, 1st dam, December Digital, Hip 659" })).toBeVisible();
   await page.emulateMedia({ media: "screen" });
 
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
+    await page.goto("/auction/catalog/built?name=Anonymity");
+    const chooser = page.locator(".sc-choose");
+    await expect(chooser.getByRole("heading", { name: "Pick the right horse" })).toBeVisible();
+    await expect(chooser.getByRole("heading", { name: "Anonymity" }).first()).toBeVisible();
+    await expect(chooser.getByText("Tapit × Stormy Sunday")).toBeVisible();
+    await expect(chooser.getByText("Foaled 2014")).toBeVisible();
+    await expect(chooser.getByText("Not For Love × Sunday Silence")).toBeVisible();
+    await expect(chooser.getByText("Foaled 2018")).toBeVisible();
+    await expect(chooser.getByText("Thoroughbred").first()).toBeVisible();
+    const open = chooser.getByRole("link", { name: "Open catalog page" }).first();
+    await expect(open).toHaveAttribute("href", "/auction/catalog/hip/ok-hip");
+    const openBox = await open.boundingBox();
+    expect(Math.round(openBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    await layout(page, `choose ${width}`);
+    if (width <= 900) {
+      const covered = await open.evaluate((el) => {
+        const scrollers = [document.scrollingElement, document.querySelector(".gx-main"), document.querySelector(".gx-content")].filter((node): node is HTMLElement => node instanceof HTMLElement);
+        for (const node of scrollers) node.scrollTop = node.scrollHeight;
+        const tab = document.querySelector(".gx-tabbar");
+        const box = el.getBoundingClientRect();
+        const tabBox = tab?.getBoundingClientRect();
+        return !!tabBox && tabBox.height > 20 && box.bottom > tabBox.top + 1 && box.top < tabBox.bottom;
+      });
+      expect(covered, `choose ${width} tab bar`).toBe(false);
+    }
+    await page.screenshot({ path: `${ART}/catalog-relaunch-choose-${width}.png`, fullPage: true, animations: "disabled" });
+  }
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/auction/catalog/built");
   await page.getByLabel("Horse, sire, or dam").fill("Zephyr");
@@ -301,6 +379,11 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await expect(page.getByRole("button", { name: "Anonymity" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Fasig-Tipton" }).first()).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
+  await page.getByLabel("Horse, sire, or dam").fill("Gun Runner");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("Candy Ride × Quiet Giant")).toBeVisible();
+  await expect(page.getByText(/foaled 2013/)).toBeVisible();
+  await expect(page.getByText(/Hip 12/)).toBeVisible();
   await expect(page.getByText("Quarter Horse catalog pages aren't available.")).toBeVisible();
 
   await page.goto("/auction/catalog/hip/qh-off");
