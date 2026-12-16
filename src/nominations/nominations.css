@@ -204,19 +204,66 @@
   font-size: 1.3rem;
 }
 .nom-steps { display: flex; gap: 8px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
-.nom-steps .nom-chip.is-current {
+.nom-payflow .nom-steps {
+  flex-wrap: nowrap;
+  gap: 4px;
+  width: 100%;
+  max-width: 360px;
+  min-width: 0;
+}
+.nom-payflow .nom-steps li {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+}
+.nom-step-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-strong);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 40%, transparent);
+  color: var(--gx-muted);
+  font-weight: 750;
+}
+.nom-payflow .nom-steps li.is-current .nom-step-mark {
   background: var(--gx-accent-soft);
   border-color: var(--gx-accent);
   color: var(--gx-text);
-  font-weight: 750;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, white 40%, transparent);
 }
-.nom-steps .nom-chip.is-done {
+.nom-payflow .nom-steps li.is-done .nom-step-mark {
   background: color-mix(in srgb, var(--gx-accent) 16%, var(--gx-surface-strong));
   border-color: color-mix(in srgb, var(--gx-accent) 42%, var(--gx-border-strong));
   color: var(--gx-text);
 }
-.nom-steps .nom-chip:not(.is-current):not(.is-done) { color: var(--gx-muted); }
+.nom-step-name {
+  max-width: 100%;
+  color: var(--gx-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.nom-payflow .nom-steps li.is-current .nom-step-name { color: var(--gx-text); font-weight: 750; }
+.nom-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .nom-error { color: var(--gx-danger); margin: 0; }
 .nom-wait { margin: 0; color: var(--gx-muted); }
 .nom-sub { margin: 8px 0 0; font-size: 0.95rem; }

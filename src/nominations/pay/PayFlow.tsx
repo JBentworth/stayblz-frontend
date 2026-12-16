@@ -137,14 +137,18 @@ export default function PayFlow() {
 
   return (
     <section className="nom nom-payflow">
-      <ol className="nom-steps">
-        {STEPS.map((name, place) => (
-          <li key={name}>
-            <span className={`nom-chip${place === index ? " is-current" : ""}${place < index ? " is-done" : ""}`} aria-current={place === index ? "step" : undefined}>
-              {place < index ? "Done · " : ""}{name[0].toUpperCase()}{name.slice(1)}
-            </span>
-          </li>
-        ))}
+      <ol className="nom-steps" aria-label="Pay steps">
+        {STEPS.map((name, place) => {
+          const done = place < index;
+          const current = place === index;
+          const label = `${name[0].toUpperCase()}${name.slice(1)}`;
+          return (
+            <li key={name} className={current ? "is-current" : done ? "is-done" : undefined} aria-current={current ? "step" : undefined}>
+              <span className="nom-step-mark" aria-hidden="true">{done ? "✓" : place + 1}</span>
+              <span className="nom-step-name">{label}{done ? <span className="nom-sr"> completed</span> : null}</span>
+            </li>
+          );
+        })}
       </ol>
       <header className="nom-head">
         <p className="nom-kicker">Nominations</p>
