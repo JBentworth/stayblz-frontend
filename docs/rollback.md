@@ -1,5 +1,11 @@
 # Rollback
 
+## Stable inventory cards
+
+`stableInventoryCards` stays off until `/api/features` sets it to true or `on` (or `FEATURE_STABLE_INVENTORY_CARDS` to true or `on`). A missing key keeps the inventory table and the native stable picker. Turn the flag off and the Horse records page returns to the table. The card grid, glass filters, and glass stable picker are the only pieces this flag changes. No schema is written. To remove the cards, revert this pull request. The backend flag to add, when one exists, is `FEATURE_STABLE_INVENTORY_CARDS`.
+
+
+
 ## Stayblz TV
 
 `/tv` leads with the live player, then Live, Replays, Workouts, Sales, and Shows. Alert bells follow `tvAlerts`. The alerts API is called only when `/api/features` sets `tvAlerts` to true. A missing key keeps the button and stores the choice on this device. Set `tvAlerts` to false and the bells stay off. Workout rows still follow `workoutVideos`. Replays load from `GET /api/tv/youtube`. The picture is YouTube's player. To take the redesign down, revert this pull request. This change does not write a schema.

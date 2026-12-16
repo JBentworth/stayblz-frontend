@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useFeatureGate } from "../features/flags";
+import InventoryCards from "./InventoryCards";
 import { Link } from "react-router-dom";
 import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem, TrackedHorse } from "../types";
@@ -42,6 +44,13 @@ const usd = new Intl.NumberFormat("en-US", {
 });
 
 export default function Inventory() {
+  const { flags, ready } = useFeatureGate();
+  if (!ready) return <div className="loading">Loading inventory…</div>;
+  if (flags.stableInventoryCards) return <InventoryCards />;
+  return <InventoryTable />;
+}
+
+function InventoryTable() {
   const api = useStableApi();
   const { active: stable } = useWorkspace();
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);

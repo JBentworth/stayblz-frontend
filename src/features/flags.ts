@@ -33,6 +33,8 @@ export type FeatureFlags = {
   nominationPay: boolean;
   /** Shows "Pay digitally — coming soon". A missing key stays off. */
   nominationChecks: boolean;
+  /** Stable inventory uses the My horses cards. A missing key stays off. */
+  stableInventoryCards: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -55,6 +57,7 @@ const ON: FeatureFlags = {
   nominationsCalendar: false,
   nominationPay: false,
   nominationChecks: false,
+  stableInventoryCards: false,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
@@ -95,6 +98,11 @@ function readFlags(body: unknown): FeatureFlags {
     source.nominationChecks === "on" ||
     source.NOMINATION_CHECKS === true ||
     source.NOMINATION_CHECKS === "on";
+  next.stableInventoryCards =
+    source.stableInventoryCards === true ||
+    source.stableInventoryCards === "on" ||
+    source.FEATURE_STABLE_INVENTORY_CARDS === true ||
+    source.FEATURE_STABLE_INVENTORY_CARDS === "on";
   return next;
 }
 

@@ -35,6 +35,7 @@ const Marketplace = page(() => import("./pages/Marketplace"));
 const StableWorkspace = page(() => import("./pages/StableWorkspace"));
 const Stables = page(() => import("./pages/Stables"));
 const Inventory = page(() => import("./pages/Inventory"));
+const InventoryHorse = page(() => import("./pages/InventoryHorse"));
 const HorseTracker = page(() => import("./pages/HorseTracker"));
 const StableVirtualStayblz = page(() => import("./pages/StableVirtualStayblz"));
 const RaceDays = page(() => import("./pages/racing/RaceDays"));
@@ -368,6 +369,14 @@ export default function App() {
           element={
             <StableGate>
               <StableVirtualStayblz />
+            </StableGate>
+          }
+        />
+        <Route
+          path="/inventory/:horseId"
+          element={
+            <StableGate>
+              <InventoryHorse />
             </StableGate>
           }
         />
