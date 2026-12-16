@@ -4,7 +4,7 @@ import { fakeServer } from "./messenger-fixture";
 // The phone Menu used to slide in with translateY and finish below the screen.
 test("the phone menu opens inside the screen", async ({ page }) => {
   await fakeServer(page);
-  for (const [width, height] of [[390, 844], [768, 1024]] as const) {
+  for (const [width, height] of [[390, 844], [440, 956], [768, 1024]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/messages");
     await page.getByRole("button", { name: "Menu", exact: true }).click();
