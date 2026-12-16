@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ApiError, nominationsApi, type RaceDetail, type ScheduleItem } from "./api";
+import { ApiError, nominationsApi, scheduleHorses, type RaceDetail, type ScheduleItem } from "./api";
 import { isPaid, siteName } from "./format";
 import { RacePaperwork } from "./Documents";
 import RaceTimeline from "./RaceTimeline";
@@ -115,9 +115,11 @@ export default function RaceSheet() {
             </a>
           ) : null}
           <RacePaperwork raceId={raceId} />
-          {mine.map((item) => (
-            <DeadlineReminders key={`${item.horseId}-${item.deadlineId}`} horseId={item.horseId} deadlineId={item.deadlineId} />
-          ))}
+          {mine.flatMap((item) =>
+            scheduleHorses(item).map((horse) => (
+              <DeadlineReminders key={`${horse.id}-${item.deadlineId}`} horseId={horse.id} deadlineId={item.deadlineId} />
+            )),
+          )}
           <ol className="nom-list">
             {race.deadlines.map((deadline) => (
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">

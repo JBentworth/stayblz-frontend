@@ -25,6 +25,7 @@ export default function DeadlineReminders({ horseId, deadlineId }: { horseId: st
   const [autoOn, setAutoOn] = useState(true);
 
   useEffect(() => {
+    if (!horseId.trim() || !deadlineId.trim()) return;
     let live = true;
     nominationsApi.deadlineReminders(horseId, deadlineId).then((next) => {
       if (live) setRows(next);

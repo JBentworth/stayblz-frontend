@@ -640,3 +640,51 @@ test("calendar shows every page when the race list is longer than 50", async ({ 
   await expect(page.getByRole("link", { name: "Paged Stakes 55", exact: true })).toHaveCount(0);
   await fits(390);
 });
+
+test("a deadline with eligible horses loads each horse and never an empty id", async ({ page }) => {
+  const paths: string[] = [];
+  const shared = {
+    raceId: RACE,
+    raceName: "Preview Cup",
+    deadlineId: "d-shared",
+    label: "Sustaining payment",
+    dueOn: soon,
+    amountCents: 20000,
+    payeeName: "Example Association",
+    paymentUrl: "https://example.com/pay/preview-cup",
+    paymentUrlVerified: true,
+    paymentStatus: "unpaid",
+    eligibleHorses: [
+      { id: WEANLING, name: "Demo Weanling" },
+      { id: "", name: "No id" },
+      { name: "Also missing" },
+      { id: YEARLING, name: "Preview Yearling" },
+    ],
+  };
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.startsWith("/api/nominations/")) paths.push(path);
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (path === "/api/auth/session") return json({ user: member, passSeconds: 3600 });
+    if (path === "/api/features") return json({ nominationsCalendar: true });
+    if (path === "/api/workspaces") return json({ stables: [] });
+    if (path.startsWith("/api/messages/unread")) return json({ personal: 0, requests: 0, team: 0, alerts: [], alertsUnread: 0 });
+    if (path === "/api/nominations/my-schedule") return json({ items: [shared] });
+    if (path === "/api/nominations/reminders") return json({ prefs: { enabled: false, daysBefore: [14, 7, 1], remindTrainers: false } });
+    if (path === `/api/nominations/races/${RACE}/documents`) return json({ documents: [] });
+    if (path.includes("/documents") || path.includes("/reminders")) return json({ documents: [], reminders: [] });
+    return json({});
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nominations");
+  await expect(page.getByText("Demo Weanling, Preview Yearling")).toBeVisible();
+  await expect.poll(() => paths.filter((item) => item.includes("/documents") || item.endsWith("/reminders"))).toEqual(expect.arrayContaining([
+    `/api/nominations/horses/${WEANLING}/nominations/${RACE}/documents`,
+    `/api/nominations/horses/${YEARLING}/nominations/${RACE}/documents`,
+    `/api/nominations/horses/${WEANLING}/deadlines/d-shared/reminders`,
+    `/api/nominations/horses/${YEARLING}/deadlines/d-shared/reminders`,
+  ]));
+  expect(paths.some((item) => item.includes("//") || item.includes("/horses//"))).toBe(false);
+  await page.goto(`/nominations/races/${RACE}`);
+  await expect.poll(() => paths.includes(`/api/nominations/races/${RACE}/documents`)).toBe(true);
+});
