@@ -1232,24 +1232,16 @@ a.nom-year-strip {
 .nom-track-skel span:nth-child(3) { height: 12px; width: 40%; border-radius: 8px; background: var(--gx-accent-soft); }
 .nom-miss { display: grid; gap: 8px; }
 .nom-miss p { margin: 0; }
-.nom-banner.is-embed {
-  height: auto;
-  max-height: none;
-  overflow: hidden;
-  background: transparent;
-}
-.nom-banner.is-embed figcaption {
-  position: static;
-  padding: 12px 2px 0;
-  background: none;
-  color: var(--gx-text);
-  text-shadow: none;
-}
-.nom-banner.is-embed figcaption small,
-.nom-banner.is-embed figcaption h1 { color: var(--gx-text); }
 .nom-photo-slot { position: relative; min-width: 0; }
 .nom-banner .nom-photo-slot { height: 100%; }
-.nom-banner.is-embed .nom-photo-slot { height: auto; }
+.nom-social {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.nom-social h2 { width: 100%; margin: 0; font-size: 1.05rem; }
 .nom-tracks .nom-photo-slot { aspect-ratio: 16 / 9; }
 .nom-tracks .nom-photo-cover {
   position: absolute;
@@ -1305,15 +1297,13 @@ a.nom-year-strip {
 }
 .nom-credit-pop p { margin: 0; }
 .nom-credit-pop a { color: inherit; font-weight: 700; }
-.nom-embed {
-  position: relative;
-  width: 100%;
-  max-width: 100%;
-  min-height: 148px;
-  max-height: 520px;
-  overflow: hidden;
-  border-radius: 20px;
-  background: var(--gx-surface-strong);
+.nom-social .nom-embed {
+  width: min(100%, 360px);
+  min-height: 80px;
+  max-height: none;
+  overflow: visible;
+  border-radius: 16px;
+  background: transparent;
 }
 .nom-embed .twitter-tweet,
 .nom-embed iframe {
@@ -1462,7 +1452,15 @@ a.nom-year-strip {
   .nom-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
-  .nom-track-page, .nom-tracks { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 16px); }
+  .nom-track-page, .nom-tracks { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px) + 24px); }
+  .nom-contact-actions,
+  .nom-contact-actions a,
+  .gx-footer {
+    scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .gx-main {
+    padding-bottom: calc(66px + 10px + 36px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (max-width: 900px) {

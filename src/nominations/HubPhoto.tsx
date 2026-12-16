@@ -39,21 +39,16 @@ export function socialEmbed(photo: HubPhoto | null): HubPhoto | null {
   return photo;
 }
 
-/** Wide banner. The name sits on the photo. Credit is a small linked caption. No photo is a short pastel band. */
+/** Wide banner. A file photo fills it. A social post stays off this banner and uses the pastel panel. */
 export function TrackBanner({ name, place, state, photo }: { name: string; place: string; state?: string; photo: HubPhoto | null }) {
   const [failed, setFailed] = useState(false);
-  const social = socialEmbed(photo);
   const file = shownPhoto(photo);
-  const embed = social && !failed ? social : null;
-  const shown = embed ? null : failed || !file ? null : file;
-  const creditPhoto = embed ?? (shown ? file : null);
-  const line = creditPhoto ? [creditPhoto.credit, creditPhoto.licence].filter(Boolean).join(" · ") : "";
+  const shown = failed || !file ? null : file;
+  const line = shown ? [shown.credit, shown.licence].filter(Boolean).join(" · ") : "";
   return (
-    <figure className={`nom-banner${embed ? " is-embed" : shown ? "" : " is-plain"}`}>
+    <figure className={`nom-banner${shown ? "" : " is-plain"}`}>
       <div className="nom-photo-slot">
-        {embed ? (
-          <SocialEmbed photo={embed} onFail={() => setFailed(true)} />
-        ) : shown?.url ? (
+        {shown?.url ? (
           <img src={photoSrc(shown.url)} alt="" width={960} height={540} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
         ) : (
           <span className="nom-banner-plain" style={{ ["--nom-pastel" as string]: pastelFor(state || name) }} aria-hidden="true">
@@ -61,7 +56,7 @@ export function TrackBanner({ name, place, state, photo }: { name: string; place
             {state ? <small>{state}</small> : null}
           </span>
         )}
-        {creditPhoto && line ? <PhotoCredit photo={creditPhoto} /> : null}
+        {shown && line ? <PhotoCredit photo={shown} /> : null}
       </div>
       <figcaption>
         {place ? <small>{place}</small> : null}
@@ -161,7 +156,21 @@ export function PhotoCredit({ photo }: { photo: HubPhoto }) {
   );
 }
 
-/** Official post in the hero. The box stays the banner height if the embed never arrives. */
+/** Official post, after Contacts. Hidden entirely if the embed never arrives. */
+export function TrackSocial({ photo }: { photo: HubPhoto | null }) {
+  const social = socialEmbed(photo);
+  const [failed, setFailed] = useState(false);
+  if (!social || failed) return null;
+  const where = social.platform === "instagram" ? "Instagram" : social.platform === "facebook" ? "Facebook" : "X";
+  return (
+    <section className="nom-social" aria-label={`From the track on ${where}`}>
+      <h2>From the track on {where}</h2>
+      <SocialEmbed photo={social} onFail={() => setFailed(true)} />
+    </section>
+  );
+}
+
+/** Official post. The platform header stays. No second credit chip. */
 function SocialEmbed({ photo, onFail }: { photo: HubPhoto; onFail: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const failed = useRef(false);
@@ -179,8 +188,15 @@ function SocialEmbed({ photo, onFail }: { photo: HubPhoto; onFail: () => void })
       failed.current = true;
       failRef.current();
     };
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer = 0;
+    const arm = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (!node.querySelector("iframe")) giveUp();
+      }, 6000);
+    };
     const load = () => {
+      arm();
       const ready = () => {
         const tw = (window as unknown as { twttr?: { widgets?: { load: (el: HTMLElement) => void } } }).twttr;
         tw?.widgets?.load(node);
@@ -198,19 +214,16 @@ function SocialEmbed({ photo, onFail }: { photo: HubPhoto; onFail: () => void })
       document.body.appendChild(script);
     };
     let observer: IntersectionObserver | undefined;
-    if (typeof IntersectionObserver === "function" && !reduced.matches) {
+    if (typeof IntersectionObserver === "function") {
       observer = new IntersectionObserver((entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer?.disconnect();
         load();
-      }, { rootMargin: "40% 0px" });
+      }, { rootMargin: "120px 0px" });
       observer.observe(node);
     } else {
       load();
     }
-    const timer = window.setTimeout(() => {
-      if (!node.querySelector("iframe")) giveUp();
-    }, 6000);
     return () => {
       cancelled = true;
       observer?.disconnect();

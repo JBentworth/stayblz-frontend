@@ -4,7 +4,7 @@ import { useFeatureGate } from "../features/flags";
 import PageLoading from "../components/ui/PageLoading";
 import { ApiError, nominationsApi, scheduleHorses, type ExtraReminder, type HubTrack } from "./api";
 import { dayLabel } from "./format";
-import { displayTrackName, TrackBanner } from "./HubPhoto";
+import { displayTrackName, TrackBanner, TrackSocial } from "./HubPhoto";
 import { stateLabel } from "./TrackDirectory";
 import TrackContacts from "./TrackContacts";
 import { useReveal } from "./useReveal";
@@ -193,6 +193,7 @@ export default function TrackPage() {
         </div>
       ) : null}
       <TrackContacts contacts={track.contacts} />
+      <TrackSocial photo={track.photo} />
       {track.nextRaceDays.length ? (
         <section data-reveal="">
           <h2>Upcoming race days</h2>
