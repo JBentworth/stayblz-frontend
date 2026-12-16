@@ -12,6 +12,14 @@ export function NominationsOn({ children }: { children: ReactNode }) {
   return children;
 }
 
+/** Check-kit pay flow. Hidden unless both the calendar and FEATURE_NOMINATION_PAY are on. */
+export function PayOn({ children }: { children: ReactNode }) {
+  const { flags, ready } = useFeatureGate();
+  if (!ready) return <PageLoading />;
+  if (!flags.nominationsCalendar || !flags.nominationPay) return <StatusPage kind="not-found" />;
+  return children;
+}
+
 /** Signed-out visitors get a sign-in prompt when the flag is on, and not-found when it is off. */
 export function NominationsSignedOut() {
   const { flags, ready } = useFeatureGate();

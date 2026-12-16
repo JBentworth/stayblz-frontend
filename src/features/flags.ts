@@ -29,6 +29,10 @@ export type FeatureFlags = {
   filingWizard: boolean;
   /** Nominations calendar. On only when /api/features says true or "on". A missing key stays off. */
   nominationsCalendar: boolean;
+  /** Check kit: filled form, signature, and mailing cover. On only when true or "on". */
+  nominationPay: boolean;
+  /** Shows "Pay digitally — coming soon". A missing key stays off. */
+  nominationChecks: boolean;
 };
 
 const ON: FeatureFlags = {
@@ -49,6 +53,8 @@ const ON: FeatureFlags = {
   aiMarkings: true,
   filingWizard: true,
   nominationsCalendar: false,
+  nominationPay: false,
+  nominationChecks: false,
 };
 
 const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
@@ -79,6 +85,16 @@ function readFlags(body: unknown): FeatureFlags {
     source.nominationsCalendar === "on" ||
     source.FEATURE_NOMINATIONS_CALENDAR === true ||
     source.FEATURE_NOMINATIONS_CALENDAR === "on";
+  next.nominationPay =
+    source.nominationPay === true ||
+    source.nominationPay === "on" ||
+    source.FEATURE_NOMINATION_PAY === true ||
+    source.FEATURE_NOMINATION_PAY === "on";
+  next.nominationChecks =
+    source.nominationChecks === true ||
+    source.nominationChecks === "on" ||
+    source.NOMINATION_CHECKS === true ||
+    source.NOMINATION_CHECKS === "on";
   return next;
 }
 

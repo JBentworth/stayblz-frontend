@@ -55,6 +55,7 @@ export default function RaceYear({
                 {next.amountCents != null ? ` · ${moneyCents(next.amountCents)}` : ""}
               </span>
               <PayActions
+                raceId={next.raceId}
                 horseId={horseId}
                 deadlineId={next.deadlineId}
                 payeeName={next.payeeName}
