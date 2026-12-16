@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { pastelFor, trackInitials } from "./trackMedia";
 import type { HubPhoto } from "./api";
 
@@ -50,28 +50,114 @@ export function TrackBanner({ name, place, state, photo }: { name: string; place
   const line = creditPhoto ? [creditPhoto.credit, creditPhoto.licence].filter(Boolean).join(" · ") : "";
   return (
     <figure className={`nom-banner${embed ? " is-embed" : shown ? "" : " is-plain"}`}>
-      {embed ? (
-        <SocialEmbed photo={embed} onFail={() => setFailed(true)} />
-      ) : shown?.url ? (
-        <img src={photoSrc(shown.url)} alt="" width={960} height={540} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-      ) : (
-        <span className="nom-banner-plain" style={{ ["--nom-pastel" as string]: pastelFor(state || name) }} aria-hidden="true">
-          <strong>{trackInitials(name)}</strong>
-          {state ? <small>{state}</small> : null}
-        </span>
-      )}
+      <div className="nom-photo-slot">
+        {embed ? (
+          <SocialEmbed photo={embed} onFail={() => setFailed(true)} />
+        ) : shown?.url ? (
+          <img src={photoSrc(shown.url)} alt="" width={960} height={540} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+        ) : (
+          <span className="nom-banner-plain" style={{ ["--nom-pastel" as string]: pastelFor(state || name) }} aria-hidden="true">
+            <strong>{trackInitials(name)}</strong>
+            {state ? <small>{state}</small> : null}
+          </span>
+        )}
+        {creditPhoto && line ? <PhotoCredit photo={creditPhoto} /> : null}
+      </div>
       <figcaption>
         {place ? <small>{place}</small> : null}
         <h1>{name}</h1>
       </figcaption>
-      {creditPhoto && line ? (
-        creditPhoto.creditUrl ? (
-          <a className="nom-banner-credit" href={creditPhoto.creditUrl} target="_blank" rel="noreferrer">{line}</a>
-        ) : (
-          <span className="nom-banner-credit">{line}</span>
-        )
-      ) : null}
     </figure>
+  );
+}
+
+/** Tiny credit mark. The words stay on the button for screen readers, and open in a popover. */
+export function PhotoCredit({ photo }: { photo: HubPhoto }) {
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<{ top: number; left: number; width: number } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const fromPointer = useRef(false);
+  const parts = [photo.credit, photo.licence].filter((part): part is string => !!part);
+  const label = parts.join(", ") || "Photo credit";
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const button = root.current?.querySelector("button");
+    if (!button) return;
+    const placePopover = () => {
+      const rect = button.getBoundingClientRect();
+      const width = Math.min(260, window.innerWidth - 16);
+      let left = rect.right - width;
+      left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
+      const height = 64;
+      let top = rect.top - height - 6;
+      if (top < 8) top = Math.min(rect.bottom + 6, window.innerHeight - height - 8);
+      setPlace({ top, left, width });
+    };
+    placePopover();
+    window.addEventListener("resize", placePopover);
+    window.addEventListener("scroll", placePopover, true);
+    return () => {
+      window.removeEventListener("resize", placePopover);
+      window.removeEventListener("scroll", placePopover, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const onDown = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
+  return (
+    <div className="nom-credit" ref={root}>
+      <button
+        type="button"
+        className="nom-credit-btn"
+        aria-label={label}
+        aria-expanded={open}
+        onPointerDown={() => {
+          fromPointer.current = true;
+        }}
+        onFocus={() => {
+          if (fromPointer.current) {
+            fromPointer.current = false;
+            return;
+          }
+          setOpen(true);
+        }}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(true);
+        }}
+      >
+        <span aria-hidden="true">i</span>
+      </button>
+      {open && place ? (
+        <div className="nom-credit-pop" role="dialog" aria-label="Photo credit" style={{ top: place.top, left: place.left, width: place.width }}>
+          <p>
+            {parts.join(" · ")}
+            {photo.creditUrl ? (
+              <>
+                {" · "}
+                <a href={photo.creditUrl} target="_blank" rel="noreferrer">source</a>
+              </>
+            ) : null}
+          </p>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

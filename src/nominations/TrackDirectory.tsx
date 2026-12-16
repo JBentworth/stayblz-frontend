@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, nominationsApi, type HubRaceDay, type HubTrackCard } from "./api";
-import { displayTrackName, photoSrc, shownPhoto } from "./HubPhoto";
+import { displayTrackName, PhotoCredit, photoSrc, shownPhoto } from "./HubPhoto";
 import { dayLabel } from "./format";
 import { pastelFor, trackInitials } from "./trackMedia";
 import { LoadState } from "./ui";
@@ -198,24 +198,28 @@ function TrackCard({ track }: { track: HubTrackCard }) {
   const day = nextDay(track.nextRaceDays);
   const name = displayTrackName(track.name);
   return (
-    <Link className="nom-track-card" to={`/nominations/tracks/${track.id}`}>
-      {photo?.url ? (
-        <img src={photoSrc(photo.url)} alt="" width={640} height={360} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-      ) : (
-        <span className="nom-track-initials" style={{ ["--nom-pastel" as string]: pastelFor(track.state ?? name) }} aria-hidden="true">
-          <strong>{trackInitials(name)}</strong>
-          {track.state ? <small>{stateLabel(track.state)}</small> : null}
-        </span>
-      )}
-      <span className="nom-track-copy">
+    <div className="nom-track-card">
+      <div className="nom-photo-slot">
+        {photo?.url ? (
+          <img src={photoSrc(photo.url)} alt="" width={640} height={360} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+        ) : (
+          <span className="nom-track-initials" style={{ ["--nom-pastel" as string]: pastelFor(track.state ?? name) }} aria-hidden="true">
+            <strong>{trackInitials(name)}</strong>
+            {track.state ? <small>{stateLabel(track.state)}</small> : null}
+          </span>
+        )}
+        <Link className="nom-photo-cover" to={`/nominations/tracks/${track.id}`} tabIndex={-1} aria-hidden="true" />
+        {photo?.url ? <PhotoCredit photo={photo} /> : null}
+      </div>
+      <Link className="nom-track-copy" to={`/nominations/tracks/${track.id}`}>
         <strong>{name}</strong>
         {where ? <small>{where}</small> : null}
         {(track.surfaces ?? []).length ? (
           <span className="nom-tags">{(track.surfaces ?? []).slice(0, 3).map((item) => <em key={item}>{surfaceLabel(item)}</em>)}</span>
         ) : null}
         {day ? <small>Next {dayLabel(day.date)}</small> : null}
-      </span>
-    </Link>
+      </Link>
+    </div>
   );
 }
 
