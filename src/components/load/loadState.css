@@ -1,0 +1,26 @@
+.gx-load {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin: 0;
+  padding: 16px;
+}
+.gx-load p,
+.gx-load-wait {
+  margin: 0;
+}
+.gx-load-retry {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  color: var(--gx-accent-ink, #fff);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gx-load.is-stale {
+  margin-bottom: 12px;
+}

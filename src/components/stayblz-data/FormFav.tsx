@@ -3,7 +3,9 @@ import { useSearchParams } from "react-router-dom";
 import { Empty, Icon, Skeletons } from "../community/ui";
 import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
 import { errorText } from "./detail";
-import { formFav, type IndexCode, type Meeting, type MeetingRace, type Meetings, type RaceWhere } from "./formfavApi";
+import LoadNotice from "../load/LoadNotice";
+import { useTimedLoad } from "../load/useTimedLoad";
+import { formFav, type IndexCode, type Meeting, type MeetingRace, type RaceWhere } from "./formfavApi";
 import { RaceDialog, StatsDialog } from "./formfavDialogs";
 import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
@@ -119,9 +121,6 @@ function MeetingsView({
   const zones = listParam(params.get("tz"), ZONES);
   const countries = listParam(params.get("country"), COUNTRIES);
   const [filter, setFilter] = useState("");
-  const [data, setData] = useState<Meetings | null>(null);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode } | null>(null);
@@ -139,19 +138,13 @@ function MeetingsView({
   };
   const multiDay = from !== to;
   const query = `${from}|${to}|${codes}|${zones}|${countries}`;
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setData(null);
-    setError("");
-    formFav
-      .meetings({ from, to, codes, zones, countries }, ctrl.signal)
-      .then((m) => !ctrl.signal.aborted && setData(m))
-      .catch((e) => !ctrl.signal.aborted && setError(errorText(e, "The meetings couldn't be loaded.")));
-    return () => ctrl.abort();
-    // `query` stands for from/to/codes/zones/countries (arrays are rebuilt on every render).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, attempt]);
+  const meetings = useTimedLoad(
+    `meetings:${query}`,
+    (signal) => formFav.meetings({ from, to, codes, zones, countries }, signal),
+    [query],
+  );
+  const data = meetings.data;
+  const error = meetings.error;
 
   const shown = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -204,21 +197,13 @@ function MeetingsView({
         </label>
       </div>
 
-      {error ? (
-        <div className="cm-error" role="alert">
-          {error}{" "}
-          <button type="button" className="cm-link" onClick={() => setAttempt((a) => a + 1)}>
-            Try again
-          </button>
-        </div>
-      ) : !data ? (
-        <Skeletons kind="card" count={6} />
-      ) : (
+      <LoadNotice loading={meetings.loading && !data} error={error} hasData={!!data} loadingText="Loading meetings…" onRetry={meetings.retry} />
+      {!data ? null : (
         <>
           {data.partial && (
             <p className="cm-error" role="alert">
               Some meetings couldn't be loaded from FormFav, so this list may be incomplete.{" "}
-              <button type="button" className="cm-link" onClick={() => setAttempt((a) => a + 1)}>
+              <button type="button" className="cm-link" onClick={meetings.retry}>
                 Try again
               </button>
             </p>

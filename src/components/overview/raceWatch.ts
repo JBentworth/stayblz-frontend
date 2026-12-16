@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTimedLoad } from "../load/useTimedLoad";
 import { api } from "../../api";
 import { errorText } from "../stayblz-data/detail";
 import { formFav, type HorseRow, type IndexCode, type Overview } from "../stayblz-data/formfavApi";
@@ -38,7 +39,7 @@ export type WatchHorse = {
 };
 export type RaceWatch = { horses: WatchHorse[]; building: boolean; updatedAt: string | null };
 
-export const raceWatch = (signal?: AbortSignal) => api.get<RaceWatch>("/api/my-racing/race-watch", { signal });
+export const raceWatch = (signal?: AbortSignal) => api.get<RaceWatch>("/api/my-racing/race-watch", { signal, timeoutMs: 8_000 });
 
 /** Where a row opens: your own horse's profile, else your list's copy, else the stable's. */
 export function watchHref(h: WatchHorse) {
@@ -106,27 +107,9 @@ export function useFormFavOverview(track: string, version: number) {
 
 /** "Your horses" for the dashboard; `version` reloads it. */
 export function useRaceWatch(version: number) {
-  const [data, setData] = useState<RaceWatch | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    const c = new AbortController();
-    setLoading(true);
-    setError("");
-    raceWatch(c.signal)
-      .then((d) => {
-        if (c.signal.aborted) return;
-        if (!d || !Array.isArray(d.horses)) throw new Error("Your horses couldn't be loaded.");
-        setData(d);
-      })
-      .catch((e) => {
-        if (!c.signal.aborted) setError(errorText(e, "Your horses couldn't be loaded."));
-      })
-      .finally(() => {
-        if (!c.signal.aborted) setLoading(false);
-      });
-    return () => c.abort();
-  }, [version, retry]);
-  return { data, error, loading, retry: () => setRetry((n) => n + 1) };
+  return useTimedLoad("overview-horses", async (signal) => {
+    const found = await raceWatch(signal);
+    if (!found || !Array.isArray(found.horses)) throw new Error("Your horses couldn't be loaded.");
+    return found;
+  }, [version]);
 }

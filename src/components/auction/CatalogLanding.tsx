@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { useFeatures } from "../../features/flags";
 import HorseChooser from "./HorseChooser";
+import LoadNotice from "../load/LoadNotice";
+import { useTimedLoad } from "../load/useTimedLoad";
 import {
   catalogHitLine,
   catalogHitPath,
@@ -28,27 +30,17 @@ export default function CatalogLanding() {
   const [conflict, setConflict] = useState<CatalogConflict | null>(null);
   const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState("");
-  const [recent, setRecent] = useState<CatalogSearchHit[] | null>(null);
-  const [recentHidden, setRecentHidden] = useState(false);
   const [resolve, setResolve] = useState<CatalogResolve>("");
+  const recentLoad = useTimedLoad(
+    user ? "catalog-recent" : "",
+    (signal) => loadRecentCatalogs(signal),
+    [user?.id],
+  );
+  const recent = recentLoad.data ? recentLoad.data.hits : null;
+  const recentHidden = recentLoad.data?.unavailable ?? false;
   const [checking, setChecking] = useState(false);
   const [trouble, setTrouble] = useState(false);
   const [searchError, setSearchError] = useState("");
-
-  useEffect(() => {
-    if (!user) return;
-    const controller = new AbortController();
-    loadRecentCatalogs(controller.signal)
-      .then((found) => {
-        if (controller.signal.aborted) return;
-        setRecentHidden(found.unavailable);
-        setRecent(found.hits);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setRecent([]);
-      });
-    return () => controller.abort();
-  }, [user]);
 
   async function search(text: string) {
     const name = text.trim();
@@ -193,7 +185,8 @@ export default function CatalogLanding() {
       {!recentHidden && (
         <section className="sc-home-recent" aria-labelledby="sc-recent-title">
           <h2 id="sc-recent-title">Recent catalog pages</h2>
-          {recent === null && <p role="status">Loading recent pages…</p>}
+          <LoadNotice loading={recentLoad.loading && recent === null} error={recent === null ? recentLoad.error : ""} hasData={!!recent?.length} loadingText="Loading recent pages…" onRetry={recentLoad.retry} />
+          {recentLoad.error && recent && recent.length > 0 && <LoadNotice loading={false} error={recentLoad.error} hasData loadingText="Loading recent pages…" onRetry={recentLoad.retry} />}
           {recent && recent.length === 0 && <p>Pages you open will be listed here.</p>}
           {recent && recent.length > 0 && (
             <ul className="sc-home-hits">

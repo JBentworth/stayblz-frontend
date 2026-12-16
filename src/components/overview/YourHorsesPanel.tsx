@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import LoadNotice from "../load/LoadNotice";
 import { clock } from "../stayblz-data/formfavUi";
 import type { RaceWhere } from "../stayblz-data/formfavApi";
 import { dateLabel } from "../racing/format";
@@ -69,16 +70,7 @@ export default function YourHorsesPanel({
       return next;
     });
 
-  if (!data && loading) return <p className="gd-empty" role="status">Loading your horses…</p>;
-  if (!data && error)
-    return (
-      <div className="gd-empty" role="status">
-        {error}{" "}
-        <button type="button" className="gd-link-btn" onClick={retry}>
-          Try again
-        </button>
-      </div>
-    );
+  if (!data || (error && !all.length)) return <LoadNotice loading={loading && !data} error={error} hasData={false} loadingText="Loading your horses…" onRetry={retry} />;
   if (!all.length)
     return (
       <div className="gd-empty gd-yh-empty">
@@ -96,6 +88,7 @@ export default function YourHorsesPanel({
 
   return (
     <div className="gd-yh">
+      <LoadNotice loading={loading} error={error} hasData loadingText="Loading your horses…" onRetry={retry} />
       <div className="gd-yh-headbar">
         <p className="gd-yh-count">
           <strong>{all.length.toLocaleString("en-US")}</strong> {all.length === 1 ? "horse" : "horses"}

@@ -6,7 +6,8 @@ import { canUse } from "../components/account/roles";
 import RichText, { headingsOf } from "../components/updates/RichText";
 import ReactionBar from "../components/updates/ReactionBar";
 import { PostOutline, ReadingProgress } from "../components/updates/PostOutline";
-import { PostMeta, UpdateItems } from "../components/updates/UpdateParts";
+import { PostMeta, UpdateItems, catalogReleaseText } from "../components/updates/UpdateParts";
+import { useFeatures } from "../features/flags";
 import { formatDate, kindLabels, type UpdatePost as Post } from "../components/updates/types";
 import StatusPage from "../components/status/StatusPage";
 import usePublicMotion from "../components/usePublicMotion";
@@ -75,6 +76,7 @@ function ShareButton({ post }: { post: Post }) {
 
 function PostBody({ slug, signedIn }: { slug: string; signedIn: boolean }) {
   const { user } = useAuth();
+  const qhCatalogs = useFeatures().qhCatalogs;
   const { data, loading, error, missing, retry } = usePost(slug);
   const articleRef = useRef<HTMLElement>(null);
   const headings = useMemo(() => headingsOf(data?.update?.body ?? ""), [data]);
@@ -136,8 +138,8 @@ function PostBody({ slug, signedIn }: { slug: string; signedIn: boolean }) {
       </nav>
       <header className="up-post-head">
         <PostMeta post={post} />
-        <h1 id="up-post-title">{post.title}</h1>
-        {post.summary && <p className="up-post-summary">{post.summary}</p>}
+        <h1 id="up-post-title">{catalogReleaseText(post.title, qhCatalogs)}</h1>
+        {post.summary && <p className="up-post-summary">{catalogReleaseText(post.summary, qhCatalogs)}</p>}
         <div className="up-post-byline">
           <span>
             By {post.authorLabel} · {formatDate(post.publishedAt)}

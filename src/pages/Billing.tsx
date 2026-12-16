@@ -11,6 +11,8 @@ import BillingHistory from "../components/billing/BillingHistory";
 import CheckoutDialog from "../components/billing/CheckoutDialog";
 import PayDialog from "../components/billing/PayDialog";
 import { billingApi, type CatalogItem, type Invoice, type Overview, type Subscription } from "../components/billing/billingApi";
+import LoadNotice from "../components/load/LoadNotice";
+import { runTimed } from "../components/load/useTimedLoad";
 import "../components/billing/billing.css";
 
 const SECTIONS = [
@@ -34,7 +36,7 @@ export default function Billing() {
   const load = useCallback(async () => {
     const mine = ++generation.current;
     try {
-      const next = await billingApi.overview();
+      const next = await runTimed((signal) => billingApi.overview(signal));
       if (mine !== generation.current) return;
       setData(next);
       setError("");
@@ -83,18 +85,7 @@ export default function Billing() {
       {section === "history" ? (
         <BillingHistory />
       ) : !data ? (
-        error ? (
-          <div className="bl-card gx-glass" role="alert">
-            <p className="bl-error">{error}</p>
-            <button type="button" className="btn btn-primary" onClick={() => void load()}>
-              Try again
-            </button>
-          </div>
-        ) : (
-          <p className="bl-muted" role="status">
-            Loading billing…
-          </p>
-        )
+        <LoadNotice loading={!error} error={error} hasData={false} loadingText="Loading billing…" onRetry={() => void load()} />
       ) : (
         <>
           {error && (

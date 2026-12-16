@@ -1,6 +1,6 @@
 /**
- * Feature switches from GET /api/features. Each care-network feature can be
- * turned off without a deploy. A missing key, or a failed request, stays on.
+ * Feature switches from GET /api/features. A missing key stays off.
+ * A key is on only when the payload says true or "on".
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
@@ -15,9 +15,9 @@ export type FeatureFlags = {
   registryDocumentCenter: boolean;
   stallionBreedingReport: boolean;
   workoutVideos: boolean;
-  /** Upcoming GET/POST/DELETE /api/tv/alerts. A missing key stays on. */
+  /** Upcoming GET/POST/DELETE /api/tv/alerts. A missing key stays off. */
   tvAlerts: boolean;
-  /** GET /api/workout-horses. Off means the page is not found. A missing key stays on. */
+  /** GET /api/workout-horses. Off means the page is not found. A missing key stays off. */
   workoutHorseIndex: boolean;
   /** On-demand sale catalog lookup. A missing key stays off until the backend sends true. */
   catalogLookup: boolean;
@@ -39,31 +39,35 @@ export type FeatureFlags = {
   stableInventoryCards: boolean;
 };
 
-const ON: FeatureFlags = {
-  ownershipStates: true,
-  transfers: true,
-  breedConfirmation: true,
-  registryMemberships: true,
-  registryFilings: true,
-  matingMareInventory: true,
-  registryDocumentCenter: true,
-  stallionBreedingReport: true,
-  workoutVideos: true,
-  tvAlerts: true,
-  workoutHorseIndex: true,
+const OFF: FeatureFlags = {
+  ownershipStates: false,
+  transfers: false,
+  breedConfirmation: false,
+  registryMemberships: false,
+  registryFilings: false,
+  matingMareInventory: false,
+  registryDocumentCenter: false,
+  stallionBreedingReport: false,
+  workoutVideos: false,
+  tvAlerts: false,
+  workoutHorseIndex: false,
   catalogLookup: false,
   catalogPaywall: false,
   catalogAnyHorse: false,
   qhCatalogs: false,
-  aiMarkings: true,
-  filingWizard: true,
+  aiMarkings: false,
+  filingWizard: false,
   nominationsCalendar: false,
   nominationPay: false,
   nominationChecks: false,
   stableInventoryCards: false,
 };
 
-const KEYS = Object.keys(ON) as (keyof FeatureFlags)[];
+function flagOn(value: unknown) {
+  return value === true || value === "on";
+}
+
+const KEYS = Object.keys(OFF) as (keyof FeatureFlags)[];
 
 /** True only when /api/features says tvAlerts is on. A missing key must not call the alerts API. */
 let alertsOnServer = false;
@@ -87,19 +91,17 @@ function publish(flags: FeatureFlags) {
 function readFlags(body: unknown): FeatureFlags {
   const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
   const source = raw.features && typeof raw.features === "object" ? (raw.features as Record<string, unknown>) : raw;
-  const next = { ...ON };
+  const next = { ...OFF };
   for (const key of KEYS) {
-    if (source[key] === false) next[key] = false;
+    if (flagOn(source[key])) next[key] = true;
   }
-  alertsOnServer = source.tvAlerts === true;
-  next.catalogLookup = source.catalogLookup === true || source.FEATURE_CATALOG_LOOKUP === true;
-  next.catalogPaywall = source.catalogPaywall === true || source.FEATURE_CATALOG_PAYWALL === true;
-  next.catalogAnyHorse = source.catalogAnyHorse === true || source.FEATURE_CATALOG_ANY_HORSE === true;
+  alertsOnServer = next.tvAlerts;
+  if (flagOn(source.FEATURE_CATALOG_LOOKUP)) next.catalogLookup = true;
+  if (flagOn(source.FEATURE_CATALOG_PAYWALL)) next.catalogPaywall = true;
+  if (flagOn(source.FEATURE_CATALOG_ANY_HORSE)) next.catalogAnyHorse = true;
   next.qhCatalogs =
-    source.qhCatalogs === true ||
-    source.qhCatalogs === "on" ||
-    source.FEATURE_QH_CATALOGS === true ||
-    source.FEATURE_QH_CATALOGS === "on";
+    flagOn(source.qhCatalogs) ||
+    flagOn(source.FEATURE_QH_CATALOGS);
   next.nominationsCalendar =
     source.nominationsCalendar === true ||
     source.nominationsCalendar === "on" ||
@@ -137,7 +139,7 @@ export function loadFeatures(): Promise<FeatureFlags> {
         alertsOnServer = false;
         failed = true;
         pending = null;
-        return { ...ON };
+        return { ...OFF };
       });
   }
   return pending;
@@ -157,7 +159,7 @@ export function reloadFeatures(): Promise<FeatureFlags> {
 }
 
 export function useFeatures(): FeatureFlags {
-  const [flags, setFlags] = useState<FeatureFlags>(cache ?? ON);
+  const [flags, setFlags] = useState<FeatureFlags>(cache ?? OFF);
   useEffect(() => {
     let live = true;
     const hear = (next: FeatureFlags) => {
@@ -182,7 +184,7 @@ export function catalogScreensOn(flags: Pick<FeatureFlags, "catalogLookup" | "ca
 
 /** Flags, whether the request finished, and whether it failed. Catalog stays off until it answers. */
 export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed: boolean; retry: () => void } {
-  const [flags, setFlags] = useState<FeatureFlags>(cache ?? ON);
+  const [flags, setFlags] = useState<FeatureFlags>(cache ?? OFF);
   const [ready, setReady] = useState(cache !== null);
   const [failedNow, setFailedNow] = useState(false);
   const [gen, setGen] = useState(0);

@@ -519,9 +519,9 @@ function horseNominations(body: unknown): HorseNominations {
 }
 
 export const nominationsApi = {
-  mySchedule: (window: WindowFilter) =>
+  mySchedule: (window: WindowFilter, signal?: AbortSignal) =>
     api
-      .get<unknown>(`/api/nominations/my-schedule?window=${window}`)
+      .get<unknown>(`/api/nominations/my-schedule?window=${window}`, { signal, timeoutMs: 8_000 })
       .then((body) => rows(body, ["items", "schedule", "deadlines"]).map(scheduleItem)),
 
   horseSchedule: (horseId: string) =>

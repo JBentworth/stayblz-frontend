@@ -13,6 +13,7 @@ import ProfileNudge from "../components/account/ProfileNudge";
 import { useAuth } from "../auth";
 import { usDistance } from "../components/stayblz-data/usDistance";
 import UpcomingCard from "../nominations/UpcomingCard";
+import LoadNotice from "../components/load/LoadNotice";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import { RACE_HORSES_PATH } from "../components/virtual/api";
@@ -594,6 +595,7 @@ export default function Dashboard() {
           </div>
 
           <Section id="racing-notes" number="07" title="Racing news" subtitle="News and race updates" link="/racing-records/notes">
+            {notesError && notes.length > 0 && <LoadNotice loading={false} error={notesError} hasData loadingText="Loading racing news…" onRetry={refreshNotes} />}
             {notes.length ? (
               <div className="gd-notes">
                 {notes.map((r) => (
@@ -608,15 +610,16 @@ export default function Dashboard() {
                 ))}
               </div>
             ) : (
-              <p className="gd-empty">
-                {!notesData && notesRefreshing
-                  ? "Loading racing news…"
-                  : !notesData && notesError
-                    ? "Racing news is unavailable. Use Refresh to try again."
-                    : query
-                      ? "No news matches your search."
-                      : "No racing news yet."}
-              </p>
+              <LoadNotice
+                loading={!notesData && notesRefreshing}
+                error={!notesData ? notesError : ""}
+                hasData={false}
+                loadingText="Loading racing news…"
+                onRetry={refreshNotes}
+              />
+            )}
+            {notes.length === 0 && notesData && !notesRefreshing && (
+              <p className="gd-empty">{query ? "Nothing in racing news matches your search." : "Racing news will show here when a note is published."}</p>
             )}
           </Section>
         </div>
