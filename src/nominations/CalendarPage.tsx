@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import GlassSelect from "../components/stallions/GlassSelect";
-import { ApiError, nominationsApi, type RaceCalendar, type Region, type Track } from "./api";
-import { dayLabel } from "./format";
+import { ApiError, nominationsApi, type CalendarEntry, type RaceCalendar, type RaceSummary, type Region, type Track } from "./api";
+import { dayLabel, todayIso } from "./format";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { FilterChips, LoadState, NomEmpty, RaceLink, TypeFilters } from "./ui";
 import { eventGroup, eventLabel, type EventGroup, type EventKind } from "./format";
@@ -10,6 +10,16 @@ import ReminderSheet from "./ReminderSheet";
 import "./nominations.css";
 
 type View = "list" | "month";
+
+const RACE_PAGE = 100;
+
+function mergeEntries(current: CalendarEntry[] | null, next: CalendarEntry[] | null): CalendarEntry[] | null {
+  if (!next) return current;
+  if (!current) return next;
+  const seen = new Set(current.map((item) => item.id));
+  const extra = next.filter((item) => item.id && !seen.has(item.id));
+  return extra.length ? current.concat(extra) : current;
+}
 
 export default function CalendarPage() {
   const [params, setParams] = useSearchParams();
@@ -23,6 +33,9 @@ export default function CalendarPage() {
   const [attempt, setAttempt] = useState(0);
   const [alerts, setAlerts] = useState(false);
   const [types, setTypes] = useState<EventGroup[]>(["deadlines", "trials", "finals", "stakes"]);
+  const [month, setMonth] = useState(() => todayIso().slice(0, 7));
+  const [paging, setPaging] = useState(false);
+  const monthQuery = view === "month" ? month : "";
 
   useEffect(() => {
     let live = true;
@@ -41,18 +54,47 @@ export default function CalendarPage() {
   useEffect(() => {
     let live = true;
     setError("");
-    nominationsApi
-      .races({ region: region || undefined, track: track || undefined })
-      .then((next) => {
-        if (live) setBoard(next);
-      })
-      .catch((reason) => {
-        if (live) setError(reason instanceof ApiError ? reason.message : "The calendar couldn't be loaded.");
-      });
+    setBoard(null);
+    setPaging(true);
+    const filter = {
+      region: region || undefined,
+      track: track || undefined,
+      month: monthQuery || undefined,
+    };
+    (async () => {
+      try {
+        let offset = 0;
+        const races: RaceSummary[] = [];
+        let items: CalendarEntry[] | null = null;
+        let total = 0;
+        for (let guard = 0; live && guard < 40; guard += 1) {
+          const page = await nominationsApi.races({ ...filter, limit: RACE_PAGE, offset });
+          if (!live) return;
+          const seen = new Set(races.map((race) => race.id).filter(Boolean));
+          let added = 0;
+          for (const race of page.races) {
+            if (race.id && seen.has(race.id)) continue;
+            if (race.id) seen.add(race.id);
+            races.push(race);
+            added += 1;
+          }
+          items = mergeEntries(items, page.items);
+          total = page.total;
+          setBoard({ races: races.slice(), items, total });
+          if (added === 0 || page.races.length === 0 || races.length >= total) return;
+          offset += page.races.length;
+        }
+      } catch (reason) {
+        if (!live) return;
+        setError(reason instanceof ApiError ? reason.message : "The calendar couldn't be loaded.");
+      } finally {
+        if (live) setPaging(false);
+      }
+    })();
     return () => {
       live = false;
     };
-  }, [region, track, attempt]);
+  }, [region, track, monthQuery, attempt]);
 
   function setQuery(next: Record<string, string>) {
     const merged = new URLSearchParams(params);
@@ -74,10 +116,12 @@ export default function CalendarPage() {
 
   const calItems = useMemo(() => {
     const items: CalItem[] = [];
+    const covered = new Set<string>();
     if (board?.items) {
       const ids = new Set(shown.map((race) => race.id));
       for (const item of board.items) {
         if (!ids.has(item.raceId) || !types.includes(eventGroup(item.kind))) continue;
+        covered.add(item.raceId);
         items.push({
           key: item.id,
           dueOn: item.date,
@@ -87,9 +131,9 @@ export default function CalendarPage() {
           kind: item.kind,
         });
       }
-      return items;
     }
     for (const race of shown) {
+      if (covered.has(race.id)) continue;
       const dated = race.events.length ? [...race.deadlines, ...race.events] : race.deadlines.length ? race.deadlines : [{ dueOn: race.nextDueOn, label: race.nextLabel, kind: "deadline" as EventKind }];
       for (const item of dated) {
         if (!item.dueOn || !types.includes(eventGroup(item.kind))) continue;
@@ -148,7 +192,12 @@ export default function CalendarPage() {
         />
       </div>
       <LoadState loading={races === null && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
-      {races && !shown.length && !error ? (
+      {paging && races && board && races.length < board.total ? (
+        <p className="nom-wait" role="status">
+          Loading more races…
+        </p>
+      ) : null}
+      {view === "list" && races && !shown.length && !error ? (
         <NomEmpty title="No published deadlines for this filter">
           Try another region or track. Deadlines show here after an admin verifies them against the official form.
         </NomEmpty>
@@ -168,7 +217,7 @@ export default function CalendarPage() {
           ))}
         </ol>
       )}
-      {view === "month" && races && shown.length > 0 && <MonthBoard items={calItems} />}
+      {view === "month" && races && !error ? <MonthBoard items={calItems} month={month} onMonth={setMonth} /> : null}
       {alerts && <ReminderSheet onClose={() => setAlerts(false)} />}
     </div>
   );

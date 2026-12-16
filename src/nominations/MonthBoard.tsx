@@ -37,13 +37,28 @@ function monthGrid(key: string): { iso: string; inMonth: boolean }[] {
   return cells;
 }
 
-/** Month grid. Desktop shows up to two names; a phone shows colored dots and a count. */
-export default function MonthBoard({ items }: { items: CalItem[] }) {
+/** Month grid. Desktop shows up to two names; a phone shows colored dots and a count.
+ * Pass `month` (`YYYY-MM`) and `onMonth` when the parent loads that month from the API. */
+export default function MonthBoard({
+  items,
+  month: monthProp,
+  onMonth,
+}: {
+  items: CalItem[];
+  month?: string;
+  onMonth?: (month: string) => void;
+}) {
   const dates = useMemo(() => [...new Set(items.map((item) => item.dueOn))].filter(Boolean).sort(), [items]);
   const first = dates[0] ?? todayIso();
   const [month, setMonth] = useState("");
   const [day, setDay] = useState("");
-  const activeMonth = month || monthKey(first);
+  const activeMonth = monthProp ?? (month || monthKey(first));
+  function move(delta: number) {
+    const next = shiftMonth(activeMonth, delta);
+    setDay("");
+    if (onMonth) onMonth(next);
+    if (monthProp === undefined) setMonth(next);
+  }
   const inMonth = dates.filter((iso) => iso.startsWith(activeMonth));
   const activeDay = day && (day.startsWith(activeMonth) || !inMonth.length) ? day : inMonth[0] ?? `${activeMonth}-01`;
   const byDay = useMemo(() => {
@@ -60,11 +75,11 @@ export default function MonthBoard({ items }: { items: CalItem[] }) {
   return (
     <section className="nom-month gx-glass" aria-label="Month">
       <div className="nom-month-bar">
-        <button type="button" className="nom-btn nom-btn-quiet" onClick={() => { setMonth(shiftMonth(activeMonth, -1)); setDay(""); }}>
+        <button type="button" className="nom-btn nom-btn-quiet" onClick={() => move(-1)}>
           Previous
         </button>
         <h2>{fmtDay(`${activeMonth}-01`, { month: "long", year: "numeric" })}</h2>
-        <button type="button" className="nom-btn nom-btn-quiet" onClick={() => { setMonth(shiftMonth(activeMonth, 1)); setDay(""); }}>
+        <button type="button" className="nom-btn nom-btn-quiet" onClick={() => move(1)}>
           Next
         </button>
       </div>

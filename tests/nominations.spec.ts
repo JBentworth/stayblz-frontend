@@ -509,3 +509,134 @@ test("nomination controls are at least 44px and do not overflow", async ({ page 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+function monthKey(iso: string, delta = 0) {
+  const [year, month] = iso.slice(0, 7).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+
+function monthTitle(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(year, month - 1, 1, 12)),
+  );
+}
+
+test("calendar shows every page when the race list is longer than 50", async ({ page }) => {
+  test.setTimeout(120_000);
+  await ready(page);
+  await install(page, {});
+  const thisMonth = monthKey(isoShift(0));
+  const nextMonth = monthKey(isoShift(0), 1);
+  const longName = "Long Name Championship of the Southern California Futurity Series";
+  const catalog = [
+    ...Array.from({ length: 55 }, (_, index) => {
+      const n = index + 1;
+      const day = String((index % 27) + 1).padStart(2, "0");
+      return {
+        id: `paged-${n}`,
+        name: n === 2 ? longName : `Paged Stakes ${n}`,
+        year: 2027,
+        grade: "",
+        trackId: "track-example",
+        trackName: "Example Downs",
+        regionIds: ["region-sample"],
+        regionSlugs: ["sample"],
+        nextDueOn: `${thisMonth}-${day}`,
+        nextLabel: "Sustaining payment",
+        deadlines: [{ dueOn: `${thisMonth}-${day}`, label: "Sustaining payment", kind: "deadline" }],
+      };
+    }),
+    {
+      id: "paged-january",
+      name: "January Stakes",
+      year: 2027,
+      grade: "",
+      trackId: "track-example",
+      trackName: "Example Downs",
+      regionIds: ["region-sample"],
+      regionSlugs: ["sample"],
+      nextDueOn: `${nextMonth}-10`,
+      nextLabel: "Sustaining payment",
+      deadlines: [{ dueOn: `${nextMonth}-10`, label: "Sustaining payment", kind: "deadline" }],
+    },
+  ];
+  const calls: { limit: string | null; offset: string | null; month: string | null }[] = [];
+  await page.route("**/api/nominations/races*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== "/api/nominations/races") return route.fallback();
+    const month = url.searchParams.get("month");
+    const requested = Number(url.searchParams.get("limit")) || 50;
+    const limit = Math.min(50, Math.max(1, requested));
+    const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
+    calls.push({ limit: url.searchParams.get("limit"), offset: url.searchParams.get("offset"), month });
+    const matched = catalog.filter((race) => !month || String(race.nextDueOn).startsWith(month));
+    return route.fulfill({
+      json: { total: matched.length, limit, offset, races: matched.slice(offset, offset + limit) },
+    });
+  });
+
+  async function fits(width: number) {
+    const box = await page.evaluate(() => {
+      const root = document.documentElement;
+      const offenders = [...document.querySelectorAll(".nom *")]
+        .filter((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.width > 1 && rect.right > root.clientWidth + 1;
+        })
+        .slice(0, 6)
+        .map((el) => `${el.tagName}.${String((el as HTMLElement).className).slice(0, 60)}`);
+      return { overflow: root.scrollWidth - root.clientWidth, offenders };
+    });
+    expect(box.overflow, `horizontal overflow at ${width}: ${box.offenders.join(", ")}`).toBeLessThanOrEqual(1);
+    expect(box.offenders, `clipped calendar content at ${width}`).toEqual([]);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nominations/calendar");
+  await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Paged Stakes 55", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: longName, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "January Stakes", exact: true })).toBeVisible();
+  await expect(page.locator(".nom-list > li")).toHaveCount(56);
+  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await expect(page.getByText("Loading more races…")).toHaveCount(0);
+  expect(calls.some((call) => call.limit === "100" && call.offset === "0" && !call.month)).toBe(true);
+  expect(calls.some((call) => call.offset === "50" && !call.month)).toBe(true);
+  mkdirSync(shots, { recursive: true });
+
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 768 ? 1024 : 900 });
+    await page.getByRole("link", { name: longName, exact: true }).scrollIntoViewIfNeeded();
+    await fits(width);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: `${shots}/nominations_calendar_paged_${width}.png` });
+    await page.getByRole("link", { name: "Paged Stakes 55", exact: true }).scrollIntoViewIfNeeded();
+    await fits(width);
+    await page.screenshot({ path: `${shots}/nominations_calendar_race_55_${width}.png` });
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Month" }).click();
+  await expect.poll(() => calls.some((call) => call.month === thisMonth && call.limit === "100" && call.offset === "0")).toBe(true);
+  await expect.poll(() => calls.some((call) => call.month === thisMonth && call.offset === "50")).toBe(true);
+  await expect(page.getByRole("heading", { name: monthTitle(thisMonth) })).toBeVisible();
+  await expect(page.getByRole("link", { name: "January Stakes", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Loading more races…")).toHaveCount(0);
+
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 768 ? 1024 : 900 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await fits(width);
+    await page.screenshot({ path: `${shots}/nominations_calendar_month_${width}.png` });
+  }
+
+  const marked = calls.length;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect.poll(() => calls.slice(marked).some((call) => call.month === nextMonth && call.limit === "100")).toBe(true);
+  await expect(page.getByRole("heading", { name: monthTitle(nextMonth) })).toBeVisible();
+  await expect(page.getByRole("link", { name: "January Stakes", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Paged Stakes 55", exact: true })).toHaveCount(0);
+  await fits(390);
+});
