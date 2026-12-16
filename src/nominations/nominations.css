@@ -599,29 +599,25 @@ a.nom-year-strip {
 .nom-horse-names h2 { font-size: 1.15rem; }
 .nom-payflow .nom-form-spot { max-width: 84%; }
 .nom-horse-card .nom-form-page { height: 148px; max-width: none; aspect-ratio: auto; }
+/* Every width, including tablet. A phone-only rule left 768 on the old rows. */
+.nom-payflow .nom-kit { gap: 0; }
 .nom-payflow .nom-kit div {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 12px;
-  align-items: baseline;
+  grid-template-columns: minmax(7.5rem, 12rem) minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--gx-border);
 }
+.nom-payflow .nom-kit div:first-child { border-top: 0; padding-top: 0; }
 .nom-payflow .nom-kit dt,
-.nom-payflow .nom-kit dd { min-width: 0; overflow-wrap: break-word; }
-@media (max-width: 480px) {
-  .nom-payflow .nom-kit { gap: 0; }
-  .nom-payflow .nom-kit div {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    column-gap: 16px;
-    align-items: start;
-    padding: 10px 0;
-    border-top: 1px solid var(--gx-border);
-  }
-  .nom-payflow .nom-kit div:first-child { border-top: 0; padding-top: 0; }
-  .nom-payflow .nom-kit dt,
-  .nom-payflow .nom-kit dd { line-height: 1.35; }
-  .nom-payflow .nom-kit dd { text-align: right; }
-  .nom-kit-date { white-space: nowrap; }
+.nom-payflow .nom-kit dd {
+  min-width: 0;
+  overflow-wrap: break-word;
+  line-height: 1.35;
 }
+.nom-payflow .nom-kit dd { text-align: right; }
+.nom-kit-date { white-space: nowrap; }
 .nom-payflow .nom-kit div.is-total {
   border-top: 1px solid var(--gx-border);
   margin-top: 4px;

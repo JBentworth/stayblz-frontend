@@ -30,6 +30,7 @@ test("the pay kit stays hidden until FEATURE_NOMINATION_PAY is on", async ({ pag
 });
 
 test("a returning member with one horse reaches the kit in three taps", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const json = (body: unknown) => route.fulfill({ json: body });
@@ -114,6 +115,7 @@ test("a returning member with one horse reaches the kit in three taps", async ({
   await expect(page.getByRole("heading", { name: "Preview Yearling" })).toBeVisible();
   await expect(page.getByText("Send this by certified mail.")).toBeVisible();
   await expect(page.getByText("Pay digitally")).toHaveCount(0);
+  await expectKitRowsApart(page);
 });
 
 test("a real not-found stays an error instead of the example kit", async ({ page }) => {
