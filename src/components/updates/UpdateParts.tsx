@@ -1,5 +1,23 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useFeatures } from "../../features/flags";
+
+/** The v0.38 note was written as if Quarter Horse catalog pages were on. They stay off until qhCatalogs is on. */
+export function catalogReleaseText(text: string, qhCatalogs: boolean): string {
+  if (qhCatalogs || !text) return text;
+  let next = text;
+  if (/^Quarter Horse sale catalogs,/i.test(next)) {
+    next = next.replace(/^Quarter Horse sale catalogs,/i, "Quarter Horse catalog pages are not on yet,");
+  }
+  next = next.replace(/You can now look up Quarter Horses in sale catalogs/i, "Quarter Horse catalog pages are not turned on yet. Thoroughbred catalog pages are available");
+  if (/^Quarter Horse sale catalogs:/i.test(next.trim())) {
+    return "Quarter Horse catalog pages are not turned on yet. A Quarter Horse search still links Heritage Place, Ruidoso, and Los Alamitos.";
+  }
+  if (/thoroughbred and a quarter horse share a name, you now see both/i.test(next)) {
+    return "Catalog search answers about three times faster. Quarter Horse catalog pages are not turned on yet, so a shared name shows the Thoroughbred page.";
+  }
+  return next;
+}
 import { kindLabels, relativeDate, tagLabels, tagOrder, type UpdateKind, type UpdatePost, type UpdateTag } from "./types";
 import { ReactionCounts } from "./ReactionBar";
 import type { ReactionSummary } from "./reactions";
@@ -34,7 +52,8 @@ export function TagLabel({ tag }: { tag: UpdateTag }) {
 
 /** Change lines. `grouped` shows them under New / Improved / Fixed… headings, like patch notes. */
 export function UpdateItems({ post, limit, grouped = false }: { post: Pick<UpdatePost, "items">; limit?: number; grouped?: boolean }) {
-  const items = limit ? post.items.slice(0, limit) : post.items;
+  const flags = useFeatures();
+  const items = (limit ? post.items.slice(0, limit) : post.items).map((item) => ({ ...item, text: catalogReleaseText(item.text, flags.qhCatalogs) }));
   if (!items.length) return null;
   if (grouped)
     return (
@@ -97,17 +116,18 @@ export function UpdateCard({
   featured?: boolean;
   reactions?: ReactionSummary;
 }) {
+  const qhCatalogs = useFeatures().qhCatalogs;
   return (
     <article className={`up-card kind-${post.kind}${featured ? " is-featured" : ""}${post.pinned ? " is-pinned" : ""}`}>
       <PostMeta post={post} />
       <h2 className="up-card-title">
         <Link to={`/updates/${post.slug}`} className="up-card-link">
-          {post.title}
+          {catalogReleaseText(post.title, qhCatalogs)}
         </Link>
         {isNew && <span className="up-new">New</span>}
         {post.pinned && <span className="up-pin">Pinned</span>}
       </h2>
-      {post.summary && <p className="up-summary">{post.summary}</p>}
+      {post.summary && <p className="up-summary">{catalogReleaseText(post.summary, qhCatalogs)}</p>}
       <UpdateItems post={post} limit={featured ? 5 : 3} />
       {post.items.length > (featured ? 5 : 3) && (
         <p className="up-more">+{post.items.length - (featured ? 5 : 3)} more changes</p>

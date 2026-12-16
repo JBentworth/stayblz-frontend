@@ -1,5 +1,9 @@
 # Rollback
 
+## Endless loaders
+
+Overview, Feeds, Sale catalogs, Stallions, Billing, Auctions, and the Stayblz Data meetings list give a data request about 8 seconds. After that, or after a busy server, the screen keeps the last answer it had and shows Try again. A missing `/api/features` key stays off, including `aiMarkings`. The v0.38 update does not say Quarter Horse catalog pages are on while `qhCatalogs` is off. To take this down, revert this pull request.
+
 ## Horse page facts
 
 The race-data line uses the horse's breed. A Quarter Horse linked under the gallops list reads Quarter Horses, and the link picker searches that list with the Quarter Horse label. A Thoroughbred still reads Thoroughbreds. Harness stays Harness. The earnings headline is `horse.stats.earningsCents`. Rows marked `earningsSummary`, and titles such as Life Time Earnings, stay out of the performance table. Those titles render as a horse update, not a DNF race card. To take this down, revert this pull request. No schema and no feature flag.

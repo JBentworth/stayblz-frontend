@@ -5,6 +5,8 @@ import { canUse } from "../components/account/roles";
 import { community, errorText, money, type Person, type Post } from "../components/community/api";
 import { exampleFeedPost, shareExamplesOn } from "../share/examples";
 import { Avatar, Composer, Empty, FollowButton, Icon, PersonCard, PostCard, Skeletons } from "../components/community/ui";
+import LoadNotice from "../components/load/LoadNotice";
+import { runTimed, useTimedLoad } from "../components/load/useTimedLoad";
 
 type Scope = "all" | "following";
 const SORTS = [
@@ -113,7 +115,7 @@ function FeedList({ scope, renderComposer }: { scope: Scope; renderComposer: (on
       return [sample, ...list.filter((item) => item.id !== sample.id)];
     };
     try {
-      const r = await community.feed(scope);
+      const r = await runTimed((signal) => community.feed(scope, null, signal));
       const posts = withExample(r.posts);
       setPosts(posts);
       setNext(r.next);
@@ -127,8 +129,7 @@ function FeedList({ scope, renderComposer }: { scope: Scope; renderComposer: (on
         setError("");
         return;
       }
-      setError(errorText(e, "The feed couldn't be loaded."));
-      setPosts((p) => p ?? []);
+      setError(e instanceof Error && e.message ? e.message : errorText(e, "The feed couldn't be loaded."));
     }
   }, [scope]);
   useEffect(() => {
@@ -175,10 +176,9 @@ function FeedList({ scope, renderComposer }: { scope: Scope; renderComposer: (on
           ↑ {fresh} new post{fresh === 1 ? "" : "s"}
         </button>
       )}
-      {error && <p className="cm-error" role="alert">{error} <button type="button" className="cm-link" onClick={() => void load()}>Try again</button></p>}
-      {posts === null ? (
-        <Skeletons count={3} />
-      ) : posts.length ? (
+      <LoadNotice loading={posts === null && !error} error={posts === null ? error : ""} hasData={!!posts?.length} loadingText="Loading the feed…" onRetry={() => void load()} />
+      {error && posts && posts.length > 0 && <LoadNotice loading={false} error={error} hasData loadingText="Loading the feed…" onRetry={() => void load()} />}
+      {posts === null ? null : posts.length ? (
         <>
           {posts.map((p) => (
             <PostCard key={p.id} post={p} onRemoved={(id) => setPosts((l) => (l ?? []).filter((x) => x.id !== id))} />
@@ -237,28 +237,21 @@ function MeCard({ me }: { me: Person | null }) {
 }
 
 function TopOwners({ title, sort, showEarnings }: { title: string; sort: string; showEarnings?: boolean }) {
-  const [people, setPeople] = useState<Person[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    community
-      .people({ sort, page: 1 })
-      // "People to follow" = most followed (boss: people follow trainers, jockeys and top earners, not only big owners).
-      .then((r) => live && setPeople(r.people.filter((p) => !p.me && (showEarnings ? (p.earningsCents ?? 0) > 0 : !p.isFollowing)).slice(0, 5)))
-      .catch(() => live && setPeople([]));
-    return () => {
-      live = false;
-    };
-  }, [sort, showEarnings]);
-  if (people && !people.length) return null;
+  const load = useTimedLoad(
+    `people:${sort}:${showEarnings ? "earn" : "follow"}`,
+    (signal) => community.people({ sort, page: 1 }, signal).then((r) => r.people.filter((p) => !p.me && (showEarnings ? (p.earningsCents ?? 0) > 0 : !p.isFollowing)).slice(0, 5)),
+    [sort, showEarnings],
+  );
+  const people = load.data;
+  if (people && !people.length && !load.error) return null;
   return (
     <section className="cm-card gx-glass">
       <div className="cm-card-head">
         <h2>{title}</h2>
         <Link className="cm-link" to={`/community?tab=members&sort=${sort}`}>See all</Link>
       </div>
-      {!people ? (
-        <p className="cm-muted">Loading…</p>
-      ) : (
+      <LoadNotice loading={load.loading} error={load.error} hasData={!!people?.length} loadingText={`Loading ${title.toLowerCase()}…`} onRetry={load.retry} />
+      {people && people.length > 0 ? (
         <ol className="cm-rank">
           {people.map((p, i) => (
             <li key={p.id}>
@@ -274,7 +267,7 @@ function TopOwners({ title, sort, showEarnings }: { title: string; sort: string;
             </li>
           ))}
         </ol>
-      )}
+      ) : null}
     </section>
   );
 }

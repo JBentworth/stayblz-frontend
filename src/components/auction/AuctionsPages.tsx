@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
+import LoadNotice from "../load/LoadNotice";
+import { runTimed, useTimedLoad } from "../load/useTimedLoad";
 import { auctionApi } from "./api";
 import { exampleSales } from "./fixtures";
 import { catalogBreed, horseName, resultPhrase, showDate, textOf } from "./format";
@@ -29,33 +31,14 @@ export function AuctionsBrowse() {
   const [params, setParams] = useSearchParams();
   const featureFlags = useFeatures();
   const catalogOn = catalogScreensOn(featureFlags);
-  const [state, setState] = useState<{ sales: AuctionSale[]; example: boolean; error: string; loading: boolean }>({
-    sales: [],
-    example: false,
-    error: "",
-    loading: true,
-  });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setState((current) => ({ ...current, loading: true, error: "" }));
-    auctionApi
-      .sales(controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setState({ sales: result.sales, example: result.example, error: result.error, loading: false });
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) return;
-        setState({ sales: [], example: false, error: error instanceof Error ? error.message : "Auctions could not be loaded.", loading: false });
-      });
-    return () => controller.abort();
-  }, [attempt]);
+  const load = useTimedLoad("auctions", (signal) => auctionApi.sales(signal), []);
+  const sales = load.data?.sales ?? [];
+  const example = load.data?.example ?? false;
 
   const groups = {
-    thoroughbred: state.sales.filter((sale) => catalogBreed(sale.breed) === "thoroughbred"),
-    quarter_horse: state.sales.filter((sale) => catalogBreed(sale.breed) === "quarter_horse"),
-    unrecorded: state.sales.filter((sale) => catalogBreed(sale.breed) == null),
+    thoroughbred: sales.filter((sale) => catalogBreed(sale.breed) === "thoroughbred"),
+    quarter_horse: sales.filter((sale) => catalogBreed(sale.breed) === "quarter_horse"),
+    unrecorded: sales.filter((sale) => catalogBreed(sale.breed) == null),
   };
   const available = new Set((Object.keys(groups) as (keyof typeof groups)[]).filter((key) => groups[key].length));
   const active = tabFor(params.get("breed"), available);
@@ -94,22 +77,16 @@ export function AuctionsBrowse() {
           </span>
         </Link>
       )}
-      {state.example && (
+      {example && (
         <ExampleNote>
           Example sales. These two sales are sample data so the page can be reviewed before auction records are loaded.
         </ExampleNote>
       )}
-      {state.error && (
-        <p className="form-error" role="alert">
-          {state.error}{" "}
-          <button type="button" className="btn btn-quiet" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
-        </p>
+      <LoadNotice loading={load.loading} error={load.error || load.data?.error || ""} hasData={sales.length > 0} loadingText="Loading auctions…" onRetry={load.retry} />
+      {!load.loading && !load.error && sales.length === 0 && (
+        <p className="auc-empty">Auction sales will be listed here when a sale is on file.</p>
       )}
-      {state.loading && !state.sales.length && <p role="status">Loading auctions…</p>}
-      {!state.loading && !state.error && state.sales.length === 0 && (
-        <p className="auc-empty">No auction sales are on Stayblz yet.</p>
-      )}
-      {state.sales.length > 0 && (
+      {sales.length > 0 && (
         <>
           {available.size > 1 && (
             <div className="auc-tabs" role="tablist" aria-label="Breed">
@@ -195,7 +172,7 @@ export function SaleHips() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    Promise.all([auctionApi.sales(controller.signal), auctionApi.saleHips(saleId, q, page, controller.signal)])
+    runTimed((signal) => Promise.all([auctionApi.sales(signal), auctionApi.saleHips(saleId, q, page, signal)]), 8_000)
       .then(([sales, list]) => {
         if (controller.signal.aborted) return;
         const sample = list.example || sales.example ? exampleSales.find((item) => item.id === saleId) ?? null : null;

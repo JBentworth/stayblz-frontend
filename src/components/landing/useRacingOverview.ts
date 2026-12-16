@@ -121,7 +121,7 @@ export default function useRacingOverview() {
       controller = new AbortController();
       const requestController = controller;
       // A stalled connection must not leave the page loading indefinitely.
-      const timeout = window.setTimeout(() => requestController.abort(), 20000);
+      const timeout = window.setTimeout(() => requestController.abort(), 8_000);
       setRefreshing(true);
       let delay = 60000;
       try {
@@ -145,10 +145,8 @@ export default function useRacingOverview() {
         }
         setError(
           requestController.signal.aborted
-            ? "The request took too long. Trying again automatically."
-            : reason instanceof Error
-              ? reason.message
-              : "Racing data could not be loaded.",
+            ? "This is taking too long to load."
+            : "Racing news couldn't be loaded just now.",
         );
       } finally {
         window.clearTimeout(timeout);

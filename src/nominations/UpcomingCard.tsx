@@ -1,35 +1,27 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
+import LoadNotice from "../components/load/LoadNotice";
+import { useTimedLoad } from "../components/load/useTimedLoad";
 import { nominationsApi, type ScheduleItem } from "./api";
 import { dayLabel, horseLabel, inWindow, moneyCents } from "./format";
 import "./nominations.css";
 
+function soonest(rows: ScheduleItem[]) {
+  return rows
+    .filter((item) => inWindow(item.dueOn, "month", item.paymentStatus) || inWindow(item.dueOn, "week", item.paymentStatus))
+    .sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999"))
+    .slice(0, 3);
+}
+
 /** The next few deadlines, on the overview and on My horses. Hidden when the flag is off. */
 export default function UpcomingCard() {
   const flags = useFeatures();
-  const [items, setItems] = useState<ScheduleItem[] | null>(null);
-
-  useEffect(() => {
-    if (!flags.nominationsCalendar) return;
-    let live = true;
-    nominationsApi
-      .mySchedule("month")
-      .then((rows) => {
-        if (!live) return;
-        const soon = rows
-          .filter((item) => inWindow(item.dueOn, "month", item.paymentStatus) || inWindow(item.dueOn, "week", item.paymentStatus))
-          .sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999"))
-          .slice(0, 3);
-        setItems(soon);
-      })
-      .catch(() => {
-        if (live) setItems([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, [flags.nominationsCalendar]);
+  const load = useTimedLoad(
+    flags.nominationsCalendar ? "overview-deadlines" : "",
+    (signal) => nominationsApi.mySchedule("month", signal).then(soonest),
+    [flags.nominationsCalendar],
+  );
+  const items = load.data;
 
   if (!flags.nominationsCalendar) return null;
 
@@ -41,13 +33,10 @@ export default function UpcomingCard() {
           My schedule
         </Link>
       </div>
-      {items === null ? (
-        <p className="nom-wait" role="status">
-          Loading deadlines…
-        </p>
-      ) : items.length === 0 ? (
+      <LoadNotice loading={load.loading} error={load.error} hasData={!!items} loadingText="Loading deadlines…" onRetry={load.retry} />
+      {items && items.length === 0 && !load.loading && !load.error ? (
         <p className="nom-lead">Deadlines for your horses, foals, and expected foals will gather here once a race is pointed.</p>
-      ) : (
+      ) : items && items.length > 0 ? (
         <ul className="nom-upcoming-list">
           {items.map((item) => (
             <li key={`${item.horseId}-${item.deadlineId}`}>
@@ -58,7 +47,7 @@ export default function UpcomingCard() {
             </li>
           ))}
         </ul>
-      )}
+      ) : null}
     </section>
   );
 }

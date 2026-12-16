@@ -100,7 +100,7 @@ test("workout rows, the player, and the horse tab are phone first", async ({ pag
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ json: { user: { id: ME, username: "jason", displayName: "Jason", role: "member" } } });
-    if (path === "/api/features") return route.fulfill({ json: { workoutVideos: true, breedConfirmation: false, registryDocumentCenter: false, registryFilings: false } });
+    if (path === "/api/features") return route.fulfill({ json: { workoutVideos: true, tvAlerts: true, breedConfirmation: false, registryDocumentCenter: false, registryFilings: false } });
     if (path === "/api/tv/alerts/mine") return route.fulfill({ json: { enabled: true, alerts: [] } });
     if (path === "/api/tv/alerts" && request.method() === "POST") return route.fulfill({ json: { alert: { id: "alert-1", ...(request.postDataJSON() as object) } } });
     if (path === "/api/tv/alerts" && request.method() === "DELETE") return route.fulfill({ json: { ok: true } });

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import LoadNotice from "../load/LoadNotice";
+import { useTimedLoad } from "../load/useTimedLoad";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { stallionsApi } from "./api";
 import BreedSwitch, { OtherBreedLinks } from "./BreedSwitch";
@@ -29,25 +31,9 @@ export default function BreedHome({ signedIn }: { signedIn: boolean }) {
 function BreedChooser({ signedIn }: { signedIn: boolean }) {
   const { search } = useLocation();
   const kept = searchWithoutBreed(search);
-  const [state, setState] = useState<{ loading: boolean; error: string; facets: SearchResult["facets"] }>({ loading: true, error: "", facets: undefined });
-  const [version, setVersion] = useState(0);
-
-  useEffect(() => {
-    const c = new AbortController();
-    setState((s) => ({ ...s, loading: true, error: "" }));
-    stallionsApi
-      .search("", c.signal)
-      .then((data) => {
-        if (!c.signal.aborted) setState({ loading: false, error: "", facets: data.facets });
-      })
-      .catch((e) => {
-        if (!c.signal.aborted) setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : "Stallions couldn't be loaded." }));
-      });
-    return () => c.abort();
-  }, [version]);
-
-  const counts = new Map((state.facets?.breeds ?? []).map((b) => [b.value, b.count]));
-  const unknown = (state.facets?.breeds ?? []).filter((b) => !isKnownBreed(b.value));
+  const load = useTimedLoad("stallion-counts", (signal) => stallionsApi.search("", signal).then((data) => data.facets), []);
+  const counts = new Map((load.data?.breeds ?? []).map((b) => [b.value, b.count]));
+  const unknown = (load.data?.breeds ?? []).filter((b) => !isKnownBreed(b.value));
   const unknownCount = unknown.reduce((sum, b) => sum + b.count, 0);
   const others = OTHER_BREEDS.filter((b) => (counts.get(b.value) ?? 0) > 0);
 
@@ -73,20 +59,13 @@ function BreedChooser({ signedIn }: { signedIn: boolean }) {
               <strong>{market.title}</strong>
               <span>{market.card}</span>
               <span className="st-muted">
-                {state.loading && count === undefined ? "Counting…" : count ? (count === 1 ? "1 stallion listed" : `${count.toLocaleString("en-US")} stallions listed`) : "None listed yet"}
+                {load.loading && count === undefined ? "Counting…" : count ? (count === 1 ? "1 stallion listed" : `${count.toLocaleString("en-US")} stallions listed`) : load.error ? "Count unavailable" : "None listed yet"}
               </span>
             </Link>
           );
         })}
       </nav>
-      {state.error && (
-        <p className="st-alert is-error" role="alert">
-          {state.error}{" "}
-          <button type="button" className="st-link" onClick={() => setVersion((v) => v + 1)}>
-            Try again
-          </button>
-        </p>
-      )}
+      <LoadNotice loading={load.loading && !load.data} error={load.error} hasData={!!load.data} loadingText="Counting stallions…" onRetry={load.retry} />
       {others.length > 0 && (
         <section className="st-panel gx-glass" aria-label="Other breeds">
           <h2 className="st-panel-title">Other breeds</h2>
