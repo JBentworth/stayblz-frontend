@@ -170,11 +170,11 @@ function VerifyAllPanel() {
         )}
         <div className="nom-row-actions">
           {held ? (
-            <button type="button" className="nom-btn" disabled={busy} onClick={() => void undo()}>
+            <button type="button" className="nom-btn nom-btn-glass" disabled={busy} onClick={() => void undo()}>
               {busy ? "Undoing…" : "Undo this batch"}
             </button>
           ) : (
-            <button type="button" className="nom-btn" disabled={busy || !dry || ready < 1} onClick={() => void confirm()}>
+            <button type="button" className="nom-btn nom-btn-glass" disabled={busy || !dry || ready < 1} onClick={() => void confirm()}>
               {busy ? "Verifying…" : verifyLabel}
             </button>
           )}

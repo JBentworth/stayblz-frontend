@@ -12,8 +12,16 @@ function days(count: number): string[] {
   return Array.from({ length: count }, (_, index) => plusDays(start, index));
 }
 
-/** Auto line plus extra reminders. A preset is two taps: Add reminder, then the chip. */
-export default function DeadlineReminders({ horseId, deadlineId }: { horseId: string; deadlineId: string }) {
+/** Auto line plus extra reminders. A preset is two taps: Add reminder, then the chip. Pass autoOn when the parent already loaded prefs. */
+export default function DeadlineReminders({
+  horseId,
+  deadlineId,
+  autoOn: autoOnProp,
+}: {
+  horseId: string;
+  deadlineId: string;
+  autoOn?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<ExtraReminder[]>([]);
   const [custom, setCustom] = useState(false);
@@ -22,16 +30,27 @@ export default function DeadlineReminders({ horseId, deadlineId }: { horseId: st
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [autoOn, setAutoOn] = useState(true);
+  const [autoOn, setAutoOn] = useState(autoOnProp ?? true);
+
+  useEffect(() => {
+    if (autoOnProp !== undefined) {
+      setAutoOn(autoOnProp);
+      return;
+    }
+    let live = true;
+    nominationsApi.reminders().then((prefs) => {
+      if (live) setAutoOn(prefs.enabled);
+    }).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [autoOnProp]);
 
   useEffect(() => {
     if (!horseId.trim() || !deadlineId.trim()) return;
     let live = true;
     nominationsApi.deadlineReminders(horseId, deadlineId).then((next) => {
       if (live) setRows(next);
-    }).catch(() => undefined);
-    nominationsApi.reminders().then((prefs) => {
-      if (live) setAutoOn(prefs.enabled);
     }).catch(() => undefined);
     return () => {
       live = false;

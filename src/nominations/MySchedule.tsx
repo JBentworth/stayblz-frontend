@@ -30,11 +30,74 @@ const EMPTY: Record<WindowFilter, { title: string; body: string }> = {
   },
 };
 
+let prefsInflight: Promise<boolean> | null = null;
+
+function loadAutoReminders(): Promise<boolean> {
+  if (prefsInflight) return prefsInflight;
+  const pending = nominationsApi
+    .reminders()
+    .then((prefs) => prefs.enabled)
+    .catch(() => true)
+    .finally(() => {
+      if (prefsInflight === pending) prefsInflight = null;
+    });
+  prefsInflight = pending;
+  return pending;
+}
+
 function byDue(a: ScheduleItem, b: ScheduleItem): number {
   if (!a.dueOn && !b.dueOn) return 0;
   if (!a.dueOn) return 1;
   if (!b.dueOn) return -1;
   return a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : 0;
+}
+
+function ScheduleRow({ item, autoOn }: { item: ScheduleItem; autoOn: boolean }) {
+  const [open, setOpen] = useState(false);
+  const canOpen = Boolean(item.raceId || (item.deadlineId && !isPaid(item.paymentStatus)));
+  return (
+    <li className="nom-card gx-glass">
+      <div className="nom-card-main">
+        <p className="nom-horse">
+          {item.eventKind !== "deadline" ? <span className={`nom-badge is-${eventGroup(item.eventKind)}`}>{eventLabel(item.eventKind)}</span> : null}
+          {horseLabel(item)}
+          {item.ageBand && item.ageBand !== "expected_foal" ? <span className="nom-band">{item.ageBand}</span> : null}
+        </p>
+        <p className="nom-race">
+          <RaceLink id={item.raceId} name={item.raceName} />
+          <span> · {item.label}</span>
+        </p>
+        <p className="nom-meta">
+          {dayLabel(item.dueOn)} · {moneyCents(item.amountCents)} · {paidLabel(item.paymentStatus)}
+        </p>
+        {canOpen ? (
+          <button type="button" className="nom-btn nom-btn-quiet" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            {open ? "Hide copies and reminders" : "Copies and reminders"}
+          </button>
+        ) : null}
+        {open && item.raceId
+          ? scheduleHorses(item).map((horse) => <YourCopies key={`${horse.id}-copies`} horseId={horse.id} raceId={item.raceId} />)
+          : null}
+        {open && item.deadlineId && !isPaid(item.paymentStatus)
+          ? scheduleHorses(item).map((horse) => (
+              <DeadlineReminders key={`${horse.id}-remind`} horseId={horse.id} deadlineId={item.deadlineId} autoOn={autoOn} />
+            ))
+          : null}
+      </div>
+      {!isPaid(item.paymentStatus) && (
+        <PayActions
+          raceId={item.raceId}
+          horseId={scheduleHorses(item)[0]?.id ?? ""}
+          deadlineId={item.deadlineId}
+          payeeName={item.payeeName}
+          paymentUrl={item.paymentUrl}
+          howToPay={item.howToPay}
+          status={item.paymentStatus}
+          canMark
+        />
+      )}
+    </li>
+  );
 }
 
 export default function MySchedule() {
@@ -46,6 +109,17 @@ export default function MySchedule() {
   const [calendar, setCalendar] = useState(false);
   const [types, setTypes] = useState<EventGroup[]>(["deadlines", "trials", "finals", "stakes"]);
   const [calItems, setCalItems] = useState<CalItem[] | null>(null);
+  const [autoOn, setAutoOn] = useState(true);
+
+  useEffect(() => {
+    let live = true;
+    loadAutoReminders().then((enabled) => {
+      if (live) setAutoOn(enabled);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -129,44 +203,7 @@ export default function MySchedule() {
       ) : (
         <ol className="nom-list">
           {shown.map((item) => (
-            <li key={`${item.horseId}-${item.deadlineId}`} className="nom-card gx-glass">
-              <div className="nom-card-main">
-                <p className="nom-horse">
-                  {item.eventKind !== "deadline" ? <span className={`nom-badge is-${eventGroup(item.eventKind)}`}>{eventLabel(item.eventKind)}</span> : null}
-                  {horseLabel(item)}
-                  {item.ageBand && item.ageBand !== "expected_foal" ? <span className="nom-band">{item.ageBand}</span> : null}
-                </p>
-                <p className="nom-race">
-                  <RaceLink id={item.raceId} name={item.raceName} />
-                  <span> · {item.label}</span>
-                </p>
-                <p className="nom-meta">
-                  {dayLabel(item.dueOn)} · {moneyCents(item.amountCents)} · {paidLabel(item.paymentStatus)}
-                </p>
-                {item.raceId
-                  ? scheduleHorses(item).map((horse) => (
-                      <YourCopies key={`${horse.id}-copies`} horseId={horse.id} raceId={item.raceId} />
-                    ))
-                  : null}
-                {item.deadlineId && !isPaid(item.paymentStatus)
-                  ? scheduleHorses(item).map((horse) => (
-                      <DeadlineReminders key={`${horse.id}-remind`} horseId={horse.id} deadlineId={item.deadlineId} />
-                    ))
-                  : null}
-              </div>
-              {!isPaid(item.paymentStatus) && (
-                <PayActions
-                  raceId={item.raceId}
-                  horseId={scheduleHorses(item)[0]?.id ?? ""}
-                  deadlineId={item.deadlineId}
-                  payeeName={item.payeeName}
-                  paymentUrl={item.paymentUrl}
-                  howToPay={item.howToPay}
-                  status={item.paymentStatus}
-                  canMark
-                />
-              )}
-            </li>
+            <ScheduleRow key={`${item.deadlineId}-${item.raceId}`} item={item} autoOn={autoOn} />
           ))}
         </ol>
       )}

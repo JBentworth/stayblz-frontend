@@ -160,7 +160,7 @@ export default function RaceSearch() {
         <NomEmpty
           title="No races match this search"
           action={
-            <button type="button" className="nom-btn" onClick={clear}>
+            <button type="button" className="nom-btn nom-btn-glass" onClick={clear}>
               Clear filters
             </button>
           }

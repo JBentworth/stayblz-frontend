@@ -40,6 +40,12 @@ const filters = {
   states: [
     { state: "CA", name: "California", count: 1 },
     { state: "OK", name: "Oklahoma", count: 1 },
+    { state: "TX", name: "Texas", count: 3 },
+    { state: "LA", name: "Louisiana", count: 2 },
+    { state: "NM", name: "New Mexico", count: 2 },
+    { state: "KY", name: "Kentucky", count: 4 },
+    { state: "FL", name: "Florida", count: 2 },
+    { state: "AZ", name: "Arizona", count: 1 },
   ],
   tracks: [
     { id: "track-example", slug: "los-alamitos", name: "Example Downs", state: "CA", count: 1 },
@@ -199,6 +205,17 @@ test("verify all previews drafts, confirms in one tap, and can undo", async ({ p
   await expect(panel.getByText("No Paper")).toBeVisible();
   await expect(panel.getByText("missing PDF")).toBeVisible();
   await expect(page.locator(".nom select, .nom input[type='checkbox'], .nom input[type='date']")).toHaveCount(0);
+  const verifyPaint = await panel.getByRole("button", { name: "Verify 1 eligible race" }).evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(verifyPaint).toContain("linear-gradient");
+  const aligned = await panel.evaluate((root) => {
+    const heading = [...root.querySelectorAll("h3")].find((node) => node.textContent?.includes("Ready to verify"));
+    const title = [...root.querySelectorAll(".nom-horse")].find((node) => node.textContent?.includes("Ready Futurity"));
+    if (!heading || !title) return null;
+    const inset = Number.parseFloat(getComputedStyle(heading).paddingLeft) || 0;
+    return Math.abs(heading.getBoundingClientRect().left + inset - title.getBoundingClientRect().left);
+  });
+  expect(aligned).not.toBeNull();
+  expect(aligned ?? 99).toBeLessThanOrEqual(2);
   await shot(page, "nominations-verify-all-dry-run-390", ".nom-verify-all");
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-verify-all-dry-run-1440", ".nom-verify-all");
@@ -228,6 +245,15 @@ test("members search by state and text, and the empty state offers a clear", asy
   const search = page.locator(".nom-search");
   await expect(search.getByRole("heading", { name: "Find a race" })).toBeVisible();
   await expect(page.locator(".nom select, .nom input[type='checkbox'], .nom input[type='date']")).toHaveCount(0);
+  const chips = search.locator(".nom-chips");
+  const chipScroll = await chips.evaluate((el) => ({
+    overflows: el.scrollWidth > el.clientWidth + 1,
+    overflowX: getComputedStyle(el).overflowX,
+  }));
+  expect(chipScroll.overflows).toBe(true);
+  expect(chipScroll.overflowX).toMatch(/auto|scroll/);
+  const searchOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(searchOverflow).toBeLessThanOrEqual(1);
   await search.getByRole("button", { name: "California · 1" }).click();
   await expect(page).toHaveURL(/state=CA/);
   await expect(search.getByRole("link", { name: "Preview Cup" })).toBeVisible();
@@ -248,6 +274,8 @@ test("members search by state and text, and the empty state offers a clear", asy
   await page.goto("/nominations?q=zzzz-not-a-race");
   await expect(search.getByRole("heading", { name: "No races match this search" })).toBeVisible();
   await expect(search.getByText(/Clear the filters/)).toBeVisible();
+  const clearPaint = await search.getByRole("button", { name: "Clear filters" }).evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(clearPaint).toContain("linear-gradient");
   await expect(page.getByText("No results")).toHaveCount(0);
   await shot(page, "nominations-search-empty-390", ".nom-search");
   await search.getByRole("button", { name: "Clear filters" }).click();
@@ -265,4 +293,67 @@ test("members search by state and text, and the empty state offers a clear", asy
   expect(small).toEqual([]);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("reminder prefs load once, and copies wait until a row opens", async ({ page }) => {
+  await ready(page);
+  const hits = { prefs: 0, copies: new Set<string>(), extras: new Set<string>() };
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  const soon = new Date(Date.UTC(read("year"), read("month") - 1, read("day") + 1)).toISOString().slice(0, 10);
+  const rows = ["Preview Yearling", "Sample Foal", "Demo Weanling"].map((name, index) => ({
+    horseId: `horse-${index}`,
+    horseName: name,
+    raceId: `race-${index}`,
+    raceName: "Preview Cup",
+    deadlineId: `deadline-${index}`,
+    label: "Sustaining payment",
+    dueOn: soon,
+    amountCents: 20000,
+    payeeName: "Example Association",
+    paymentUrl: "https://example.com/pay/preview-cup",
+    paymentUrlVerified: true,
+    paymentStatus: "unpaid",
+  }));
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (path === "/api/auth/session") {
+      return json({ user: { ...member, role: "member", platformRole: "member" }, passSeconds: 3600 });
+    }
+    if (path === "/api/features") return json({ nominationsCalendar: true, nominationsBulkVerify: false });
+    if (path === "/api/workspaces") return json({ stables: [] });
+    if (path.startsWith("/api/messages/unread")) return json({ personal: 0, requests: 0, team: 0, alerts: [], alertsUnread: 0 });
+    if (path.startsWith("/api/updates")) return json({ updates: [] });
+    if (path === "/api/nominations/my-schedule") return json({ items: rows });
+    if (path === "/api/nominations/filters") return json(filters);
+    if (path === "/api/nominations/reminders" && route.request().method() === "GET") {
+      hits.prefs += 1;
+      return json({ enabled: true, daysBefore: [14, 7, 1], remindTrainers: false });
+    }
+    if (/\/api\/nominations\/horses\/[^/]+\/nominations\/[^/]+\/documents$/.test(path)) {
+      hits.copies.add(path);
+      return json({ documents: [] });
+    }
+    if (/\/api\/nominations\/horses\/[^/]+\/deadlines\/[^/]+\/reminders$/.test(path)) {
+      hits.extras.add(path);
+      return json({ reminders: [] });
+    }
+    return json({});
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nominations");
+  await expect(page.getByText("Preview Yearling")).toBeVisible();
+  await expect(page.getByText("Sample Foal")).toBeVisible();
+  await expect(page.getByText("Demo Weanling")).toBeVisible();
+  await expect.poll(() => hits.prefs).toBe(1);
+  expect(hits.copies.size).toBe(0);
+  expect(hits.extras.size).toBe(0);
+  await page.getByRole("button", { name: "Copies and reminders" }).first().click();
+  await expect(page.getByText("Your copies").first()).toBeVisible();
+  await expect.poll(() => hits.copies.size).toBe(1);
+  await expect.poll(() => hits.extras.size).toBe(1);
+  expect([...hits.copies][0]).toContain("horse-0");
+  expect([...hits.extras][0]).toContain("deadline-0");
+  expect(hits.prefs).toBe(1);
 });

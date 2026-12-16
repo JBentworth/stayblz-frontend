@@ -97,6 +97,17 @@
   border-color: var(--gx-border-strong);
   color: var(--gx-text);
 }
+/* Same pastel glass primary as the rest of Stayblz: accent into accent-2, not a flat green fill. */
+.nom-btn.nom-btn-glass {
+  border-color: transparent;
+  color: var(--gx-accent-ink);
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  box-shadow: 0 8px 22px -10px var(--gx-accent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.nom-btn.nom-btn-glass:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  filter: brightness(1.08);
+}
 .nom-btn:disabled,
 .nom-chip:disabled { opacity: 0.55; cursor: default; }
 .nom a.nom-link,
@@ -656,7 +667,7 @@ a.nom-year-strip {
 .nom-countline { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .nom-note { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .nom-verify-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.nom-verify-list h3 { margin: 0; }
+.nom-verify-list h3 { margin: 0; padding-inline: 14px; }
 .nom-search .nom-card,
 .nom-verify-all .nom-card { flex-direction: column; }
 .nom-preview-pdf { align-self: flex-start; max-width: 100%; }
@@ -664,6 +675,23 @@ a.nom-year-strip {
 
 @media (min-width: 768px) {
   .nom-search-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; }
+  .nom-verify-list h3 { padding-inline: 18px; }
+}
+
+@media (max-width: 767px) {
+  .nom-search .nom-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .nom-search .nom-chip {
+    flex: none;
+    max-width: none;
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 900px) {
