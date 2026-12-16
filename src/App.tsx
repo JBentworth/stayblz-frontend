@@ -15,7 +15,7 @@ import StatusPage from "./components/status/StatusPage";
 import { UpdatesProvider } from "./components/updates/UpdatesContext";
 import { NotificationsProvider } from "./notifications/NotificationsContext";
 import { isAppPath } from "./appPaths";
-import { NominationsOn, NominationsSignedOut } from "./nominations/Gate";
+import { NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
 import { signedInDestination } from "./authDestination";
 import { page, preloadPages } from "./lazyPages";
 import { sessionHint } from "./sessionHint";
@@ -89,6 +89,8 @@ const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
 const MySchedule = page(() => import("./nominations/MySchedule"));
 const NominationsCalendar = page(() => import("./nominations/CalendarPage"));
 const NominationRace = page(() => import("./nominations/RaceSheet"));
+const NominationPay = page(() => import("./nominations/pay/PayFlow"));
+const NominationFormEditor = page(() => import("./nominations/pay/FormEditor"));
 const NominationsAdmin = page(() => import("./nominations/admin/NominationsAdmin"));
 
 // Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
@@ -261,6 +263,7 @@ export default function App() {
         <Route path="/nominations" element={<NominationsOn><MySchedule /></NominationsOn>} />
         <Route path="/nominations/calendar" element={<NominationsOn><NominationsCalendar /></NominationsOn>} />
         <Route path="/nominations/races/:raceId" element={<NominationsOn><NominationRace /></NominationsOn>} />
+        <Route path="/nominations/pay/:deadlineId" element={<PayOn><NominationPay /></PayOn>} />
         <Route path="/account/horses/:horseId/care" element={<CarePage />} />
         <Route path="/care/invites" element={<InvitesPage />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
@@ -422,6 +425,7 @@ export default function App() {
             <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
             <Route path="/admin/auction" element={canUse(user, "superadmin") ? <AuctionAdmin /> : <StatusPage kind="not-found" />} />
             <Route path="/admin/nominations" element={<NominationsOn><NominationsAdmin /></NominationsOn>} />
+            <Route path="/admin/nominations/forms/:raceId" element={<PayOn><NominationFormEditor /></PayOn>} />
           </>
         )}
         <Route

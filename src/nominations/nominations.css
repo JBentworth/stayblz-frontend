@@ -503,3 +503,56 @@ a.nom-year-strip {
   a.nom-year-strip > span { flex: 1 1 0; }
   .nom-year-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.nom-payflow { min-width: 0; }
+.nom-form-preview { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nom-form-page {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 8.5 / 11;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background:
+    linear-gradient(180deg, transparent 18%, var(--gx-border) 18%, var(--gx-border) calc(18% + 1px), transparent calc(18% + 1px)),
+    var(--gx-surface-solid, #fff);
+  overflow: hidden;
+}
+.nom-form-spot {
+  position: absolute;
+  min-height: 22px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--gx-accent) 16%, transparent);
+  color: var(--gx-text);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nom-form-spot.is-on { outline: 2px solid var(--gx-accent); }
+.nom-form-fields { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nom-sign { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+.nom-sign-pad {
+  width: 100%;
+  height: 160px;
+  touch-action: none;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-solid, #fff);
+}
+.nom-kit { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.nom-kit div { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
+.nom-kit dt { color: var(--gx-muted); }
+.nom-kit dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.nom-nominated {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 16px;
+}
+@media (max-width: 900px) {
+  .nom-payflow { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px); }
+}

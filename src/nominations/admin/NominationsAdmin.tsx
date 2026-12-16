@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useFeatures } from "../../features/flags";
+import { verifyPayee } from "../pay/api";
 import GlassSelect from "../../components/stallions/GlassSelect";
 import { ApiError, nominationsApi, type AdminDeadline, type AdminPayee, type AdminRace, type Correction, type StagingRow } from "../api";
 import { AdminRaceDocuments } from "../Documents";
@@ -67,6 +69,36 @@ export default function NominationsAdmin() {
   );
 }
 
+function FormLink({ raceId }: { raceId: string }) {
+  const flags = useFeatures();
+  if (!flags.nominationPay) return null;
+  return (
+    <Link className="nom-btn nom-btn-quiet" to={`/admin/nominations/forms/${raceId}`}>
+      Edit form template
+    </Link>
+  );
+}
+
+function VerifyPayee({ id }: { id: string }) {
+  const flags = useFeatures();
+  const [note, setNote] = useState("");
+  if (!flags.nominationPay) return null;
+  return (
+    <div className="nom-row-actions">
+      <button
+        type="button"
+        className="nom-btn nom-btn-quiet"
+        onClick={() => {
+          void verifyPayee(id).then(() => setNote("Payee verified.")).catch(() => setNote("That payee couldn't be verified."));
+        }}
+      >
+        Verify payee
+      </button>
+      {note ? <p role="status">{note}</p> : null}
+    </div>
+  );
+}
+
 function RacesPanel({ rows, error, reload }: { rows: AdminRace[] | null; error: string; reload: () => void }) {
   const [name, setName] = useState("");
   const [year, setYear] = useState("");
@@ -98,6 +130,7 @@ function RacesPanel({ rows, error, reload }: { rows: AdminRace[] | null; error: 
             <p className="nom-horse">{race.name}</p>
             <p className="nom-meta">{[race.year ? String(race.year) : "", race.grade, race.status].filter(Boolean).join(" · ")}</p>
             <AdminRaceDocuments raceId={race.id} formUrl={race.formUrl} />
+            <FormLink raceId={race.id} />
           </li>
         ))}
       </ul>
@@ -242,6 +275,7 @@ function PayeesPanel({ rows, error, reload }: { rows: AdminPayee[] | null; error
             <p className="nom-horse">{row.name}</p>
             <p className="nom-meta">{[row.payableTo, row.paymentUrlVerified ? "Verified link" : "No verified link", row.status].filter(Boolean).join(" · ")}</p>
             {row.howToPay ? <p>{row.howToPay}</p> : null}
+            <VerifyPayee id={row.id} />
           </li>
         ))}
       </ul>

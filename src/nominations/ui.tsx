@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type PaymentStatus } from "./api";
 import { basisLabel, dayLabel, eventGroup, eventLabel, graceLabel, isPaid, moneyCents, paidLabel, siteName, type EventGroup, type EventKind } from "./format";
 import "./nominations.css";
@@ -57,6 +58,7 @@ type PayProps = {
  * and how-to-pay text are shown.
  */
 export function PayActions({ horseId, deadlineId, payeeName, paymentUrl, howToPay, status, canMark, onMarked }: PayProps) {
+  const flags = useFeatures();
   const [asked, setAsked] = useState(!paymentUrl);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -77,6 +79,15 @@ export function PayActions({ horseId, deadlineId, payeeName, paymentUrl, howToPa
     } finally {
       setBusy(false);
     }
+  }
+
+  if (flags.nominationPay && deadlineId) {
+    const query = horseId ? `?horse=${encodeURIComponent(horseId)}` : "";
+    return (
+      <div className="nom-pay">
+        <Link className="nom-btn" to={`/nominations/pay/${deadlineId}${query}`}>Pay</Link>
+      </div>
+    );
   }
 
   return (
