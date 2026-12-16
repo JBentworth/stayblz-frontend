@@ -12,7 +12,7 @@ The catalog sheet reads `status` from `GET /api/catalog-hips/:id/page` (`{ state
 - `emphasis-unknown`: plain text, no bold. `page.note` sits near the top (`Black type not verified, see official catalog.` when the font weight was not read) with a link to the official catalog.
 - `blocked`: no pedigree and no partial family. The note says why, and the official catalog links are the action. `blockedReason` is `conflict`, `undated`, or `shifted-index`.
 
-Catalog screens stay hidden unless `/api/features` sets both `catalogLookup` and `catalogAnyHorse` to true. `qhCatalogs` stays off unless it is true or `on` (or `FEATURE_QH_CATALOGS`). Off, the landing says Quarter Horse catalog pages aren't available and still links the sale company's site. A Quarter Horse with no Stayblz page does the same.
+Catalog screens stay hidden unless `/api/features` sets both `catalogLookup` and `catalogAnyHorse` to true. That sentence is only for a real off answer. While the features request is still going, the page says it is finding the catalog. If that request fails, the page offers Try again. `qhCatalogs` stays off unless it is true or `on` (or `FEATURE_QH_CATALOGS`). Off, an empty search says Quarter Horse catalog pages aren't available and still links the sale company's site. A Quarter Horse with no Stayblz page does the same. Several search hits open a Pick the right horse step, and each card names the breed.
 
 To pull the catalog UI back, set `FEATURE_CATALOG_LOOKUP` or `FEATURE_CATALOG_ANY_HORSE` off on the API and reload it so `/api/features` returns false for one of them. The screens hide. Revert the catalog pull request to remove the three states. Nothing is deleted.
 

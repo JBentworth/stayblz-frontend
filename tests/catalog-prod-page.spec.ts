@@ -120,6 +120,14 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       await page.goto(`/auction/catalog/hip/${horse.id}`);
       const sheet = page.locator(".sc-built");
       await expect(sheet.getByRole("heading", { name: horse.heading }).first()).toBeVisible();
+      const stored = pages[horse.id] as { page?: { status?: string }; status?: string };
+      if ((stored.page?.status || stored.status) === "blocked") {
+        await expect(sheet).toHaveAttribute("data-status", "blocked");
+        await expect(sheet.getByRole("heading", { name: "This page can't be shown accurately" })).toBeVisible();
+        await expect(sheet.locator(".sc-ped, .sc-stack, .sc-built-sales")).toHaveCount(0);
+        await page.screenshot({ path: `${ART}/catalog-prod-${horse.key}-${width}.png`, fullPage: true, animations: "disabled" });
+        continue;
+      }
       await expect(sheet.getByRole("heading", { name: "Sales history" })).toBeVisible();
       for (const line of horse.sales) await expect(sheet.getByText(line, { exact: false }).first()).toBeVisible();
       await expect(sheet.getByRole("link", { name: "Source" }).first()).toBeVisible();

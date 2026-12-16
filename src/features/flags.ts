@@ -74,6 +74,15 @@ export function tvAlertsOnServer() {
 
 let cache: FeatureFlags | null = null;
 let pending: Promise<FeatureFlags> | null = null;
+/** The last features request failed. A failure is not cached, so a retry can ask again. */
+let failed = false;
+const listeners = new Set<(flags: FeatureFlags) => void>();
+
+function publish(flags: FeatureFlags) {
+  cache = flags;
+  failed = false;
+  listeners.forEach((hear) => hear(flags));
+}
 
 function readFlags(body: unknown): FeatureFlags {
   const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
@@ -114,34 +123,53 @@ function readFlags(body: unknown): FeatureFlags {
   return next;
 }
 
-/** One request for the whole app. Later callers share the same result. */
+/** One request for the whole app. Later callers share the same result. A failed request is not stored. */
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
     pending = api
       .get<Record<string, unknown>>("/api/features")
       .then((body) => {
-        cache = readFlags(body);
-        return cache;
+        publish(readFlags(body));
+        return cache as FeatureFlags;
       })
       .catch(() => {
         alertsOnServer = false;
-        cache = ON;
-        return cache;
+        failed = true;
+        pending = null;
+        return { ...ON };
       });
   }
   return pending;
+}
+
+/** True when the last features request failed and no successful answer is stored. */
+export function featuresRequestFailed() {
+  return failed && cache === null;
+}
+
+/** Forget a failed features request and ask again. */
+export function reloadFeatures(): Promise<FeatureFlags> {
+  cache = null;
+  pending = null;
+  failed = false;
+  return loadFeatures();
 }
 
 export function useFeatures(): FeatureFlags {
   const [flags, setFlags] = useState<FeatureFlags>(cache ?? ON);
   useEffect(() => {
     let live = true;
-    loadFeatures().then((next) => {
+    const hear = (next: FeatureFlags) => {
       if (live) setFlags(next);
+    };
+    listeners.add(hear);
+    loadFeatures().then((next) => {
+      if (live && !featuresRequestFailed()) setFlags(next);
     });
     return () => {
       live = false;
+      listeners.delete(hear);
     };
   }, []);
   return flags;
@@ -152,18 +180,34 @@ export function catalogScreensOn(flags: Pick<FeatureFlags, "catalogLookup" | "ca
   return flags.catalogLookup && flags.catalogAnyHorse;
 }
 
-/** Flags plus whether GET /api/features has answered. Catalog stays off until it does. */
-export function useFeatureGate(): { flags: FeatureFlags; ready: boolean } {
-  const flags = useFeatures();
+/** Flags, whether the request finished, and whether it failed. Catalog stays off until it answers. */
+export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed: boolean; retry: () => void } {
+  const [flags, setFlags] = useState<FeatureFlags>(cache ?? ON);
   const [ready, setReady] = useState(cache !== null);
+  const [failedNow, setFailedNow] = useState(false);
+  const [gen, setGen] = useState(0);
   useEffect(() => {
     let live = true;
-    loadFeatures().finally(() => {
-      if (live) setReady(true);
+    loadFeatures().then((next) => {
+      if (!live) return;
+      const bad = featuresRequestFailed();
+      setFailedNow(bad);
+      if (!bad) setFlags(next);
+      setReady(true);
     });
     return () => {
       live = false;
     };
-  }, []);
-  return { flags, ready };
+  }, [gen]);
+  return {
+    flags,
+    ready,
+    failed: failedNow,
+    retry: () => {
+      setReady(false);
+      setFailedNow(false);
+      reloadFeatures();
+      setGen((n) => n + 1);
+    },
+  };
 }

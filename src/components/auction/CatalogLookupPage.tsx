@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { catalogScreensOn, useFeatures } from "../../features/flags";
+import { catalogScreensOn, useFeatureGate } from "../../features/flags";
 import CatalogCheckout from "./CatalogCheckout";
 import { CatalogGiveUp, CatalogWait } from "./CatalogStatus";
 import { SaleCatalogSheet } from "./SaleCatalogPage";
@@ -25,7 +25,7 @@ type Phase = "preview" | "loading" | "building" | "authorizing" | "finding" | "r
 /** On-demand catalog page. Paywalled hips show a free preview until the page is purchased. */
 export default function CatalogLookupPage() {
   const { hipId = "" } = useParams();
-  const flags = useFeatures();
+  const { flags, ready, failed, retry } = useFeatureGate();
   const [hip, setHip] = useState<CatalogSuggestion | null>(null);
   const [hipError, setHipError] = useState("");
   const [phase, setPhase] = useState<Phase>("loading");
@@ -54,8 +54,10 @@ export default function CatalogLookupPage() {
       .then((preview) => {
         if (controller.signal.aborted) return;
         // Without the facts the page still opens. Waiting for them would leave "Loading" on the screen for good.
-        if (preview) setHip(preview);
-        else setHipError("This catalog hip could not be loaded.");
+        if (preview) {
+          setHip(preview);
+          if (preview.purchased) setKept(true);
+        } else setHipError("This catalog hip could not be loaded.");
       })
       .catch((error) => {
         if (!controller.signal.aborted) setHipError(error instanceof Error ? error.message : "This catalog hip could not be loaded.");
@@ -64,58 +66,68 @@ export default function CatalogLookupPage() {
   }, [flags.catalogLookup, flags.catalogAnyHorse, hipId]);
 
   useEffect(() => {
-    if (!catalogScreensOn(flags)) return;
-    if (hip === null && !hipError) return;
+    if (!ready || failed || !catalogScreensOn(flags)) return;
+    // The paywall needs the hip price. Every other page can open before that preview answers.
+    if (flags.catalogPaywall && hip === null && !hipError) return;
     const paywalled = flags.catalogPaywall && hip != null && !hip.purchased;
     if (paywalled) {
       setPhase("preview");
       return;
     }
     const controller = new AbortController();
-    setPhase("loading");
-    setWaited("");
-    const short = window.setTimeout(() => setWaited("short"), 8000);
-    const long = window.setTimeout(() => setWaited("long"), 12_000);
     let stopped = false;
-    (async () => {
-      try {
-        for (;;) {
-          const result = await fetchCatalogHipPage(hipId, controller.signal);
-          if (stopped || controller.signal.aborted) return;
-          if (result.ok) {
-            setPage(result.page);
-            setBuilt(result.built);
-            setKept(!!hip?.purchased);
-            setPhase("ready");
+    let short = 0;
+    let long = 0;
+    // The development render runs this effect twice. Starting on the next tick keeps the first answer.
+    const start = window.setTimeout(() => {
+      if (stopped) return;
+      setPhase("loading");
+      setWaited("");
+      short = window.setTimeout(() => setWaited("short"), 8000);
+      long = window.setTimeout(() => setWaited("long"), 12_000);
+      void (async () => {
+        try {
+          for (;;) {
+            const result = await fetchCatalogHipPage(hipId, controller.signal);
+            if (stopped || controller.signal.aborted) return;
+            if (result.ok) {
+              setPage(result.page);
+              setBuilt(result.built);
+              setKept(!!hip?.purchased);
+              setPhase("ready");
+              return;
+            }
+            if (result.pending) {
+              setPhase("building");
+              await new Promise((resolve) => window.setTimeout(resolve, result.waitMs ?? 1500));
+              continue;
+            }
+            setFailure({
+              message: result.message,
+              afterPay: false,
+              withheld: !!result.withheld,
+              officialUrl: result.officialUrl || "",
+            });
+            setPhase("failed");
             return;
           }
-          if (result.pending) {
-            setPhase("building");
-            await new Promise((resolve) => window.setTimeout(resolve, result.waitMs ?? 1500));
-            continue;
-          }
-          setFailure({
-            message: result.message,
-            afterPay: false,
-            withheld: !!result.withheld,
-            officialUrl: result.officialUrl || "",
-          });
+        } catch (error) {
+          if (stopped || controller.signal.aborted) return;
+          setFailure({ message: error instanceof Error ? error.message : "We couldn't open this catalog page.", afterPay: false, withheld: false, officialUrl: "" });
           setPhase("failed");
-          return;
         }
-      } catch (error) {
-        if (stopped || controller.signal.aborted) return;
-        setFailure({ message: error instanceof Error ? error.message : "We couldn't open this catalog page.", afterPay: false, withheld: false, officialUrl: "" });
-        setPhase("failed");
-      }
-    })();
+      })();
+    }, 0);
     return () => {
       stopped = true;
+      window.clearTimeout(start);
       window.clearTimeout(short);
       window.clearTimeout(long);
       controller.abort();
     };
-  }, [flags.catalogLookup, flags.catalogAnyHorse, flags.catalogPaywall, hip, hipError, hipId, attempt]);
+    // A free page must not restart when the hip preview arrives, or a "building" answer is dropped.
+    // A paywalled page waits for that preview, so those facts are dependencies only then.
+  }, [ready, failed, flags.catalogLookup, flags.catalogAnyHorse, flags.catalogPaywall, hipId, attempt, flags.catalogPaywall ? hip : null, flags.catalogPaywall ? hipError : ""]);
 
   async function openSheet() {
     setPayError("");
@@ -153,6 +165,22 @@ export default function CatalogLookupPage() {
     setSheet(true);
     await settleCatalogHip(hipId);
     await finishPaid();
+  }
+
+  if (!ready) {
+    return (
+      <div className="sc-page">
+        <CatalogWait detail="Opening this catalog page." />
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <div className="sc-page">
+        <CatalogGiveUp message="Stayblz couldn't check catalog pages. This usually clears when you try again." onRetry={retry} />
+      </div>
+    );
   }
 
   if (!catalogScreensOn(flags)) {

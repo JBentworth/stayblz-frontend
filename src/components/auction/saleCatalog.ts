@@ -786,6 +786,8 @@ export interface CatalogSearchHit {
   dam: string;
   matchReason: CatalogMatchReason;
   foalingYear?: string;
+  /** TB or QH when the search row named a breed. */
+  breed?: "TB" | "QH";
   /** "index" is a past-sale hip that is not a Stayblz catalog page yet. */
   source: CatalogSource;
   /** Set when the only saved id is the hip index row. An empty catalogPageId must not drop the hit. */
@@ -1003,6 +1005,7 @@ export function catalogHitFrom(value: unknown): CatalogSearchHit | null {
     dam,
     matchReason: reasonOf(bag.matchReason ?? bag.match_reason),
     foalingYear: str(bag.foalingYear ?? bag.foaling_year) || undefined,
+    breed: breedCode(bag.breed),
     source,
     hipIndexId: indexId || undefined,
     officialCatalogUrl: official || prov.url || undefined,
@@ -1051,7 +1054,15 @@ export function catalogHitLine(hit: CatalogSearchHit): string {
   const hip = hit.hip && hit.hip !== "—" ? `Hip ${hit.hip}` : "";
   const parents = [hit.sire, hit.dam].filter(Boolean).join(" × ");
   const foal = hit.foalingYear && /^\d{4}/.test(hit.foalingYear) ? `foaled ${hit.foalingYear.slice(0, 4)}` : "";
-  return [hip, sale, parents, foal].filter(Boolean).join(" · ");
+  const breed = hit.breed === "QH" ? "Quarter Horse" : hit.breed === "TB" ? "Thoroughbred" : "";
+  return [hip, sale, parents, foal, breed].filter(Boolean).join(" · ");
+}
+
+function breedCode(value: unknown): "TB" | "QH" | undefined {
+  const raw = str(value).toLowerCase().replace(/[^a-z]/g, "");
+  if (raw === "qh" || raw === "quarterhorse") return "QH";
+  if (raw === "tb" || raw === "thoroughbred") return "TB";
+  return undefined;
 }
 
 /** Some sale lists print only one parent. The line shows what is known. */
@@ -1097,7 +1108,7 @@ export function catalogReasonLabel(reason: CatalogMatchReason): string {
   return "Name";
 }
 
-export type CatalogResolve = "pending" | "ready" | "miss" | "error" | "";
+export type CatalogResolve = "pending" | "ready" | "miss" | "error" | "off" | "";
 
 /** pending: still looking. miss: the lookup finished with nothing. ready: results are final. */
 export function catalogResolveStatus(body: unknown): CatalogResolve {
@@ -1106,6 +1117,7 @@ export function catalogResolveStatus(body: unknown): CatalogResolve {
   if (raw === "pending" || raw === "resolving" || raw === "working" || raw === "queued") return "pending";
   if (raw === "miss" || raw === "none" || raw === "empty" || raw === "not_found") return "miss";
   if (raw === "ready" || raw === "done" || raw === "complete" || raw === "ok") return "ready";
+  if (raw === "off" || raw === "disabled") return "off";
   return "";
 }
 
@@ -1551,7 +1563,28 @@ export function catalogChoicesFrom(body: unknown): CatalogChoice[] {
       sire,
       dam,
       foalYear: /^\d{4}/.test(year) ? year.slice(0, 4) : "",
-      breed: row.breed === "QH" ? "QH" : "TB",
+      breed: breedCode(row.breed) ?? "TB",
+      hipId,
+    });
+  }
+  return choices;
+}
+
+/** Search rows become chooser cards. A missing breed stays Thoroughbred, which is what a catalog row is unless it says Quarter Horse. */
+export function choicesFromHits(hits: CatalogSearchHit[]): CatalogChoice[] {
+  const choices: CatalogChoice[] = [];
+  for (const hit of hits) {
+    const indexId = hit.hipIndexId && !isCatalogUrl(hit.hipIndexId) ? hit.hipIndexId : "";
+    const pageId = hit.catalogPageId && !isCatalogUrl(hit.catalogPageId) ? hit.catalogPageId : "";
+    const hipId = indexId || pageId;
+    if (!hit.displayName || !hipId) continue;
+    const year = hit.foalingYear && /^\d{4}/.test(hit.foalingYear) ? hit.foalingYear.slice(0, 4) : "";
+    choices.push({
+      name: hit.displayName,
+      sire: hit.sire,
+      dam: hit.dam,
+      foalYear: year,
+      breed: hit.breed === "QH" ? "QH" : "TB",
       hipId,
     });
   }
