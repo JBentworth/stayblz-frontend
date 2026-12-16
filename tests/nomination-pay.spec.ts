@@ -243,6 +243,34 @@ async function drawSignature(page: Page) {
   await page.mouse.up();
 }
 
+async function expectKitRowsApart(page: Page) {
+  const rows = await page.locator(".nom-payflow .nom-kit div").evaluateAll((nodes) =>
+    nodes.map((row) => {
+      const dt = row.querySelector("dt");
+      const dd = row.querySelector("dd");
+      if (!dt || !dd) return null;
+      const label = dt.getBoundingClientRect();
+      const value = dd.getBoundingClientRect();
+      return {
+        name: dt.textContent ?? "",
+        label: { top: label.top, bottom: label.bottom, left: label.left, right: label.right },
+        value: { top: value.top, bottom: value.bottom, left: value.left, right: value.right },
+      };
+    }),
+  );
+  const boxes = rows.filter((row): row is NonNullable<typeof row> => !!row);
+  expect(boxes.length).toBeGreaterThan(1);
+  for (const row of boxes) {
+    const gap = row.value.left - row.label.right;
+    expect(gap, `${row.name} label and value`).toBeGreaterThanOrEqual(10);
+  }
+  for (let index = 1; index < boxes.length; index += 1) {
+    const previous = Math.max(boxes[index - 1].label.bottom, boxes[index - 1].value.bottom);
+    const next = Math.min(boxes[index].label.top, boxes[index].value.top);
+    expect(next - previous, boxes[index].name).toBeGreaterThanOrEqual(6);
+  }
+}
+
 async function shoot(page: Page, name: string) {
   await page.waitForFunction(() => {
     const step = document.querySelector(".nom-horse-step");
@@ -273,7 +301,7 @@ async function expectFits(page: Page) {
 }
 
 test("several horses are reviewed together, signed once, and mailed together", async ({ page }) => {
-  const flow = await installHorses(page, { multi: "omit" });
+  const flow = await installHorses(page, { multi: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
   await expect(page.getByRole("heading", { name: "Which horse?" })).toBeVisible();
@@ -315,8 +343,8 @@ test("several horses are reviewed together, signed once, and mailed together", a
   expect(flow.mailed.sort()).toEqual(["horse-colt", "horse-mare"]);
 });
 
-test("nominationMultiHorse off keeps one tap from the horse list into review", async ({ page }) => {
-  await installHorses(page, { multi: false });
+test("a missing nominationMultiHorse flag keeps one tap from the horse list into review", async ({ page }) => {
+  await installHorses(page, { multi: "omit" });
   await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
   await expect(page.getByRole("heading", { name: "Which horse?" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Continue/ })).toHaveCount(0);
@@ -352,6 +380,7 @@ test("two horses fit the horse, review, sign, and kit steps at 390, 768, and 144
     await page.getByRole("button", { name: "Use this signature" }).click();
     await expect(page.locator(".is-total")).toContainText("400.00");
     await expectFits(page);
+    await expectKitRowsApart(page);
     await shoot(page, `kit-${size.width}`);
   }
 });

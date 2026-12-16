@@ -16,7 +16,7 @@ const STEPS: Step[] = ["horse", "review", "sign", "kit"];
 type Choice = { id: string; name: string };
 
 /**
- * Single-horse pay. Shown when nominationMultiHorse is false or "off".
+ * Single-horse pay. This is the default unless nominationMultiHorse is true or "on".
  * One squash revert of the multi-horse change restores this as the only path.
  */
 function SingleHorsePay() {
@@ -201,7 +201,7 @@ function SingleHorsePay() {
           <dl className="nom-kit">
             <div><dt>Payable to</dt><dd>{kit.cover.payableTo || "The association"}</dd></div>
             <div><dt>Mail to</dt><dd>{kit.cover.addressLines.join(", ") || "The address on the form"}</dd></div>
-            <div><dt>Deadline</dt><dd>{kit.cover.deadlineLabel || "Payment"}{kit.cover.dueOn ? ` · ${kit.cover.dueOn}` : ""}</dd></div>
+            <div><dt>Deadline</dt><dd><DeadlineValue label={kit.cover.deadlineLabel} dueOn={kit.cover.dueOn} /></dd></div>
             <div><dt>Amount</dt><dd>{kit.cover.amountCents == null ? "See the form" : moneyCents(kit.cover.amountCents)}</dd></div>
           </dl>
           {kit.cover.certifiedMail ? <p className="nom-meta">Send this by certified mail.</p> : null}
@@ -624,7 +624,7 @@ function MultiHorsePay() {
           <dl className="nom-kit">
             <div><dt>Payable to</dt><dd>{sole.kit.cover.payableTo || "The association"}</dd></div>
             <div><dt>Mail to</dt><dd>{sole.kit.cover.addressLines.join(", ") || "The address on the form"}</dd></div>
-            <div><dt>Deadline</dt><dd>{sole.kit.cover.deadlineLabel || "Payment"}{sole.kit.cover.dueOn ? ` · ${sole.kit.cover.dueOn}` : ""}</dd></div>
+            <div><dt>Deadline</dt><dd><DeadlineValue label={sole.kit.cover.deadlineLabel} dueOn={sole.kit.cover.dueOn} /></dd></div>
             <div><dt>Amount</dt><dd>{sole.kit.cover.amountCents == null ? "See the form" : moneyCents(sole.kit.cover.amountCents)}</dd></div>
           </dl>
           {sole.kit.cover.certifiedMail ? <p className="nom-meta">Send this by certified mail.</p> : null}
@@ -657,7 +657,7 @@ function MultiHorsePay() {
             {shared.payeeShared ? <div><dt>Payable to</dt><dd>{shared.payee || "The association"}</dd></div> : null}
             {shared.addressShared ? <div><dt>Mail to</dt><dd>{shared.address.join(", ") || "The address on the form"}</dd></div> : null}
             {shared.deadlineShared ? (
-              <div><dt>Deadline</dt><dd>{shared.deadlineLabel || "Payment"}{shared.dueOn ? ` · ${shared.dueOn}` : ""}</dd></div>
+              <div><dt>Deadline</dt><dd><DeadlineValue label={shared.deadlineLabel} dueOn={shared.dueOn} /></dd></div>
             ) : null}
             {drafts.map((row) => (
               <div key={row.id}>
@@ -705,6 +705,15 @@ function MultiHorsePay() {
         </div>
       ) : null}
     </section>
+  );
+}
+
+function DeadlineValue({ label, dueOn }: { label: string | null; dueOn: string | null }) {
+  return (
+    <>
+      {label || "Payment"}
+      {dueOn ? <span className="nom-kit-date">{` · ${dueOn}`}</span> : null}
+    </>
   );
 }
 
