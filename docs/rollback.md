@@ -1,5 +1,9 @@
 # Rollback
 
+## Sale catalog Quarter Horse line
+
+While `qhCatalogs` is off, Sale catalogs says those pages are not turned on yet and still links the sale company. To take this down, revert this pull request.
+
 ## Endless loaders
 
 Overview, Feeds, Sale catalogs, Stallions, Billing, Auctions, and the Stayblz Data meetings list give a data request about 8 seconds. After that, or after a busy server, the screen keeps the last answer it had and shows Try again. A missing `/api/features` key stays off, including `aiMarkings`. The v0.38 update does not say Quarter Horse catalog pages are on while `qhCatalogs` is off. To take this down, revert this pull request.

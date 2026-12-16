@@ -152,8 +152,8 @@ export default function CatalogLanding() {
         <section className="sc-lookup gx-glass">
           {!flags.qhCatalogs || resolve === "off" ? (
             <>
-              <h2>Quarter Horse catalog pages aren't available</h2>
-              <p>Quarter Horse catalog pages aren't available. These open the sale company's site.</p>
+              <h2>Quarter Horse catalog pages are not turned on yet</h2>
+              <p>Quarter Horse catalog pages are not turned on yet. These open the sale company's site.</p>
               <div className="sc-find-links is-catalogs">
                 {QUARTER_HORSE_HOUSES.map((sale) => (
                   <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
@@ -210,7 +210,7 @@ export default function CatalogLanding() {
             <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
           ))}
         </div>
-        <p>{flags.qhCatalogs ? "Quarter Horse" : "Quarter Horse catalog pages aren't available. These open the sale company's site."}</p>
+        <p>{flags.qhCatalogs ? "Quarter Horse" : "Quarter Horse catalog pages are not turned on yet. These open the sale company's site."}</p>
         <div className="sc-find-links is-catalogs">
           {QUARTER_HORSE_HOUSES.map((sale) => (
             <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
