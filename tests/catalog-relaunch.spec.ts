@@ -416,12 +416,12 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await page.goto("/auction/catalog/built");
   await page.getByLabel("Horse, sire, or dam").fill("Zephyr");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages aren't available" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages are not turned on yet" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Nothing matched" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Anonymity" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Fasig-Tipton" }).first()).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages aren't available" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages are not turned on yet" })).toBeVisible();
   await page.getByLabel("Horse, sire, or dam").fill("Gun Runner");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("Candy Ride × Quiet Giant")).toBeVisible();
