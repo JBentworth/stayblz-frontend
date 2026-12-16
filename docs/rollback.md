@@ -6,7 +6,7 @@ Program numbers use pastel saddle-cloth badges (`SaddleTowel`, tokens `--gx-towe
 
 ## Stable inventory cards
 
-`stableInventoryCards` stays off until `/api/features` sets it to true or `on` (or `FEATURE_STABLE_INVENTORY_CARDS` to true or `on`). A missing key keeps the inventory table and the native stable picker. Turn the flag off and the Horse records page returns to the table. The card grid, glass filters, and glass stable picker are the only pieces this flag changes. No schema is written. To remove the cards, revert this pull request. The backend flag to add, when one exists, is `FEATURE_STABLE_INVENTORY_CARDS`.
+`stableInventoryCards` stays off until `/api/features` sets it to true or `on` (or `FEATURE_STABLE_INVENTORY_CARDS` to true or `on`). A missing key keeps the inventory table and the native stable picker. Turn the flag off and the Horse records page returns to the table, and a horse opened from inventory keeps the earlier profile. The card grid, glass filters, glass stable picker, and the stable summary on the horse page are the pieces this flag changes. No schema is written. To remove the cards, revert this pull request. The backend flag to add, when one exists, is `FEATURE_STABLE_INVENTORY_CARDS`.
 
 
 

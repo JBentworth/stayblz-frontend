@@ -23,6 +23,16 @@ export function parentOf(pathname: string, signedIn = true): { to: string; label
   if (pathname.startsWith("/paddock/")) return signedIn ? { to: "/paddock", label: "Stayblz Paddock" } : home;
   if (/^\/p\/[A-Za-z0-9_-]{1,80}$/.test(pathname)) return signedIn ? { to: "/community", label: "Feeds" } : home;
   if (/^\/account\/horses\/.+\/care\/?$/.test(pathname)) return { to: "/account/horses", label: "My horses" };
+  if (/^\/inventory\/.+/.test(pathname)) {
+    let filter = "";
+    try {
+      filter = sessionStorage.getItem("stayblz.inventory.filter") ?? "";
+    } catch {
+      filter = "";
+    }
+    const query = filter && filter !== "all" ? `?filter=${encodeURIComponent(filter)}` : "";
+    return { to: `/inventory${query}`, label: "Inventory" };
+  }
   if (pathname.startsWith("/account/")) return { to: "/account", label: "My account" };
   if (pathname.startsWith("/auction/catalog")) return { to: "/auction/catalog/built", label: "Back" };
   if (pathname.startsWith("/pps/")) return { to: "/pps", label: "Past performances" };

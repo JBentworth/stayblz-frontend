@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { fmtDay } from "../appTime";
 import HorseEditor from "../components/HorseEditor";
 import { HorseCard, Icon } from "../components/community/ui";
@@ -11,6 +11,18 @@ import "../components/community/community-glass.css";
 import "../components/stable-glass.css";
 
 type Filter = "all" | "active" | "retired" | "client" | "stable";
+
+const FILTER_KEY = "stayblz.inventory.filter";
+
+export function inventoryReturn(): string {
+  let filter = "";
+  try {
+    filter = sessionStorage.getItem(FILTER_KEY) ?? "";
+  } catch {
+    filter = "";
+  }
+  return filter && filter !== "all" ? `/inventory?filter=${encodeURIComponent(filter)}` : "/inventory";
+}
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
@@ -79,7 +91,9 @@ export default function InventoryCards() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("filter");
+  const filter: Filter = FILTERS.some((item) => item.id === requested) ? (requested as Filter) : "all";
   const [sheet, setSheet] = useState(false);
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
   const canEdit = stable?.role === "owner" || stable?.role === "manager";
@@ -98,6 +112,21 @@ export default function InventoryCards() {
       });
     return () => controller.abort();
   }, [api, attempt]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(FILTER_KEY, filter);
+    } catch {
+      /* The list still works without remembering the filter. */
+    }
+  }, [filter]);
+
+  function choose(next: Filter) {
+    const query = new URLSearchParams(params);
+    if (next === "all") query.delete("filter");
+    else query.set("filter", next);
+    setParams(query, { replace: true });
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -142,7 +171,7 @@ export default function InventoryCards() {
       </div>
       <div className="sg-filter-row" role="group" aria-label="Filter horses">
         {FILTERS.map((item) => (
-          <button key={item.id} type="button" className="sg-filter-chip" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>
+          <button key={item.id} type="button" className="sg-filter-chip" aria-pressed={filter === item.id} onClick={() => choose(item.id)}>
             {item.label}
           </button>
         ))}
@@ -195,7 +224,7 @@ export default function InventoryCards() {
                   className="sg-filter-chip"
                   aria-pressed={filter === item.id}
                   onClick={() => {
-                    setFilter(item.id);
+                    choose(item.id);
                     setSheet(false);
                   }}
                 >
