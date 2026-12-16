@@ -42,9 +42,10 @@ test("every page is sent with the protective headers", () => {
   expect(h["content-security-policy"]).toMatch(/connect-src 'self' https:\/\/api\.stripe\.com https:\/\/js\.stripe\.com(;|$)/);
   expect(h["content-security-policy"]).toContain("https://js.stripe.com");
   expect(h["content-security-policy"]).not.toMatch(/connect-src[^;]*\*/);
-  // Stallion roster photos are rehosted on this project's public Storage bucket. img-src is otherwise
-  // same-origin only, so farm and Wikimedia links never painted.
+  // Stallion roster photos are rehosted on this project's public Storage bucket.
+  // Track photos are Commons thumbnails, so upload.wikimedia.org is allowed. Other hosts stay out.
   expect(h["content-security-policy"]).toContain("https://sxeienenawvnysnrtgyd.supabase.co");
+  expect(h["content-security-policy"]).toContain("https://upload.wikimedia.org");
   // The framed share card is a same-origin image (/api/og/...), so img-src 'self' already allows it.
   expect(h["content-security-policy"]).toMatch(/img-src 'self'/);
   expect(h["content-security-policy"]).toContain("form-action 'self'");

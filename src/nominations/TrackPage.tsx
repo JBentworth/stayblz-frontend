@@ -4,7 +4,8 @@ import { useFeatureGate } from "../features/flags";
 import PageLoading from "../components/ui/PageLoading";
 import { ApiError, nominationsApi, scheduleHorses, type ExtraReminder, type HubTrack } from "./api";
 import { dayLabel } from "./format";
-import { TrackStill } from "./HubPhoto";
+import { displayTrackName, TrackStill } from "./HubPhoto";
+import TrackDirectory from "./TrackDirectory";
 
 const LINKS: { key: keyof HubTrack; label: string }[] = [
   { key: "website", label: "Official website" },
@@ -63,7 +64,10 @@ export default function TrackPage() {
       })
       .catch((reason) => {
         if (!live) return;
-        if (reason instanceof ApiError && reason.status === 404) setMissing(true);
+        const missingTrack =
+          reason instanceof ApiError &&
+          (reason.status === 404 || reason.code === "not_found" || reason.code === "route_not_found");
+        if (missingTrack) setMissing(true);
         else setError(reason instanceof ApiError ? reason.message : "This track couldn't be loaded.");
       });
     return () => {
@@ -106,9 +110,11 @@ export default function TrackPage() {
   if (!flags.nominationsHub) return <Navigate to="/nominations" replace />;
   if (missing) {
     return (
-      <div className="nom">
+      <div className="nom nom-track-page">
         <h1>That track isn't in this directory</h1>
+        <p className="nom-lead">Try a different spelling, or one of these tracks.</p>
         <Link className="nom-btn nom-btn-quiet" to="/nominations?tab=tracks">Back to tracks</Link>
+        <TrackDirectory suggest />
       </div>
     );
   }
@@ -147,10 +153,10 @@ export default function TrackPage() {
   return (
     <div className="nom nom-track-page">
       <Link className="nom-back" to="/nominations?tab=tracks">Tracks</Link>
-      <TrackStill name={track.name} photo={track.photo} large />
+      <TrackStill name={displayTrackName(track.name)} photo={track.photo} large />
       <header className="nom-head">
         {where ? <p className="nom-kicker">{where}</p> : null}
-        <h1>{track.name}</h1>
+        <h1>{displayTrackName(track.name)}</h1>
         {surfaces.length ? <p className="nom-lead">{surfaces.join(" · ")}</p> : null}
         {track.lastVerified ? <p className="nom-lead">Last verified {dayLabel(track.lastVerified)}</p> : null}
         {sourceLinks.length ? (

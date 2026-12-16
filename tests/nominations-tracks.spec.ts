@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { displayTrackName, photoSrc } from "../src/nominations/HubPhoto";
 
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 const CHURCHILL = {
   id: "churchill-downs",
-  name: "Churchill Downs",
+  name: "Churchill Downs (race track)",
   city: "Louisville",
   state: "KY",
   surfaces: ["dirt", "turf"],
@@ -99,6 +100,9 @@ async function install(page: import("@playwright/test").Page, hub: "on" | "off" 
       return json({ tracks });
     }
     if (path === "/api/nominations/tracks/churchill-downs") return json({ track: CHURCHILL });
+    if (path === "/api/nominations/tracks/ruidoso-downs") {
+      return route.fulfill({ status: 404, json: { error: "That track was not found.", code: "not_found" } });
+    }
     if (path === "/api/nominations/tracks/keeneland") return json({ track: KEENELAND });
     if (path === "/api/nominations/my-schedule") return json({ items: [] });
     if (path === "/api/nominations/reminders") return json({ prefs: { enabled: true, daysBefore: [14, 7, 1] } });
@@ -130,6 +134,23 @@ test("FEATURE_NOMINATIONS_HUB exactly on shows the directory", async ({ page }) 
   await install(page, "env");
   await page.goto("/nominations?tab=tracks");
   await expect(page.getByRole("tab", { name: "Tracks" })).toBeVisible();
+});
+
+test("commons originals use a thumbnail and display names drop a trailing qualifier", () => {
+  expect(photoSrc("https://upload.wikimedia.org/wikipedia/commons/1/19/Churchill_Downs_-_Louisville_Kentucky.jpg?utm_source=commons")).toBe(
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/Churchill_Downs_-_Louisville_Kentucky.jpg/960px-Churchill_Downs_-_Louisville_Kentucky.jpg",
+  );
+  expect(displayTrackName("Laurel Park (race track)")).toBe("Laurel Park");
+  expect(displayTrackName("Delta Downs (casino)")).toBe("Delta Downs");
+});
+
+test("an unknown track is a directory miss, not a connection error", async ({ page }) => {
+  await install(page, "on");
+  await page.goto("/nominations/tracks/ruidoso-downs");
+  await expect(page.getByRole("heading", { name: "That track isn't in this directory" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to tracks" })).toBeVisible();
+  await expect(page.getByText("Loading this track")).toHaveCount(0);
+  await expect(page.getByText("Can't reach Stayblz")).toHaveCount(0);
 });
 
 test("tracks use the hub payload, hide nulls, and honour takedown", async ({ page }) => {

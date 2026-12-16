@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, nominationsApi, type HubTrackCard } from "./api";
-import { shownPhoto } from "./HubPhoto";
+import { displayTrackName, photoSrc, shownPhoto } from "./HubPhoto";
 import { trackInitials } from "./trackMedia";
 import { LoadState } from "./ui";
 
@@ -56,7 +56,7 @@ function hasSurface(track: HubTrackCard, surface: string): boolean {
 }
 
 /** Tracks from GET /api/nominations/tracks. Search never says "No results". */
-export default function TrackDirectory() {
+export default function TrackDirectory({ suggest = false }: { suggest?: boolean }) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState("");
   const [surface, setSurface] = useState("");
@@ -121,6 +121,24 @@ export default function TrackDirectory() {
           return stateIdeas.some((code) => (track.state ?? "").toUpperCase() === code.toUpperCase());
         })
         .slice(0, 4);
+
+  if (suggest) {
+    const picks = (tracks ?? []).slice(0, 4);
+    return (
+      <div className="nom-panel nom-tracks">
+        <LoadState loading={tracks === null && !error} error="" onRetry={() => setAttempt((n) => n + 1)} />
+        {picks.length ? (
+          <ul className="nom-track-list">
+            {picks.map((track) => (
+              <li key={track.id}>
+                <TrackCard track={track} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="nom-panel nom-tracks">
@@ -196,9 +214,9 @@ function TrackCard({ track }: { track: HubTrackCard }) {
   const where = place(track);
   return (
     <Link className="nom-track-card gx-glass" to={`/nominations/tracks/${track.id}`}>
-      {photo ? <img src={photo.url} alt="" onError={() => setFailed(true)} /> : <span className="nom-track-initials" aria-hidden="true">{trackInitials(track.name)}</span>}
+      {photo ? <img src={photoSrc(photo.url)} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> : <span className="nom-track-initials" aria-hidden="true">{trackInitials(displayTrackName(track.name))}</span>}
       <span>
-        <strong>{track.name}</strong>
+        <strong>{displayTrackName(track.name)}</strong>
         {where ? <small>{where}</small> : null}
       </span>
     </Link>
