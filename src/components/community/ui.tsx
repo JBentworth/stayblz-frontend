@@ -11,6 +11,7 @@ import { useConfirm } from "../ui/Confirm";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
 import {
+  SEX_LABELS,
   STATUS_LABELS,
   community,
   errorText,
@@ -98,8 +99,8 @@ export function Avatar({ id, name, size = 40 }: { id: string; name: string; size
   );
 }
 
-export function StatusBadge({ status }: { status: HorseStatus }) {
-  return <span className={`cm-status is-${status}`}>{STATUS_LABELS[status] ?? status}</span>;
+export function StatusBadge({ status, label }: { status: HorseStatus; label?: string }) {
+  return <span className={`cm-status is-${status}`}>{label || STATUS_LABELS[status] || status}</span>;
 }
 
 export function Empty({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
@@ -205,30 +206,49 @@ function Pedigree({ horse, canEdit }: { horse: Horse; canEdit: boolean }) {
 
 /* ============================== Horse card ============================== */
 
+export type HorseCardTrainer = {
+  owner: string;
+  client?: boolean;
+  stable?: string;
+  statusLabel?: string;
+  acquired?: string;
+  valueLabel?: string;
+};
+
 export function HorseCard({
   horse,
   showOwnerTools,
   onEdit,
   onShare,
   careHref,
+  photoUrl,
+  profileTo,
+  trainer,
 }: {
   horse: Horse;
   showOwnerTools?: boolean;
   onEdit?: () => void;
   onShare?: () => void;
   careHref?: string;
+  /** Stable photo, when this card is a barn record rather than a community cover. */
+  photoUrl?: string | null;
+  profileTo?: string;
+  trainer?: HorseCardTrainer;
 }) {
   const age = horse.foaledYear ? `${new Date().getFullYear() - horse.foaledYear} yrs` : null;
+  const sex = horse.sex ? SEX_LABELS[horse.sex] : "";
   const canEdit = !!showOwnerTools && !!onEdit;
+  const href = profileTo || `/community/horses/${horse.id}`;
+  const picture = photoUrl || (horse.coverImageId ? horseImageUrl(horse.coverImageId) : "");
   return (
     <article className="cm-horse gx-glass">
-      <Link to={`/community/horses/${horse.id}`} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
-        {horse.coverImageId ? (
-          <img src={horseImageUrl(horse.coverImageId)} alt="" loading="lazy" />
+      <Link to={href} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
+        {picture ? (
+          <img src={picture} alt="" loading="lazy" />
         ) : (
           <span className="cm-horse-placeholder" aria-hidden="true"><Icon.Horse /></span>
         )}
-        <StatusBadge status={horse.status} />
+        <StatusBadge status={horse.status} label={trainer?.statusLabel} />
         {!!horse.imageCount && horse.imageCount > 1 && (
           <span className="cm-photo-count" aria-label={`${horse.imageCount} photos`}><Icon.Photo /> {horse.imageCount}</span>
         )}
@@ -238,7 +258,7 @@ export function HorseCard({
       </Link>
       <div className="cm-horse-body">
         <div className="cm-horse-title">
-          <h3><Link to={`/community/horses/${horse.id}`}>{horse.name}</Link></h3>
+          <h3><Link to={href}>{horse.name}</Link></h3>
           {showOwnerTools && (onEdit || onShare) && (
             <span className="cm-horse-tools">
               {onShare && (
@@ -254,7 +274,16 @@ export function HorseCard({
             </span>
           )}
         </div>
-        <p className="cm-horse-meta">{[horse.breed, age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        <p className="cm-horse-meta">{[horse.breed, sex && sex !== "—" ? sex : "", age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        {trainer && (
+          <p className="cm-horse-trainer">
+            {trainer.client ? <span className="cm-tag">Client</span> : <span>This stable</span>}
+            {trainer.client && trainer.owner ? <span>{trainer.owner}</span> : null}
+            {trainer.stable ? <span>{trainer.stable}</span> : null}
+            {trainer.acquired ? <span>Acquired {trainer.acquired}</span> : null}
+            {trainer.valueLabel ? <span>{trainer.valueLabel}</span> : null}
+          </p>
+        )}
         <Pedigree horse={horse} canEdit={canEdit} />
         <CatalogEntry show={horse.catalog} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear }} from="/account/horses" />
         {careHref && (
@@ -274,11 +303,13 @@ export function HorseCard({
             )}
           </p>
         )}
-        <dl className="cm-horse-stats">
-          <div><dt>Starts</dt><dd>{horse.stats.starts}</dd></div>
-          <div><dt>Wins</dt><dd>{horse.stats.wins}</dd></div>
-          <div><dt>Earnings</dt><dd className={horse.stats.earningsCents === null ? "is-hidden" : undefined}>{money(horse.stats.earningsCents, true)}</dd></div>
-        </dl>
+        {!(trainer && !horse.stats.starts && !horse.stats.wins && horse.stats.earningsCents == null) && (
+          <dl className="cm-horse-stats">
+            <div><dt>Starts</dt><dd>{horse.stats.starts}</dd></div>
+            <div><dt>Wins</dt><dd>{horse.stats.wins}</dd></div>
+            <div><dt>Earnings</dt><dd className={horse.stats.earningsCents === null ? "is-hidden" : undefined}>{money(horse.stats.earningsCents, true)}</dd></div>
+          </dl>
+        )}
       </div>
     </article>
   );

@@ -453,3 +453,60 @@
   .sg-overview .ov-stable-stats > a:hover,
   .sg-page .ws-button:hover:not(:disabled) { transform: none; }
 }
+
+.sg-inventory-cards { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 1100px; }
+.sg-inventory-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sg-inventory-tools input[type="search"] {
+  flex: 1 1 180px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: inherit;
+}
+.sg-filter-open,
+.sg-filter-chip {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-strong);
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.sg-filter-chip[aria-pressed="true"] {
+  background: var(--gx-accent-soft);
+  border-color: var(--gx-accent);
+}
+.sg-inventory-cards > .sg-filter-row { display: none; flex-wrap: wrap; gap: 8px; }
+@media (min-width: 768px) {
+  .sg-inventory-cards > .sg-filter-row { display: flex; }
+}
+.cm-horse-trainer { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0; color: var(--gx-text-2); font-size: 0.85rem; }
+.sg-filter-sheet { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+.sg-filter-scrim { position: absolute; inset: 0; border: 0; background: rgba(15, 23, 42, 0.35); }
+.sg-filter-panel {
+  position: relative;
+  width: min(480px, 100%);
+  margin: 0 10px calc(86px + env(safe-area-inset-bottom, 0px));
+  padding: 16px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sg-filter-panel .sg-filter-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sg-barn .cm-btn,
+.sg-inventory-tools .cm-btn { min-height: 44px; }
+.sg-profile-back { margin: 0 0 8px; }
+.sg-view-note, .sg-back-note { margin: 0; color: var(--gx-muted); font-size: 0.9rem; }
+@media (max-width: 900px) {
+  .sg-inventory-cards,
+  .cm-horse-page { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px); }
+}

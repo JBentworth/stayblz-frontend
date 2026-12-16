@@ -39,9 +39,22 @@ function papersStatus(horse: HorseDetail, count: number | null) {
   return `${count} ${count === 1 ? "document" : "documents"} · ${breed}`;
 }
 
+export type BarnContext = {
+  owner: string;
+  client: boolean;
+  status: string;
+  stable: string;
+  acquired: string;
+  valueLabel: string | null;
+  saddlecloth: number;
+  canEdit: boolean;
+  onEdit: () => void;
+};
+
 /** /community/horses/:id — one horse's profile: photos, details, race history and posts. */
-export default function HorseProfile() {
-  const { id = "" } = useParams();
+export default function HorseProfile({ profileId, barn }: { profileId?: string; barn?: BarnContext } = {}) {
+  const { id: routeId = "" } = useParams();
+  const id = profileId || routeId;
   const flags = useFeatures();
   const { user } = useAuth();
   const [horse, setHorse] = useState<HorseDetail | null>(null);
@@ -260,6 +273,8 @@ export default function HorseProfile() {
         </div>
       </section>
 
+      {barn && <BarnCard barn={barn} />}
+
       {flags.nominationsCalendar && <RaceYearStrip horseId={horse.id} />}
 
       {flags.workoutVideos && (
@@ -420,5 +435,24 @@ export default function HorseProfile() {
 
       {viewer !== null && <HorseViewer horseId={horse.id} name={horse.name} initial={[]} startId={viewer} onClose={() => setViewer(null)} />}
     </div>
+  );
+}
+
+function BarnCard({ barn }: { barn: BarnContext }) {
+  return (
+    <section className="cm-card gx-glass sg-barn" aria-label="Stable record">
+      <h2>Stable record</h2>
+      <dl className="cm-facts">
+        <div><dt>Owner</dt><dd>{barn.client ? <><span className="cm-tag">Client</span> {barn.owner}</> : "This stable"}</dd></div>
+        {barn.status ? <div><dt>Status</dt><dd>{barn.status}</dd></div> : null}
+        {barn.stable ? <div><dt>Stable</dt><dd>{barn.stable}</dd></div> : null}
+        {barn.acquired ? <div><dt>Acquired</dt><dd>{barn.acquired}</dd></div> : null}
+        {barn.valueLabel ? <div><dt>Value</dt><dd>{barn.valueLabel}</dd></div> : null}
+        {barn.saddlecloth > 0 ? <div><dt>Saddlecloth</dt><dd>{barn.saddlecloth}</dd></div> : null}
+      </dl>
+      {barn.canEdit && (
+        <button type="button" className="cm-btn" onClick={barn.onEdit}>Edit stable record</button>
+      )}
+    </section>
   );
 }

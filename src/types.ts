@@ -58,6 +58,10 @@ export interface InventoryItem {
   /** Set when an owner sent this horse into the barn. */
   ownerHorseId?: string | null;
   ownerClaim?: "unverified" | "claim_pending" | "held" | "registry_documented" | "rejected" | "verified" | "claimed_pending" | null;
+  /** Present when the barn record knows the pedigree. Older lists omit these. */
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 }
 
 export interface TrackedHorse {
