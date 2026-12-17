@@ -276,12 +276,16 @@ test("auctions keep Thoroughbred and Quarter Horse sales apart and search hips",
   await expect(page.getByRole("link", { name: "Sample September Sale" })).toHaveCount(0);
   await page.getByRole("link", { name: "Sample Western Sale" }).click();
   await expect(page.getByRole("heading", { name: "Sample Western Sale", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Unnamed" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unnamed" })).toBeVisible();
   await page.goto("/auctions/sale-tb");
   await page.getByLabel("Search hips").fill("nobody");
   await expect(page.getByText("No hips match that search.")).toBeVisible();
   await page.getByLabel("Search hips").fill("Star");
-  await expect(page.getByRole("link", { name: "Sample Star" })).toBeVisible();
+  const star = page.getByRole("button", { name: "Sample Star" });
+  await expect(star).toBeVisible();
+  await star.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sample Star" })).toBeVisible();
 });
 
 test("sidebar opens auctions and the catalog prints without the print button", async ({ page }) => {
