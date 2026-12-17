@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: Selecting a horse on the shop no longer hides the other races. Each card adds Eligible, Not eligible with the reason, or Check eligibility, plus what is paid and the next due installment. A program URL is View official program. Unknown date, distance, and conditions stay off the card.
 - 2026-12-17: Shop groups and the track header show Watch on STAYBLZ TV when the API sends a channel. A live channel opens `/tv?live=`, and the button carries a Live now dot. Otherwise it opens that channel's replays. Official live stream is a second link, only when the track published one. Both stay hidden when neither exists.
 - 2026-12-17: Shop and track headers show a meet window from the API. A confirmed window is a solid pill, "Live racing May 23 – Aug 31, 2027". An estimate is a dashed pill, "Estimated late May – early Sep 2027", with "Based on 2025–2026 meets" under it. No window says "2027 dates not announced yet".
 - 2026-12-17: The Nominations shop leads with the race name, then the track, race date (or Race date TBA), distance, plain eligibility, and purse only when the schedule states one. Cards group by track, then Futurity, Derby, and other. Active filters are removable chips. See payment schedule lists the installments. Paid by you appears only when `nominationManualPayments` is on. Nominate a horse opens Pay for that stakes.

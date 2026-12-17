@@ -93,3 +93,78 @@ test("the shop leads with the race for the active filters", async ({ page }) => 
   await page.getByRole("link", { name: "Nominate a horse" }).first().click();
   await expect(page).toHaveURL(/\/nominations\/races\/sw-futurity\/pay\?deadlineId=d-nom/);
 });
+
+const HORSE = "02cb2eb3-4d08-4667-829e-3e1d594ca5c7";
+const PROGRAM = "https://www.azqra.com/pdf/2026-27/2026-27%20TUP%20QH%20time%20of%20entry%20Stake%20Schedule.pdf";
+
+test("a selected horse on the Turf Paradise AZQRA program sees race facts and that horse", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (path === "/api/auth/session") return json({ user: member, passSeconds: 3600 });
+    if (path === "/api/features") return json({ nominationsCalendar: true, nominationPay: true, nominationManualPayments: true });
+    if (path === "/api/workspaces") return json({ stables: [] });
+    if (path.startsWith("/api/messages")) return json({ personal: 0, alerts: [], alertsUnread: 0 });
+    if (path === "/api/nominations/filters") return json({ states: [{ state: "AZ", count: 2 }], tracks: [], unmapped: [] });
+    if (path === "/api/nominations/races") {
+      return json({
+        races: [
+          {
+            id: "brasher",
+            name: "Wayne Brasher Memorial",
+            year: 2026,
+            state: "AZ",
+            distance: "300 yards",
+            raceDateStart: "2026-11-28",
+            purseCents: 2500000,
+            eligibilityBreed: "quarter_horse",
+            age: { min: 3, max: null },
+            eligibilitySummary: "3 & up",
+            eligibilityNote: "Time of entry. $700 ($500 purse, $200 hair testing).",
+            programUrl: PROGRAM,
+            track: { id: "tup", name: "Turf Paradise AZQRA", slug: "turf-paradise-azqra", state: "AZ" },
+            horse: { name: "Test Horse", eligibility: "Eligible", payment: "Paid: Nomination. Next: Sustaining due Jan 15, 2027" },
+            nextDeadline: { id: "d-sus", kind: "sustaining", label: "Sustaining", dueOn: "2027-01-15", amountCents: 25000 },
+            deadlines: [
+              { id: "d-nom", kind: "original_nomination", label: "Nomination", dueOn: "2026-10-01", amountCents: 20000 },
+              { id: "d-sus", kind: "sustaining", label: "Sustaining", dueOn: "2027-01-15", amountCents: 25000 },
+            ],
+          },
+          {
+            id: "aqra-futurity",
+            name: "AQRA Futurity",
+            year: 2027,
+            state: "AZ",
+            programUrl: PROGRAM,
+            track: { id: "tup", name: "Turf Paradise AZQRA", slug: "turf-paradise-azqra", state: "AZ" },
+            horse: { name: "Test Horse", eligibility: "Check eligibility", payment: "Nothing paid yet" },
+            deadlines: [],
+          },
+        ],
+        total: 2,
+      });
+    }
+    if (path === "/api/nominations/my-schedule") return json({ schedule: [] });
+    if (path === "/api/nominations/upcoming-payments") return json({ payments: [], totalCents: 0, hiddenAmounts: 0 });
+    if (path === "/api/nominations/track-meets") return json({ tracks: [] });
+    return json({});
+  });
+  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`/nominations?tab=shop&horse=${HORSE}&breed=quarter_horse&track=turf-paradise-azqra`);
+  const brasher = page.locator(".nom-shop-card", { hasText: "Wayne Brasher Memorial" });
+  await expect(brasher.getByText("Nov 28, 2026")).toBeVisible();
+  await expect(brasher.getByText("300 yards")).toBeVisible();
+  await expect(brasher.getByText("Eligible")).toBeVisible();
+  await expect(brasher.getByText("Paid: Nomination. Next: Sustaining due Jan 15, 2027")).toBeVisible();
+  await expect(brasher.getByRole("link", { name: "View official program" })).toHaveAttribute("href", PROGRAM);
+  const futurity = page.locator(".nom-shop-card", { hasText: "AQRA Futurity" });
+  await expect(futurity.getByText("Race date TBA")).toBeVisible();
+  await expect(futurity.getByText("Check eligibility")).toBeVisible();
+  await expect(futurity.getByText("Nothing paid yet")).toBeVisible();
+  await expect(futurity).not.toContainText("yards");
+  await page.addStyleTag({ content: ".gx-tabbar { display: none !important; }" });
+  await page.locator(".nom-stakes").screenshot({ path: "/opt/cursor/artifacts/shop-azqra-390.png" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator(".nom-stakes").screenshot({ path: "/opt/cursor/artifacts/shop-azqra-1280.png" });
+});

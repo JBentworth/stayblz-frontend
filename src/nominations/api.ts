@@ -133,6 +133,12 @@ export type RaceSummary = {
   formUrl: string;
   distance: string;
   raceDateStart: string | null;
+  trialsText: string;
+  finalsText: string;
+  eligibilityNote: string;
+  programUrl: string;
+  /** Set when the shop was opened with a horse. */
+  horse: { name: string; eligibility: string; payment: string } | null;
   nextDeadlineId: string;
   deadlines: { id: string; dueOn: string | null; label: string; kind: EventKind; amountCents: number | null; viewerStatus: string }[];
   events: { dueOn: string | null; label: string; kind: EventKind }[];
@@ -716,10 +722,23 @@ function raceSummary(value: unknown): RaceSummary {
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
     distance: str(raw.distance),
     raceDateStart: str(pick(raw, ["raceDateStart", "race_date_start"])) || null,
+    trialsText: str(pick(raw, ["trialsText", "trials_text"])),
+    finalsText: str(pick(raw, ["finalsText", "finals_text"])),
+    eligibilityNote: str(pick(raw, ["eligibilityNote", "eligibility_note"])),
+    programUrl: httpUrl(str(pick(raw, ["programUrl", "program_url"]))),
+    horse: horseOnRace(raw.horse),
     nextDeadlineId: str(pick(next, ["id", "deadlineId", "deadline_id"])),
     deadlines,
     events,
   };
+}
+
+function horseOnRace(value: unknown): { name: string; eligibility: string; payment: string } | null {
+  const row = bag(value);
+  const eligibility = str(row.eligibility);
+  const payment = str(row.payment);
+  if (!eligibility && !payment) return null;
+  return { name: str(row.name), eligibility, payment };
 }
 
 function eligibilityOf(raw: Record<string, unknown>): Record<string, unknown> {
@@ -1049,13 +1068,14 @@ export const nominationsApi = {
     });
   },
 
-  races: (filter: { region?: string; track?: string; q?: string; state?: string; breed?: string; limit?: number; offset?: number; month?: string } = {}) => {
+  races: (filter: { region?: string; track?: string; q?: string; state?: string; breed?: string; horse?: string; limit?: number; offset?: number; month?: string } = {}) => {
     const query = new URLSearchParams();
     if (filter.region) query.set("region", filter.region);
     if (filter.track) query.set("track", filter.track);
     if (filter.q) query.set("q", filter.q);
     if (filter.state) query.set("state", filter.state);
     if (filter.breed) query.set("breed", filter.breed);
+    if (filter.horse) query.set("horse", filter.horse);
     if (typeof filter.limit === "number" && Number.isFinite(filter.limit)) query.set("limit", String(Math.trunc(filter.limit)));
     if (typeof filter.offset === "number" && Number.isFinite(filter.offset)) query.set("offset", String(Math.max(0, Math.trunc(filter.offset))));
     if (filter.month && /^\d{4}-\d{2}$/.test(filter.month)) query.set("month", filter.month);

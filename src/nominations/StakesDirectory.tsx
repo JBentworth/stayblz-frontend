@@ -99,11 +99,11 @@ function belongs(race: RaceSummary, breed: BreedChoice): boolean {
 
 const raceCache = new Map<string, RaceSummary[]>();
 
-async function allRaces(breed: BreedChoice, q: string): Promise<RaceSummary[]> {
-  const key = `${breed}:${q}`;
+async function allRaces(breed: BreedChoice, q: string, horse: string): Promise<RaceSummary[]> {
+  const key = `${breed}:${q}:${horse}`;
   const cached = raceCache.get(key);
   if (cached) return cached;
-  const page = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset: 0 });
+  const page = await nominationsApi.races({ breed, q: q || undefined, horse: horse || undefined, limit: 100, offset: 0 });
   const races = page.races.filter((race) => belongs(race, breed));
   raceCache.set(key, races);
   return races;
@@ -210,7 +210,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     if (!breed) return;
     let live = true;
     setError("");
-    allRaces(breed, qParam.trim())
+    allRaces(breed, qParam.trim(), horse)
       .then((next) => {
         if (live) setRaces(next);
       })
@@ -222,7 +222,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return () => {
       live = false;
     };
-  }, [breed, qParam, attempt]);
+  }, [breed, qParam, horse, attempt]);
 
   function chooseBreed(next: BreedChoice) {
     localStorage.setItem(BREED_KEY, next);
@@ -248,7 +248,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const shown = (races ?? []).filter((race) => {
     if (state && race.state !== state) return false;
     if (track && race.trackSlug !== track && race.trackId !== track) return false;
-    if (onlyFits && !fits[race.id]) return false;
+    if (onlyFits && !horse && !fits[race.id]) return false;
     return true;
   });
 
