@@ -1,6 +1,34 @@
 .bn-page { display: grid; gap: 16px; min-width: 0; }
 .bn-page .btn { min-height: 44px; }
+.bn-page .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .bn-trust { color: var(--gx-muted); }
+.bn-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px;
+  border-radius: 14px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bn-consent-box {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--gx-border-strong);
+  flex: none;
+  background: var(--gx-field);
+}
+.bn-consent[aria-checked="true"] .bn-consent-box {
+  background: var(--gx-accent-soft);
+  box-shadow: inset 0 0 0 6px var(--gx-accent);
+}
+.bn-consent a { color: inherit; font-weight: 700; }
 .bn-accounts, .bn-txns, .bn-break { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .bn-accounts li, .bn-txns li {
   display: grid;

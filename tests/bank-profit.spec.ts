@@ -13,7 +13,10 @@ function install(page: import("@playwright/test").Page, bank: { empty: boolean }
     if (path === "/api/features") return json({ bankLink: true });
     if (path === "/api/workspaces") return json({ stables: [{ id: stableId, name: "Supreme Q Racing", role: "owner" }] });
     if (path === "/api/workspace/billing/overview") return json({ role: "owner", stableName: "Supreme Q Racing", merchant: null, settings: {} });
-    if (path === "/api/workspace/billing/bank/link-token" && route.request().method() === "POST") return json({ linkToken: "link-sandbox-test" });
+    if (path === "/api/workspace/billing/bank/link-token" && route.request().method() === "POST") {
+      expect(route.request().postDataJSON().consentAccepted).toBe(true);
+      return json({ linkToken: "link-sandbox-test" });
+    }
     if (path === "/api/workspace/billing/bank/exchange" && route.request().method() === "POST") {
       expect(route.request().postDataJSON().publicToken).toBe("public-sandbox-test");
       return json({ id: "item-1" }, 201);
@@ -75,14 +78,17 @@ test("bank and profitability stays hidden until the flag is on, then links a ban
   mkdirSync("/opt/cursor/artifacts", { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/billing/bank");
-  await expect(page.getByRole("button", { name: "Link your bank" })).toBeVisible();
-  await expect(page.getByText("Read-only access. Unlink anytime.")).toBeVisible();
+  const consent = page.getByRole("checkbox", { name: /I authorize Stayblz to connect to my bank via Plaid/ });
+  await expect(consent).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+  await expect(page.getByRole("button", { name: "Link your bank" })).toBeDisabled();
   await expect(page.getByText("No results")).toHaveCount(0);
-  await page.screenshot({ path: "/opt/cursor/artifacts/bank-empty-1280.png", fullPage: true });
+  await page.screenshot({ path: "/opt/cursor/artifacts/bank-consent-1280.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: "/opt/cursor/artifacts/bank-empty-390.png", fullPage: true });
+  await page.screenshot({ path: "/opt/cursor/artifacts/bank-consent-390.png", fullPage: true });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+  await consent.click();
   await page.getByRole("button", { name: "Link your bank" }).click();
   await expect(page.getByRole("button", { name: "Link your bank" })).toBeVisible();
 });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { usePlaidLink } from "react-plaid-link";
 import { useStableApi } from "../../../workspace";
 import { api, apiRaw } from "../../../api";
@@ -78,6 +79,7 @@ export default function BankProfit() {
   const [custom, setCustom] = useState({ from: iso(new Date()), to: iso(new Date()) });
   const [error, setError] = useState("");
   const [token, setToken] = useState<string | null>(null);
+  const [consent, setConsent] = useState(false);
   const span = bounds(range, custom);
 
   async function loadAccounts() {
@@ -120,6 +122,7 @@ export default function BankProfit() {
       void stableApi.post("/api/workspace/billing/bank/exchange", {
         publicToken,
         institutionName: meta.institution?.name ?? "",
+        consentAccepted: true,
       }).then(() => loadAccounts()).catch((reason) => setError(reason instanceof Error ? reason.message : "The bank didn't connect."));
     },
   });
@@ -130,6 +133,12 @@ export default function BankProfit() {
 
   const labels = useMemo(() => new Map(categories.map((row) => [row.id, row.label])), [categories]);
   const max = Math.max(1, ...(profit?.months.flatMap((row) => [row.incomeCents, row.expenseCents]) ?? [1]));
+
+  async function beginLink() {
+    if (!consent) return;
+    const body = await stableApi.post<{ linkToken: string }>("/api/workspace/billing/bank/link-token", { consentAccepted: true });
+    setToken(body.linkToken);
+  }
 
   async function patch(id: string, body: Record<string, unknown>) {
     await stableApi.patch(`/api/workspace/billing/bank/transactions/${id}`, body);
@@ -142,7 +151,8 @@ export default function BankProfit() {
         <section className="bl-card gx-glass bn-relink" role="status">
           <h2>Reconnect your bank</h2>
           <p>The bank needs you to sign in again before new transactions can sync.</p>
-          <button type="button" className="btn btn-primary" onClick={() => void stableApi.post<{ linkToken: string }>("/api/workspace/billing/bank/link-token", {}).then((body) => setToken(body.linkToken))}>
+          <ConsentLine checked={consent} onChange={setConsent} />
+          <button type="button" className="btn btn-primary" disabled={!consent} onClick={() => void beginLink().catch((reason) => setError(reason instanceof Error ? reason.message : "The bank didn't connect."))}>
             Re-link
           </button>
         </section>
@@ -154,7 +164,8 @@ export default function BankProfit() {
           <>
             <p>Link your bank to see income, expenses, and profit for this stable.</p>
             <p className="bn-trust">Read-only access. Unlink anytime. Stayblz never moves money from this screen.</p>
-            <button type="button" className="btn btn-primary" onClick={() => void stableApi.post<{ linkToken: string }>("/api/workspace/billing/bank/link-token", {}).then((body) => setToken(body.linkToken))}>
+            <ConsentLine checked={consent} onChange={setConsent} />
+            <button type="button" className="btn btn-primary" disabled={!consent} onClick={() => void beginLink().catch((reason) => setError(reason instanceof Error ? reason.message : "The bank didn't connect."))}>
               Link your bank
             </button>
           </>
@@ -264,5 +275,17 @@ export default function BankProfit() {
         </button>
       </section>
     </div>
+  );
+}
+
+function ConsentLine({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <button type="button" className="bn-consent gx-glass" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)}>
+      <span className="bn-consent-box" aria-hidden="true" />
+      <span>
+        I authorize Stayblz to connect to my bank via Plaid to sync account balances and transactions for this stable's profitability tracking.{" "}
+        <Link to="/privacy" onClick={(event) => event.stopPropagation()}>Privacy Policy</Link>
+      </span>
+    </button>
   );
 }
