@@ -44,6 +44,23 @@ export interface StableOverviewData {
   clients: number;
   recentPayments: Payment[];
 }
+/** A barn client who already has a Stayblz account. */
+export interface StayblzMember {
+  id?: string;
+  userId?: string;
+  name?: string;
+  /** In-app path, such as /community/people/:id. */
+  profilePath?: string;
+}
+/** An invite the owner already sent. Nothing here is sent on its own. */
+export interface StayblzInvite {
+  status?: string;
+  invitedAt?: string | null;
+  sentAt?: string | null;
+  createdAt?: string | null;
+  at?: string | null;
+  url?: string | null;
+}
 export interface Client {
   id: string;
   name: string;
@@ -54,6 +71,32 @@ export interface Client {
   archived: boolean;
   owed?: number;
   overdue?: number;
+  stayblzMember?: StayblzMember | null;
+  stayblzInvite?: StayblzInvite | null;
+}
+/** Answer from POST /clients/:id/invite. A missing url means the caller uses the signup fallback. */
+export interface ClientInviteResult {
+  url?: string;
+  link?: string;
+  inviteUrl?: string;
+  delivered?: boolean;
+  sent?: boolean;
+  providerActive?: boolean;
+  provider?: string;
+  status?: string;
+  invitedAt?: string;
+  sentAt?: string;
+  invite?: {
+    url?: string;
+    link?: string;
+    status?: string;
+    invitedAt?: string;
+    sentAt?: string;
+    delivered?: boolean;
+    providerActive?: boolean;
+    provider?: string;
+    channel?: string;
+  };
 }
 /** One customer's page: horses and shares, every invoice, totals, charges waiting to be billed. */
 export interface ClientPage {
@@ -188,6 +231,12 @@ export function useStableBilling() {
       addClient: (body: Partial<Client>) => post<{ client: Client }>("/clients", body),
       editClient: (id: string, body: Partial<Client>) => patch<{ client: Client }>(`/clients/${id}`, body),
       archiveClient: (id: string, archived: boolean) => post<{ ok: true }>(`/clients/${id}/archive`, { archived }),
+      /**
+       * Owner-only. Nothing goes out until this is called.
+       * Same base as the other client calls: POST /api/workspace/billing/clients/:id/invite.
+       */
+      inviteClient: (id: string, channel: "link" | "sms" | "email") =>
+        post<ClientInviteResult>(`/clients/${encodeURIComponent(id)}/invite`, { channel }),
       horses: () => get<{ horses: HorseOwners[] }>("/horses"),
       setOwners: (horseId: string, owners: { clientId: string; shareBps: number }[]) => put<{ owners: number; totalBps: number }>(`/horses/${horseId}/owners`, { owners }),
       charges: (status: "unbilled" | "billed" | "all" = "unbilled") => get<{ charges: Charge[] }>(`/charges?status=${status}`),

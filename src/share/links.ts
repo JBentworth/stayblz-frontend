@@ -7,6 +7,8 @@ export type ShareNetwork = (typeof SHARE_NETWORKS)[number];
 
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
 const SAFE_TOKEN = /^[A-Za-z0-9._~-]{1,120}$/;
+/** A barn client invite token carried on /invite/client/:token and through signup. */
+const CLIENT_INVITE = /^[A-Za-z0-9._~-]{8,120}$/;
 
 /** A post id we will put in a path. Anything else is refused before it is fetched. */
 export const POST_ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -66,6 +68,8 @@ export function attributionFromSearch(search: string): Record<string, string> {
   const out: Record<string, string> = {};
   const ref = params.get("ref") ?? "";
   if (SAFE_TOKEN.test(ref)) out.ref = ref;
+  const clientInvite = params.get("clientInvite") ?? "";
+  if (CLIENT_INVITE.test(clientInvite)) out.clientInvite = clientInvite;
   for (const key of UTM_KEYS) {
     const value = params.get(key) ?? "";
     if (SAFE_TOKEN.test(value)) out[key] = value;

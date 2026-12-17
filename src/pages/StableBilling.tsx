@@ -74,7 +74,7 @@ export default function StableBilling() {
     <div className="bl-page">
       <header className="bl-head">
         <div>
-          <span className="bl-kicker">{active?.name?.toUpperCase()} · BILLING</span>
+          <span className="bl-kicker is-slate">{active?.name?.toUpperCase()} · BILLING</span>
           <h1>Barn office</h1>
           <p>Bill owners, get paid by card or bank, and keep every charge in one place.</p>
         </div>
@@ -82,7 +82,7 @@ export default function StableBilling() {
           <Link className="btn btn-quiet" to="/workspace/billing/charges">
             Add charges
           </Link>
-          <Link className="btn btn-primary" to="/workspace/billing/invoices/new">
+          <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
             New invoice
           </Link>
         </div>
