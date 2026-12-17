@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api";
 import AddMethodDialog from "./AddMethodDialog";
+import { askPaidFeature, paidFeatureBlock } from "./PaidFeature";
 
 /** The API refused a paid action because no card or US bank account is saved. */
 export function paymentMethodRequired(error: unknown) {
@@ -25,6 +26,12 @@ export async function runPaidAction<T>(action: () => Promise<T>): Promise<T> {
   try {
     return await action();
   } catch (error) {
+    const blocked = paidFeatureBlock(error);
+    if (blocked) {
+      const approved = await askPaidFeature(blocked.feature, blocked.hasPaymentMethod);
+      if (!approved) throw error;
+      return await action();
+    }
     if (!paymentMethodRequired(error)) throw error;
     const added = await waitForMethod();
     if (!added) throw error;

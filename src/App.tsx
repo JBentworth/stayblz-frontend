@@ -9,6 +9,7 @@ import Login from "./pages/Login";
 import StartupLoader from "./components/StartupLoader";
 import PageLoading from "./components/ui/PageLoading";
 import { WorkspaceProvider, StableGate } from "./workspace";
+import PaidFeatureHost from "./components/billing/PaidFeature";
 import MfaChallenge from "./components/account/MfaChallenge";
 import { canUse } from "./components/account/roles";
 import StatusPage from "./components/status/StatusPage";
@@ -239,6 +240,7 @@ export default function App() {
       <Route
         element={
           <WorkspaceProvider key={user.id}>
+            <PaidFeatureHost />
             <CartProvider key={user.id} accountId={user.id}>
               <UpdatesProvider>
                 <NotificationsProvider>

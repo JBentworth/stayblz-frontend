@@ -1,15 +1,20 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { useConfirm } from "../ui/Confirm";
 import { accountDraftKey, clearDraft, useDraft } from "../ui/useDraft";
 import AddMethodDialog from "./AddMethodDialog";
 import { billingApi, methodLabel, type Overview } from "./billingApi";
+import { PAID_FEATURE_TITLES, safeReturnTo } from "./PaidFeature";
 import { takesBanks, useProcessor } from "./processor/processor";
 
 /** Saved cards and bank accounts, billing details, and autopay for stables that bill you. */
 export default function PaymentMethods({ data, onChanged, notify }: { data: Overview; onChanged: () => void; notify: (t: string) => void }) {
   const confirm = useConfirm();
   const { user } = useAuth();
+  const [params] = useSearchParams();
+  const returnTo = safeReturnTo(params.get("returnTo"));
+  const featureTitle = PAID_FEATURE_TITLES[params.get("feature") ?? ""] ?? "";
   const banks = takesBanks(useProcessor());
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
@@ -50,6 +55,11 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
   return (
     <>
       <section className="bl-card gx-glass" aria-labelledby="bl-methods-title">
+        {returnTo && featureTitle && data.methods.length > 0 ? (
+          <p className="pf-return">
+            <Link className="pf-go" to={returnTo}>Return to {featureTitle}</Link>
+          </p>
+        ) : null}
         <div className="bl-card-head">
           <h2 id="bl-methods-title">{banks ? "Cards and bank accounts" : "Cards"}</h2>
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
@@ -61,6 +71,7 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
           <div className="bl-empty">
             <strong>Nothing saved</strong>
             {banks ? "Add a card or bank account" : "Add a card"} to subscribe or pay bills.
+            {returnTo && featureTitle ? ` After it's saved, return to ${featureTitle}.` : ""}
           </div>
         ) : (
           <ul className="bl-list">

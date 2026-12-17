@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { runPaidAction } from "../PaymentMethodRequired";
+import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { money } from "../billingApi";
 import { useLoad } from "../useLoad";
 import { useStableBilling, type CollectionChase, type CollectionSettings } from "./stableBillingApi";
@@ -53,6 +54,7 @@ export default function Collections() {
   const [note, setNote] = useState("");
   const [taskOn, setTaskOn] = useState("");
 
+  const paid = usePaidFeature("ai_collections");
   const data = board.data;
   const selected = data?.chase.find((row) => row.clientId === clientId) ?? null;
 
@@ -83,6 +85,7 @@ export default function Collections() {
     await run("settings", async () => {
       const turningOn = next.enabled && !data?.settings.enabled;
       if (turningOn) {
+        if (!(await paid.ensure())) return;
         await runPaidAction(() => billing.collectionSettings(next));
       } else {
         await billing.collectionSettings(next);
@@ -266,6 +269,7 @@ export default function Collections() {
 
       <section className="col-panel gx-glass" aria-labelledby="col-auto">
         <h3 id="col-auto">Autopilot</h3>
+        <PaidFeatureRecord feature={paid.feature} />
         <p>Off until you turn it on. You still review each draft above. Quiet hours are {settings.quietStartHour}:00 to {settings.quietEndHour}:00.</p>
         <div className="col-tones" role="group" aria-label="Autopilot">
           <Toggle pressed={settings.enabled} label={settings.enabled ? "Autopilot on" : "Autopilot off"} onClick={() => void saveSettings({ ...settings, enabled: !settings.enabled })} />

@@ -10,6 +10,7 @@ import { useFeatures } from "../../features/flags";
 import { nominationsApi, type ScheduleItem } from "../../nominations/api";
 import type { InventoryItem } from "../../types";
 import { useStableApi, useWorkspace } from "../../workspace";
+import { PaidFeatureRecord, usePaidFeature } from "../billing/PaidFeature";
 import "./workspace-home.css";
 
 type BarnHorse = InventoryItem & { trainer?: Record<string, unknown> };
@@ -50,6 +51,7 @@ export default function WorkspaceHome() {
   const stableApi = useStableApi();
   const billing = useStableBilling();
   const flags = useFeatures();
+  const texting = usePaidFeature("sms");
   const [pulse, setPulse] = useState<Pulse>(EMPTY);
   const [loading, setLoading] = useState(!!active);
   const staff = active?.role === "owner" || active?.role === "manager";
@@ -271,6 +273,18 @@ export default function WorkspaceHome() {
           </article>
         </div>
       </section>
+
+      {flags.sms && texting.feature ? (
+        <section className="pf-note gx-glass" aria-labelledby="ws-sms-h">
+          <h3 id="ws-sms-h">{texting.feature.title}</h3>
+          <p className="pf-copy">{texting.feature.priceSummary}</p>
+          {texting.feature.approved ? (
+            <PaidFeatureRecord feature={texting.feature} />
+          ) : (
+            <button type="button" className="pf-go" onClick={() => void texting.ensure()}>Review Stayblz Texting</button>
+          )}
+        </section>
+      ) : null}
 
       <section className="ws-attention gx-glass" aria-labelledby="ws-attn-h">
         <h2 id="ws-attn-h">Needs attention</h2>
