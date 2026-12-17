@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: The Shop tab lists the filtered stakes with zero horses and with no horse selected. Per-horse eligibility stays off until a horse is in the URL. Nominate a horse with no horses opens "Add your horse to nominate" (`/account/horses?edit=new` and Back to races). With horses and none selected, it opens the Pay horse picker. A selected horse goes straight to Pay. The race list does not wait on my-schedule, and Fits my horses does not hide the catalog when the owner has no horses. Signed-out browsing stays behind the existing nominations sign-in.
 - 2026-12-17: Track cards and headers show TB, QH, or TB + QH, plus a smaller Paint, Appaloosa, or Arabian pill. The breed filter keeps mixed tracks in TB and in QH. TB + QH is only tracks that run both. A selected horse sorts its breed first.
 - 2026-12-17: The Reminders tab names the stakes, track, installment, amount, deadline, and days left. Each due row has a glass switch and 30/14/7/2/1 day chips. A selected horse shows only that horse. Paid rows show Paid and no switch. Past and ineligible rows sit behind Show past/ineligible.
 - 2026-12-17: An unpublished purse shows as a dashed "Est. purse ~$450,000" with "Based on 2024–2026" when the API sends `purseEstimate`. No estimate hides the purse.

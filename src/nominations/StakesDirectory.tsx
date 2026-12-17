@@ -117,7 +117,8 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const state = (params.get("state") ?? "").toUpperCase();
   const track = params.get("track") ?? "";
   const horse = params.get("horse") ?? "";
-  const onlyFits = params.get("fits") === "1" || Boolean(horse);
+  const [horseCount, setHorseCount] = useState<number | null>(null);
+  const onlyFits = params.get("fits") === "1" && horseCount !== 0;
   const [breed, setBreed] = useState<BreedChoice | null>(isBreed(urlBreed) ? urlBreed : null);
   const [draft, setDraft] = useState(qParam);
   const [races, setRaces] = useState<RaceSummary[] | null>(null);
@@ -177,6 +178,26 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     }, 180);
     return () => window.clearTimeout(handle);
   }, [draft, qParam, setParams]);
+
+  useEffect(() => {
+    let live = true;
+    community
+      .me()
+      .then(async (mine) => {
+        if (!mine.person) return 0;
+        const body = await community.personHorses(mine.person.id);
+        return (body.horses ?? []).length;
+      })
+      .then((count) => {
+        if (live) setHorseCount(count);
+      })
+      .catch(() => {
+        if (live) setHorseCount(0);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -248,7 +269,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const shown = (races ?? []).filter((race) => {
     if (state && race.state !== state) return false;
     if (track && race.trackSlug !== track && race.trackId !== track) return false;
-    if (onlyFits && !horse && !fits[race.id]) return false;
+    if (onlyFits && !fits[race.id]) return false;
     return true;
   });
 
@@ -286,7 +307,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   }, [shown]);
 
   const filtered = Boolean(qParam.trim() || state || track || onlyFits);
-  const emptyTitle = open ? `No ${breedName} stakes at ${open.name}` : `No ${breedName} stakes match this search`;
+  const emptyTitle = open ? `Nothing is published for ${open.name} yet` : `Nothing is published for this search`;
   const chipStates = listedStates.length
     ? listedStates.map((item) => [item.state, item.count] as const)
     : stateCounts;
@@ -412,7 +433,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
                 {bucket.races.map((race) => (
                   <li key={race.id}>
                     {fits[race.id] ? <p className="nom-fit">Fits your horses · {fits[race.id]}</p> : null}
-                    <ShopCard race={race} />
+                    <ShopCard race={race} horses={horseCount} selectedHorse={horse} />
                   </li>
                 ))}
               </ol>

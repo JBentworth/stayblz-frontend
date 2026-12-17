@@ -59,6 +59,8 @@ test("the shop leads with the race for the active filters", async ({ page }) => 
     if (path === "/api/nominations/races") return json({ races, total: races.length });
     if (path === "/api/nominations/my-schedule") return json({ schedule: [] });
     if (path === "/api/nominations/upcoming-payments") return json({ payments: [], totalCents: 0, hiddenAmounts: 0 });
+    if (path === "/api/community/me") return json({ person: { id: "person-1" } });
+    if (path === "/api/community/people/person-1/horses") return json({ horses: [{ id: "horse-1", name: "Ace", breed: "quarter_horse" }] });
     return json({});
   });
   mkdirSync("/opt/cursor/artifacts", { recursive: true });
@@ -81,7 +83,7 @@ test("the shop leads with the race for the active filters", async ({ page }) => 
   await expect(derby).not.toContainText("yards");
   await expect(page.getByRole("button", { name: "Remove Wyoming" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove Sweetwater Downs" })).toBeVisible();
-  await page.getByRole("button", { name: "See stakes details" }).first().click();
+  await page.getByRole("button", { name: "See payment schedule" }).first().click();
   await expect(page.getByText("Paid by you")).toBeVisible();
   await expect(page.getByText("Entry fee")).toBeVisible();
   await expect(page.locator(".nom-shop-schedule li", { hasText: "Entry fee" })).not.toContainText("$");
@@ -159,7 +161,7 @@ test("a selected horse on the Turf Paradise AZQRA program sees race facts and th
   await expect(brasher.getByText("Eligible")).toBeVisible();
   await expect(brasher.getByText("Paid: Nomination. Next: Sustaining due Jan 15, 2027")).toBeVisible();
   await expect(brasher.getByText("Grade")).toHaveCount(0);
-  await brasher.getByRole("button", { name: "See stakes details" }).click();
+  await brasher.getByRole("button", { name: "See payment schedule" }).click();
   await expect(brasher.getByRole("heading", { name: "Payment schedule" })).toBeVisible();
   await expect(brasher.getByRole("heading", { name: "Conditions" })).toBeVisible();
   await expect(brasher.getByText("Time of entry. $700 ($500 purse, $200 hair testing).")).toBeVisible();
@@ -180,4 +182,67 @@ test("a selected horse on the Turf Paradise AZQRA program sees race facts and th
   await page.locator(".nom-stakes").screenshot({ path: "/opt/cursor/artifacts/shop-azqra-390.png" });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator(".nom-stakes").screenshot({ path: "/opt/cursor/artifacts/shop-azqra-1280.png" });
+});
+
+test("the shop lists stakes when the owner has no horses", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (path === "/api/auth/session") return json({ user: member, passSeconds: 3600 });
+    if (path === "/api/features") return json({ nominationsCalendar: true, nominationPay: true });
+    if (path === "/api/workspaces") return json({ stables: [] });
+    if (path.startsWith("/api/messages")) return json({ personal: 0, alerts: [], alertsUnread: 0 });
+    if (path === "/api/nominations/filters") return json({ states: [{ state: "NM", count: 1 }], tracks: [], unmapped: [] });
+    if (path === "/api/nominations/races") {
+      return json({
+        races: [
+          {
+            id: "ruidoso-futurity",
+            name: "2027 Ruidoso QH Futurity",
+            year: 2027,
+            state: "NM",
+            distance: "440 yards",
+            raceDateStart: null,
+            purseCents: 100000000,
+            eligibility: { breed: "quarter_horse", sexes: [], ageMin: 2, ageMax: 2, summary: "2-year-olds" },
+            track: { id: "ruidoso", name: "Ruidoso Downs", slug: "ruidoso-downs", state: "NM" },
+            nextDeadline: { id: "d-nom", kind: "original_nomination", label: "Nomination", dueOn: "2027-03-01", amountCents: 50000 },
+            deadlines: [{ id: "d-nom", kind: "original_nomination", label: "Nomination", dueOn: "2027-03-01", amountCents: 50000 }],
+          },
+        ],
+        total: 1,
+      });
+    }
+    if (path === "/api/nominations/my-schedule") return json({ schedule: [] });
+    if (path === "/api/nominations/upcoming-payments") return json({ payments: [], totalCents: 0, hiddenAmounts: 0 });
+    if (path === "/api/community/me") return json({ person: { id: "person-1" } });
+    if (path === "/api/community/people/person-1/horses") return json({ horses: [] });
+    return json({});
+  });
+  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/nominations?tab=shop&breed=quarter_horse&track=ruidoso-downs");
+    await expect(page.getByRole("heading", { name: "2027 Ruidoso QH Futurity" })).toBeVisible();
+    const overflow = await page.locator(".nom-stakes").evaluate((node) => node.scrollWidth - node.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({ width: 390, height: 900 });
+  const card = page.locator(".nom-shop-card");
+  await expect(card.getByText("Ruidoso Downs")).toBeVisible();
+  await expect(card.getByText("Race date TBA")).toBeVisible();
+  await expect(card.getByText("440 yards")).toBeVisible();
+  await expect(card.getByText("2-year-old Quarter Horses")).toBeVisible();
+  await expect(card.getByText(/Purse \$1,000,000/)).toBeVisible();
+  await expect(card.getByText(/Due now: \$500 by/)).toBeVisible();
+  await expect(card.getByText("Eligible")).toHaveCount(0);
+  await expect(page.getByText("No results")).toHaveCount(0);
+  await page.addStyleTag({ content: ".gx-tabbar { display: none !important; }" });
+  await page.locator(".nom-stakes").screenshot({ path: "/opt/cursor/artifacts/shop-no-horses-390.png" });
+  await page.getByRole("button", { name: "Nominate a horse" }).click();
+  await expect(page.getByRole("dialog", { name: "Add your horse to nominate" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add horse" })).toHaveAttribute("href", "/account/horses?edit=new");
+  await page.locator(".nom-add-horse").screenshot({ path: "/opt/cursor/artifacts/shop-add-horse-390.png" });
+  await page.getByRole("button", { name: "Back to races" }).click();
+  await expect(page.getByRole("heading", { name: "2027 Ruidoso QH Futurity" })).toBeVisible();
 });

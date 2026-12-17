@@ -1333,7 +1333,16 @@ a.nom-year-strip {
   border-color: transparent;
 }
 .nom-clear { background: transparent; border-color: transparent; color: var(--gx-accent); text-decoration: underline; text-underline-offset: 3px; }
-.nom-sheet-back { position: fixed; inset: 0; z-index: 60; background: rgba(16, 24, 32, 0.28); display: flex; align-items: flex-end; }
+.nom-sheet-back { position: fixed; inset: 0; z-index: 80; background: rgba(16, 24, 32, 0.28); display: flex; align-items: flex-end; }
+.nom-sheet-back:has(.nom-add-horse) { background: rgba(16, 24, 32, 0.5); }
+.nom-add-horse {
+  display: grid;
+  gap: 12px;
+  padding: 20px 16px calc(24px + var(--gx-tabbar-space, 24px));
+  background: var(--gx-surface-solid, #f7f4ee);
+}
+.nom-add-horse h2, .nom-add-horse p { margin: 0; }
+.nom-add-horse .nom-btn { width: 100%; text-align: center; justify-content: center; }
 .nom-sheet {
   width: min(100%, 420px);
   margin: 0 auto;

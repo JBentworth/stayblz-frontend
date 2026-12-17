@@ -305,7 +305,7 @@ export default function NominationsHub() {
       {!tab ? <NomSkeleton /> : null}
       {seen.has("shop") ? (
         <div id="nom-panel-shop" role="tabpanel" aria-labelledby="nom-tab-shop" hidden={tab !== "shop"}>
-          <Shop fits={fits} ready={schedule !== null || !params.get("horse") && params.get("fits") !== "1"} />
+          <Shop fits={fits} ready />
         </div>
       ) : null}
       {seen.has("mine") ? (

@@ -20,19 +20,23 @@ function gradeLine(grade: string) {
 }
 
 /** One stakes race. The face carries the facts. The rest opens in place. Unknown fields stay off. */
-export default function ShopCard({ race }: { race: RaceSummary }) {
+export default function ShopCard({ race, horses, selectedHorse }: { race: RaceSummary; horses: number | null; selectedHorse: string }) {
   const flags = useFeatures();
   const [open, setOpen] = useState(false);
+  const [addHorse, setAddHorse] = useState(false);
   const eligibility = shopEligibility(race);
   const grade = gradeLine(race.grade);
   const purses = purseFace(race.addedMoneyCents, race.estimatedPurseCents);
   const fallbackPurse = purses.length ? null : purseLine(race.purseAddedCents, race.purseEstimatedCents);
   const due = dueNowLine(race.nextAmountCents, race.nextDueOn);
-  const query = race.nextDeadlineId ? `?deadlineId=${encodeURIComponent(race.nextDeadlineId)}` : "";
+  const payQuery = new URLSearchParams();
+  if (race.nextDeadlineId) payQuery.set("deadlineId", race.nextDeadlineId);
+  if (selectedHorse) payQuery.set("horse", selectedHorse);
+  const payHref = `/nominations/races/${race.id}/pay${payQuery.toString() ? `?${payQuery}` : ""}`;
+  const showHorse = Boolean(selectedHorse);
   const late = race.deadlines.filter((item) => LATE.has(item.kind));
   const trials = [race.trialsText ? `Trials ${race.trialsText}` : "", race.finalsText ? `Finals ${race.finalsText}` : ""].filter(Boolean);
   const conditions = [race.eligibilityNote, race.stateBred ? `${race.stateBred}-bred` : ""].filter(Boolean);
-  const canOpen = race.deadlines.length > 0 || trials.length > 0 || conditions.length > 0 || late.length > 0 || race.payee || race.bookUrl || race.programUrl;
   return (
     <article className="nom-shop-card gx-glass">
       <h3>
@@ -55,17 +59,16 @@ export default function ShopCard({ race }: { race: RaceSummary }) {
           {fallbackPurse ? <p>{fallbackPurse.label} {fallbackPurse.amount}</p> : null}
         </>
       )}
-      {race.horse?.eligibility ? <p className="nom-shop-horse">{race.horse.eligibility}</p> : null}
-      {race.horse?.payment ? <p className="nom-shop-horse">{race.horse.payment}</p> : null}
+      {showHorse && race.horse?.eligibility ? <p className="nom-shop-horse">{race.horse.eligibility}</p> : null}
+      {showHorse && race.horse?.payment ? <p className="nom-shop-horse">{race.horse.payment}</p> : null}
       {due ? <p className="nom-shop-due">{due}</p> : null}
-      {canOpen ? (
-        <div>
-          <button type="button" className="nom-btn nom-btn-quiet" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-            See stakes details
-          </button>
-          {open ? (
-            <div className="nom-shop-more">
-              {race.deadlines.length > 0 ? (
+      <div>
+        <button type="button" className="nom-btn nom-btn-quiet" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+          See payment schedule
+        </button>
+        {open ? (
+          <div className="nom-shop-more">
+            {race.deadlines.length > 0 ? (
                 <section>
                   <h4>Payment schedule</h4>
                   <ol className="nom-shop-schedule">
@@ -82,8 +85,10 @@ export default function ShopCard({ race }: { race: RaceSummary }) {
                     })}
                   </ol>
                 </section>
-              ) : null}
-              {trials.length > 0 ? (
+            ) : (
+              <p>The payment schedule hasn't been published.</p>
+            )}
+            {trials.length > 0 ? (
                 <section>
                   <h4>Trials and final</h4>
                   {trials.map((line) => <p key={line}>{line}</p>)}
@@ -124,9 +129,26 @@ export default function ShopCard({ race }: { race: RaceSummary }) {
               ) : null}
             </div>
           ) : null}
-        </div>
-      ) : null}
-      <Link className="nom-btn" to={`/nominations/races/${race.id}/pay${query}`}>Nominate a horse</Link>
+      </div>
+      {horses === 0 ? (
+        <button type="button" className="nom-btn" onClick={() => setAddHorse(true)}>Nominate a horse</button>
+      ) : (
+        <Link className="nom-btn" to={payHref}>Nominate a horse</Link>
+      )}
+      {addHorse ? <AddHorseSheet onClose={() => setAddHorse(false)} /> : null}
     </article>
+  );
+}
+
+function AddHorseSheet({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="nom-sheet-back" onClick={onClose}>
+      <div className="nom-sheet gx-glass nom-add-horse" role="dialog" aria-labelledby="nom-add-horse-title" onClick={(event) => event.stopPropagation()}>
+        <h2 id="nom-add-horse-title">Add your horse to nominate</h2>
+        <p>Nominations are for a horse you own. Add one, then come back to this race.</p>
+        <Link className="nom-btn" to="/account/horses?edit=new">Add horse</Link>
+        <button type="button" className="nom-btn nom-btn-quiet" onClick={onClose}>Back to races</button>
+      </div>
+    </div>
   );
 }
