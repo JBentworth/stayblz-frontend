@@ -88,6 +88,9 @@ export interface AuctionSale {
   end_date?: string | null;
   location?: string | null;
   hip_count?: number | null;
+  catalog_url?: string | null;
+  country?: string | null;
+  when?: string | null;
   example?: boolean;
 }
 

@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  width: min(100%, 980px);
+  width: min(100%, 1120px);
   margin: 0 auto;
   color: var(--gx-text, var(--ink));
 }
@@ -311,12 +311,12 @@
 .auc-table a:hover { text-decoration: underline; }
 .auc-sale-name { display: block; }
 
+.auc-filters { display: grid; gap: 10px; min-width: 0; }
 .auc-tabs {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  min-width: 0;
 }
 .auc-tabs button {
   display: inline-flex;
@@ -336,17 +336,13 @@
   color: var(--gx-muted, var(--ink-soft));
   font-variant-numeric: tabular-nums;
 }
-.auc-tabs button[aria-selected="true"] {
-  background: #143d2c;
-  color: #f4efe2;
-  border-color: #143d2c;
+.auc-tabs button[aria-selected="true"],
+.auc-tabs button[aria-pressed="true"] {
+  background: var(--gx-accent-soft);
+  color: var(--gx-text, var(--ink));
+  border-color: var(--gx-accent);
 }
-.auc-tabs button[aria-selected="true"] span { color: #e7c7a4; }
-.auc-tabs button[aria-selected="true"][id="auc-tab-quarter_horse"] {
-  background: #8a4b2f;
-  border-color: #8a4b2f;
-  border-radius: 10px;
-}
+.auc-tabs button[aria-selected="true"] span { color: var(--gx-text, var(--ink)); }
 
 .auc-sales {
   list-style: none;
@@ -363,6 +359,24 @@
   height: auto;
   width: 100%;
 }
+.auc-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gx-muted, var(--ink-soft));
+}
+.auc-meta { font-variant-numeric: tabular-nums; }
+.auc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.auc-actions .btn { min-height: 44px; }
+.auc-sales .auc-breed-tb,
+.auc-sales .auc-breed-qh {
+  background: var(--gx-accent-soft);
+  color: var(--gx-text, var(--ink));
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--gx-accent);
+}
+.auc-sales .auc-breed-qh { background: transparent; box-shadow: inset 0 0 0 1px #c4a574; }
 .auc-sale h2 { margin: 0; font-size: 1.15rem; }
 .auc-sale h2 a { color: inherit; text-decoration: none; }
 .auc-sale h2 a:hover { text-decoration: underline; }
@@ -380,7 +394,7 @@
 .auc-ingest select,
 .auc-ingest textarea {
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 12px;
   border-radius: 10px;
   border: 1px solid var(--gx-border-strong, var(--line));

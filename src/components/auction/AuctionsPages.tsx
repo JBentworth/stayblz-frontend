@@ -17,6 +17,37 @@ const TABS: { id: CatalogBreed | "unrecorded"; label: string }[] = [
   { id: "unrecorded", label: "Breed not recorded" },
 ];
 
+const WHEN = [
+  { id: "all", label: "Any date" },
+  { id: "upcoming", label: "Upcoming" },
+  { id: "live", label: "Live" },
+  { id: "past", label: "Past" },
+] as const;
+
+type WhenId = (typeof WHEN)[number]["id"];
+
+function localIso(now = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function saleWhen(sale: AuctionSale, today = localIso()) {
+  if (sale.when === "upcoming" || sale.when === "live" || sale.when === "past") return sale.when;
+  const start = sale.start_date ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return null;
+  const end = sale.end_date && /^\d{4}-\d{2}-\d{2}$/.test(sale.end_date) ? sale.end_date : start;
+  if (today < start) return "upcoming";
+  if (today > end) return "past";
+  return "live";
+}
+
+function dateLabel(sale: AuctionSale) {
+  const start = showDate(sale.start_date);
+  const end = showDate(sale.end_date);
+  if (start && end && end !== start) return `${start} – ${end}`;
+  return start || (sale.year ? String(sale.year) : "");
+}
+
 function tabFor(value: string | null, available: Set<string>): CatalogBreed | "unrecorded" {
   if (value === "quarter_horse" || value === "thoroughbred" || value === "unrecorded") {
     if (available.has(value)) return value;
@@ -35,18 +66,36 @@ export function AuctionsBrowse() {
   const sales = load.data?.sales ?? [];
   const example = load.data?.example ?? false;
 
+  const [query, setQuery] = useState("");
+  const when = (WHEN.some((item) => item.id === params.get("when")) ? params.get("when") : "all") as WhenId;
+  const needle = query.trim().toLowerCase();
   const groups = {
     thoroughbred: sales.filter((sale) => catalogBreed(sale.breed) === "thoroughbred"),
     quarter_horse: sales.filter((sale) => catalogBreed(sale.breed) === "quarter_horse"),
     unrecorded: sales.filter((sale) => catalogBreed(sale.breed) == null),
   };
   const available = new Set((Object.keys(groups) as (keyof typeof groups)[]).filter((key) => groups[key].length));
+  const allBreeds = params.get("breed") === "all";
   const active = tabFor(params.get("breed"), available);
-  const shown = groups[active];
+  const pool = allBreeds ? sales : groups[active];
+  const shown = pool.filter((sale) => {
+    if (when !== "all" && saleWhen(sale) !== when) return false;
+    if (!needle) return true;
+    const hay = [sale.name, sale.house, sale.location, sale.country].map((part) => textOf(part).toLowerCase()).join(" ");
+    return hay.includes(needle);
+  });
 
-  function choose(next: CatalogBreed | "unrecorded") {
+  function choose(next: CatalogBreed | "unrecorded" | "all") {
     const copy = new URLSearchParams(params);
-    copy.set("breed", next);
+    if (next === "all") copy.set("breed", "all");
+    else copy.set("breed", next);
+    setParams(copy, { replace: true });
+  }
+
+  function chooseWhen(next: WhenId) {
+    const copy = new URLSearchParams(params);
+    if (next === "all") copy.delete("when");
+    else copy.set("when", next);
     setParams(copy, { replace: true });
   }
 
@@ -55,7 +104,7 @@ export function AuctionsBrowse() {
       <header className="page-head">
         <p className="eyebrow">Auctions</p>
         <h1>Auctions</h1>
-        <p className="sub">Public sale records. Thoroughbred and Quarter Horse sales stay on separate lists.</p>
+        <p className="sub">Public Thoroughbred and Quarter Horse sales, from each auction house's own calendar.</p>
       </header>
       {catalogOn && (
         <Link className="auc-catalog-entry gx-glass" to="/auction/catalog/built">
@@ -88,46 +137,68 @@ export function AuctionsBrowse() {
       )}
       {sales.length > 0 && (
         <>
-          {available.size > 1 && (
-            <div className="auc-tabs" role="tablist" aria-label="Breed">
-              {TABS.filter((tab) => available.has(tab.id)).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  id={`auc-tab-${tab.id}`}
-                  aria-selected={active === tab.id}
-                  aria-controls="auc-sale-list"
-                  className={active === tab.id ? "is-active" : undefined}
-                  onClick={() => choose(tab.id)}
-                >
-                  {tab.label}
-                  <span>{groups[tab.id].length}</span>
+          <div className="auc-filters">
+            {available.size > 1 && (
+              <div className="auc-tabs" role="tablist" aria-label="Breed">
+                <button type="button" role="tab" aria-selected={allBreeds} className={allBreeds ? "is-active" : undefined} onClick={() => choose("all")}>
+                  All
+                </button>
+                {TABS.filter((tab) => available.has(tab.id)).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    id={`auc-tab-${tab.id}`}
+                    aria-selected={active === tab.id}
+                    aria-controls="auc-sale-list"
+                    className={active === tab.id ? "is-active" : undefined}
+                    onClick={() => choose(tab.id)}
+                  >
+                    {tab.label}
+                    <span>{groups[tab.id].length}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="auc-tabs" role="group" aria-label="When">
+              {WHEN.map((item) => (
+                <button key={item.id} type="button" aria-pressed={when === item.id} className={when === item.id ? "is-active" : undefined} onClick={() => chooseWhen(item.id)}>
+                  {item.label}
                 </button>
               ))}
             </div>
+            <label className="auc-search">
+              <span>Find a sale</span>
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Auction house, sale, or place" />
+            </label>
+          </div>
+          {shown.length === 0 ? (
+            <p className="auc-empty">Nothing on the board for that filter. Try All, or clear the search, and the sales on file will show here.</p>
+          ) : (
+            <ul className="auc-sales" id="auc-sale-list" role={available.size > 1 ? "tabpanel" : undefined} aria-labelledby={available.size > 1 ? `auc-tab-${active}` : undefined}>
+              {shown.map((sale) => (
+                <li key={sale.id}>
+                  <article className="auc-sale gx-glass">
+                    <BreedBadge breed={sale.breed} />
+                    <p className="auc-kicker">{textOf(sale.house) || "Auction house"}</p>
+                    <h2>
+                      <Link to={`/auctions/${encodeURIComponent(sale.id)}`}>{textOf(sale.name) || "Untitled sale"}</Link>
+                    </h2>
+                    <p className="auc-meta">{[dateLabel(sale), textOf(sale.location)].filter(Boolean).join(" · ") || "Dates not published yet"}</p>
+                    {sale.hip_count != null && (
+                      <p className="auc-count">{sale.hip_count === 1 ? "1 hip" : `${sale.hip_count.toLocaleString("en-US")} hips`}</p>
+                    )}
+                    <div className="auc-actions">
+                      <Link className="btn btn-quiet" to={`/auctions/${encodeURIComponent(sale.id)}`}>Open sale</Link>
+                      {sale.catalog_url ? (
+                        <a className="btn btn-primary" href={sale.catalog_url} target="_blank" rel="noreferrer">Official catalog</a>
+                      ) : null}
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ul>
           )}
-          <ul className="auc-sales" id="auc-sale-list" role={available.size > 1 ? "tabpanel" : undefined} aria-labelledby={available.size > 1 ? `auc-tab-${active}` : undefined}>
-            {shown.map((sale) => (
-              <li key={sale.id}>
-                <article className="auc-sale gx-glass">
-                  <BreedBadge breed={sale.breed} />
-                  <h2>
-                    <Link to={`/auctions/${encodeURIComponent(sale.id)}`}>{textOf(sale.name) || "Untitled sale"}</Link>
-                  </h2>
-                  <p>
-                    {[textOf(sale.house), sale.year ? String(sale.year) : showDate(sale.start_date), textOf(sale.location)]
-                      .filter(Boolean)
-                      .join(" · ") || "Details not recorded"}
-                  </p>
-                  {sale.hip_count != null && (
-                    <p className="auc-count">{sale.hip_count === 1 ? "1 hip" : `${sale.hip_count} hips`}</p>
-                  )}
-                  <Link className="btn btn-quiet" to={`/auctions/${encodeURIComponent(sale.id)}`}>Open sale</Link>
-                </article>
-              </li>
-            ))}
-          </ul>
         </>
       )}
     </div>
