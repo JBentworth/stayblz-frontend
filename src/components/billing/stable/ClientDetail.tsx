@@ -8,6 +8,7 @@ import { useStableBilling } from "./stableBillingApi";
 import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
+import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 
 /**
  * One customer (an owner, partnership or breeder the stable bills): contact details, what they owe and have paid,
@@ -16,6 +17,7 @@ import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 export default function ClientDetail({ id }: { id: string }) {
   const billing = useStableBilling();
   const flags = useFeatures();
+  const texting = usePaidFeature("sms");
   const texts = useLoad(() => (flags.sms ? billing.clientSms(id) : Promise.resolve(null)), [billing, flags.sms, id]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -99,6 +101,7 @@ export default function ClientDetail({ id }: { id: string }) {
             <h2 id="sb-sms-h">Text client {texts.data?.optedOut && <span className="bl-pill">Opted out</span>}</h2>
           </div>
           <SmsNotice />
+          <PaidFeatureRecord feature={texting.feature} />
           {!client.phone && <p>Add a phone number before texting this client.</p>}
           {texts.data?.optedOut && <p>This client replied STOP to this barn's number. Texts stay off until they reply START.</p>}
           <SmsPayLink show={needPay} />
@@ -110,9 +113,9 @@ export default function ClientDetail({ id }: { id: string }) {
               setSending(true);
               setNeedPay(false);
               setError("");
-              billing
-                .sendClientSms(client.id, text.trim())
-                .then(() => {
+              void texting.ensure().then((ok) => (ok ? billing.sendClientSms(client.id, text.trim()) : null))
+                .then((sent) => {
+                  if (!sent) return;
                   setText("");
                   setNotice("Text sent.");
                   void texts.reload();

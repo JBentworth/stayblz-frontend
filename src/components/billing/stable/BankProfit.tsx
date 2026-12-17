@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePlaidLink } from "react-plaid-link";
 import { runPaidAction } from "../PaymentMethodRequired";
+import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { useStableApi } from "../../../workspace";
 import { api, apiRaw } from "../../../api";
 import { useWorkspace } from "../../../workspace";
@@ -81,6 +82,7 @@ export default function BankProfit() {
   const [error, setError] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
+  const paid = usePaidFeature("bank_link");
   const span = bounds(range, custom);
 
   async function loadAccounts() {
@@ -137,6 +139,7 @@ export default function BankProfit() {
 
   async function beginLink() {
     if (!consent) return;
+    if (!(await paid.ensure())) return;
     try {
       const body = await runPaidAction(() => stableApi.post<{ linkToken: string }>("/api/workspace/billing/bank/link-token", { consentAccepted: true }));
       setToken(body.linkToken);
@@ -170,6 +173,7 @@ export default function BankProfit() {
             <p>Link your bank to see income, expenses, and profit for this stable.</p>
             <p className="bn-trust">Read-only access. Unlink anytime. Stayblz never moves money from this screen.</p>
             <ConsentLine checked={consent} onChange={setConsent} />
+            <PaidFeatureRecord feature={paid.feature} />
             <button type="button" className="btn btn-primary" disabled={!consent} onClick={() => void beginLink().catch((reason) => setError(reason instanceof Error ? reason.message : "The bank didn't connect."))}>
               Link your bank
             </button>

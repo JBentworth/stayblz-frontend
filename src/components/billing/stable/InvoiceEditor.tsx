@@ -10,6 +10,7 @@ import { useStableBilling, type Client, type HorseOwners, type LineDraft } from 
 import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
+import { usePaidFeature } from "../PaidFeature";
 
 type Row = { key: string; category: string; description: string; quantity: string; price: string; taxable: boolean; horseId: string; serviceOn: string; shareBps: number | null; chargeId: string | null };
 type Form = { clientId: string; dueOn: string; memo: string; taxRate: string; allowCard: boolean; allowBank: boolean; rows: Row[] };
@@ -37,6 +38,7 @@ const toRow = (l: NonNullable<Invoice["lines"]>[number]): Row => ({
 export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice; onSaved?: (i: Invoice) => void }) {
   const billing = useStableBilling();
   const flags = useFeatures();
+  const texting = usePaidFeature("sms");
   const confirm = useConfirm();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -321,6 +323,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                 const who = clientList.find((c) => c.id === form.clientId);
                 const ok = await confirm({ title: `Text this invoice to ${who?.name ?? "the client"}?`, message: "The invoice is sent, then a text goes to their phone with the amount and pay link.", confirmLabel: "Send invoice by text" });
                 if (!ok) return;
+                if (!(await texting.ensure())) return;
                 setBusy(true);
                 setError("");
                 try {

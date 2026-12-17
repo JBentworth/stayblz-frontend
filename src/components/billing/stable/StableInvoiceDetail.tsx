@@ -11,6 +11,7 @@ import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
 import { payLink, useStableBilling, type Rate } from "./stableBillingApi";
 import { useFeatures } from "../../../features/flags";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
+import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { fmtDateTime } from "../../../appTime";
 
 const EVENT_WORDS: Record<string, string> = {
@@ -37,6 +38,7 @@ const disputeOpen = (p: Payment) => p.dispute?.status === "needs_response" || p.
 export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: Record<string, Rate> }) {
   const billing = useStableBilling();
   const flags = useFeatures();
+  const texting = usePaidFeature("sms");
   const confirm = useConfirm();
   const navigate = useNavigate();
   const inv = useLoad(() => billing.invoice(id).then((r) => r.invoice), [billing, id]);
@@ -103,6 +105,7 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
   return (
     <>
       {flags.sms && <SmsNotice />}
+      {flags.sms && <PaidFeatureRecord feature={texting.feature} />}
       <SmsPayLink show={needPay} />
       {notice && <p className="bl-ok" role="status">{notice}</p>}
       {error && <p className="bl-error" role="alert">{error}</p>}
@@ -146,15 +149,18 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
                   </button>
                 )}
                 {flags.sms && (
-                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void act(async () => {
-                    setNeedPay(false);
-                    try {
-                      await billing.sendInvoiceSms(invoice.id);
-                    } catch (e) {
-                      if (smsBlock(e)) setNeedPay(true);
-                      throw e;
-                    }
-                  }, "Text sent with the amount and pay link.")}>
+                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void (async () => {
+                    if (!(await texting.ensure())) return;
+                    await act(async () => {
+                      setNeedPay(false);
+                      try {
+                        await billing.sendInvoiceSms(invoice.id);
+                      } catch (e) {
+                        if (smsBlock(e)) setNeedPay(true);
+                        throw e;
+                      }
+                    }, "Text sent with the amount and pay link.");
+                  })()}>
                     Send invoice by text
                   </button>
                 )}
