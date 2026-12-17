@@ -74,7 +74,7 @@ export function RecordPaymentDialog({ invoice, onClose, onDone }: { invoice: Inv
           <span className="ld-label">Note <em>Optional</em></span>
           <textarea value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
         </label>
-        <p className="bl-hint">This records money you already received. No card is charged, and it does not go into your Stayblz balance. Paying the balance turns off the pay link and autopay.</p>
+        <p className="bl-hint">This records money you already received. No card is charged, and it does not go into your Stayblz balance. Paying the balance turns autopay off. The pay link stays open as a receipt and will not take another payment.</p>
         {error && <p className="bl-error" role="alert">{error}</p>}
         <div className="dlg-actions">
           <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>Cancel</button>
