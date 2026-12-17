@@ -52,6 +52,7 @@ const MemberProfile = page(() => import("./pages/MemberProfile"));
 const HorseProfile = page(() => import("./pages/HorseProfile"));
 const CommunityPost = page(() => import("./pages/CommunityPost"));
 const PublicPost = page(() => import("./pages/PublicPost"));
+const PublicHorse = page(() => import("./pages/PublicHorse"));
 const AccountSecurity = page(() => import("./pages/account/AccountSecurity"));
 const AccountPreferences = page(() => import("./pages/account/AccountPreferences"));
 const AccountNotifications = page(() => import("./pages/account/AccountNotifications"));
@@ -208,6 +209,7 @@ export default function App() {
         />
         {/* A feed post shared outside Stayblz. Logged-out visitors can read it. */}
         <Route path="/p/:id" element={<PublicPost />} />
+        <Route path="/h/:id" element={<PublicHorse />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
@@ -281,6 +283,7 @@ export default function App() {
         <Route path="/community/horses/:id" element={<HorseProfile />} />
         <Route path="/community/posts/:id" element={<CommunityPost />} />
         <Route path="/p/:id" element={<PublicPost />} />
+        <Route path="/h/:id" element={<PublicHorse />} />
         <Route path="/updates" element={<Updates />} />
         <Route path="/updates/:slug" element={<UpdatePost />} />
         {/* Admin tools for posts live inside Updates (one menu entry). The API checks the role again. */}

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import HorseShareSheet from "../share/HorseShareSheet";
+import { previewFromHorse } from "../share/horseLinks";
+import { CommunityFollowPrompt } from "../components/racing/FollowPrompt";
 import { useAuth } from "../auth";
 import { fmtDay, zoneParts } from "../appTime";
 import {
@@ -67,6 +70,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const [next, setNext] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -214,6 +218,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
 
   return (
     <div className={`cm cm-horse-page${trainer ? " is-stable" : ""}`}>
+      <CommunityFollowPrompt id={horse.id} name={horse.name} mine={horse.mine} />
       <div id="page-note-slot" />
       {/* ---------- Hero: gallery + identity ---------- */}
       <section className="cm-horse-hero gx-glass">
@@ -258,7 +263,12 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               )}
             </div>
           )}
-          <h1>{horse.name}</h1>
+          <div className="cm-horse-title">
+            <h1>{horse.name}</h1>
+            <button type="button" className="cm-icon-btn" aria-label={`Share ${horse.name}`} onClick={() => setSharing(true)}>
+              <Icon.Share />
+            </button>
+          </div>
           <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
           {trainer && barn && (
             <div className="sg-stable-summary gx-glass">
@@ -483,6 +493,26 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
       </div>
 
       {viewer !== null && <HorseViewer horseId={horse.id} name={horse.name} initial={[]} startId={viewer} onClose={() => setViewer(null)} />}
+      {sharing && (
+        <HorseShareSheet
+          horse={previewFromHorse({
+            name: horse.name,
+            breed: horse.breed,
+            sex: horse.sex,
+            foaledYear: horse.foaledYear,
+            color: horse.color,
+            sire: horse.sire,
+            dam: horse.dam,
+            trainer: horse.trainer,
+            coverImageId: horse.coverImageId,
+            communityHorseId: horse.id,
+            starts: stats.starts,
+            wins: stats.wins,
+            earningsCents,
+          })}
+          onClose={() => setSharing(false)}
+        />
+      )}
     </div>
   );
 }

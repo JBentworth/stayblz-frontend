@@ -101,13 +101,54 @@
 .sd-ff-chevron { position: absolute; top: 50%; right: 14px; display: inline-flex; color: var(--gx-muted); transform: translateY(-50%); transition: transform 140ms ease; }
 .sd-ff-meeting-head[aria-expanded="true"] .sd-ff-chevron { transform: translateY(-50%) rotate(90deg); }
 .sd-ff-races { display: flex; flex-direction: column; margin: 0; padding: 0 8px 8px; list-style: none; border-top: 1px solid var(--gx-border); }
-.sd-ff-races button { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--gx-border); background: none; color: var(--gx-text); font: inherit; text-align: left; cursor: pointer; }
+.sd-ff-races button { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-width: 0; min-height: 44px; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--gx-border); background: none; color: var(--gx-text); font: inherit; text-align: left; cursor: pointer; }
 .sd-ff-races li:last-child button { border-bottom: 0; }
 .sd-ff-races button:hover { background: var(--gx-hover); }
 .sd-ff-races button:focus-visible { outline: 2px solid var(--gx-accent); outline-offset: -2px; border-radius: 8px; }
-.sd-ff-rno { flex: none; min-width: 34px; padding: 3px 6px; border-radius: 8px; background: var(--gx-accent-soft); color: var(--gx-accent); font-size: 0.76rem; font-weight: 800; text-align: center; }
+.sd-ff-rno { flex: none; min-width: 34px; margin-top: 1px; padding: 3px 6px; border-radius: 8px; background: var(--gx-accent-soft); color: var(--gx-accent); font-size: 0.76rem; font-weight: 800; text-align: center; }
 .sd-ff-rmain { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 0.86rem; font-weight: 650; overflow-wrap: anywhere; }
 .sd-ff-rmain small { font-size: 0.76rem; font-weight: 500; color: var(--gx-muted); }
+
+/* Purse and claiming price. Glass only — the accent gradient stays on the one primary action. */
+.sd-money { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; margin-top: 4px; }
+.sd-money-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-field) 82%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 28%, transparent);
+  color: var(--gx-text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.sd-money-k {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.sd-money.is-head { margin-top: 2px; }
+.sd-money.is-head .sd-money-pill { padding: 4px 10px; font-size: 0.84rem; }
+.sd-money.is-head .sd-money-k { font-size: 0.62rem; }
+.sd-money-pill.is-tag { margin-top: 4px; padding: 1px 7px; font-size: 0.68rem; background: var(--gx-field); }
+.sd-table td .sd-money-pill.is-tag { display: inline-flex; vertical-align: middle; }
+.gd .ov-record-name { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; max-width: 100%; min-height: 44px; color: var(--gx-text); font-size: 0.88rem; text-decoration: none; }
+.gd .ov-record-name:hover { text-decoration: none; }
+.gd .ov-record-name > span:not(.sd-money) { display: block; margin-top: 0; color: var(--gx-muted); font-size: 0.68rem; font-weight: 500; }
+.gd .ov-record-name .sd-money { display: flex; margin-top: 4px; text-decoration: none; }
+.gd .ov-record-name .sd-money-pill,
+.gd .ov-record-name .sd-money-k { color: var(--gx-text); font-size: 0.72rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.gd .ov-record-name .sd-money-k { color: var(--gx-muted); font-size: 0.58rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.gd-feature .sd-money { margin: 0 0 8px; }
 
 /* Horses / Stats A–Z lists (FormFavLists.tsx) */
 .sd-ff-coverage { margin: 0; font-size: 0.8rem; color: var(--gx-muted); }

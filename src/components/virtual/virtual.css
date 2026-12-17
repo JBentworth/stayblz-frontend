@@ -34,6 +34,7 @@
 .vs-btn:hover { background: var(--gx-hover); }
 .vs-btn:active { transform: scale(0.97); }
 .vs-btn:disabled { opacity: 0.6; cursor: default; transform: none; }
+.vs-share-detail { min-height: 44px; min-width: 44px; }
 .vs-btn-primary {
   border-color: transparent; color: var(--gx-accent-ink);
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2, var(--gx-accent)));
@@ -86,6 +87,16 @@
   list-style: none; margin: 0; padding: 0; display: grid; gap: 12px;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
 }
+.vs-card-wrap { position: relative; min-width: 0; }
+.vs-share {
+  position: absolute; z-index: 2; top: 8px; right: 8px;
+  width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 12px; border: 1px solid var(--gx-border-strong);
+  background: color-mix(in srgb, var(--gx-surface-strong) 88%, transparent);
+  color: var(--gx-text); cursor: pointer;
+}
+.vs-share:hover { background: var(--gx-hover); }
+.vs-card-wrap .vs-card { padding-right: 56px; }
 .vs-card {
   display: flex; gap: 12px; width: 100%; height: 100%; padding: 12px; text-align: left; cursor: pointer;
   border: 1px solid var(--gx-border); border-radius: 14px; background: var(--gx-field); color: var(--gx-text); font: inherit;

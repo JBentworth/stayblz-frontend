@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { useWorkspace } from "../../workspace";
+import { LightCatalog } from "./LightCatalog";
 import { ShortlistWizard } from "./ShortlistWizard";
 import { dollars, shortlistApi, type WorkbookSummary } from "./shortlistApi";
 import "./shortlist.css";
@@ -10,10 +11,9 @@ import LoadNotice from "../load/LoadNotice";
 import { runTimed, useTimedLoad } from "../load/useTimedLoad";
 import { auctionApi } from "./api";
 import { exampleSales } from "./fixtures";
-import { catalogBreed, consignedLabel, horseName, resultPhrase, saleSpan, textOf } from "./format";
-import { BreedBadge, ExampleNote, ResultBadge } from "./parts";
+import { catalogBreed, consignedLabel, saleSpan, textOf } from "./format";
+import { BreedBadge, ExampleNote } from "./parts";
 import type { AuctionSale, CatalogBreed, SaleHip } from "./types";
-import { CatalogEntry } from "./CatalogEntry";
 import "./auction.css";
 
 const TABS: { id: CatalogBreed | "unrecorded"; label: string }[] = [
@@ -158,12 +158,37 @@ function ShortlistDemo({ signedIn, onBuild, loginTo }: { signedIn: boolean; onBu
   );
 }
 
-function ShortlistLaunch({ sales, saleId, demo = false }: { sales: { id: string; name: string }[]; saleId?: string; demo?: boolean }) {
+function ShortlistLaunch({
+  sales,
+  saleId,
+  demo = false,
+  hideCta = false,
+  starredHipIds = [],
+  sexes = [],
+  opened = false,
+  onOpened,
+}: {
+  sales: { id: string; name: string }[];
+  saleId?: string;
+  demo?: boolean;
+  hideCta?: boolean;
+  starredHipIds?: string[];
+  sexes?: string[];
+  opened?: boolean;
+  onOpened?: (open: boolean) => void;
+}) {
   const { user } = useAuth();
   const { active } = useWorkspace();
   const navigate = useNavigate();
   const [books, setBooks] = useState<WorkbookSummary[]>([]);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (opened) setOpen(true);
+  }, [opened]);
+  function closeWizard() {
+    setOpen(false);
+    onOpened?.(false);
+  }
   const [note, setNote] = useState("");
   const here = saleId ? `/auctions/${encodeURIComponent(saleId)}` : "/auctions";
   const choices = sales.filter((sale) => sale.id);
@@ -182,11 +207,13 @@ function ShortlistLaunch({ sales, saleId, demo = false }: { sales: { id: string;
   }, [user, saleId, active?.id]);
   return (
     <section className="sl-launch" aria-label="Sale-Day Shortlist">
-      {demo ? <ShortlistDemo signedIn={!!user} onBuild={() => setOpen(true)} loginTo={here} /> : user ? (
+      {!hideCta && (demo ? (
+        <ShortlistDemo signedIn={!!user} onBuild={() => setOpen(true)} loginTo={here} />
+      ) : user ? (
         <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>Build Sale-Day Shortlist · $49</button>
       ) : (
         <Link className="btn btn-primary" to="/login" state={{ destination: here }}>Build Sale-Day Shortlist · $49</Link>
-      )}
+      ))}
       <div>
         <p className="sl-kicker">My Workbooks</p>
         {books.length === 0 && <p className="auc-empty">No sale workbooks yet.</p>}
@@ -208,7 +235,9 @@ function ShortlistLaunch({ sales, saleId, demo = false }: { sales: { id: string;
           saleId={saleId}
           returnPath={here}
           stableId={active?.id}
-          onClose={() => setOpen(false)}
+          starredHipIds={starredHipIds}
+          sexes={sexes}
+          onClose={closeWizard}
           onCreated={(id, catalogNote) => {
             setNote(catalogNote);
             navigate(`/auctions/workbooks/${encodeURIComponent(id)}`);
@@ -409,8 +438,6 @@ export function AuctionsBrowse() {
 /** One sale's hips, with a search that is sent to the auction service. */
 export function SaleHips() {
   const { saleId = "" } = useParams();
-  const featureFlags = useFeatures();
-  const catalogOn = catalogScreensOn(featureFlags);
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
@@ -422,6 +449,8 @@ export function SaleHips() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const [upgrade, setUpgrade] = useState(false);
+  const [starred, setStarred] = useState<string[]>([]);
 
   useEffect(() => setDraft(q), [q]);
 
@@ -498,8 +527,17 @@ export function SaleHips() {
           )}
         </article>
       )}
-      {!missing && <ShortlistLaunch sales={sale ? [{ id: sale.id, name: textOf(sale.name) || title }] : []} saleId={sale?.id || saleId} />}
       {sale && <HouseContact sale={sale} />}
+      {!missing && (
+        <ShortlistLaunch
+          hideCta
+          sales={sale ? [{ id: sale.id, name: textOf(sale.name) || title }] : []}
+          saleId={sale?.id || saleId}
+          starredHipIds={starred}
+          opened={upgrade}
+          onOpened={setUpgrade}
+        />
+      )}
       {example && (
         <ExampleNote>Example hips for this sample sale. Search filters these rows in the browser.</ExampleNote>
       )}
@@ -524,47 +562,14 @@ export function SaleHips() {
       )}
       {loading && <p role="status">Loading hips…</p>}
       {!loading && !missing && hips.length === 0 && !error && q && <p className="auc-empty">No hips match that search.</p>}
-      {hips.length > 0 && (
-        <div className="auc-table-wrap">
-          <table className="auc-table">
-            <caption className="auc-sr">Hips in {title}</caption>
-            <thead>
-              <tr>
-                <th scope="col">Hip</th>
-                <th scope="col">Horse</th>
-                <th scope="col">Sire</th>
-                <th scope="col">Dam</th>
-                <th scope="col">Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {hips.map((hip) => (
-                <tr key={hip.id}>
-                  <td>
-                    {hip.catalog && catalogOn ? (
-                      <CatalogEntry show horse={{ name: textOf(hip.horse_name) || "Hip", sire: textOf(hip.sire), dam: textOf(hip.dam), year: hip.foaling_year }} from={`/auctions/${saleId}`} label={`Hip ${textOf(hip.hip) || "—"}`} />
-                    ) : (
-                      <Link to={`/auction/hips/${encodeURIComponent(hip.id)}`}>Hip {textOf(hip.hip) || "—"}</Link>
-                    )}
-                  </td>
-                  <td>
-                    <Link to={`/auction/hips/${encodeURIComponent(hip.id)}`}>{horseName(hip.horse_name)}</Link>
-                    {textOf(hip.sex) ? <small>{textOf(hip.sex)}</small> : null}
-                  </td>
-                  <td>{textOf(hip.sire) || "—"}</td>
-                  <td>{textOf(hip.dam) || "—"}</td>
-                  <td>
-                    {textOf(hip.status) ? (
-                      <ResultBadge status={hip.status} price={hip.price} currency={hip.currency} buyer={hip.buyer} />
-                    ) : (
-                      resultPhrase(hip.status) || "—"
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {!missing && (
+        <LightCatalog
+          saleId={sale?.id || saleId}
+          hips={hips}
+          catalogUrl={sale?.catalog_url}
+          onUpgrade={() => setUpgrade(true)}
+          onPicksChange={setStarred}
+        />
       )}
       {(page > 1 || more) && (
         <div className="auc-pager">

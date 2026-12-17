@@ -1,10 +1,11 @@
 import { api } from "../../api";
+import type { RacePurseFields } from "./raceMoney";
 
 /** Stayblz Data → FormFav: form, results, predictions and stats served by /api/stayblz-data/formfav (signed in). */
 
 export type RaceCode = "gallops" | "harness" | "greyhounds";
 
-export interface MeetingRace {
+export interface MeetingRace extends RacePurseFields {
   number: number | null;
   name: string | null;
   distance: string | null;
@@ -41,12 +42,13 @@ export interface StatLine {
   winPercent?: number | null;
   placePercent?: number | null;
 }
-export interface Runner {
+export interface Runner extends RacePurseFields {
   number: number | null;
   name: string | null;
   jockey: string | null;
   trainer: string | null;
   weight: number | null;
+  /** Rider's weight allowance. Not the claiming price — that is `claimingPrice`. */
   claim: number | null;
   barrier: number | null;
   age: number | null;
@@ -62,7 +64,7 @@ export interface Runner {
   classProfile: { currentRating?: number | null; peakRating?: number | null; trend?: string | null } | null;
   badges: { label: string | null; sentiment: string | null; detail: string | null }[];
 }
-export interface RaceForm {
+export interface RaceForm extends RacePurseFields {
   date: string | null;
   track: string | null;
   raceNumber: number | null;
@@ -88,7 +90,7 @@ export interface Results {
   status: string | null;
   updatedAt: string | null;
   revised: boolean;
-  placings: {
+  placings: (RacePurseFields & {
     number: number | null;
     name: string | null;
     jockey: string | null;
@@ -98,7 +100,7 @@ export interface Results {
     margin: string | null;
     scratched: boolean;
     startingPrice: number | null;
-  }[];
+  })[];
 }
 export interface RaceDetail {
   form: RaceForm;
@@ -318,7 +320,7 @@ export interface PersonRow {
 }
 
 // ── Dashboard overview (from the same index; no FormFav calls) ─────────────────────────────────────────────────────
-export interface OverviewRace {
+export interface OverviewRace extends RacePurseFields {
   date: string;
   code: IndexCode;
   timezone: string;

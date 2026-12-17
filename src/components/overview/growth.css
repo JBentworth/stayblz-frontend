@@ -1,0 +1,157 @@
+/* Dashboard retention cards. No second gradient on this page. */
+.gd-growth {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--gx-radius, 20px);
+  min-width: 0;
+}
+.gd-growth-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+.gd-growth-head h2 { font-size: 1.05rem; }
+.gd-growth-kicker {
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.gd-growth p { margin: 0; color: var(--gx-text-2); overflow-wrap: anywhere; }
+.gd-growth-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gd-growth-list li, .gd-growth-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+}
+.gd-kind {
+  flex: none;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  font-size: 0.62rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gx-text-2);
+}
+.gd-growth-list a, .gd-growth-list span { min-width: 0; overflow-wrap: anywhere; }
+.gd-growth-list small { color: var(--gx-muted); }
+.gd-growth-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gd-growth .gd-btn { min-height: 44px; height: auto; }
+.gd-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gx-field);
+  border: 1px solid var(--gx-border);
+  overflow: hidden;
+}
+.gd-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--gx-accent-2) 70%, var(--gx-text));
+}
+.gd-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gd-step-mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--gx-border-strong);
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--gx-muted);
+}
+.gd-growth-step.is-done .gd-step-mark {
+  color: var(--gx-text);
+  border-color: color-mix(in srgb, var(--gx-accent-2) 50%, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-accent-2) 14%, transparent);
+}
+.gd-growth-step a { font-weight: 750; min-height: 44px; display: inline-flex; align-items: center; }
+.gd-growth-step small { margin-left: auto; color: var(--gx-muted); font-variant-numeric: tabular-nums; }
+.gd-invite-url {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+.gd-joined { font-variant-numeric: tabular-nums; font-weight: 750; color: var(--gx-text); }
+.gd-select.gd-track { position: relative; display: flex; align-items: center; gap: 8px; height: auto; min-height: 44px; min-width: 0; }
+.gd-toolbar:has(.gd-track.is-open) { position: relative; z-index: 40; }
+.gd-track > span {
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.gd-track-btn {
+  min-height: 44px;
+  max-width: min(280px, 70vw);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gd-track-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(320px, 80vw);
+  max-height: min(320px, 50vh);
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow: auto;
+  border-radius: 14px;
+}
+.gd-track-menu button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gd-track-menu button[aria-selected="true"], .gd-track-menu button:hover {
+  background: color-mix(in srgb, var(--gx-accent-2) 12%, transparent);
+}
+.gd-yh-share {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface-strong) 80%, transparent);
+  color: var(--gx-text-2);
+  cursor: pointer;
+}
+.gd-yh-share:hover { color: var(--gx-text); background: var(--gx-hover); }
+.gd-yh-share.is-copied { color: var(--gx-text); }

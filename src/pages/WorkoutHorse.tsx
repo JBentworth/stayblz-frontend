@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import FollowPromptBanner from "../components/racing/FollowPrompt";
+import HorseShareSheet from "../share/HorseShareSheet";
+import { previewFromHorse } from "../share/horseLinks";
 import { api, ApiError } from "../api";
 import { community, type Horse } from "../components/community/api";
 import StatusPage from "../components/status/StatusPage";
@@ -134,6 +137,9 @@ export default function WorkoutHorsePage() {
   const [sheet, setSheet] = useState(false);
   const [mine, setMine] = useState<Horse[] | null>(null);
   const [busy, setBusy] = useState("");
+  const [params, setParams] = useSearchParams();
+  const [promptOff, setPromptOff] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     if (!flags.workoutHorseIndex || !id) return;
@@ -143,7 +149,7 @@ export default function WorkoutHorsePage() {
       if (!live) return;
       const next = readStub(body);
       if (!next) { setMissing(true); return; }
-      if ("redirect" in next) { navigate(`/community/horses/${next.redirect}`, { replace: true }); return; }
+      if ("redirect" in next) { navigate(`/community/horses/${next.redirect}${window.location.search}`, { replace: true }); return; }
       setStub(next);
       document.title = workoutHorseTitle(next.name, next.clips.length);
     }).catch((error) => {
@@ -220,6 +226,19 @@ export default function WorkoutHorsePage() {
   const track = (clips[0]?.credit || "Los Alamitos").replace(/^video:\s*/i, "").trim() || "Los Alamitos";
   return (
     <article className="wh">
+      {params.get("promptFollow") === "1" && !promptOff && !stub.following && (
+        <FollowPromptBanner
+          name={stub.name}
+          busy={busy === "follow"}
+          onDismiss={() => {
+            setPromptOff(true);
+            const next = new URLSearchParams(params);
+            next.delete("promptFollow");
+            setParams(next, { replace: true });
+          }}
+          onFollow={() => void follow()}
+        />
+      )}
       <header className="wh-head gx-glass">
         <p className="wh-kicker">Workout horse · {track}</p>
         <h1>{stub.name}</h1>
@@ -230,6 +249,7 @@ export default function WorkoutHorsePage() {
         <p className="wh-seen">Seen in {count} {track} workout{count === 1 ? "" : "s"}</p>
         {match && <p className="wh-suggest">{match}</p>}
         <div className="wh-actions">
+          <button type="button" className="cm-btn" onClick={() => setSharing(true)}>Share</button>
           <button type="button" className={`wh-follow${stub.following ? " is-on" : ""}`} aria-pressed={stub.following} disabled={busy === "follow"} onClick={() => void follow()}>
             <Bell filled={stub.following} />
             {stub.following ? "Following" : "Follow"}
@@ -237,6 +257,12 @@ export default function WorkoutHorsePage() {
           {stub.claimCta && <button type="button" className="cm-btn cm-btn-primary" onClick={() => void openClaim()}>Is this your horse? Claim it</button>}
         </div>
       </header>
+      {sharing && (
+        <HorseShareSheet
+          horse={previewFromHorse({ name: stub.name, breed: breedLabel(stub.breed) })}
+          onClose={() => setSharing(false)}
+        />
+      )}
       {clips.length === 0 && (
         <div className="wh-empty gx-glass">
           <h2>No clips yet</h2>

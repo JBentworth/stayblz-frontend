@@ -111,8 +111,14 @@ export interface SaleHip {
   hip?: string | number | null;
   horse_name?: string | null;
   sex?: string | null;
+  color?: string | null;
   sire?: string | null;
   dam?: string | null;
+  damsire?: string | null;
+  consignor?: string | null;
+  barn?: string | null;
+  session?: string | null;
+  catalog_url?: string | null;
   status?: string | null;
   price?: number | null;
   currency?: string | null;
