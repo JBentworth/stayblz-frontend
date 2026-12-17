@@ -83,6 +83,7 @@ const BillingAdmin = page(() => import("./pages/admin/BillingAdmin"));
 const CarePage = page(() => import("./care/CarePage"));
 const InvitesPage = page(() => import("./care/InvitesPage"));
 const InvitePage = page(() => import("./care/InvitePage"));
+const ClientInvitePage = page(() => import("./pages/ClientInvite"));
 const Auctions = page(() => import("./pages/Auctions"));
 const CatalogPage = page(() => import("./components/auction/CatalogPage"));
 const SaleCatalogRoute = page(() => import("./components/auction/SaleCatalogPage"));
@@ -211,6 +212,7 @@ export default function App() {
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/h/:id" element={<PublicHorse />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
+        <Route path="/invite/client/:token" element={<ClientInvitePage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
         <Route path="/nominations/*" element={<NominationsSignedOut />} />
@@ -276,6 +278,7 @@ export default function App() {
         <Route path="/account/horses/:horseId/care" element={<CarePage />} />
         <Route path="/care/invites" element={<InvitesPage />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
+        <Route path="/invite/client/:token" element={<ClientInvitePage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
         <Route path="/stayblz-data" element={<StayblzData />} />

@@ -59,7 +59,7 @@ export default function ClientDetail({ id }: { id: string }) {
             </h2>
           </div>
           <div className="bl-actions">
-            <Link className="btn btn-primary" to={`/workspace/billing/invoices/new?clientId=${client.id}`}>
+            <Link className="btn bl-glass-btn" to={`/workspace/billing/invoices/new?clientId=${client.id}`}>
               New invoice
             </Link>
             <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
