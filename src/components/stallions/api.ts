@@ -136,8 +136,15 @@ export const stallionsApi = {
   decideClaim: (id: string, body: { decision: "approve" | "reject"; note: string }) =>
     api.post<{ claim: StallionClaim; stallionCount: number; requestCount: number }>(`${MINE}/claims/${id}/decide`, body),
   /** Roster import. May run longer than a normal request; the body is JSON, not a file upload. */
-  importRoster: (body: { attestPublic: true; source: string; sourceUrl: string; csv?: string; rows?: unknown[] }) =>
-    api.post<ImportSummary>(`${MINE}/import`, body, { timeoutMs: 180_000 }),
+  importRoster: (body: {
+    attestPublic: true;
+    source: string;
+    sourceUrl: string;
+    csv?: string;
+    rows?: unknown[];
+    rehostPhotos: boolean;
+    overrideStoredPhotos: boolean;
+  }) => api.post<ImportSummary>(`${MINE}/import`, body, { timeoutMs: 180_000 }),
   requests: (side: "received" | "sent") => api.get<{ requests: BreedingRequest[] }>(`${MINE}/requests?side=${side}`).then((d) => d.requests ?? []),
   updateRequest: (id: string, change: { status?: string; ownerNote?: string }) =>
     api.patch<{ request: { id: string; status: BreedingRequest["status"]; ownerNote: string } }>(`${MINE}/requests/${id}`, change).then((d) => d.request),

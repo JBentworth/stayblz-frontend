@@ -790,7 +790,41 @@ a.nom-year-strip {
   .nom-year-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-.nom-payflow { min-width: 0; }
+.nom-payflow { min-width: 0; max-width: 100%; overflow-x: hidden; }
+.nom-horse-step { min-width: 0; display: grid; gap: 12px; }
+.nom-horse-step h2 { margin: 0; }
+.nom-horse-card {
+  min-height: 44px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 42%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, white 28%, transparent), transparent 42%),
+    color-mix(in srgb, var(--gx-accent) 10%, var(--gx-surface, transparent));
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.nom-horse-card.is-selected {
+  border-color: var(--gx-accent);
+  box-shadow: inset 0 0 0 1px var(--gx-accent);
+}
+.nom-horse-search input { width: 100%; min-height: 44px; box-sizing: border-box; }
+.nom-horse-skeleton { display: grid; gap: 8px; }
+.nom-horse-skeleton span {
+  display: block;
+  height: 44px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--gx-accent) 12%, var(--gx-surface, transparent));
+}
 .nom-form-preview { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .nom-form-page {
   position: relative;

@@ -1,6 +1,10 @@
+import type { ImportSummary } from "./types";
+
 /** Client-side read of a stallion roster. The server still checks the same limits. */
 export const IMPORT_MAX_BYTES = 8 * 1024 * 1024;
 export const IMPORT_MAX_ROWS = 8000;
+/** Photo copies are slow. More than this many rows are posted in batches so each call stays inside the 180s limit. */
+export const PHOTO_IMPORT_CHUNK = 25;
 
 export const IMPORT_TEMPLATE =
   "name,breed,foaled,registration,farm,location,region,farm_phone,farm_email,farm_website,fee,sire,dam,methods,source,source_url,photo_url,photo_credit,photo_license_url,photo_page_url,photo_source\n" +
@@ -131,6 +135,64 @@ function readJson(text: string): RosterFile {
 /** The JSON body the import route accepts, checked against the 8 MB limit before it is sent. */
 export function importPayloadBytes(body: unknown) {
   return new Blob([JSON.stringify(body)]).size;
+}
+
+/** Every data row of a CSV, keyed by the header. Quoted line breaks stay in one row. */
+export function csvRecords(csv: string): Record<string, string>[] {
+  const table = parseCsv(csv);
+  if (table.length < 2) return [];
+  const header = table[0].map((cell) => cell.trim());
+  return table.slice(1).map((cells) => {
+    const row: Record<string, string> = {};
+    header.forEach((key, i) => {
+      if (key) row[key] = (cells[i] ?? "").trim();
+    });
+    return row;
+  });
+}
+
+export function chunkList<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/** Map a chunk's server row numbers onto the original file. A CSV header is row 1. */
+export function withFileRows(summary: ImportSummary, chunkStart: number, format: "csv" | "json"): ImportSummary {
+  const header = format === "csv" ? 1 : 0;
+  return {
+    ...summary,
+    results: (summary.results ?? []).map((row) => ({ ...row, row: chunkStart + row.row + header })),
+  };
+}
+
+const SUM_KEYS = [
+  "rows",
+  "created",
+  "createdAssigned",
+  "updated",
+  "updatedAssigned",
+  "assigned",
+  "skippedClaimed",
+  "duplicates",
+  "errors",
+  "rehosted",
+  "failed",
+  "skipped_owner_photo",
+  "kept",
+] as const;
+
+/** Add the counts from each batch. Row numbers are already the file's. */
+export function sumImportSummaries(parts: ImportSummary[]): ImportSummary {
+  const totals = Object.fromEntries(SUM_KEYS.map((key) => [key, 0])) as Record<(typeof SUM_KEYS)[number], number>;
+  const results: ImportSummary["results"] = [];
+  let batches = 0;
+  for (const part of parts) {
+    for (const key of SUM_KEYS) totals[key] += Number(part[key] ?? 0);
+    batches += Number(part.batches ?? 0);
+    results.push(...(part.results ?? []));
+  }
+  return { ...totals, batches, format: parts[0]?.format, results };
 }
 
 export function csvCell(value: string) {
