@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { dateText, invoiceStatusLabel, money } from "../billingApi";
+import { dateText, invoiceStatusLabel, money, type Invoice } from "../billingApi";
 import { useLoad } from "../useLoad";
 import { useFeatures } from "../../../features/flags";
+import { RecordPaymentDialog } from "./PaymentDialogs";
 import { useStableBilling } from "./stableBillingApi";
 import Collections from "./Collections";
 
@@ -20,6 +21,8 @@ export default function StableInvoices() {
   const flags = useFeatures();
   const [filter, setFilter] = useState("");
   const [collections, setCollections] = useState(false);
+  const [recording, setRecording] = useState<Invoice | null>(null);
+  const [notice, setNotice] = useState("");
   const list = useLoad(() => billing.invoices(filter).then((r) => r.invoices), [billing, filter]);
   return (
     <section className="bl-card gx-glass" aria-labelledby="sb-inv-h">
@@ -34,6 +37,7 @@ export default function StableInvoices() {
           </Link>
         </div>
       </div>
+      {notice && <p className="bl-ok" role="status">{notice}</p>}
       <div className="bl-chips" role="group" aria-label="Show">
         {FILTERS.map((f) => (
           <button key={f.id} type="button" aria-pressed={!collections && filter === f.id} onClick={() => { setCollections(false); setFilter(f.id); }}>
@@ -74,6 +78,7 @@ export default function StableInvoices() {
                 <th scope="col" className="num">Total</th>
                 <th scope="col" className="num">Balance</th>
                 <th scope="col">Status</th>
+                <th scope="col"><span className="sr-only">Record</span></th>
               </tr>
             </thead>
             <tbody>
@@ -92,12 +97,30 @@ export default function StableInvoices() {
                     <td>
                       <span className={`bl-pill is-${s.tone}`}>{s.text}</span>
                     </td>
+                    <td>
+                      {i.status === "open" && i.due > 0 ? (
+                        <button type="button" className="btn btn-quiet" onClick={() => setRecording(i)}>
+                          Record payment
+                        </button>
+                      ) : null}
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+      )}
+      {recording && (
+        <RecordPaymentDialog
+          invoice={recording}
+          onClose={() => setRecording(null)}
+          onDone={(message) => {
+            setRecording(null);
+            setNotice(message);
+            void list.reload();
+          }}
+        />
       )}
     </section>
   );

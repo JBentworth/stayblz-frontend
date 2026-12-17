@@ -5,6 +5,86 @@ import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
 import { testTag, useProcessor } from "../processor/processor";
 import TestModeNotice from "../TestModeNotice";
 import { centsToInput, methodLabel, money, newKey, offlineLabel, parseDollars, percent, unknownOutcome, type Invoice, type Payment } from "../billingApi";
+import { zoneDateInput } from "../../../appTime";
+
+const RECORD_METHODS = ["check", "cash", "bank_transfer", "app", "other"] as const;
+
+/** Money the stable already received: check, cash, a transfer, or an app. No card is charged. */
+export function RecordPaymentDialog({ invoice, onClose, onDone }: { invoice: Invoice; onClose: () => void; onDone: (message: string) => void }) {
+  const billing = useStableBilling();
+  const [kind, setKind] = useState<(typeof RECORD_METHODS)[number]>("check");
+  const [amount, setAmount] = useState(centsToInput(invoice.due));
+  const [receivedOn, setReceivedOn] = useState(zoneDateInput());
+  const [reference, setReference] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const key = useRef(newKey());
+
+  async function save() {
+    const cents = parseDollars(amount);
+    if (cents === null || cents <= 0) return setError("Enter the amount received.");
+    if (cents > invoice.due) return setError(`That's more than the ${money(invoice.due)} still due.`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedOn)) return setError("Enter the date the money was received.");
+    setBusy(true);
+    setError("");
+    try {
+      const result = await billing.takePayment(invoice.id, { channel: "offline", offlineKind: kind, amountCents: cents, receivedOn, reference, note, key: key.current });
+      onDone(result.paid ? `${money(cents)} recorded. This invoice is paid.` : `${money(cents)} recorded. ${money(result.invoice.due)} is still due.`);
+    } catch (reason) {
+      if (!unknownOutcome(reason)) key.current = newKey();
+      setError(reason instanceof Error ? reason.message : "That payment couldn't be recorded.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal label="Record payment" onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog bl-record-sheet">
+      <DialogHead kicker={invoice.number ?? "INVOICE"} title={`Record payment · ${money(invoice.due)} due`} onClose={busy ? undefined : onClose} />
+      <form
+        className="dlg bl-form bl-record"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <div className="bl-seg" role="group" aria-label="How the money arrived">
+          {RECORD_METHODS.map((method) => (
+            <button key={method} type="button" aria-pressed={kind === method} className={kind === method ? "is-on" : ""} onClick={() => setKind(method)}>
+              {offlineLabel[method]}
+            </button>
+          ))}
+        </div>
+        <div className="bl-row2">
+          <label className="bl-field">
+            <span>Amount ($)</span>
+            <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} data-autofocus />
+          </label>
+          <label className="bl-field">
+            <span>Date received</span>
+            <input type="date" value={receivedOn} onChange={(event) => setReceivedOn(event.target.value)} />
+          </label>
+        </div>
+        <label className="bl-field">
+          <span className="ld-label">Reference <em>Optional, such as a check number</em></span>
+          <input value={reference} maxLength={80} onChange={(event) => setReference(event.target.value)} />
+        </label>
+        <label className="bl-field">
+          <span className="ld-label">Note <em>Optional</em></span>
+          <textarea value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
+        </label>
+        <p className="bl-hint">This records money you already received. No card is charged, and it does not go into your Stayblz balance. Paying the balance turns autopay off. The pay link stays open as a receipt and will not take another payment.</p>
+        {error && <p className="bl-error" role="alert">{error}</p>}
+        <div className="dlg-actions">
+          <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Recording…" : "Record payment"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 import { useStableBilling, type Rate } from "./stableBillingApi";
 
 const feeOf = (r: Rate | undefined, amount: number) => {

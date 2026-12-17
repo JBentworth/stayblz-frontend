@@ -7,7 +7,7 @@ import PrintInvoice from "../PrintInvoice";
 import { dateText, methodLabel, money, offlineLabel, type Invoice, type Payment } from "../billingApi";
 import { useLoad } from "../useLoad";
 import InvoiceEditor from "./InvoiceEditor";
-import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
+import { RecordPaymentDialog, RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
 import { payLink, useStableBilling, type Rate } from "./stableBillingApi";
 import { fmtDateTime } from "../../../appTime";
 
@@ -39,6 +39,7 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
   const inv = useLoad(() => billing.invoice(id).then((r) => r.invoice), [billing, id]);
   const [editing, setEditing] = useState(false);
   const [taking, setTaking] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [refunding, setRefunding] = useState<Payment | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -135,9 +136,14 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
             {invoice.status === "open" && (
               <>
                 {!invoice.inFlight && (
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setTaking(true)}>
-                    Take a payment
-                  </button>
+                  <>
+                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setRecording(true)}>
+                      Record payment
+                    </button>
+                    <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setTaking(true)}>
+                      Take a payment
+                    </button>
+                  </>
                 )}
                 {link && (
                   <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => navigator.clipboard?.writeText(link).then(() => setNotice("Pay link copied. Send it to your client by text, email or chat."), () => setNotice(link))}>
@@ -173,6 +179,42 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
             <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
           </label>
           {invoice.autoCollect && <p className="bl-hint">Autopay is on for this client: we'll charge their saved card on {dateText(invoice.nextAttemptAt ?? invoice.dueOn)}.</p>}
+        </section>
+      )}
+      {(invoice.payments ?? []).some((payment) => payment.status !== "pending") && (
+        <section className="bl-card gx-glass bl-no-print" aria-labelledby="sb-history-h">
+          <h2 id="sb-history-h">Payments</h2>
+          <ul className="bl-list">
+            {(invoice.payments ?? []).filter((payment) => payment.status !== "pending").map((payment) => {
+              const voided = payment.failureCode === "voided";
+              return (
+                <li key={payment.id}>
+                  <span className="bl-list-main">
+                    <strong>{payment.channel === "offline" ? offlineLabel[payment.offlineKind ?? ""] ?? "Recorded" : methodLabel(payment.method)}</strong>
+                    <small>
+                      {dateText(payment.receivedOn || payment.createdAt)} · {money(payment.amount)}
+                      {payment.reference ? ` · ${payment.reference}` : ""}
+                      {voided ? " · Removed" : ""}
+                    </small>
+                    {payment.note ? <small>{payment.note}</small> : null}
+                  </span>
+                  {payment.channel === "offline" && payment.status === "succeeded" && !payment.refunded && !voided ? (
+                    <button
+                      type="button"
+                      className="btn btn-quiet"
+                      onClick={async () => {
+                        const ok = await confirm({ title: `Remove this ${money(payment.amount)} payment?`, message: "The amount goes back on the invoice. A card or bank payment is refunded instead.", confirmLabel: "Remove payment", tone: "danger" });
+                        if (!ok) return;
+                        await act(() => billing.voidPayment(payment.id), "That recorded payment was removed.");
+                      }}
+                    >
+                      Undo
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
       {succeeded.length > 0 && (
@@ -219,6 +261,17 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
             ))}
           </ul>
         </details>
+      )}
+      {recording && (
+        <RecordPaymentDialog
+          invoice={invoice}
+          onClose={() => setRecording(false)}
+          onDone={(message) => {
+            setRecording(false);
+            setNotice(message);
+            void inv.reload();
+          }}
+        />
       )}
       {taking && (
         <TakePaymentDialog

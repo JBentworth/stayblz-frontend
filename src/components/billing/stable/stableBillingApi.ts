@@ -190,6 +190,7 @@ export function useStableBilling() {
       voidInvoice: (id: string) => post<{ invoice?: Invoice; deleted?: boolean }>(`/invoices/${id}/void`),
       newLink: (id: string) => post<{ payToken: string }>(`/invoices/${id}/link`),
       takePayment: (id: string, body: Record<string, unknown>) => post<{ payment: Payment; invoice: Invoice; paid: boolean }>(`/invoices/${id}/payments`, body),
+      voidPayment: (id: string) => post<{ payment: Payment; invoice: Invoice }>(`/payments/${id}/void`, {}),
       refund: (paymentId: string, body: Record<string, unknown>) => post<{ refund: { status: string; amount_cents: number } }>(`/payments/${paymentId}/refund`, body),
       payments: () => get<{ payments: Payment[] }>("/payments"),
       payouts: () => get<{ balance: StableOverviewData["balance"]; payouts: Payout[] }>("/payouts"),
