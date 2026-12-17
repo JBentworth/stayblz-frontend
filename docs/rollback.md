@@ -4,6 +4,10 @@
 
 Bank & profitability appears on Barn office only when `GET /api/features` sends `bankLink: true`. A missing key hides the section and `/workspace/billing/bank` falls through to the rest of billing. Link uses Plaid Link. Refresh, unlink, categories, and the CSV download call `/api/workspace/billing/bank`. The access token never reaches this app. There is no schema here. To take the screen down, turn `FEATURE_BANK_LINK` off on the API or revert this pull request.
 
+## Stable switcher
+
+The Stable workspace section lists every stable returned by `GET /api/workspaces` and stores the choice in this browser at `stayblz.stable.<user id>`. The menu is drawn on the page, outside the scrolling sidebar, so a tap can reach another barn. One stable shows "Create or join a stable", which opens `/stables`. There is no flag and no schema. To take it down, revert this pull request.
+
 ## Sale catalog Quarter Horse line
 
 While `qhCatalogs` is off, Sale catalogs says those pages are not turned on yet and still links the sale company. To take this down, revert this pull request.
@@ -93,6 +97,10 @@ Program numbers use pastel saddle-cloth badges (`SaddleTowel`, tokens `--gx-towe
 ## Registry document center
 
 `FEATURE_REGISTRY_DOCUMENT_CENTER` defaults on. Set it to `off` and restart the API so `/api/features` returns `registryDocumentCenter: false` and the document routes answer 404. The horse profile then hides Registry forms and the private document vault. A missing key stays on. No registry filing is sent, and Stayblz does not mark a form verified.
+
+## Collections assistant
+
+Collections is a chip on Invoices. It stays hidden unless `GET /api/features` sends `aiCollections: true`. The API sends that only when `FEATURE_AI_COLLECTIONS` is exactly `on`. Turning the flag off and reloading hides the chip. Notes already saved stay in the API database and are not deleted from the website.
 
 ## Mating check: mares from inventory
 

@@ -103,6 +103,51 @@ export type LineDraft = {
   chargeId?: string | null;
 };
 
+export interface CollectionChase {
+  clientId: string;
+  clientName: string;
+  balanceCents: number;
+  days: number;
+  risk: "on_time" | "slow" | "at_risk";
+  reason: string;
+  numbers: string[];
+  imported: boolean;
+  held: boolean;
+}
+export interface CollectionActivity {
+  id: string;
+  kind: string;
+  clientId: string | null;
+  detail: string;
+  at: string;
+  on: string | null;
+  amountCents: number | null;
+}
+export interface CollectionSettings {
+  enabled: boolean;
+  includeImported: boolean;
+  includeHeld: boolean;
+  cadenceDays: number[];
+  quietStartHour: number;
+  quietEndHour: number;
+}
+export interface CollectionBoard {
+  summary: { outstandingCents: number; clients: number; attention: number; sentence: string };
+  aging: { current: number; d1_30: number; d31_60: number; d61_90: number; d90: number };
+  trend: string;
+  chase: CollectionChase[];
+  activity: CollectionActivity[];
+  settings: CollectionSettings & { sms: boolean };
+  digest: string;
+}
+export interface CollectionDraft {
+  subject: string;
+  body: string;
+  channel: string;
+  sms: boolean;
+  clientId: string;
+}
+
 const BASE = "/api/workspace/billing";
 
 export function useStableBilling() {
@@ -150,6 +195,14 @@ export function useStableBilling() {
       payouts: () => get<{ balance: StableOverviewData["balance"]; payouts: Payout[] }>("/payouts"),
       payout: (body: { amountCents?: number; key: string }) => post<{ payout: { status: string; amount_cents: number; arrives_on: string | null } }>("/payouts", body),
       exportCsv: (kind: "payments" | "invoices") => downloadCsv(`${BASE}/export.csv?kind=${kind}`, `stayblz-${kind}.csv`, headers),
+      collections: (clientId = "") => get<CollectionBoard>(`/collections${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
+      collectionDraft: (body: { clientId: string; tone: string }) => post<CollectionDraft>("/collections/draft", body),
+      collectionSend: (body: { clientId: string; body: string }) => post<{ sent: boolean; channel: string; sms: boolean }>("/collections/send", body),
+      collectionPromise: (body: { clientId: string; on: string; amountCents: number; note?: string }) => post<{ ok: true }>("/collections/promise", body),
+      collectionNote: (body: { clientId: string; body: string }) => post<{ ok: true }>("/collections/note", body),
+      collectionTask: (body: { clientId: string; on: string; body: string }) => post<{ ok: true }>("/collections/task", body),
+      collectionAsk: (body: { question: string }) => post<{ answer: string }>("/collections/ask", body),
+      collectionSettings: (body: CollectionSettings) => put<{ settings: CollectionSettings & { sms: boolean } }>("/collections/settings", body),
     };
   }, [stableId]);
 }

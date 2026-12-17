@@ -47,6 +47,8 @@ export type FeatureFlags = {
   trackPhotoUpload: boolean;
   /** Bank linking. On only when /api/features sends bankLink true. */
   bankLink: boolean;
+  /** Collections assistant. On only when /api/features sends aiCollections true. */
+  aiCollections: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -76,6 +78,7 @@ const OFF: FeatureFlags = {
   nominationMail: false,
   trackPhotoUpload: false,
   bankLink: false,
+  aiCollections: false,
 };
 
 function flagOn(value: unknown) {
