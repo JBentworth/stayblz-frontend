@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: The Pay step lists the owner's horses. Grouped schedule rows keep horses on `eligibleHorses`, so reading only a top-level `horseId` left the step blank. A race does not filter the list. One horse still skips ahead. Empty, error, and loading each have their own state.
 - 2026-12-17: A Commons `Special:FilePath` link with `?width=960` redirects to `thumb.wikimedia.org`. `img-src` must allow that host. Flickr does not redirect. The track page source link uses the URL's hostname (Wikipedia only when the host is Wikipedia). `lastVerified` is a date-only string from the hub seed and is printed as that calendar date.
 - 2026-12-17: Mail it for me now includes main after the hub redesign (#118). `nominationMail` stays hidden until the API sends it true. `FEATURE_NOMINATION_MAIL` stays off.
 - 2026-12-16: Mail my nomination stays hidden unless `GET /api/features` sends `nominationMail: true`. The sheet reviews the payee and address, then the nomination, postage (check $1.18 plus $0.21 a letter page), and a $9 fee on top. Pay stays off until the owner turns on "Once your check is mailed, this payment is final. No refunds or chargebacks." That time is sent as `acknowledgedFinalAt`.

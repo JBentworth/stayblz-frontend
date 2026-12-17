@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mkdirSync } from "node:fs";
 
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const DEADLINE = "d-pay";
@@ -129,4 +130,96 @@ test("a real not-found stays an error instead of the example kit", async ({ page
   await page.goto("/nominations/races/missing/pay?deadlineId=d-pay&horseId=horse-colt");
   await expect(page.getByRole("alert")).toContainText("That race was not found.");
   await expect(page.getByText("Preview Yearling")).toHaveCount(0);
+});
+
+function shell(page: import("@playwright/test").Page, extra: (path: string, method: string) => unknown | undefined) {
+  return page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (path === "/api/auth/session") return json({ user: member, passSeconds: 3600 });
+    if (path === "/api/features") return json({ nominationsCalendar: true, nominationPay: true });
+    if (path === "/api/workspaces") return json({ stables: [] });
+    if (path.startsWith("/api/messages")) return json({ personal: 0, alerts: [], alertsUnread: 0 });
+    const owned = extra(path, route.request().method());
+    if (owned !== undefined) return json(owned);
+    return json({});
+  });
+}
+
+test("grouped schedule horses and the owner's horses show as cards", async ({ page }) => {
+  const names = ["Amber", "Bravo", "Cedar", "Delta", "Echo", "Foxtrot", "Gust"];
+  await shell(page, (path) => {
+    if (path === "/api/community/me") return { person: { id: USER, name: "Example Owner" }, settings: {} };
+    if (path === `/api/community/people/${USER}/horses`) {
+      return { horses: names.map((name, index) => ({ id: `h-${index}`, name })), restricted: false };
+    }
+    if (path === "/api/nominations/my-schedule") {
+      return {
+        schedule: [{
+          raceId: "race-preview",
+          deadlineId: DEADLINE,
+          eligibleHorses: [{ id: "h-track", name: "Track Colt" }],
+        }],
+      };
+    }
+    return undefined;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}&horseId=h-track`);
+  await expect(page.getByRole("heading", { name: "Which horse?" })).toHaveCount(0);
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+  await expect(page.getByRole("heading", { name: "Which horse?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Track Colt" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Amber" })).toBeVisible();
+  await expect(page.getByLabel("Search horses")).toBeVisible();
+  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+  await page.screenshot({ path: "/opt/cursor/artifacts/pay-horse-390.png", fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: "/opt/cursor/artifacts/pay-horse-1280.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("Search horses").fill("fox");
+  await expect(page.getByRole("button", { name: "Foxtrot" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Amber" })).toHaveCount(0);
+  const card = page.getByRole("button", { name: "Foxtrot" });
+  const box = await card.boundingBox();
+  expect(box && box.height >= 44).toBeTruthy();
+});
+
+test("an account with no horses explains how to add one", async ({ page }) => {
+  await shell(page, (path) => {
+    if (path === "/api/community/me") return { person: { id: USER, name: "Example Owner" }, settings: {} };
+    if (path === `/api/community/people/${USER}/horses`) return { horses: [], restricted: false };
+    if (path === "/api/nominations/my-schedule") return { schedule: [] };
+    return undefined;
+  });
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+  await expect(page.getByRole("heading", { name: "No horses on this account" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add a horse" })).toBeVisible();
+  await expect(page.locator(".nom-horse-step").getByRole("link", { name: "My horses" })).toBeVisible();
+});
+
+test("a failed horse load offers retry", async ({ page }) => {
+  let fail = true;
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (path === "/api/auth/session") return json({ user: member, passSeconds: 3600 });
+    if (path === "/api/features") return json({ nominationsCalendar: true, nominationPay: true });
+    if (path === "/api/workspaces") return json({ stables: [] });
+    if (path.startsWith("/api/messages")) return json({ personal: 0, alerts: [], alertsUnread: 0 });
+    if (path === "/api/community/me" || path === "/api/nominations/my-schedule") {
+      if (fail) return json({ error: "The horses couldn't load.", code: "unavailable" }, 503);
+    }
+    if (path === "/api/community/me") return json({ person: { id: USER, name: "Example Owner" }, settings: {} });
+    if (path === `/api/community/people/${USER}/horses`) {
+      return json({ horses: [{ id: "h-1", name: "Retry Colt" }, { id: "h-2", name: "Second Colt" }], restricted: false });
+    }
+    if (path === "/api/nominations/my-schedule") return json({ schedule: [] });
+    return json({});
+  });
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  fail = false;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("button", { name: "Retry Colt" })).toBeVisible();
 });
