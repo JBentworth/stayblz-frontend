@@ -66,6 +66,7 @@ test("the shop leads with the race for the active filters", async ({ page }) => 
   await page.goto("/nominations?tab=shop&breed=quarter_horse&state=WY&track=sweetwater-downs");
   await expect(page.getByRole("heading", { name: "2027 Sweetwater Downs QH Futurity" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sweetwater Downs", exact: true })).toBeVisible();
+  await expect(page.getByText("2027 dates not announced yet").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Futurity", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Derby", exact: true })).toBeVisible();
   await expect(page.getByText("Race date TBA").first()).toBeVisible();

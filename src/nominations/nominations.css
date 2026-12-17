@@ -1125,6 +1125,32 @@ a.nom-year-strip {
 }
 .nom-shop-track { display: grid; gap: 10px; min-width: 0; }
 .nom-shop-track > h2 { margin: 8px 0 0; font-size: 1.2rem; }
+.nom-meet-pill {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 55%, transparent);
+  color: var(--gx-text);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.nom-meet-pill.is-estimate {
+  background: transparent;
+  border-style: dashed;
+  color: var(--gx-muted);
+}
+.nom-meet-pill small {
+  font-size: 0.75rem;
+  color: var(--gx-muted);
+}
+.nom-banner figcaption .nom-meet-pill { margin-top: 8px; }
 .nom-shop-bucket { display: grid; gap: 8px; }
 .nom-shop-bucket h3 { margin: 0; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gx-muted); }
 .nom-shop-bucket ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

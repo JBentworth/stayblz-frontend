@@ -5,6 +5,7 @@ import { community } from "../components/community/api";
 import { ApiError, nominationsApi, type NomFilters, type RaceSummary } from "./api";
 import { LoadState, NomEmpty } from "./ui";
 import { shopBucket } from "./format";
+import { formatMeet, type MeetView, type MeetWindow } from "./meetDates";
 import ReminderSheet from "./ReminderSheet";
 import ShopCard from "./ShopCard";
 
@@ -19,6 +20,30 @@ const STATE_NAMES: Record<string, string> = {
   OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee",
   TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
+
+function MeetPill({ view }: { view: MeetView }) {
+  return (
+    <p className={view.kind === "estimated" ? "nom-meet-pill is-estimate" : "nom-meet-pill gx-glass"}>
+      <span>{view.title}</span>
+      {view.note ? <small>{view.note}</small> : null}
+    </p>
+  );
+}
+
+function fold(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+function meetLine(group: { slug: string; name: string }, rows: { id: string; name: string; meetWindow: MeetWindow | null }[]) {
+  const slug = fold(group.slug);
+  const name = fold(group.name);
+  const hit = rows.find((row) => {
+    const id = fold(row.id);
+    const label = fold(row.name);
+    return id === slug || label === name || (name.length >= 6 && label.startsWith(name)) || (slug.length >= 6 && id.startsWith(slug));
+  });
+  return formatMeet(hit?.meetWindow);
+}
 
 function isBreed(value: string | null): value is BreedChoice {
   return value === "quarter_horse" || value === "thoroughbred";
@@ -88,6 +113,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const [alerts, setAlerts] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [listedStates, setListedStates] = useState<NomFilters["states"]>([]);
+  const [meetRows, setMeetRows] = useState<{ id: string; name: string; meetWindow: MeetWindow | null }[]>([]);
 
   useEffect(() => {
     setDraft(qParam);
@@ -137,6 +163,18 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     }, 180);
     return () => window.clearTimeout(handle);
   }, [draft, qParam, setParams]);
+
+  useEffect(() => {
+    let live = true;
+    nominationsApi.trackMeets().then((rows) => {
+      if (live) setMeetRows(rows);
+    }).catch(() => {
+      if (live) setMeetRows([]);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!breed) return;
@@ -352,6 +390,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
       {shopGroups.map((group) => (
         <section key={group.slug} className="nom-shop-track" aria-label={group.name}>
           <h2>{group.name}</h2>
+          <MeetPill view={meetLine(group, meetRows)} />
           {group.buckets.map((bucket) => (
             <div key={bucket.name} className="nom-shop-bucket">
               <h3>{bucket.name}</h3>

@@ -4,6 +4,7 @@ import { useFeatureGate } from "../features/flags";
 import PageLoading from "../components/ui/PageLoading";
 import { ApiError, nominationsApi, scheduleHorses, type ExtraReminder, type HubTrack } from "./api";
 import { dayLabel, sourceLinkLabel } from "./format";
+import { formatMeet } from "./meetDates";
 import { displayTrackName, TrackBanner, TrackSocial } from "./HubPhoto";
 import { stateLabel } from "./TrackDirectory";
 import TrackContacts from "./TrackContacts";
@@ -167,7 +168,7 @@ export default function TrackPage() {
   return (
     <div className="nom nom-track-page" ref={pageRef}>
       <Link className="nom-back" to="/nominations?tab=tracks">Tracks</Link>
-      <TrackBanner name={name} place={where} state={state} photo={track.photo} />
+      <TrackBanner name={name} place={where} state={state} photo={track.photo} meet={formatMeet(track.meetWindow)} />
       {links.length || phone ? (
         <div className="nom-quick" aria-label="Quick links">
           {links.map((link) => (

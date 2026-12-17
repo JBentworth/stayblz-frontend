@@ -8,6 +8,7 @@
  */
 import { api, apiRaw, ApiError } from "../api";
 import { eventKindFrom, type EventKind } from "./format";
+import type { MeetWindow } from "./meetDates";
 
 export { ApiError };
 
@@ -255,6 +256,8 @@ export type HubTrackCard = {
   surfaces: string[] | null;
   photo: HubPhoto | null;
   nextRaceDays: HubRaceDay[];
+  /** Confirmed dates, a derived estimate, or null when neither is known. */
+  meetWindow: MeetWindow | null;
 };
 
 /** GET /api/nominations/tracks/:id. Link fields are null when the track site had no page. */
@@ -864,6 +867,28 @@ function hubStake(value: unknown): HubStake | null {
   return { id, name: name || "", deadlines };
 }
 
+function hubMeetWindow(value: unknown): MeetWindow | null {
+  const row = bag(value);
+  if (row.estimated === true) {
+    const years = Array.isArray(row.basis_years) ? row.basis_years.map(Number).filter((year) => Number.isInteger(year)) : [];
+    const startMonth = Number(row.start_month);
+    const endMonth = Number(row.end_month);
+    const startBand = row.start_band;
+    const endBand = row.end_band;
+    if (!years.length || startMonth < 1 || startMonth > 12 || endMonth < 1 || endMonth > 12) return null;
+    if (startBand !== "early" && startBand !== "mid" && startBand !== "late") return null;
+    if (endBand !== "early" && endBand !== "mid" && endBand !== "late") return null;
+    return { estimated: true, basis_years: years, start_band: startBand, start_month: startMonth, end_band: endBand, end_month: endMonth };
+  }
+  if (row.estimated === false) {
+    const start = str(pick(row, ["start_date", "startDate"]));
+    const end = str(pick(row, ["end_date", "endDate"]));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return null;
+    return { estimated: false, start_date: start, end_date: end, source_url: str(pick(row, ["source_url", "sourceUrl"])) };
+  }
+  return null;
+}
+
 function hubCard(value: unknown): HubTrackCard | null {
   const raw = bag(value);
   const id = str(raw.id);
@@ -877,6 +902,7 @@ function hubCard(value: unknown): HubTrackCard | null {
     surfaces: hubSurfaces(raw.surfaces),
     photo: hubPhoto(raw.photo),
     nextRaceDays: list(raw.nextRaceDays).map(hubRaceDay).filter((item): item is HubRaceDay => !!item),
+    meetWindow: hubMeetWindow(raw.meetWindow),
   };
 }
 
@@ -964,6 +990,14 @@ export const nominationsApi = {
       rows(body, ["regions", "items"]).map((item) => {
         const row = bag(item);
         return { id: str(row.id) || str(row.slug), slug: str(row.slug) || str(row.id), name: str(row.name) };
+      }),
+    ),
+
+  trackMeets: () =>
+    api.get<unknown>("/api/nominations/track-meets").then((body) =>
+      rows(body, ["tracks", "items"]).map((item) => {
+        const row = bag(item);
+        return { id: str(row.id), name: str(row.name), meetWindow: hubMeetWindow(row.meetWindow) };
       }),
     ),
 
