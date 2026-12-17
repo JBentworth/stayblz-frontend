@@ -45,6 +45,7 @@ test("every page is sent with the protective headers", () => {
   expect(h["content-security-policy"]).not.toMatch(/connect-src[^;]*\*/);
   // Stallion roster photos are rehosted on this project's public Storage bucket.
   // Special:FilePath?width=960 redirects to thumb.wikimedia.org. Flickr stays on live.staticflickr.com.
+  // An admin override is served from this site (/api/nominations/tracks/:id/photo), so img-src 'self' covers it.
   expect(h["content-security-policy"]).toContain("https://sxeienenawvnysnrtgyd.supabase.co");
   expect(h["content-security-policy"]).toContain("https://upload.wikimedia.org");
   expect(h["content-security-policy"]).toContain("https://thumb.wikimedia.org");

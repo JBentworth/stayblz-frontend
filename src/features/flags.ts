@@ -43,6 +43,8 @@ export type FeatureFlags = {
   nominationsHub: boolean;
   /** Mail a nomination. On only when /api/features sends nominationMail true. */
   nominationMail: boolean;
+  /** Admin track photo upload. On only when /api/features sends trackPhotoUpload true. */
+  trackPhotoUpload: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -70,6 +72,7 @@ const OFF: FeatureFlags = {
   nominationsBulkVerify: false,
   nominationsHub: false,
   nominationMail: false,
+  trackPhotoUpload: false,
 };
 
 function flagOn(value: unknown) {

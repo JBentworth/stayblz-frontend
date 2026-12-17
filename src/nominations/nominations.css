@@ -1500,6 +1500,73 @@ a.nom-year-strip {
 .nom-pay-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nom-mail-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nom-mail-offer .nom-btn, .nom-mail-sheet .nom-btn, .nom-mail-horses .nom-btn { min-height: 44px; min-width: 44px; }
+.nom-photo-change { min-height: 44px; min-width: 44px; margin: 0 0 12px; }
+.nom-photo-back {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(16, 24, 32, 0.28);
+  padding: 12px;
+}
+.nom-photo-sheet {
+  width: min(100%, 480px);
+  max-height: min(86vh, 720px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--gx-surface-strong, #f7faf8) 82%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid color-mix(in srgb, white 60%, var(--gx-border, #d5ddd8));
+  box-shadow: 0 18px 50px rgba(16, 24, 32, 0.18);
+}
+.nom-photo-sheet h2 { margin: 0; font-size: 1.15rem; }
+.nom-photo-note { margin: 0; color: var(--gx-muted, inherit); }
+.nom-photo-sheet .nom-btn,
+.nom-photo-file,
+.nom-photo-field input {
+  min-height: 44px;
+  min-width: 44px;
+}
+.nom-photo-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border, #d5ddd8);
+  background: color-mix(in srgb, white 55%, transparent);
+  font-weight: 700;
+}
+.nom-photo-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.nom-photo-field { display: grid; gap: 6px; font-weight: 700; }
+.nom-photo-field input {
+  width: 100%;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border, #d5ddd8);
+  background: color-mix(in srgb, white 70%, transparent);
+  font: inherit;
+  font-weight: 500;
+}
+.nom-photo-save {
+  border: 0;
+  color: white;
+  background: linear-gradient(180deg, var(--gx-accent, #1f6b45), var(--gx-accent-2, #174e34));
+}
+@media (min-width: 800px) {
+  .nom-photo-back { align-items: center; }
+}
 .nom-mail-reason { margin: 0; color: var(--gx-muted, inherit); }
 .nom-mail-chip {
   display: inline-flex;
