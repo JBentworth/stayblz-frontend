@@ -44,9 +44,10 @@ test("every page is sent with the protective headers", () => {
   expect(h["content-security-policy"]).toContain("https://js.stripe.com");
   expect(h["content-security-policy"]).not.toMatch(/connect-src[^;]*\*/);
   // Stallion roster photos are rehosted on this project's public Storage bucket.
-  // Track photos are Commons Special:FilePath links (they redirect to upload.wikimedia.org) plus one Flickr file.
+  // Special:FilePath?width=960 redirects to thumb.wikimedia.org. Flickr stays on live.staticflickr.com.
   expect(h["content-security-policy"]).toContain("https://sxeienenawvnysnrtgyd.supabase.co");
   expect(h["content-security-policy"]).toContain("https://upload.wikimedia.org");
+  expect(h["content-security-policy"]).toContain("https://thumb.wikimedia.org");
   expect(h["content-security-policy"]).toContain("https://commons.wikimedia.org");
   expect(h["content-security-policy"]).toContain("https://live.staticflickr.com");
   // The framed share card is a same-origin image (/api/og/...), so img-src 'self' already allows it.
@@ -75,6 +76,7 @@ test("hub photo URLs are hosts img-src already allows", () => {
   const policy = siteHeaders()["content-security-policy"];
   const samples = [
     "https://commons.wikimedia.org/wiki/Special:FilePath/University_of_Louisville_marching_band,_Churchill_Downs_Twin_Spires.jpg?width=960",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Belmont_Park_grandstand.jpg/960px-Belmont_Park_grandstand.jpg",
     "https://live.staticflickr.com/1263/1309779298_324d835ffb_b.jpg",
     "https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/Churchill_Downs_-_Louisville_Kentucky.jpg/960px-Churchill_Downs_-_Louisville_Kentucky.jpg",
   ];

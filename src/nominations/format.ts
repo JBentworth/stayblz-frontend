@@ -17,6 +17,17 @@ export function dayLabel(iso: string | null, empty = "Due date not stated"): str
   return fmtDay(iso);
 }
 
+/** The credit line names the site the source URL actually opens. */
+export function sourceLinkLabel(href: string): string {
+  try {
+    const host = new URL(href).hostname.replace(/^www\./, "");
+    if (host === "wikipedia.org" || host.endsWith(".wikipedia.org")) return "Wikipedia";
+    return host || "Official site";
+  } catch {
+    return "Official site";
+  }
+}
+
 /** Whole days from today in Mountain Time until a calendar date. Negative means it has passed. */
 export function daysUntil(iso: string | null): number | null {
   if (!iso) return null;
