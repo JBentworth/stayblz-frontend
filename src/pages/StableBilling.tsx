@@ -5,7 +5,7 @@ import SectionNav from "../components/SectionNav";
 import TestModeNotice from "../components/billing/TestModeNotice";
 import { useLoad } from "../components/billing/useLoad";
 import { useStableBilling } from "../components/billing/stable/stableBillingApi";
-import StableOverview from "../components/billing/stable/StableOverview";
+import FinanceDashboard from "../components/billing/stable/FinanceDashboard";
 import StableInvoices from "../components/billing/stable/StableInvoices";
 import InvoiceEditor from "../components/billing/stable/InvoiceEditor";
 import StableInvoiceDetail from "../components/billing/stable/StableInvoiceDetail";
@@ -98,7 +98,7 @@ export default function StableBilling() {
         </div>
       )}
       <Routes>
-        <Route index element={data ? <StableOverview data={data} /> : !overview.error ? <p className="bl-muted" role="status">Loading billing…</p> : null} />
+        <Route index element={data ? <FinanceDashboard data={data} /> : !overview.error ? <p className="bl-muted" role="status">Loading your books…</p> : null} />
         <Route path="invoices" element={<StableInvoices />} />
         <Route path="invoices/new" element={<InvoiceEditor />} />
         <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings?.fees} />} />
