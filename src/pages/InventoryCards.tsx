@@ -99,6 +99,14 @@ export default function InventoryCards() {
   const canEdit = stable?.role === "owner" || stable?.role === "manager";
 
   useEffect(() => {
+    if (params.get("new") !== "1" || !canEdit) return;
+    setEditing("new");
+    const next = new URLSearchParams(params);
+    next.delete("new");
+    setParams(next, { replace: true });
+  }, [params, canEdit, setParams]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setError("");
     api
