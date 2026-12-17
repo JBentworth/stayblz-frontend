@@ -1,5 +1,9 @@
 # Rollback
 
+## Stakes sync
+
+`/nominations/admin/stakes-sync` is not found unless the signed-in person is acting as an admin and `GET /api/features` sends `stakesSync: true`. A missing key hides the page. Changes to review and Sources use 44px controls and no native selects or checkboxes. A stake on a track page links `Source: <track> stakes book` when the race or the track has a source URL. To take the page down, turn the API flag off or revert this pull request. The frontend writes no schema. The tables, the weekly job, and the flag workflow are in the API repo's `docs/rollback.md` (`FEATURE_STAKES_SYNC`, migration `202612250007_stakes_sync`).
+
 ## Sale catalog Quarter Horse line
 
 While `qhCatalogs` is off, Sale catalogs says those pages are not turned on yet and still links the sale company. To take this down, revert this pull request.

@@ -95,6 +95,7 @@ const NominationMailStatus = page(() => import("./nominations/mail/MailStatus"))
 const NominationFormEditor = page(() => import("./nominations/pay/FormEditor"));
 const NominationsAdmin = page(() => import("./nominations/admin/NominationsAdmin"));
 const NominationTrack = page(() => import("./nominations/TrackPage"));
+const StakesSyncPage = page(() => import("./nominations/admin/StakesSyncPage"));
 
 // Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
 if (sessionHint() === "in") Dashboard.preload();
@@ -269,6 +270,7 @@ export default function App() {
         <Route path="/nominations/races/:raceId/pay" element={<PayOn><NominationPay /></PayOn>} />
         <Route path="/nominations/mail/:mailingId" element={<MailOn><NominationMailStatus /></MailOn>} />
         <Route path="/nominations/races/:raceId" element={<NominationsOn><NominationRace /></NominationsOn>} />
+        <Route path="/nominations/admin/stakes-sync" element={<StakesSyncPage />} />
         <Route path="/account/horses/:horseId/care" element={<CarePage />} />
         <Route path="/care/invites" element={<InvitesPage />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
