@@ -10,6 +10,8 @@ export function ShortlistWizard({
   saleId,
   returnPath,
   stableId,
+  starredHipIds = [],
+  sexes: startingSexes = [],
   onClose,
   onCreated,
 }: {
@@ -17,6 +19,8 @@ export function ShortlistWizard({
   saleId?: string;
   returnPath: string;
   stableId?: string;
+  starredHipIds?: string[];
+  sexes?: string[];
   onClose: () => void;
   onCreated: (id: string, note: string) => void;
 }) {
@@ -29,7 +33,7 @@ export function ShortlistWizard({
   const [customMin, setCustomMin] = useState("");
   const [customMax, setCustomMax] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [sexes, setSexes] = useState<string[]>([]);
+  const [sexes, setSexes] = useState<string[]>(startingSexes);
   const [ageMin, setAgeMin] = useState("");
   const [ageMax, setAgeMax] = useState("");
   const [approved, setApproved] = useState(false);
@@ -72,6 +76,15 @@ export function ShortlistWizard({
     }
     try {
       const made = await shortlistApi.create(chosenSale, body, stableId);
+      const already = new Set((made.items ?? []).map((item) => item.hipId).filter((id): id is string => !!id));
+      for (const hipId of starredHipIds) {
+        if (already.has(hipId)) continue;
+        try {
+          await shortlistApi.addItem(made.workbook.id, { hipId }, stableId);
+        } catch {
+          /* The workbook is saved. A starred hip can be added from the workbook. */
+        }
+      }
       onCreated(made.workbook.id, made.catalogNote);
     } catch (reason) {
       const code = reason instanceof ApiError ? reason.code : "";
