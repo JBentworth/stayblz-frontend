@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: `/auction/catalog/hip/:id` opens that hip's catalog page in Stayblz. It does not offer other sales or an outside catalog link. Back goes to `/auctions`.
 - 2026-12-17: A sale card on `/auctions` opens that sale in Stayblz. The house website, catalog, and results stay on the sale page as quiet links under Auction house & contact.
 - 2026-12-17: `/auctions` opens with a short Sale-Day Shortlist preview. The three tabs are sample rows, marked Example preview. The $49 button still opens the existing workbook builder.
 - 2026-12-17: `/auctions` opens on Next up, Thoroughbred and Quarter Horse together, soonest date first. Past auctions with horses or a results link follow, newest first. A past sale with neither stays off the list. The sale page shows dates, consigned horses or Consignments TBD, and the auction house website, phone, and email when the house published them.

@@ -173,10 +173,10 @@ function sourceLabel(relative: string, own: boolean): { text: string; iso: strin
   return { text: parts.join(" · ") || peeled.text, iso: peeled.iso };
 }
 
-function SectionProvenance({ section }: { section: StayblzBuiltPage["sections"][number] }) {
+function SectionProvenance({ section, links = true }: { section: StayblzBuiltPage["sections"][number]; links?: boolean }) {
   const label = (section.asOfLabel ?? "").trim();
   const from = (section.source?.from || section.source?.citation || "").trim();
-  const url = section.source?.sourceUrl || "";
+  const url = links ? section.source?.sourceUrl || "" : "";
   const extra = (section.dates ?? []).map((date) => date.trim()).filter((date) => date && date !== (section.asOf ?? "").trim());
   if (!label && !from && !extra.length) return null;
   return (
@@ -236,7 +236,7 @@ function saleBit(value: string | undefined): string {
   return text;
 }
 
-export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string }) {
+export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string; links?: boolean }) {
   const found = built.identity === "exact";
   const status = built.status === "blocked" || built.status === "emphasis-unknown" ? built.status : built.emphasisKnown === false ? "emphasis-unknown" : "ok";
   const plain = status === "emphasis-unknown";
@@ -305,7 +305,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             <section className="sc-withheld" aria-labelledby="sc-withheld-title">
               <h2 id="sc-withheld-title">This page can't be shown accurately</h2>
               <p>{sheetNote || "The pedigree is withheld. The official catalog is the place to read this horse."}</p>
-              <OfficialActions built={built} allPrimary />
+              {links ? <OfficialActions built={built} allPrimary /> : null}
             </section>
           </div>
         </div>
@@ -348,7 +348,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             </div>
           </header>
           {sheetNote ? <p className="sc-sheet-note" data-note="true">{sheetNote}</p> : null}
-          {plain ? <OfficialActions built={built} /> : null}
+          {plain && links ? <OfficialActions built={built} /> : null}
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
           {idLine && !(pedigreeNamed && printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
           {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
@@ -404,7 +404,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
                   {index === lines.length - 1 ? mark(section.source) : null}
                 </p>
               ));
-            const meta = <SectionProvenance section={section} />;
+            const meta = <SectionProvenance section={section} links={links} />;
             if (section.id === "footer") return <div key={section.id} className="sc-footlines">{meta}{body}</div>;
             if (section.id === "sire" || section.id === "race" || section.id === "produce") {
               return <div key={section.id} className="sc-built-block sc-plain">{meta}{body}</div>;
@@ -422,14 +422,14 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             sale={readProvenance(built).sale || sale?.sale}
             hip={readProvenance(built).hip || hip}
             sourceDate={sheetCatalogDate(built)}
-            url={readProvenance(built).url || sale?.sourceUrl || built.header.source.sourceUrl}
+            url={links ? readProvenance(built).url || sale?.sourceUrl || built.header.source.sourceUrl : ""}
           />
           <section id="catalog-sources" className="sc-sources">
             <h2>Sources</h2>
             <ol>
               {sourceRows.map((row) => (
                 <li key={row.key}>
-                  {row.url ? <a className="sc-hit" href={row.url}>{row.text}</a> : row.text}
+                  {links && row.url ? <a className="sc-hit" href={row.url}>{row.text}</a> : row.text}
                 </li>
               ))}
             </ol>
@@ -454,7 +454,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "" }: { built: Sta
             return (
               <p key={`${row.hip}-${row.sale}-${row.sourceUrl}`}>
                 {bits.join(" · ")}
-                {row.sourceUrl ? <>{bits.length ? " · " : ""}<a className="sc-hit" href={row.sourceUrl} target="_blank" rel="noreferrer">Source</a></> : null}
+                {links && row.sourceUrl ? <>{bits.length ? " · " : ""}<a className="sc-hit" href={row.sourceUrl} target="_blank" rel="noreferrer">Source</a></> : null}
               </p>
             );
           })}

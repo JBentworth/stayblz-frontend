@@ -1233,6 +1233,7 @@ export interface CatalogSuggestion {
   saleName: string;
   saleDate: string;
   hip: string;
+  horseName: string;
   sire: string;
   dam: string;
   year: string;
@@ -1356,6 +1357,7 @@ function suggestionFrom(value: unknown, canConfirm: boolean, needsBoth = true): 
     saleName: str(bag.saleName ?? bag.sale_name ?? sale?.name) || "Sale",
     saleDate: str(bag.saleDate ?? bag.sale_date ?? sale?.date),
     hip: str(bag.hip ?? bag.hipNo ?? bag.hip_no) || "—",
+    horseName: str(bag.title) || str(record(bag.header)?.name),
     sire,
     dam,
     year: str(bag.year ?? bag.foalingYear ?? bag.foaling_year),

@@ -130,7 +130,7 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       }
       await expect(sheet.getByRole("heading", { name: "Sales history" })).toBeVisible();
       for (const line of horse.sales) await expect(sheet.getByText(line, { exact: false }).first()).toBeVisible();
-      await expect(sheet.getByRole("link", { name: "Source" }).first()).toBeVisible();
+      await expect(sheet.getByRole("link", { name: "Source" })).toHaveCount(0);
       await expect(sheet.getByText("Sire side")).toHaveCount(0);
       await expect(sheet.getByText("Dam side")).toHaveCount(0);
       const pedigree = sheet.locator(".sc-ped, .sc-stack");
@@ -176,15 +176,14 @@ test("live catalog pages render the generated sheet, sales history, and the phon
         const third = sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) });
         await expect(third.locator("p").first()).toHaveText(/GRECIAN VICTORY/i);
         await expect(third.locator("p").first()).not.toHaveText(/^\s*3rd dam/i);
-        await expect(sheet.locator('.sc-sources a[href*="1015/159.pdf"]')).toHaveCount(1);
-        const sireSource = sheet.locator('.sc-sources a[href*="1020/945.pdf"]');
+        const sireSource = sheet.locator("#catalog-sources li", { hasText: "Kentucky October Yearlings Hip 945" });
         await expect(sireSource).toHaveCount(1);
         const sireLabel = (await sireSource.innerText()).replace(/\s+/g, " ");
         expect(sireLabel.match(/Kentucky October Yearlings Hip 945/g)).toHaveLength(1);
         expect(sireLabel.match(/Oct 20, 2025/g)).toHaveLength(1);
       }
       if (horse.key === "anonymity") {
-        const damSource = sheet.locator('.sc-sources a[href*="maroverl/85.pdf"]');
+        const damSource = sheet.locator("#catalog-sources li", { hasText: "OBS March 2023 Hip 85" });
         await expect(damSource).toHaveCount(1);
         const damLabel = (await damSource.innerText()).replace(/\s+/g, " ").trim();
         expect(damLabel.startsWith("Into Mischief – Stormy Sunday, 2021 · maternal half sibling · OBS March 2023 Hip 85")).toBe(true);
@@ -214,8 +213,8 @@ test("live catalog pages render the generated sheet, sales history, and the phon
         const back = await page.locator(".gx-mobile-back").boundingBox();
         expect(back?.width ?? 0).toBeGreaterThanOrEqual(44);
         expect(back?.height ?? 0).toBeGreaterThanOrEqual(44);
-        const sourceLink = await sheet.locator(".sc-sources a").first().boundingBox();
-        expect(sourceLink && sourceLink.height).toBeGreaterThan(12);
+        const sourceLine = await sheet.locator(".sc-sources li").first().boundingBox();
+        expect(sourceLine && sourceLine.height).toBeGreaterThan(12);
         if (horse.key === "truge") {
           const mark = await sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) }).locator("p").first().evaluate((node) => {
             const sup = node.querySelector("sup");

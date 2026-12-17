@@ -142,7 +142,8 @@ test("exact catalog hits open our generated page by id", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/auction/catalog/hip/${HIP}$`));
   await expect(page.getByRole("status")).toHaveText("Building catalog page…");
   await expect(page.getByRole("heading", { name: "Perfect Sting", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Source" }).first()).toHaveAttribute("href", OFFICIAL);
+  await expect(page.getByRole("link", { name: "Source" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "All auctions" })).toHaveAttribute("href", "/auctions");
   await expect(page.getByRole("link", { name: "Official catalog" })).toHaveCount(0);
   await expect(page).not.toHaveURL(new RegExp(encodeURIComponent("https://")));
   await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);

@@ -13,6 +13,15 @@
   overflow-x: clip;
   contain: inline-size;
 }
+.sc-back { margin: 0; }
+.sc-back a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--gx-text, var(--ink));
+  font-weight: 750;
+  text-decoration: none;
+}
 .sc-built-page { max-width: none; width: min(1120px, 100%); }
 .sc-built-block h2 { margin: 14px 0 4px; font-size: 1rem; }
 .sc-built-block p { margin: 0 0 4px; }
