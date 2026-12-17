@@ -293,8 +293,7 @@ test("Barn office: members are told it's for owners and managers; a manager sees
   ]);
   await expect(page.getByText("$1,105.43")).toBeVisible();
   await expect(page.getByText(/1 overdue \(\$593\.00\)/)).toBeVisible();
-  await expect(page.getByText("2.99%")).toBeVisible();
-  await expect(page.getByText("Free", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Net profit" })).toBeVisible();
 });
 
 test("Barn office invoice: the editor totals lines with owner shares; sending asks first", async ({ page }) => {

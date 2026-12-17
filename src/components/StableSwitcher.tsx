@@ -14,11 +14,14 @@ export default function StableSwitcher({
   activeId,
   onSelect,
   onNavigate,
+  ariaLabel,
 }: {
   stables: StableChoice[];
   activeId: string;
   onSelect: (id: string) => void;
   onNavigate?: () => void;
+  /** Overrides the button name when a second switcher is on the page. */
+  ariaLabel?: string;
 }) {
   const active = stables.find((stable) => stable.id === activeId) ?? null;
   const [open, setOpen] = useState(false);
@@ -86,7 +89,7 @@ export default function StableSwitcher({
     );
   }
 
-  const label = `Current stable, ${name || "Choose a stable"}`;
+  const label = ariaLabel ?? `Current stable, ${name || "Choose a stable"}`;
   return (
     <div className="gx-stable-switch" ref={root} onClick={(event) => event.stopPropagation()}>
       <button

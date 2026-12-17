@@ -12,7 +12,8 @@ import type { ProcessorConfig } from "./processor";
  * gets back Stripe's id for the card (pm_…); the server then asks Stripe for the brand, last 4 digits and expiry.
  *   purpose "save": Stripe checks the card for later use (a SetupIntent the API starts), then the id is saved.
  *   purpose "pay":  Stripe turns the card into an id used once, for this bill only.
- * Cards only for now: bank accounts, Apple Pay, Google Pay and Link stay off until they are set up and tested.
+ * A card uses the Payment Element. A US bank account uses Financial Connections (collectBankAccountForSetup).
+ * Apple Pay, Google Pay and Link stay off.
  * Stripe.js loads only when a card form is shown, from js.stripe.com (allowed in vercel.json's CSP).
  */
 
@@ -100,9 +101,9 @@ function stripeWords(error: StripeError): { error: string; field?: string } {
 }
 
 /** Saving: the API starts Stripe's card check and gives its secret (used once, never kept). */
-async function setupSecret(startSetup: NonNullable<CollectContext["startSetup"]>): Promise<{ secret: string; error?: undefined } | { error: string }> {
+async function setupSecret(startSetup: NonNullable<CollectContext["startSetup"]>, type: "card" | "bank"): Promise<{ secret: string; error?: undefined } | { error: string }> {
   try {
-    const { clientSecret } = await startSetup("card");
+    const { clientSecret } = await startSetup(type);
     return clientSecret && SETUP_SECRET.test(clientSecret) ? { secret: clientSecret } : { error: WORDS.unavailable };
   } catch (error) {
     // The API's own plain words (signed out, too many tries, no connection…).
@@ -129,7 +130,7 @@ async function collectCard({ stripe, elements }: Drawn, holderName: string, { pu
       return CARD_ID.test(made.paymentMethod.id) ? { payload: { type: "card", token: made.paymentMethod.id, holderName } } : { error: WORDS.problem };
     }
     if (!startSetup) return { error: WORDS.problem };
-    const setup = await setupSecret(startSetup);
+    const setup = await setupSecret(startSetup, "card");
     if (setup.error !== undefined) return { error: setup.error };
     // Shows the bank's check (3-D Secure) in Stripe's own window when the bank asks for one. Cards never leave the page.
     const saved = await stripe.confirmSetup({ elements, clientSecret: setup.secret, confirmParams: { payment_method_data: { billing_details } }, redirect: "if_required" });
@@ -238,7 +239,37 @@ type Status = "loading" | "ready" | "failed";
 /** Stripe can stall without saying so. After this long the form offers "Try again" (and still shows if Stripe answers late). */
 const LOAD_LIMIT_MS = 20_000;
 
-const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function StripeFields({ config, purpose, allowCard, disabled, errorField }, ref) {
+async function collectBank(stripe: Stripe, holderName: string, email: string, context: CollectContext): Promise<CollectResult> {
+  if (!holderName) return { error: "Enter the name on the bank account.", field: "name" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter the email for this bank account.", field: "email" };
+  if (!context.startSetup) return { error: WORDS.problem };
+  try {
+    const setup = await setupSecret(context.startSetup, "bank");
+    if (setup.error !== undefined) return { error: setup.error };
+    const collected = await stripe.collectBankAccountForSetup({
+      clientSecret: setup.secret,
+      params: {
+        payment_method_type: "us_bank_account",
+        payment_method_data: { billing_details: { name: holderName, email, address: { country: "US" } } },
+      },
+    });
+    if (collected.error) return stripeWords(collected.error);
+    const pending = collected.setupIntent;
+    if (!pending || pending.status === "requires_payment_method") return { error: "The bank account wasn't connected. Try again." };
+    const confirmed = pending.status === "requires_confirmation" ? await stripe.confirmUsBankAccountSetup(setup.secret) : collected;
+    if (confirmed.error) return stripeWords(confirmed.error);
+    const done = confirmed.setupIntent;
+    const method = done?.payment_method;
+    const id = typeof method === "string" ? method : method?.id;
+    if (done?.status === "succeeded" && id && CARD_ID.test(id)) return { payload: { type: "bank", token: id, holderName } };
+    if (done?.status === "processing") return { error: "The bank is still confirming this account. Try saving it again in a moment." };
+    return { error: "The bank account wasn't saved. Try again." };
+  } catch {
+    return { error: WORDS.problem };
+  }
+}
+
+const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function StripeFields({ config, purpose, allowCard, allowBank, disabled, errorField }, ref) {
   const key = usableKey(config);
   const [theme] = useTheme();
   const holder = useRef<HTMLDivElement>(null);
@@ -246,9 +277,12 @@ const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function Stripe
   const [status, setStatus] = useState<Status>("loading");
   const [attempt, setAttempt] = useState(0);
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [showTests, setShowTests] = useState(false);
   const [copied, setCopied] = useState("");
-  const show = allowCard && key !== null;
+  const bankMode = allowBank && !allowCard;
+  const stripeReady = useRef<Stripe | null>(null);
+  const show = allowCard && !bankMode && key !== null;
 
   // Load Stripe.js and draw its fields (again after "Try again"). The theme at that moment is applied just below.
   useEffect(() => {
@@ -305,19 +339,57 @@ const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function Stripe
     drawn.current?.element.update({ readOnly: disabled });
   }, [disabled, status]);
 
+  useEffect(() => {
+    if (!bankMode || !key) return;
+    let gone = false;
+    stripeFor(key)
+      .then((stripe) => {
+        if (!gone) stripeReady.current = stripe;
+      })
+      .catch(() => {
+        if (!gone) stripeReady.current = null;
+      });
+    return () => {
+      gone = true;
+    };
+  }, [bankMode, key]);
+
   useImperativeHandle(
     ref,
     () => ({
       async collect(context) {
-        if (!allowCard) return { error: WORDS.bankOnly };
         if (!key) return { error: WORDS.unavailable };
+        if (bankMode) {
+          const stripe = stripeReady.current ?? (await stripeFor(key));
+          if (!stripe) return { error: WORDS.failed };
+          return collectBank(stripe, name.trim(), email.trim(), context);
+        }
+        if (!allowCard) return { error: WORDS.bankOnly };
         const now = drawn.current;
         if (status !== "ready" || !now) return { error: status === "failed" ? WORDS.failed : WORDS.loading };
         return collectCard(now, name.trim(), context);
       },
     }),
-    [allowCard, key, status, name],
+    [allowCard, bankMode, key, status, name, email],
   );
+
+  if (bankMode) {
+    return (
+      <div className="bl-card-fields bl-bank-setup">
+        <p className="bl-hint">
+          Connect a US bank account for ACH. You authorize Stayblz to debit that account for charges you approve. Stripe confirms the account. Stayblz stores the bank name and last 4 digits only.
+        </p>
+        <label className="bl-field">
+          <span>Name on the account</span>
+          <input autoComplete="name" value={name} maxLength={120} disabled={disabled} aria-invalid={errorField === "name" || undefined} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="bl-field">
+          <span>Email</span>
+          <input type="email" autoComplete="email" value={email} maxLength={120} disabled={disabled} aria-invalid={errorField === "email" || undefined} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+      </div>
+    );
+  }
 
   if (!allowCard) return <p className="bl-muted">{WORDS.bankOnly}</p>;
   if (!key)

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFeatureGate } from "../features/flags";
 import InventoryCards from "./InventoryCards";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem, TrackedHorse } from "../types";
 import HorsePhoto, { HORSE_PHOTOS } from "../components/HorsePhoto";
@@ -56,6 +56,14 @@ function InventoryTable() {
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
   const [version, setVersion] = useState(0);
   const canManage = stable?.role === "owner" || stable?.role === "manager";
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get("new") !== "1" || !canManage) return;
+    setEditing("new");
+    const next = new URLSearchParams(params);
+    next.delete("new");
+    setParams(next, { replace: true });
+  }, [params, canManage, setParams]);
   const trackerRequest = useRef(0);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [query, setQuery] = useState("");

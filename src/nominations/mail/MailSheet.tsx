@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFeatures } from "../../features/flags";
 import { ApiError } from "../../api";
+import { runPaidAction } from "../../components/billing/PaymentMethodRequired";
 import { FINAL_PAYMENT, mailedStatus, mailQuote, money, startMail, type MailQuote } from "./api";
 
 type Horse = { id: string; name: string };
@@ -82,7 +83,7 @@ function MailSheet({
     setBusy(true);
     setError("");
     try {
-      const started = await startMail(horse.id, raceId, new Date().toISOString());
+      const started = await runPaidAction(() => startMail(horse.id, raceId, new Date().toISOString()));
       if (started.checkoutUrl) {
         window.location.assign(started.checkoutUrl);
         return;

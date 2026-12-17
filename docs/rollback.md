@@ -1,5 +1,9 @@
 # Rollback
 
+## Barn office dashboard
+
+`/workspace/billing` opens the books: period pills, cash, profit, collected, and open invoices, plus who has paid and linked bank accounts. It reads the existing billing and bank routes. There is no new table. To take the dashboard down, revert this pull request. Invoices, clients, and Bank & profitability stay.
+
 ## Bank linking
 
 Bank & profitability appears on Barn office only when `GET /api/features` sends `bankLink: true`. A missing key hides the section and `/workspace/billing/bank` falls through to the rest of billing. Link stays off until the owner checks the bank-connection consent. That box starts unchecked. The Privacy Policy link opens `/privacy`. Refresh, unlink, categories, and the CSV download call `/api/workspace/billing/bank`. The access token never reaches this app. There is no schema here. To take the screen down, turn `FEATURE_BANK_LINK` off on the API or revert this pull request.

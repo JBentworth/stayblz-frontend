@@ -49,7 +49,7 @@ export type FeatureFlags = {
   bankLink: boolean;
   /** Collections assistant. On only when /api/features sends aiCollections true. */
   aiCollections: boolean;
-  /** Texting. On only when /api/features sends sms true. */
+  /** Texting. On only when /api/features sends sms true or "on". A missing key stays off. */
   sms: boolean;
 };
 

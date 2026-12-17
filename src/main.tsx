@@ -10,6 +10,7 @@ import './confirmation';
 import ErrorBoundary from './components/status/ErrorBoundary';
 import ConnectionNotice from './components/status/ConnectionNotice';
 import { ConfirmProvider } from './components/ui/Confirm';
+import PaymentMethodRequired from './components/billing/PaymentMethodRequired';
 import { registerServiceWorker } from './pwa';
 import { listenForInstall } from './install/installState';
 import { startViewportWatch } from './viewport';
@@ -29,6 +30,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <ConfirmProvider>
           <AuthProvider>
             <App />
+            <PaymentMethodRequired />
             <ConnectionNotice />
           </AuthProvider>
         </ConfirmProvider>

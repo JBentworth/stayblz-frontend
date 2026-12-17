@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiError } from "../../../api";
+import { runPaidAction } from "../PaymentMethodRequired";
 import { money } from "../billingApi";
 import { useLoad } from "../useLoad";
 import { useFeatures } from "../../../features/flags";
@@ -86,7 +87,12 @@ export default function Collections() {
 
   async function saveSettings(next: CollectionSettings) {
     await run("settings", async () => {
-      await billing.collectionSettings(next);
+      const turningOn = next.enabled && !data?.settings.enabled;
+      if (turningOn) {
+        await runPaidAction(() => billing.collectionSettings(next));
+      } else {
+        await billing.collectionSettings(next);
+      }
       await board.reload();
     });
   }

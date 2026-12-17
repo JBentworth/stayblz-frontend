@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePlaidLink } from "react-plaid-link";
+import { runPaidAction } from "../PaymentMethodRequired";
 import { useStableApi } from "../../../workspace";
 import { api, apiRaw } from "../../../api";
 import { useWorkspace } from "../../../workspace";
@@ -136,8 +137,12 @@ export default function BankProfit() {
 
   async function beginLink() {
     if (!consent) return;
-    const body = await stableApi.post<{ linkToken: string }>("/api/workspace/billing/bank/link-token", { consentAccepted: true });
-    setToken(body.linkToken);
+    try {
+      const body = await runPaidAction(() => stableApi.post<{ linkToken: string }>("/api/workspace/billing/bank/link-token", { consentAccepted: true }));
+      setToken(body.linkToken);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The bank couldn't be connected.");
+    }
   }
 
   async function patch(id: string, body: Record<string, unknown>) {
