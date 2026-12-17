@@ -9,6 +9,7 @@ import { useBankCheck } from "./processor/bankCheck";
 import { testTag, useProcessor } from "./processor/processor";
 import { billingApi, dateText, money, newKey, per, unknownOutcome, type CatalogItem, type Overview } from "./billingApi";
 import { ApiError } from "../../api";
+import { runPaidAction } from "./PaymentMethodRequired";
 import "./billing.css";
 
 type Done = { kind: "plan" | "product"; message: string; receiptId?: string | null };
@@ -86,7 +87,7 @@ export default function CheckoutDialog({
       if (choice.mode === "new") setChoice({ mode: "saved", id: methodId });
       const waiting = "We're waiting for your bank to confirm the payment. It starts as soon as it does: check Billing in a few minutes.";
       if (plan) {
-        const r = await billingApi.subscribe({ planId: item.id, methodId, coupon: applied?.code, key: key.current });
+        const r = await runPaidAction(() => billingApi.subscribe({ planId: item.id, methodId, coupon: applied?.code, key: key.current }));
         // The bank wants a check first (3-D Secure): finish it, then see how the payment ended.
         const after = r.action ? await bankCheck(r.action, (t) => billingApi.checkPayment(r.action!.paymentId, t)) : null;
         const payment = after?.payment ?? r.payment;
@@ -102,7 +103,7 @@ export default function CheckoutDialog({
                   : `You're subscribed. ${money(payment?.amount ?? 0)} was charged${testTag(processor)}.`,
         });
       } else {
-        const r = await billingApi.purchase({ productId: item.id, listingId: target?.listingId, stallionId: target?.stallionId, methodId, key: key.current });
+        const r = await runPaidAction(() => billingApi.purchase({ productId: item.id, listingId: target?.listingId, stallionId: target?.stallionId, methodId, key: key.current }));
         const after = r.action ? await bankCheck(r.action, (t) => billingApi.checkPayment(r.action!.paymentId, t)) : null;
         const payment = after?.payment ?? r.payment;
         setDone({

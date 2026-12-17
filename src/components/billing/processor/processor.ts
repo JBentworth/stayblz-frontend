@@ -93,8 +93,8 @@ export function useProcessorSettled(): boolean {
   return value;
 }
 
-/** Bank accounts can be added and charged online. Not with Stripe yet: its form takes cards only (StripeFields.tsx). */
-export const takesBanks = (c: ProcessorConfig) => c.provider !== "stripe";
+/** Bank accounts can be added and charged online. Stripe takes a US bank account through Financial Connections. */
+export const takesBanks = (c: ProcessorConfig) => c.provider === "test" || c.provider === "stripe";
 
 /** " (test mode)" after success words while no real money moves. */
 export const testTag = (c: ProcessorConfig) => (c.live ? "" : " (test mode)");

@@ -156,6 +156,8 @@ export interface Overview {
   processor?: ProcessorConfig;
   profile: { name: string; email: string; line1: string; line2: string; city: string; region: string; postal: string; country: string; defaultMethodId: string | null } | null;
   methods: Method[];
+  hasPaymentMethodOnFile?: boolean;
+  paymentMethodCount?: number;
   subscriptions: Subscription[];
   features: string[];
   /** Plan families you've had before: no second free trial there. */
