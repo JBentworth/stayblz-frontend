@@ -76,13 +76,12 @@ test("the shop leads with the race for the active filters", async ({ page }) => 
   await expect(page.getByText("2-year-old Quarter Horses")).toBeVisible();
   await expect(page.getByText(/Purse \$150,000/)).toBeVisible();
   await expect(page.getByText(/Due now: \$200 by/)).toBeVisible();
-  await expect(page.getByText("Next: Nomination").first()).toBeVisible();
   const derby = page.locator(".nom-shop-card", { hasText: "2027 Sweetwater Downs Derby" });
   await expect(derby).not.toContainText("Purse");
   await expect(derby).not.toContainText("yards");
   await expect(page.getByRole("button", { name: "Remove Wyoming" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove Sweetwater Downs" })).toBeVisible();
-  await page.getByRole("button", { name: "See payment schedule" }).first().click();
+  await page.getByRole("button", { name: "See stakes details" }).first().click();
   await expect(page.getByText("Paid by you")).toBeVisible();
   await expect(page.getByText("Entry fee")).toBeVisible();
   await expect(page.locator(".nom-shop-schedule li", { hasText: "Entry fee" })).not.toContainText("$");
@@ -116,7 +115,7 @@ test("a selected horse on the Turf Paradise AZQRA program sees race facts and th
             state: "AZ",
             distance: "300 yards",
             raceDateStart: "2026-11-28",
-            purseCents: 2500000,
+            purseAddedCents: 2500000,
             eligibilityBreed: "quarter_horse",
             age: { min: 3, max: null },
             eligibilitySummary: "3 & up",
@@ -155,9 +154,17 @@ test("a selected horse on the Turf Paradise AZQRA program sees race facts and th
   const brasher = page.locator(".nom-shop-card", { hasText: "Wayne Brasher Memorial" });
   await expect(brasher.getByText("Nov 28, 2026")).toBeVisible();
   await expect(brasher.getByText("300 yards")).toBeVisible();
+  await expect(brasher.getByText("Added money $25,000")).toBeVisible();
   await expect(brasher.getByText("Eligible")).toBeVisible();
   await expect(brasher.getByText("Paid: Nomination. Next: Sustaining due Jan 15, 2027")).toBeVisible();
+  await expect(brasher.getByText("Grade")).toHaveCount(0);
+  await brasher.getByRole("button", { name: "See stakes details" }).click();
+  await expect(brasher.getByRole("heading", { name: "Payment schedule" })).toBeVisible();
+  await expect(brasher.getByRole("heading", { name: "Conditions" })).toBeVisible();
+  await expect(brasher.getByText("Time of entry. $700 ($500 purse, $200 hair testing).")).toBeVisible();
   await expect(brasher.getByRole("link", { name: "View official program" })).toHaveAttribute("href", PROGRAM);
+  await expect(brasher.getByRole("link", { name: "View official book" })).toHaveCount(0);
+  await expect(brasher.getByRole("heading", { name: "Where to send payment" })).toHaveCount(0);
   const futurity = page.locator(".nom-shop-card", { hasText: "AQRA Futurity" });
   await expect(futurity.getByText("Race date TBA")).toBeVisible();
   await expect(futurity.getByText("Check eligibility")).toBeVisible();

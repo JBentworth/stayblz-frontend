@@ -60,16 +60,21 @@ function purseMoney(cents: number): string {
   });
 }
 
+const STATE_WORDS: Record<string, string> = {
+  AZ: "Arizona", CA: "California", KY: "Kentucky", LA: "Louisiana", NM: "New Mexico", OK: "Oklahoma", TX: "Texas",
+};
+
 /** Plain eligibility for a shop card, such as "2-year-old Quarter Horses". Empty when the race states none. */
-export function shopEligibility(race: { breed: string; ageMin: number | null; ageMax: number | null; sexes: string[]; summary: string }): string {
+export function shopEligibility(race: { breed: string; ageMin: number | null; ageMax: number | null; sexes: string[]; summary: string; stateBred?: string }): string {
   const breed = race.breed === "quarter_horse" ? "Quarter Horses" : race.breed === "thoroughbred" ? "Thoroughbreds" : "";
   const sex = sexPhrase(sexRule(race.sexes));
+  const state = race.stateBred ? `${STATE_WORDS[race.stateBred] ?? race.stateBred}-bred` : "";
   let who = "";
   if (race.ageMin != null && race.ageMin === race.ageMax) who = `${race.ageMin}-year-old`;
   else if (race.ageMin != null && race.ageMax == null) who = `${race.ageMin} and up`;
   else if (race.ageMin != null && race.ageMax != null) who = `${race.ageMin}- to ${race.ageMax}-year-old`;
   else if (race.summary && race.summary !== "Open") who = race.summary;
-  const line = [who, breed].filter(Boolean).join(" ");
+  const line = [who, state, breed].filter(Boolean).join(" ");
   if (!line && !sex) return "";
   return sex ? `${line}${line ? ", " : ""}${sex.toLowerCase()}` : line;
 }
@@ -93,6 +98,14 @@ export function shopBucket(name: string): "Futurity" | "Derby" | "Other" {
   if (text.includes("futurity")) return "Futurity";
   if (text.includes("derby")) return "Derby";
   return "Other";
+}
+
+/** Added money and an estimated purse, each only when that amount is known. */
+export function purseFace(added: number | null, estimated: number | null): string[] {
+  const lines: string[] = [];
+  if (added !== null && added > 0) lines.push(`Added money ${purseMoney(added)}`);
+  if (estimated !== null && estimated > 0) lines.push(`Estimated purse ${purseMoney(estimated)}`);
+  return lines;
 }
 
 /** Purse or estimated value, only when the payload includes a positive amount. */

@@ -130,6 +130,10 @@ export type RaceSummary = {
   summary: string;
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
+  /** Added money from the specific field, not the collapsed purse. */
+  addedMoneyCents: number | null;
+  estimatedPurseCents: number | null;
+  stateBred: string;
   formUrl: string;
   distance: string;
   raceDateStart: string | null;
@@ -137,10 +141,12 @@ export type RaceSummary = {
   finalsText: string;
   eligibilityNote: string;
   programUrl: string;
+  bookUrl: string;
+  payee: { name: string; payableTo: string; address: string[] } | null;
   /** Set when the shop was opened with a horse. */
   horse: { name: string; eligibility: string; payment: string } | null;
   nextDeadlineId: string;
-  deadlines: { id: string; dueOn: string | null; label: string; kind: EventKind; amountCents: number | null; viewerStatus: string }[];
+  deadlines: { id: string; dueOn: string | null; label: string; kind: EventKind; amountCents: number | null; viewerStatus: string; condition: string; lateOptionNote: string; amountNote: string }[];
   events: { dueOn: string | null; label: string; kind: EventKind }[];
 };
 
@@ -689,6 +695,9 @@ function raceSummary(value: unknown): RaceSummary {
         kind: eventKindFrom(pick(row, ["kind", "eventKind", "event_kind"]), pick(row, ["type", "eventType", "event_type"])),
         amountCents: num(pick(row, ["amountCents", "amount_cents"])),
         viewerStatus: str(pick(row, ["viewerStatus", "viewer_status"])),
+        condition: str(row.condition),
+        lateOptionNote: str(pick(row, ["lateOptionNote", "late_option_note"])),
+        amountNote: str(pick(row, ["amountNote", "amount_note"])),
       };
     });
   const events = dated(list(pick(raw, ["events"])));
@@ -719,6 +728,9 @@ function raceSummary(value: unknown): RaceSummary {
     summary: str(pick(raw, ["summary", "eligibilitySummary", "eligibility_summary"])) || str(pick(eligibilityOf(raw), ["summary"])),
     purseAddedCents: listedPurse(raw).added,
     purseEstimatedCents: listedPurse(raw).estimated,
+    addedMoneyCents: num(pick(raw, ["purseAddedCents", "purse_added_cents"])),
+    estimatedPurseCents: num(pick(raw, ["purseEstimatedCents", "purse_estimated_cents"])),
+    stateBred: str(pick(raw, ["stateBred", "state_bred"])).toUpperCase(),
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
     distance: str(raw.distance),
     raceDateStart: str(pick(raw, ["raceDateStart", "race_date_start"])) || null,
@@ -726,11 +738,22 @@ function raceSummary(value: unknown): RaceSummary {
     finalsText: str(pick(raw, ["finalsText", "finals_text"])),
     eligibilityNote: str(pick(raw, ["eligibilityNote", "eligibility_note"])),
     programUrl: httpUrl(str(pick(raw, ["programUrl", "program_url"]))),
+    bookUrl: httpUrl(str(pick(raw, ["bookUrl", "book_url", "officialPageUrl", "official_page_url"]))),
+    payee: officialPayee(raw.payee),
     horse: horseOnRace(raw.horse),
     nextDeadlineId: str(pick(next, ["id", "deadlineId", "deadline_id"])),
     deadlines,
     events,
   };
+}
+
+function officialPayee(value: unknown): { name: string; payableTo: string; address: string[] } | null {
+  const row = bag(value);
+  const name = str(row.name);
+  const payableTo = str(pick(row, ["payableTo", "payable_to"]));
+  const address = list(row.address).map((item) => str(item)).filter(Boolean);
+  if (!name && !payableTo && !address.length) return null;
+  return { name, payableTo, address };
 }
 
 function horseOnRace(value: unknown): { name: string; eligibility: string; payment: string } | null {
