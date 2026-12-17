@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { displayTrackName, photoSrc } from "../src/nominations/HubPhoto";
 
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 const CHURCHILL = {
   id: "churchill-downs",
-  name: "Churchill Downs",
+  name: "Churchill Downs (race track)",
   city: "Louisville",
   state: "KY",
   surfaces: ["dirt", "turf"],
@@ -28,6 +29,23 @@ const CHURCHILL = {
   sources: { city: "https://en.wikipedia.org/wiki/Churchill_Downs", state: "https://en.wikipedia.org/wiki/Churchill_Downs", surfaces: null },
   upcomingStakes: [{ id: "race-clark", name: "Clark Stakes", deadlines: [{ id: "d1", label: "Nomination", dueOn: "2026-12-20" }] }],
   lastVerified: null,
+  contacts: [
+    {
+      role: "racing-office",
+      name: "Racing secretary",
+      phone: "+15026364410",
+      email: "racing@churchilldowns.com",
+      address: "700 Central Ave, Louisville, KY 40208",
+      hours: "Weekdays 8am–4pm",
+      sourceUrl: "https://www.churchilldowns.com/horsemen/",
+      lastVerified: "2026-12-01",
+    },
+    { role: "stall-superintendent", name: "Stall office", phone: "+15026364411" },
+    { role: "vet", fax: "+15026364412" },
+    { role: "security" },
+    { role: "backstretch", name: null, phone: null },
+    { role: "clockers", name: "Clocker stand", phone: "+15026364413" },
+  ],
 };
 
 const KEENELAND = {
@@ -99,6 +117,9 @@ async function install(page: import("@playwright/test").Page, hub: "on" | "off" 
       return json({ tracks });
     }
     if (path === "/api/nominations/tracks/churchill-downs") return json({ track: CHURCHILL });
+    if (path === "/api/nominations/tracks/ruidoso-downs") {
+      return route.fulfill({ status: 404, json: { error: "That track was not found.", code: "not_found" } });
+    }
     if (path === "/api/nominations/tracks/keeneland") return json({ track: KEENELAND });
     if (path === "/api/nominations/my-schedule") return json({ items: [] });
     if (path === "/api/nominations/reminders") return json({ prefs: { enabled: true, daysBefore: [14, 7, 1] } });
@@ -132,6 +153,23 @@ test("FEATURE_NOMINATIONS_HUB exactly on shows the directory", async ({ page }) 
   await expect(page.getByRole("tab", { name: "Tracks" })).toBeVisible();
 });
 
+test("commons originals use a thumbnail and display names drop a trailing qualifier", () => {
+  expect(photoSrc("https://upload.wikimedia.org/wikipedia/commons/1/19/Churchill_Downs_-_Louisville_Kentucky.jpg?utm_source=commons")).toBe(
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/Churchill_Downs_-_Louisville_Kentucky.jpg/960px-Churchill_Downs_-_Louisville_Kentucky.jpg",
+  );
+  expect(displayTrackName("Laurel Park (race track)")).toBe("Laurel Park");
+  expect(displayTrackName("Delta Downs (casino)")).toBe("Delta Downs");
+});
+
+test("an unknown track is a directory miss, not a connection error", async ({ page }) => {
+  await install(page, "on");
+  await page.goto("/nominations/tracks/ruidoso-downs");
+  await expect(page.getByRole("heading", { name: "That track isn't in this directory" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to tracks" })).toBeVisible();
+  await expect(page.getByText("Loading this track")).toHaveCount(0);
+  await expect(page.getByText("Can't reach Stayblz")).toHaveCount(0);
+});
+
 test("tracks use the hub payload, hide nulls, and honour takedown", async ({ page }) => {
   await install(page, "on");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -141,12 +179,12 @@ test("tracks use the hub payload, hide nulls, and honour takedown", async ({ pag
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText(/different spelling/i)).toBeVisible();
   await page.getByLabel("Search tracks").fill("Churchill");
-  const card = page.getByRole("link", { name: /Churchill Downs/ });
+  const card = page.locator(".nom-track-card", { hasText: "Churchill Downs" });
   await expect(card).toBeVisible();
   await expect(card.locator("img")).toHaveAttribute("src", /churchill-downs\.webp/);
   await expect(page.getByRole("link", { name: /Keeneland/ })).toHaveCount(0);
   await page.getByLabel("Search tracks").fill("");
-  const keeneland = page.getByRole("link", { name: /Keeneland/ });
+  const keeneland = page.locator(".nom-track-card", { hasText: "Keeneland" });
   await expect(keeneland.locator("img")).toHaveCount(0);
   await expect(keeneland).toContainText("Keeneland");
   await card.click();
@@ -159,10 +197,31 @@ test("tracks use the hub payload, hide nulls, and honour takedown", async ({ pag
   await expect(page.getByRole("link", { name: "Stall application" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Racing office" })).toHaveCount(0);
   await expect(page.getByText("Address")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Ted Liggett/ })).toHaveAttribute("href", /commons\.wikimedia\.org/);
-  await expect(page.getByRole("link", { name: "Call +15026364400" })).toBeVisible();
+  await page.getByRole("button", { name: /Ted Liggett/ }).click();
+  const credit = page.getByRole("dialog", { name: "Photo credit" });
+  await expect(credit).toContainText("CC BY-SA 4.0");
+  await expect(credit.getByRole("link", { name: "source" })).toHaveAttribute("href", /commons\.wikimedia\.org/);
+  await expect(page.getByRole("link", { name: "Call (502) 636-4400" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy number" })).toBeVisible();
+  await expect(page.getByText("Copy number", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Upcoming race days")).toBeVisible();
   await expect(page.getByRole("link", { name: "Clark Stakes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Contacts" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Racing office" })).toBeVisible();
+  await expect(page.getByText("Racing secretary")).toBeVisible();
+  await expect(page.getByText("Weekdays 8am–4pm")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Call Racing secretary +15026364410" })).toHaveAttribute("href", "tel:+15026364410");
+  await expect(page.getByRole("link", { name: "Email Racing secretary" })).toHaveAttribute("href", "mailto:racing@churchilldowns.com");
+  await expect(page.getByRole("link", { name: "Map 700 Central Ave, Louisville, KY 40208" })).toHaveAttribute("href", /google\.com\/maps\/search/);
+  await expect(page.locator(".nom-contact-source")).toHaveAttribute("href", "https://www.churchilldowns.com/horsemen/");
+  await expect(page.getByRole("heading", { name: "Stall superintendent" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Fax vet +15026364412" })).toHaveAttribute("href", "tel:+15026364412");
+  await expect(page.getByRole("heading", { name: "Clockers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Backstretch/security" })).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+  await page.goto("/nominations/tracks/keeneland");
+  await expect(page.getByRole("heading", { name: "Keeneland" })).toBeVisible();
+  await expect(page.getByText("No contact details are listed for this track yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Racing office" })).toHaveCount(0);
 });

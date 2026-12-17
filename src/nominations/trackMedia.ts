@@ -343,6 +343,22 @@ export function thumbForTrack(nameOrSlug: string): string {
   return trackCredit(slug)?.photo || actionCredit(slug)?.photo || "";
 }
 
+const PASTELS: [string, string][] = [
+  ["#f6efe4", "#e4eef6"],
+  ["#f4e6ea", "#efe8f6"],
+  ["#efe8dc", "#e5f0ea"],
+  ["#e7eef8", "#f6efe4"],
+  ["#f3eadf", "#e8eef2"],
+];
+
+/** A soft panel, different for each state, so a missing photo still looks intentional. */
+export function pastelFor(state: string): string {
+  const key = state.trim().toUpperCase() || "TRACK";
+  const index = [...key].reduce((sum, char) => sum + char.charCodeAt(0), 0) % PASTELS.length;
+  const [from, to] = PASTELS[index];
+  return `linear-gradient(160deg, ${from}, ${to})`;
+}
+
 export function trackInitials(name: string): string {
   const skip = new Set(["the", "of", "and", "at", "park", "downs", "race", "course", "racetrack", "racecourse"]);
   const words = name.split(/\s+/).map((word) => word.replace(/[^A-Za-z]/g, "")).filter(Boolean);

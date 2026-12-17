@@ -1,38 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ApiError, nominationsApi, type HubTrackCard } from "./api";
-import { shownPhoto } from "./HubPhoto";
-import { trackInitials } from "./trackMedia";
+import { ApiError, nominationsApi, type HubRaceDay, type HubTrackCard } from "./api";
+import { displayTrackName, PhotoCredit, photoSrc, shownPhoto } from "./HubPhoto";
+import { dayLabel } from "./format";
+import { pastelFor, trackInitials } from "./trackMedia";
 import { LoadState } from "./ui";
 
 const STATE_NAMES: Record<string, string> = {
-  AR: "Arkansas",
-  AZ: "Arizona",
-  CA: "California",
-  CO: "Colorado",
-  DE: "Delaware",
-  FL: "Florida",
-  IA: "Iowa",
-  IL: "Illinois",
-  IN: "Indiana",
-  KY: "Kentucky",
-  LA: "Louisiana",
-  MD: "Maryland",
-  MN: "Minnesota",
-  NE: "Nebraska",
-  NJ: "New Jersey",
-  NM: "New Mexico",
-  NY: "New York",
-  OH: "Ohio",
-  OK: "Oklahoma",
-  PA: "Pennsylvania",
-  TX: "Texas",
-  VA: "Virginia",
-  WA: "Washington",
-  WV: "West Virginia",
+  AR: "Arkansas", AZ: "Arizona", CA: "California", CO: "Colorado", DE: "Delaware", FL: "Florida",
+  IA: "Iowa", IL: "Illinois", IN: "Indiana", KY: "Kentucky", LA: "Louisiana", MD: "Maryland",
+  MN: "Minnesota", NE: "Nebraska", NJ: "New Jersey", NM: "New Mexico", NY: "New York", OH: "Ohio",
+  OK: "Oklahoma", PA: "Pennsylvania", TX: "Texas", VA: "Virginia", WA: "Washington", WV: "West Virginia",
 };
 
-function stateLabel(code: string): string {
+export function stateLabel(code: string): string {
   const key = code.trim().toUpperCase();
   return key.length === 2 ? STATE_NAMES[key] ?? code : code;
 }
@@ -55,11 +36,16 @@ function hasSurface(track: HubTrackCard, surface: string): boolean {
   return (track.surfaces ?? []).some((item) => item.toLowerCase() === surface.toLowerCase());
 }
 
+function nextDay(days: HubRaceDay[]): HubRaceDay | null {
+  return [...days].sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
+}
+
 /** Tracks from GET /api/nominations/tracks. Search never says "No results". */
-export default function TrackDirectory() {
+export default function TrackDirectory({ suggest = false }: { suggest?: boolean }) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState("");
   const [surface, setSurface] = useState("");
+  const [sheet, setSheet] = useState(false);
   const [tracks, setTracks] = useState<HubTrackCard[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -98,89 +84,94 @@ export default function TrackDirectory() {
     if (state && (track.state ?? "").toUpperCase() !== state.toUpperCase()) return false;
     if (!hasSurface(track, surface)) return false;
     if (!q) return true;
-    const hay = `${track.name} ${track.city ?? ""} ${track.state ?? ""} ${stateLabel(track.state ?? "")}`.toLowerCase();
+    const hay = `${track.name} ${displayTrackName(track.name)} ${track.city ?? ""} ${track.state ?? ""} ${stateLabel(track.state ?? "")}`.toLowerCase();
     return hay.includes(q);
   });
-
-  const suggestedStates = shown.length
-    ? []
-    : states
-        .filter((code) => {
-          if (!q) return true;
-          const label = `${code} ${stateLabel(code)}`.toLowerCase();
-          return label.includes(q) || label.startsWith(q.slice(0, 1));
-        })
-        .slice(0, 6);
-  const stateIdeas = suggestedStates.length ? suggestedStates : states.slice(0, 6);
+  const upcoming = (tracks ?? []).flatMap((track) => {
+    const day = nextDay(track.nextRaceDays);
+    return day ? [{ id: track.id, name: displayTrackName(track.name), date: day.date }] : [];
+  }).slice(0, 4);
+  const filtered = Boolean(q || state || surface);
   const ideas = shown.length
     ? []
-    : (tracks ?? [])
-        .filter((track) => {
-          if (state && (track.state ?? "").toUpperCase() === state.toUpperCase()) return true;
-          if (q && track.name.toLowerCase().startsWith(q.slice(0, 1))) return true;
-          return stateIdeas.some((code) => (track.state ?? "").toUpperCase() === code.toUpperCase());
-        })
-        .slice(0, 4);
+    : (tracks ?? []).filter((track) => !q || track.name.toLowerCase().startsWith(q.slice(0, 1)) || (track.state ?? "").toLowerCase().startsWith(q.slice(0, 1))).slice(0, 3);
+
+  if (suggest) {
+    return (
+      <div className="nom-tracks">
+        <LoadState loading={tracks === null && !error} error="" onRetry={() => setAttempt((n) => n + 1)} />
+        <ul className="nom-track-list">
+          {(tracks ?? []).slice(0, 3).map((track) => (
+            <li key={track.id}><TrackCard track={track} /></li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
 
   return (
-    <div className="nom-panel nom-tracks">
-      <header className="nom-head">
+    <div className="nom-tracks">
+      <header className="nom-tracks-head">
         <h2>Tracks</h2>
-        <p className="nom-lead">One place for a track's official pages, race days, and nomination deadlines.</p>
+        <p>Official pages, race days, and deadlines.</p>
       </header>
-      <label className="nom-search">
-        <span className="sr-only">Search tracks</span>
-        <input value={query} placeholder="Track or city" aria-label="Search tracks" onChange={(event) => setQuery(event.target.value)} />
+      <label className="nom-glass-search">
+        <SearchIcon />
+        <input value={query} placeholder="Search tracks or cities" aria-label="Search tracks" onChange={(event) => setQuery(event.target.value)} />
       </label>
-      <div className="nom-chips" role="group" aria-label="State">
-        <button type="button" className="nom-chip" aria-pressed={state === ""} onClick={() => setState("")}>All states</button>
-        {states.map((code) => (
-          <button key={code} type="button" className="nom-chip" aria-pressed={state.toUpperCase() === code.toUpperCase()} onClick={() => setState(code)}>
-            {stateLabel(code)}
-          </button>
-        ))}
+      <div className="nom-filter-row">
+        <button type="button" className="nom-filter-btn" aria-expanded={sheet} aria-haspopup="dialog" onClick={() => setSheet(true)}>
+          {state ? stateLabel(state) : "State"}
+        </button>
+        <div className="nom-seg" role="group" aria-label="Surface">
+          <button type="button" aria-pressed={surface === ""} onClick={() => setSurface("")}>Any</button>
+          {surfaces.map((item) => (
+            <button key={item} type="button" aria-pressed={surface === item} onClick={() => setSurface(item)}>{surfaceLabel(item)}</button>
+          ))}
+        </div>
+        {filtered ? <button type="button" className="nom-clear" onClick={() => { setQuery(""); setState(""); setSurface(""); }}>Clear</button> : null}
       </div>
-      <div className="nom-chips" role="group" aria-label="Surface">
-        <button type="button" className="nom-chip" aria-pressed={surface === ""} onClick={() => setSurface("")}>Any surface</button>
-        {surfaces.map((item) => (
-          <button key={item} type="button" className="nom-chip" aria-pressed={surface === item} onClick={() => setSurface(item)}>
-            {surfaceLabel(item)}
-          </button>
-        ))}
-      </div>
-      <LoadState loading={tracks === null && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
+      {sheet ? (
+        <div className="nom-sheet-back" onClick={() => setSheet(false)}>
+          <div className="nom-sheet gx-glass" role="dialog" aria-label="State" onClick={(event) => event.stopPropagation()}>
+            <div className="nom-sheet-bar">
+              <strong>State</strong>
+              <button type="button" onClick={() => setSheet(false)}>Done</button>
+            </div>
+            <button type="button" aria-pressed={state === ""} onClick={() => { setState(""); setSheet(false); }}>All states</button>
+            {states.map((code) => (
+              <button key={code} type="button" aria-pressed={state.toUpperCase() === code.toUpperCase()} onClick={() => { setState(code); setSheet(false); }}>
+                {stateLabel(code)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {upcoming.length ? (
+        <div className="nom-soon">
+          <span>Upcoming</span>
+          {upcoming.map((item) => (
+            <Link key={`${item.id}-${item.date}`} to={`/nominations/tracks/${item.id}`}>{item.name} · {dayLabel(item.date)}</Link>
+          ))}
+        </div>
+      ) : null}
+      {error ? <LoadState loading={false} error={error} onRetry={() => setAttempt((n) => n + 1)} /> : null}
+      {tracks === null && !error ? <CardSkeleton /> : null}
       {tracks && shown.length ? (
         <ul className="nom-track-list">
           {shown.map((track) => (
-            <li key={track.id}>
-              <TrackCard track={track} />
-            </li>
+            <li key={track.id}><TrackCard track={track} /></li>
           ))}
         </ul>
       ) : null}
       {tracks && !shown.length && !error ? (
-        <div className="nom-card gx-glass">
+        <div className="nom-miss">
           <p>{q ? "Nothing in this list matches that spelling." : "Nothing in this list matches those filters."}</p>
-          <p className="nom-lead">
-            {surface
-              ? "No track in this list is marked with that surface. Try Any surface, a different spelling, or another state."
-              : "Try a different spelling, or one of these states."}
-          </p>
-          {stateIdeas.length ? (
-            <div className="nom-chips" role="group" aria-label="Suggested states">
-              {stateIdeas.map((code) => (
-                <button key={code} type="button" className="nom-chip" onClick={() => { setState(code); setQuery(""); setSurface(""); }}>
-                  {stateLabel(code)}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <p>Try a different spelling, or another state.</p>
           {ideas.length ? (
             <ul className="nom-track-list">
               {ideas.map((track) => (
-                <li key={track.id}>
-                  <TrackCard track={track} />
-                </li>
+                <li key={track.id}><TrackCard track={track} /></li>
               ))}
             </ul>
           ) : null}
@@ -190,17 +181,53 @@ export default function TrackDirectory() {
   );
 }
 
+function CardSkeleton() {
+  return (
+    <ul className="nom-track-list" aria-hidden="true">
+      {[0, 1, 2].map((item) => (
+        <li key={item} className="nom-track-skel"><span /><span /><span /></li>
+      ))}
+    </ul>
+  );
+}
+
 function TrackCard({ track }: { track: HubTrackCard }) {
   const [failed, setFailed] = useState(false);
   const photo = failed ? null : shownPhoto(track.photo);
   const where = place(track);
+  const day = nextDay(track.nextRaceDays);
+  const name = displayTrackName(track.name);
   return (
-    <Link className="nom-track-card gx-glass" to={`/nominations/tracks/${track.id}`}>
-      {photo ? <img src={photo.url} alt="" onError={() => setFailed(true)} /> : <span className="nom-track-initials" aria-hidden="true">{trackInitials(track.name)}</span>}
-      <span>
-        <strong>{track.name}</strong>
+    <div className="nom-track-card">
+      <div className="nom-photo-slot">
+        {photo?.url ? (
+          <img src={photoSrc(photo.url)} alt="" width={640} height={360} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+        ) : (
+          <span className="nom-track-initials" style={{ ["--nom-pastel" as string]: pastelFor(track.state ?? name) }} aria-hidden="true">
+            <strong>{trackInitials(name)}</strong>
+            {track.state ? <small>{stateLabel(track.state)}</small> : null}
+          </span>
+        )}
+        <Link className="nom-photo-cover" to={`/nominations/tracks/${track.id}`} tabIndex={-1} aria-hidden="true" />
+        {photo?.url ? <PhotoCredit photo={photo} /> : null}
+      </div>
+      <Link className="nom-track-copy" to={`/nominations/tracks/${track.id}`}>
+        <strong>{name}</strong>
         {where ? <small>{where}</small> : null}
-      </span>
-    </Link>
+        {(track.surfaces ?? []).length ? (
+          <span className="nom-tags">{(track.surfaces ?? []).slice(0, 3).map((item) => <em key={item}>{surfaceLabel(item)}</em>)}</span>
+        ) : null}
+        {day ? <small>Next {dayLabel(day.date)}</small> : null}
+      </Link>
+    </div>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
+    </svg>
   );
 }

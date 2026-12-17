@@ -279,7 +279,7 @@
 .ws-page > * > :nth-child(n + 5),
 .sb-stagger > :nth-child(n + 5) { animation-delay: 125ms; }
 @keyframes sb-rise {
-  from { opacity: 0; transform: translateY(10px); }
+  from { transform: translateY(10px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ws-page > * > *,
