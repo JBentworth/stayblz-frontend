@@ -86,6 +86,7 @@
   gap: 12px;
   min-width: 0;
 }
+.ws-pulse { grid-template-columns: 1fr 1fr; }
 .ws-kpi,
 .ws-module,
 .ws-attention {
@@ -138,11 +139,15 @@
   color: var(--gx-accent);
   font-weight: 700;
 }
+.ws-module:has(.ws-mod-links) {
+  flex-direction: column;
+}
 .ws-mod-links {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  width: 100%;
+  margin-top: 4px;
 }
 .ws-mod-links a {
   display: inline-flex;
