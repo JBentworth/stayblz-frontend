@@ -182,7 +182,32 @@ async function mockApp(page: Page, { role = "member" }: { role?: string } = {}) 
       return route.fulfill({ status: 201, json: { claim: { id: "claim-9", status: "pending", scope: body.scope ?? "farm", createdAt: "2026-03-02T12:00:00Z" } } });
     }
     if (path === "/api/stallions/import" && method === "POST") {
-      state.imports.push(request.postDataJSON());
+      const body = request.postDataJSON();
+      state.imports.push(body);
+      if (Array.isArray(body.rows)) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        const n = body.rows.length;
+        return route.fulfill({
+          json: {
+            format: "json",
+            batches: 1,
+            rows: n,
+            created: Math.max(0, n - 1),
+            createdAssigned: 0,
+            updated: 0,
+            updatedAssigned: 0,
+            assigned: 0,
+            skippedClaimed: 0,
+            duplicates: 0,
+            errors: 0,
+            rehosted: Math.max(0, n - 1),
+            failed: 1,
+            skipped_owner_photo: 0,
+            kept: 0,
+            results: [{ row: n, status: "created", photo: "failed", photoReason: "not an image" }],
+          },
+        });
+      }
       return route.fulfill({
         json: {
           format: "csv",
@@ -196,6 +221,10 @@ async function mockApp(page: Page, { role = "member" }: { role?: string } = {}) 
           skippedClaimed: 0,
           duplicates: 0,
           errors: 1,
+          rehosted: 0,
+          failed: 0,
+          skipped_owner_photo: 0,
+          kept: 0,
           results: [
             { row: 2, status: "created", message: "" },
             { row: 3, status: "error", message: "Add the farm where he stands." },
@@ -320,6 +349,13 @@ test("admins preview a roster and import it; members do not get the page", async
   const state = await mockApp(page, { role: "admin" });
   await page.goto("/stallions/admin/import");
   await expect(page.getByRole("heading", { name: "Import stallions" })).toBeVisible();
+  const copyPhotos = page.getByRole("switch", { name: "Copy photos to Stayblz" });
+  const replacePhotos = page.getByRole("switch", { name: "Replace stored photos" });
+  await expect(copyPhotos).toHaveAttribute("aria-checked", "false");
+  await expect(replacePhotos).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("checkbox", { name: "Copy photos to Stayblz" })).toHaveCount(0);
+  expect((await copyPhotos.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await replacePhotos.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const [template] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download template CSV" }).click()]);
   const templateText = await readFile(await template.path(), "utf8");
   expect(templateText.split("\n")[0]).toContain("photo_url,photo_credit,photo_license_url,photo_page_url,photo_source");
@@ -347,10 +383,46 @@ test("admins preview a roster and import it; members do not get the page", async
   await expect(result.getByText("1", { exact: true }).first()).toBeVisible();
   await expect(result).toContainText("Add the farm where he stands.");
   expect(state.imports).toHaveLength(1);
-  expect(state.imports[0]).toMatchObject({ attestPublic: true, source: "Lazy E roster", sourceUrl: "https://lazy.example/stallions", csv });
+  expect(state.imports[0]).toMatchObject({
+    attestPublic: true,
+    source: "Lazy E roster",
+    sourceUrl: "https://lazy.example/stallions",
+    csv,
+    rehostPhotos: false,
+    overrideStoredPhotos: false,
+  });
   expect(String((state.imports[0] as { csv?: string }).csv)).toContain("photo_license_url");
 
   const [download] = await Promise.all([page.waitForEvent("download"), result.getByRole("button", { name: "Download errors" }).click()]);
   expect(download.suggestedFilename()).toBe("stallion-import-errors.csv");
   expect(await readFile(await download.path(), "utf8")).toContain("Add the farm where he stands.");
+});
+
+test("copying photos for a long roster posts 25 rows at a time and adds up the photo results", async ({ page }) => {
+  const state = await mockApp(page, { role: "admin" });
+  await page.goto("/stallions/admin/import");
+  const lines = ["name,breed,foaled,farm,location,region,photo_url"];
+  for (let i = 1; i <= 26; i++) lines.push(`Horse ${i},quarter_horse,2016,Lazy E,Guthrie,Oklahoma,https://photos.example/h${i}.jpg`);
+  await page.getByLabel("Roster file").setInputFiles({ name: "roster.csv", mimeType: "text/csv", buffer: Buffer.from(`${lines.join("\n")}\n`) });
+  await expect(page.getByRole("status")).toContainText("26 stallions");
+  await page.getByLabel("Source", { exact: true }).fill("Lazy E roster");
+  await page.getByLabel("Source link").fill("https://lazy.example/stallions");
+  await page.getByRole("checkbox", { name: "These details come from public farm information" }).check();
+  await page.getByRole("switch", { name: "Copy photos to Stayblz" }).click();
+  await page.getByRole("button", { name: "Import" }).click();
+  await expect(page.getByText("Importing 25 of 26")).toBeVisible();
+  await expect(page.getByText("Importing 26 of 26")).toBeVisible();
+  const result = page.getByRole("region", { name: "Import result" });
+  await expect(result).toBeVisible();
+  await expect(result.getByText("Photos copied").locator("xpath=..")).toContainText("24");
+  await expect(result.getByText("Photos not copied").locator("xpath=..")).toContainText("2");
+  const failed = result.getByRole("list", { name: "Rows that failed" });
+  await expect(failed).toContainText("Row 26");
+  await expect(failed).toContainText("Row 27");
+  await expect(failed).toContainText("not an image");
+  expect(state.imports).toHaveLength(2);
+  expect(state.imports[0]).toMatchObject({ rehostPhotos: true, overrideStoredPhotos: false, attestPublic: true });
+  expect((state.imports[0] as { rows: unknown[] }).rows).toHaveLength(25);
+  expect((state.imports[1] as { rows: unknown[] }).rows).toHaveLength(1);
+  expect((state.imports[1] as { rehostPhotos: boolean }).rehostPhotos).toBe(true);
 });

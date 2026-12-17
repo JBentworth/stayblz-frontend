@@ -2118,6 +2118,100 @@
   color: var(--gx-muted);
   font-size: 13px;
 }
+.st-photo-options {
+  display: grid;
+  gap: 8px;
+}
+.st-glass-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 4px 0 14px;
+  border: 1px solid var(--gx-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--gx-field) 82%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.st-glass-toggle:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.st-glass-toggle:focus-visible {
+  outline: 2px solid var(--gx-accent, #4f46e5);
+  outline-offset: 2px;
+}
+.st-glass-switch {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.st-glass-switch i {
+  position: relative;
+  display: block;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+}
+.st-glass-switch i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+  transition: transform 0.2s ease;
+}
+.st-glass-toggle[aria-checked="true"] .st-glass-switch i {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--gx-accent, #6366f1) 55%, var(--gx-field));
+}
+.st-glass-toggle[aria-checked="true"] .st-glass-switch i::after {
+  transform: translateX(18px);
+}
+.st-import-fails-title {
+  margin: 16px 0 8px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.st-import-fails {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.st-import-fails li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-field) 70%, transparent);
+}
+.st-import-fails li span:first-child {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-glass-switch i::after { transition: none; }
+}
 @media (max-width: 640px) {
   .st-breed-gate {
     grid-template-columns: minmax(0, 1fr);

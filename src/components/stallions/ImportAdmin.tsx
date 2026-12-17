@@ -1,7 +1,19 @@
 import { useState, type FormEvent } from "react";
 import { ApiError } from "../../api";
 import { stallionsApi } from "./api";
-import { IMPORT_TEMPLATE, csvCell, importPayloadBytes, readRosterFile, type RosterFile, IMPORT_MAX_BYTES } from "./importFile";
+import {
+  IMPORT_TEMPLATE,
+  PHOTO_IMPORT_CHUNK,
+  chunkList,
+  csvCell,
+  csvRecords,
+  importPayloadBytes,
+  readRosterFile,
+  sumImportSummaries,
+  withFileRows,
+  type RosterFile,
+  IMPORT_MAX_BYTES,
+} from "./importFile";
 import StallionAdminNav from "./StallionAdminNav";
 import StallionsNav from "./StallionsNav";
 import type { ImportSummary } from "./types";
@@ -14,17 +26,37 @@ const COUNT_LABELS: { key: keyof ImportSummary; label: string }[] = [
   { key: "skippedClaimed", label: "Skipped, already claimed" },
   { key: "duplicates", label: "Duplicates in the file" },
   { key: "errors", label: "Errors" },
+  { key: "rehosted", label: "Photos copied" },
+  { key: "failed", label: "Photos not copied" },
+  { key: "skipped_owner_photo", label: "Owner photos kept" },
+  { key: "kept", label: "Stored photos kept" },
 ];
 
-const STATUS_LABEL: Record<string, string> = {
-  created: "Created",
-  created_assigned: "Created and given to the farm",
-  updated: "Updated",
-  updated_assigned: "Updated and given to the farm",
-  skipped_claimed: "Skipped, already claimed",
-  duplicate: "Duplicate",
-  error: "Error",
-};
+function failReason(row: ImportSummary["results"][number]) {
+  if (row.photo === "failed") return row.photoReason || row.message || "The photo was not copied.";
+  return row.message || "Check this row.";
+}
+
+function GlassToggle({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} className="st-glass-toggle" disabled={disabled} onClick={() => onChange(!checked)}>
+      <span>{label}</span>
+      <span className="st-glass-switch" aria-hidden="true">
+        <i />
+      </span>
+    </button>
+  );
+}
 
 function downloadText(filename: string, text: string) {
   const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
@@ -45,7 +77,10 @@ export default function ImportAdmin() {
   const [source, setSource] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [attest, setAttest] = useState(false);
+  const [rehostPhotos, setRehostPhotos] = useState(false);
+  const [overrideStoredPhotos, setOverrideStoredPhotos] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [summary, setSummary] = useState<ImportSummary | null>(null);
 
@@ -70,29 +105,44 @@ export default function ImportAdmin() {
     if (!source.trim()) return setError("Add where this roster came from.");
     if (!sourceUrl.trim()) return setError("Add the link for that source.");
     if (!attest) return setError("Tick the box to confirm these details come from public farm information.");
-    const body = {
-      attestPublic: true as const,
-      source: source.trim(),
-      sourceUrl: sourceUrl.trim(),
-      ...(file.format === "csv" ? { csv: file.csv ?? "" } : { rows: file.jsonRows ?? [] }),
-    };
-    if (importPayloadBytes(body) > IMPORT_MAX_BYTES) return setError("That's larger than 8 MB. Split the file and run it again.");
+    const flags = { rehostPhotos, overrideStoredPhotos };
+    const base = { attestPublic: true as const, source: source.trim(), sourceUrl: sourceUrl.trim(), ...flags };
+    const whole = { ...base, ...(file.format === "csv" ? { csv: file.csv ?? "" } : { rows: file.jsonRows ?? [] }) };
+    if (importPayloadBytes(whole) > IMPORT_MAX_BYTES) return setError("That's larger than 8 MB. Split the file and run it again.");
+    const records = file.format === "csv" ? csvRecords(file.csv ?? "") : (file.jsonRows ?? []);
+    const chunked = rehostPhotos && records.length > PHOTO_IMPORT_CHUNK;
     setBusy(true);
     setError("");
     setSummary(null);
+    setProgress("");
+    const parts: ImportSummary[] = [];
     try {
-      setSummary(await stallionsApi.importRoster(body));
+      if (!chunked) {
+        setSummary(await stallionsApi.importRoster(whole));
+      } else {
+        const chunks = chunkList(records, PHOTO_IMPORT_CHUNK);
+        let sent = 0;
+        for (const chunk of chunks) {
+          sent += chunk.length;
+          setProgress(`Importing ${sent} of ${records.length}`);
+          const part = await stallionsApi.importRoster({ ...base, rows: chunk });
+          parts.push(withFileRows(part, sent - chunk.length, file.format));
+        }
+        setSummary(sumImportSummaries(parts));
+      }
     } catch (err) {
+      if (parts.length) setSummary(sumImportSummaries(parts));
       const failed = err instanceof ApiError && err.code === "import_failed";
       const message = err instanceof Error ? err.message : "The import couldn't be finished.";
       setError(failed ? `${message} Posting the same file again is safe.` : message);
     } finally {
       setBusy(false);
+      setProgress("");
     }
   }
 
   const previewKeys = file?.preview.length ? Object.keys(file.preview[0]).slice(0, 6) : [];
-  const errorRows = summary?.results.filter((row) => row.status === "error") ?? [];
+  const failedRows = summary?.results.filter((row) => row.status === "error" || row.photo === "failed") ?? [];
 
   return (
     <div className="st-page">
@@ -166,10 +216,20 @@ export default function ImportAdmin() {
             These fill any row that doesn't set its own source. A row can still override them. Photo columns are sent as they are in the file:
             photo_url, photo_credit, photo_license_url, photo_page_url, photo_source.
           </p>
+          <div className="st-photo-options">
+            <GlassToggle label="Copy photos to Stayblz" checked={rehostPhotos} disabled={busy} onChange={setRehostPhotos} />
+            <GlassToggle label="Replace stored photos" checked={overrideStoredPhotos} disabled={busy} onChange={setOverrideStoredPhotos} />
+          </div>
+          <p className="st-muted">Copying stores each photo on Stayblz. Replacing changes a photo that is already stored. An owner's own photo stays.</p>
           <label className="st-check st-confirm">
             <input type="checkbox" checked={attest} disabled={busy} onChange={(e) => setAttest(e.target.checked)} />
             These details come from public farm information
           </label>
+          {progress && (
+            <p className="st-count-line" role="status">
+              {progress}
+            </p>
+          )}
           {error && (
             <p className="st-alert is-error" role="alert">
               {error}
@@ -198,37 +258,27 @@ export default function ImportAdmin() {
             <button
               type="button"
               className="btn btn-quiet"
-              disabled={!errorRows.length}
+              disabled={!failedRows.length}
               onClick={() => {
-                const lines = ["row,status,message", ...errorRows.map((row) => [row.row, row.status, row.message ?? ""].map((cell) => csvCell(String(cell))).join(","))];
+                const lines = ["row,status,message", ...failedRows.map((row) => [row.row, row.photo === "failed" ? "failed" : row.status, failReason(row)].map((cell) => csvCell(String(cell))).join(","))];
                 downloadText("stallion-import-errors.csv", `${lines.join("\n")}\n`);
               }}
             >
               Download errors
             </button>
           </div>
-          {summary.results.length > 0 && (
-            <div className="st-table-wrap">
-              <table className="st-table">
-                <caption className="st-sr">Every row</caption>
-                <thead>
-                  <tr>
-                    <th>Row</th>
-                    <th>Result</th>
-                    <th>Detail</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.results.map((row) => (
-                    <tr key={`${row.row}-${row.status}`}>
-                      <td>{row.row}</td>
-                      <td>{STATUS_LABEL[row.status] ?? row.status}</td>
-                      <td>{row.message ?? ""}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          {failedRows.length > 0 && (
+            <>
+              <h3 className="st-import-fails-title">Rows that failed</h3>
+              <ul className="st-import-fails" aria-label="Rows that failed">
+                {failedRows.map((row) => (
+                  <li key={`${row.row}-${row.status}-${row.photo ?? ""}`}>
+                    <span>Row {row.row}</span>
+                    <span>{failReason(row)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
       )}
