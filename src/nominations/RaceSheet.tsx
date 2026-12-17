@@ -43,6 +43,7 @@ export default function RaceSheet() {
   }, [raceId, attempt]);
 
   useEffect(() => {
+    if (race?.seedOnly === true) return;
     let live = true;
     Promise.all([nominationsApi.mySchedule("month"), nominationsApi.mySchedule("unpaid")])
       .then(([monthRows, unpaidRows]) => {
@@ -61,7 +62,30 @@ export default function RaceSheet() {
     return () => {
       live = false;
     };
-  }, [raceId]);
+  }, [raceId, race?.seedOnly]);
+
+  useEffect(() => {
+    if (race?.seedOnly !== true) return;
+    let live = true;
+    nominationsApi
+      .scheduleBrowse()
+      .then((rows) => {
+        if (!live) return;
+        const seen = new Set<string>();
+        setMine(
+          rows.filter((item) => {
+            const key = `${item.deadlineId}`;
+            if (item.raceId !== raceId || !item.deadlineId || isPaid(item.paymentStatus) || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          }),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [raceId, race?.seedOnly]);
 
   async function sendReport() {
     const text = message.trim();
@@ -138,6 +162,7 @@ export default function RaceSheet() {
             {race.deadlines.map((deadline, index) => (
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">
                 <DeadlineFacts {...deadline} />
+                {race.seedOnly ? null : (
                 <div className="nom-pay-row">
                   <PayActions secondary raceId={raceId} deadlineId={deadline.id} payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
                   {index === 0 ? (
@@ -148,6 +173,7 @@ export default function RaceSheet() {
                     />
                   ) : null}
                 </div>
+                )}
                 <SourceLine label={deadline.sourceLabel} url={deadline.sourceUrl} verifiedOn={deadline.lastVerifiedOn} line={deadline.sourceLine} />
               </li>
             ))}
