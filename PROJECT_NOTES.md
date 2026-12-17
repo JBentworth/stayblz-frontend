@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: An unpublished purse shows as a dashed "Est. purse ~$450,000" with "Based on 2024–2026" when the API sends `purseEstimate`. No estimate hides the purse.
 - 2026-12-17: A shop card shows the stakes name, track, date or trials and final, distance, grade, added money, estimated purse, plain eligibility, due now, and the selected horse. See stakes details opens the schedule, trials, conditions, late fees, a verified payee, and the official book or program. A missing fact stays off the card.
 - 2026-12-17: Selecting a horse on the shop no longer hides the other races. Each card adds Eligible, Not eligible with the reason, or Check eligibility, plus what is paid and the next due installment. A program URL is View official program. Unknown date, distance, and conditions stay off the card.
 - 2026-12-17: Shop groups and the track header show Watch on STAYBLZ TV when the API sends a channel. A live channel opens `/tv?live=`, and the button carries a Live now dot. Otherwise it opens that channel's replays. Official live stream is a second link, only when the track published one. Both stay hidden when neither exists.
