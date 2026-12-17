@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { photoSrc } from "../src/nominations/HubPhoto";
 
 // vercel.json allows exactly one inline script by hash. Editing the theme script in
 // index.html without updating the hash would blank the theme in production.
@@ -43,12 +44,44 @@ test("every page is sent with the protective headers", () => {
   expect(h["content-security-policy"]).toContain("https://js.stripe.com");
   expect(h["content-security-policy"]).not.toMatch(/connect-src[^;]*\*/);
   // Stallion roster photos are rehosted on this project's public Storage bucket.
-  // Track photos are Commons thumbnails, so upload.wikimedia.org is allowed. Other hosts stay out.
+  // Track photos are Commons Special:FilePath links (they redirect to upload.wikimedia.org) plus one Flickr file.
   expect(h["content-security-policy"]).toContain("https://sxeienenawvnysnrtgyd.supabase.co");
   expect(h["content-security-policy"]).toContain("https://upload.wikimedia.org");
+  expect(h["content-security-policy"]).toContain("https://commons.wikimedia.org");
+  expect(h["content-security-policy"]).toContain("https://live.staticflickr.com");
   // The framed share card is a same-origin image (/api/og/...), so img-src 'self' already allows it.
   expect(h["content-security-policy"]).toMatch(/img-src 'self'/);
   expect(h["content-security-policy"]).toContain("form-action 'self'");
+});
+
+function imgSrcAllows(policy: string, url: string): boolean {
+  const directive = policy.split(";").map((part) => part.trim()).find((part) => part.startsWith("img-src "));
+  const sources = (directive ?? "").slice("img-src ".length).split(/\s+/);
+  const host = new URL(url).host;
+  return sources.some((source) => {
+    if (!source.startsWith("https://")) return false;
+    const pattern = source.slice("https://".length);
+    if (pattern.startsWith("*.")) {
+      const rest = pattern.slice(2);
+      return host === rest || host.endsWith(`.${rest}`);
+    }
+    return host === pattern;
+  });
+}
+
+test("hub photo URLs are hosts img-src already allows", () => {
+  // These are the shapes the live seed sends. A blocked host makes the image error,
+  // and the directory and the track page then paint the pastel initials.
+  const policy = siteHeaders()["content-security-policy"];
+  const samples = [
+    "https://commons.wikimedia.org/wiki/Special:FilePath/University_of_Louisville_marching_band,_Churchill_Downs_Twin_Spires.jpg?width=960",
+    "https://live.staticflickr.com/1263/1309779298_324d835ffb_b.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/Churchill_Downs_-_Louisville_Kentucky.jpg/960px-Churchill_Downs_-_Louisville_Kentucky.jpg",
+  ];
+  for (const url of samples) {
+    const shown = photoSrc(url);
+    expect(imgSrcAllows(policy, shown), shown).toBe(true);
+  }
 });
 
 test("the CSP lets in Stripe's card fields and nothing else new", () => {
