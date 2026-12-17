@@ -130,7 +130,9 @@ export type RaceSummary = {
   purseEstimatedCents: number | null;
   formUrl: string;
   distance: string;
-  deadlines: { dueOn: string | null; label: string; kind: EventKind }[];
+  raceDateStart: string | null;
+  nextDeadlineId: string;
+  deadlines: { id: string; dueOn: string | null; label: string; kind: EventKind; amountCents: number | null; viewerStatus: string }[];
   events: { dueOn: string | null; label: string; kind: EventKind }[];
 };
 
@@ -655,7 +657,17 @@ function raceSummary(value: unknown): RaceSummary {
         kind,
       };
     });
-  const deadlines = dated(list(pick(raw, ["deadlines"])));
+  const deadlines = list(pick(raw, ["deadlines"])).map((item) => {
+      const row = bag(item);
+      return {
+        id: str(pick(row, ["id", "deadlineId", "deadline_id"])),
+        dueOn: str(pick(row, ["dueOn", "due_on", "on", "date"])) || null,
+        label: str(pick(row, ["label", "name"])) || "Payment",
+        kind: eventKindFrom(pick(row, ["kind", "eventKind", "event_kind"]), pick(row, ["type", "eventType", "event_type"])),
+        amountCents: num(pick(row, ["amountCents", "amount_cents"])),
+        viewerStatus: str(pick(row, ["viewerStatus", "viewer_status"])),
+      };
+    });
   const events = dated(list(pick(raw, ["events"])));
   const regionRows = list(pick(raw, ["regions"])).map(bag);
   const regionIds = list(pick(raw, ["regionIds", "region_ids"])).map((item) => str(item)).filter(Boolean);
@@ -686,6 +698,8 @@ function raceSummary(value: unknown): RaceSummary {
     purseEstimatedCents: listedPurse(raw).estimated,
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
     distance: str(raw.distance),
+    raceDateStart: str(pick(raw, ["raceDateStart", "race_date_start"])) || null,
+    nextDeadlineId: str(pick(next, ["id", "deadlineId", "deadline_id"])),
     deadlines,
     events,
   };

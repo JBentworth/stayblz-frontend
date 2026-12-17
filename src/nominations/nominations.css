@@ -1112,6 +1112,40 @@ a.nom-year-strip {
   background: var(--gx-surface-strong);
 }
 .nom-stake-card { overflow: hidden; padding: 0 0 12px; }
+.nom-stakes { padding-bottom: calc(24px + var(--gx-tabbar-space, 86px)); max-width: 100%; overflow-x: hidden; }
+.nom-filter-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.nom-filter-chips button {
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 45%, transparent);
+  background: var(--gx-accent-soft);
+  color: var(--gx-text);
+  padding: 0 14px;
+  font: inherit;
+}
+.nom-shop-track { display: grid; gap: 10px; min-width: 0; }
+.nom-shop-track > h2 { margin: 8px 0 0; font-size: 1.2rem; }
+.nom-shop-bucket { display: grid; gap: 8px; }
+.nom-shop-bucket h3 { margin: 0; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gx-muted); }
+.nom-shop-bucket ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nom-shop-card { display: grid; gap: 6px; padding: 14px; min-width: 0; }
+.nom-shop-card h3 { margin: 0; font-size: 1.25rem; line-height: 1.2; }
+.nom-shop-card h3 a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.nom-shop-card p { margin: 0; overflow-wrap: anywhere; }
+.nom-shop-due { font-weight: 750; color: var(--gx-accent); }
+.nom-shop-schedule { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.nom-shop-schedule li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding-top: 6px;
+  border-top: 1px solid var(--gx-border, transparent);
+}
+@media (min-width: 768px) {
+  .nom-shop-bucket ol { grid-template-columns: 1fr 1fr; }
+}
 .nom-stake-card .nom-horse,
 .nom-stake-card .nom-meta { padding-inline: 12px; }
 
