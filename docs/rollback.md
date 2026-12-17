@@ -1,5 +1,23 @@
 # Rollback
 
+## Getting Started activation sheets
+
+Added 2026-12-17 on top of main `d61edf148aeaa4f713f3c8b15f2abe52385d766e`. The Share a horse or invite someone tile no longer links to `/dashboard` or opens another tab. Follow a horse, Turn on alerts, and Share & Invite open frosted sheets on `/dashboard`. Copy, text, native share, and a followed horse check the tile off in this browser. Events post to `POST /api/dashboard/growth/events` and a 404 is ignored. Alert switches save `PATCH /api/my-racing/preferences` (`entry_alerts`, `result_alerts`, `workout_alerts`) and `POST /api/notifications/settings` (`racing`, `community`, `horse_discovery`, plus the account switch). There is no flag and no schema in this app. To take it down, revert this pull request. Main before the branch is `d61edf148aeaa4f713f3c8b15f2abe52385d766e`.
+
+Event body:
+
+```json
+{
+  "event": "onboarding_strip_viewed | onboarding_step_clicked | onboarding_step_completed | onboarding_share_completed | onboarding_alerts_enabled | onboarding_horse_followed | onboarding_dismissed",
+  "stepKey": "share_or_invite",
+  "channel": "copy",
+  "surface": "dashboard",
+  "completedCount": 2
+}
+```
+
+`stepKey` and `channel` are null when that event has neither. `surface` is `dashboard`. `completedCount` is how many checklist steps are done after the action.
+
 ## Share Horse sheet and Getting Started strip polish
 
 Added 2026-12-17 on top of main `800561fcefd1d18040fda4817692e2c356e59260`. Fixes Share Horse modal desktop width and mobile 390px viewport fit, removes green label and duplicate title, adds copy link bar and glass Post to the Feed button, and compacts the dashboard Getting Started checklist into a slim frosted-glass strip above Overview. No backend or schema changes. To roll back, revert this pull request or deploy `800561fcefd1d18040fda4817692e2c356e59260`.
