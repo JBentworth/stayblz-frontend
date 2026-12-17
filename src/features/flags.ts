@@ -45,6 +45,8 @@ export type FeatureFlags = {
   nominationMail: boolean;
   /** Admin track photo upload. On only when /api/features sends trackPhotoUpload true. */
   trackPhotoUpload: boolean;
+  /** Bank linking. On only when /api/features sends bankLink true. */
+  bankLink: boolean;
   /** Collections assistant. On only when /api/features sends aiCollections true. */
   aiCollections: boolean;
 };
@@ -75,6 +77,7 @@ const OFF: FeatureFlags = {
   nominationsHub: false,
   nominationMail: false,
   trackPhotoUpload: false,
+  bankLink: false,
   aiCollections: false,
 };
 

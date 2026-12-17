@@ -1,5 +1,9 @@
 # Rollback
 
+## Bank linking
+
+Bank & profitability appears on Barn office only when `GET /api/features` sends `bankLink: true`. A missing key hides the section and `/workspace/billing/bank` falls through to the rest of billing. Link uses Plaid Link. Refresh, unlink, categories, and the CSV download call `/api/workspace/billing/bank`. The access token never reaches this app. There is no schema here. To take the screen down, turn `FEATURE_BANK_LINK` off on the API or revert this pull request.
+
 ## Stable switcher
 
 The Stable workspace section lists every stable returned by `GET /api/workspaces` and stores the choice in this browser at `stayblz.stable.<user id>`. The menu is drawn on the page, outside the scrolling sidebar, so a tap can reach another barn. One stable shows "Create or join a stable", which opens `/stables`. There is no flag and no schema. To take it down, revert this pull request.
