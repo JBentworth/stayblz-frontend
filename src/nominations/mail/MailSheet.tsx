@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useFeatures } from "../../features/flags";
 import { ApiError } from "../../api";
 import { runPaidAction } from "../../components/billing/PaymentMethodRequired";
+import { PaidFeatureRecord, usePaidFeature } from "../../components/billing/PaidFeature";
 import { FINAL_PAYMENT, mailedStatus, mailQuote, money, startMail, type MailQuote } from "./api";
 
 type Horse = { id: string; name: string };
@@ -75,6 +76,7 @@ function MailSheet({
   const [step, setStep] = useState<"horse" | "review" | "breakdown">(horses.length > 1 ? "horse" : "review");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const paid = usePaidFeature("postgrid_mail");
   const [error, setError] = useState("");
   const horse = horses.find((item) => item.id === horseId) ?? horses[0];
 
@@ -83,6 +85,10 @@ function MailSheet({
     setBusy(true);
     setError("");
     try {
+      if (!(await paid.ensure())) {
+        setBusy(false);
+        return;
+      }
       const started = await runPaidAction(() => startMail(horse.id, raceId, new Date().toISOString()));
       if (started.checkoutUrl) {
         window.location.assign(started.checkoutUrl);
@@ -159,6 +165,7 @@ function MailSheet({
               <span className="nom-mail-switch" aria-hidden="true"><i /></span>
               <span>{FINAL_PAYMENT}</span>
             </button>
+            <PaidFeatureRecord feature={paid.feature} />
             {error ? <p role="alert">{error}</p> : null}
             <button type="button" className="nom-btn nom-btn-glass" onClick={() => void pay()} disabled={busy || !agreed}>
               {busy ? "Opening payment…" : `Pay ${money(quote.total)}`}

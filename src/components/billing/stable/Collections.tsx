@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { ApiError } from "../../../api";
 import { runPaidAction } from "../PaymentMethodRequired";
+import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { money } from "../billingApi";
 import { useLoad } from "../useLoad";
+import { useFeatures } from "../../../features/flags";
 import { useStableBilling, type CollectionChase, type CollectionSettings } from "./stableBillingApi";
+import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 
 const BUCKETS = [
   { id: "current", label: "Current" },
@@ -38,6 +42,7 @@ function Toggle({ pressed, label, onClick }: { pressed: boolean; label: string; 
 
 export default function Collections() {
   const billing = useStableBilling();
+  const flags = useFeatures();
   const board = useLoad(() => billing.collections(), [billing]);
   const [clientId, setClientId] = useState("");
   const [tone, setTone] = useState<(typeof TONES)[number]["id"]>("friendly");
@@ -46,6 +51,8 @@ export default function Collections() {
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [channel, setChannel] = useState<"email" | "sms">("email");
+  const [needPay, setNeedPay] = useState(false);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [promiseOn, setPromiseOn] = useState("");
@@ -53,6 +60,8 @@ export default function Collections() {
   const [note, setNote] = useState("");
   const [taskOn, setTaskOn] = useState("");
 
+  const paid = usePaidFeature("ai_collections");
+  const texting = usePaidFeature("sms");
   const data = board.data;
   const selected = data?.chase.find((row) => row.clientId === clientId) ?? null;
 
@@ -83,6 +92,7 @@ export default function Collections() {
     await run("settings", async () => {
       const turningOn = next.enabled && !data?.settings.enabled;
       if (turningOn) {
+        if (!(await paid.ensure())) return;
         await runPaidAction(() => billing.collectionSettings(next));
       } else {
         await billing.collectionSettings(next);
@@ -171,15 +181,34 @@ export default function Collections() {
             Message
             <textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={6} />
           </label>
-          <p className="bl-muted">{data.settings.sms ? "Text is available." : "Text isn't set up for this barn. This sends as email after you tap Send."}</p>
+          {flags.sms ? (
+            <>
+              <SmsNotice />
+              <PaidFeatureRecord feature={texting.feature} />
+              <div className="col-tones" role="group" aria-label="How to send">
+                <button type="button" aria-pressed={channel === "email"} onClick={() => setChannel("email")}>Email</button>
+                <button type="button" aria-pressed={channel === "sms"} onClick={() => setChannel("sms")}>Text</button>
+              </div>
+            </>
+          ) : (
+            <p className="bl-muted">This sends as email after you tap Send.</p>
+          )}
+          <SmsPayLink show={needPay} />
           <button
             type="button"
             className="col-go"
             disabled={!draft.trim() || busy === "send"}
             onClick={() => void run("send", async () => {
-              await billing.collectionSend({ clientId: selected.clientId, body: draft });
-              setNotice(`Reminder saved for ${selected.clientName}.`);
-              await board.reload();
+              setNeedPay(false);
+              try {
+                if (flags.sms && channel === "sms" && !(await texting.ensure())) return;
+                await billing.collectionSend({ clientId: selected.clientId, body: draft, channel: flags.sms ? channel : "email" });
+                setNotice(channel === "sms" && flags.sms ? `Text saved for ${selected.clientName}.` : `Reminder saved for ${selected.clientName}.`);
+                await board.reload();
+              } catch (caught) {
+                if (smsBlock(caught) || (caught instanceof ApiError && caught.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
+                throw caught;
+              }
             })}
           >
             Send
@@ -266,6 +295,7 @@ export default function Collections() {
 
       <section className="col-panel gx-glass" aria-labelledby="col-auto">
         <h3 id="col-auto">Autopilot</h3>
+        <PaidFeatureRecord feature={paid.feature} />
         <p>Off until you turn it on. You still review each draft above. Quiet hours are {settings.quietStartHour}:00 to {settings.quietEndHour}:00.</p>
         <div className="col-tones" role="group" aria-label="Autopilot">
           <Toggle pressed={settings.enabled} label={settings.enabled ? "Autopilot on" : "Autopilot off"} onClick={() => void saveSettings({ ...settings, enabled: !settings.enabled })} />

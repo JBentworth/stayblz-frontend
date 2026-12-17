@@ -7,6 +7,7 @@ Existing application source remains in place; this setup does not rebuild the ap
 
 ## Agreed decisions
 - 2026-12-17: `/auctions` lists Thoroughbred and Quarter Horse sales from `GET /api/auction/sales`, with breed and date filters. A hip count shows only when the API sends one. The official catalog link is the house's own page.
+- 2026-12-17: A paid feature shows its Stayblz price, sends the person to add a card or bank account when none is on file, and saves an explicit approval before it runs. Texting, bank linking, collections autopilot, and mailed nominations use that sheet. The approval line stays after the first yes.
 - 2026-12-17: Barn office opens on a books dashboard. Period pills are 30 days, 90 days, year to date, and all time. Profit uses linked bank transactions when they exist, and collected payments otherwise. Expenses stay blank until a bank is connected. No new table.
 - 2026-12-17: Link your bank stays disabled until the owner checks the Plaid consent line. The box starts unchecked. Privacy Policy opens `/privacy`.
 - 2026-12-17: Barn office shows Bank & profitability only when `bankLink` is true. Link your bank uses Plaid Link. The access token stays on the API. One stable's books are income, expenses, and net, with a CSV download.
@@ -21,6 +22,8 @@ Existing application source remains in place; this setup does not rebuild the ap
 - 2026-11-01: User requested a new public landing/login/sign-up design using forest green, warm gold, and cream, with racing summaries inspired by the supplied Equibase content reference. Design and interactions first; auth implementation follows separately.
 
 ## Verified implementation
+2026-12-17: Paid-feature approval is a glass sheet. One gradient action is Approve & continue, and it stays off until the price is checked and a payment method is on file. Without a method, the sheet links to `/billing/methods?returnTo=&feature=`, which shows Return to the feature once a method is saved. A barn text asks for that approval before it sends.
+- 2026-12-17: Barn office can text a client or an open invoice when `sms` is true. The screen shows the barn's number, or that none is assigned, and the Stayblz per-segment price. A missing card opens Billing methods. Needs the API branch `cursor/paid-feature-consent-1c92`.
 - 2026-12-17: `/inventory/:id` follows the My Horses hero and glass cards. Status is one pill that opens a short list. Call and email sit on the Client card. Sections scroll in one strip. Needs the API branch `cursor/inventory-trainer-fa06`.
 - 2026-12-17: Invoices shows a Collections chip only when `aiCollections` is true. The chip is hidden when the flag is off. Aging, a review-before-send draft, and Autopilot sit on that view. Needs the API branch `cursor/ai-collections-fa06`.
 - 2026-12-17: Change photo is on a track page for an admin when `trackPhotoUpload` is true. The sheet is glass, the controls are at least 44px, and it accepts JPG, PNG, and WebP up to 10 MB with an optional credit and source link. The info mark stays off when credit is null. Not checked: a real phone.
