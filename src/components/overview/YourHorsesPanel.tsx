@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import HorseShareSheet from "../../share/HorseShareSheet";
+import { previewFromHorse } from "../../share/horseLinks";
 import LoadNotice from "../load/LoadNotice";
 import { clock } from "../stayblz-data/formfavUi";
 import type { RaceWhere } from "../stayblz-data/formfavApi";
@@ -40,6 +42,7 @@ export default function YourHorsesPanel({
 }) {
   const { data, error, loading, retry } = useRaceWatch(version);
   const [filter, setFilter] = useState<Filter>("all");
+  const [share, setShare] = useState<WatchHorse | null>(null);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSE_KEY) === "1";
@@ -140,6 +143,9 @@ export default function YourHorsesPanel({
                     <Link className="gd-yh-name" to={watchHref(h)}>
                       {h.name}
                     </Link>
+                    <button type="button" className="gd-yh-share" aria-label={`Share ${h.name}`} onClick={() => setShare(h)}>
+                      <ShareGlyph />
+                    </button>
                     {next && <span className="gd-tag gd-tag-entered">Entered</span>}
                     {isNew && finish && <span className="gd-tag gd-tag-new">New</span>}
                   </div>
@@ -214,10 +220,35 @@ export default function YourHorsesPanel({
       )}
       {!collapsed && (
         <p className="gd-footnote">
-          Green: won · Gold: 2nd or 3rd · Grey: unplaced. Race data: US &amp; Canada, last 30 days and the next 2.
+          Won, placed, and unplaced use the accent, gold, and grey marks. Race data: US &amp; Canada, last 30 days and the next 2.
         </p>
       )}
+      {share && (
+        <HorseShareSheet
+          horse={previewFromHorse({
+            name: share.name,
+            trainer: share.race?.trainer,
+            communityHorseId: share.lists.find((list) => list.kind === "owned")?.id ?? null,
+            source: share.lists.some((list) => list.kind === "owned") ? "community" : share.raceData ? "formfav" : "manual",
+            formfav: share.raceData,
+            starts: share.race?.starts,
+            wins: share.race?.wins,
+            places: share.race?.places,
+            logCount: share.race?.recent.length,
+          })}
+          campaign="dashboard_horse"
+          onClose={() => setShare(null)}
+        />
+      )}
     </div>
+  );
+}
+
+function ShareGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7" />
+    </svg>
   );
 }
 

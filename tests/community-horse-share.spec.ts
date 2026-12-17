@@ -96,7 +96,10 @@ async function mockApp(page: Page, posts: unknown[] = [post()]) {
 test("My horses: sharing a private horse asks to make it visible, then posts it with the caption", async ({ page }) => {
   const state = await mockApp(page);
   await page.goto("/account/horses");
-  await page.getByRole("button", { name: "Share Midnight Runner to the Feed" }).click();
+  await page.getByRole("button", { name: "Share Midnight Runner", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Share Midnight Runner" });
+  await expect(sheet.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Post to the Feed" }).click();
   const dialog = page.getByRole("dialog", { name: "Share Midnight Runner to the Feed" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText("Only you can see this horse.")).toBeVisible();

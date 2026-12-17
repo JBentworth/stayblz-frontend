@@ -9,13 +9,15 @@ import type { DashOpen } from "../components/overview/DashboardDialogs";
 import type { OverviewRace, OverviewResult, RaceWhere } from "../components/stayblz-data/formfavApi";
 import { clock, pct, regionName } from "../components/stayblz-data/formfavUi";
 import { dateLabel } from "../components/racing/format";
-import ProfileNudge from "../components/account/ProfileNudge";
+import { GettingStarted, InviteShareCard, SinceLastVisit } from "../components/overview/GrowthCards";
+import TrackMenu from "../components/overview/TrackMenu";
 import { useAuth } from "../auth";
 import { usDistance } from "../components/stayblz-data/usDistance";
 import UpcomingCard from "../nominations/UpcomingCard";
 import LoadNotice from "../components/load/LoadNotice";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
+import "../components/overview/growth.css";
 import { RACE_HORSES_PATH } from "../components/virtual/api";
 import { fmt, fmtTime, zoneAbbr, zoneDateInput } from "../appTime";
 
@@ -354,7 +356,7 @@ export default function Dashboard() {
 
   return (
     <div className="gd">
-      <ProfileNudge />
+      <GettingStarted />
       {/* ---------- Hero ---------- */}
       <header className="gd-hero gx-glass">
         <div className="gd-hero-main">
@@ -396,19 +398,7 @@ export default function Dashboard() {
           <span>{statusText}</span>
         </div>
         <div className="gd-toolbar-controls">
-          <label className="gd-select">
-            <span>Track</span>
-            <select aria-label="Filter overview by track" value={track} onChange={(e) => setTrack(e.target.value)}>
-              <option value="">All tracks</option>
-              {track && !trackOptions.some((t) => t.slug === track) && <option value={track}>{track}</option>}
-              {trackOptions.map((t) => (
-                <option key={t.slug} value={t.slug}>
-                  {t.name ?? t.slug}
-                  {t.country ? ` (${t.country.toUpperCase()})` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <TrackMenu value={track} tracks={trackOptions} onChange={setTrack} />
           <button
             type="button"
             className={`gd-btn${race.refreshing || notesRefreshing ? " is-busy" : ""}`}
@@ -446,6 +436,7 @@ export default function Dashboard() {
       <div className="gd-layout">
         <div className="gd-primary">
           <UpcomingCard />
+          <SinceLastVisit />
           <Section
             id="your-horses"
             number="01"
@@ -642,6 +633,8 @@ export default function Dashboard() {
             </Link>
           </section>
 
+          <InviteShareCard />
+
           <section className="gd-card gx-glass" aria-labelledby="gd-quick">
             <div className="gd-card-head">
               <h2 id="gd-quick">Quick links</h2>
@@ -714,7 +707,9 @@ export default function Dashboard() {
             </p>
             <p>
               You can use follows, notes, and personal messages without joining
-              a stable. Automatic alerts are not active yet.
+              a stable. Choose{" "}
+              <Link to="/account/notifications">bell and Web Push alerts</Link> in{" "}
+              <Link to="/my-racing?tab=alerts">Alert settings</Link>.
             </p>
           </section>
         </aside>

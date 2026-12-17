@@ -14,7 +14,12 @@ export default function Login() {
   const location = useLocation();
   const state = location.state as { destination?: unknown; intent?: unknown } | null;
   const mode = location.pathname === "/signup" ? "signup" : "login";
-  const destination = allowedDestination(state?.destination) ? state!.destination as string : "/dashboard";
+  const queryReturn = new URLSearchParams(location.search).get("returnTo") ?? "";
+  const destination = allowedDestination(state?.destination)
+    ? (state!.destination as string)
+    : allowedDestination(queryReturn)
+      ? queryReturn
+      : "/dashboard";
   const intent = typeof state?.intent === "string" ? state.intent.slice(0, 150) : "";
 
   return (
@@ -37,12 +42,15 @@ export default function Login() {
             mode={mode}
             destination={destination}
             intent={intent}
-            onModeChange={(next) =>
+            onModeChange={(next) => {
+              const kept = new URLSearchParams(attributionSearch(location.search));
+              if (allowedDestination(destination) && destination !== "/dashboard") kept.set("returnTo", destination);
+              const search = kept.toString();
               navigate(
-                { pathname: next === "signup" ? "/signup" : "/login", search: attributionSearch(location.search) },
+                { pathname: next === "signup" ? "/signup" : "/login", search: search ? `?${search}` : "" },
                 { replace: true, state: { destination, intent } },
-              )
-            }
+              );
+            }}
           />
         </div>
       </div>

@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import HorseShareSheet from "../../share/HorseShareSheet";
+import { previewFromHorse } from "../../share/horseLinks";
 import { useConfirm } from "../ui/Confirm";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
@@ -78,6 +80,7 @@ export default function VirtualHorseDetail({
   const [stats, setStats] = useState<StatsTarget | null>(null);
   // A runner opened from one of this horse's races (its own races open the race again).
   const [runner, setRunner] = useState<{ name: string; code: IndexCode } | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     const c = new AbortController();
@@ -242,6 +245,7 @@ export default function VirtualHorseDetail({
           </dl>
         </div>
         <div className="vs-detail-actions">
+          <button type="button" className="vs-btn vs-share-detail" onClick={() => setSharing(true)}>Share</button>
           {sourceLink && <Link className="vs-btn" to={sourceLink}>View profile</Link>}
           {horse.source === "manual" && horse.canRemove && (
             <button type="button" className="vs-btn" onClick={() => setEditing(true)}>Edit details</button>
@@ -393,6 +397,29 @@ export default function VirtualHorseDetail({
             <ManualHorseForm initial={horse} busy={busy} submitLabel="Save" locked={linked} onSubmit={(input) => void saveHorse(input)} />
           </Modal>
         </TopLayer>
+      )}
+      {sharing && (
+        <HorseShareSheet
+          horse={previewFromHorse({
+            name: horse.name,
+            breed: horse.breed,
+            sex: horse.sex,
+            foaledYear: horse.foaledYear,
+            color: horse.color,
+            sire: horse.sire,
+            dam: horse.dam,
+            trainer: horse.trainer,
+            coverImageId: community?.coverImageId,
+            communityHorseId: horse.communityHorseId,
+            racingHorseId: horse.source === "formfav" ? null : horse.racingHorseId,
+            source: horse.source,
+            formfav: horse.source === "formfav" || horse.formfav ? { name: horse.formfav?.name || horse.name, code: horse.formfav?.code || "gallops" } : null,
+            starts: data.raceData?.horse?.starts ?? null,
+            wins: data.raceData?.horse?.wins ?? null,
+            places: data.raceData?.horse?.places ?? null,
+          })}
+          onClose={() => setSharing(false)}
+        />
       )}
     </div>
   );

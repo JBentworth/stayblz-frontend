@@ -268,7 +268,8 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await expect(desk).not.toContainText("1207m");
   await expect(desk).not.toContainText("1609m");
   // The track filter is sent to the server.
-  await page.getByRole("combobox", { name: "Filter overview by track" }).selectOption("woodbine");
+  await page.getByRole("combobox", { name: "Filter overview by track" }).click();
+  await page.getByRole("option", { name: /Woodbine/ }).click();
   await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toHaveCount(0);
   await expect.poll(() => overviewRequests.some((u) => new URL(u).searchParams.get("track") === "woodbine")).toBe(true);
   await desk.getByRole("button", { name: /Autumn Mile/ }).click();
@@ -276,7 +277,8 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await expect(dialog).toContainText("Autumn Mile");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Filter overview by track" }).selectOption("");
+  await page.getByRole("combobox", { name: "Filter overview by track" }).click();
+  await page.getByRole("option", { name: "All tracks" }).click();
 
   await desk.getByRole("button", { name: "Results", exact: true }).click();
   await expect(desk.getByRole("button", { name: "Fast Fox", exact: true })).toBeVisible();
