@@ -126,8 +126,7 @@ export default function HorseShareSheet({
                   key={item.id}
                   className="hs-btn"
                   href={socialHref(item.id, horse, sharerId, campaign)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  target="_blank" rel="noopener noreferrer"
                   onClick={() => counted(item.id)}
                 >
                   <span aria-hidden="true"><ShareMark id={item.id} /></span>
