@@ -264,7 +264,7 @@ export function HorseCard({
           {showOwnerTools && (onEdit || onShare) && (
             <span className="cm-horse-tools">
               {onShare && (
-                <button type="button" className="cm-icon-btn" onClick={onShare} aria-label={`Share ${horse.name} to the Feed`} title="Share to Feed">
+                <button type="button" className="cm-icon-btn" onClick={onShare} aria-label={`Share ${horse.name}`} title="Share">
                   <Icon.Share />
                 </button>
               )}

@@ -6,6 +6,8 @@ import PublicHorsesPanel from "./PublicHorsesPanel";
 // Race data (Stayblz Data's FormFav code) loads only when Public horses is opened.
 const RacingHorsesPanel = lazy(() => import("./RacingHorsesPanel"));
 import AddVirtualHorseDialog, { initials } from "./AddVirtualHorseDialog";
+import HorseShareSheet from "../../share/HorseShareSheet";
+import { previewFromHorse } from "../../share/horseLinks";
 import VirtualHorseDetail from "./VirtualHorseDetail";
 import { SOURCE_LABELS, dayLabel, useVirtualApis, type VirtualApi, type VirtualListHorse, type VirtualMode } from "./api";
 import "./virtual.css";
@@ -200,6 +202,7 @@ function VirtualHorseList({
   const [reload, setReload] = useState(0);
   const [filter, setFilter] = useState("");
   const [adding, setAdding] = useState(false);
+  const [share, setShare] = useState<VirtualListHorse | null>(null);
 
   useEffect(() => {
     const c = new AbortController();
@@ -257,12 +260,23 @@ function VirtualHorseList({
       ) : (
         <ul className="vs-cards">
           {shown.map((h) => (
-            <li key={h.id}>
+            <li key={h.id} className="vs-card-wrap">
               <button type="button" className="vs-card" onClick={() => onOpen(h.id)}>
                 <span className="vs-avatar" aria-hidden="true">
                   {h.live?.coverImageId ? <img src={horseImageUrl(h.live.coverImageId)} alt="" loading="lazy" /> : initials(h.name)}
                 </span>
                 {h.source === "formfav" ? <RaceCardBody h={h} /> : <CardBody h={h} />}
+              </button>
+              <button
+                type="button"
+                className="vs-share"
+                aria-label={`Share ${h.name}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setShare(h);
+                }}
+              >
+                <ShareGlyph />
               </button>
             </li>
           ))}
@@ -271,6 +285,31 @@ function VirtualHorseList({
       {ownCount >= 300 && <p className="vs-muted">This list is full (300 horses, not counting race horses). Remove some to add more.</p>}
       {raceCount >= 300 && <p className="vs-muted">You're tracking the most race horses a list can hold (300). Remove some to track others.</p>}
 
+      {share && (
+        <HorseShareSheet
+          horse={previewFromHorse({
+            name: share.name,
+            breed: share.breed,
+            sex: share.sex,
+            foaledYear: share.foaledYear,
+            color: share.color,
+            sire: share.sire,
+            dam: share.dam,
+            trainer: share.race?.trainer ?? share.trainer,
+            coverImageId: share.live?.coverImageId,
+            communityHorseId: share.communityHorseId,
+            racingHorseId: share.source === "formfav" ? null : share.racingHorseId,
+            source: share.source,
+            formfav: share.source === "formfav" || share.formfav ? { name: share.formfav?.name || share.name, code: share.formfav?.code || "gallops" } : null,
+            starts: share.race?.starts ?? share.live?.starts,
+            wins: share.race?.wins ?? share.live?.wins,
+            places: share.race?.places ?? share.live?.places,
+            earningsCents: share.live?.earningsCents,
+            logCount: share.counts.races,
+          })}
+          onClose={() => setShare(null)}
+        />
+      )}
       {adding && (
         <AddVirtualHorseDialog
           client={client}
@@ -293,6 +332,14 @@ function VirtualHorseList({
 }
 
 /** A horse added by hand, from Feeds/Public horses (members' horses) or the earlier racing records. */
+function ShareGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7" />
+    </svg>
+  );
+}
+
 function CardBody({ h }: { h: VirtualListHorse }) {
   const total = h.counts.workouts + h.counts.races + h.counts.sales + h.counts.notes;
   return (

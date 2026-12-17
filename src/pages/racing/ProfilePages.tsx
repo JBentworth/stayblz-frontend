@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Empty, LoadNotice, RacingHead, useRacing } from "../../components/racing/RacingParts";
 import { breedLabels, dateLabel, earnings, money, odds, ordinal, surfaceLabels, winPct } from "../../components/racing/format";
 import { sourceLabels, type HistoryStart, type Horse, type Start, type Stats, type Workout } from "../../components/racing/types";
 import StatusPage from "../../components/status/StatusPage";
 import FollowButtons from "../../components/racing/FollowButtons";
+import { RacingFollowPrompt } from "../../components/racing/FollowPrompt";
+import HorseShareSheet from "../../share/HorseShareSheet";
+import { previewFromHorse } from "../../share/horseLinks";
 import AddToVirtualButton from "../../components/virtual/AddToVirtualButton";
 import { isNorthAmerica } from "../../components/virtual/api";
 import AuctionHistory from "../../components/auction/AuctionHistory";
@@ -104,6 +108,7 @@ const notPublished = (what: string) => (
 
 export function HorsePage() {
   const { id = "" } = useParams();
+  const [sharing, setSharing] = useState(false);
   const { data, loading, error, missing, retry } = useRacing<{ horse: Horse; stats: Stats; starts: Start[]; workouts: Workout[]; history?: HistoryStart[] }>(
     `/api/public/racing/horses/${encodeURIComponent(id)}`,
   );
@@ -120,6 +125,7 @@ export function HorsePage() {
     : [];
   return (
     <div className="rc-page">
+      {horse && <RacingFollowPrompt id={horse.id} name={horse.name} />}
       <RacingHead
         eyebrow="Horse"
         title={horse ? `${horse.name}${horse.country ? ` (${horse.country})` : ""}` : "Horse"}
@@ -128,6 +134,7 @@ export function HorsePage() {
           horse ? (
             <>
               <FollowButtons target="horse" id={horse.id} name={horse.name} />
+              <button type="button" className="btn btn-quiet" onClick={() => setSharing(true)}>Share</button>
               {/* Virtual Stayblz tracks United States and Canada horses only (the server refuses the rest). */}
               {isNorthAmerica(horse.country) && <AddToVirtualButton target={{ racingHorseId: horse.id }} name={horse.name} />}
             </>
@@ -170,6 +177,24 @@ export function HorsePage() {
             <AuctionHistory subject="horse" id={horse.id} breed={horse.breed} />
           </section>
         </div>
+      )}
+      {sharing && horse && (
+        <HorseShareSheet
+          horse={previewFromHorse({
+            name: horse.name,
+            breed: breedLabels[horse.breed],
+            sex: horse.sex,
+            foaledYear: horse.foaled,
+            color: horse.color,
+            sire: horse.sire,
+            dam: horse.dam,
+            racingHorseId: horse.id,
+            starts: data?.stats?.starts,
+            wins: data?.stats?.wins,
+            earningsCents: data?.stats?.earnings != null ? Math.round(data.stats.earnings * 100) : null,
+          })}
+          onClose={() => setSharing(false)}
+        />
       )}
     </div>
   );
