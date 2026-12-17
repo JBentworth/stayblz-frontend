@@ -218,13 +218,27 @@ export function salesFrom(body: unknown): AuctionSale[] {
         id,
         name: str(bag.name) ?? undefined,
         house: str(bag.houseName ?? bag.house_name) ?? str(bag.house) ?? (houseBag ? str(houseBag.name) ?? undefined : undefined),
+        houseContact: houseBag
+          ? {
+              name: str(houseBag.name),
+              websiteUrl: safeHttp(houseBag.websiteUrl ?? houseBag.website),
+              phone: str(houseBag.phone),
+              email: str(houseBag.email),
+              fax: str(houseBag.fax),
+              address: str(houseBag.address),
+              mailingAddress: str(houseBag.mailingAddress),
+              consignmentUrl: safeHttp(houseBag.consignmentUrl),
+              contactNotes: str(houseBag.contactNotes),
+            }
+          : null,
         breed: str(bag.breed) ?? (houseBag ? str(houseBag.breed) ?? undefined : undefined),
         year: num(bag.year),
         start_date: str(bag.start_date ?? bag.startDate),
         end_date: str(bag.end_date ?? bag.endDate),
         location: str(bag.location),
-        hip_count: num(bag.hip_count ?? bag.listedHips ?? bag.hips ?? bag.count),
+        hip_count: num(bag.hip_count ?? bag.hipCount ?? bag.listedHips ?? bag.hips ?? bag.count),
         catalog_url: safeHttp(bag.catalog_url ?? bag.catalogUrl),
+        results_url: safeHttp(bag.results_url ?? bag.resultsUrl),
         country: str(bag.country),
         when: str(bag.when),
       };
@@ -395,9 +409,20 @@ export const auctionApi = {
     }
   },
 
+  async sale(id: string, signal?: AbortSignal): Promise<AuctionSale | null> {
+    try {
+      const body = record(await read(`/api/auction/sales/${encodeURIComponent(id)}`, signal));
+      const sale = salesFrom({ sales: body?.sale ? [body.sale] : [] })[0];
+      return sale ?? null;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      return null;
+    }
+  },
+
   async sales(signal?: AbortSignal): Promise<SalesResult> {
     try {
-      const sales = salesFrom(await read("/api/auction/sales?pageSize=100", signal));
+      const sales = salesFrom(await read("/api/auction/sales?pageSize=200", signal));
       if (sales.length) return { sales, example: false, error: "" };
       if (auctionExamplesEnabled()) return { sales: exampleSales, example: true, error: "" };
       return { sales: [], example: false, error: "" };

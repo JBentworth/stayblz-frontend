@@ -10,7 +10,7 @@ import LoadNotice from "../load/LoadNotice";
 import { runTimed, useTimedLoad } from "../load/useTimedLoad";
 import { auctionApi } from "./api";
 import { exampleSales } from "./fixtures";
-import { catalogBreed, horseName, resultPhrase, showDate, textOf } from "./format";
+import { catalogBreed, consignedLabel, horseName, resultPhrase, saleSpan, textOf } from "./format";
 import { BreedBadge, ExampleNote, ResultBadge } from "./parts";
 import type { AuctionSale, CatalogBreed, SaleHip } from "./types";
 import { CatalogEntry } from "./CatalogEntry";
@@ -47,10 +47,27 @@ function saleWhen(sale: AuctionSale, today = localIso()) {
 }
 
 function dateLabel(sale: AuctionSale) {
-  const start = showDate(sale.start_date);
-  const end = showDate(sale.end_date);
-  if (start && end && end !== start) return `${start} – ${end}`;
-  return start || (sale.year ? String(sale.year) : "");
+  return saleSpan(sale.start_date, sale.end_date);
+}
+
+function hasHorses(sale: AuctionSale) {
+  return typeof sale.hip_count === "number" && sale.hip_count > 0;
+}
+
+function shownSale(sale: AuctionSale) {
+  const horses = hasHorses(sale);
+  const results = !!sale.results_url;
+  const when = saleWhen(sale);
+  if (!sale.start_date && !horses && !results) return false;
+  if (when === "past" || when == null) return horses || results;
+  return true;
+}
+
+function byDate(a: AuctionSale, b: AuctionSale, newestFirst: boolean) {
+  const as = a.start_date || "";
+  const bs = b.start_date || "";
+  const dates = newestFirst ? bs.localeCompare(as) : as.localeCompare(bs);
+  return dates || textOf(a.name).localeCompare(textOf(b.name));
 }
 
 function tabFor(value: string | null, available: Set<string>): CatalogBreed | "unrecorded" {
@@ -123,6 +140,56 @@ function ShortlistLaunch({ sales, saleId }: { sales: { id: string; name: string 
   );
 }
 
+function HouseContact({ sale }: { sale: AuctionSale }) {
+  const house = sale.houseContact;
+  const website = house?.websiteUrl;
+  const phone = house?.phone?.replace(/[^\d+]/g, "");
+  if (!house && !sale.catalog_url && !sale.results_url) return null;
+  return (
+    <section className="auc-contact" aria-labelledby="auc-house">
+      <h2 id="auc-house">Auction house & contact</h2>
+      <div className="auc-actions">
+        {website ? <a className="btn btn-quiet" href={website} target="_blank" rel="noopener noreferrer">Official website</a> : null}
+        {sale.catalog_url ? <a className="btn btn-quiet" href={sale.catalog_url} target="_blank" rel="noopener noreferrer">Official catalog</a> : null}
+        {sale.results_url ? <a className="btn btn-quiet" href={sale.results_url} target="_blank" rel="noopener noreferrer">Official results</a> : null}
+        {house?.consignmentUrl && house.consignmentUrl !== website ? <a className="btn btn-quiet" href={house.consignmentUrl} target="_blank" rel="noopener noreferrer">Entries</a> : null}
+        {phone ? <a className="btn btn-quiet" href={`tel:${phone}`}>{house?.phone}</a> : null}
+        {house?.email ? <a className="btn btn-quiet" href={`mailto:${house.email}`}>{house.email}</a> : null}
+      </div>
+      {house?.address ? <p>Sales office: {house.address}</p> : null}
+      {house?.mailingAddress ? <p>Mailing address: {house.mailingAddress}</p> : null}
+      {house?.fax ? <p>Fax {house.fax}</p> : null}
+      {house?.contactNotes ? <p>{house.contactNotes}</p> : null}
+    </section>
+  );
+}
+
+function SaleList({ sales, past = false }: { sales: AuctionSale[]; past?: boolean }) {
+  return (
+    <ul className="auc-sales">
+      {sales.map((sale) => (
+        <li key={sale.id}>
+          <article className="auc-sale gx-glass">
+            <BreedBadge breed={sale.breed} />
+            <p className="auc-kicker">{textOf(sale.house) || "Auction house"}</p>
+            <h2>
+              <Link to={`/auctions/${encodeURIComponent(sale.id)}`}>{textOf(sale.name) || "Untitled sale"}</Link>
+            </h2>
+            <p className="auc-dates">{dateLabel(sale) || "Dates not published yet"}</p>
+            {hasHorses(sale) ? <p className="auc-count">{consignedLabel(sale.hip_count)}</p> : past ? null : <p className="auc-count">Consignments TBD</p>}
+            {textOf(sale.location) ? <p className="auc-meta">{textOf(sale.location)}</p> : null}
+            <div className="auc-actions">
+              <Link className="btn btn-quiet" to={`/auctions/${encodeURIComponent(sale.id)}`}>Open sale</Link>
+              {past && sale.results_url ? <a className="btn btn-quiet" href={sale.results_url} target="_blank" rel="noopener noreferrer">Official results</a> : null}
+              {sale.catalog_url ? <a className="btn btn-quiet" href={sale.catalog_url} target="_blank" rel="noopener noreferrer">Official catalog</a> : null}
+            </div>
+          </article>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Sales grouped into separate Thoroughbred and Quarter Horse lists. */
 export function AuctionsBrowse() {
   const [params, setParams] = useSearchParams();
@@ -141,19 +208,22 @@ export function AuctionsBrowse() {
     unrecorded: sales.filter((sale) => catalogBreed(sale.breed) == null),
   };
   const available = new Set((Object.keys(groups) as (keyof typeof groups)[]).filter((key) => groups[key].length));
-  const allBreeds = params.get("breed") === "all";
+  const allBreeds = !params.get("breed") || params.get("breed") === "all";
   const active = tabFor(params.get("breed"), available);
-  const pool = allBreeds ? sales : groups[active];
-  const shown = pool.filter((sale) => {
+  const pool = (allBreeds ? sales : groups[active]).filter(shownSale);
+  const matched = pool.filter((sale) => {
+    if (when === "upcoming" && saleWhen(sale) === "live") return true;
     if (when !== "all" && saleWhen(sale) !== when) return false;
     if (!needle) return true;
     const hay = [sale.name, sale.house, sale.location, sale.country].map((part) => textOf(part).toLowerCase()).join(" ");
     return hay.includes(needle);
   });
+  const nextUp = matched.filter((sale) => saleWhen(sale) === "upcoming" || saleWhen(sale) === "live").sort((a, b) => byDate(a, b, false));
+  const past = matched.filter((sale) => saleWhen(sale) === "past").sort((a, b) => byDate(a, b, true));
 
   function choose(next: CatalogBreed | "unrecorded" | "all") {
     const copy = new URLSearchParams(params);
-    if (next === "all") copy.set("breed", "all");
+    if (next === "all") copy.delete("breed");
     else copy.set("breed", next);
     setParams(copy, { replace: true });
   }
@@ -192,7 +262,7 @@ export function AuctionsBrowse() {
           </span>
         </Link>
       )}
-      <ShortlistLaunch sales={sales.map((sale) => ({ id: sale.id, name: textOf(sale.name) || "Untitled sale" }))} />
+      <ShortlistLaunch sales={sales.filter(shownSale).map((sale) => ({ id: sale.id, name: textOf(sale.name) || "Untitled sale" }))} />
       {example && (
         <ExampleNote>
           Example sales. These two sales are sample data so the page can be reviewed before auction records are loaded.
@@ -216,7 +286,7 @@ export function AuctionsBrowse() {
                     type="button"
                     role="tab"
                     id={`auc-tab-${tab.id}`}
-                    aria-selected={active === tab.id}
+                    aria-selected={!allBreeds && active === tab.id}
                     aria-controls="auc-sale-list"
                     className={active === tab.id ? "is-active" : undefined}
                     onClick={() => choose(tab.id)}
@@ -239,32 +309,23 @@ export function AuctionsBrowse() {
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Auction house, sale, or place" />
             </label>
           </div>
-          {shown.length === 0 ? (
+          {nextUp.length === 0 && past.length === 0 ? (
             <p className="auc-empty">Nothing on the board for that filter. Try All, or clear the search, and the sales on file will show here.</p>
           ) : (
-            <ul className="auc-sales" id="auc-sale-list" role={available.size > 1 ? "tabpanel" : undefined} aria-labelledby={available.size > 1 ? `auc-tab-${active}` : undefined}>
-              {shown.map((sale) => (
-                <li key={sale.id}>
-                  <article className="auc-sale gx-glass">
-                    <BreedBadge breed={sale.breed} />
-                    <p className="auc-kicker">{textOf(sale.house) || "Auction house"}</p>
-                    <h2>
-                      <Link to={`/auctions/${encodeURIComponent(sale.id)}`}>{textOf(sale.name) || "Untitled sale"}</Link>
-                    </h2>
-                    <p className="auc-meta">{[dateLabel(sale), textOf(sale.location)].filter(Boolean).join(" · ") || "Dates not published yet"}</p>
-                    {sale.hip_count != null && (
-                      <p className="auc-count">{sale.hip_count === 1 ? "1 hip" : `${sale.hip_count.toLocaleString("en-US")} hips`}</p>
-                    )}
-                    <div className="auc-actions">
-                      <Link className="btn btn-quiet" to={`/auctions/${encodeURIComponent(sale.id)}`}>Open sale</Link>
-                      {sale.catalog_url ? (
-                        <a className="btn btn-primary" href={sale.catalog_url} target="_blank" rel="noreferrer">Official catalog</a>
-                      ) : null}
-                    </div>
-                  </article>
-                </li>
-              ))}
-            </ul>
+            <div id="auc-sale-list">
+              {(when === "all" || when === "upcoming" || when === "live") && (
+                <section aria-labelledby="auc-next">
+                  <h2 id="auc-next" className="auc-section">Next up</h2>
+                  {nextUp.length === 0 ? <p className="auc-empty">No upcoming sales match that filter.</p> : <SaleList sales={nextUp} />}
+                </section>
+              )}
+              {(when === "all" || when === "past") && (
+                <section aria-labelledby="auc-past">
+                  <h2 id="auc-past" className="auc-section">Past auctions & results</h2>
+                  {past.length === 0 ? <p className="auc-empty">No past sales with results match that filter.</p> : <SaleList sales={past} past />}
+                </section>
+              )}
+            </div>
           )}
         </>
       )}
@@ -310,16 +371,16 @@ export function SaleHips() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    runTimed((signal) => Promise.all([auctionApi.sales(signal), auctionApi.saleHips(saleId, q, page, signal)]), 8_000)
-      .then(([sales, list]) => {
+    runTimed((signal) => Promise.all([auctionApi.sales(signal), auctionApi.sale(saleId, signal), auctionApi.saleHips(saleId, q, page, signal)]), 8_000)
+      .then(([sales, single, list]) => {
         if (controller.signal.aborted) return;
         const sample = list.example || sales.example ? exampleSales.find((item) => item.id === saleId) ?? null : null;
-        const found = sales.sales.find((item) => item.id === saleId) ?? sample;
+        const found = sales.sales.find((item) => item.id === saleId) ?? single ?? sample;
         setSale(found);
         setHips(list.hips);
         setMore(list.more);
         setExample(list.example || sales.example);
-        setError(list.error);
+        setError(found ? "" : list.error);
         setLoading(false);
       })
       .catch((reason) => {
@@ -350,11 +411,21 @@ export function SaleHips() {
         <h1>{missing ? "Sale not found" : title}</h1>
         {sale && (
           <p className="sub">
-            <BreedBadge breed={sale.breed} />{" "}
-            {[textOf(sale.house), showDate(sale.start_date) || (sale.year ? String(sale.year) : ""), textOf(sale.location)].filter(Boolean).join(" · ")}
+            <BreedBadge breed={sale.breed} /> {textOf(sale.house) || "Auction house"}
           </p>
         )}
       </header>
+      {sale && (
+        <article className="auc-sale gx-glass">
+          <p className="auc-dates">{dateLabel(sale) || "Dates not published yet"}</p>
+          {hasHorses(sale) ? <p className="auc-count">{consignedLabel(sale.hip_count)}</p> : saleWhen(sale) === "past" ? null : <p className="auc-count">Consignments TBD</p>}
+          {textOf(sale.location) ? <p>{textOf(sale.location)}</p> : null}
+          {!hasHorses(sale) && !sale.results_url && hips.length === 0 && !q && (
+            <p>No catalog horses or sale results are on file yet. Stayblz checks this auction house once a day.</p>
+          )}
+          <HouseContact sale={sale} />
+        </article>
+      )}
       {!missing && <ShortlistLaunch sales={sale ? [{ id: sale.id, name: textOf(sale.name) || title }] : []} saleId={sale?.id || saleId} />}
       {example && (
         <ExampleNote>Example hips for this sample sale. Search filters these rows in the browser.</ExampleNote>
@@ -379,7 +450,7 @@ export function SaleHips() {
         </p>
       )}
       {loading && <p role="status">Loading hips…</p>}
-      {!loading && !missing && hips.length === 0 && !error && <p className="auc-empty">No hips match that search.</p>}
+      {!loading && !missing && hips.length === 0 && !error && q && <p className="auc-empty">No hips match that search.</p>}
       {hips.length > 0 && (
         <div className="auc-table-wrap">
           <table className="auc-table">

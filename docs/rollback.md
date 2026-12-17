@@ -2,7 +2,7 @@
 
 ## Public auctions
 
-`/auctions` lists Thoroughbred and Quarter Horse sales from `GET /api/auction/sales`. Filters are All, Thoroughbred, Quarter Horse, and Any date, Upcoming, Live, or Past. There is no flag and no schema in this app. To take the screen down, revert this pull request.
+`/auctions` opens on Next up, Thoroughbred and Quarter Horse together, soonest first. Past auctions with horses or a results link follow. Filters are All, Thoroughbred, Quarter Horse, and Any date, Upcoming, Live, or Past. A sale page shows the house website, phone, and email when the API sends them. There is no flag and no schema in this app. To take the screen down, revert this pull request.
 
 ## Barn office dashboard
 
