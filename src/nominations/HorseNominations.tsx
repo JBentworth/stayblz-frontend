@@ -7,6 +7,7 @@ import DeadlineReminders from "./DeadlineReminders";
 import RaceYear from "./RaceYear";
 import { assembleRaceYear, isPointed, sortNominations, type RaceYearRow } from "./raceYearUtils";
 import { DeadlineFacts, LoadState, PayActions } from "./ui";
+import HorsePayments from "./payments/HorsePayments";
 import "./nominations.css";
 
 function RaceSteps({
@@ -182,6 +183,7 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
   return (
     <section className="nom nom-section cm-card gx-glass" id="nominations" aria-labelledby="nom-horse-title">
       <h2 id="nom-horse-title">Nominations</h2>
+      <HorsePayments horseId={horseId} horseName={horseName} />
       <LoadState loading={!data && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
       {data && pointed.length > 0 && <RaceYear horseId={horseId} rows={rows} canEdit={data.canEdit} onPaid={markPaid} />}
       {data && !pointed.length && (

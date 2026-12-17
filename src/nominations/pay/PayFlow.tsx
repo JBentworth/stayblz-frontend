@@ -4,6 +4,7 @@ import { ApiError } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi } from "../api";
 import { moneyCents } from "../format";
+import { paymentApi, statusLabel } from "../payments/api";
 import { createCheckPayment, digitalPrice, horsesForPay, loadKit, officialDocumentId, postKit } from "./api";
 import { FACT_LABELS, type CheckPayment, type PayKit } from "./contract";
 import { buildCoverSheet, downloadPdf } from "./kitPdf";
@@ -38,6 +39,7 @@ export default function PayFlow() {
   const [digital, setDigital] = useState("");
   const [quote, setQuote] = useState<CheckPayment | null>(null);
   const [filledFormId, setFilledFormId] = useState<string | null>(null);
+  const [paidNote, setPaidNote] = useState("");
 
   useEffect(() => {
     if (requestedHorse) return;
@@ -64,6 +66,24 @@ export default function PayFlow() {
       gone = true;
     };
   }, [deadlineId, horseAttempt, raceId, requestedHorse]);
+
+  useEffect(() => {
+    if (!flags.nominationManualPayments || !horseId || !deadlineId) {
+      setPaidNote("");
+      return;
+    }
+    let gone = false;
+    paymentApi.timeline(horseId).then((body) => {
+      if (gone) return;
+      const item = body.stakes.flatMap((stake) => stake.installments).find((row) => row.id === deadlineId);
+      setPaidNote(item && item.status !== "due" && item.status !== "missed" ? statusLabel(item.status) : "");
+    }).catch(() => {
+      if (!gone) setPaidNote("");
+    });
+    return () => {
+      gone = true;
+    };
+  }, [deadlineId, flags.nominationManualPayments, horseId]);
 
   useEffect(() => {
     if (!raceId || !horseId || !deadlineId) return;
@@ -244,12 +264,14 @@ export default function PayFlow() {
               </label>
             ))}
           </div>
-          <div className="nom-choice">
-            <button type="button" className="nom-btn" onClick={() => setStep("sign")}>Looks right</button>
-            {flags.nominationChecks ? (
-              <button type="button" className="nom-btn nom-btn-quiet" onClick={() => void digitalPay()}>Pay digitally — coming soon</button>
-            ) : null}
-          </div>
+          {paidNote ? <p className="nom-state is-paid">{paidNote}</p> : (
+            <div className="nom-choice">
+              <button type="button" className="nom-btn" onClick={() => setStep("sign")}>Looks right</button>
+              {flags.nominationChecks ? (
+                <button type="button" className="nom-btn nom-btn-quiet" onClick={() => void digitalPay()}>Pay digitally — coming soon</button>
+              ) : null}
+            </div>
+          )}
           {digital ? <p className="nom-meta">{digital}{price ? ` · ${price}` : ""}</p> : null}
         </div>
       ) : null}
@@ -276,7 +298,7 @@ export default function PayFlow() {
           {digital && price ? <p className="nom-meta">{digital} · {price}</p> : null}
           <div className="nom-choice">
             <button type="button" className="nom-btn" onClick={() => window.print()}>Print</button>
-            {flags.nominationChecks ? (
+            {flags.nominationChecks && !paidNote ? (
               <button type="button" className="nom-btn nom-btn-quiet" onClick={() => void digitalPay()}>Pay digitally — coming soon</button>
             ) : null}
           </div>

@@ -2,16 +2,18 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFeatures } from "../../features/flags";
 import { ApiError } from "../../api";
+import { paymentApi } from "../payments/api";
 import { FINAL_PAYMENT, mailedStatus, mailQuote, money, startMail, type MailQuote } from "./api";
 
 type Horse = { id: string; name: string };
 
 /** The owner opens this. It is never selected for them. */
-export function MailOffer({ raceId, raceName, horses }: { raceId: string; raceName: string; horses: Horse[] }) {
-  const { nominationMail } = useFeatures();
+export function MailOffer({ raceId, raceName, horses, deadlineId }: { raceId: string; raceName: string; horses: Horse[]; deadlineId?: string }) {
+  const { nominationMail, nominationManualPayments } = useFeatures();
   const [horseId, setHorseId] = useState(horses[0]?.id ?? "");
   const [quote, setQuote] = useState<MailQuote | null>(null);
   const [open, setOpen] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const horse = horses.find((item) => item.id === horseId) ?? horses[0];
 
   useEffect(() => {
@@ -30,6 +32,25 @@ export function MailOffer({ raceId, raceName, horses }: { raceId: string; raceNa
     };
   }, [nominationMail, horse?.id, raceId]);
 
+  useEffect(() => {
+    if (!nominationManualPayments || !horse) return;
+    let live = true;
+    paymentApi.timeline(horse.id).then((body) => {
+      if (!live) return;
+      const stake = body.stakes.find((item) => item.raceId === raceId);
+      const target = deadlineId
+        ? stake?.installments.find((item) => item.id === deadlineId)
+        : stake?.installments.find((item) => item.amountCents != null && item.amountCents > 0) ?? stake?.installments[0];
+      setBlocked(!!target && target.status !== "due" && target.status !== "missed");
+    }).catch(() => {
+      if (live) setBlocked(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [deadlineId, nominationManualPayments, horse?.id, raceId]);
+
+  if (blocked) return null;
   if (!nominationMail || !horse || !quote) return null;
   if (!quote.available) return <p className="nom-mail-reason">{quote.reason}</p>;
 

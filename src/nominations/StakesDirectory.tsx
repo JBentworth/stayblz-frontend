@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import GlassSelect from "../components/stallions/GlassSelect";
 import { community } from "../components/community/api";
 import { ApiError, nominationsApi, type NomFilters, type RaceSummary } from "./api";
 import { LoadState, NomEmpty } from "./ui";
+import { shopBucket } from "./format";
+import { formatMeet, type MeetView } from "./meetDates";
+import { TrackWatch, useLiveChannelIds } from "./trackWatch";
+import type { TrackMeetRow } from "./api";
 import ReminderSheet from "./ReminderSheet";
-import StakeDream, { dreamFromSummary, heroOverlay } from "./StakeDream";
-import { TrackHero } from "./TrackVisual";
+import ShopCard from "./ShopCard";
 
 export type BreedChoice = "quarter_horse" | "thoroughbred";
 const BREED_KEY = "stayblz.nominations.breed";
@@ -19,6 +22,41 @@ const STATE_NAMES: Record<string, string> = {
   OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee",
   TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
+
+function MeetRow({ group, rows, liveChannels }: { group: { slug: string; name: string }; rows: TrackMeetRow[]; liveChannels: ReadonlySet<string> }) {
+  const row = meetRow(group, rows);
+  const view = formatMeet(row?.meetWindow);
+  const live = !!row?.tv && liveChannels.has(row.tv.channelId);
+  return (
+    <div className="nom-meet-row">
+      <MeetPill view={view} />
+      <TrackWatch tv={row?.tv ?? null} officialStreamUrl={row?.officialStreamUrl ?? null} live={live} />
+    </div>
+  );
+}
+
+function MeetPill({ view }: { view: MeetView }) {
+  return (
+    <p className={view.kind === "estimated" ? "nom-meet-pill is-estimate" : "nom-meet-pill gx-glass"}>
+      <span>{view.title}</span>
+      {view.note ? <small>{view.note}</small> : null}
+    </p>
+  );
+}
+
+function fold(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+function meetRow(group: { slug: string; name: string }, rows: TrackMeetRow[]) {
+  const slug = fold(group.slug);
+  const name = fold(group.name);
+  return rows.find((row) => {
+    const id = fold(row.id);
+    const label = fold(row.name);
+    return id === slug || label === name || (name.length >= 6 && label.startsWith(name)) || (slug.length >= 6 && id.startsWith(slug));
+  }) ?? null;
+}
 
 function isBreed(value: string | null): value is BreedChoice {
   return value === "quarter_horse" || value === "thoroughbred";
@@ -61,11 +99,11 @@ function belongs(race: RaceSummary, breed: BreedChoice): boolean {
 
 const raceCache = new Map<string, RaceSummary[]>();
 
-async function allRaces(breed: BreedChoice, q: string): Promise<RaceSummary[]> {
-  const key = `${breed}:${q}`;
+async function allRaces(breed: BreedChoice, q: string, horse: string): Promise<RaceSummary[]> {
+  const key = `${breed}:${q}:${horse}`;
   const cached = raceCache.get(key);
   if (cached) return cached;
-  const page = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset: 0 });
+  const page = await nominationsApi.races({ breed, q: q || undefined, horse: horse || undefined, limit: 100, offset: 0 });
   const races = page.races.filter((race) => belongs(race, breed));
   raceCache.set(key, races);
   return races;
@@ -79,7 +117,8 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const state = (params.get("state") ?? "").toUpperCase();
   const track = params.get("track") ?? "";
   const horse = params.get("horse") ?? "";
-  const onlyFits = params.get("fits") === "1" || Boolean(horse);
+  const [horseCount, setHorseCount] = useState<number | null>(null);
+  const onlyFits = params.get("fits") === "1" && horseCount !== 0;
   const [breed, setBreed] = useState<BreedChoice | null>(isBreed(urlBreed) ? urlBreed : null);
   const [draft, setDraft] = useState(qParam);
   const [races, setRaces] = useState<RaceSummary[] | null>(null);
@@ -88,6 +127,8 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const [alerts, setAlerts] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [listedStates, setListedStates] = useState<NomFilters["states"]>([]);
+  const [meetRows, setMeetRows] = useState<TrackMeetRow[]>([]);
+  const liveChannels = useLiveChannelIds();
 
   useEffect(() => {
     setDraft(qParam);
@@ -139,6 +180,38 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   }, [draft, qParam, setParams]);
 
   useEffect(() => {
+    let live = true;
+    community
+      .me()
+      .then(async (mine) => {
+        if (!mine.person) return 0;
+        const body = await community.personHorses(mine.person.id);
+        return (body.horses ?? []).length;
+      })
+      .then((count) => {
+        if (live) setHorseCount(count);
+      })
+      .catch(() => {
+        if (live) setHorseCount(0);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    nominationsApi.trackMeets().then((rows) => {
+      if (live) setMeetRows(rows);
+    }).catch(() => {
+      if (live) setMeetRows([]);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!breed) return;
     let live = true;
     nominationsApi
@@ -158,7 +231,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     if (!breed) return;
     let live = true;
     setError("");
-    allRaces(breed, qParam.trim())
+    allRaces(breed, qParam.trim(), horse)
       .then((next) => {
         if (live) setRaces(next);
       })
@@ -170,7 +243,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return () => {
       live = false;
     };
-  }, [breed, qParam, attempt]);
+  }, [breed, qParam, horse, attempt]);
 
   function chooseBreed(next: BreedChoice) {
     localStorage.setItem(BREED_KEY, next);
@@ -214,27 +287,27 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   }, [races, state]);
 
   const open = tracks.find((item) => item.slug === track) ?? null;
-  const featured = useMemo(() => {
-    const ranked = [...(races ?? [])].filter((race) => (!state || race.state === state) && (!onlyFits || fits[race.id]));
-    const withPurse = ranked.filter((race) => (race.purseAddedCents ?? 0) > 0 || (race.purseEstimatedCents ?? 0) > 0);
-    const source = withPurse.length ? withPurse : ranked;
-    return source
-      .sort((a, b) => (b.purseAddedCents ?? b.purseEstimatedCents ?? 0) - (a.purseAddedCents ?? a.purseEstimatedCents ?? 0) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999"))
-      .slice(0, 6);
-  }, [races, state, onlyFits, fits]);
-
-  const groups = useMemo(() => {
-    const map = new Map<string, typeof tracks>();
-    for (const item of tracks) {
-      if (track && item.slug !== track) continue;
-      const key = item.state || "";
-      map.set(key, [...(map.get(key) ?? []), item]);
+  const shopGroups = useMemo(() => {
+    const byTrack = new Map<string, { name: string; slug: string; races: RaceSummary[] }>();
+    for (const race of shown) {
+      const slug = race.trackSlug || race.trackId || race.trackName || "track";
+      const current = byTrack.get(slug) ?? { name: race.trackName || "Track", slug, races: [] };
+      current.races.push(race);
+      byTrack.set(slug, current);
     }
-    return [...map.entries()].sort((a, b) => (STATE_NAMES[a[0]] || a[0] || "ZZ").localeCompare(STATE_NAMES[b[0]] || b[0] || "ZZ"));
-  }, [tracks, track]);
+    const order = ["Futurity", "Derby", "Other"] as const;
+    return [...byTrack.values()]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((group) => ({
+        ...group,
+        buckets: order
+          .map((name) => ({ name, races: group.races.filter((race) => shopBucket(race.name) === name) }))
+          .filter((bucket) => bucket.races.length > 0),
+      }));
+  }, [shown]);
 
   const filtered = Boolean(qParam.trim() || state || track || onlyFits);
-  const emptyTitle = open ? `No ${breedName} stakes at ${open.name}` : `No ${breedName} stakes match this search`;
+  const emptyTitle = open ? `Nothing is published for ${open.name} yet` : `Nothing is published for this search`;
   const chipStates = listedStates.length
     ? listedStates.map((item) => [item.state, item.count] as const)
     : stateCounts;
@@ -291,6 +364,35 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
           </button>
         ))}
       </div>
+      {breed || state || track || qParam.trim() || onlyFits ? (
+        <div className="nom-filter-chips" aria-label="Active filters">
+          {breed ? (
+            <button type="button" aria-label={`Remove ${breedName}`} onClick={() => { localStorage.removeItem(BREED_KEY); setBreed(null); setParams((current) => write(current, { breed: "" }), { replace: true }); }}>
+              {breedName} <span aria-hidden="true">×</span>
+            </button>
+          ) : null}
+          {state ? (
+            <button type="button" aria-label={`Remove ${STATE_NAMES[state] || state}`} onClick={() => setParams((current) => write(current, { state: "", track: "" }), { replace: true })}>
+              {STATE_NAMES[state] || state} <span aria-hidden="true">×</span>
+            </button>
+          ) : null}
+          {track ? (
+            <button type="button" aria-label={`Remove ${open?.name || "track"}`} onClick={() => setParams((current) => write(current, { track: "" }), { replace: true })}>
+              {open?.name || "Track"} <span aria-hidden="true">×</span>
+            </button>
+          ) : null}
+          {qParam.trim() ? (
+            <button type="button" onClick={() => { setDraft(""); setParams((current) => write(current, { q: "" }), { replace: true }); }}>
+              {qParam.trim()} <span aria-hidden="true">×</span>
+            </button>
+          ) : null}
+          {onlyFits ? (
+            <button type="button" onClick={() => setParams((current) => write(current, { fits: "", horse: "" }), { replace: true })}>
+              Fits my horses <span aria-hidden="true">×</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {filtered && races ? <p className="nom-countline">{shown.length === 1 ? "1 race" : `${shown.length} races`}</p> : null}
       {filtersOpen ? (
         <div className="nom-filter-sheet gx-glass" role="dialog" aria-label="Filters">
@@ -306,29 +408,6 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
         </div>
       ) : null}
       <LoadState loading={races === null && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
-      {races && !open && featured.length > 0 && (
-        <div className="nom-featured-wrap">
-          <h2>Featured stakes</h2>
-          <div className={`nom-featured${featured.length > 1 ? " is-many" : ""}`}>
-            {featured.map((race) => (
-              <Link key={race.id} className="nom-feature gx-glass" to={`/nominations/races/${race.id}`}>
-                <TrackHero
-                  slug={race.trackSlug}
-                  name={race.trackName || race.name}
-                  state={race.state}
-                  raceName={race.name}
-                  seed={race.id}
-                  credits={false}
-                  mark={false}
-                  overlay={heroOverlay(dreamFromSummary(race))}
-                  priority={featured[0]?.id === race.id}
-                />
-                {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
       {races && shown.length === 0 && !error ? (
         <NomEmpty
           title={emptyTitle}
@@ -343,54 +422,30 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
             : `No ${breedName} stakes are published yet. Clear the filters or switch breed.`}
         </NomEmpty>
       ) : null}
-      {open && (
-        <div className="nom-track-page">
-          <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setParams((current) => write(current, { track: "" }), { replace: true })}>
-            All tracks
-          </button>
-          <TrackHero slug={open.slug} name={open.name} state={STATE_NAMES[open.state] || open.state} large />
-          <p className="nom-countline">
-            {open.count === 1 ? `1 ${breedName} stake` : `${open.count} ${breedName} stakes`}
-          </p>
-          <ol className="nom-list">
-            {shown.map((race) => (
-              <li key={race.id} className="nom-card gx-glass nom-stake-card">
-                <Link to={`/nominations/races/${race.id}`}>
-                  <TrackHero
-                    slug={race.trackSlug}
-                    name={race.trackName || open.name}
-                    state={race.state}
-                    raceName={race.name}
-                    seed={race.id}
-                    overlay={heroOverlay(dreamFromSummary(race))}
-                  />
-                </Link>
-                {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
-                <StakeDream race={dreamFromSummary(race)} compact onHero />
-              </li>
-            ))}
-          </ol>
-          <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setAlerts(true)}>
-            Alert me
-          </button>
-        </div>
-      )}
-      {!open &&
-        groups.map(([code, items]) => (
-          <section key={code || "unmapped"} className="nom-state-group" aria-label={STATE_NAMES[code] || "Tracks"}>
-            {code ? <h2>{STATE_NAMES[code] || code}</h2> : null}
-            <ul className="nom-track-grid">
-              {items.map((item) => (
-                <li key={item.slug}>
-                  <button type="button" className="nom-track-card gx-glass" onClick={() => setParams((current) => write(current, { track: item.slug }), { replace: true })}>
-                    <TrackHero slug={item.slug} name={item.name} state={STATE_NAMES[item.state] || item.state} credits={false} />
-                    <span className="nom-countline">{item.count === 1 ? "1 stake" : `${item.count} stakes`}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+      {shopGroups.map((group) => (
+        <section key={group.slug} className="nom-shop-track" aria-label={group.name}>
+          <h2>{group.name}</h2>
+          <MeetRow group={group} rows={meetRows} liveChannels={liveChannels} />
+          {group.buckets.map((bucket) => (
+            <div key={bucket.name} className="nom-shop-bucket">
+              <h3>{bucket.name}</h3>
+              <ol>
+                {bucket.races.map((race) => (
+                  <li key={race.id}>
+                    {fits[race.id] ? <p className="nom-fit">Fits your horses · {fits[race.id]}</p> : null}
+                    <ShopCard race={race} horses={horseCount} selectedHorse={horse} />
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </section>
+      ))}
+      {races && shown.length > 0 ? (
+        <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setAlerts(true)}>
+          Alert me
+        </button>
+      ) : null}
       {alerts && <ReminderSheet onClose={() => setAlerts(false)} />}
     </section>
   );

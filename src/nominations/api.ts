@@ -8,6 +8,8 @@
  */
 import { api, apiRaw, ApiError } from "../api";
 import { eventKindFrom, type EventKind } from "./format";
+import type { MeetWindow } from "./meetDates";
+import { officialStream, trackTv, type TrackTv } from "./trackTv";
 
 export { ApiError };
 
@@ -128,9 +130,25 @@ export type RaceSummary = {
   summary: string;
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
+  /** Added money from the specific field, not the collapsed purse. */
+  addedMoneyCents: number | null;
+  estimatedPurseCents: number | null;
+  stateBred: string;
   formUrl: string;
   distance: string;
-  deadlines: { dueOn: string | null; label: string; kind: EventKind }[];
+  raceDateStart: string | null;
+  trialsText: string;
+  finalsText: string;
+  eligibilityNote: string;
+  programUrl: string;
+  bookUrl: string;
+  payee: { name: string; payableTo: string; address: string[] } | null;
+  /** Set when the shop was opened with a horse. */
+  horse: { name: string; eligibility: string; payment: string } | null;
+  /** Derived when this year's purse is unpublished. Null hides the purse. */
+  purseEstimate: { estimated: true; amountCents: number; basisYears: number[] } | null;
+  nextDeadlineId: string;
+  deadlines: { id: string; dueOn: string | null; label: string; kind: EventKind; amountCents: number | null; viewerStatus: string; condition: string; lateOptionNote: string; amountNote: string }[];
   events: { dueOn: string | null; label: string; kind: EventKind }[];
 };
 
@@ -176,6 +194,21 @@ export type HorseNomination = {
 };
 
 export type HorseNominations = { canEdit: boolean; nominations: HorseNomination[] };
+
+export type ReminderRow = {
+  horseId: string;
+  horseName: string;
+  raceId: string;
+  raceName: string;
+  trackName: string;
+  deadlineId: string;
+  title: string;
+  amountCents: number | null;
+  dueOn: string | null;
+  daysLeft: number | null;
+  status: string;
+  reminder: { enabled: boolean; days: number[] } | null;
+};
 
 export type ReminderPrefs = { enabled: boolean; daysBefore: number[]; remindTrainers: boolean };
 
@@ -251,8 +284,20 @@ export type HubTrackCard = {
   city: string | null;
   state: string | null;
   surfaces: string[] | null;
+  breeds: string[];
   photo: HubPhoto | null;
   nextRaceDays: HubRaceDay[];
+  /** Confirmed dates, a derived estimate, or null when neither is known. */
+  meetWindow: MeetWindow | null;
+};
+
+/** One track from GET /api/nominations/track-meets. */
+export type TrackMeetRow = {
+  id: string;
+  name: string;
+  meetWindow: MeetWindow | null;
+  tv: TrackTv | null;
+  officialStreamUrl: string | null;
 };
 
 /** GET /api/nominations/tracks/:id. Link fields are null when the track site had no page. */
@@ -271,6 +316,10 @@ export type HubTrack = HubTrackCard & {
   lastVerified: string | null;
   /** Empty when an older API omits `contacts`. */
   contacts: HubContact[];
+  /** STAYBLZ TV channel for this track. Null when TV has no feed. */
+  tv: TrackTv | null;
+  /** Live or replay page on the track's own site. Null when none was published. */
+  officialStreamUrl: string | null;
 };
 
 export type NomFilters = {
@@ -655,7 +704,20 @@ function raceSummary(value: unknown): RaceSummary {
         kind,
       };
     });
-  const deadlines = dated(list(pick(raw, ["deadlines"])));
+  const deadlines = list(pick(raw, ["deadlines"])).map((item) => {
+      const row = bag(item);
+      return {
+        id: str(pick(row, ["id", "deadlineId", "deadline_id"])),
+        dueOn: str(pick(row, ["dueOn", "due_on", "on", "date"])) || null,
+        label: str(pick(row, ["label", "name"])) || "Payment",
+        kind: eventKindFrom(pick(row, ["kind", "eventKind", "event_kind"]), pick(row, ["type", "eventType", "event_type"])),
+        amountCents: num(pick(row, ["amountCents", "amount_cents"])),
+        viewerStatus: str(pick(row, ["viewerStatus", "viewer_status"])),
+        condition: str(row.condition),
+        lateOptionNote: str(pick(row, ["lateOptionNote", "late_option_note"])),
+        amountNote: str(pick(row, ["amountNote", "amount_note"])),
+      };
+    });
   const events = dated(list(pick(raw, ["events"])));
   const regionRows = list(pick(raw, ["regions"])).map(bag);
   const regionIds = list(pick(raw, ["regionIds", "region_ids"])).map((item) => str(item)).filter(Boolean);
@@ -684,11 +746,50 @@ function raceSummary(value: unknown): RaceSummary {
     summary: str(pick(raw, ["summary", "eligibilitySummary", "eligibility_summary"])) || str(pick(eligibilityOf(raw), ["summary"])),
     purseAddedCents: listedPurse(raw).added,
     purseEstimatedCents: listedPurse(raw).estimated,
+    addedMoneyCents: num(pick(raw, ["purseAddedCents", "purse_added_cents"])),
+    estimatedPurseCents: num(pick(raw, ["purseEstimatedCents", "purse_estimated_cents"])),
+    stateBred: str(pick(raw, ["stateBred", "state_bred"])).toUpperCase(),
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
     distance: str(raw.distance),
+    raceDateStart: str(pick(raw, ["raceDateStart", "race_date_start"])) || null,
+    trialsText: str(pick(raw, ["trialsText", "trials_text"])),
+    finalsText: str(pick(raw, ["finalsText", "finals_text"])),
+    eligibilityNote: str(pick(raw, ["eligibilityNote", "eligibility_note"])),
+    programUrl: httpUrl(str(pick(raw, ["programUrl", "program_url"]))),
+    bookUrl: httpUrl(str(pick(raw, ["bookUrl", "book_url", "officialPageUrl", "official_page_url"]))),
+    payee: officialPayee(raw.payee),
+    horse: horseOnRace(raw.horse),
+    purseEstimate: purseEstimateOf(raw.purseEstimate),
+    nextDeadlineId: str(pick(next, ["id", "deadlineId", "deadline_id"])),
     deadlines,
     events,
   };
+}
+
+function officialPayee(value: unknown): { name: string; payableTo: string; address: string[] } | null {
+  const row = bag(value);
+  const name = str(row.name);
+  const payableTo = str(pick(row, ["payableTo", "payable_to"]));
+  const address = list(row.address).map((item) => str(item)).filter(Boolean);
+  if (!name && !payableTo && !address.length) return null;
+  return { name, payableTo, address };
+}
+
+function purseEstimateOf(value: unknown): { estimated: true; amountCents: number; basisYears: number[] } | null {
+  const row = bag(value);
+  if (row.estimated !== true) return null;
+  const amount = num(pick(row, ["amountCents", "amount_cents"]));
+  const years = Array.isArray(row.basis_years) ? row.basis_years.map(Number).filter((year) => Number.isInteger(year)) : [];
+  if (amount == null || amount <= 0 || !years.length) return null;
+  return { estimated: true, amountCents: amount, basisYears: years };
+}
+
+function horseOnRace(value: unknown): { name: string; eligibility: string; payment: string } | null {
+  const row = bag(value);
+  const eligibility = str(row.eligibility);
+  const payment = str(row.payment);
+  if (!eligibility && !payment) return null;
+  return { name: str(row.name), eligibility, payment };
 }
 
 function eligibilityOf(raw: Record<string, unknown>): Record<string, unknown> {
@@ -783,6 +884,12 @@ function orUrl(value: unknown): string | null {
   return null;
 }
 
+function hubBreeds(value: unknown): string[] {
+  const allowed = new Set(["thoroughbred", "quarter_horse", "paint", "appaloosa", "arabian"]);
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => str(item)).filter((item) => allowed.has(item));
+}
+
 function hubSurfaces(value: unknown): string[] | null {
   if (!Array.isArray(value)) return null;
   const items = value.map((item) => str(item)).filter(Boolean);
@@ -850,6 +957,28 @@ function hubStake(value: unknown): HubStake | null {
   return { id, name: name || "", deadlines };
 }
 
+function hubMeetWindow(value: unknown): MeetWindow | null {
+  const row = bag(value);
+  if (row.estimated === true) {
+    const years = Array.isArray(row.basis_years) ? row.basis_years.map(Number).filter((year) => Number.isInteger(year)) : [];
+    const startMonth = Number(row.start_month);
+    const endMonth = Number(row.end_month);
+    const startBand = row.start_band;
+    const endBand = row.end_band;
+    if (!years.length || startMonth < 1 || startMonth > 12 || endMonth < 1 || endMonth > 12) return null;
+    if (startBand !== "early" && startBand !== "mid" && startBand !== "late") return null;
+    if (endBand !== "early" && endBand !== "mid" && endBand !== "late") return null;
+    return { estimated: true, basis_years: years, start_band: startBand, start_month: startMonth, end_band: endBand, end_month: endMonth };
+  }
+  if (row.estimated === false) {
+    const start = str(pick(row, ["start_date", "startDate"]));
+    const end = str(pick(row, ["end_date", "endDate"]));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return null;
+    return { estimated: false, start_date: start, end_date: end, source_url: str(pick(row, ["source_url", "sourceUrl"])) };
+  }
+  return null;
+}
+
 function hubCard(value: unknown): HubTrackCard | null {
   const raw = bag(value);
   const id = str(raw.id);
@@ -861,8 +990,10 @@ function hubCard(value: unknown): HubTrackCard | null {
     city: orNull(raw.city),
     state: orNull(raw.state),
     surfaces: hubSurfaces(raw.surfaces),
+    breeds: hubBreeds(raw.breeds),
     photo: hubPhoto(raw.photo),
     nextRaceDays: list(raw.nextRaceDays).map(hubRaceDay).filter((item): item is HubRaceDay => !!item),
+    meetWindow: hubMeetWindow(raw.meetWindow),
   };
 }
 
@@ -907,6 +1038,8 @@ function hubDetail(value: unknown): HubTrack | null {
     upcomingStakes: list(raw.upcomingStakes).map(hubStake).filter((item): item is HubStake => !!item && !!item.name),
     lastVerified: orNull(raw.lastVerified),
     contacts: hubContacts(raw.contacts),
+    tv: trackTv(raw.tv),
+    officialStreamUrl: officialStream(raw.official_stream_url ?? raw.officialStreamUrl),
   };
 }
 
@@ -953,6 +1086,20 @@ export const nominationsApi = {
       }),
     ),
 
+  trackMeets: () =>
+    api.get<unknown>("/api/nominations/track-meets").then((body) =>
+      rows(body, ["tracks", "items"]).map((item) => {
+        const row = bag(item);
+        return {
+          id: str(row.id),
+          name: str(row.name),
+          meetWindow: hubMeetWindow(row.meetWindow),
+          tv: trackTv(row.tv),
+          officialStreamUrl: officialStream(row.official_stream_url ?? row.officialStreamUrl),
+        };
+      }),
+    ),
+
   tracks: () =>
     api.get<unknown>("/api/nominations/tracks").then((body) =>
       rows(body, ["tracks", "items"]).map((item) => {
@@ -979,13 +1126,14 @@ export const nominationsApi = {
     });
   },
 
-  races: (filter: { region?: string; track?: string; q?: string; state?: string; breed?: string; limit?: number; offset?: number; month?: string } = {}) => {
+  races: (filter: { region?: string; track?: string; q?: string; state?: string; breed?: string; horse?: string; limit?: number; offset?: number; month?: string } = {}) => {
     const query = new URLSearchParams();
     if (filter.region) query.set("region", filter.region);
     if (filter.track) query.set("track", filter.track);
     if (filter.q) query.set("q", filter.q);
     if (filter.state) query.set("state", filter.state);
     if (filter.breed) query.set("breed", filter.breed);
+    if (filter.horse) query.set("horse", filter.horse);
     if (typeof filter.limit === "number" && Number.isFinite(filter.limit)) query.set("limit", String(Math.trunc(filter.limit)));
     if (typeof filter.offset === "number" && Number.isFinite(filter.offset)) query.set("offset", String(Math.max(0, Math.trunc(filter.offset))));
     if (filter.month && /^\d{4}-\d{2}$/.test(filter.month)) query.set("month", filter.month);
@@ -1060,6 +1208,21 @@ export const nominationsApi = {
     if (!horse || !deadline || !reminder) return Promise.reject(new ApiError(400, "That reminder couldn't be removed."));
     return api.delete(`/api/nominations/horses/${horse}/deadlines/${deadline}/reminders/${reminder}`);
   },
+
+  reminderBoard: (horseId = "") => {
+    const query = horseId ? `?horse=${encodeURIComponent(horseId)}` : "";
+    return api.get<unknown>(`/api/nominations/reminder-board${query}`).then((body) => {
+      const rows = Array.isArray((body as { rows?: unknown }).rows) ? (body as { rows: unknown[] }).rows : [];
+      return rows.map(reminderRow).filter((row): row is ReminderRow => !!row);
+    });
+  },
+
+  saveReminderRow: (input: { horseId: string; deadlineId: string; enabled: boolean; days: number[] }) =>
+    api.put<unknown>("/api/nominations/reminder-board", input).then((body) => {
+      const row = bag(body);
+      const days = list(row.days).map((item) => num(item)).filter((item): item is number => item != null);
+      return { enabled: row.enabled !== false, days };
+    }),
 
   reminders: () =>
     api.get<unknown>("/api/nominations/reminders").then((body) => {
@@ -1159,6 +1322,30 @@ function nomDocument(value: unknown): NomDocument | null {
 
 function documentList(body: unknown): NomDocument[] {
   return rows(body, ["documents", "items", "rows"]).map(nomDocument).filter((item): item is NomDocument => !!item);
+}
+
+function reminderRow(value: unknown): ReminderRow | null {
+  const row = bag(value);
+  const horseId = str(pick(row, ["horseId", "horse_id"]));
+  const deadlineId = str(pick(row, ["deadlineId", "deadline_id"]));
+  const raceName = str(pick(row, ["raceName", "race_name"]));
+  if (!horseId || !deadlineId || !raceName) return null;
+  const reminder = bag(row.reminder);
+  const days = list(reminder.days).map((item) => num(item)).filter((item): item is number => item === 30 || item === 14 || item === 7 || item === 2 || item === 1);
+  return {
+    horseId,
+    horseName: str(pick(row, ["horseName", "horse_name"])) || "Horse",
+    raceId: str(pick(row, ["raceId", "race_id"])),
+    raceName,
+    trackName: str(pick(row, ["trackName", "track_name"])),
+    deadlineId,
+    title: str(row.title) || "Payment",
+    amountCents: num(pick(row, ["amountCents", "amount_cents"])),
+    dueOn: str(pick(row, ["dueOn", "due_on"])) || null,
+    daysLeft: num(pick(row, ["daysLeft", "days_left"])),
+    status: str(row.status),
+    reminder: row.reminder ? { enabled: reminder.enabled !== false, days: days.length ? days : [14, 7, 2] } : null,
+  };
 }
 
 function extraReminder(value: unknown): ExtraReminder | null {

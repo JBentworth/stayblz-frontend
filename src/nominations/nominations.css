@@ -1112,6 +1112,154 @@ a.nom-year-strip {
   background: var(--gx-surface-strong);
 }
 .nom-stake-card { overflow: hidden; padding: 0 0 12px; }
+.nom-stakes { padding-bottom: calc(24px + var(--gx-tabbar-space, 86px)); max-width: 100%; overflow-x: hidden; }
+.nom-filter-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.nom-filter-chips button {
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 45%, transparent);
+  background: var(--gx-accent-soft);
+  color: var(--gx-text);
+  padding: 0 14px;
+  font: inherit;
+}
+.nom-shop-track { display: grid; gap: 10px; min-width: 0; }
+.nom-shop-track > h2 { margin: 8px 0 0; font-size: 1.2rem; }
+.nom-meet-pill {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 55%, transparent);
+  color: var(--gx-text);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.nom-meet-pill.is-estimate {
+  background: transparent;
+  border-style: dashed;
+  color: var(--gx-muted);
+}
+.nom-meet-pill small {
+  font-size: 0.75rem;
+  color: var(--gx-muted);
+}
+.nom-meet-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.nom-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--gx-text);
+  font-size: 0.85rem;
+  line-height: 1.2;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.nom-watch-official { color: var(--gx-muted); }
+.nom-live-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: #0f9f78;
+}
+.nom-banner figcaption .nom-meet-pill { margin-top: 8px; }
+.nom-shop-bucket { display: grid; gap: 8px; }
+.nom-shop-bucket h3 { margin: 0; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gx-muted); }
+.nom-shop-bucket ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nom-shop-card { display: grid; gap: 6px; padding: 14px; min-width: 0; }
+.nom-shop-card h3 { margin: 0; font-size: 1.25rem; line-height: 1.2; }
+.nom-shop-card h3 a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.nom-shop-horse { font-weight: 650; }
+.nom-remind-list, .nom-remind-groups { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.nom-remind-groups h3 { margin: 8px 0 0; font-size: 1.05rem; }
+.nom-remind-row { display: grid; gap: 10px; padding: 14px; border-radius: 16px; }
+.nom-remind-copy strong { display: block; }
+.nom-remind-copy p { margin: 4px 0 0; }
+.nom-remind-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nom-switch {
+  width: 52px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.nom-switch-knob {
+  display: block;
+  width: 44px;
+  height: 26px;
+  margin: 9px auto;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--gx-surface-strong) 80%, transparent);
+  position: relative;
+}
+.nom-switch-knob::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--gx-muted);
+}
+.nom-switch[aria-checked="true"] .nom-switch-knob { background: color-mix(in srgb, var(--gx-accent) 35%, transparent); }
+.nom-switch[aria-checked="true"] .nom-switch-knob::after { left: 20px; background: var(--gx-accent); }
+.nom-remind-past { margin-top: 16px; }
+.nom-remind-past summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.nom-purse-estimate {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px dashed color-mix(in srgb, var(--gx-accent) 55%, transparent);
+  background: transparent;
+  color: var(--gx-muted);
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+.nom-purse-estimate small { font-size: 0.75rem; color: var(--gx-muted); }
+.nom-shop-more { display: grid; gap: 10px; margin-top: 8px; }
+.nom-shop-more h4 { margin: 0; font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gx-muted); }
+.nom-shop-more p { margin: 0; }
+.nom-shop-card p { margin: 0; overflow-wrap: anywhere; }
+.nom-shop-due { font-weight: 750; color: var(--gx-accent); }
+.nom-shop-schedule { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.nom-shop-schedule li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding-top: 6px;
+  border-top: 1px solid var(--gx-border, transparent);
+}
+@media (min-width: 768px) {
+  .nom-shop-bucket ol { grid-template-columns: 1fr 1fr; }
+}
 .nom-stake-card .nom-horse,
 .nom-stake-card .nom-meta { padding-inline: 12px; }
 
@@ -1185,7 +1333,16 @@ a.nom-year-strip {
   border-color: transparent;
 }
 .nom-clear { background: transparent; border-color: transparent; color: var(--gx-accent); text-decoration: underline; text-underline-offset: 3px; }
-.nom-sheet-back { position: fixed; inset: 0; z-index: 60; background: rgba(16, 24, 32, 0.28); display: flex; align-items: flex-end; }
+.nom-sheet-back { position: fixed; inset: 0; z-index: 80; background: rgba(16, 24, 32, 0.28); display: flex; align-items: flex-end; }
+.nom-sheet-back:has(.nom-add-horse) { background: rgba(16, 24, 32, 0.5); }
+.nom-add-horse {
+  display: grid;
+  gap: 12px;
+  padding: 20px 16px calc(24px + var(--gx-tabbar-space, 24px));
+  background: var(--gx-surface-solid, #f7f4ee);
+}
+.nom-add-horse h2, .nom-add-horse p { margin: 0; }
+.nom-add-horse .nom-btn { width: 100%; text-align: center; justify-content: center; }
 .nom-sheet {
   width: min(100%, 420px);
   margin: 0 auto;
@@ -1260,6 +1417,24 @@ a.nom-year-strip {
 .nom-track-copy small { color: var(--gx-muted, inherit); font-weight: 550; }
 .nom-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .nom-tags em { font-style: normal; font-size: 0.75rem; font-weight: 650; padding: 2px 8px; border-radius: 999px; background: var(--gx-accent-soft); color: var(--gx-text); }
+.nom-breed-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.nom-breed-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.nom-breed-pill.is-small { min-height: 22px; font-size: 0.68rem; font-weight: 600; }
+.nom-breed-pill.is-thoroughbred { background: #e7eef8; color: #2c3e55; }
+.nom-breed-pill.is-quarter_horse { background: #f6efe2; color: #5c4a32; }
+.nom-breed-pill.is-both { background: #eee8f6; color: #44385c; }
+.nom-breed-pill.is-paint { background: #f8ebe4; color: #5c4036; }
+.nom-breed-pill.is-appaloosa { background: #f3e8ee; color: #553848; }
+.nom-breed-pill.is-arabian { background: #e8eef2; color: #31424c; }
 .nom-track-skel { display: grid; gap: 8px; }
 .nom-track-skel span:first-child { display: block; aspect-ratio: 16 / 9; border-radius: 20px; background: color-mix(in srgb, var(--gx-accent-soft) 70%, white); }
 .nom-track-skel span:nth-child(2) { height: 14px; width: 60%; border-radius: 8px; background: var(--gx-accent-soft); }

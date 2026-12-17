@@ -60,6 +60,70 @@ function purseMoney(cents: number): string {
   });
 }
 
+const STATE_WORDS: Record<string, string> = {
+  AZ: "Arizona", CA: "California", KY: "Kentucky", LA: "Louisiana", NM: "New Mexico", OK: "Oklahoma", TX: "Texas",
+};
+
+/** Plain eligibility for a shop card, such as "2-year-old Quarter Horses". Empty when the race states none. */
+export function shopEligibility(race: { breed: string; ageMin: number | null; ageMax: number | null; sexes: string[]; summary: string; stateBred?: string }): string {
+  const breed = race.breed === "quarter_horse" ? "Quarter Horses" : race.breed === "thoroughbred" ? "Thoroughbreds" : "";
+  const sex = sexPhrase(sexRule(race.sexes));
+  const state = race.stateBred ? `${STATE_WORDS[race.stateBred] ?? race.stateBred}-bred` : "";
+  let who = "";
+  if (race.ageMin != null && race.ageMin === race.ageMax) who = `${race.ageMin}-year-old`;
+  else if (race.ageMin != null && race.ageMax == null) who = `${race.ageMin} and up`;
+  else if (race.ageMin != null && race.ageMax != null) who = `${race.ageMin}- to ${race.ageMax}-year-old`;
+  else if (race.summary && race.summary !== "Open") who = race.summary;
+  const line = [who, state, breed].filter(Boolean).join(" ");
+  if (!line && !sex) return "";
+  return sex ? `${line}${line ? ", " : ""}${sex.toLowerCase()}` : line;
+}
+
+/** Due line from the schedule. A missing amount or date is left out. */
+export function dueNowLine(amountCents: number | null, dueOn: string | null): string | null {
+  const amount = amountCents == null ? "" : purseMoney(amountCents);
+  const date = dueOn ? dayLabel(dueOn, "") : "";
+  if (amount && date) return `Due now: ${amount} by ${date}`;
+  if (amount) return `Due now: ${amount}`;
+  if (date) return `Due now: by ${date}`;
+  return null;
+}
+
+export function raceDateLine(iso: string | null): string {
+  return iso ? dayLabel(iso, "") : "Race date TBA";
+}
+
+export function shopBucket(name: string): "Futurity" | "Derby" | "Other" {
+  const text = name.toLowerCase();
+  if (text.includes("futurity")) return "Futurity";
+  if (text.includes("derby")) return "Derby";
+  return "Other";
+}
+
+/** "Based on 2024–2026" for a run of years, or the single year. */
+export function purseBasisLine(years: number[]) {
+  const sorted = [...years].filter((year) => Number.isInteger(year)).sort((a, b) => a - b);
+  if (!sorted.length) return "";
+  if (sorted.length === 1) return `Based on ${sorted[0]}`;
+  const consecutive = sorted.every((year, index) => index === 0 || year === sorted[index - 1] + 1);
+  const listed = consecutive ? `${sorted[0]}–${sorted[sorted.length - 1]}` : sorted.join(", ");
+  return `Based on ${listed}`;
+}
+
+export function purseEstimateLine(cents: number) {
+  const dollars = Math.round(cents / 100);
+  const amount = dollars.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  return `Est. purse ~${amount}`;
+}
+
+/** Added money and an estimated purse, each only when that amount is known. */
+export function purseFace(added: number | null, estimated: number | null): string[] {
+  const lines: string[] = [];
+  if (added !== null && added > 0) lines.push(`Added money ${purseMoney(added)}`);
+  if (estimated !== null && estimated > 0) lines.push(`Estimated purse ${purseMoney(estimated)}`);
+  return lines;
+}
+
 /** Purse or estimated value, only when the payload includes a positive amount. */
 export function purseLine(added: number | null, estimated: number | null): { label: string; amount: string } | null {
   if (added !== null && added > 0) return { label: "Purse", amount: purseMoney(added) };

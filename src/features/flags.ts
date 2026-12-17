@@ -43,6 +43,8 @@ export type FeatureFlags = {
   nominationsHub: boolean;
   /** Mail a nomination. On only when /api/features sends nominationMail true. */
   nominationMail: boolean;
+  /** Record a payment made outside Stayblz. On only when the API sends nominationManualPayments true. */
+  nominationManualPayments: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -70,6 +72,7 @@ const OFF: FeatureFlags = {
   nominationsBulkVerify: false,
   nominationsHub: false,
   nominationMail: false,
+  nominationManualPayments: false,
 };
 
 function flagOn(value: unknown) {

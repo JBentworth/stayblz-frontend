@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { pastelFor, trackInitials } from "./trackMedia";
 import type { HubPhoto } from "./api";
+import type { MeetView } from "./meetDates";
 
 /** Drop a trailing Wikipedia qualifier such as "(race track)" or "(casino)". */
 export function displayTrackName(name: string): string {
@@ -42,7 +43,7 @@ export function socialEmbed(photo: HubPhoto | null): HubPhoto | null {
 }
 
 /** Wide banner. A file photo fills it. A social post stays off this banner and uses the pastel panel. */
-export function TrackBanner({ name, place, state, photo }: { name: string; place: string; state?: string; photo: HubPhoto | null }) {
+export function TrackBanner({ name, place, state, photo, meet, watch, badges }: { name: string; place: string; state?: string; photo: HubPhoto | null; meet?: MeetView; watch?: ReactNode; badges?: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const file = shownPhoto(photo);
   const shown = failed || !file ? null : file;
@@ -63,6 +64,18 @@ export function TrackBanner({ name, place, state, photo }: { name: string; place
       <figcaption>
         {place ? <small>{place}</small> : null}
         <h1>{name}</h1>
+        {badges}
+        {meet || watch ? (
+          <div className="nom-meet-row">
+            {meet ? (
+              <p className={meet.kind === "estimated" ? "nom-meet-pill is-estimate" : "nom-meet-pill gx-glass"}>
+                <span>{meet.title}</span>
+                {meet.note ? <small>{meet.note}</small> : null}
+              </p>
+            ) : null}
+            {watch}
+          </div>
+        ) : null}
       </figcaption>
     </figure>
   );
