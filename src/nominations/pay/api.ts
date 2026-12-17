@@ -80,33 +80,83 @@ export function previewKit(raceId: string, horseId: string, documentId: string, 
   });
 }
 
-export async function horsesForPay(raceId: string, deadlineId: string): Promise<{ id: string; name: string }[]> {
+export type PayHorse = { id: string; name: string };
+
+function remember(seen: Map<string, string>, id: unknown, name: unknown) {
+  const key = id == null ? "" : String(id).trim();
+  if (!key || seen.has(key)) return;
+  const label = name == null ? "" : String(name).trim();
+  seen.set(key, label || "Horse");
+}
+
+/** Horses named on a schedule row, including the grouped eligibleHorses shape. */
+export function horsesFromSchedule(body: unknown): PayHorse[] {
+  const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  const list = Array.isArray(body) ? body : Array.isArray(raw.schedule) ? raw.schedule : Array.isArray(raw.items) ? raw.items : [];
+  const seen = new Map<string, string>();
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    remember(seen, row.horseId ?? row.horse_id, row.horseName ?? row.horse_name);
+    const nested = Array.isArray(row.eligibleHorses)
+      ? row.eligibleHorses
+      : Array.isArray(row.eligible_horses)
+        ? row.eligible_horses
+        : [];
+    for (const horse of nested) {
+      if (!horse || typeof horse !== "object") continue;
+      const mark = horse as Record<string, unknown>;
+      remember(seen, mark.id ?? mark.horseId ?? mark.horse_id, mark.name ?? mark.horseName ?? mark.horse_name);
+    }
+  }
+  return [...seen.entries()].map(([id, name]) => ({ id, name }));
+}
+
+/**
+ * The signed-in owner's horses, plus any horse the schedule already names.
+ * A race or deadline filter used to drop every row, because grouped schedule
+ * rows have no top-level horseId. The race only preselects; it does not hide horses.
+ */
+export async function horsesForPay(_raceId: string, _deadlineId: string): Promise<PayHorse[]> {
+  const seen = new Map<string, string>();
+  let ownerReached = false;
+  let scheduleReached = false;
+  let failure: unknown = null;
+
+  try {
+    const mine = await api.get<unknown>("/api/community/me");
+    const person = mine && typeof mine === "object" ? (mine as { person?: { id?: string } | null }).person : null;
+    ownerReached = true;
+    if (person?.id) {
+      const listed = await api.get<unknown>(`/api/community/people/${encodeURIComponent(person.id)}/horses`);
+      const horses =
+        listed && typeof listed === "object" && Array.isArray((listed as { horses?: unknown }).horses)
+          ? (listed as { horses: Record<string, unknown>[] }).horses
+          : [];
+      for (const horse of horses) remember(seen, horse?.id, horse?.name);
+    }
+  } catch (error) {
+    if (routeMissing(error)) ownerReached = false;
+    else failure = error;
+  }
+
   try {
     const body = await api.get<unknown>("/api/nominations/my-schedule");
-    const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-    const list = Array.isArray(body) ? body : Array.isArray(raw.schedule) ? raw.schedule : Array.isArray(raw.items) ? raw.items : [];
-    const seen = new Map<string, string>();
-    for (const item of list) {
-      if (!item || typeof item !== "object") continue;
-      const row = item as Record<string, unknown>;
-      const rowRace = String(row.raceId ?? row.race_id ?? "");
-      const rowDeadline = String(row.deadlineId ?? row.deadline_id ?? "");
-      if (raceId && rowRace && rowRace !== raceId) continue;
-      if (deadlineId && rowDeadline && rowDeadline !== deadlineId) continue;
-      const id = String(row.horseId ?? row.horse_id ?? "");
-      if (!id) continue;
-      seen.set(id, String(row.horseName ?? row.horse_name ?? "Horse"));
-    }
-    return [...seen.entries()].map(([id, name]) => ({ id, name }));
+    scheduleReached = true;
+    for (const horse of horsesFromSchedule(body)) remember(seen, horse.id, horse.name);
   } catch (error) {
-    if (routeMissing(error)) {
-      return [
-        { id: "horse-preview", name: "Preview Yearling" },
-        { id: "horse-other", name: "Example Mare" },
-      ];
-    }
-    throw error;
+    if (!routeMissing(error)) failure = failure ?? error;
   }
+
+  if (!ownerReached && !scheduleReached) {
+    if (failure) throw failure;
+    return [
+      { id: "horse-preview", name: "Preview Yearling" },
+      { id: "horse-other", name: "Example Mare" },
+    ];
+  }
+  if (seen.size === 0 && failure && !ownerReached) throw failure;
+  return [...seen.entries()].map(([id, name]) => ({ id, name }));
 }
 
 /** The verified official form for this race, or the preview id when that route is not deployed. */
