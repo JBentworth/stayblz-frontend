@@ -442,7 +442,7 @@
 }
 .bl-chips button,
 .bl-seg button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 13px;
   border-radius: 999px;
   border: 1px solid var(--gx-border-strong);
@@ -464,6 +464,19 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.bl-record .bl-seg { flex-wrap: wrap; }
+.bl-record .bl-seg button { min-height: 44px; min-width: 44px; }
+.bl-record .btn { min-height: 44px; min-width: 44px; }
+@media (max-width: 480px) {
+  .modal.bl-record-sheet {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    overflow: auto;
+  }
 }
 .bl-seg-sm button {
   min-height: 32px;

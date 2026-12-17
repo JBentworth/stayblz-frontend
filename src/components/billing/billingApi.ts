@@ -80,6 +80,9 @@ export interface Payment {
   method: { type?: string; brand?: string; last4?: string; bankName?: string };
   offlineKind?: string | null;
   reference?: string;
+  receivedOn?: string | null;
+  note?: string;
+  recordedBy?: string | null;
   amount: number;
   fee?: number;
   net?: number;
@@ -212,7 +215,13 @@ export const channelLabel: Record<Channel, string> = {
   reader: "Card reader",
   offline: "Recorded",
 };
-export const offlineLabel: Record<string, string> = { cash: "Cash", check: "Cheque", bank_transfer: "Bank transfer (outside Stayblz)", other: "Other" };
+export const offlineLabel: Record<string, string> = {
+  check: "Check",
+  cash: "Cash",
+  bank_transfer: "Bank transfer/ACH",
+  app: "Zelle/Venmo",
+  other: "Other",
+};
 export const categoryLabel: Record<string, string> = {
   training: "Training / day rate",
   board: "Board",
@@ -233,8 +242,8 @@ export const CHARGE_CATEGORIES = ["training", "board", "vet", "farrier", "transp
 
 export const invoiceStatusLabel = (i: Pick<Invoice, "status" | "dueOn" | "inFlight" | "paid" | "refunded" | "total">) => {
   if (i.status === "open" && i.inFlight) return { text: "Payment processing", tone: "info" };
+  if (i.status === "open" && i.paid > 0) return { text: "Partially paid", tone: "warn" };
   if (i.status === "open" && i.dueOn && i.dueOn < zoneDateInput()) return { text: "Overdue", tone: "danger" };
-  if (i.status === "open" && i.paid > 0) return { text: "Part paid", tone: "warn" };
   if (i.status === "paid" && i.refunded > 0) return { text: i.refunded >= i.paid ? "Refunded" : "Part refunded", tone: "muted" };
   return (
     {
