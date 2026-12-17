@@ -12,6 +12,14 @@ export function NominationsOn({ children }: { children: ReactNode }) {
   return children;
 }
 
+/** Mail a nomination. Hidden unless the calendar is on and nominationMail is true. */
+export function MailOn({ children }: { children: ReactNode }) {
+  const { flags, ready } = useFeatureGate();
+  if (!ready) return <PageLoading />;
+  if (!flags.nominationsCalendar || !flags.nominationMail) return <StatusPage kind="not-found" />;
+  return children;
+}
+
 /** Check-kit pay flow. Hidden unless both the calendar and FEATURE_NOMINATION_PAY are on. */
 export function PayOn({ children }: { children: ReactNode }) {
   const { flags, ready } = useFeatureGate();

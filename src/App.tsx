@@ -15,7 +15,7 @@ import StatusPage from "./components/status/StatusPage";
 import { UpdatesProvider } from "./components/updates/UpdatesContext";
 import { NotificationsProvider } from "./notifications/NotificationsContext";
 import { isAppPath } from "./appPaths";
-import { NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
+import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
 import { signedInDestination } from "./authDestination";
 import { page, preloadPages } from "./lazyPages";
 import { sessionHint } from "./sessionHint";
@@ -91,6 +91,7 @@ const MySchedule = page(() => import("./nominations/MySchedule"));
 const NominationsCalendar = page(() => import("./nominations/CalendarPage"));
 const NominationRace = page(() => import("./nominations/RaceSheet"));
 const NominationPay = page(() => import("./nominations/pay/PayFlow"));
+const NominationMailStatus = page(() => import("./nominations/mail/MailStatus"));
 const NominationFormEditor = page(() => import("./nominations/pay/FormEditor"));
 const NominationsAdmin = page(() => import("./nominations/admin/NominationsAdmin"));
 const NominationTrack = page(() => import("./nominations/TrackPage"));
@@ -266,6 +267,7 @@ export default function App() {
         <Route path="/nominations/tracks/:slug" element={<NominationsOn><NominationTrack /></NominationsOn>} />
         <Route path="/nominations/calendar" element={<NominationsOn><NominationsCalendar /></NominationsOn>} />
         <Route path="/nominations/races/:raceId/pay" element={<PayOn><NominationPay /></PayOn>} />
+        <Route path="/nominations/mail/:mailingId" element={<MailOn><NominationMailStatus /></MailOn>} />
         <Route path="/nominations/races/:raceId" element={<NominationsOn><NominationRace /></NominationsOn>} />
         <Route path="/account/horses/:horseId/care" element={<CarePage />} />
         <Route path="/care/invites" element={<InvitesPage />} />

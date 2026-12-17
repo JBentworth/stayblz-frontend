@@ -4,6 +4,10 @@
 
 While `qhCatalogs` is off, Sale catalogs says those pages are not turned on yet and still links the sale company. To take this down, revert this pull request.
 
+## Mail my nomination
+
+The race page shows Mail it for me only when `GET /api/features` sends `nominationMail: true`. A missing key, or any other value, hides the button and `/nominations/mail/:id` is not found. The owner opens the sheet themselves. Nothing is pre-selected. To take it down, turn the API flag off or revert this pull request. The frontend writes no schema.
+
 ## Nominations hub
 
 `/nominations` is one hub with Shop, My nominations, Calendar, and Reminders (`tab` on the URL). Shop is the default when the member has no nomination. My nominations is the default once any horse is nominated or paid. `view=stakes` still opens Shop. `window=week` opens My nominations on Due soon, `window=unpaid` opens Unpaid, and `window=month` opens Calendar. Reminder lead times and channels for 2 days and day-of are stored in this browser at `stayblz.nominations.reminder-ui`. The account reminder route still stores 14, 7, and 1. No schema. Revert this pull request to restore the old schedule pills.

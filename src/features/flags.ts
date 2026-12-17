@@ -41,6 +41,8 @@ export type FeatureFlags = {
   nominationsBulkVerify: boolean;
   /** Track directory. On when /api/features sends nominationsHub true (the API sets that only if FEATURE_NOMINATIONS_HUB is exactly "on"). */
   nominationsHub: boolean;
+  /** Mail a nomination. On only when /api/features sends nominationMail true. */
+  nominationMail: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -67,6 +69,7 @@ const OFF: FeatureFlags = {
   stableInventoryCards: false,
   nominationsBulkVerify: false,
   nominationsHub: false,
+  nominationMail: false,
 };
 
 function flagOn(value: unknown) {
@@ -134,6 +137,7 @@ function readFlags(body: unknown): FeatureFlags {
     source.NOMINATIONS_BULK_VERIFY === true ||
     source.NOMINATIONS_BULK_VERIFY === "on";
   next.nominationsHub = source.nominationsHub === true || source.FEATURE_NOMINATIONS_HUB === "on";
+  next.nominationMail = source.nominationMail === true;
   return next;
 }
 

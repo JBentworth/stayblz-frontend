@@ -6,6 +6,8 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: Mail it for me now includes main after the hub redesign (#118). `nominationMail` stays hidden until the API sends it true. `FEATURE_NOMINATION_MAIL` stays off.
+- 2026-12-16: Mail my nomination stays hidden unless `GET /api/features` sends `nominationMail: true`. The sheet reviews the payee and address, then the nomination, postage (check $1.18 plus $0.21 a letter page), and a $9 fee on top. Pay stays off until the owner turns on "Once your check is mailed, this payment is final. No refunds or chargebacks." That time is sent as `acknowledgedFinalAt`.
 - Begin with only essential setup files.
 - Decide architecture, data, theme, and UI/UX as the relevant work begins.
 - 2026-11-01: User requested a new public landing/login/sign-up design using forest green, warm gold, and cream, with racing summaries inspired by the supplied Equibase content reference. Design and interactions first; auth implementation follows separately.

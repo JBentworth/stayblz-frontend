@@ -5,6 +5,7 @@ import { isPaid, siteName } from "./format";
 import { RacePaperwork, YourCopies } from "./Documents";
 import RaceTimeline from "./RaceTimeline";
 import DeadlineReminders from "./DeadlineReminders";
+import { MailOffer } from "./mail/MailSheet";
 import { DeadlineFacts, LoadState, PayActions, SourceLine, VerifyNote } from "./ui";
 import StakeDream, { dreamFromDetail, heroOverlay } from "./StakeDream";
 import { TrackHero } from "./TrackVisual";
@@ -134,10 +135,19 @@ export default function RaceSheet() {
             )),
           )}
           <ol className="nom-list">
-            {race.deadlines.map((deadline) => (
+            {race.deadlines.map((deadline, index) => (
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">
                 <DeadlineFacts {...deadline} />
-                <PayActions secondary raceId={raceId} deadlineId={deadline.id} payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
+                <div className="nom-pay-row">
+                  <PayActions secondary raceId={raceId} deadlineId={deadline.id} payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
+                  {index === 0 ? (
+                    <MailOffer
+                      raceId={raceId}
+                      raceName={race.name}
+                      horses={[...new Map(mine.flatMap((item) => scheduleHorses(item).map((horse) => [horse.id, horse] as const))).values()]}
+                    />
+                  ) : null}
+                </div>
                 <SourceLine label={deadline.sourceLabel} url={deadline.sourceUrl} verifiedOn={deadline.lastVerifiedOn} line={deadline.sourceLine} />
               </li>
             ))}
