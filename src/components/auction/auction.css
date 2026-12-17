@@ -352,6 +352,7 @@
   grid-template-columns: repeat(auto-fill, minmax(260px, 360px));
   gap: 12px;
 }
+.auc-page > .auc-sale,
 .auc-sales .auc-sale {
   flex-direction: column;
   align-items: flex-start;
@@ -359,6 +360,21 @@
   height: auto;
   width: 100%;
 }
+.auc-section { margin: 8px 0 0; font-size: 1.15rem; }
+.auc-contact { display: grid; gap: 8px; min-width: 0; width: 100%; }
+.auc-contact h2 { margin: 8px 0 0; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gx-muted, var(--ink-soft)); }
+.auc-contact a { min-height: 44px; overflow-wrap: anywhere; }
+.auc-page .auc-actions .btn-quiet {
+  color: var(--gx-text, var(--ink));
+  background: var(--gx-surface-strong, transparent);
+  border: 1px solid var(--gx-border-strong, var(--line));
+}
+.gx-shell[data-theme="dark"] .auc-page .auc-actions .btn-quiet {
+  color: #ecf5ef;
+  background: rgba(220, 255, 235, 0.08);
+  border-color: rgba(200, 255, 225, 0.32);
+}
+.auc-dates { margin: 0; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .auc-kicker {
   margin: 0;
   font-size: 0.72rem;
@@ -369,6 +385,40 @@
 .auc-meta { font-variant-numeric: tabular-nums; }
 .auc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .auc-actions .btn { min-height: 44px; }
+a.auc-sale { color: inherit; text-decoration: none; }
+.auc-open {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink, #fff);
+  font-weight: 750;
+}
+.auc-contact.gx-glass, .auc-contact {
+  padding: 16px;
+  border-radius: var(--gx-radius, 20px);
+}
+.auc-contact-links { display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; }
+.auc-micro {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gx-muted, var(--ink-soft));
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.auc-page .auc-breed-tb,
 .auc-sales .auc-breed-tb,
 .auc-sales .auc-breed-qh {
   background: var(--gx-accent-soft);
@@ -376,7 +426,8 @@
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px var(--gx-accent);
 }
-.auc-sales .auc-breed-qh { background: transparent; box-shadow: inset 0 0 0 1px #c4a574; }
+.auc-page .auc-breed-qh,
+.auc-sales .auc-breed-qh { background: transparent; color: var(--gx-text, var(--ink)); box-shadow: inset 0 0 0 1px #c4a574; }
 .auc-sale h2 { margin: 0; font-size: 1.15rem; }
 .auc-sale h2 a { color: inherit; text-decoration: none; }
 .auc-sale h2 a:hover { text-decoration: underline; }

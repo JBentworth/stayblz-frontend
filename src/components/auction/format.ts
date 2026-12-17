@@ -31,6 +31,33 @@ export function textOf(value: unknown): string {
   return value.trim();
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function dateParts(value: unknown) {
+  const raw = textOf(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+  if (!match) return null;
+  return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+}
+
+/** One clean span: Sep 13–25, 2027, or a single day when the sale does not run longer. */
+export function saleSpan(start: unknown, end: unknown): string {
+  const from = dateParts(start);
+  const to = dateParts(end) ?? from;
+  if (!from || !to) return "";
+  const left = `${MONTHS[from.month - 1]} ${from.day}`;
+  if (from.year === to.year && from.month === to.month && from.day === to.day) return `${left}, ${from.year}`;
+  if (from.year === to.year && from.month === to.month) return `${left}–${to.day}, ${from.year}`;
+  if (from.year === to.year) return `${left}–${MONTHS[to.month - 1]} ${to.day}, ${from.year}`;
+  return `${left}, ${from.year}–${MONTHS[to.month - 1]} ${to.day}, ${to.year}`;
+}
+
+export function consignedLabel(count: unknown): string {
+  const horses = typeof count === "number" ? count : Number(count);
+  if (!Number.isFinite(horses) || horses <= 0) return "Consignments TBD";
+  return horses === 1 ? "1 horse consigned" : `${horses.toLocaleString("en-US")} horses consigned`;
+}
+
 export function showDate(value: unknown): string {
   const raw = textOf(value);
   if (!raw) return "";
