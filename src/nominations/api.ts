@@ -200,9 +200,13 @@ export type ExtraReminder = {
 export type Region = { id: string; slug: string; name: string };
 export type Track = { id: string; name: string };
 
-/** Photo on a hub track. `takedown` hides the file; a null photo is initials. */
+/** A licensed file, or an official social post. `takedown` hides either one. A null photo is initials. */
 export type HubPhoto = {
-  url: string;
+  type?: "file" | "social_embed";
+  url?: string;
+  platform?: "x" | "instagram" | "facebook";
+  postUrl?: string;
+  handle?: string;
   credit: string | null;
   creditUrl: string | null;
   licence: string | null;
@@ -219,6 +223,19 @@ export type HubRaceDay = {
 
 export type HubDeadline = { id: string | null; label: string | null; dueOn: string | null };
 export type HubStake = { id: string; name: string; deadlines: HubDeadline[] };
+
+/** One person or desk on a track. Null fields are omitted by the API and stay null here. */
+export type HubContact = {
+  role: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  fax: string | null;
+  address: string | null;
+  hours: string | null;
+  sourceUrl: string | null;
+  lastVerified: string | null;
+};
 
 /** Wikipedia article URLs for city, state, and surfaces. Null when that fact was not read. */
 export type HubSources = {
@@ -252,6 +269,8 @@ export type HubTrack = HubTrackCard & {
   sources: HubSources | null;
   upcomingStakes: HubStake[];
   lastVerified: string | null;
+  /** Empty when an older API omits `contacts`. */
+  contacts: HubContact[];
 };
 
 export type NomFilters = {
@@ -773,14 +792,32 @@ function hubSurfaces(value: unknown): string[] | null {
 function hubPhoto(value: unknown): HubPhoto | null {
   if (value == null) return null;
   const raw = bag(value);
+  const takedown = raw.takedown === true;
+  if (raw.type === "social_embed") {
+    const postUrl = orUrl(raw.postUrl);
+    const platform = raw.platform === "x" || raw.platform === "instagram" || raw.platform === "facebook" ? raw.platform : null;
+    const handle = str(raw.handle).replace(/^@/, "");
+    if (!postUrl || !platform || !/^[A-Za-z0-9._]+$/.test(handle)) return null;
+    return {
+      type: "social_embed",
+      platform,
+      postUrl,
+      handle,
+      credit: orNull(raw.credit),
+      creditUrl: orUrl(raw.creditUrl) ?? postUrl,
+      licence: null,
+      takedown,
+    };
+  }
   const url = orUrl(raw.url);
   if (!url) return null;
   return {
+    type: "file",
     url,
     credit: orNull(raw.credit),
     creditUrl: orUrl(raw.creditUrl),
     licence: orNull(raw.licence),
-    takedown: raw.takedown === true,
+    takedown,
   };
 }
 
@@ -829,6 +866,28 @@ function hubCard(value: unknown): HubTrackCard | null {
   };
 }
 
+function hubContact(value: unknown): HubContact | null {
+  const raw = bag(value);
+  const contact: HubContact = {
+    role: orNull(raw.role) ?? "",
+    name: orNull(raw.name),
+    phone: orNull(raw.phone),
+    email: orNull(raw.email),
+    fax: orNull(raw.fax),
+    address: orNull(raw.address),
+    hours: orNull(raw.hours),
+    sourceUrl: orUrl(raw.sourceUrl),
+    lastVerified: orNull(raw.lastVerified),
+  };
+  const shown = contact.name || contact.phone || contact.email || contact.fax || contact.address || contact.hours;
+  return shown ? contact : null;
+}
+
+function hubContacts(value: unknown): HubContact[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(hubContact).filter((item): item is HubContact => !!item);
+}
+
 function hubDetail(value: unknown): HubTrack | null {
   const card = hubCard(value);
   if (!card) return null;
@@ -847,6 +906,7 @@ function hubDetail(value: unknown): HubTrack | null {
     sources: hubSources(raw.sources),
     upcomingStakes: list(raw.upcomingStakes).map(hubStake).filter((item): item is HubStake => !!item && !!item.name),
     lastVerified: orNull(raw.lastVerified),
+    contacts: hubContacts(raw.contacts),
   };
 }
 

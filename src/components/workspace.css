@@ -488,10 +488,10 @@
   animation: ws-page-fade 180ms ease backwards;
 }
 @keyframes ws-page-fade {
-  from { opacity: 0; }
+  from { transform: translateY(6px); }
 }
 @keyframes ws-page-in {
-  from { opacity: 0; transform: translateY(6px); }
+  from { transform: translateY(6px); }
 }
 .ws-page .panel {
   transition: border-color 180ms ease, box-shadow 180ms ease;

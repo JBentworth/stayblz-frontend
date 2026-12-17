@@ -39,12 +39,13 @@ test("every page is sent with the protective headers", () => {
   expect(h["permissions-policy"]).toContain("camera=(self)");
   expect(h["permissions-policy"]).toContain("payment=(self)");
   // Stayblz talks to its own /api, plus Stripe for the catalog Payment Element. No other hosts.
-  expect(h["content-security-policy"]).toMatch(/connect-src 'self' https:\/\/api\.stripe\.com https:\/\/js\.stripe\.com(;|$)/);
+  expect(h["content-security-policy"]).toMatch(/connect-src 'self' https:\/\/api\.stripe\.com https:\/\/js\.stripe\.com https:\/\/syndication\.twitter\.com https:\/\/cdn\.syndication\.twimg\.com(;|$)/);
   expect(h["content-security-policy"]).toContain("https://js.stripe.com");
   expect(h["content-security-policy"]).not.toMatch(/connect-src[^;]*\*/);
-  // Stallion roster photos are rehosted on this project's public Storage bucket. img-src is otherwise
-  // same-origin only, so farm and Wikimedia links never painted.
+  // Stallion roster photos are rehosted on this project's public Storage bucket.
+  // Track photos are Commons thumbnails, so upload.wikimedia.org is allowed. Other hosts stay out.
   expect(h["content-security-policy"]).toContain("https://sxeienenawvnysnrtgyd.supabase.co");
+  expect(h["content-security-policy"]).toContain("https://upload.wikimedia.org");
   // The framed share card is a same-origin image (/api/og/...), so img-src 'self' already allows it.
   expect(h["content-security-policy"]).toMatch(/img-src 'self'/);
   expect(h["content-security-policy"]).toContain("form-action 'self'");
@@ -58,12 +59,12 @@ test("the CSP lets in Stripe's card fields and nothing else new", () => {
       .map(([name, ...sources]) => [name, sources] as const),
   );
   const stripeScript = ["https://js.stripe.com", "https://*.js.stripe.com"];
-  // The page may only talk to its own /api and Stripe: injected code couldn't send data anywhere else.
-  expect(csp.get("connect-src")).toEqual(["'self'", "https://api.stripe.com", "https://js.stripe.com"]);
-  // Stripe.js from Stripe only (never a copy on another host), beside the one hashed theme script.
-  expect(csp.get("script-src")).toEqual(["'self'", expect.stringMatching(/^'sha256-[A-Za-z0-9+/=]+'$/), ...stripeScript]);
-  // Stripe's card fields and the bank's check (3-D Secure) run in Stripe's own frames; YouTube for videos.
-  expect(csp.get("frame-src")).toEqual(["https://www.youtube-nocookie.com", "https://www.youtube.com", ...stripeScript, "https://hooks.stripe.com"]);
+  // The page talks to its own /api, Stripe, and X's official embed for a track hero. Nothing else.
+  expect(csp.get("connect-src")).toEqual(["'self'", "https://api.stripe.com", "https://js.stripe.com", "https://syndication.twitter.com", "https://cdn.syndication.twimg.com"]);
+  // Stripe.js from Stripe only, plus X's widgets.js for an official post embed.
+  expect(csp.get("script-src")).toEqual(["'self'", expect.stringMatching(/^'sha256-[A-Za-z0-9+/=]+'$/), ...stripeScript, "https://platform.twitter.com"]);
+  // Stripe's card fields, YouTube, and X's embed frame.
+  expect(csp.get("frame-src")).toEqual(["https://www.youtube-nocookie.com", "https://www.youtube.com", ...stripeScript, "https://hooks.stripe.com", "https://platform.twitter.com", "https://syndication.twitter.com"]);
   // Stripe's own pictures, and the bank's check posting back to Stripe.
   expect(csp.get("img-src")?.filter((s) => s.includes("stripe"))).toEqual(["https://*.stripe.com"]);
   expect(csp.get("form-action")).toEqual(["'self'", "https://hooks.stripe.com"]);

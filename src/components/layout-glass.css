@@ -915,8 +915,8 @@ html[data-theme="dark"] .gx-layer,
    a lingering transform would trap position:fixed children such as bottom sheets. */
 .gx-page { min-width: 0; animation: gx-enter 0.24s var(--gx-ease) backwards; }
 @keyframes gx-enter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(8px); }
+  to { transform: none; }
 }
 .gx-main.is-app {
   height: calc(100dvh - var(--gx-header-h) - var(--gx-gap) * 3);
