@@ -160,11 +160,12 @@ export default function WorkspaceHome() {
       </header>
 
       <nav className="ws-actions" aria-label="Quick actions">
-        {staff && <Link className="ws-action" to="/workspace/billing/invoices/new">New invoice</Link>}
-        {staff && <Link className="ws-action" to="/inventory?new=1">Add horse</Link>}
-        {staff && <Link className="ws-action" to="/workspace/billing/clients">Add client</Link>}
-        {flags.nominationsCalendar && <Link className="ws-action" to="/nominations">Nominations</Link>}
         {staff && <Link className="ws-action" to="/workspace/billing">Barn office</Link>}
+        {staff && <Link className="ws-action" to="/workspace/billing/invoices/new">New invoice</Link>}
+        {staff && <Link className="ws-action" to="/workspace/billing/invoices">Record payment</Link>}
+        {staff && <Link className="ws-action" to="/workspace/billing/clients">Clients</Link>}
+        {staff && <Link className="ws-action" to="/inventory?new=1">Add horse</Link>}
+        {flags.nominationsCalendar && <Link className="ws-action" to="/nominations">Nominations</Link>}
         {!staff && <Link className="ws-action" to="/inventory">Horses</Link>}
         <Link className="ws-action" to="/stables">Team</Link>
       </nav>
@@ -189,7 +190,7 @@ export default function WorkspaceHome() {
               {pulse.billingError
                 ? pulse.billingError
                 : invoices
-                  ? `${invoices.open} open · ${invoices.overdue} overdue (${money(invoices.overdueTotal)})`
+                  ? `${invoices.open} open (${money(invoices.openTotal)}) · ${invoices.overdue} overdue (${money(invoices.overdueTotal)})`
                   : "Open and overdue bills"}
             </small>
           </Link>
@@ -227,9 +228,10 @@ export default function WorkspaceHome() {
             <Link className="ws-module gx-glass" to="/workspace/billing">
               <h3>Barn office</h3>
               <p>
-                Invoices, client payments, recorded payments, and bulk import.
+                Invoices, client payments, and recording a payment on an open bill.
                 {flags.bankLink ? " Bank and profitability is on." : ""}
                 {flags.aiCollections ? " Collections is on." : ""}
+                {flags.sms ? " Texting is on." : ""}
               </p>
             </Link>
           )}

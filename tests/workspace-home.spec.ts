@@ -10,7 +10,7 @@ test("the workspace overview shows live barn, billing, and stakes", async ({ pag
     const path = new URL(route.request().url()).pathname;
     const json = (body: unknown) => route.fulfill({ json: body });
     if (path === "/api/auth/session" || path === "/api/auth/me") return json({ user: member, passSeconds: 3600 });
-    if (path === "/api/features") return json({ nominationsCalendar: true, nominationsHub: true, bankLink: true, aiCollections: true });
+    if (path === "/api/features") return json({ nominationsCalendar: true, nominationsHub: true, bankLink: true, aiCollections: true, sms: true });
     if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Supreme Q Racing", role: "owner" }] });
     if (path === "/api/workspaces/my-invitations") return json({ invitations: [] });
     if (path === "/api/feed") return json({ posts: [] });
@@ -57,7 +57,9 @@ test("the workspace overview shows live barn, billing, and stakes", async ({ pag
   await expect(page.getByRole("heading", { name: "Supreme Q Racing" })).toBeVisible();
   await expect(page.getByText("1 with a trainer record")).toBeVisible();
   await expect(page.getByText("BR-1042 is overdue")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Record payment" })).toBeVisible();
   await expect(page.getByText("Bank and profitability is on.")).toBeVisible();
+  await expect(page.getByText("Texting is on.")).toBeVisible();
   for (const width of [1440, 1280, 768, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
