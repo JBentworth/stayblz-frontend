@@ -110,6 +110,37 @@ test("My horses: sharing a private horse asks to make it visible, then posts it 
   await expect(dialog.getByRole("link", { name: "View in Feed" })).toHaveAttribute("href", "/community");
 });
 
+test("the share sheet fills its modal at phone and desktop widths", async ({ page }) => {
+  await mockApp(page);
+  await page.goto("/account/horses");
+  await page.getByRole("button", { name: "Share Midnight Runner", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Share Midnight Runner" });
+  await expect(dialog.getByText("Share a preview link")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Post to the Feed" })).toBeVisible();
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => document.getAnimations().forEach((item) => item.finish()));
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `${width}px`).toBeLessThanOrEqual(1);
+    const gap = await dialog.evaluate((node) => {
+      const sheet = node.querySelector(".hs-sheet");
+      if (!sheet) return 99;
+      return (node as HTMLElement).clientWidth - (sheet as HTMLElement).offsetWidth;
+    });
+    expect(gap, `${width}px gap`).toBeLessThanOrEqual(2);
+    const copyBtn = dialog.getByRole("button", { name: /Copy link|Copied/ });
+    await copyBtn.scrollIntoViewIfNeeded();
+    const copy = await copyBtn.boundingBox();
+    const close = await dialog.getByRole("button", { name: "Close" }).boundingBox();
+    expect(copy && copy.height >= 44, `${width}px copy ${copy?.height}`).toBeTruthy();
+    expect(close && close.width >= 44 && close.height >= 44, `${width}px close`).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await dialog.screenshot({ path: "/opt/cursor/artifacts/share-horse-1280.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await dialog.screenshot({ path: "/opt/cursor/artifacts/share-horse-390.png" });
+});
+
 test("Feed: a shared horse shows name, breed, a main picture with thumbnails and +N, and opens the floating viewer", async ({ page }) => {
   await mockApp(page);
   await page.goto("/community");

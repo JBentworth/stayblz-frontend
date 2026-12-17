@@ -744,6 +744,26 @@ test("admin stable summaries use stored records and keep working when one source
   });
 });
 
+test("getting started is a compact strip and the overview stays in view", async ({ page }) => {
+  await page.goto("/dashboard");
+  const strip = page.locator(".gd-start");
+  await expect(strip.getByRole("heading", { name: /Getting started/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `${width}px`).toBeLessThanOrEqual(1);
+    const columns = await strip.locator(".gd-start-grid").evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
+    expect(columns, `${width}px columns`).toBe(width < 768 ? 2 : 4);
+    const tile = await strip.getByRole("link", { name: "Follow a horse" }).boundingBox();
+    expect(tile && tile.height >= 44, `${width}px tile`).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: "/opt/cursor/artifacts/dashboard-checklist-1440.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await strip.screenshot({ path: "/opt/cursor/artifacts/dashboard-checklist-390.png" });
+});
+
 test.beforeEach(async ({ page }) => {
   await mockWorkspace(page);
 });

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../auth";
 import Modal from "../components/Modal";
-import DialogHead from "../components/ui/DialogHead";
 import { TopLayer } from "../components/community/HorseShare";
 import { prefersNativeShare, type ShareNetwork } from "./links";
 import { horseShareLine, horseShareUrl, type HorseSharePreview } from "./horseLinks";
@@ -9,7 +8,8 @@ import { recordHorseShare } from "./recordHorseShare";
 import { ShareMark } from "./shareMarks";
 import "./horse-share.css";
 
-const SOCIAL: { id: ShareNetwork; label: string }[] = [
+const CHANNELS: { id: ShareNetwork; label: string }[] = [
+  { id: "sms", label: "Text" },
   { id: "x", label: "X" },
   { id: "facebook", label: "Facebook" },
   { id: "linkedin", label: "LinkedIn" },
@@ -17,7 +17,7 @@ const SOCIAL: { id: ShareNetwork; label: string }[] = [
 ];
 
 /**
- * Share Horse: preview, text, copy, and social. One gradient action (Copy link).
+ * Share Horse: one full-width glass sheet. Copy link is the only gradient action.
  * Every link is /h/:id with ref and utm. The share counter is best-effort.
  */
 export default function HorseShareSheet({
@@ -38,21 +38,21 @@ export default function HorseShareSheet({
   const [note, setNote] = useState("");
   const nativeOk = prefersNativeShare();
   const urlFor = (source: string) => horseShareUrl(horse.id, sharerId, source, campaign);
+  const copyUrl = urlFor("copy");
 
   function counted(source: ShareNetwork | string) {
     recordHorseShare(horse.id, source);
   }
 
   async function copy() {
-    const url = urlFor("copy");
     let ok = false;
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(copyUrl);
       ok = true;
     } catch {
       try {
         const input = document.createElement("textarea");
-        input.value = url;
+        input.value = copyUrl;
         input.setAttribute("readonly", "");
         input.style.position = "fixed";
         input.style.left = "-9999px";
@@ -65,7 +65,7 @@ export default function HorseShareSheet({
       }
     }
     setCopied(ok);
-    setNote(ok ? "Link copied" : "Couldn't copy the link. Select it from the address after it opens.");
+    setNote(ok ? "" : "Couldn't copy the link.");
     if (ok) counted("copy");
   }
 
@@ -78,77 +78,101 @@ export default function HorseShareSheet({
     try {
       await navigator.share({ title: horse.name, text: `${horse.name} on Stayblz`, url });
       counted("native");
-      setNote("Shared");
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       await copy();
     }
   }
 
-  const sms = `sms:?&body=${encodeURIComponent(horseShareLine(horse, "sms", sharerId, campaign))}`;
   const facts = [horse.breed, horse.sex, horse.age, horse.color].filter(Boolean).join(" · ");
   const parents = [horse.sire && `Sire ${horse.sire}`, horse.dam && `Dam ${horse.dam}`].filter(Boolean).join(" · ");
   const stat = (value: number | null) => (value == null ? "—" : value.toLocaleString("en-US"));
 
   return (
     <TopLayer>
-      <Modal label={`Share ${horse.name}`} className="gx-layer" onClose={onClose}>
+      <Modal label={`Share ${horse.name}`} className="gx-layer hs-modal" onClose={onClose}>
         <div className="hs-sheet">
-          <DialogHead kicker="Share horse" title={horse.name} onClose={onClose} />
-          <div className="hs-preview">
-            <span className="hs-photo" aria-hidden="true">
-              {horse.photoUrl ? <img src={horse.photoUrl} alt="" /> : horse.initials}
-            </span>
-            <div className="hs-preview-copy">
-              {horse.raceData && <span className="hs-kicker is-race">Race data</span>}
-              <strong>{horse.name}</strong>
-              {facts && <small>{facts}</small>}
-              {parents && <small>{parents}</small>}
-              {horse.trainer && <small>Trainer {horse.trainer}</small>}
+          <header className="hs-head">
+            <div>
+              <p className="hs-kicker">Share horse</p>
+              <p className="hs-sub">Share a preview link — new visitors can sign up to view the full profile</p>
+            </div>
+            <button type="button" className="hs-close" onClick={onClose} aria-label="Close">
+              ×
+            </button>
+          </header>
+
+          <article className="hs-card">
+            <div className="hs-identity">
+              <span className="hs-photo" aria-hidden="true">
+                {horse.photoUrl ? <img src={horse.photoUrl} alt="" /> : horse.initials}
+              </span>
+              <div className="hs-id">
+                {horse.raceData && <span className="hs-race">Race data</span>}
+                <strong>{horse.name}</strong>
+                {facts && <small>{facts}</small>}
+                {parents && <small>{parents}</small>}
+                {horse.trainer && <small>Trainer {horse.trainer}</small>}
+              </div>
+            </div>
+            <dl className="hs-stats">
+              <div><dt>Starts</dt><dd>{stat(horse.starts)}</dd></div>
+              <div><dt>Wins</dt><dd>{stat(horse.wins)}</dd></div>
+              <div><dt>Earnings</dt><dd>{horse.earnings || "—"}</dd></div>
+            </dl>
+          </article>
+
+          <div className="hs-linkbar">
+            <span className="hs-url" title={copyUrl}>{shortUrl(copyUrl)}</span>
+            <button type="button" className="hs-copy" onClick={() => void copy()}>{copied ? "Copied" : "Copy link"}</button>
+          </div>
+
+          <div className="hs-via">
+            <p className="hs-kicker">Share via</p>
+            <div className="hs-grid" role="group" aria-label="Share to social media">
+              {CHANNELS.map((item) =>
+                item.id === "sms" ? (
+                  <a key={item.id} className="hs-chan" href={`sms:?&body=${encodeURIComponent(horseShareLine(horse, "sms", sharerId, campaign))}`} onClick={() => counted("sms")}>
+                    <ShareMark id="sms" /> Text
+                  </a>
+                ) : (
+                  <a
+                    key={item.id}
+                    className="hs-chan"
+                    href={socialHref(item.id, horse, sharerId, campaign)}
+                    target="_blank" rel="noopener noreferrer"
+                    onClick={() => counted(item.id)}
+                  >
+                    <ShareMark id={item.id} /> {item.label}
+                  </a>
+                ),
+              )}
+              {nativeOk && (
+                <button type="button" className="hs-chan" onClick={() => void native()}>
+                  <ShareMark id="native" /> More
+                </button>
+              )}
             </div>
           </div>
-          <dl className="hs-stats">
-            <div><dt>Starts</dt><dd>{stat(horse.starts)}</dd></div>
-            <div><dt>Wins</dt><dd>{stat(horse.wins)}</dd></div>
-            <div><dt>Earnings</dt><dd>{horse.earnings || "—"}</dd></div>
-          </dl>
-          {horse.logCount != null && horse.logCount > 0 && (
-            <p className="hs-line">{horse.logCount} {horse.logCount === 1 ? "race" : "races"} in the log</p>
+
+          {note && <p className="hs-note" role="status">{note}</p>}
+          {onFeed && (
+            <button type="button" className="hs-feed" onClick={onFeed}>Post to the Feed</button>
           )}
-          <div className="hs-actions">
-            <div className="hs-row">
-              <a className="hs-btn is-wide" href={sms} onClick={() => counted("sms")}>Text</a>
-              <button type="button" className="hs-btn is-primary" onClick={() => void copy()}>{copied ? "Copied" : "Copy link"}</button>
-            </div>
-            <div className="hs-social" aria-label="Share to social media">
-              {SOCIAL.map((item) => (
-                <a
-                  key={item.id}
-                  className="hs-btn"
-                  href={socialHref(item.id, horse, sharerId, campaign)}
-                  target="_blank" rel="noopener noreferrer"
-                  onClick={() => counted(item.id)}
-                >
-                  <span aria-hidden="true"><ShareMark id={item.id} /></span>
-                  {item.label}
-                </a>
-              ))}
-            </div>
-            {nativeOk && (
-              <button type="button" className="hs-btn is-wide" onClick={() => void native()}>
-                More
-                <small style={{ fontWeight: 600, color: "var(--gx-muted)" }}>Instagram, iMessage…</small>
-              </button>
-            )}
-            <p className="hs-note" role="status">{note}</p>
-            {onFeed && (
-              <button type="button" className="hs-feed" onClick={onFeed}>Post to the Feed</button>
-            )}
-          </div>
         </div>
       </Modal>
     </TopLayer>
   );
+}
+
+function shortUrl(full: string): string {
+  try {
+    const url = new URL(full);
+    const path = url.pathname.length > 22 ? `${url.pathname.slice(0, 18)}…` : url.pathname;
+    return `${url.host}${path}`;
+  } catch {
+    return full;
+  }
 }
 
 function socialHref(network: ShareNetwork, horse: HorseSharePreview, sharerId: string, campaign: string): string {
