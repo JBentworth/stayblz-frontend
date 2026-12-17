@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { dayLabel, sourceLinkLabel } from "../src/nominations/format";
 import { displayTrackName, photoSrc } from "../src/nominations/HubPhoto";
@@ -76,6 +77,85 @@ const KEENELAND = {
   lastVerified: "2026-12-17",
 };
 
+const WYOMING_NAMES = [
+  "307 Open QH Derby",
+  "307 Open QH Futurity",
+  "307 Open QH Maturity",
+  "307 Wyoming Bred QH Derby",
+  "307 Wyoming Bred QH Futurity",
+  "AQHA Q-Racing Distance Challenge Regional Race - Wyoming Downs",
+  "Gary Waite Maiden Stakes",
+  "Governor's Cup QH Futurity",
+  "KC Carden Wyoming Bred Derby",
+  "Ron Cook Wyoming Bred Futurity",
+  "Wyoming Downs QH Derby",
+  "Bill Hartack Thoroughbred Futurity",
+  "Rod Galloway Thoroughbred Derby",
+];
+
+const WYOMING = {
+  id: "wyoming-downs",
+  name: "Wyoming Downs",
+  city: "Evanston",
+  state: "WY",
+  surfaces: null,
+  photo: null,
+  nextRaceDays: [],
+  website: "https://wydowns.com/",
+  racingOffice: null,
+  horsemen: "https://wydowns.com/horsemen/",
+  conditionBook: null,
+  stallApplication: null,
+  stakes: "https://wydowns.com/wp-content/uploads/2026/02/WYD-2026-Stakes-Nomination.pdf",
+  association: null,
+  bookkeeper: null,
+  phone: "+13077897223",
+  sources: null,
+  upcomingStakes: [],
+  lastVerified: "2026-12-17",
+  contacts: [],
+  defaultSeason: 2027,
+  seasons: [
+    {
+      year: 2027,
+      closed: false,
+      stakes: WYOMING_NAMES.map((name, index) => ({
+        id: `prior:${index}`,
+        name,
+        placeholder: true,
+        sourceRaceId: `race-${index}`,
+        formUrl: "",
+        payable: false,
+        closedLabel: "",
+        notice: "2027 dates not announced yet",
+        estimate: index === 0 ? { cents: 2500000, basisYear: 2026, estimated: true } : null,
+        deadlines: [],
+        horses: [],
+      })),
+    },
+    {
+      year: 2026,
+      closed: true,
+      stakes: WYOMING_NAMES.map((name, index) => ({
+        id: `race-${index}`,
+        name,
+        placeholder: false,
+        sourceRaceId: `race-${index}`,
+        formUrl: "",
+        payable: false,
+        closedLabel: "Season closed",
+        notice: "",
+        estimate: null,
+        deadlines: [
+          { id: `d-${index}-1`, label: "First payment", dueOn: "2026-04-01", amountCents: 15000 },
+          { id: `d-${index}-2`, label: "Final payment", dueOn: "2026-06-01", amountCents: 25000 },
+        ],
+        horses: index === 0 ? [{ horse: "Fast Colt", status: "nominated", payment: "paid" }] : [],
+      })),
+    },
+  ],
+};
+
 function card(track: typeof CHURCHILL) {
   return {
     id: track.id,
@@ -119,6 +199,9 @@ async function install(page: import("@playwright/test").Page, hub: "on" | "off" 
       return json({ tracks });
     }
     if (path === "/api/nominations/tracks/churchill-downs") return json({ track: CHURCHILL });
+    if (path === "/api/nominations/tracks/wyoming-downs") return json({ track: WYOMING });
+    if (path === `/api/community/people/${USER}/horses`) return json({ horses: [{ id: "horse-1", name: "Fast Colt" }], restricted: false });
+    if (path.includes("/season-reminder")) return json({ reminder: { id: "rem-1" } });
     if (path === "/api/nominations/tracks/ruidoso-downs") {
       return route.fulfill({ status: 404, json: { error: "That track was not found.", code: "not_found" } });
     }
@@ -232,4 +315,44 @@ test("tracks use the hub payload, hide nulls, and honour takedown", async ({ pag
   await expect(page.getByRole("heading", { name: "Keeneland" })).toBeVisible();
   await expect(page.getByText("No contact details are listed for this track yet.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Racing office" })).toHaveCount(0);
+});
+
+test("Wyoming Downs shows the 2027 season first and the closed 2026 season on the switcher", async ({ page }) => {
+  await install(page, "on");
+  const shot = async (width: number, name: string) => {
+    await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    mkdirSync("/opt/cursor/artifacts", { recursive: true });
+    await page.screenshot({ path: `/opt/cursor/artifacts/${name}.png`, fullPage: true });
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nominations/tracks/wyoming-downs");
+  await expect(page.getByRole("heading", { name: "Wyoming Downs", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "2027" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("2027 dates not announced yet")).toHaveCount(13);
+  await expect(page.getByRole("link", { name: "Nominate on official form" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Pay", exact: true })).toHaveCount(0);
+  const button = page.getByRole("button", { name: "2027" });
+  expect(await button.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  await shot(390, "wyoming-downs-2027-390");
+  await shot(768, "wyoming-downs-2027-768");
+  await shot(1280, "wyoming-downs-2027-1280");
+  await shot(1440, "wyoming-downs-2027-1440");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "2026 · closed" }).click();
+  await expect(page.getByText("Season closed").first()).toBeVisible();
+  await expect(page.getByText("First payment").first()).toBeVisible();
+  await expect(page.getByText("Fast Colt · nominated · paid")).toBeVisible();
+  await expect(page.getByRole("link", { name: "View details" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Nominate on official form" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mail it for me" })).toHaveCount(0);
+  await shot(390, "wyoming-downs-2026-390");
+  await shot(768, "wyoming-downs-2026-768");
+  await shot(1280, "wyoming-downs-2026-1280");
+  await shot(1440, "wyoming-downs-2026-1440");
+  await page.getByRole("button", { name: "2027" }).click();
+  await page.getByRole("button", { name: "Add reminder" }).first().click();
+  await page.getByRole("button", { name: "14 days" }).click();
+  await expect(page.getByText("Reminder saved")).toBeVisible();
 });

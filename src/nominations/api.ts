@@ -61,6 +61,8 @@ export type ScheduleItem = {
   /** True when the race is listed from the seed and is not stored. */
   seedOnly: boolean;
   formUrl: string;
+  payable: boolean;
+  closedLabel: string;
   /** True when the row is one deadline with eligibleHorses, from backend #102. */
   grouped: boolean;
   passed: boolean;
@@ -81,6 +83,8 @@ export type Suggestion = {
   fixes: ProfileFix[];
   seedOnly: boolean;
   formUrl: string;
+  payable: boolean;
+  closedLabel: string;
 };
 
 export type Suggestions = { eligible: Suggestion[]; unclear: Suggestion[]; gaps: ProfileFix[] };
@@ -135,6 +139,8 @@ export type RaceSummary = {
   purseEstimatedCents: number | null;
   formUrl: string;
   seedOnly: boolean;
+  payable: boolean;
+  closedLabel: string;
   distance: string;
   deadlines: { dueOn: string | null; label: string; kind: EventKind }[];
   events: { dueOn: string | null; label: string; kind: EventKind }[];
@@ -166,6 +172,8 @@ export type RaceDetail = {
   purseEstimatedCents: number | null;
   formUrl: string;
   seedOnly: boolean;
+  payable: boolean;
+  closedLabel: string;
   officialPageUrl: string;
   sourceLabel: string;
   sourceUrl: string;
@@ -231,6 +239,24 @@ export type HubRaceDay = {
 export type HubDeadline = { id: string | null; label: string | null; dueOn: string | null };
 export type HubStake = { id: string; name: string; deadlines: HubDeadline[] };
 
+export type HubSeasonHorse = { horse: string; status: string; payment: string };
+
+export type HubSeasonStake = {
+  id: string;
+  name: string;
+  placeholder: boolean;
+  sourceRaceId: string;
+  formUrl: string;
+  payable: boolean;
+  closedLabel: string;
+  notice: string;
+  estimate: { cents: number; basisYear: number; estimated: boolean } | null;
+  deadlines: { id: string; label: string; dueOn: string | null; amountCents: number | null }[];
+  horses: HubSeasonHorse[];
+};
+
+export type HubSeason = { year: number; closed: boolean; stakes: HubSeasonStake[] };
+
 /** One person or desk on a track. Null fields are omitted by the API and stay null here. */
 export type HubContact = {
   role: string;
@@ -275,6 +301,8 @@ export type HubTrack = HubTrackCard & {
   phone: string | null;
   sources: HubSources | null;
   upcomingStakes: HubStake[];
+  seasons: HubSeason[];
+  defaultSeason: number | null;
   lastVerified: string | null;
   /** Empty when an older API omits `contacts`. */
   contacts: HubContact[];
@@ -534,6 +562,8 @@ function scheduleItem(value: unknown): ScheduleItem {
     paymentStatus: fact.eventKind !== "deadline" && payMissing ? "not_applicable" : paymentStatus(rawPay),
     seedOnly: flat.seedOnly === true || flat.seed_only === true || race.seedOnly === true || race.seed_only === true,
     formUrl: httpUrl(str(pick(flat, ["formUrl", "form_url"])) || str(pick(race, ["formUrl", "form_url"]))),
+    payable: flat.payable !== false && race.payable !== false,
+    closedLabel: str(flat.closedLabel) || str(race.closedLabel),
     trackName: str(pick(race, ["trackName", "track_name"])) || str(pick(flat, ["trackName", "track_name"])),
     breed: breedOf(race) || breedOf(flat),
     grouped: Array.isArray(raw.eligibleHorses) || Array.isArray(raw.eligible_horses),
@@ -598,6 +628,8 @@ function suggestion(value: unknown, fallbackHorseId: string): Suggestion {
     fixes: fixesOf(raw, fallbackHorseId),
     seedOnly: raw.seedOnly === true || raw.seed_only === true,
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
+    payable: raw.payable !== false,
+    closedLabel: str(raw.closedLabel),
   };
 }
 
@@ -699,6 +731,8 @@ function raceSummary(value: unknown): RaceSummary {
     purseEstimatedCents: listedPurse(raw).estimated,
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
     seedOnly: raw.seedOnly === true || raw.seed_only === true,
+    payable: raw.payable !== false,
+    closedLabel: str(raw.closedLabel),
     distance: str(raw.distance),
     deadlines,
     events,
@@ -759,6 +793,8 @@ function raceDetail(value: unknown): RaceDetail {
     purseEstimatedCents: num(pick(race, ["purseEstimatedCents", "purse_estimated_cents"])),
     formUrl: httpUrl(str(pick(race, ["formUrl", "form_url"]))),
     seedOnly: race.seedOnly === true || race.seed_only === true,
+    payable: race.payable !== false,
+    closedLabel: str(race.closedLabel),
     officialPageUrl: httpUrl(str(pick(race, ["officialPageUrl", "official_page_url"]))),
     sourceLabel: source.sourceLabel,
     sourceUrl: source.sourceUrl,
@@ -903,6 +939,40 @@ function hubContacts(value: unknown): HubContact[] {
   return value.map(hubContact).filter((item): item is HubContact => !!item);
 }
 
+function hubSeason(value: unknown): HubSeason | null {
+  const raw = bag(value);
+  const year = num(raw.year);
+  if (year == null) return null;
+  const stakes = list(raw.stakes).map((item) => {
+    const row = bag(item);
+    const name = str(row.name);
+    if (!name) return null;
+    const estimate = bag(row.estimate);
+    const cents = num(estimate.cents);
+    const basisYear = num(estimate.basisYear);
+    return {
+      id: str(row.id) || name,
+      name,
+      placeholder: row.placeholder === true,
+      sourceRaceId: str(row.sourceRaceId) || str(row.id),
+      formUrl: httpUrl(str(row.formUrl)),
+      payable: row.payable === true,
+      closedLabel: str(row.closedLabel),
+      notice: str(row.notice),
+      estimate: cents != null && basisYear != null ? { cents, basisYear, estimated: estimate.estimated !== false } : null,
+      deadlines: list(row.deadlines).map((deadline) => {
+        const fact = bag(deadline);
+        return { id: str(fact.id), label: str(fact.label), dueOn: str(fact.dueOn) || null, amountCents: num(fact.amountCents) };
+      }),
+      horses: list(row.horses).map((horse) => {
+        const mark = bag(horse);
+        return { horse: str(mark.horse), status: str(mark.status), payment: str(mark.payment) };
+      }).filter((horse) => horse.horse),
+    };
+  }).filter((item): item is HubSeasonStake => !!item);
+  return { year, closed: raw.closed === true, stakes };
+}
+
 function hubDetail(value: unknown): HubTrack | null {
   const card = hubCard(value);
   if (!card) return null;
@@ -920,6 +990,8 @@ function hubDetail(value: unknown): HubTrack | null {
     phone: orNull(raw.phone),
     sources: hubSources(raw.sources),
     upcomingStakes: list(raw.upcomingStakes).map(hubStake).filter((item): item is HubStake => !!item && !!item.name),
+    seasons: list(raw.seasons).map(hubSeason).filter((item): item is HubSeason => !!item),
+    defaultSeason: num(raw.defaultSeason),
     lastVerified: orNull(raw.lastVerified),
     contacts: hubContacts(raw.contacts),
     photoOverride: raw.photoOverride === true,
@@ -1070,6 +1142,12 @@ export const nominationsApi = {
     const deadline = routeId(deadlineId);
     if (!horse || !deadline) return Promise.resolve([]);
     return quietList(`/api/nominations/horses/${horse}/deadlines/${deadline}/reminders`, reminderList);
+  },
+  seasonReminder: (horseId: string, raceId: string, daysFromNow: 14 | 7 | 1) => {
+    const horse = routeId(horseId);
+    const race = routeId(raceId);
+    if (!horse || !race) return Promise.reject(new ApiError(400, "Choose a horse before adding a reminder."));
+    return api.post(`/api/nominations/horses/${horse}/races/${race}/season-reminder`, { daysFromNow });
   },
   addReminder: (horseId: string, deadlineId: string, input: { daysBefore?: 14 | 7 | 1; remindAt?: string; note?: string }) => {
     const horse = routeId(horseId);

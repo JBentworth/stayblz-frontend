@@ -613,7 +613,9 @@ function DayDeadline({ item, thumb }: { item: ScheduleItem; thumb?: string }) {
           <h3>{item.raceName || "Race"}</h3>
           <p className="nom-meta">{[item.trackName, item.label, amount].filter(Boolean).join(" · ")}</p>
           {count > 0 ? <HorseRows horses={item.eligibleHorses} /> : null}
-          {item.seedOnly ? (
+          {item.payable === false || item.closedLabel ? (
+            <Link className="nom-btn nom-btn-quiet" to={`/nominations/races/${item.raceId}`}>View details</Link>
+          ) : item.seedOnly ? (
             item.formUrl ? <OfficialFormLink url={item.formUrl} /> : <Link className="nom-btn nom-btn-quiet" to={`/nominations/races/${item.raceId}`}>Open the race</Link>
           ) : nominationPay && !item.passed ? (
             <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${item.raceId}/pay?deadline=${item.deadlineId}`}>

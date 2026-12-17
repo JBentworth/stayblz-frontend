@@ -65,8 +65,12 @@ async function allRaces(breed: BreedChoice, q: string): Promise<RaceSummary[]> {
   const key = `${breed}:${q}`;
   const cached = raceCache.get(key);
   if (cached) return cached;
-  const page = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset: 0 });
-  const races = page.races.filter((race) => belongs(race, breed));
+  const races: RaceSummary[] = [];
+  for (let offset = 0; offset < 2000; offset += 100) {
+    const page = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset });
+    races.push(...page.races.filter((race) => belongs(race, breed)));
+    if (page.total == null || races.length >= page.total || page.races.length < 100) break;
+  }
   raceCache.set(key, races);
   return races;
 }
@@ -196,7 +200,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const shown = (races ?? []).filter((race) => {
     if (state && race.state !== state) return false;
     if (track && race.trackSlug !== track && race.trackId !== track) return false;
-    if (onlyFits && !fits[race.id]) return false;
+    if (onlyFits && race.payable !== false && !fits[race.id]) return false;
     return true;
   });
 

@@ -51,7 +51,10 @@ function RaceOffer({
           {fix.label}
         </Link>
       ))}
-      {item.seedOnly ? (
+      {item.closedLabel ? <p className="nom-closed">{item.closedLabel}</p> : null}
+      {item.payable === false || item.closedLabel ? (
+        <Link className="nom-btn nom-btn-quiet" to={`/nominations/races/${item.raceId}`}>View details</Link>
+      ) : item.seedOnly ? (
         item.formUrl ? <OfficialFormLink url={item.formUrl} /> : <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${item.raceId}`}>Open the race</Link>
       ) : pointed ? (
         <p className="nom-state is-paid">Pointed at this race</p>
