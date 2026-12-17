@@ -131,30 +131,42 @@ export function GettingStarted() {
   if (!growth.showChecklist) return <ProfileNudge />;
   const done = growth.steps.filter((step) => step.done).length;
   const total = growth.steps.length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <section className="gd-growth gx-glass" aria-labelledby="gd-start-title">
-      <div className="gd-growth-head">
-        <div>
-          <span className="gd-growth-kicker">Getting started</span>
+    <section className="gd-start gx-glass" aria-labelledby="gd-start-title">
+      <header className="gd-start-head">
+        <div className="gd-start-lead">
           <h2 id="gd-start-title">
-            {done} of {total}
+            <span>Getting started</span>
+            <b>{done} of {total}</b>
           </h2>
+          <div className="gd-progress" aria-hidden="true">
+            <span style={{ width: `${pct}%` }} />
+          </div>
         </div>
-        <button type="button" className="gd-btn gd-btn-ghost" disabled={growth.busy === "dismiss"} onClick={() => void growth.dismiss()}>
+        <button type="button" className="gd-start-dismiss" disabled={growth.busy === "dismiss"} onClick={() => void growth.dismiss()}>
           Dismiss
         </button>
-      </div>
-      <div className="gd-progress" aria-hidden="true">
-        <span style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
-      </div>
-      <ol className="gd-steps">
-        {growth.steps.map((step) => (
-          <li key={step.key} className={`gd-growth-step${step.done ? " is-done" : ""}`}>
-            <span className="gd-step-mark" aria-hidden="true">{step.done ? "✓" : ""}</span>
-            {step.href.startsWith("#") ? <a href={step.href}>{step.label}</a> : <Link to={step.href}>{step.label}</Link>}
-            <small>{step.done ? "Done" : "Open"}</small>
-          </li>
-        ))}
+      </header>
+      <ol className="gd-start-grid">
+        {growth.steps.map((step) => {
+          const className = step.done ? "is-done" : undefined;
+          const inner = (
+            <>
+              <span className="gd-step-mark" aria-hidden="true">{step.done ? "✓" : ""}</span>
+              <span>{step.label}</span>
+            </>
+          );
+          return (
+            <li key={step.key}>
+              {step.href.startsWith("#") ? (
+                <a className={className} href={step.href}>{inner}</a>
+              ) : (
+                <Link className={className} to={step.href}>{inner}</Link>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
