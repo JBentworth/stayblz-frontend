@@ -98,6 +98,12 @@ Program numbers use pastel saddle-cloth badges (`SaddleTowel`, tokens `--gx-towe
 
 `FEATURE_REGISTRY_DOCUMENT_CENTER` defaults on. Set it to `off` and restart the API so `/api/features` returns `registryDocumentCenter: false` and the document routes answer 404. The horse profile then hides Registry forms and the private document vault. A missing key stays on. No registry filing is sent, and Stayblz does not mark a form verified.
 
+## Inventory trainer details
+
+`/inventory/:id` shows the barn's trainer record: identity, client, care, health, training, and private notes. Private notes are not emailed. The chip row and the status choices are buttons. Blank sections say to add the details, and they stay off the fact list until something is saved.
+
+To roll back, deploy the previous website. The horse list and the old profile return. Notes already saved stay in the API's inventory JSON.
+
 ## Collections assistant
 
 Collections is a chip on Invoices. It stays hidden unless `GET /api/features` sends `aiCollections: true`. The API sends that only when `FEATURE_AI_COLLECTIONS` is exactly `on`. Turning the flag off and reloading hides the chip. Notes already saved stay in the API database and are not deleted from the website.

@@ -522,3 +522,64 @@
   .sg-inventory-cards,
   .cm-horse-page { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px); }
 }
+
+.inv-page {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  max-width: 1100px;
+  padding-bottom: calc(66px + 28px + env(safe-area-inset-bottom, 0px));
+}
+.inv-hero,
+.inv-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--gx-bg, #fff) 74%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 32%, transparent);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--gx-accent) 12%, transparent);
+}
+@media (min-width: 768px) {
+  .inv-hero { grid-template-columns: 180px minmax(0, 1fr); align-items: start; }
+}
+.inv-photo { width: 100%; max-width: 220px; border-radius: 16px; overflow: hidden; }
+.inv-photo img { width: 100%; height: auto; display: block; }
+.inv-id, .inv-card, .inv-facts { min-width: 0; }
+.inv-id h1, .inv-card h2, .inv-kicker { margin: 0; overflow-wrap: anywhere; }
+.inv-kicker { color: var(--gx-accent); letter-spacing: 0.04em; font-size: 0.8rem; }
+.inv-status { margin: 0; font-weight: 650; }
+.inv-sections, .inv-choices, .inv-actions, .inv-form { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.inv-sections button,
+.inv-choices button,
+.inv-btn,
+.inv-form input,
+.inv-form textarea {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--gx-bg, #fff) 82%, transparent);
+  color: inherit;
+  padding: 8px 12px;
+  text-decoration: none;
+}
+.inv-sections button[aria-pressed="true"],
+.inv-choices button[aria-pressed="true"],
+.inv-btn.is-accent {
+  background: color-mix(in srgb, var(--gx-accent) 18%, transparent);
+  border-color: var(--gx-accent);
+}
+.inv-form { display: grid; }
+.inv-form label { display: grid; gap: 4px; min-width: 0; }
+.inv-form input, .inv-form textarea { width: 100%; box-sizing: border-box; }
+.inv-facts { display: grid; gap: 8px; margin: 0; }
+.inv-facts div { display: grid; gap: 2px; min-width: 0; }
+.inv-facts dt { color: var(--gx-muted, #667); font-size: 0.85rem; }
+.inv-facts dd { margin: 0; overflow-wrap: anywhere; }
+.inv-papers { margin: 0; color: var(--gx-accent); }
+.inv-private, .inv-error { margin: 0; }
+.inv-error { color: var(--gx-danger, #9a3412); }
+@media (min-width: 768px) {
+  .inv-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
