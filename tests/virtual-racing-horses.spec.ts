@@ -238,10 +238,10 @@ test("Public horses: members' and race horses from one search; Show narrows it a
   await expect(page).not.toHaveURL(/vshow=/);
   await expect(page.getByRole("region", { name: "Racing horses you track" })).toHaveCount(0);
   await expect(page.locator(".vs-list-head")).toHaveCount(0);
-  const card = page.locator(".vs-cards").getByRole("button", { name: /Lucky Star/ });
+  const card = page.locator(".vs-cards > li").filter({ hasText: "Lucky Star" });
   await expect(card).toContainText("Last 30 days: 3 starts · 1 win · 2 top 3");
   await expect(card).toContainText("Entered: Parx R4");
-  await card.click();
+  await card.getByRole("button", { name: "Open" }).click();
   await expect(page.getByRole("heading", { name: "Lucky Star" })).toBeVisible();
   await page.getByRole("button", { name: "← All tracked horses" }).click();
   await expect(card).toBeVisible();
@@ -360,7 +360,7 @@ test("a tracked racing horse: race data, followers, own alerts switch, race-data
   await expect(log.getByRole("button", { name: /^Edit/ })).toBeVisible();
 
   await page.getByRole("button", { name: "← All tracked horses" }).click();
-  await expect(page.locator(".vs-cards").getByRole("button", { name: /Lucky Star/ })).toBeVisible();
+  await expect(page.locator(".vs-cards > li").filter({ hasText: "Lucky Star" })).toBeVisible();
 });
 
 test("a horse typed in by hand links to a racing horse; linked details are locked in the editor", async ({ page }) => {

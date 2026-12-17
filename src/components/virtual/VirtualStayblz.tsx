@@ -6,6 +6,7 @@ import PublicHorsesPanel from "./PublicHorsesPanel";
 // Race data (Stayblz Data's FormFav code) loads only when Public horses is opened.
 const RacingHorsesPanel = lazy(() => import("./RacingHorsesPanel"));
 import AddVirtualHorseDialog, { initials } from "./AddVirtualHorseDialog";
+import TrackedHub from "./TrackedHub";
 import HorseShareSheet from "../../share/HorseShareSheet";
 import { previewFromHorse } from "../../share/horseLinks";
 import VirtualHorseDetail from "./VirtualHorseDetail";
@@ -79,8 +80,9 @@ export default function VirtualStayblz({ mode }: { mode: VirtualMode }) {
       <div className="vs-intro">
         <span className="vs-kicker">{mode === "personal" ? "Private to your account" : `Shared with ${active?.name ?? "your stable"}`}</span>
         <p>
-          Track horses you don't own: rivals, prospects and sale candidates. Follow their performance, workouts, races and sales
-          entries {mode === "personal" ? "in a list only you can see." : "together with your team."}
+          {mode === "personal"
+            ? "Horses, families, and people you track."
+            : "Track horses you don't own: rivals, prospects and sale candidates. Follow their performance, workouts, races and sales entries together with your team."}
         </p>
       </div>
 
@@ -111,9 +113,17 @@ export default function VirtualStayblz({ mode }: { mode: VirtualMode }) {
           onBack={() => update({ horse: null })}
           onChanged={() => setListVersion((v) => v + 1)}
         />
+      ) : mode === "personal" ? (
+        <TrackedHub
+          key="me"
+          client={client}
+          listName={listName}
+          version={listVersion}
+          onOpen={(id) => update({ horse: id, vtab: null, vshow: null })}
+        />
       ) : (
         <VirtualHorseList
-          key={mode === "stable" ? stableId ?? "none" : "me"}
+          key={stableId ?? "none"}
           client={client}
           mode={mode}
           listName={listName}
