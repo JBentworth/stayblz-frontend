@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import HorseEditor from "../components/HorseEditor";
 import InventoryCare, { type HorseTracking, type LinkedHorse, type TrainerDetails } from "../components/inventory/InventoryCare";
-import { inventoryReturn } from "./InventoryCards";
 import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem } from "../types";
 import "../components/community/community-glass.css";
@@ -45,7 +44,7 @@ export default function InventoryHorse() {
     return (
       <div className="inv-page">
         <p className="inv-error" role="alert">{error}</p>
-        <Link className="inv-btn" to="/inventory">Back to inventory</Link>
+        <Link className="cm-btn" to="/inventory">Back to inventory</Link>
       </div>
     );
   }
@@ -53,7 +52,6 @@ export default function InventoryHorse() {
 
   return (
     <div className="cm cm-horse-page is-stable">
-      <p className="sg-profile-back"><Link to={inventoryReturn()}>Inventory</Link></p>
       <InventoryCare
         item={item}
         linked={linked}
