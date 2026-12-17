@@ -1,5 +1,9 @@
 # Rollback
 
+## Bank linking
+
+Bank & profitability appears on Barn office only when `GET /api/features` sends `bankLink: true`. A missing key hides the section and `/workspace/billing/bank` falls through to the rest of billing. Link uses Plaid Link. Refresh, unlink, categories, and the CSV download call `/api/workspace/billing/bank`. The access token never reaches this app. There is no schema here. To take the screen down, turn `FEATURE_BANK_LINK` off on the API or revert this pull request.
+
 ## Sale catalog Quarter Horse line
 
 While `qhCatalogs` is off, Sale catalogs says those pages are not turned on yet and still links the sale company. To take this down, revert this pull request.

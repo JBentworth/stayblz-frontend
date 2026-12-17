@@ -1,0 +1,268 @@
+import { useEffect, useMemo, useState } from "react";
+import { usePlaidLink } from "react-plaid-link";
+import { useStableApi } from "../../../workspace";
+import { api, apiRaw } from "../../../api";
+import { useWorkspace } from "../../../workspace";
+import GlassSelect from "../../stallions/GlassSelect";
+import "./bank.css";
+
+type Category = { id: string; label: string; kind: "income" | "expense" };
+type Account = { id: string; item_id: string; name: string; mask: string; subtype: string; current_cents: number | null; available_cents: number | null };
+type Item = { id: string; institution_name: string; status: string; last_synced_at: string | null };
+type Horse = { id: string; name: string };
+type Txn = {
+  id: string;
+  name: string;
+  merchantName: string;
+  amountCents: number;
+  bookedOn: string;
+  category: string;
+  horseId: string | null;
+  personal: boolean;
+  excluded: boolean;
+  pending: boolean;
+  suggestion: { id: string; number: string } | null;
+};
+type Profit = {
+  incomeCents: number;
+  expenseCents: number;
+  netCents: number;
+  months: { month: string; incomeCents: number; expenseCents: number; netCents: number }[];
+  expenses: { category: string; cents: number }[];
+  horses: { id: string; name: string; netCents: number }[];
+};
+
+const RANGES = [
+  { id: "month", label: "This month" },
+  { id: "quarter", label: "Quarter" },
+  { id: "ytd", label: "YTD" },
+  { id: "last", label: "Last year" },
+  { id: "custom", label: "Custom" },
+] as const;
+
+function iso(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function bounds(id: string, custom: { from: string; to: string }) {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  if (id === "quarter") {
+    const start = Math.floor(month / 3) * 3;
+    return { from: iso(new Date(year, start, 1)), to: iso(new Date(year, start + 3, 0)) };
+  }
+  if (id === "ytd") return { from: `${year}-01-01`, to: iso(now) };
+  if (id === "last") return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31` };
+  if (id === "custom") return custom;
+  return { from: iso(new Date(year, month, 1)), to: iso(new Date(year, month + 1, 0)) };
+}
+
+const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+export default function BankProfit() {
+  const stableApi = useStableApi();
+  const { active } = useWorkspace();
+  const headers = { "X-Stayblz-Stable": active?.id ?? "" };
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [horses, setHorses] = useState<Horse[]>([]);
+  const [loginRequired, setLoginRequired] = useState(false);
+  const [txns, setTxns] = useState<Txn[]>([]);
+  const [profit, setProfit] = useState<Profit | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("month");
+  const [custom, setCustom] = useState({ from: iso(new Date()), to: iso(new Date()) });
+  const [error, setError] = useState("");
+  const [token, setToken] = useState<string | null>(null);
+  const span = bounds(range, custom);
+
+  async function loadAccounts() {
+    const body = await stableApi.get<{ categories: Category[]; items: Item[]; accounts: Account[]; horses: Horse[]; loginRequired: boolean }>("/api/workspace/billing/bank/accounts");
+    setCategories(body.categories);
+    setItems(body.items);
+    setAccounts(body.accounts);
+    setHorses(body.horses);
+    setLoginRequired(body.loginRequired);
+  }
+
+  async function loadTxns() {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (category) params.set("category", category);
+    params.set("from", span.from);
+    params.set("to", span.to);
+    const body = await stableApi.get<{ transactions: Txn[] }>(`/api/workspace/billing/bank/transactions?${params}`);
+    setTxns(body.transactions);
+  }
+
+  async function loadProfit() {
+    const body = await stableApi.get<Profit>(`/api/workspace/billing/bank/profit?from=${span.from}&to=${span.to}`);
+    setProfit(body);
+  }
+
+  useEffect(() => {
+    let gone = false;
+    setError("");
+    Promise.all([loadAccounts(), loadTxns(), loadProfit()]).catch((reason) => {
+      if (!gone) setError(reason instanceof Error ? reason.message : "The bank couldn't be loaded.");
+    });
+    return () => { gone = true; };
+    // span and filters are the load key
+  }, [active?.id, query, category, span.from, span.to]);
+
+  const { open, ready } = usePlaidLink({
+    token,
+    onSuccess: (publicToken, meta) => {
+      void stableApi.post("/api/workspace/billing/bank/exchange", {
+        publicToken,
+        institutionName: meta.institution?.name ?? "",
+      }).then(() => loadAccounts()).catch((reason) => setError(reason instanceof Error ? reason.message : "The bank didn't connect."));
+    },
+  });
+
+  useEffect(() => {
+    if (token && ready) open();
+  }, [token, ready, open]);
+
+  const labels = useMemo(() => new Map(categories.map((row) => [row.id, row.label])), [categories]);
+  const max = Math.max(1, ...(profit?.months.flatMap((row) => [row.incomeCents, row.expenseCents]) ?? [1]));
+
+  async function patch(id: string, body: Record<string, unknown>) {
+    await stableApi.patch(`/api/workspace/billing/bank/transactions/${id}`, body);
+    await Promise.all([loadTxns(), loadProfit()]);
+  }
+
+  return (
+    <div className="bn-page">
+      {loginRequired ? (
+        <section className="bl-card gx-glass bn-relink" role="status">
+          <h2>Reconnect your bank</h2>
+          <p>The bank needs you to sign in again before new transactions can sync.</p>
+          <button type="button" className="btn btn-primary" onClick={() => void stableApi.post<{ linkToken: string }>("/api/workspace/billing/bank/link-token", {}).then((body) => setToken(body.linkToken))}>
+            Re-link
+          </button>
+        </section>
+      ) : null}
+      {error ? <p className="bl-error" role="alert">{error}</p> : null}
+      <section className="bl-card gx-glass">
+        <h2>Bank accounts</h2>
+        {accounts.length === 0 ? (
+          <>
+            <p>Link your bank to see income, expenses, and profit for this stable.</p>
+            <p className="bn-trust">Read-only access. Unlink anytime. Stayblz never moves money from this screen.</p>
+            <button type="button" className="btn btn-primary" onClick={() => void stableApi.post<{ linkToken: string }>("/api/workspace/billing/bank/link-token", {}).then((body) => setToken(body.linkToken))}>
+              Link your bank
+            </button>
+          </>
+        ) : (
+          <ul className="bn-accounts">
+            {accounts.map((account) => {
+              const item = items.find((row) => row.id === account.item_id);
+              return (
+                <li key={account.id}>
+                  <strong>{account.name || "Account"}{account.mask ? ` · ${account.mask}` : ""}</strong>
+                  <span>{account.current_cents == null ? "Balance not published" : money(account.current_cents)}</span>
+                  <span>{item?.last_synced_at ? `Synced ${item.last_synced_at.slice(0, 16).replace("T", " ")}` : "Not synced yet"}</span>
+                  <button type="button" className="btn btn-quiet" onClick={() => void stableApi.post("/api/workspace/billing/bank/sync", {}).then(() => Promise.all([loadAccounts(), loadTxns(), loadProfit()]))}>Refresh</button>
+                  {item ? <button type="button" className="btn btn-quiet" onClick={() => void api.delete(`/api/workspace/billing/bank/items/${item.id}`, { headers }).then(loadAccounts)}>Unlink</button> : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <section className="bl-card gx-glass">
+        <h2>Transactions</h2>
+        <div className="bn-filters">
+          <input aria-label="Search transactions" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search payee" />
+          <GlassSelect label="Category" value={category} onChange={setCategory} options={[{ value: "", label: "All categories" }, ...categories.map((row) => ({ value: row.id, label: row.label }))]} />
+        </div>
+        {txns.length === 0 ? <p>Nothing posted in this range yet.</p> : (
+          <ul className="bn-txns">
+            {txns.map((txn) => (
+              <li key={txn.id}>
+                <div>
+                  <strong>{txn.name || txn.merchantName || "Transaction"}</strong>
+                  <span>{txn.bookedOn} · {money(txn.amountCents)}</span>
+                </div>
+                <GlassSelect label="Category" value={txn.category} onChange={(value) => void patch(txn.id, { category: value })} options={categories.map((row) => ({ value: row.id, label: row.label }))} />
+                <GlassSelect label="Horse" value={txn.horseId ?? ""} onChange={(value) => void patch(txn.id, { horseId: value || null })} options={[{ value: "", label: "No horse" }, ...horses.map((horse) => ({ value: horse.id, label: horse.name }))]} />
+                <button type="button" role="switch" aria-checked={txn.personal} className="bn-switch" onClick={() => void patch(txn.id, { personal: !txn.personal })}>
+                  {txn.personal ? "Personal" : "Business"}
+                </button>
+                <button type="button" role="switch" aria-checked={txn.excluded} className="bn-switch" onClick={() => void patch(txn.id, { excluded: !txn.excluded })}>
+                  {txn.excluded ? "Excluded" : "Include"}
+                </button>
+                {txn.suggestion ? (
+                  <button type="button" className="btn btn-primary" onClick={() => void stableApi.post(`/api/workspace/billing/bank/transactions/${txn.id}/apply-invoice`, { invoiceId: txn.suggestion?.id }).then(loadTxns)}>
+                    Mark invoice {txn.suggestion.number} paid
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="bl-card gx-glass">
+        <h2>Profitability</h2>
+        <div className="bn-ranges" role="group" aria-label="Date range">
+          {RANGES.map((choice) => (
+            <button key={choice.id} type="button" aria-pressed={range === choice.id} onClick={() => setRange(choice.id)}>{choice.label}</button>
+          ))}
+        </div>
+        {range === "custom" ? (
+          <div className="bn-custom">
+            <label>From<input type="date" value={custom.from} onChange={(event) => setCustom((prev) => ({ ...prev, from: event.target.value }))} /></label>
+            <label>To<input type="date" value={custom.to} onChange={(event) => setCustom((prev) => ({ ...prev, to: event.target.value }))} /></label>
+          </div>
+        ) : null}
+        <div className="bn-summary">
+          <p><span>Income</span><strong>{money(profit?.incomeCents ?? 0)}</strong></p>
+          <p><span>Expenses</span><strong>{money(profit?.expenseCents ?? 0)}</strong></p>
+          <p><span>Net profit</span><strong>{money(profit?.netCents ?? 0)}</strong></p>
+        </div>
+        {!profit || profit.months.length === 0 ? <p>No income or expenses in this range yet.</p> : (
+          <svg className="bn-chart" role="img" aria-label="Income and expenses by month" viewBox={`0 0 ${profit.months.length * 48} 120`}>
+            {profit.months.map((row, index) => (
+              <g key={row.month} transform={`translate(${index * 48 + 8} 0)`}>
+                <rect x="0" y={110 - (row.incomeCents / max) * 90} width="14" height={(row.incomeCents / max) * 90} fill="var(--gx-accent)" />
+                <rect x="18" y={110 - (row.expenseCents / max) * 90} width="14" height={(row.expenseCents / max) * 90} fill="var(--gx-accent-2)" />
+              </g>
+            ))}
+          </svg>
+        )}
+        <h3>Top expenses</h3>
+        {(profit?.expenses.length ?? 0) === 0 ? <p>No expenses in this range yet.</p> : (
+          <ul className="bn-break">
+            {profit?.expenses.map((row) => <li key={row.category}><span>{labels.get(row.category) ?? row.category}</span><span>{money(row.cents)}</span></li>)}
+          </ul>
+        )}
+        <h3>Profit per horse</h3>
+        {(profit?.horses.length ?? 0) === 0 ? <p>No horse is tagged in this range yet.</p> : (
+          <ul className="bn-break">
+            {profit?.horses.map((horse) => <li key={horse.id}><span>{horse.name}</span><span>{money(horse.netCents)}</span></li>)}
+          </ul>
+        )}
+        <button
+          type="button"
+          className="btn btn-quiet"
+          onClick={() => void apiRaw(`/api/workspace/billing/bank/export.csv?from=${span.from}&to=${span.to}`, { headers }).then(async (response) => {
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "profit.csv";
+            link.click();
+            URL.revokeObjectURL(url);
+          })}
+        >
+          Download CSV
+        </button>
+      </section>
+    </div>
+  );
+}

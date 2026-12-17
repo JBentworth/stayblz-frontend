@@ -14,6 +14,8 @@ import StableClients from "../components/billing/stable/StableClients";
 import ClientDetail from "../components/billing/stable/ClientDetail";
 import StablePayouts from "../components/billing/stable/StablePayouts";
 import StableSetup from "../components/billing/stable/StableSetup";
+import BankProfit from "../components/billing/stable/BankProfit";
+import { useFeatures } from "../features/flags";
 import "../components/billing/billing.css";
 
 const SECTIONS = [
@@ -45,6 +47,8 @@ export default function StableBilling() {
   const { active, stables, select } = useWorkspace();
   const [params] = useSearchParams();
   const billing = useStableBilling();
+  const bankOn = useFeatures().bankLink;
+  const sections = bankOn ? [...SECTIONS, { to: "/workspace/billing/bank", label: "Bank & profitability" }] : SECTIONS;
   const allowed = active?.role === "owner" || active?.role === "manager";
   const overview = useLoad(() => (allowed ? billing.overview() : Promise.resolve(null)), [billing, allowed]);
 
@@ -83,7 +87,7 @@ export default function StableBilling() {
           </Link>
         </div>
       </header>
-      <SectionNav label="Billing sections" links={SECTIONS} />
+      <SectionNav label="Billing sections" links={sections} />
       <TestModeNotice />
       {overview.error && !data && (
         <div className="bl-card gx-glass" role="alert">
@@ -103,6 +107,7 @@ export default function StableBilling() {
         <Route path="clients/:id" element={<ClientRoute />} />
         <Route path="payouts" element={<StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} />} />
         <Route path="settings" element={<StableSetup role={active?.role ?? "member"} onSaved={() => void overview.reload()} />} />
+        {bankOn ? <Route path="bank" element={<BankProfit />} /> : null}
         <Route path="*" element={<Navigate to="/workspace/billing" replace />} />
       </Routes>
     </div>
