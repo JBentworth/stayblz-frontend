@@ -79,7 +79,86 @@ function tabFor(value: string | null, available: Set<string>): CatalogBreed | "u
   return "unrecorded";
 }
 
-function ShortlistLaunch({ sales, saleId }: { sales: { id: string; name: string }[]; saleId?: string }) {
+const PREVIEW_TABS = [
+  {
+    id: "shortlist",
+    label: "Shortlist",
+    heads: ["Hip", "Horse", "Sire", "Dam"],
+    rows: [
+      ["12", "Example Star", "Example Sire", "Example Dam"],
+      ["18", "Example Moon", "Example Sire", "Example Moon Dam"],
+      ["41", "Example Jet", "Example Dash", "Example Melody"],
+    ],
+  },
+  {
+    id: "session",
+    label: "By Session",
+    heads: ["Session", "Hip", "Horse", "Sire"],
+    rows: [
+      ["Book 1", "12", "Example Star", "Example Sire"],
+      ["Book 1", "18", "Example Moon", "Example Sire"],
+      ["Book 2", "41", "Example Jet", "Example Dash"],
+    ],
+  },
+  {
+    id: "notes",
+    label: "Ring Notes",
+    heads: ["Hip", "Horse", "Note"],
+    rows: [
+      ["12", "Example Star", "Watch the walk. Your cap goes here."],
+      ["18", "Example Moon", "Full sister on the page. Note stays yours."],
+      ["41", "Example Jet", "Book 2. No price is filled in."],
+    ],
+  },
+] as const;
+
+function ShortlistDemo({ signedIn, onBuild, loginTo }: { signedIn: boolean; onBuild: () => void; loginTo: string }) {
+  const [tab, setTab] = useState<(typeof PREVIEW_TABS)[number]["id"]>("shortlist");
+  const current = PREVIEW_TABS.find((item) => item.id === tab) ?? PREVIEW_TABS[0];
+  return (
+    <section className="sl-demo gx-glass" aria-labelledby="sl-demo-title">
+      <p className="sl-kicker">Sale-Day Shortlist · $49</p>
+      <h2 id="sl-demo-title">A workbook for the sales ring</h2>
+      <p>Pick a sale and your criteria. Stayblz writes a multi-tab .xlsx: shortlisted hips, session order, sire and dam from the catalog, and a notes column for your bids.</p>
+      <p className="sl-demo-badge">Example preview</p>
+      <div className="sl-tabs" role="tablist" aria-label="Workbook preview">
+        {PREVIEW_TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            className={tab === item.id ? "is-on" : undefined}
+            onClick={() => setTab(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div className="sl-preview" role="tabpanel">
+        <table key={current.id}>
+          <thead>
+            <tr>{current.heads.map((head) => <th key={head}>{head}</th>)}</tr>
+          </thead>
+          <tbody>
+            {current.rows.map((row, rowIndex) => (
+              <tr key={`${current.id}-${rowIndex}`}>
+                {row.map((cell, index) => <td key={`${current.id}-${rowIndex}-${index}`}>{cell}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {signedIn ? (
+        <button type="button" className="btn btn-primary" onClick={onBuild}>Build Sale-Day Shortlist · $49</button>
+      ) : (
+        <Link className="btn btn-primary" to="/login" state={{ destination: loginTo }}>Build Sale-Day Shortlist · $49</Link>
+      )}
+    </section>
+  );
+}
+
+function ShortlistLaunch({ sales, saleId, demo = false }: { sales: { id: string; name: string }[]; saleId?: string; demo?: boolean }) {
   const { user } = useAuth();
   const { active } = useWorkspace();
   const navigate = useNavigate();
@@ -103,7 +182,7 @@ function ShortlistLaunch({ sales, saleId }: { sales: { id: string; name: string 
   }, [user, saleId, active?.id]);
   return (
     <section className="sl-launch" aria-label="Sale-Day Shortlist">
-      {user ? (
+      {demo ? <ShortlistDemo signedIn={!!user} onBuild={() => setOpen(true)} loginTo={here} /> : user ? (
         <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>Build Sale-Day Shortlist · $49</button>
       ) : (
         <Link className="btn btn-primary" to="/login" state={{ destination: here }}>Build Sale-Day Shortlist · $49</Link>
@@ -262,7 +341,7 @@ export function AuctionsBrowse() {
           </span>
         </Link>
       )}
-      <ShortlistLaunch sales={sales.filter(shownSale).map((sale) => ({ id: sale.id, name: textOf(sale.name) || "Untitled sale" }))} />
+      <ShortlistLaunch demo sales={sales.filter(shownSale).map((sale) => ({ id: sale.id, name: textOf(sale.name) || "Untitled sale" }))} />
       {example && (
         <ExampleNote>
           Example sales. These two sales are sample data so the page can be reviewed before auction records are loaded.
