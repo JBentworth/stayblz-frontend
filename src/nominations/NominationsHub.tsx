@@ -10,7 +10,7 @@ import { loadMonth, loadSchedule, peekSchedule } from "./scheduleCache";
 import StakesDirectory from "./StakesDirectory";
 import TrackDirectory from "./TrackDirectory";
 import { thumbForTrack } from "./trackMedia";
-import { NomEmpty, NomSkeleton, PayActions } from "./ui";
+import { NomEmpty, NomSkeleton, OfficialFormLink, PayActions } from "./ui";
 import "./nominations.css";
 
 type TabId = "shop" | "mine" | "calendar" | "reminders" | "tracks";
@@ -613,7 +613,9 @@ function DayDeadline({ item, thumb }: { item: ScheduleItem; thumb?: string }) {
           <h3>{item.raceName || "Race"}</h3>
           <p className="nom-meta">{[item.trackName, item.label, amount].filter(Boolean).join(" · ")}</p>
           {count > 0 ? <HorseRows horses={item.eligibleHorses} /> : null}
-          {nominationPay && !item.passed ? (
+          {item.seedOnly ? (
+            item.formUrl ? <OfficialFormLink url={item.formUrl} /> : <Link className="nom-btn nom-btn-quiet" to={`/nominations/races/${item.raceId}`}>Open the race</Link>
+          ) : nominationPay && !item.passed ? (
             <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${item.raceId}/pay?deadline=${item.deadlineId}`}>
               Nominate & pay
             </Link>

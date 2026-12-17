@@ -58,6 +58,9 @@ export type ScheduleItem = {
   paymentUrl: string | null;
   howToPay: string;
   paymentStatus: PaymentStatus;
+  /** True when the race is listed from the seed and is not stored. */
+  seedOnly: boolean;
+  formUrl: string;
   /** True when the row is one deadline with eligibleHorses, from backend #102. */
   grouped: boolean;
   passed: boolean;
@@ -76,6 +79,8 @@ export type Suggestion = {
   summary: string;
   reasons: string[];
   fixes: ProfileFix[];
+  seedOnly: boolean;
+  formUrl: string;
 };
 
 export type Suggestions = { eligible: Suggestion[]; unclear: Suggestion[]; gaps: ProfileFix[] };
@@ -129,6 +134,7 @@ export type RaceSummary = {
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
   formUrl: string;
+  seedOnly: boolean;
   distance: string;
   deadlines: { dueOn: string | null; label: string; kind: EventKind }[];
   events: { dueOn: string | null; label: string; kind: EventKind }[];
@@ -159,6 +165,7 @@ export type RaceDetail = {
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
   formUrl: string;
+  seedOnly: boolean;
   officialPageUrl: string;
   sourceLabel: string;
   sourceUrl: string;
@@ -525,6 +532,8 @@ function scheduleItem(value: unknown): ScheduleItem {
     paymentUrl: pay.url,
     howToPay: pay.howToPay,
     paymentStatus: fact.eventKind !== "deadline" && payMissing ? "not_applicable" : paymentStatus(rawPay),
+    seedOnly: flat.seedOnly === true || flat.seed_only === true || race.seedOnly === true || race.seed_only === true,
+    formUrl: httpUrl(str(pick(flat, ["formUrl", "form_url"])) || str(pick(race, ["formUrl", "form_url"]))),
     trackName: str(pick(race, ["trackName", "track_name"])) || str(pick(flat, ["trackName", "track_name"])),
     breed: breedOf(race) || breedOf(flat),
     grouped: Array.isArray(raw.eligibleHorses) || Array.isArray(raw.eligible_horses),
@@ -587,6 +596,8 @@ function suggestion(value: unknown, fallbackHorseId: string): Suggestion {
     summary: str(pick(raw, ["summary", "eligibilitySummary", "eligibility_summary"])),
     reasons: reasons.length ? reasons : single ? [single] : [],
     fixes: fixesOf(raw, fallbackHorseId),
+    seedOnly: raw.seedOnly === true || raw.seed_only === true,
+    formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
   };
 }
 
@@ -687,6 +698,7 @@ function raceSummary(value: unknown): RaceSummary {
     purseAddedCents: listedPurse(raw).added,
     purseEstimatedCents: listedPurse(raw).estimated,
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
+    seedOnly: raw.seedOnly === true || raw.seed_only === true,
     distance: str(raw.distance),
     deadlines,
     events,
@@ -746,6 +758,7 @@ function raceDetail(value: unknown): RaceDetail {
     purseAddedCents: num(pick(race, ["purseAddedCents", "purse_added_cents"])),
     purseEstimatedCents: num(pick(race, ["purseEstimatedCents", "purse_estimated_cents"])),
     formUrl: httpUrl(str(pick(race, ["formUrl", "form_url"]))),
+    seedOnly: race.seedOnly === true || race.seed_only === true,
     officialPageUrl: httpUrl(str(pick(race, ["officialPageUrl", "official_page_url"]))),
     sourceLabel: source.sourceLabel,
     sourceUrl: source.sourceUrl,

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { horseFieldHref } from "../components/community/horseField";
 import { ApiError, nominationsApi, type Suggestion, type Suggestions } from "./api";
 import { suggestionReason } from "./format";
-import { LoadState } from "./ui";
+import { LoadState, OfficialFormLink } from "./ui";
 import "./nominations.css";
 
 function RaceOffer({
@@ -51,7 +51,9 @@ function RaceOffer({
           {fix.label}
         </Link>
       ))}
-      {pointed ? (
+      {item.seedOnly ? (
+        item.formUrl ? <OfficialFormLink url={item.formUrl} /> : <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${item.raceId}`}>Open the race</Link>
+      ) : pointed ? (
         <p className="nom-state is-paid">Pointed at this race</p>
       ) : (
         <button type="button" className="nom-btn nom-btn-glass" onClick={() => void point()} disabled={busy}>

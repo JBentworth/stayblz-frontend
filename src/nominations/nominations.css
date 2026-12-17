@@ -180,6 +180,13 @@
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
   filter: brightness(1.08);
 }
+.nom a.nom-seed-go {
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (min-width: 768px) {
+  .nom a.nom-seed-go { width: auto; align-self: flex-start; }
+}
 .nom-btn:disabled,
 .nom-chip:disabled { opacity: 0.55; cursor: default; }
 .nom a.nom-link,

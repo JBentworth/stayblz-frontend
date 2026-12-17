@@ -82,7 +82,9 @@ const races = [
   }),
 ];
 
-async function install(page: Page, options: { horses?: { breed: string }[]; pay?: boolean } = {}) {
+const seedForm = "https://www.aqha.com/documents/seed-form.pdf";
+
+async function install(page: Page, options: { horses?: { breed: string }[]; pay?: boolean; seed?: boolean } = {}) {
   const user = {
     id: USER,
     username: "owner",
@@ -107,7 +109,28 @@ async function install(page: Page, options: { horses?: { breed: string }[]; pay?
     if (path === "/api/community/me") return json({ person: { id: USER, name: "Example Owner" }, settings: {} });
     if (path === `/api/community/people/${USER}/horses`) return json({ horses: options.horses ?? [], restricted: false });
     if (path === "/api/nominations/filters") return json({ states: [], tracks: [], unmapped: [], unsetBreed: 2 });
-    if (path === "/api/nominations/my-schedule") return json({ items: [] });
+    if (path === "/api/nominations/my-schedule") {
+      if (options.seed && !url.searchParams.get("window")) {
+        return json({
+          items: [{
+            raceId: "seed-race",
+            raceName: "Canterbury Park QH Derby",
+            deadlineId: "seed-due",
+            label: "Sustaining payment",
+            seedOnly: true,
+            formUrl: seedForm,
+            eligibleHorses: [{ id: "horse-1", name: "Fast Colt", status: "eligible" }],
+            count: 1,
+          }],
+        });
+      }
+      return json({ items: [] });
+    }
+    if (path.includes("/deadlines/seed-due/reminders") && route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { daysBefore?: number };
+      return json({ reminder: { id: "rem-1", daysBefore: body.daysBefore ?? 14, remindAt: "2026-04-17T15:00:00.000Z" } });
+    }
+    if (path.includes("/deadlines/seed-due/reminders")) return json({ reminders: [] });
     if (path === "/api/nominations/reminders") return json({ enabled: true, daysBefore: [14, 7, 1] });
     if (path === "/api/nominations/races") {
       const breed = url.searchParams.get("breed") ?? "";
@@ -118,7 +141,43 @@ async function install(page: Page, options: { horses?: { breed: string }[]; pay?
         if (q && !`${item.name} ${item.track && typeof item.track === "object" ? (item.track as { name: string }).name : ""}`.toLowerCase().includes(q)) return false;
         return true;
       });
-      return json({ total: list.length, races: list, items: [] });
+      const seedCard = options.seed
+        ? [race({
+            id: "seed-race",
+            name: "Canterbury Park QH Derby",
+            breed: "quarter_horse",
+            seedOnly: true,
+            formUrl: seedForm,
+            state: "MN",
+            distance: "400 yards",
+            summary: "3 & up",
+            purseAddedCents: 5000000,
+            track: { id: "cp", name: "Canterbury Park", slug: "canterbury-park", state: "MN" },
+            eligibility: { breed: "quarter_horse", sexes: [], summary: "3 & up" },
+            nextDeadline: { id: "seed-due", kind: "sustaining", label: "Sustaining payment", dueOn: due, amountCents: 15000 },
+          })]
+        : [];
+      const shown = [...list, ...seedCard];
+      return json({ total: shown.length, races: shown, items: [] });
+    }
+    if (path === "/api/nominations/races/seed-race") {
+      return json({
+        race: {
+          id: "seed-race",
+          name: "Canterbury Park QH Derby",
+          year: 2027,
+          seedOnly: true,
+          trackName: "Canterbury Park",
+          track: { id: "cp", name: "Canterbury Park", slug: "canterbury-park", state: "MN" },
+          state: "MN",
+          distance: "400 yards",
+          summary: "3 & up",
+          eligibility: { breed: "quarter_horse", sexes: [], ageMin: 3, ageMax: null, summary: "3 & up" },
+          purseAddedCents: 5000000,
+          formUrl: seedForm,
+          deadlines: [{ id: "seed-due", label: "Sustaining payment", kind: "sustaining", dueOn: due, amountCents: 15000 }],
+        },
+      });
     }
     if (path === "/api/nominations/races/champ") {
       return json({
@@ -242,6 +301,28 @@ test("stakes stay split by breed and a stake is three taps", async ({ page }) =>
   await shot(page, "nominations-stakes-race-390");
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-stakes-race-1440");
+});
+
+test("a seed-only race opens the official form and still adds a reminder", async ({ page }) => {
+  await ready(page);
+  await install(page, { pay: true, seed: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nominations?tab=shop&breed=quarter_horse&track=canterbury-park");
+  const form = page.getByRole("link", { name: "Nominate on official form" }).first();
+  await expect(form).toBeVisible();
+  await expect(form).toHaveAttribute("href", seedForm);
+  await expect(form).toHaveAttribute("target", "_blank");
+  const height = await form.evaluate((el) => el.getBoundingClientRect().height);
+  expect(height).toBeGreaterThanOrEqual(44);
+  await page.getByRole("link", { name: "Canterbury Park QH Derby" }).click();
+  await expect(page.getByRole("heading", { name: "Canterbury Park QH Derby" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Nominate on official form" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Nominate & pay" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Pay", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mail it for me" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add reminder" }).click();
+  await page.getByRole("button", { name: "14 days" }).click();
+  await expect(page.getByText("14 days before")).toBeVisible();
 });
 
 test("a thoroughbred stable opens on Thoroughbred stakes", async ({ page }) => {

@@ -74,6 +74,16 @@ type PayProps = {
  * then one tap records that they paid. With no verified URL, only the stored payee
  * and how-to-pay text are shown.
  */
+/** Opens the official nomination form. Seed-only races use this instead of Pay or Mail. */
+export function OfficialFormLink({ url }: { url: string }) {
+  if (!url) return null;
+  return (
+    <a className="nom-btn nom-btn-glass nom-seed-go" href={url} target="_blank" rel="noreferrer">
+      Nominate on official form
+    </a>
+  );
+}
+
 export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl, howToPay, status, canMark, onMarked, secondary, glass }: PayProps) {
   const flags = useFeatures();
   const [asked, setAsked] = useState(!paymentUrl);

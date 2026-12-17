@@ -3,6 +3,7 @@ import { useFeatures } from "../features/flags";
 import { conditionsLine, dueChip, purseLine } from "./format";
 import type { RaceDetail, RaceSummary } from "./api";
 import type { HeroOverlay } from "./TrackVisual";
+import { OfficialFormLink } from "./ui";
 
 type Dream = {
   id: string;
@@ -19,6 +20,7 @@ type Dream = {
   eligibilityNote: string;
   distance: string;
   formUrl: string;
+  seedOnly: boolean;
 };
 
 export function dreamFromSummary(race: RaceSummary): Dream {
@@ -37,6 +39,7 @@ export function dreamFromSummary(race: RaceSummary): Dream {
     eligibilityNote: "",
     distance: race.distance,
     formUrl: race.formUrl,
+    seedOnly: race.seedOnly,
   };
 }
 
@@ -57,6 +60,7 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
     eligibilityNote: race.eligibilityNote,
     distance: race.distance,
     formUrl: race.formUrl,
+    seedOnly: race.seedOnly,
   };
 }
 
@@ -91,7 +95,9 @@ export default function StakeDream({ race, compact, bare, onHero }: { race: Drea
       {!onHero && race.grade ? <p className="nom-kicker">{race.grade}</p> : null}
       {conditions ? <p className="nom-meta">{conditions}</p> : null}
       {!onHero && due ? <p className="nom-due">{due}</p> : null}
-      {bare ? null : pay ? (
+      {bare ? null : race.seedOnly ? (
+        <OfficialFormLink url={race.formUrl} />
+      ) : pay ? (
         <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${race.id}/pay`}>
           Nominate & pay
         </Link>
