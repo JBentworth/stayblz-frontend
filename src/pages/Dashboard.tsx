@@ -8,6 +8,8 @@ import { useFormFavOverview } from "../components/overview/raceWatch";
 import type { DashOpen } from "../components/overview/DashboardDialogs";
 import type { OverviewRace, OverviewResult, RaceWhere } from "../components/stayblz-data/formfavApi";
 import { clock, pct, regionName } from "../components/stayblz-data/formfavUi";
+import { RaceMoneyPills } from "../components/stayblz-data/RaceMoney";
+import "../components/stayblz-data/stayblz-data.css";
 import { dateLabel } from "../components/racing/format";
 import { GettingStarted, InviteShareCard, SinceLastVisit } from "../components/overview/GrowthCards";
 import TrackMenu from "../components/overview/TrackMenu";
@@ -202,6 +204,7 @@ export default function Dashboard() {
     <button type="button" className="ov-record-name" onClick={() => openRace(r)} disabled={r.raceNumber === null}>
       {r.raceName ?? `Race ${r.raceNumber ?? ""}`}
       <span>{[r.raceNumber ? `Race ${r.raceNumber}` : null, r.raceClass, r.stakes && !/stake/i.test(r.raceClass ?? "") ? "Stakes" : null].filter(Boolean).join(" · ")}</span>
+      <RaceMoneyPills race={r} />
     </button>
   );
   const upcomingTable = (rows: OverviewRace[], label: string) => (
@@ -459,13 +462,16 @@ export default function Dashboard() {
                 <div className="gd-kicker">{featured?.stakes ? "Next stakes race" : "Next race"}</div>
                 <h3>{featured?.raceName ?? (featured ? `Race ${featured.raceNumber}` : "Upcoming races")}</h3>
                 {featured ? (
-                  <ul className="gd-meta">
-                    {[featured.track, when(featured), usDistance(featured.distance), featured.raceClass, featured.runners ? `${featured.runners} runners` : null]
-                      .filter(Boolean)
-                      .map((m) => (
-                        <li key={String(m)}>{m}</li>
-                      ))}
-                  </ul>
+                  <>
+                    <ul className="gd-meta">
+                      {[featured.track, when(featured), usDistance(featured.distance), featured.raceClass, featured.runners ? `${featured.runners} runners` : null]
+                        .filter(Boolean)
+                        .map((m) => (
+                          <li key={String(m)}>{m}</li>
+                        ))}
+                    </ul>
+                    <RaceMoneyPills race={featured} prominent />
+                  </>
                 ) : (
                   <p>{loading ? "Loading race data…" : "See today's meetings and race cards in Entries & Results."}</p>
                 )}

@@ -13,7 +13,14 @@ const shift = (iso: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-const meetingRace = (date: string, number: number, name: string, hour: string, runners: number) => ({
+const meetingRace = (
+  date: string,
+  number: number,
+  name: string,
+  hour: string,
+  runners: number,
+  extra: Record<string, unknown> = {},
+) => ({
   number,
   name,
   distance: "6f",
@@ -22,6 +29,7 @@ const meetingRace = (date: string, number: number, name: string, hour: string, r
   startTime: `${date}T${hour}:00:00Z`,
   timezone: "America/New_York",
   runners,
+  ...extra,
 });
 // Plays the server: every day in from…to, chosen codes and countries (zones only change which day a meeting is on).
 function meetings(url: URL) {
@@ -32,7 +40,7 @@ function meetings(url: URL) {
   const out = [];
   for (let date = from; date <= to; date = shift(date, 1)) {
     out.push(
-      { date, raceCode: "gallops", timezone: "America/New_York", track: "Woodbine", slug: "woodbine", country: "ca", abandoned: false, races: [meetingRace(date, 1, "Woodbine Maiden", "18", 10)] },
+      { date, raceCode: "gallops", timezone: "America/New_York", track: "Woodbine", slug: "woodbine", country: "ca", abandoned: false, races: [meetingRace(date, 1, "Woodbine Maiden", "18", 10, { raceClass: "MAIDEN SPECIAL WEIGHT", purse: 0, claimingPrice: 40000 })] },
       {
         date,
         raceCode: "gallops",
@@ -41,7 +49,10 @@ function meetings(url: URL) {
         slug: "del-mar",
         country: "us",
         abandoned: false,
-        races: [meetingRace(date, 1, "Del Mar Allowance", "20", 3), meetingRace(date, 2, "Del Mar Claiming", "21", 9)],
+        races: [
+          meetingRace(date, 1, "Del Mar Allowance", "20", 3),
+          meetingRace(date, 2, "Del Mar Claiming", "21", 9, { raceClass: "CLAIMING", purse_usd: 36000, claiming_price_min: 20000, claiming_price_max: 25000 }),
+        ],
       },
       { date, raceCode: "harness", timezone: "America/New_York", track: "Mohawk", slug: "mohawk", country: "ca", abandoned: false, races: [meetingRace(date, 1, "Mohawk Pace", "23", 8)] },
     );
@@ -50,7 +61,49 @@ function meetings(url: URL) {
 }
 
 const record = (starts: number, wins: number, winPercent: number, placePercent: number) => ({ starts, wins, places: wins + 1, winPercent, placePercent });
-const race = (date: string, withResult: boolean) => ({
+const claimingCard = (date: string, withResult: boolean) => ({
+  form: {
+    date,
+    track: "Del Mar",
+    raceNumber: 2,
+    raceName: "Del Mar Claiming",
+    distance: "1207m",
+    condition: "Fast",
+    weather: "Clear",
+    raceClass: "CLAIMING",
+    abandoned: false,
+    startTime: `${date}T21:00:00Z`,
+    timezone: "America/Los_Angeles",
+    prizeMoney: "36000",
+    purse_usd: 36000,
+    claiming_price_min: 20000,
+    claiming_price_max: 25000,
+    numberOfRunners: 3,
+    runners: [
+      { number: 1, name: "Low Claim", jockey: "Paco Lopez", trainer: "Bob Baffert", weight: 122, claim: 7, claiming_price: 20000, barrier: 1, age: 4, sex: "Gelding", sire: null, dam: null, careerPrizeMoney: null, form: "321", last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
+      { number: 2, name: "High Claim", jockey: "Irad Ortiz", trainer: "Chad Brown", weight: 124, claim: null, claimingPrice: 25000, barrier: 2, age: 5, sex: "Horse", sire: null, dam: null, careerPrizeMoney: null, form: "112", last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
+      { number: 3, name: "No Tag", jockey: null, trainer: null, weight: 120, claim: 5, barrier: 3, age: 3, sex: "Filly", sire: null, dam: null, careerPrizeMoney: null, form: null, last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
+    ],
+  },
+  predictions: null,
+  results: withResult
+    ? {
+        status: "final",
+        updatedAt: `${date}T23:00:00Z`,
+        revised: false,
+        placings: [
+          { number: 2, name: "High Claim", jockey: "Irad Ortiz", trainer: null, barrier: 2, position: 1, margin: "0.0", scratched: false, startingPrice: 3.4 },
+          { number: 1, name: "Low Claim", jockey: "Paco Lopez", trainer: null, barrier: 1, position: 2, margin: "1.5", scratched: false, startingPrice: 5 },
+          { number: 3, name: "No Tag", jockey: null, trainer: null, barrier: 3, position: 3, margin: "3", scratched: false, startingPrice: 8 },
+        ],
+      }
+    : null,
+});
+
+const race = (date: string, withResult: boolean, number = "1") =>
+  number === "2"
+    ? claimingCard(date, withResult)
+    : ({
   form: {
     date,
     track: "Del Mar",
@@ -64,9 +117,10 @@ const race = (date: string, withResult: boolean) => ({
     startTime: `${date}T20:00:00Z`,
     timezone: "America/Los_Angeles",
     prizeMoney: "30000",
+    claimingPrice: 16000,
     numberOfRunners: 3,
     runners: [
-      { number: 1, name: "Jewels Statement", jockey: "Ben Looker", trainer: "Samantha McGuren", weight: 59, claim: null, barrier: 7, age: 6, sex: "Mare", sire: null, dam: null, careerPrizeMoney: null, form: "617X3", last20Starts: null, scratched: false, stats: { overall: record(26, 5, 0.19, 0.5) }, speedMap: null, classProfile: null, badges: [{ label: "First-Up Specialist", sentiment: "+", detail: "40% first-up win rate" }] },
+      { number: 1, name: "Jewels Statement", jockey: "Ben Looker", trainer: "Samantha McGuren", weight: 59, claim: 5, claimingPrice: 12500, barrier: 7, age: 6, sex: "Mare", sire: null, dam: null, careerPrizeMoney: null, form: "617X3", last20Starts: null, scratched: false, stats: { overall: record(26, 5, 0.19, 0.5) }, speedMap: null, classProfile: null, badges: [{ label: "First-Up Specialist", sentiment: "+", detail: "40% first-up win rate" }] },
       { number: 3, name: "Bellarata", jockey: "Jett Newman", trainer: "Matthew Dunn", weight: 56, claim: null, barrier: 1, age: 5, sex: "Mare", sire: null, dam: null, careerPrizeMoney: null, form: "2131", last20Starts: null, scratched: false, stats: { overall: record(10, 3, 0.3, 0.7) }, speedMap: null, classProfile: null, badges: [] },
       { number: 2, name: "Gone Missing", jockey: null, trainer: null, weight: null, claim: null, barrier: null, age: null, sex: null, sire: null, dam: null, careerPrizeMoney: null, form: null, last20Starts: null, scratched: true, stats: null, speedMap: null, classProfile: null, badges: [] },
     ],
@@ -138,7 +192,7 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
       return opts.meetingsStatus
         ? route.fulfill({ status: opts.meetingsStatus, json: { error: "FormFav data isn't available right now." } })
         : route.fulfill({ json: { ...meetings(url), partial: opts.partial ?? false } });
-    if (path.endsWith("/race")) return route.fulfill({ json: race(date, opts.withResult ?? true) });
+    if (path.endsWith("/race")) return route.fulfill({ json: race(date, opts.withResult ?? true, url.searchParams.get("race") ?? "1") });
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 20);
     const q = (url.searchParams.get("q") ?? "").toLowerCase();
@@ -548,4 +602,48 @@ test("header search finds a horse wherever it is and opens a race horse in Entri
   await expect(dialog).toHaveCount(0);
   await expect(page).not.toHaveURL(/horse=/);
   await expect(page.getByRole("status").filter({ hasText: "Showing 1 of 1 horses" })).toBeVisible();
+});
+
+test("purse and claiming price show on race rows and the race card", async ({ page }) => {
+  await mockFormFav(page);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/stayblz-data");
+    await page.getByRole("button", { name: /Del Mar/ }).click();
+    const claiming = page.getByRole("button", { name: /R2 Del Mar Claiming/ });
+    await expect(claiming).toContainText("Purse");
+    await expect(claiming).toContainText("$36,000");
+    await expect(claiming).toContainText("$20,000–$25,000");
+    const allowance = page.getByRole("button", { name: /R1 Del Mar Allowance/ });
+    await expect(allowance).not.toContainText("Purse");
+    await expect(allowance).not.toContainText("Claim");
+    await page.getByRole("button", { name: /Woodbine/ }).click();
+    const special = page.getByRole("button", { name: /Woodbine Maiden/ });
+    await expect(special).toContainText("MAIDEN SPECIAL WEIGHT");
+    await expect(special).not.toContainText("Purse");
+    await expect(special).not.toContainText("Claim");
+    await expect(special).not.toContainText("$0");
+    expect(await overflow(), `list ${width}`).toBeLessThanOrEqual(0);
+
+    await claiming.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "Del Mar Claiming" })).toBeVisible();
+    await expect(dialog.locator(".sd-facts")).toContainText("6f");
+    await expect(dialog.locator(".sd-facts")).toContainText("CLAIMING");
+    await expect(dialog.locator(".sd-detail-head")).toContainText("Purse");
+    await expect(dialog.locator(".sd-detail-head")).toContainText("$36,000");
+    await expect(dialog.locator(".sd-detail-head")).toContainText("$20,000–$25,000");
+    await expect(dialog.locator(".sd-facts")).not.toContainText("prize money");
+    const low = dialog.getByRole("row", { name: /Low Claim/ });
+    await expect(low).toContainText("$20,000");
+    await expect(low).not.toContainText("$7");
+    await expect(dialog.getByRole("row", { name: /No Tag/ })).not.toContainText("Claim");
+    await dialog.getByRole("button", { name: "Result" }).click();
+    await expect(dialog.getByRole("row", { name: /High Claim/ })).toContainText("$25,000");
+    await expect(dialog.getByRole("row", { name: /No Tag/ })).not.toContainText("Claim");
+    expect(await overflow(), `dialog ${width}`).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Escape");
+  }
 });

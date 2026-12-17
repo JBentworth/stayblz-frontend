@@ -1,5 +1,9 @@
 # Rollback
 
+## Race purse and claiming price
+
+Added 2026-12-17 on top of main `47a4abe4eed06a93cc1512486603160dc5dcb5fd`. Meeting rows, the race modal Form and Result tabs, and `/dashboard` show glass Purse and Claim pills when the API sends the amounts. A missing, blank, or zero purse is left off. There is no flag and no schema in this app. To take it down, revert this pull request. Main before the merge is `47a4abe4eed06a93cc1512486603160dc5dcb5fd`.
+
 ## Dashboard growth cards, referral sharing, and public horse previews
 
 Added 2026-12-17 on top of main `d5b584c54f14a6b267e1cbcf7d804c61884c98d8`. `/dashboard` shows what changed since the last visit, a getting-started checklist, and Invite & Share. Those read `GET /api/dashboard/growth` and post to `/api/dashboard/visit` and `/api/dashboard/checklist/dismiss`. A missing route leaves the empty states and does not invent a joined count. Horse cards, dashboard rows, and every Virtual Stayblz card, including Race data, share `https://stayblz-app.com/h/<id>` with `ref` and utm. `/h/:id` is the public preview. Race-data ids start with `ff_`. Signup and sign-in keep `ref`, `utm_*`, and `returnTo`. Alert settings add Horse follow prompts (`horse_discovery`) and Your racing week (`weekly_racing_digest`). There is no flag and no schema in this app. To take it down, revert this pull request. Main before the merge is `d5b584c54f14a6b267e1cbcf7d804c61884c98d8`.

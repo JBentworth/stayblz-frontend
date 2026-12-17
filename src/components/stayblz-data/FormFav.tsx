@@ -9,6 +9,7 @@ import { formFav, type IndexCode, type Meeting, type MeetingRace, type RaceWhere
 import { RaceDialog, StatsDialog } from "./formfavDialogs";
 import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
+import { RaceMoneyPills } from "./RaceMoney";
 import { usDistance } from "./usDistance";
 import {
   CODES,
@@ -309,6 +310,7 @@ function MeetingCard({ meeting, showDate, onRace }: { meeting: Meeting; showDate
                       .filter(Boolean)
                       .join(" · ")}
                   </small>
+                  <RaceMoneyPills race={r} />
                 </span>
                 {r.abandoned && <span className="sd-pill is-off">Abandoned</span>}
               </button>
