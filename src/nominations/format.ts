@@ -100,6 +100,22 @@ export function shopBucket(name: string): "Futurity" | "Derby" | "Other" {
   return "Other";
 }
 
+/** "Based on 2024–2026" for a run of years, or the single year. */
+export function purseBasisLine(years: number[]) {
+  const sorted = [...years].filter((year) => Number.isInteger(year)).sort((a, b) => a - b);
+  if (!sorted.length) return "";
+  if (sorted.length === 1) return `Based on ${sorted[0]}`;
+  const consecutive = sorted.every((year, index) => index === 0 || year === sorted[index - 1] + 1);
+  const listed = consecutive ? `${sorted[0]}–${sorted[sorted.length - 1]}` : sorted.join(", ");
+  return `Based on ${listed}`;
+}
+
+export function purseEstimateLine(cents: number) {
+  const dollars = Math.round(cents / 100);
+  const amount = dollars.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  return `Est. purse ~${amount}`;
+}
+
 /** Added money and an estimated purse, each only when that amount is known. */
 export function purseFace(added: number | null, estimated: number | null): string[] {
   const lines: string[] = [];

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { formatMeet } from "../src/nominations/meetDates";
+import { purseBasisLine, purseEstimateLine } from "../src/nominations/format";
 import { tvHref } from "../src/nominations/trackTv";
 
 test("confirmed dates, estimates, and missing dates format differently", () => {
@@ -39,6 +40,12 @@ test("confirmed dates, estimates, and missing dates format differently", () => {
       end_month: 6,
     }).note,
   ).toBe("Based on 2026 meets");
+});
+
+test("an estimated purse reads as an estimate and names the years", () => {
+  expect(purseEstimateLine(45000000)).toBe("Est. purse ~$450,000");
+  expect(purseBasisLine([2026, 2024, 2025])).toBe("Based on 2024–2026");
+  expect(purseBasisLine([2026])).toBe("Based on 2026");
 });
 
 test("a live channel opens the player and a quiet channel opens its replays", () => {

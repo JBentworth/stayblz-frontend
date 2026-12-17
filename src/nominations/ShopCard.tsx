@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
 import type { RaceSummary } from "./api";
-import { dayLabel, dueNowLine, moneyCents, purseFace, purseLine, raceDateLine, shopEligibility } from "./format";
+import { dayLabel, dueNowLine, moneyCents, purseBasisLine, purseEstimateLine, purseFace, purseLine, raceDateLine, shopEligibility } from "./format";
 import { statusLabel, type InstallmentStatus } from "./payments/api";
 
 const PAID = new Set(["paid_stayblz", "paid_manual", "missed", "not_eligible", "due"]);
@@ -44,8 +44,17 @@ export default function ShopCard({ race }: { race: RaceSummary }) {
       {race.distance ? <p>{race.distance}</p> : null}
       {grade ? <p>{grade}</p> : null}
       {eligibility ? <p>{eligibility}</p> : null}
-      {purses.map((line) => <p key={line}>{line}</p>)}
-      {fallbackPurse ? <p>{fallbackPurse.label} {fallbackPurse.amount}</p> : null}
+      {race.purseEstimate ? (
+        <p className="nom-purse-estimate">
+          <span>{purseEstimateLine(race.purseEstimate.amountCents)}</span>
+          <small>{purseBasisLine(race.purseEstimate.basisYears)}</small>
+        </p>
+      ) : (
+        <>
+          {purses.map((line) => <p key={line}>{line}</p>)}
+          {fallbackPurse ? <p>{fallbackPurse.label} {fallbackPurse.amount}</p> : null}
+        </>
+      )}
       {race.horse?.eligibility ? <p className="nom-shop-horse">{race.horse.eligibility}</p> : null}
       {race.horse?.payment ? <p className="nom-shop-horse">{race.horse.payment}</p> : null}
       {due ? <p className="nom-shop-due">{due}</p> : null}

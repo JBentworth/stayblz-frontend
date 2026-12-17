@@ -137,6 +137,7 @@ test("a selected horse on the Turf Paradise AZQRA program sees race facts and th
             programUrl: PROGRAM,
             track: { id: "tup", name: "Turf Paradise AZQRA", slug: "turf-paradise-azqra", state: "AZ" },
             horse: { name: "Test Horse", eligibility: "Check eligibility", payment: "Nothing paid yet" },
+            purseEstimate: { estimated: true, amount_cents: 45000000, basis_years: [2024, 2025, 2026] },
             deadlines: [],
           },
         ],
@@ -169,6 +170,11 @@ test("a selected horse on the Turf Paradise AZQRA program sees race facts and th
   await expect(futurity.getByText("Race date TBA")).toBeVisible();
   await expect(futurity.getByText("Check eligibility")).toBeVisible();
   await expect(futurity.getByText("Nothing paid yet")).toBeVisible();
+  const estimate = futurity.locator(".nom-purse-estimate");
+  await expect(estimate).toBeVisible();
+  await expect(estimate).toContainText("Est. purse ~$450,000");
+  await expect(estimate.locator("small")).toHaveText("Based on 2024–2026");
+  expect(await estimate.evaluate((node) => getComputedStyle(node).borderStyle)).toBe("dashed");
   await expect(futurity).not.toContainText("yards");
   await page.addStyleTag({ content: ".gx-tabbar { display: none !important; }" });
   await page.locator(".nom-stakes").screenshot({ path: "/opt/cursor/artifacts/shop-azqra-390.png" });

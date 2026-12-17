@@ -145,6 +145,8 @@ export type RaceSummary = {
   payee: { name: string; payableTo: string; address: string[] } | null;
   /** Set when the shop was opened with a horse. */
   horse: { name: string; eligibility: string; payment: string } | null;
+  /** Derived when this year's purse is unpublished. Null hides the purse. */
+  purseEstimate: { estimated: true; amountCents: number; basisYears: number[] } | null;
   nextDeadlineId: string;
   deadlines: { id: string; dueOn: string | null; label: string; kind: EventKind; amountCents: number | null; viewerStatus: string; condition: string; lateOptionNote: string; amountNote: string }[];
   events: { dueOn: string | null; label: string; kind: EventKind }[];
@@ -741,6 +743,7 @@ function raceSummary(value: unknown): RaceSummary {
     bookUrl: httpUrl(str(pick(raw, ["bookUrl", "book_url", "officialPageUrl", "official_page_url"]))),
     payee: officialPayee(raw.payee),
     horse: horseOnRace(raw.horse),
+    purseEstimate: purseEstimateOf(raw.purseEstimate),
     nextDeadlineId: str(pick(next, ["id", "deadlineId", "deadline_id"])),
     deadlines,
     events,
@@ -754,6 +757,15 @@ function officialPayee(value: unknown): { name: string; payableTo: string; addre
   const address = list(row.address).map((item) => str(item)).filter(Boolean);
   if (!name && !payableTo && !address.length) return null;
   return { name, payableTo, address };
+}
+
+function purseEstimateOf(value: unknown): { estimated: true; amountCents: number; basisYears: number[] } | null {
+  const row = bag(value);
+  if (row.estimated !== true) return null;
+  const amount = num(pick(row, ["amountCents", "amount_cents"]));
+  const years = Array.isArray(row.basis_years) ? row.basis_years.map(Number).filter((year) => Number.isInteger(year)) : [];
+  if (amount == null || amount <= 0 || !years.length) return null;
+  return { estimated: true, amountCents: amount, basisYears: years };
 }
 
 function horseOnRace(value: unknown): { name: string; eligibility: string; payment: string } | null {
