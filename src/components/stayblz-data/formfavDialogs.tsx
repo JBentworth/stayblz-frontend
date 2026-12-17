@@ -2,6 +2,8 @@ import { useState } from "react";
 import { dateLabel } from "../racing/format";
 import { DetailShell, DetailState, useDetail } from "./detail";
 import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
+import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoney";
+import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
 import { Bar, Facts, Table, clock, label, n, pct, rateCols, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
@@ -28,7 +30,12 @@ export function RaceDialog({
   const { data, error, retry } = useDetail(() => formFav.race(where));
   const [view, setView] = useState<RaceView>("form");
   const form = data?.form;
+  const money = form ? raceMoneyView(form) : null;
+  const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
+  const hidePrize = form != null && prizeAmount !== null && readRaceMoney(form).purse === prizeAmount;
   const horseCode: IndexCode | null = where.code === "gallops" || where.code === "harness" ? where.code : null;
+  const runnerPrice = (row: { number: number | null; name: string | null }) =>
+    form ? claimRunner(form.runners, row, money?.currency ?? "USD") : row;
   // User, 2026-12-01: the horse in a race's details opens its details, like jockeys and trainers open their stats.
   const runner = (name: string | null) =>
     name && onHorse && horseCode ? (
@@ -64,7 +71,7 @@ export function RaceDialog({
                 form.raceClass,
                 form.condition,
                 form.weather,
-                form.prizeMoney && /^\d+$/.test(form.prizeMoney)
+                hidePrize ? null : form.prizeMoney && /^\d+$/.test(form.prizeMoney)
                   ? `${Number(form.prizeMoney).toLocaleString()} prize money`
                   : form.prizeMoney,
                 form.numberOfRunners !== null ? `${form.numberOfRunners} runners` : null,
@@ -72,6 +79,7 @@ export function RaceDialog({
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {money && <RaceMoneyPills race={form} prominent />}
             {form.abandoned && <span className="sd-pill is-off">Abandoned</span>}
             <p className="sd-ff-actions">
               <button
@@ -118,6 +126,7 @@ export function RaceDialog({
                         ))}
                       </span>
                     )}
+                    <RunnerClaimTag race={form} runner={r} />
                   </>,
                   r.barrier ?? "—",
                   person("jockey", r.jockey),
@@ -176,7 +185,10 @@ export function RaceDialog({
                       cells: [
                         p.scratched ? "SCR" : (p.position ?? "—"),
                         <SaddleTowel program={p.number} />,
-                        runner(p.name),
+                        <>
+                          {runner(p.name)}
+                          <RunnerClaimTag race={form} runner={runnerPrice(p)} />
+                        </>,
                         p.margin ?? "—",
                         p.startingPrice !== null ? `$${p.startingPrice.toFixed(2)}` : "—",
                         person("jockey", p.jockey),

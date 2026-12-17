@@ -88,10 +88,10 @@ const raceRow = <T extends Record<string, unknown>>(o: T) => ({
   stakes: false,
   ...o,
 });
-const autumnMile = raceRow({ track: "Woodbine", slug: "woodbine", country: "ca", raceNumber: 5, raceName: "Autumn Mile", raceClass: "Stakes", stakes: true });
-const eveningSprint = raceRow({ track: "Aqueduct", slug: "aqueduct", raceNumber: 2, raceName: "Evening Sprint", distance: "1207m" });
+const autumnMile = raceRow({ track: "Woodbine", slug: "woodbine", country: "ca", raceNumber: 5, raceName: "Autumn Mile", raceClass: "Stakes", stakes: true, purse: 500000, claimingPrice: 10000 });
+const eveningSprint = raceRow({ track: "Aqueduct", slug: "aqueduct", raceNumber: 2, raceName: "Evening Sprint", distance: "1207m", raceClass: "Maiden Claiming", purse_usd: 36000, claiming_price: 25000 });
 const gotham = {
-  ...raceRow({ date: YESTERDAY, track: "Aqueduct", slug: "aqueduct", raceNumber: 8, raceName: "Gotham Stakes (G3)", stakes: true }),
+  ...raceRow({ date: YESTERDAY, track: "Aqueduct", slug: "aqueduct", raceNumber: 8, raceName: "Gotham Stakes (G3)", stakes: true, purseAmount: 75000, claimingPrice: 5000 }),
   placings: [
     { position: 1, name: "Fast Fox", jockey: "J. Ortiz", trainer: "T. Pletcher" },
     { position: 2, name: "Slow Joe", jockey: "K. Lee", trainer: "B. Cox" },
@@ -185,8 +185,8 @@ const raceWatch = {
   ],
 };
 const raceDetail = {
-  form: { date: TODAY, track: "Woodbine", raceNumber: 5, raceName: "Autumn Mile", distance: "1609m", condition: null, weather: null, raceClass: "Stakes", abandoned: false, startTime: autumnMile.startTime, timezone: "America/New_York", prizeMoney: null, numberOfRunners: 2, runners: [
-    { number: 1, name: "Maple Leaf", jockey: "J. Ortiz", trainer: "M. Casse", weight: 122, claim: null, barrier: 1, age: 4, sex: "Colt", sire: null, dam: null, careerPrizeMoney: null, form: "121", last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
+  form: { date: TODAY, track: "Woodbine", raceNumber: 5, raceName: "Autumn Mile", distance: "1609m", condition: null, weather: null, raceClass: "Stakes", abandoned: false, startTime: autumnMile.startTime, timezone: "America/New_York", prizeMoney: null, purse: 500000, claimingPrice: 10000, numberOfRunners: 2, runners: [
+    { number: 1, name: "Maple Leaf", jockey: "J. Ortiz", trainer: "M. Casse", weight: 122, claim: 5, claimingPrice: 8000, barrier: 1, age: 4, sex: "Colt", sire: null, dam: null, careerPrizeMoney: null, form: "121", last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
   ] },
   predictions: null,
   results: null,
@@ -264,7 +264,22 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
   // US distances (boss: furlongs and yards, not metres): 1207 m = 6 furlongs, 1609 m = 1 mile.
   await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("6f");
+  await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("Purse");
+  await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("$36,000");
+  await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("$25,000");
+  await expect(desk.locator(".gd-feature")).toContainText("Purse");
+  await expect(desk.locator(".gd-feature")).toContainText("$500,000");
+  await expect(desk.locator(".gd-feature")).not.toContainText("Claim");
   await expect(desk.locator(".gd-feature")).toContainText("1m");
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("$25,000");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      `dashboard ${width}`,
+    ).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(desk).not.toContainText("1207m");
   await expect(desk).not.toContainText("1609m");
   // The track filter is sent to the server.
@@ -274,12 +289,16 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await desk.getByRole("button", { name: /Autumn Mile/ }).click();
   const dialog = page.getByRole("dialog", { name: "Woodbine race 5" });
   await expect(dialog).toContainText("Autumn Mile");
+  await expect(dialog).toContainText("$500,000");
+  await expect(dialog).not.toContainText("Claim");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await page.getByRole("combobox", { name: "Filter overview by track" }).selectOption("");
 
   await desk.getByRole("button", { name: "Results", exact: true }).click();
   await expect(desk.getByRole("button", { name: "Fast Fox", exact: true })).toBeVisible();
+  await expect(desk.locator("tr", { hasText: "Gotham Stakes" })).toContainText("$75,000");
+  await expect(desk.locator("tr", { hasText: "Gotham Stakes" })).not.toContainText("Claim");
   await expect(desk).toContainText("Slow Joe · Back Marker");
   const leaders = page.locator("#leaderboard");
   await leaders.getByRole("button", { name: "Jockeys", exact: true }).click();
