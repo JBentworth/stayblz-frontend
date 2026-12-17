@@ -6,6 +6,9 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: A sale card on `/auctions` opens that sale in Stayblz. The house website, catalog, and results stay on the sale page as quiet links under Auction house & contact.
+- 2026-12-17: `/auctions` opens with a short Sale-Day Shortlist preview. The three tabs are sample rows, marked Example preview. The $49 button still opens the existing workbook builder.
+- 2026-12-17: `/auctions` opens on Next up, Thoroughbred and Quarter Horse together, soonest date first. Past auctions with horses or a results link follow, newest first. A past sale with neither stays off the list. The sale page shows dates, consigned horses or Consignments TBD, and the auction house website, phone, and email when the house published them.
 - 2026-12-17: `/auctions` lists Thoroughbred and Quarter Horse sales from `GET /api/auction/sales`, with breed and date filters. A hip count shows only when the API sends one. The official catalog link is the house's own page.
 - 2026-12-17: A paid feature shows its Stayblz price, sends the person to add a card or bank account when none is on file, and saves an explicit approval before it runs. Texting, bank linking, collections autopilot, and mailed nominations use that sheet. The approval line stays after the first yes.
 - 2026-12-17: Barn office opens on a books dashboard. Period pills are 30 days, 90 days, year to date, and all time. Profit uses linked bank transactions when they exist, and collected payments otherwise. Expenses stay blank until a bank is connected. No new table.

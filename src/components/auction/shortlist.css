@@ -9,6 +9,44 @@
   padding-bottom: calc(24px + var(--gx-tabbar-space, 0px));
 }
 .sl-launch { width: 100%; }
+.sl-demo {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--gx-radius, 20px);
+}
+.sl-demo h2 { margin: 0; font-size: 1.2rem; }
+.sl-demo > p { margin: 0; color: var(--gx-text-2, var(--ink-soft)); }
+.sl-demo-badge {
+  justify-self: start;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong, var(--line));
+  background: var(--gx-accent-soft);
+  color: var(--gx-text, var(--ink));
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sl-preview { min-width: 0; overflow-x: auto; }
+.sl-preview table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sl-preview th, .sl-preview td {
+  padding: 8px 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--gx-border, var(--line));
+  color: var(--gx-text, var(--ink));
+}
+.sl-preview th {
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gx-muted, var(--ink-soft));
+}
 .sl-kicker,
 .sl-page .eyebrow {
   margin: 0;

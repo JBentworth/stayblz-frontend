@@ -89,8 +89,20 @@ export interface AuctionSale {
   location?: string | null;
   hip_count?: number | null;
   catalog_url?: string | null;
+  results_url?: string | null;
   country?: string | null;
   when?: string | null;
+  houseContact?: {
+    name?: string | null;
+    websiteUrl?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    fax?: string | null;
+    address?: string | null;
+    mailingAddress?: string | null;
+    consignmentUrl?: string | null;
+    contactNotes?: string | null;
+  } | null;
   example?: boolean;
 }
 
