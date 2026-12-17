@@ -43,6 +43,8 @@ export type FeatureFlags = {
   nominationsHub: boolean;
   /** Mail a nomination. On only when /api/features sends nominationMail true. */
   nominationMail: boolean;
+  /** Weekly stakes sync. On only when /api/features sends stakesSync true. */
+  stakesSync: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -70,6 +72,7 @@ const OFF: FeatureFlags = {
   nominationsBulkVerify: false,
   nominationsHub: false,
   nominationMail: false,
+  stakesSync: false,
 };
 
 function flagOn(value: unknown) {

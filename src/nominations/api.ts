@@ -222,7 +222,13 @@ export type HubRaceDay = {
 };
 
 export type HubDeadline = { id: string | null; label: string | null; dueOn: string | null };
-export type HubStake = { id: string; name: string; deadlines: HubDeadline[] };
+export type HubStake = {
+  id: string;
+  name: string;
+  deadlines: HubDeadline[];
+  sourceUrl?: string | null;
+  sourceLabel?: string | null;
+};
 
 /** One person or desk on a track. Null fields are omitted by the API and stay null here. */
 export type HubContact = {
@@ -847,7 +853,7 @@ function hubStake(value: unknown): HubStake | null {
     })
     .filter((item): item is HubDeadline => !!item);
   if (!id && !name) return null;
-  return { id, name: name || "", deadlines };
+  return { id, name: name || "", deadlines, sourceUrl: orUrl(raw.sourceUrl), sourceLabel: orNull(raw.sourceLabel) };
 }
 
 function hubCard(value: unknown): HubTrackCard | null {

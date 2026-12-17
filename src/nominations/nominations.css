@@ -1579,3 +1579,76 @@ a.nom-year-strip {
   .nom-payflow .nom-field { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 8px; }
   .nom-payflow .nom-field span { margin: 0; }
 }
+
+.nom-stake-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.82rem;
+  font-style: italic;
+}
+.nom-sync {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  padding: 8px 16px 40px;
+}
+.nom-sync h1 { margin: 0; font-size: 1.45rem; }
+.nom-sync-lead { margin: 0; }
+.nom-sync h2 { margin: 8px 0 0; font-size: 1.05rem; }
+.nom-sync-card, .nom-sync-source, .nom-sync-add {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--gx-surface-strong, #f7faf8) 84%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid color-mix(in srgb, white 58%, var(--gx-border, #d5ddd8));
+  box-shadow: 0 10px 30px rgba(16, 24, 32, 0.06);
+}
+.nom-sync-card h3 { margin: 0; }
+.nom-sync-kind { margin: 0; font-size: 0.82rem; letter-spacing: 0.02em; text-transform: uppercase; }
+.nom-sync-change { margin: 0; }
+.nom-sync-change small { display: block; color: var(--gx-muted, inherit); }
+.nom-sync-excerpt { margin: 0; white-space: pre-wrap; font-size: 0.88rem; }
+.nom-sync-actions, .nom-sync-types { display: flex; flex-wrap: wrap; gap: 8px; }
+.nom-sync button, .nom-sync input, .nom-sync a {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 14px;
+  font: inherit;
+}
+.nom-sync a { display: inline-flex; align-items: center; }
+@media (max-width: 900px) {
+  .nom-sync { padding-bottom: calc(66px + 10px + 48px + env(safe-area-inset-bottom, 0px)); }
+}
+.nom-sync input {
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--gx-border, #d5ddd8);
+  background: color-mix(in srgb, white 72%, transparent);
+}
+.nom-sync-types button[aria-pressed="true"] {
+  color: white;
+  border: 0;
+  background: linear-gradient(180deg, var(--gx-accent, #1f6b45), var(--gx-accent-2, #174e34));
+}
+.nom-sync-save {
+  color: white;
+  border: 0;
+  background: linear-gradient(180deg, var(--gx-accent, #1f6b45), var(--gx-accent-2, #174e34));
+}
+.nom-sync-track { display: grid; gap: 12px; }
+@media (min-width: 768px) {
+  .nom-sync-sources { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .nom-sync-add { grid-column: 1 / -1; }
+}
+@media (min-width: 1280px) {
+  .nom-sync { padding-inline: 24px; }
+  .nom-sync-review { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+}
+@media (min-width: 1440px) {
+  .nom-sync { max-width: 1200px; }
+}

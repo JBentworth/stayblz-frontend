@@ -213,16 +213,25 @@ export default function TrackPage() {
         <section data-reveal="">
           <h2>Stakes & deadlines</h2>
           <ul className="nom-quiet-list">
-            {track.upcomingStakes.map((stake) => (
-              <li key={stake.id || stake.name}>
-                {stake.id ? <Link to={`/nominations/races/${stake.id}`}>{stake.name}</Link> : <strong>{stake.name}</strong>}
-                {stake.deadlines.map((deadline) => (
-                  <span key={`${deadline.id ?? deadline.label}-${deadline.dueOn}`}>
-                    {[deadline.label, deadline.dueOn ? dayLabel(deadline.dueOn) : ""].filter(Boolean).join(" · ")}
-                  </span>
-                ))}
-              </li>
-            ))}
+            {track.upcomingStakes.map((stake) => {
+              const sourceHref = stake.sourceUrl || (typeof track.stakes === "string" ? track.stakes : "");
+              const sourceLabel = stake.sourceLabel || `${name} stakes book`;
+              return (
+                <li key={stake.id || stake.name}>
+                  {stake.id ? <Link to={`/nominations/races/${stake.id}`}>{stake.name}</Link> : <strong>{stake.name}</strong>}
+                  {stake.deadlines.map((deadline) => (
+                    <span key={`${deadline.id ?? deadline.label}-${deadline.dueOn}`}>
+                      {[deadline.label, deadline.dueOn ? dayLabel(deadline.dueOn) : ""].filter(Boolean).join(" · ")}
+                    </span>
+                  ))}
+                  {sourceHref ? (
+                    <a className="nom-stake-source" href={sourceHref} target="_blank" rel="noreferrer">
+                      Source: {sourceLabel}
+                    </a>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
           <Link className="nom-text-link" to="/nominations?tab=reminders">Set a reminder</Link>
         </section>
