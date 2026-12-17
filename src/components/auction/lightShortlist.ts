@@ -4,7 +4,6 @@ export type LightPick = {
   id: string;
   hip: string;
   horseName: string;
-  sex: string;
   color: string;
   year: string;
   sire: string;
@@ -29,8 +28,27 @@ function readKey(key: string): LightPick[] {
   }
 }
 
+function stored(pick: LightPick) {
+  return {
+    id: pick.id,
+    hip: pick.hip,
+    horseName: pick.horseName,
+    color: pick.color,
+    year: pick.year,
+    sire: pick.sire,
+    dam: pick.dam,
+    damsire: pick.damsire,
+    consignor: pick.consignor,
+    session: pick.session,
+    barn: pick.barn,
+    catalogUrl: pick.catalogUrl,
+    status: pick.status,
+    price: pick.price,
+  };
+}
+
 function writeKey(key: string, picks: LightPick[]) {
-  localStorage.setItem(key, JSON.stringify(picks));
+  localStorage.setItem(key, JSON.stringify(picks.map(stored)));
 }
 
 export function readLightPicks(saleId: string, userId: string | null) {
@@ -58,7 +76,6 @@ export function pickFromHip(hip: SaleHip): LightPick {
     id: hip.id,
     hip: hip.hip == null ? "" : String(hip.hip),
     horseName: hip.horse_name || "",
-    sex: hip.sex || "",
     color: hip.color || "",
     year: hip.foaling_year == null ? "" : String(hip.foaling_year),
     sire: hip.sire || "",

@@ -22,7 +22,6 @@ function asPickView(pick: LightPick): SaleHip {
     id: pick.id,
     hip: pick.hip,
     horse_name: pick.horseName,
-    sex: pick.sex,
     color: pick.color,
     foaling_year: pick.year ? Number(pick.year) : null,
     sire: pick.sire,
@@ -78,7 +77,11 @@ export function LightCatalog({
   const sexes = useMemo(() => [...new Set(hips.map((hip) => textOf(hip.sex)).filter(Boolean))], [hips]);
   const statuses = useMemo(() => [...new Set(hips.map((hip) => textOf(hip.status)).filter(Boolean))], [hips]);
   const starred = new Set(picks.map((row) => row.id));
-  const source = onlyStars ? picks.map(asPickView) : hips;
+  const live = new Map(hips.map((hip) => [hip.id, hip]));
+  const source = (onlyStars ? picks.map(asPickView) : hips).map((hip) => {
+    const fresh = live.get(hip.id);
+    return fresh ? { ...hip, sex: fresh.sex, color: fresh.color || hip.color, foaling_year: fresh.foaling_year ?? hip.foaling_year } : hip;
+  });
   const shown = [...source]
     .filter((hip) => !sex || textOf(hip.sex).toLowerCase() === sex.toLowerCase())
     .filter((hip) => !status || textOf(hip.status).toLowerCase() === status.toLowerCase())
