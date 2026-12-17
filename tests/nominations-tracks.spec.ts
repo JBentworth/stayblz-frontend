@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { dayLabel, sourceLinkLabel } from "../src/nominations/format";
 import { displayTrackName, photoSrc } from "../src/nominations/HubPhoto";
 
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -28,7 +29,7 @@ const CHURCHILL = {
   phone: "+15026364400",
   sources: { city: "https://en.wikipedia.org/wiki/Churchill_Downs", state: "https://en.wikipedia.org/wiki/Churchill_Downs", surfaces: null },
   upcomingStakes: [{ id: "race-clark", name: "Clark Stakes", deadlines: [{ id: "d1", label: "Nomination", dueOn: "2026-12-20" }] }],
-  lastVerified: null,
+  lastVerified: "2026-12-17",
   contacts: [
     {
       role: "racing-office",
@@ -71,7 +72,8 @@ const KEENELAND = {
   association: null,
   phone: null,
   upcomingStakes: [],
-  lastVerified: null,
+  sources: { city: "https://www.keeneland.com/", state: "https://www.keeneland.com/", surfaces: null },
+  lastVerified: "2026-12-17",
 };
 
 function card(track: typeof CHURCHILL) {
@@ -159,6 +161,11 @@ test("commons originals use a thumbnail and display names drop a trailing qualif
   );
   expect(displayTrackName("Laurel Park (race track)")).toBe("Laurel Park");
   expect(displayTrackName("Delta Downs (casino)")).toBe("Delta Downs");
+  expect(dayLabel("2026-12-17")).toBe("Dec 17, 2026");
+  expect(dayLabel("2026-12-16")).toBe("Dec 16, 2026");
+  expect(sourceLinkLabel("https://en.wikipedia.org/wiki/Churchill_Downs")).toBe("Wikipedia");
+  expect(sourceLinkLabel("https://www.raceruidoso.com/")).toBe("raceruidoso.com");
+  expect(sourceLinkLabel("https://www.uqhra.com/racing-information")).toBe("uqhra.com");
 });
 
 test("an unknown track is a directory miss, not a connection error", async ({ page }) => {
@@ -193,6 +200,7 @@ test("tracks use the hub payload, hide nulls, and honour takedown", async ({ pag
   await expect(page.getByRole("link", { name: "Official website" })).toHaveAttribute("target", "_blank");
   await expect(page.getByRole("link", { name: "Horsemen's office" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Bookkeeper" })).toHaveAttribute("href", /churchilldowns\.com/);
+  await expect(page.getByText("Last verified Dec 17, 2026")).toBeVisible();
   await expect(page.getByRole("link", { name: "Wikipedia" })).toHaveAttribute("href", /en\.wikipedia\.org/);
   await expect(page.getByRole("link", { name: "Stall application" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Racing office" })).toHaveCount(0);
