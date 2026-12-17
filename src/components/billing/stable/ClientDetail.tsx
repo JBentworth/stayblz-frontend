@@ -5,6 +5,9 @@ import { categoryLabel, dateText, invoiceStatusLabel, money, percent } from "../
 import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
 import { useStableBilling } from "./stableBillingApi";
+import { useFeatures } from "../../../features/flags";
+import { ApiError } from "../../../api";
+import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 
 /**
  * One customer (an owner, partnership or breeder the stable bills): contact details, what they owe and have paid,
@@ -12,6 +15,11 @@ import { useStableBilling } from "./stableBillingApi";
  */
 export default function ClientDetail({ id }: { id: string }) {
   const billing = useStableBilling();
+  const flags = useFeatures();
+  const texts = useLoad(() => (flags.sms ? billing.clientSms(id) : Promise.resolve(null)), [billing, flags.sms, id]);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [needPay, setNeedPay] = useState(false);
   const confirm = useConfirm();
   const navigate = useNavigate();
   const page = useLoad(() => billing.client(id), [billing, id]);
@@ -85,6 +93,56 @@ export default function ClientDetail({ id }: { id: string }) {
         </p>
         {client.notes && <p className="bl-memo">{client.notes}</p>}
       </section>
+      {flags.sms && (
+        <section className="bl-card gx-glass" aria-labelledby="sb-sms-h">
+          <div className="bl-card-head">
+            <h2 id="sb-sms-h">Text client {texts.data?.optedOut && <span className="bl-pill">Opted out</span>}</h2>
+          </div>
+          <SmsNotice />
+          {!client.phone && <p>Add a phone number before texting this client.</p>}
+          {texts.data?.optedOut && <p>This client replied STOP to this barn's number. Texts stay off until they reply START.</p>}
+          <SmsPayLink show={needPay} />
+          <form
+            className="bl-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!text.trim() || texts.data?.optedOut) return;
+              setSending(true);
+              setNeedPay(false);
+              setError("");
+              billing
+                .sendClientSms(client.id, text.trim())
+                .then(() => {
+                  setText("");
+                  setNotice("Text sent.");
+                  void texts.reload();
+                })
+                .catch((caught) => {
+                  if (smsBlock(caught) || (caught instanceof ApiError && caught.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
+                  setError(caught instanceof Error ? caught.message : "The text could not be sent.");
+                })
+                .finally(() => setSending(false));
+            }}
+          >
+            <label className="bl-field">
+              <span>Message</span>
+              <textarea value={text} onChange={(event) => setText(event.target.value)} rows={3} />
+            </label>
+            <button type="submit" className="btn btn-primary" disabled={sending || !client.phone || texts.data?.optedOut || !text.trim()}>
+              {sending ? "Sending…" : "Send text"}
+            </button>
+          </form>
+          {texts.data && texts.data.messages.length > 0 && (
+            <ul className="bl-list">
+              {texts.data.messages.map((row) => (
+                <li key={row.id}>
+                  <strong>{row.direction === "inbound" ? "Them" : "You"}</strong> {row.body}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="bl-stats" aria-label="Account">
         <div className={`bl-stat${totals.overdue ? " is-warn" : ""}`}>

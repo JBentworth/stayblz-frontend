@@ -140,6 +140,20 @@ export interface CollectionBoard {
   settings: CollectionSettings & { sms: boolean };
   digest: string;
 }
+export interface SmsUsage {
+  sms: boolean;
+  from: string | null;
+  priceCentsPerSegment: number;
+  month: { messages: number; segments: number; billedCents: number };
+}
+export interface ClientSms {
+  phone: string | null;
+  optedOut: boolean;
+  from: string | null;
+  priceCentsPerSegment: number;
+  month: SmsUsage["month"];
+  messages: { id: string; direction: string; body: string; status: string; created_at: string }[];
+}
 export interface CollectionDraft {
   subject: string;
   body: string;
@@ -197,7 +211,11 @@ export function useStableBilling() {
       exportCsv: (kind: "payments" | "invoices") => downloadCsv(`${BASE}/export.csv?kind=${kind}`, `stayblz-${kind}.csv`, headers),
       collections: (clientId = "") => get<CollectionBoard>(`/collections${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
       collectionDraft: (body: { clientId: string; tone: string }) => post<CollectionDraft>("/collections/draft", body),
-      collectionSend: (body: { clientId: string; body: string }) => post<{ sent: boolean; channel: string; sms: boolean }>("/collections/send", body),
+      collectionSend: (body: { clientId: string; body: string; channel?: "email" | "sms" }) => post<{ sent: boolean; channel: string; sms: boolean }>("/collections/send", body),
+      smsUsage: () => get<SmsUsage>("/sms/usage"),
+      clientSms: (id: string) => get<ClientSms>(`/clients/${id}/sms`),
+      sendClientSms: (id: string, body: string) => post<{ id: string; billedCents: number }>(`/clients/${id}/sms`, { body }),
+      sendInvoiceSms: (id: string) => post<{ id: string; segments: number; billedCents: number; from: string }>(`/invoices/${id}/sms`, {}),
       collectionPromise: (body: { clientId: string; on: string; amountCents: number; note?: string }) => post<{ ok: true }>("/collections/promise", body),
       collectionNote: (body: { clientId: string; body: string }) => post<{ ok: true }>("/collections/note", body),
       collectionTask: (body: { clientId: string; on: string; body: string }) => post<{ ok: true }>("/collections/task", body),

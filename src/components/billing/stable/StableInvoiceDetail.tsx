@@ -9,6 +9,8 @@ import { useLoad } from "../useLoad";
 import InvoiceEditor from "./InvoiceEditor";
 import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
 import { payLink, useStableBilling, type Rate } from "./stableBillingApi";
+import { useFeatures } from "../../../features/flags";
+import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { fmtDateTime } from "../../../appTime";
 
 const EVENT_WORDS: Record<string, string> = {
@@ -34,6 +36,7 @@ const disputeOpen = (p: Payment) => p.dispute?.status === "needs_response" || p.
 /** One invoice for the stable: send it, share its pay link, take payments, refund, cancel. */
 export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: Record<string, Rate> }) {
   const billing = useStableBilling();
+  const flags = useFeatures();
   const confirm = useConfirm();
   const navigate = useNavigate();
   const inv = useLoad(() => billing.invoice(id).then((r) => r.invoice), [billing, id]);
@@ -43,6 +46,7 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [needPay, setNeedPay] = useState(false);
 
   const reload = inv.reload;
   useEffect(() => {
@@ -98,6 +102,8 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
 
   return (
     <>
+      {flags.sms && <SmsNotice />}
+      <SmsPayLink show={needPay} />
       {notice && <p className="bl-ok" role="status">{notice}</p>}
       {error && <p className="bl-error" role="alert">{error}</p>}
       <InvoiceView
@@ -137,6 +143,19 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
                 {!invoice.inFlight && (
                   <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setTaking(true)}>
                     Take a payment
+                  </button>
+                )}
+                {flags.sms && (
+                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void act(async () => {
+                    setNeedPay(false);
+                    try {
+                      await billing.sendInvoiceSms(invoice.id);
+                    } catch (e) {
+                      if (smsBlock(e)) setNeedPay(true);
+                      throw e;
+                    }
+                  }, "Text sent with the amount and pay link.")}>
+                    Send invoice by text
                   </button>
                 )}
                 {link && (
