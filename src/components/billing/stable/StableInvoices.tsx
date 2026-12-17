@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { dateText, invoiceStatusLabel, money } from "../billingApi";
 import { useLoad } from "../useLoad";
+import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
+import Collections from "./Collections";
 
 const FILTERS = [
   { id: "", label: "All" },
@@ -15,7 +17,9 @@ const FILTERS = [
 
 export default function StableInvoices() {
   const billing = useStableBilling();
+  const flags = useFeatures();
   const [filter, setFilter] = useState("");
+  const [collections, setCollections] = useState(false);
   const list = useLoad(() => billing.invoices(filter).then((r) => r.invoices), [billing, filter]);
   return (
     <section className="bl-card gx-glass" aria-labelledby="sb-inv-h">
@@ -32,12 +36,18 @@ export default function StableInvoices() {
       </div>
       <div className="bl-chips" role="group" aria-label="Show">
         {FILTERS.map((f) => (
-          <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+          <button key={f.id} type="button" aria-pressed={!collections && filter === f.id} onClick={() => { setCollections(false); setFilter(f.id); }}>
             {f.label}
           </button>
         ))}
+        {flags.aiCollections && (
+          <button type="button" aria-pressed={collections} onClick={() => setCollections(true)}>
+            Collections
+          </button>
+        )}
       </div>
-      {list.error && (
+      {collections && flags.aiCollections ? <Collections /> : null}
+      {!collections && list.error && (
         <p className="bl-error" role="alert">
           {list.error}{" "}
           <button type="button" className="bl-link" onClick={() => void list.reload()}>
@@ -45,14 +55,14 @@ export default function StableInvoices() {
           </button>
         </p>
       )}
-      {!list.data ? (
-        !list.error && <p className="bl-muted" role="status">Loading invoices…</p>
-      ) : list.data.length === 0 ? (
+      {!collections && !list.data && !list.error && <p className="bl-muted" role="status">Loading invoices…</p>}
+      {!collections && list.data && list.data.length === 0 && (
         <div className="bl-empty">
           <strong>{filter ? "No invoices here" : "No invoices yet"}</strong>
           Add charges and use <Link to="/workspace/billing/charges">Bill owners</Link>, or make a <Link to="/workspace/billing/invoices/new">new invoice</Link>.
         </div>
-      ) : (
+      )}
+      {!collections && list.data && list.data.length > 0 && (
         <div className="bl-table-wrap">
           <table className="bl-table">
             <caption className="sr-only">Invoices</caption>

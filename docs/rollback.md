@@ -90,6 +90,10 @@ Program numbers use pastel saddle-cloth badges (`SaddleTowel`, tokens `--gx-towe
 
 `FEATURE_REGISTRY_DOCUMENT_CENTER` defaults on. Set it to `off` and restart the API so `/api/features` returns `registryDocumentCenter: false` and the document routes answer 404. The horse profile then hides Registry forms and the private document vault. A missing key stays on. No registry filing is sent, and Stayblz does not mark a form verified.
 
+## Collections assistant
+
+Collections is a chip on Invoices. It stays hidden unless `GET /api/features` sends `aiCollections: true`. The API sends that only when `FEATURE_AI_COLLECTIONS` is exactly `on`. Turning the flag off and reloading hides the chip. Notes already saved stay in the API database and are not deleted from the website.
+
 ## Mating check: mares from inventory
 
 `FEATURE_MATING_MARE_INVENTORY` defaults on. Set it to `off` and restart the API so `/api/features` returns `matingMareInventory: false`. The mating check then hides the inventory picker and keeps the typed-in mare form (and the saved My mares list, when the owner has one). No horse records are written from this screen.
