@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
 import SectionNav from "../components/SectionNav";
@@ -25,6 +25,9 @@ const SECTIONS = [
 /** Billing: your plans, bills from stables, cards and bank accounts, receipts. */
 export default function Billing() {
   const { section = "" } = useParams();
+  const [search] = useSearchParams();
+  const returnTo = search.get("returnTo") ?? "";
+  const back = returnTo.startsWith("/") && !returnTo.startsWith("//") && !returnTo.includes("://") ? returnTo.slice(0, 200) : "";
   const { user } = useAuth();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState("");
@@ -107,7 +110,12 @@ export default function Billing() {
             />
           )}
           {section === "plans" && <PlansList data={data} onSubscribe={setCheckout} />}
-          {section === "methods" && <PaymentMethods data={data} onChanged={load} notify={setNotice} />}
+          {section === "methods" && (
+            <>
+              {back && <p><Link to={back}>Back to your sale</Link></p>}
+              <PaymentMethods data={data} onChanged={load} notify={setNotice} />
+            </>
+          )}
         </>
       )}
       {checkout && <CheckoutDialog item={checkout} onClose={() => setCheckout(null)} onDone={load} />}

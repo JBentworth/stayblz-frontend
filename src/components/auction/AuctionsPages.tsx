@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../auth";
+import { useWorkspace } from "../../workspace";
+import { ShortlistWizard } from "./ShortlistWizard";
+import { dollars, shortlistApi, type WorkbookSummary } from "./shortlistApi";
+import "./shortlist.css";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
 import LoadNotice from "../load/LoadNotice";
 import { runTimed, useTimedLoad } from "../load/useTimedLoad";
@@ -24,6 +29,67 @@ function tabFor(value: string | null, available: Set<string>): CatalogBreed | "u
   if (available.has("thoroughbred")) return "thoroughbred";
   if (available.has("quarter_horse")) return "quarter_horse";
   return "unrecorded";
+}
+
+function ShortlistLaunch({ sales, saleId }: { sales: { id: string; name: string }[]; saleId?: string }) {
+  const { user } = useAuth();
+  const { active } = useWorkspace();
+  const navigate = useNavigate();
+  const [books, setBooks] = useState<WorkbookSummary[]>([]);
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const here = saleId ? `/auctions/${encodeURIComponent(saleId)}` : "/auctions";
+  const choices = sales.filter((sale) => sale.id);
+  useEffect(() => {
+    if (!user) {
+      setBooks([]);
+      return;
+    }
+    const controller = new AbortController();
+    shortlistApi.list(saleId, active?.id).then((body) => {
+      if (!controller.signal.aborted) setBooks(body.workbooks ?? []);
+    }).catch(() => {
+      if (!controller.signal.aborted) setBooks([]);
+    });
+    return () => controller.abort();
+  }, [user, saleId, active?.id]);
+  return (
+    <section className="sl-launch" aria-label="Sale-Day Shortlist">
+      {user ? (
+        <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>Build Sale-Day Shortlist · $49</button>
+      ) : (
+        <Link className="btn btn-primary" to="/login" state={{ destination: here }}>Build Sale-Day Shortlist · $49</Link>
+      )}
+      <div>
+        <p className="sl-kicker">My Workbooks</p>
+        {books.length === 0 && <p className="auc-empty">No sale workbooks yet.</p>}
+        <ul className="sl-books">
+          {books.map((book) => (
+            <li key={book.id}>
+              <Link className="sl-book gx-glass" to={`/auctions/workbooks/${encodeURIComponent(book.id)}`}>
+                <strong>{book.title}</strong>
+                <span>{book.buyerProfileLabel} · {book.kpis.totalPicks} picks · Hammer {dollars(book.kpis.totalHammerSpentCents)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {note && <p role="status">{note}</p>}
+      {open && (
+        <ShortlistWizard
+          sales={choices.length ? choices : saleId ? [{ id: saleId, name: "This sale" }] : []}
+          saleId={saleId}
+          returnPath={here}
+          stableId={active?.id}
+          onClose={() => setOpen(false)}
+          onCreated={(id, catalogNote) => {
+            setNote(catalogNote);
+            navigate(`/auctions/workbooks/${encodeURIComponent(id)}`);
+          }}
+        />
+      )}
+    </section>
+  );
 }
 
 /** Sales grouped into separate Thoroughbred and Quarter Horse lists. */
@@ -77,6 +143,7 @@ export function AuctionsBrowse() {
           </span>
         </Link>
       )}
+      <ShortlistLaunch sales={sales.map((sale) => ({ id: sale.id, name: textOf(sale.name) || "Untitled sale" }))} />
       {example && (
         <ExampleNote>
           Example sales. These two sales are sample data so the page can be reviewed before auction records are loaded.
@@ -217,6 +284,7 @@ export function SaleHips() {
           </p>
         )}
       </header>
+      {!missing && <ShortlistLaunch sales={sale ? [{ id: sale.id, name: textOf(sale.name) || title }] : []} saleId={sale?.id || saleId} />}
       {example && (
         <ExampleNote>Example hips for this sample sale. Search filters these rows in the browser.</ExampleNote>
       )}
