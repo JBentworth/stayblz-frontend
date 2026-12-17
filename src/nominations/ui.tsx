@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type PaymentStatus } from "./api";
-import { basisLabel, dayLabel, eventGroup, eventLabel, graceLabel, isPaid, moneyCents, paidLabel, siteName, type EventGroup, type EventKind } from "./format";
+import { basisLabel, dayLabel, eventGroup, eventLabel, graceLabel, isPaid, moneyCents, paidLabel, siteName, todayIso, type EventGroup, type EventKind } from "./format";
 import "./nominations.css";
 
 export function NomSkeleton({ rows = 3 }: { rows?: number }) {
@@ -190,7 +190,7 @@ export function DeadlineFacts({
         {moneyCents(amountCents)}
         {amountNote ? ` · ${amountNote}` : ""}
       </p>
-      {formUrl && host ? (
+      {formUrl && host && !(dueOn && dueOn < todayIso()) ? (
         <a className="nom-link" href={formUrl} target="_blank" rel="noreferrer">
           Official form · {host}
         </a>

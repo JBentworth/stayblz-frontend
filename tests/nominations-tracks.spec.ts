@@ -340,7 +340,7 @@ test("Wyoming Downs shows the 2027 season first and the closed 2026 season on th
   await shot(1280, "wyoming-downs-2027-1280");
   await shot(1440, "wyoming-downs-2027-1440");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "2026 · closed" }).click();
+  await page.getByRole("button", { name: "2026, season closed" }).click();
   await expect(page.getByText("Season closed").first()).toBeVisible();
   await expect(page.getByText("First payment").first()).toBeVisible();
   await expect(page.getByText("Fast Colt · nominated · paid")).toBeVisible();

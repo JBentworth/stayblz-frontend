@@ -56,7 +56,6 @@ export function TrackHero({
             width={800}
             height={450}
             loading={priority ? "eager" : "lazy"}
-            fetchPriority={priority ? "high" : "auto"}
             decoding="async"
           />
         ) : (

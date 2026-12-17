@@ -7,7 +7,7 @@ import { dayLabel, moneyCents } from "./format";
 function estimateLine(stake: HubSeasonStake) {
   if (!stake.estimate) return "";
   const amount = moneyCents(stake.estimate.cents);
-  return amount ? `Est. ${amount} · ${stake.estimate.basisYear}` : "";
+  return amount ? `Est. purse ${amount} · ${stake.estimate.basisYear}` : "";
 }
 
 function Reminder({ userId, raceId }: { userId: string; raceId: string }) {
@@ -118,9 +118,14 @@ export default function SeasonBoard({ seasons, defaultYear, userId }: { seasons:
       <h2>Stakes by season</h2>
       <div className="nom-seasons" role="group" aria-label="Season">
         {seasons.map((season) => (
-          <button key={season.year} type="button" aria-pressed={season.year === current.year} onClick={() => setYear(season.year)}>
+          <button
+            key={season.year}
+            type="button"
+            aria-pressed={season.year === current.year}
+            aria-label={season.closed ? `${season.year}, season closed` : String(season.year)}
+            onClick={() => setYear(season.year)}
+          >
             {season.year}
-            {season.closed ? " · closed" : ""}
           </button>
         ))}
       </div>
