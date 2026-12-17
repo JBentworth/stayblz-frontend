@@ -6,6 +6,7 @@ import { useConfirm } from "../../ui/Confirm";
 import { money, percent } from "../billingApi";
 import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
+import ImportSheet from "./ImportSheet";
 import { useStableBilling, type Client, type HorseOwners } from "./stableBillingApi";
 
 /** Clients (owners you bill), what each owes, and who owns what share of each horse. */
@@ -16,6 +17,7 @@ export default function StableClients() {
   const clients = useLoad(() => billing.clients(archived).then((r) => r.clients), [billing, archived]);
   const horses = useLoad(() => billing.horses().then((r) => r.horses), [billing]);
   const [editing, setEditing] = useState<Client | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   const [owners, setOwners] = useState<HorseOwners | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -28,6 +30,9 @@ export default function StableClients() {
           <div className="bl-actions">
             <button type="button" className="btn btn-quiet" aria-pressed={archived} onClick={() => setArchived((a) => !a)}>
               {archived ? "Hide archived" : "Show archived"}
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={() => setImporting(true)}>
+              Import clients
             </button>
             <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
               New client
@@ -121,6 +126,30 @@ export default function StableClients() {
         )}
       </section>
 
+      {importing && (
+        <ImportSheet
+          kind="clients"
+          onClose={() => setImporting(false)}
+          onImported={() => void clients.reload()}
+          preview={async (rows) => {
+            const body = await billing.importClients({ rows });
+            return {
+              counts: body.counts,
+              lines: body.rows.map((row) => ({
+                key: String(row.index),
+                title: row.client?.name || "Row",
+                detail: row.client?.email || "",
+                status: row.status,
+                reason: row.reason,
+              })),
+            };
+          }}
+          commit={async (rows) => {
+            const body = await billing.importClients({ rows, commit: true });
+            return body.result ?? { added: 0, skipped: 0, failed: 0 };
+          }}
+        />
+      )}
       {editing && (
         <ClientDialog
           client={editing === "new" ? undefined : editing}

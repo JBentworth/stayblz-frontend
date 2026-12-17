@@ -366,7 +366,12 @@
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   max-width: 100%;
+  min-width: 0;
 }
+.bl-invoices { min-width: 0; max-width: 100%; }
+.bl-invoices .bl-table { table-layout: fixed; }
+.bl-invoices .bl-table th,
+.bl-invoices .bl-table td { overflow-wrap: anywhere; }
 .bl-table {
   width: 100%;
   border-collapse: collapse;
@@ -1107,6 +1112,80 @@ details.bl-card summary {
   .bl-line-tax,
   .bl-line-remove {
     grid-column: span 1;
+  }
+}
+
+.bl-import { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bl-import .btn,
+.bl-import .st-glass-select-btn,
+.bl-import-sheet .dlg-actions .btn { min-height: 44px; min-width: 44px; }
+.bl-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px dashed var(--gx-border-strong);
+  background: var(--gx-field);
+  text-align: center;
+}
+.bl-drop.is-on { border-color: var(--gx-accent); }
+.bl-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.bl-map { display: grid; gap: 8px; }
+.bl-map .st-glass-select { position: relative; }
+.bl-map .st-glass-select > span { display: block; margin-bottom: 4px; color: var(--gx-muted); font-size: 0.85rem; }
+.bl-map .st-glass-select-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 14px;
+  background: var(--gx-field);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-map .st-glass-menu {
+  position: absolute;
+  z-index: 8;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  border-radius: 16px;
+}
+.bl-map .st-glass-menu button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.bl-map .st-glass-menu button[aria-selected="true"] { background: var(--gx-accent-soft, var(--gx-field)); }
+.bl-countline { margin: 0; font-weight: 700; }
+@media (max-width: 480px) {
+  .modal.bl-import-sheet {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    overflow: auto;
   }
 }
 

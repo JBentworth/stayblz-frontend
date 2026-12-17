@@ -143,6 +143,9 @@ export interface Invoice {
   nextAttemptAt?: string | null;
   inFlight: boolean;
   createdAt: string;
+  source?: "stayblz" | "imported";
+  externalNumber?: string;
+  remindersOn?: boolean;
   lines?: InvoiceLine[];
   payments?: Payment[];
   refunds?: Refund[];
