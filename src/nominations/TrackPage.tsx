@@ -4,6 +4,7 @@ import { useFeatureGate } from "../features/flags";
 import PageLoading from "../components/ui/PageLoading";
 import { ApiError, nominationsApi, scheduleHorses, type ExtraReminder, type HubTrack } from "./api";
 import { dayLabel, sourceLinkLabel } from "./format";
+import { BreedBadges } from "./BreedBadges";
 import { formatMeet } from "./meetDates";
 import { TrackWatch, useLiveChannelIds } from "./trackWatch";
 import { displayTrackName, TrackBanner, TrackSocial } from "./HubPhoto";
@@ -176,6 +177,7 @@ export default function TrackPage() {
         state={state}
         photo={track.photo}
         meet={formatMeet(track.meetWindow)}
+        badges={<BreedBadges breeds={track.breeds} />}
         watch={<TrackWatch tv={track.tv} officialStreamUrl={track.officialStreamUrl} live={!!track.tv && liveChannels.has(track.tv.channelId)} />}
       />
       {links.length || phone ? (

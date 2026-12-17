@@ -284,6 +284,7 @@ export type HubTrackCard = {
   city: string | null;
   state: string | null;
   surfaces: string[] | null;
+  breeds: string[];
   photo: HubPhoto | null;
   nextRaceDays: HubRaceDay[];
   /** Confirmed dates, a derived estimate, or null when neither is known. */
@@ -883,6 +884,12 @@ function orUrl(value: unknown): string | null {
   return null;
 }
 
+function hubBreeds(value: unknown): string[] {
+  const allowed = new Set(["thoroughbred", "quarter_horse", "paint", "appaloosa", "arabian"]);
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => str(item)).filter((item) => allowed.has(item));
+}
+
 function hubSurfaces(value: unknown): string[] | null {
   if (!Array.isArray(value)) return null;
   const items = value.map((item) => str(item)).filter(Boolean);
@@ -983,6 +990,7 @@ function hubCard(value: unknown): HubTrackCard | null {
     city: orNull(raw.city),
     state: orNull(raw.state),
     surfaces: hubSurfaces(raw.surfaces),
+    breeds: hubBreeds(raw.breeds),
     photo: hubPhoto(raw.photo),
     nextRaceDays: list(raw.nextRaceDays).map(hubRaceDay).filter((item): item is HubRaceDay => !!item),
     meetWindow: hubMeetWindow(raw.meetWindow),

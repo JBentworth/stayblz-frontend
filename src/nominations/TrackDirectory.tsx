@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, nominationsApi, type HubRaceDay, type HubTrackCard } from "./api";
+import { BreedBadges } from "./BreedBadges";
+import { matchesBreed, sortForHorse } from "./breeds";
 import { displayTrackName, PhotoCredit, photoSrc, shownPhoto } from "./HubPhoto";
 import { dayLabel } from "./format";
 import { pastelFor, trackInitials } from "./trackMedia";
@@ -41,10 +43,23 @@ function nextDay(days: HubRaceDay[]): HubRaceDay | null {
 }
 
 /** Tracks from GET /api/nominations/tracks. Search never says "No results". */
+const BREED_FILTERS = [
+  { id: "", label: "All breeds" },
+  { id: "thoroughbred", label: "TB" },
+  { id: "quarter_horse", label: "QH" },
+  { id: "both", label: "TB + QH" },
+  { id: "paint", label: "Paint" },
+  { id: "appaloosa", label: "Appaloosa" },
+  { id: "arabian", label: "Arabian" },
+];
+
 export default function TrackDirectory({ suggest = false }: { suggest?: boolean }) {
+  const [params] = useSearchParams();
+  const horseBreed = params.get("horse") ? params.get("breed") ?? "" : "";
   const [query, setQuery] = useState("");
   const [state, setState] = useState("");
   const [surface, setSurface] = useState("");
+  const [breed, setBreed] = useState(() => (BREED_FILTERS.some((item) => item.id === params.get("breed")) ? params.get("breed") ?? "" : ""));
   const [sheet, setSheet] = useState(false);
   const [tracks, setTracks] = useState<HubTrackCard[] | null>(null);
   const [error, setError] = useState("");
@@ -80,18 +95,22 @@ export default function TrackDirectory({ suggest = false }: { suggest?: boolean 
     return [...found].sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)) || a.localeCompare(b));
   }, [tracks]);
 
-  const shown = (tracks ?? []).filter((track) => {
-    if (state && (track.state ?? "").toUpperCase() !== state.toUpperCase()) return false;
-    if (!hasSurface(track, surface)) return false;
-    if (!q) return true;
-    const hay = `${track.name} ${displayTrackName(track.name)} ${track.city ?? ""} ${track.state ?? ""} ${stateLabel(track.state ?? "")}`.toLowerCase();
-    return hay.includes(q);
-  });
+  const shown = sortForHorse(
+    (tracks ?? []).filter((track) => {
+      if (state && (track.state ?? "").toUpperCase() !== state.toUpperCase()) return false;
+      if (!hasSurface(track, surface)) return false;
+      if (!matchesBreed(track.breeds, breed)) return false;
+      if (!q) return true;
+      const hay = `${track.name} ${displayTrackName(track.name)} ${track.city ?? ""} ${track.state ?? ""} ${stateLabel(track.state ?? "")}`.toLowerCase();
+      return hay.includes(q);
+    }),
+    horseBreed,
+  );
   const upcoming = (tracks ?? []).flatMap((track) => {
     const day = nextDay(track.nextRaceDays);
     return day ? [{ id: track.id, name: displayTrackName(track.name), date: day.date }] : [];
   }).slice(0, 4);
-  const filtered = Boolean(q || state || surface);
+  const filtered = Boolean(q || state || surface || breed);
   const ideas = shown.length
     ? []
     : (tracks ?? []).filter((track) => !q || track.name.toLowerCase().startsWith(q.slice(0, 1)) || (track.state ?? "").toLowerCase().startsWith(q.slice(0, 1))).slice(0, 3);
@@ -129,7 +148,12 @@ export default function TrackDirectory({ suggest = false }: { suggest?: boolean 
             <button key={item} type="button" aria-pressed={surface === item} onClick={() => setSurface(item)}>{surfaceLabel(item)}</button>
           ))}
         </div>
-        {filtered ? <button type="button" className="nom-clear" onClick={() => { setQuery(""); setState(""); setSurface(""); }}>Clear</button> : null}
+        <div className="nom-seg" role="group" aria-label="Breed">
+          {BREED_FILTERS.map((item) => (
+            <button key={item.id || "all"} type="button" aria-pressed={breed === item.id} onClick={() => setBreed(item.id)}>{item.label}</button>
+          ))}
+        </div>
+        {filtered ? <button type="button" className="nom-clear" onClick={() => { setQuery(""); setState(""); setSurface(""); setBreed(""); }}>Clear</button> : null}
       </div>
       {sheet ? (
         <div className="nom-sheet-back" onClick={() => setSheet(false)}>
@@ -213,6 +237,7 @@ function TrackCard({ track }: { track: HubTrackCard }) {
       </div>
       <Link className="nom-track-copy" to={`/nominations/tracks/${track.id}`}>
         <strong>{name}</strong>
+        <BreedBadges breeds={track.breeds} />
         {where ? <small>{where}</small> : null}
         {(track.surfaces ?? []).length ? (
           <span className="nom-tags">{(track.surfaces ?? []).slice(0, 3).map((item) => <em key={item}>{surfaceLabel(item)}</em>)}</span>
