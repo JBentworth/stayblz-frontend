@@ -79,8 +79,8 @@
   overflow: hidden;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--gx-accent-2) 14%, var(--gx-surface-strong));
-  color: var(--gx-text);
+  background: color-mix(in srgb, var(--gx-text) 8%, var(--gx-surface-strong));
+  color: var(--gx-text-2);
   font-weight: 800;
   letter-spacing: 0.04em;
 }
@@ -190,19 +190,56 @@
   cursor: pointer;
 }
 .hs-feed:hover { background: var(--gx-hover); }
-@media (max-width: 700px) {
-  .modal-overlay:has(.hs-modal) {
-    align-items: end;
-    justify-items: stretch;
-    padding: 0;
+/* Phones: the overlay is already portaled to document.body. Pin it to the screen and
+   keep the whole sheet inside the viewport, scrolled inside the panel if it must. */
+html .modal-overlay:has(.hs-modal),
+html:is(.kb-open, .vv-drift) .modal-overlay:has(.hs-modal) {
+  position: fixed;
+  inset: 0;
+  top: 0;
+  width: auto;
+  height: 100dvh;
+  min-height: 100dvh;
+  max-height: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 8px 8px 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+html .modal.hs-modal {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  margin: 0;
+  max-height: calc(100dvh - 8px);
+  overflow-y: auto;
+}
+@media (min-width: 768px) {
+  html .modal-overlay:has(.hs-modal),
+  html:is(.kb-open, .vv-drift) .modal-overlay:has(.hs-modal) {
+    align-items: center;
+    padding: 24px;
   }
-  .modal.hs-modal {
+  html .modal.hs-modal {
+    align-self: center;
+    width: min(480px, calc(100vw - 48px));
+    max-width: 480px;
+    max-height: calc(100dvh - 48px);
+    border-radius: 22px;
+  }
+}
+@media (max-width: 767px) {
+  html .modal.hs-modal {
     width: 100%;
     max-width: none;
-    border-radius: 22px 22px 0 0;
+    border-radius: 20px 20px 0 0;
     border-bottom: 0;
-    max-height: 92dvh;
   }
-  .hs-sheet { padding: 20px 20px calc(20px + var(--safe-bottom, 0px)); }
+  html .modal.hs-modal::before { content: none; display: none; }
+  .hs-sheet { gap: 12px; padding: 16px 16px calc(16px + var(--safe-bottom, 0px)); }
   .hs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hs-identity { padding: 12px; }
+  .hs-photo { width: 64px; height: 64px; }
+  .hs-stats div { padding: 8px 6px; }
 }

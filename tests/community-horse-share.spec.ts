@@ -136,9 +136,24 @@ test("the share sheet fills its modal at phone and desktop widths", async ({ pag
     expect(close && close.width >= 44 && close.height >= 44, `${width}px close`).toBeTruthy();
   }
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => document.getAnimations().forEach((item) => item.finish()));
   await dialog.screenshot({ path: "/opt/cursor/artifacts/share-horse-1280.png" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await dialog.screenshot({ path: "/opt/cursor/artifacts/share-horse-390.png" });
+  await page.evaluate(() => document.getAnimations().forEach((item) => item.finish()));
+  const inside = async (locator: ReturnType<typeof dialog.getByText>, name: string) => {
+    const box = await locator.boundingBox();
+    expect(box, name).toBeTruthy();
+    expect(box!.y, `${name} top`).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height, `${name} bottom`).toBeLessThanOrEqual(844);
+  };
+  await inside(dialog.getByText("Share horse", { exact: true }), "Share horse");
+  await inside(dialog.getByRole("button", { name: "Close" }), "Close");
+  await inside(dialog.getByText("Midnight Runner", { exact: true }), "Midnight Runner");
+  await inside(dialog.getByRole("link", { name: "WhatsApp" }), "WhatsApp");
+  await inside(dialog.getByRole("button", { name: "Post to the Feed" }), "Post to the Feed");
+  const sheet = await dialog.boundingBox();
+  expect(sheet && 844 - (sheet.y + sheet.height), "gap under the sheet").toBeLessThanOrEqual(2);
+  await page.screenshot({ path: "/opt/cursor/artifacts/share-horse-390.png" });
 });
 
 test("Feed: a shared horse shows name, breed, a main picture with thumbnails and +N, and opens the floating viewer", async ({ page }) => {
