@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { horseName, resultPhrase, textOf } from "./format";
+import { CatalogEntry } from "./CatalogEntry";
 import { pickFromHip, readLightPicks, writeLightPicks, type LightPick } from "./lightShortlist";
 import { ResultBadge } from "./parts";
 import type { SaleHip } from "./types";
@@ -150,6 +151,12 @@ export function LightCatalog({
                         <td>{textOf(hip.session) || "—"}</td>
                         <td>
                           <button type="button" className="lc-name" onClick={() => setOpen(hip)}>View in Stayblz</button>
+                          <CatalogEntry
+                            show={hip.catalog}
+                            horse={{ name: textOf(hip.horse_name) || "Hip", sire: textOf(hip.sire), dam: textOf(hip.dam), year: hip.foaling_year }}
+                            from={`/auctions/${saleId}`}
+                            label={`Hip ${textOf(hip.hip) || "—"}`}
+                          />
                         </td>
                       </tr>
                     );
