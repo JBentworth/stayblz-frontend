@@ -16,6 +16,9 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
         <div>
           <span className="bl-kicker">{invoice.status === "paid" ? "RECEIPT" : invoice.status === "draft" ? "DRAFT INVOICE" : "INVOICE"}</span>
           <h2 id="bl-invoice-title">{invoice.number ?? "Draft"}</h2>
+          {invoice.source === "imported" && (
+            <p className="bl-kicker">Imported{invoice.externalNumber ? ` · original ${invoice.externalNumber}` : ""}{invoice.remindersOn ? " · reminders on" : ""}</p>
+          )}
           <span className={`bl-pill is-${status.tone}`}>{status.text}</span>
           <span className="bl-pill is-test">Test</span>
         </div>

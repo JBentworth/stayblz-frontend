@@ -125,6 +125,16 @@ export function useStableBilling() {
       /** Ask the processor whether payments are switched on now. */
       refreshSetup: () => post<{ chargesEnabled?: boolean; payoutsEnabled?: boolean; status?: string }>("/setup/refresh", {}),
       clients: (archived = false) => get<{ clients: Client[] }>(`/clients${archived ? "?archived=1" : ""}`),
+      importClients: (body: { rows: Record<string, string>[]; commit?: boolean }) =>
+        post<{ rows: { index: number; status: "ready" | "error" | "duplicate"; reason: string; client?: { name: string; email: string } }[]; counts: { ready: number; error: number; duplicate: number }; result: { added: number; skipped: number; failed: number } | null }>("/clients/import", body),
+      importInvoices: (body: { rows: Record<string, string>[]; commit?: boolean; createClients?: boolean }) =>
+        post<{
+          invoices: { key: string; status: "ready" | "error" | "duplicate"; reason: string; externalNumber?: string; rows: number[]; invoice?: { externalNumber: string; clientName: string; totalCents: number; paidCents: number; balanceCents: number; newClient: { name: string } | null } }[];
+          counts: { ready: number; error: number; duplicate: number };
+          totals: { invoices: number; outstandingCents: number };
+          result: { added: number; skipped: number; failed: number } | null;
+        }>("/invoices/import", body),
+      releaseImported: (body: { ids: string[]; mode: "send" | "reminders" }) => post<{ updated: number }>("/invoices/import/release", body),
       client: (id: string, signal?: AbortSignal) => get<ClientPage>(`/clients/${id}`, signal),
       addClient: (body: Partial<Client>) => post<{ client: Client }>("/clients", body),
       editClient: (id: string, body: Partial<Client>) => patch<{ client: Client }>(`/clients/${id}`, body),
@@ -137,7 +147,7 @@ export function useStableBilling() {
       removeCharge: (id: string) => post<{ ok: true }>(`/charges/${id}/remove`),
       billOwners: (body: { through?: string | null; horseIds?: string[] }) =>
         post<{ invoices: Invoice[]; skipped: { chargeId: string; horseName: string; description: string; amount: number; reason: string }[] }>("/bill-owners", body),
-      invoices: (status = "", clientId = "") => get<{ invoices: Invoice[] }>(`/invoices?${new URLSearchParams({ ...(status ? { status } : {}), ...(clientId ? { clientId } : {}) })}`),
+      invoices: (status = "", clientId = "", source = "") => get<{ invoices: Invoice[] }>(`/invoices?${new URLSearchParams({ ...(status ? { status } : {}), ...(clientId ? { clientId } : {}), ...(source ? { source } : {}) })}`),
       invoice: (id: string, signal?: AbortSignal) => get<{ invoice: Invoice }>(`/invoices/${id}`, signal),
       createInvoice: (body: Record<string, unknown>) => post<{ invoice: Invoice }>("/invoices", body),
       saveInvoice: (id: string, body: Record<string, unknown>) => put<{ invoice: Invoice }>(`/invoices/${id}`, body),
