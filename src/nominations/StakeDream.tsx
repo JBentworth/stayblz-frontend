@@ -21,6 +21,8 @@ type Dream = {
   distance: string;
   formUrl: string;
   seedOnly: boolean;
+  payable: boolean;
+  closedLabel: string;
 };
 
 export function dreamFromSummary(race: RaceSummary): Dream {
@@ -40,6 +42,8 @@ export function dreamFromSummary(race: RaceSummary): Dream {
     distance: race.distance,
     formUrl: race.formUrl,
     seedOnly: race.seedOnly,
+    payable: race.payable,
+    closedLabel: race.closedLabel,
   };
 }
 
@@ -61,6 +65,8 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
     distance: race.distance,
     formUrl: race.formUrl,
     seedOnly: race.seedOnly,
+    payable: race.payable,
+    closedLabel: race.closedLabel,
   };
 }
 
@@ -95,7 +101,8 @@ export default function StakeDream({ race, compact, bare, onHero }: { race: Drea
       {!onHero && race.grade ? <p className="nom-kicker">{race.grade}</p> : null}
       {conditions ? <p className="nom-meta">{conditions}</p> : null}
       {!onHero && due ? <p className="nom-due">{due}</p> : null}
-      {bare ? null : race.seedOnly ? (
+      {race.closedLabel ? <p className="nom-closed">{race.closedLabel}</p> : null}
+      {bare || race.closedLabel || race.payable === false ? null : race.seedOnly ? (
         <OfficialFormLink url={race.formUrl} />
       ) : pay ? (
         <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${race.id}/pay`}>

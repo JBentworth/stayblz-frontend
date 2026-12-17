@@ -54,6 +54,7 @@ export default function RaceYear({
                 {dayLabel(next.date)}
                 {next.amountCents != null ? ` · ${moneyCents(next.amountCents)}` : ""}
               </span>
+              {next.date && next.date < todayIso() ? null : (
               <PayActions
                 raceId={next.raceId}
                 horseId={horseId}
@@ -65,6 +66,7 @@ export default function RaceYear({
                 canMark={canEdit}
                 onMarked={() => onPaid(next.deadlineId)}
               />
+              )}
             </>
           ) : (
             <strong>No payment coming up</strong>

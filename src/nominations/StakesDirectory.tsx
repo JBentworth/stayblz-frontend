@@ -61,12 +61,27 @@ function belongs(race: RaceSummary, breed: BreedChoice): boolean {
 
 const raceCache = new Map<string, RaceSummary[]>();
 
+async function pageRaces(breed: BreedChoice, q: string): Promise<RaceSummary[]> {
+  const races: RaceSummary[] = [];
+  for (let offset = 0; offset < 2000; offset += 100) {
+    const page = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset });
+    races.push(...page.races.filter((race) => belongs(race, breed)));
+    if (page.total == null || races.length >= page.total || page.races.length < 100) break;
+  }
+  return races;
+}
+
 async function allRaces(breed: BreedChoice, q: string): Promise<RaceSummary[]> {
   const key = `${breed}:${q}`;
   const cached = raceCache.get(key);
   if (cached) return cached;
-  const page = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset: 0 });
-  const races = page.races.filter((race) => belongs(race, breed));
+  const races = await pageRaces(breed, q);
+  if (q.trim().length >= 2) {
+    const other = breed === "quarter_horse" ? "thoroughbred" : "quarter_horse";
+    const extra = await pageRaces(other, q);
+    const seen = new Set(races.map((race) => race.id));
+    for (const race of extra) if (!seen.has(race.id)) races.push(race);
+  }
   raceCache.set(key, races);
   return races;
 }
@@ -196,7 +211,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const shown = (races ?? []).filter((race) => {
     if (state && race.state !== state) return false;
     if (track && race.trackSlug !== track && race.trackId !== track) return false;
-    if (onlyFits && !fits[race.id]) return false;
+    if (onlyFits && race.payable !== false && !fits[race.id]) return false;
     return true;
   });
 
@@ -216,8 +231,10 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const open = tracks.find((item) => item.slug === track) ?? null;
   const featured = useMemo(() => {
     const ranked = [...(races ?? [])].filter((race) => (!state || race.state === state) && (!onlyFits || fits[race.id]));
-    const withPurse = ranked.filter((race) => (race.purseAddedCents ?? 0) > 0 || (race.purseEstimatedCents ?? 0) > 0);
-    const source = withPurse.length ? withPurse : ranked;
+    const open = ranked.filter((race) => race.payable !== false && !race.closedLabel);
+    const pool = open.length ? open : ranked;
+    const withPurse = pool.filter((race) => (race.purseAddedCents ?? 0) > 0 || (race.purseEstimatedCents ?? 0) > 0);
+    const source = withPurse.length ? withPurse : pool;
     return source
       .sort((a, b) => (b.purseAddedCents ?? b.purseEstimatedCents ?? 0) - (a.purseAddedCents ?? a.purseEstimatedCents ?? 0) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999"))
       .slice(0, 6);

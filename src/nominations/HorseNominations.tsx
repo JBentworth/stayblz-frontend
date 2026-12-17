@@ -74,6 +74,7 @@ function RaceSteps({
           {nomination.deadlines.map((deadline) => (
             <li key={deadline.id || deadline.label}>
               <DeadlineFacts {...deadline} />
+              {deadline.dueOn && deadline.dueOn < todayIso() ? null : (
               <PayActions
                 raceId={nomination.raceId}
                 horseId={horseId}
@@ -84,6 +85,7 @@ function RaceSteps({
                 status={deadline.paymentStatus}
                 canMark={canEdit}
               />
+              )}
               {deadline.id && !isPaid(deadline.paymentStatus) ? (
                 <DeadlineReminders horseId={horseId} deadlineId={deadline.id} />
               ) : null}

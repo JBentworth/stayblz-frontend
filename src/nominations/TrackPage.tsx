@@ -12,6 +12,7 @@ import TrackContacts from "./TrackContacts";
 import TrackPhotoSheet from "./TrackPhotoSheet";
 import { useReveal } from "./useReveal";
 import TrackDirectory from "./TrackDirectory";
+import SeasonBoard from "./SeasonBoard";
 
 const LINKS: { key: keyof HubTrack; label: string; icon: IconName }[] = [
   { key: "conditionBook", label: "Condition book", icon: "book" },
@@ -232,7 +233,9 @@ export default function TrackPage() {
       ) : (
         <EmptyGuide track={track} kind="days" />
       )}
-      {track.upcomingStakes.length ? (
+      {track.seasons.length ? (
+        <SeasonBoard seasons={track.seasons} defaultYear={track.defaultSeason} userId={user?.id ?? ""} />
+      ) : track.upcomingStakes.length ? (
         <section data-reveal="">
           <h2>Stakes & deadlines</h2>
           <ul className="nom-quiet-list">

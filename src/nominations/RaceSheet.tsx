@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, nominationsApi, scheduleHorses, type RaceDetail, type ScheduleItem } from "./api";
-import { isPaid, siteName } from "./format";
+import { isPaid, siteName, todayIso } from "./format";
 import { RacePaperwork, YourCopies } from "./Documents";
 import RaceTimeline from "./RaceTimeline";
 import DeadlineReminders from "./DeadlineReminders";
@@ -144,7 +144,7 @@ export default function RaceSheet() {
           <RaceTimeline raceId={raceId} deadlines={race.deadlines} />
           <VerifyNote />
           <SourceLine label={race.sourceLabel} url={race.sourceUrl} verifiedOn={race.lastVerifiedOn} line={race.sourceLine} />
-          {formHost ? (
+          {formHost && race.payable !== false && !race.closedLabel ? (
             <a className="nom-link" href={race.formUrl} target="_blank" rel="noreferrer">
               Nomination form · {formHost}
             </a>
@@ -161,8 +161,11 @@ export default function RaceSheet() {
           <ol className="nom-list">
             {race.deadlines.map((deadline, index) => (
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">
-                <DeadlineFacts {...deadline} />
-                {race.seedOnly ? null : (
+                <DeadlineFacts
+                  {...deadline}
+                  formUrl={race.payable === false || race.closedLabel ? undefined : deadline.formUrl}
+                />
+                {race.seedOnly || race.payable === false || race.closedLabel || (deadline.dueOn != null && deadline.dueOn < todayIso()) ? null : (
                 <div className="nom-pay-row">
                   <PayActions secondary raceId={raceId} deadlineId={deadline.id} payeeName={deadline.payeeName} paymentUrl={deadline.paymentUrl} howToPay={deadline.howToPay} status="unpaid" />
                   {index === 0 ? (
