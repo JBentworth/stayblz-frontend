@@ -1,5 +1,9 @@
 # Rollback
 
+## Public auctions
+
+`/auctions` lists Thoroughbred and Quarter Horse sales from `GET /api/auction/sales`. Filters are All, Thoroughbred, Quarter Horse, and Any date, Upcoming, Live, or Past. There is no flag and no schema in this app. To take the screen down, revert this pull request.
+
 ## Barn office dashboard
 
 `/workspace/billing` opens the books: period pills, cash, profit, collected, and open invoices, plus who has paid and linked bank accounts. It reads the existing billing and bank routes. There is no new table. To take the dashboard down, revert this pull request. Invoices, clients, and Bank & profitability stay.

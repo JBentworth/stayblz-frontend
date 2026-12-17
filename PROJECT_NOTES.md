@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: `/auctions` lists Thoroughbred and Quarter Horse sales from `GET /api/auction/sales`, with breed and date filters. A hip count shows only when the API sends one. The official catalog link is the house's own page.
 - 2026-12-17: Barn office opens on a books dashboard. Period pills are 30 days, 90 days, year to date, and all time. Profit uses linked bank transactions when they exist, and collected payments otherwise. Expenses stay blank until a bank is connected. No new table.
 - 2026-12-17: Link your bank stays disabled until the owner checks the Plaid consent line. The box starts unchecked. Privacy Policy opens `/privacy`.
 - 2026-12-17: Barn office shows Bank & profitability only when `bankLink` is true. Link your bank uses Plaid Link. The access token stays on the API. One stable's books are income, expenses, and net, with a CSV download.

@@ -213,16 +213,20 @@ export function salesFrom(body: unknown): AuctionSale[] {
       if (!bag) return null;
       const id = str(bag.id);
       if (!id) return null;
+      const houseBag = record(bag.house);
       const sale: AuctionSale = {
         id,
         name: str(bag.name) ?? undefined,
-        house: str(bag.house ?? bag.auction_house) ?? undefined,
-        breed: str(bag.breed) ?? undefined,
+        house: str(bag.houseName ?? bag.house_name) ?? str(bag.house) ?? (houseBag ? str(houseBag.name) ?? undefined : undefined),
+        breed: str(bag.breed) ?? (houseBag ? str(houseBag.breed) ?? undefined : undefined),
         year: num(bag.year),
         start_date: str(bag.start_date ?? bag.startDate),
         end_date: str(bag.end_date ?? bag.endDate),
         location: str(bag.location),
-        hip_count: num(bag.hip_count ?? bag.hips ?? bag.count),
+        hip_count: num(bag.hip_count ?? bag.listedHips ?? bag.hips ?? bag.count),
+        catalog_url: safeHttp(bag.catalog_url ?? bag.catalogUrl),
+        country: str(bag.country),
+        when: str(bag.when),
       };
       return sale;
     })
@@ -393,7 +397,7 @@ export const auctionApi = {
 
   async sales(signal?: AbortSignal): Promise<SalesResult> {
     try {
-      const sales = salesFrom(await read("/api/auction/sales", signal));
+      const sales = salesFrom(await read("/api/auction/sales?pageSize=100", signal));
       if (sales.length) return { sales, example: false, error: "" };
       if (auctionExamplesEnabled()) return { sales: exampleSales, example: true, error: "" };
       return { sales: [], example: false, error: "" };
