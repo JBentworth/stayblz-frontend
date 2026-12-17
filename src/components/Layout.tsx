@@ -252,7 +252,7 @@ const LogoutIcon = () => (
 );
 
 /** Pages with their own top bar (no shared Back bar). */
-const OWN_BACK = (path: string) => path === "/dashboard" || path === "/community" || path === "/pps" || path.startsWith("/pps/");
+const OWN_BACK = (path: string) => path === "/dashboard" || path === "/workspace" || path === "/community" || path === "/pps" || path.startsWith("/pps/");
 /** Switching between chats is one page, not a new one (no remount, no reload of the chat list). */
 const pageKey = (path: string) => path.replace(/^\/(messages|team-messages)\/[^/]+$/, "/$1");
 const countLabel = (n: number) => (n > 9 ? "9+" : String(n));

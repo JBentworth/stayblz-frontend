@@ -59,7 +59,11 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
         <button type="button" className={`btn btn-quiet${makeDefault ? " is-on" : ""}`} aria-pressed={makeDefault} disabled={busy || first} onClick={() => setMakeDefault((on) => !on)}>
           {makeDefault ? "Default for plans and bills" : "Use for plans and bills by default"}
         </button>
-        <p className="bl-hint">{kind === "bank" && processor.provider === "stripe" ? "ACH debits the account you connect. Stayblz keeps the bank name and last 4 digits." : "Stayblz keeps only the last 4 digits and the expiry. The full number is never stored."}</p>
+        <p className="bl-hint">
+          {(processor.provider === "stripe" ? kind === "bank" : value.kind === "bank")
+            ? "ACH debits the US bank account you connect. Stayblz keeps the bank name and the last 4 digits. The full account number is never stored."
+            : "Stayblz keeps only the last 4 digits and the expiry. The full card number is never stored."}
+        </p>
         {error && <p className="bl-error" role="alert">{error}</p>}
         <div className="dlg-actions">
           <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>
