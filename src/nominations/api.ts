@@ -9,6 +9,7 @@
 import { api, apiRaw, ApiError } from "../api";
 import { eventKindFrom, type EventKind } from "./format";
 import type { MeetWindow } from "./meetDates";
+import { officialStream, trackTv, type TrackTv } from "./trackTv";
 
 export { ApiError };
 
@@ -260,6 +261,15 @@ export type HubTrackCard = {
   meetWindow: MeetWindow | null;
 };
 
+/** One track from GET /api/nominations/track-meets. */
+export type TrackMeetRow = {
+  id: string;
+  name: string;
+  meetWindow: MeetWindow | null;
+  tv: TrackTv | null;
+  officialStreamUrl: string | null;
+};
+
 /** GET /api/nominations/tracks/:id. Link fields are null when the track site had no page. */
 export type HubTrack = HubTrackCard & {
   website: string | null;
@@ -276,6 +286,10 @@ export type HubTrack = HubTrackCard & {
   lastVerified: string | null;
   /** Empty when an older API omits `contacts`. */
   contacts: HubContact[];
+  /** STAYBLZ TV channel for this track. Null when TV has no feed. */
+  tv: TrackTv | null;
+  /** Live or replay page on the track's own site. Null when none was published. */
+  officialStreamUrl: string | null;
 };
 
 export type NomFilters = {
@@ -947,6 +961,8 @@ function hubDetail(value: unknown): HubTrack | null {
     upcomingStakes: list(raw.upcomingStakes).map(hubStake).filter((item): item is HubStake => !!item && !!item.name),
     lastVerified: orNull(raw.lastVerified),
     contacts: hubContacts(raw.contacts),
+    tv: trackTv(raw.tv),
+    officialStreamUrl: officialStream(raw.official_stream_url ?? raw.officialStreamUrl),
   };
 }
 
@@ -997,7 +1013,13 @@ export const nominationsApi = {
     api.get<unknown>("/api/nominations/track-meets").then((body) =>
       rows(body, ["tracks", "items"]).map((item) => {
         const row = bag(item);
-        return { id: str(row.id), name: str(row.name), meetWindow: hubMeetWindow(row.meetWindow) };
+        return {
+          id: str(row.id),
+          name: str(row.name),
+          meetWindow: hubMeetWindow(row.meetWindow),
+          tv: trackTv(row.tv),
+          officialStreamUrl: officialStream(row.official_stream_url ?? row.officialStreamUrl),
+        };
       }),
     ),
 
