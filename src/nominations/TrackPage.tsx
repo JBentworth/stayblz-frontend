@@ -5,7 +5,7 @@ import { canUse } from "../components/account/roles";
 import { useFeatureGate } from "../features/flags";
 import PageLoading from "../components/ui/PageLoading";
 import { ApiError, nominationsApi, scheduleHorses, type ExtraReminder, type HubTrack } from "./api";
-import { dayLabel } from "./format";
+import { dayLabel, sourceLinkLabel } from "./format";
 import { displayTrackName, TrackBanner, TrackSocial } from "./HubPhoto";
 import { stateLabel } from "./TrackDirectory";
 import TrackContacts from "./TrackContacts";
@@ -272,7 +272,7 @@ export default function TrackPage() {
           {sources.map((href, index) => (
             <span key={href}>
               {index ? " · " : null}
-              <a href={href} target="_blank" rel="noreferrer">Wikipedia</a>
+              <a href={href} target="_blank" rel="noreferrer">{sourceLinkLabel(href)}</a>
             </span>
           ))}
         </p>

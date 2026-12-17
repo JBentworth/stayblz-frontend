@@ -11,8 +11,8 @@ export function displayTrackName(name: string): string {
 /**
  * Commons originals are rate-limited. A `/wikipedia/commons/a/ab/File.jpg` URL becomes a 960px thumbnail.
  * 960 is one of the widths Wikimedia will serve (https://w.wiki/GHai).
- * A commons.wikimedia.org Special:FilePath link is left as sent. img-src must allow that host;
- * the browser then follows the redirect onto upload.wikimedia.org, which is also allowed.
+ * A commons.wikimedia.org Special:FilePath link is left as sent. With ?width=960 the
+ * browser follows it to thumb.wikimedia.org, so img-src must allow that host too.
  * Other hosts are left as the API sent them.
  */
 export function photoSrc(url: string): string {
