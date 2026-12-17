@@ -6,7 +6,7 @@
  * FEATURE_NOMINATIONS_CALENDAR is not exactly "on", and 404 when the viewer
  * has no tie to a horse. A payment URL is used only when the payload marks it verified.
  */
-import { api, apiRaw, ApiError } from "../api";
+import { api, apiRaw, apiUpload, ApiError } from "../api";
 import { eventKindFrom, type EventKind } from "./format";
 
 export { ApiError };
@@ -271,6 +271,8 @@ export type HubTrack = HubTrackCard & {
   lastVerified: string | null;
   /** Empty when an older API omits `contacts`. */
   contacts: HubContact[];
+  /** True when an admin upload is covering the seed photo. */
+  photoOverride?: boolean;
 };
 
 export type NomFilters = {
@@ -907,6 +909,7 @@ function hubDetail(value: unknown): HubTrack | null {
     upcomingStakes: list(raw.upcomingStakes).map(hubStake).filter((item): item is HubStake => !!item && !!item.name),
     lastVerified: orNull(raw.lastVerified),
     contacts: hubContacts(raw.contacts),
+    photoOverride: raw.photoOverride === true,
   };
 }
 
@@ -968,6 +971,19 @@ export const nominationsApi = {
       rows(body, ["tracks", "items"]).map(hubCard).filter((item): item is HubTrackCard => !!item),
     );
   },
+
+  uploadTrackPhoto: (id: string, file: Blob, type: string, credit: string, source: string) =>
+    apiUpload<{ ok: boolean; photo: HubPhoto; photoOverride: boolean }>(
+      `/api/nominations/tracks/${encodeURIComponent(id)}/photo`,
+      file,
+      {
+        "Content-Type": type,
+        "X-Photo-Credit": encodeURIComponent(credit),
+        "X-Photo-Source": source,
+      },
+    ),
+
+  removeTrackPhoto: (id: string) => api.delete<{ ok: boolean }>(`/api/nominations/tracks/${encodeURIComponent(id)}/photo`),
 
   hubTrack: (id: string) => {
     const key = id.trim();

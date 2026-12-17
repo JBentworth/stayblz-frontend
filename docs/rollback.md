@@ -16,6 +16,10 @@ The race page shows Mail it for me only when `GET /api/features` sends `nominati
 
 Shop is the stakes directory. Quarter Horse and Thoroughbred lists stay separate. The last breed is `stayblz.nominations.breed` in this browser and `breed` on the URL. Track and race photos live in `public/nominations/tracks` and `src/nominations/trackMedia.ts`. Set `hidden: true` on a row to drop that picture without deleting the file. There is no schema. To take the directory down, revert this pull request.
 
+## Track photo upload
+
+Change photo appears on a track page only when the signed-in person is acting as an admin and `GET /api/features` sends `trackPhotoUpload: true`. A missing key, or any other value, hides the button. The sheet takes a JPG, PNG, or WebP up to 10 MB, plus an optional credit and an optional https source link. The credit mark shows only when a credit is set. Remove override returns the page to the seed photo, or the pastel panel when the seed has none. The image is loaded from this site (`/api/nominations/tracks/:id/photo`), so `img-src 'self'` already allows it. The public Storage host stays in `img-src` for stallion roster photos. To take the button down, turn the API flag off or revert this pull request. The frontend writes no schema. The table and the flag workflow are in the API repo's `docs/rollback.md` (`FEATURE_TRACK_PHOTO_UPLOAD`, migration `202612250006_track_photo_overrides`).
+
 ## Nominations track directory
 
 `GET /api/features` reports `nominationsHub`. The Tracks tab and `/nominations/tracks/:id` stay hidden unless that value is true, or `FEATURE_NOMINATIONS_HUB` is exactly `on`. The API sets `nominationsHub` only when its own `FEATURE_NOMINATIONS_HUB` is exactly `on`. The Shop, My nominations, Calendar, and Reminders tabs stay as they are.

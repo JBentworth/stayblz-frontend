@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { useAuth } from "../auth";
+import { canUse } from "../components/account/roles";
 import { useFeatureGate } from "../features/flags";
 import PageLoading from "../components/ui/PageLoading";
 import { ApiError, nominationsApi, scheduleHorses, type ExtraReminder, type HubTrack } from "./api";
@@ -7,6 +9,7 @@ import { dayLabel } from "./format";
 import { displayTrackName, TrackBanner, TrackSocial } from "./HubPhoto";
 import { stateLabel } from "./TrackDirectory";
 import TrackContacts from "./TrackContacts";
+import TrackPhotoSheet from "./TrackPhotoSheet";
 import { useReveal } from "./useReveal";
 import TrackDirectory from "./TrackDirectory";
 
@@ -53,7 +56,9 @@ export function formatUsPhone(phone: string): string {
 export default function TrackPage() {
   const { slug = "" } = useParams();
   const { flags, ready } = useFeatureGate();
+  const { user } = useAuth();
   const [track, setTrack] = useState<HubTrack | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -154,6 +159,7 @@ export default function TrackPage() {
     return typeof href === "string" && href ? [{ ...item, href }] : [];
   });
   const sources = [...new Set([track.sources?.city, track.sources?.state, track.sources?.surfaces].filter((href): href is string => !!href))];
+  const canChangePhoto = flags.trackPhotoUpload && canUse(user, "admin");
 
   async function copy(number: string) {
     try {
@@ -168,6 +174,23 @@ export default function TrackPage() {
     <div className="nom nom-track-page" ref={pageRef}>
       <Link className="nom-back" to="/nominations?tab=tracks">Tracks</Link>
       <TrackBanner name={name} place={where} state={state} photo={track.photo} />
+      {canChangePhoto ? (
+        <button type="button" className="nom-btn nom-photo-change" onClick={() => setPhotoOpen(true)}>
+          Change photo
+        </button>
+      ) : null}
+      {photoOpen ? (
+        <TrackPhotoSheet
+          trackId={track.id}
+          name={name}
+          hasOverride={track.photoOverride === true}
+          onClose={() => setPhotoOpen(false)}
+          onSaved={() => {
+            setPhotoOpen(false);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      ) : null}
       {links.length || phone ? (
         <div className="nom-quick" aria-label="Quick links">
           {links.map((link) => (

@@ -44,7 +44,8 @@ test("every page is sent with the protective headers", () => {
   expect(h["content-security-policy"]).toContain("https://js.stripe.com");
   expect(h["content-security-policy"]).not.toMatch(/connect-src[^;]*\*/);
   // Stallion roster photos are rehosted on this project's public Storage bucket.
-  // Track photos are Commons Special:FilePath links (they redirect to upload.wikimedia.org) plus one Flickr file.
+  // Seed track photos are Commons Special:FilePath links (they redirect to upload.wikimedia.org) plus one Flickr file.
+  // An admin override is served from this site (/api/nominations/tracks/:id/photo), so img-src 'self' covers it.
   expect(h["content-security-policy"]).toContain("https://sxeienenawvnysnrtgyd.supabase.co");
   expect(h["content-security-policy"]).toContain("https://upload.wikimedia.org");
   expect(h["content-security-policy"]).toContain("https://commons.wikimedia.org");

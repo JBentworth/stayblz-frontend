@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: Admins can replace a track photo only when `trackPhotoUpload` is true. The file is stored like other member uploads and loaded from `/api/nominations/tracks/:id/photo` (`img-src 'self'`). A credit mark shows only when a credit is set. Removing the override restores the seed photo, or the pastel panel. The table stays in the API repo and is not applied from here.
 - 2026-12-17: Hub track photos are `commons.wikimedia.org` Special:FilePath links (38) and one `live.staticflickr.com` file. `img-src` must name those hosts. `upload.wikimedia.org` alone leaves every photo on the pastel initials, because the browser blocks the request before it can redirect. No migration.
 - 2026-12-17: Mail it for me now includes main after the hub redesign (#118). `nominationMail` stays hidden until the API sends it true. `FEATURE_NOMINATION_MAIL` stays off.
 - 2026-12-16: Mail my nomination stays hidden unless `GET /api/features` sends `nominationMail: true`. The sheet reviews the payee and address, then the nomination, postage (check $1.18 plus $0.21 a letter page), and a $9 fee on top. Pay stays off until the owner turns on "Once your check is mailed, this payment is final. No refunds or chargebacks." That time is sent as `acknowledgedFinalAt`.
@@ -14,6 +15,7 @@ Existing application source remains in place; this setup does not rebuild the ap
 - 2026-11-01: User requested a new public landing/login/sign-up design using forest green, warm gold, and cream, with racing summaries inspired by the supplied Equibase content reference. Design and interactions first; auth implementation follows separately.
 
 ## Verified implementation
+- 2026-12-17: Change photo is on a track page for an admin when `trackPhotoUpload` is true. The sheet is glass, the controls are at least 44px, and it accepts JPG, PNG, and WebP up to 10 MB with an optional credit and source link. The info mark stays off when credit is null. Not checked: a real phone.
 - 2026-12-16: Sale catalogs says Quarter Horse catalog pages are not turned on yet while `qhCatalogs` is off. Production is serving frontend `260fca7`. That bundle calls `GET /api/nominations/horses/:horseId/nominations/:raceId/documents` and `GET /api/nominations/horses/:horseId/deadlines/:deadlineId/reminders`. Those routes exist on backend `2f428f8`. Not checked: a real phone.
 - 2026-12-16: A 4-year-old filly's Eligible list uses backend summaries such as `4-year-olds` and `3 & up · Fillies & Mares`. Futurities, derbies, and oaks stay off that list. Calendar horses are three compact rows, then +N more. Shop featured cards fill the gutter, and state chips wrap.
 - 2026-12-16: The track page lists `contacts` under the quick links, grouped by role. Each card has the name, hours, address, and 44px Call, Email, Fax, and Map actions. A missing `contacts` field, or a role with no phone, email, fax, address, hours, or name, stays off the page. No contacts at all is one line.
