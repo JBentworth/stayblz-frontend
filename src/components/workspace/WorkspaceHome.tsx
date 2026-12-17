@@ -143,11 +143,13 @@ export default function WorkspaceHome() {
 
   return (
     <div className="ws-home">
-      <header className="ws-home-head">
-        <div>
+      <header className="ws-home-head gx-glass">
+        <div className="ws-home-id">
           <p className="ws-kicker">Stable workspace</p>
-          <h1>{active.name}</h1>
-          <p className="ws-role">{roleLabel(active.role)}</p>
+          <div className="ws-home-title">
+            <h1>{active.name}</h1>
+            <span className="ws-role">{roleLabel(active.role)}</span>
+          </div>
         </div>
         {stables.length > 1 && (
           <StableSwitcher
@@ -160,19 +162,18 @@ export default function WorkspaceHome() {
       </header>
 
       <nav className="ws-actions" aria-label="Quick actions">
-        {staff && <Link className="ws-action" to="/workspace/billing">Barn office</Link>}
+        {staff && <Link className="ws-action is-primary" to="/workspace/billing">Barn office</Link>}
         {staff && <Link className="ws-action" to="/workspace/billing/invoices/new">New invoice</Link>}
         {staff && <Link className="ws-action" to="/workspace/billing/invoices">Record payment</Link>}
         {staff && <Link className="ws-action" to="/workspace/billing/clients">Clients</Link>}
-        {staff && <Link className="ws-action" to="/inventory?new=1">Add horse</Link>}
+        {staff ? <Link className="ws-action" to="/inventory?new=1">Add horse</Link> : <Link className="ws-action is-primary" to="/inventory">Horses</Link>}
         {flags.nominationsCalendar && <Link className="ws-action" to="/nominations">Nominations</Link>}
-        {!staff && <Link className="ws-action" to="/inventory">Horses</Link>}
         <Link className="ws-action" to="/stables">Team</Link>
       </nav>
 
       <section className="ws-pulse" aria-label="Barn at a glance">
         <Link className="ws-kpi gx-glass" to="/inventory">
-          <span>Horses in barn</span>
+          <span className="ws-kpi-label">Horses in barn</span>
           <strong>{loading && pulse.horses === null ? "…" : pulse.horsesError ? "—" : horses.length}</strong>
           <small>
             {pulse.horsesError
@@ -184,7 +185,7 @@ export default function WorkspaceHome() {
         </Link>
         {staff ? (
           <Link className="ws-kpi gx-glass" to="/workspace/billing">
-            <span>Collected, last 30 days</span>
+            <span className="ws-kpi-label">Collected, last 30 days</span>
             <strong>{invoices ? money(invoices.paid30) : loading ? "…" : "—"}</strong>
             <small>
               {pulse.billingError
@@ -196,21 +197,21 @@ export default function WorkspaceHome() {
           </Link>
         ) : (
           <article className="ws-kpi gx-glass">
-            <span>Barn office</span>
+            <span className="ws-kpi-label">Barn office</span>
             <strong>Owner</strong>
             <small>Invoices and clients are kept by the owner and managers.</small>
           </article>
         )}
         {staff ? (
           <Link className="ws-kpi gx-glass" to="/workspace/billing/clients">
-            <span>Clients</span>
+            <span className="ws-kpi-label">Clients</span>
             <strong>{pulse.billing ? pulse.billing.clients : loading ? "…" : "—"}</strong>
             <small>{pulse.billing ? "Active billing clients" : pulse.billingError || "Who you bill"}</small>
           </Link>
         ) : null}
         {flags.nominationsCalendar ? (
           <Link className="ws-kpi gx-glass" to="/nominations">
-            <span>Upcoming stakes</span>
+            <span className="ws-kpi-label">Upcoming stakes</span>
             <strong>{pulse.deadlinesError ? "—" : loading && pulse.deadlineCount === 0 ? "…" : pulse.deadlineCount}</strong>
             <small>{pulse.deadlinesError || "Deadlines in the next month"}</small>
           </Link>
@@ -221,38 +222,53 @@ export default function WorkspaceHome() {
         <h2 id="ws-hub-h">In this barn</h2>
         <div className="ws-hub-grid">
           <Link className="ws-module gx-glass" to="/inventory">
-            <h3>Barn inventory</h3>
-            <p>Horse roster, care, training, and private trainer notes on each horse.</p>
+            <span className="ws-mod-copy">
+              <h3>Barn inventory</h3>
+              <p>Horse roster, care, training, and private trainer notes on each horse.</p>
+            </span>
+            <span className="ws-go" aria-hidden="true">→</span>
           </Link>
           {staff && (
             <Link className="ws-module gx-glass" to="/workspace/billing">
-              <h3>Barn office</h3>
-              <p>
-                Invoices, client payments, and recording a payment on an open bill.
-                {flags.bankLink ? " Bank and profitability is on." : ""}
-                {flags.aiCollections ? " Collections is on." : ""}
-                {flags.sms ? " Texting is on." : ""}
-              </p>
+              <span className="ws-mod-copy">
+                <h3>Barn office</h3>
+                <p>
+                  Invoices, client payments, and recording a payment on an open bill.
+                  {flags.bankLink ? " Bank and profitability is on." : ""}
+                  {flags.aiCollections ? " Collections is on." : ""}
+                  {flags.sms ? " Texting is on." : ""}
+                </p>
+              </span>
+              <span className="ws-go" aria-hidden="true">→</span>
             </Link>
           )}
           {flags.nominationsCalendar && (
             <Link className="ws-module gx-glass" to="/nominations">
-              <h3>Nominations and stakes</h3>
-              <p>Upcoming deadlines, seasons, and which payments are still open.</p>
+              <span className="ws-mod-copy">
+                <h3>Nominations and stakes</h3>
+                <p>Upcoming deadlines, seasons, and which payments are still open.</p>
+              </span>
+              <span className="ws-go" aria-hidden="true">→</span>
             </Link>
           )}
-          <Link className="ws-module gx-glass" to="/stables">
-            <h3>Team and barn settings</h3>
-            <p>
-              Members and the barn switcher.
-              {staff ? " Billing and payout setup live in Barn office." : ""}
-              {pulse.methods === null ? "" : pulse.methods > 0 ? ` ${pulse.methods} payment method${pulse.methods === 1 ? "" : "s"} on file.` : " No payment method on file yet."}
-            </p>
-          </Link>
-          <Link className="ws-module gx-glass" to="/billing/methods">
-            <h3>Payment method</h3>
-            <p>{pulse.methods === null ? "Add a card or bank account for plans and bills." : pulse.methods > 0 ? "A card or bank account is saved for plans and bills." : "Add a card or bank account before a paid feature asks for one."}</p>
-          </Link>
+          <article className="ws-module gx-glass">
+            <span className="ws-mod-copy">
+              <h3>Team and barn settings</h3>
+              <p>
+                Members, the barn switcher
+                {staff ? ", and payout setup" : ""}.
+                {pulse.methods === null
+                  ? " Payment methods live on your billing page."
+                  : pulse.methods > 0
+                    ? ` ${pulse.methods} payment method${pulse.methods === 1 ? "" : "s"} on file.`
+                    : " No payment method on file yet."}
+              </p>
+            </span>
+            <span className="ws-mod-links">
+              <Link to="/stables">Team <span aria-hidden="true">→</span></Link>
+              <Link to="/billing/methods">Payment methods <span aria-hidden="true">→</span></Link>
+            </span>
+          </article>
         </div>
       </section>
 
@@ -267,8 +283,11 @@ export default function WorkspaceHome() {
             {attention.map((item) => (
               <li key={item.key}>
                 <Link to={item.to}>
-                  <strong>{item.title}</strong>
-                  <small>{item.detail}</small>
+                  <span className={`ws-badge is-${item.tone}`}>{item.badge}</span>
+                  <span>
+                    <strong>{item.title}</strong>
+                    <small>{item.detail}</small>
+                  </span>
                 </Link>
               </li>
             ))}
@@ -280,12 +299,14 @@ export default function WorkspaceHome() {
 }
 
 function attentionItems(pulse: Pulse, staff: boolean) {
-  const items: { key: string; to: string; title: string; detail: string }[] = [];
+  const items: { key: string; to: string; title: string; detail: string; badge: string; tone: "warn" | "info" | "ok" }[] = [];
   if (staff) {
     for (const invoice of pulse.overdue) {
       items.push({
         key: `inv-${invoice.id}`,
         to: `/workspace/billing/invoices/${invoice.id}`,
+        badge: "Overdue",
+        tone: "warn",
         title: `${invoice.number ?? "Invoice"} is overdue`,
         detail: `${invoice.billTo?.name ?? "Client"} · ${money(invoice.due)} still due`,
       });
@@ -295,6 +316,8 @@ function attentionItems(pulse: Pulse, staff: boolean) {
     items.push({
       key: `due-${deadline.deadlineId}`,
       to: `/nominations/races/${deadline.raceId}`,
+      badge: "Stakes",
+      tone: "info",
       title: deadline.raceName || "Stakes deadline",
       detail: `${deadline.trackName || "Track"} · ${deadline.dueOn ?? ""}${deadline.label ? ` · ${deadline.label}` : ""}`,
     });
@@ -304,6 +327,8 @@ function attentionItems(pulse: Pulse, staff: boolean) {
     items.push({
       key: `horse-${horse.id}`,
       to: `/inventory/${horse.id}`,
+      badge: "Trainer",
+      tone: "ok",
       title: horse.horseName || "Horse",
       detail: "Trainer record is on this horse",
     });
