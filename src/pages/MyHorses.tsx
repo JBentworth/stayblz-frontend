@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import AccountHeader from "./account/AccountNav";
 import HorseEditor from "../components/community/HorseEditor";
 import ShareHorseDialog from "../components/community/ShareHorseDialog";
+import HorseShareSheet from "../share/HorseShareSheet";
+import { previewFromHorse } from "../share/horseLinks";
 import HorseInvites from "../components/community/HorseInvites";
 import { HorseCard, Icon, Skeletons, Empty } from "../components/community/ui";
 import {
@@ -40,6 +42,7 @@ export default function MyHorses() {
   const [saved, setSaved] = useState("");
   const [filter, setFilter] = useState("");
   const [sharing, setSharing] = useState<Horse | null>(null);
+  const [feed, setFeed] = useState<Horse | null>(null);
   const editing = params.get("edit");
   const focusField = params.get("field") ?? undefined;
   const editTab = (params.get("tab") as "details" | "photos" | "records" | "owners" | null) ?? "details";
@@ -244,12 +247,36 @@ export default function MyHorses() {
       </div>
 
       {sharing && (
-        <ShareHorseDialog
-          horse={sharing}
-          inventoryVisibility={settings?.inventoryVisibility ?? "members"}
+        <HorseShareSheet
+          horse={previewFromHorse({
+            name: sharing.name,
+            breed: sharing.breed,
+            sex: sharing.sex,
+            foaledYear: sharing.foaledYear,
+            color: sharing.color,
+            sire: sharing.sire,
+            dam: sharing.dam,
+            trainer: sharing.trainer,
+            coverImageId: sharing.coverImageId,
+            communityHorseId: sharing.id,
+            starts: sharing.stats.starts,
+            wins: sharing.stats.wins,
+            earningsCents: sharing.stats.earningsCents,
+          })}
           onClose={() => setSharing(null)}
+          onFeed={() => {
+            setFeed(sharing);
+            setSharing(null);
+          }}
+        />
+      )}
+      {feed && (
+        <ShareHorseDialog
+          horse={feed}
+          inventoryVisibility={settings?.inventoryVisibility ?? "members"}
+          onClose={() => setFeed(null)}
           onShared={(madeVisible) => {
-            if (madeVisible) setHorses((list) => (list ?? []).map((x) => (x.id === sharing.id ? { ...x, visibility: "members" } : x)));
+            if (madeVisible) setHorses((list) => (list ?? []).map((x) => (x.id === feed.id ? { ...x, visibility: "members" } : x)));
           }}
         />
       )}

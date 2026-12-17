@@ -1,5 +1,9 @@
 # Rollback
 
+## Dashboard growth cards, referral sharing, and public horse previews
+
+Added 2026-12-17 on top of main `d5b584c54f14a6b267e1cbcf7d804c61884c98d8`. `/dashboard` shows what changed since the last visit, a getting-started checklist, and Invite & Share. Those read `GET /api/dashboard/growth` and post to `/api/dashboard/visit` and `/api/dashboard/checklist/dismiss`. A missing route leaves the empty states and does not invent a joined count. Horse cards, dashboard rows, and every Virtual Stayblz card, including Race data, share `https://stayblz-app.com/h/<id>` with `ref` and utm. `/h/:id` is the public preview. Race-data ids start with `ff_`. Signup and sign-in keep `ref`, `utm_*`, and `returnTo`. Alert settings add Horse follow prompts (`horse_discovery`) and Your racing week (`weekly_racing_digest`). There is no flag and no schema in this app. To take it down, revert this pull request. Main before the merge is `d5b584c54f14a6b267e1cbcf7d804c61884c98d8`.
+
 ## Public auctions
 
 `/auctions` opens with a Sale-Day Shortlist preview of sample rows, then Next up, Thoroughbred and Quarter Horse together, soonest first. A sale card opens that sale in Stayblz. The house website and catalog are quiet links on the sale page. Past auctions with horses or a results link follow. Filters are All, Thoroughbred, Quarter Horse, and Any date, Upcoming, Live, or Past. A sale page shows the house website, phone, and email when the API sends them. There is no flag and no schema in this app. To take the screen down, revert this pull request.

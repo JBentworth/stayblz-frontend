@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { isInstalledApp } from "../../pwa";
 import { InstallButton } from "../../install/InstallGuide";
 import { useNotifications } from "../../notifications/NotificationsContext";
-import type { SettingsChange } from "../../notifications/notifyApi";
+import type { AlertLevel, SettingsChange } from "../../notifications/notifyApi";
+import { withGrowthCategories } from "../../notifications/GrowthAlertRows";
 import CategorySettings from "../../notifications/CategorySettings";
 import "../../notifications/notifications.css";
 import AccountHeader from "./AccountNav";
@@ -18,6 +19,7 @@ export default function AccountNotifications() {
   const n = useNotifications();
   const { settings, permission, pushState } = n;
   const [error, setError] = useState("");
+  const [picked, setPicked] = useState<Record<string, AlertLevel>>({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -213,9 +215,15 @@ export default function AccountNotifications() {
             </section>
 
             <CategorySettings
-              categories={n.categories}
+              categories={withGrowthCategories(n.categories).map((category) => {
+                const fromServer = n.categories.some((item) => item.key === category.key);
+                return !fromServer && picked[category.key] ? { ...category, level: picked[category.key] } : category;
+              })}
               disabled={busy}
-              onChange={(key, level) => void save({ categories: { [key]: level } })}
+              onChange={(key, level) => {
+                setPicked((current) => ({ ...current, [key]: level }));
+                void save({ categories: { [key]: level } });
+              }}
             />
 
             {!isInstalledApp() && (

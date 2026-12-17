@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
+import GrowthAlertRows from "../../notifications/GrowthAlertRows";
+import "../../notifications/notifications.css";
 type Preferences = {
   entry_alerts: boolean;
   workout_alerts: boolean;
@@ -105,6 +107,7 @@ export default function PreferencesPanel() {
           </p>
         )}
         {values ? (
+          <>
           <form onSubmit={save}>
             {options.map(([key, label, description]) => (
               <label className="mr-preference" key={key}>
@@ -127,6 +130,11 @@ export default function PreferencesPanel() {
               {busy ? "Saving…" : "Save preferences"}
             </button>
           </form>
+          <div className="mr-growth-alerts">
+            <p>Horse follow prompts and your racing week use the bell and Web Push, the same as other alerts.</p>
+            <GrowthAlertRows />
+          </div>
+          </>
         ) : (
           !error && <p className="ov-empty">Loading your preferences…</p>
         )}

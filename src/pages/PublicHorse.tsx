@@ -1,0 +1,227 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { api, ApiError } from "../api";
+import { useAuth } from "../auth";
+import { allowedDestination } from "../authDestination";
+import usePublicMotion from "../components/usePublicMotion";
+import PublicHeader from "../components/PublicHeader";
+import PublicFooter from "../components/PublicFooter";
+import BackButton from "../components/ui/BackButton";
+import { useVirtualApis } from "../components/virtual/api";
+import { attributionFromSearch, attributionSearch } from "../share/links";
+import {
+  HORSE_SHARE_ID,
+  isHorseProfilePath,
+  parseHorseSharePayload,
+  previewFromShareId,
+  type HorseSharePreview,
+} from "../share/horseLinks";
+import FollowPromptBanner from "../components/racing/FollowPrompt";
+import "./landing.css";
+import "./faq.css";
+import "./public-horse.css";
+
+/**
+ * /h/:id — a horse shared outside Stayblz.
+ * Signed out: a public preview and a free-account prompt that keeps ref, utm_*, and returnTo.
+ * Signed in: a member or racing horse opens that horse, with ?promptFollow=1.
+ * A race-data horse stays on this preview with a one-tap Follow.
+ */
+export default function PublicHorse() {
+  const { user } = useAuth();
+  const { id = "" } = useParams();
+  const location = useLocation();
+  const seed = HORSE_SHARE_ID.test(id) ? previewFromShareId(id) : null;
+  const [horse, setHorse] = useState<HorseSharePreview | null>(seed && seed.name ? seed : null);
+  const [phase, setPhase] = useState<"loading" | "ready" | "missing">(seed?.name ? "ready" : "loading");
+
+  useEffect(() => {
+    if (!HORSE_SHARE_ID.test(id)) {
+      setPhase("missing");
+      setHorse(null);
+      return;
+    }
+    const local = previewFromShareId(id);
+    const controller = new AbortController();
+    const apply = (body: unknown) => {
+      const parsed = parseHorseSharePayload(id, body);
+      if (!parsed) return false;
+      setHorse(parsed);
+      setPhase("ready");
+      return true;
+    };
+    api
+      .get<unknown>(`/api/public/horses/${encodeURIComponent(id)}/share`, { signal: controller.signal })
+      .then((body) => {
+        if (controller.signal.aborted || apply(body)) return;
+        if (local?.name) {
+          setHorse(local);
+          setPhase("ready");
+          return;
+        }
+        setPhase("missing");
+      })
+      .catch(async (error: unknown) => {
+        if (controller.signal.aborted) return;
+        const missing = error instanceof ApiError && (error.status === 404 || error.status === 501);
+        if (local?.code && (missing || error instanceof ApiError)) {
+          const params = new URLSearchParams({ code: local.code, name: local.name });
+          try {
+            const body = await api.get<unknown>(`/api/public/racing-horses/share?${params.toString()}`, { signal: controller.signal });
+            if (!controller.signal.aborted && apply(body)) return;
+          } catch {
+            /* The id itself is enough for a race-data card. */
+          }
+        }
+        if (controller.signal.aborted) return;
+        if (local?.name) {
+          setHorse(local);
+          setPhase("ready");
+          return;
+        }
+        setPhase("missing");
+      });
+    return () => controller.abort();
+  }, [id]);
+
+  const destination = horseReturn(id, location.search, horse);
+  if (user && horse && isHorseProfilePath(horse.profilePath)) {
+    const next = allowedDestination(horse.profilePath) ? horse.profilePath : `/community/horses/${id}?promptFollow=1`;
+    return <Navigate to={next} replace />;
+  }
+
+  const body = (
+    <div className="ph">
+      {phase === "loading" && <p className="ph-quiet-note" role="status">Loading this horse…</p>}
+      {phase === "missing" && (
+        <section className="ph-card gx-glass" aria-labelledby="ph-missing">
+          <h1 id="ph-missing">This horse isn't available to preview</h1>
+          <p>The link may be old, or the horse isn't public. You can still join Stayblz and follow horses from the racing pages.</p>
+        </section>
+      )}
+      {phase === "ready" && horse && <HorseCard horse={horse} signedIn={!!user} />}
+      {!user && phase !== "loading" && <Join destination={destination} search={location.search} name={horse?.name} />}
+    </div>
+  );
+
+  if (user) return <div className="ph ph-signed-in">{body}</div>;
+  return <GuestShell>{body}</GuestShell>;
+}
+
+function HorseCard({ horse, signedIn }: { horse: HorseSharePreview; signedIn: boolean }) {
+  const facts = [horse.breed, horse.sex, horse.age, horse.color].filter(Boolean).join(" · ");
+  const parents = [horse.sire && `Sire ${horse.sire}`, horse.dam && `Dam ${horse.dam}`].filter(Boolean).join(" · ");
+  const stat = (value: number | null) => (value == null ? "—" : value.toLocaleString("en-US"));
+  return (
+    <article className="ph-card gx-glass" aria-label={horse.name}>
+      <div className="ph-hero">
+        <span className="ph-photo" aria-hidden="true">
+          {horse.photoUrl ? <img src={horse.photoUrl} alt="" /> : horse.initials}
+        </span>
+        <div className="ph-id">
+          <span className={`ph-kicker${horse.raceData ? " is-race" : ""}`}>{horse.raceData ? "Race data" : "Horse"}</span>
+          <h1>{horse.name}</h1>
+          {facts && <p>{facts}</p>}
+          {horse.trainer && <p>Trainer {horse.trainer}</p>}
+          {parents && <p>{parents}</p>}
+        </div>
+      </div>
+      <dl className="ph-stats">
+        <div><dt>Starts</dt><dd>{stat(horse.starts)}</dd></div>
+        <div><dt>Wins</dt><dd>{stat(horse.wins)}</dd></div>
+        <div><dt>Earnings</dt><dd>{horse.earnings || "—"}</dd></div>
+      </dl>
+      {horse.logCount != null && (
+        <p className="ph-log">{horse.logCount === 0 ? "No races in the log yet." : `${horse.logCount} ${horse.logCount === 1 ? "race" : "races"} in the log`}</p>
+      )}
+      {signedIn && horse.code && <RaceFollow horse={horse} />}
+    </article>
+  );
+}
+
+function RaceFollow({ horse }: { horse: HorseSharePreview }) {
+  const apis = useVirtualApis();
+  const [following, setFollowing] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const asked = new URLSearchParams(window.location.search).get("promptFollow") === "1" || horse.raceData;
+
+  useEffect(() => {
+    if (!horse.code) return;
+    const controller = new AbortController();
+    apis.personal
+      .state({ formfav: { name: horse.name, code: horse.code } }, controller.signal)
+      .then((row) => setFollowing(row.added))
+      .catch(() => setFollowing(false));
+    return () => controller.abort();
+  }, [apis, horse.code, horse.name]);
+
+  if (!asked || dismissed || following) return null;
+  return (
+    <FollowPromptBanner
+      name={horse.name}
+      busy={busy || following === null}
+      onDismiss={() => setDismissed(true)}
+      onFollow={() => {
+        if (!horse.code || busy) return;
+        setBusy(true);
+        void apis.personal
+          .add({ source: "formfav", formfavName: horse.name, formfavCode: horse.code })
+          .then(() => setFollowing(true))
+          .catch(() => setBusy(false));
+      }}
+    />
+  );
+}
+
+function Join({ destination, search, name }: { destination: string; search: string; name?: string }) {
+  const account = accountLink(destination, search);
+  return (
+    <aside className="ph-join gx-glass" aria-labelledby="ph-join-title">
+      <p className="ph-kicker">Free account</p>
+      <h2 id="ph-join-title">Create a free Stayblz account</h2>
+      <p>
+        {name ? `See ${name}'s full profile, follow the horse, and get alerts.` : "See the full profile, follow horses, and get alerts."}
+      </p>
+      <Link className="ph-cta" to={{ pathname: "/signup", search: account.search }} state={account.state}>
+        Create a free Stayblz account
+      </Link>
+      <p className="ph-sign">
+        Already on Stayblz? <Link to={{ pathname: "/login", search: account.search }} state={account.state}>Sign in</Link>
+      </p>
+    </aside>
+  );
+}
+
+export function horseReturn(id: string, search: string, horse: HorseSharePreview | null): string {
+  const profile = horse && isHorseProfilePath(horse.profilePath) ? horse.profilePath : `/h/${id}`;
+  const params = new URLSearchParams(attributionFromSearch(search));
+  params.set("promptFollow", "1");
+  const bare = profile.split(/[?#]/, 1)[0];
+  return `${bare}?${params.toString()}`;
+}
+
+function accountLink(destination: string, search: string) {
+  const params = new URLSearchParams(attributionFromSearch(search));
+  if (allowedDestination(destination)) params.set("returnTo", destination);
+  const text = params.toString();
+  return {
+    search: text ? `?${text}` : attributionSearch(search),
+    state: { destination: allowedDestination(destination) ? destination : "/dashboard", intent: "see a shared horse" },
+  };
+}
+
+function GuestShell({ children }: { children: ReactNode }) {
+  const pageRef = usePublicMotion();
+  return (
+    <div className="landing gx-layer gx-public" id="top" ref={pageRef}>
+      <a className="ld-skip" href="#horse-main">Skip to the horse</a>
+      <PublicHeader />
+      <main className="faq-main" id="horse-main">
+        <BackButton className="legal-back public-back" signedIn={false} />
+        {children}
+      </main>
+      <PublicFooter />
+    </div>
+  );
+}
