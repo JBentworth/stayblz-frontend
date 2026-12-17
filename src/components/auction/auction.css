@@ -385,6 +385,39 @@
 .auc-meta { font-variant-numeric: tabular-nums; }
 .auc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .auc-actions .btn { min-height: 44px; }
+a.auc-sale { color: inherit; text-decoration: none; }
+.auc-open {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink, #fff);
+  font-weight: 750;
+}
+.auc-contact.gx-glass, .auc-contact {
+  padding: 16px;
+  border-radius: var(--gx-radius, 20px);
+}
+.auc-contact-links { display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; }
+.auc-micro {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gx-muted, var(--ink-soft));
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
 .auc-page .auc-breed-tb,
 .auc-sales .auc-breed-tb,
 .auc-sales .auc-breed-qh {

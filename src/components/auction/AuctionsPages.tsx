@@ -225,15 +225,15 @@ function HouseContact({ sale }: { sale: AuctionSale }) {
   const phone = house?.phone?.replace(/[^\d+]/g, "");
   if (!house && !sale.catalog_url && !sale.results_url) return null;
   return (
-    <section className="auc-contact" aria-labelledby="auc-house">
+    <section className="auc-contact gx-glass" aria-labelledby="auc-house">
       <h2 id="auc-house">Auction house & contact</h2>
-      <div className="auc-actions">
-        {website ? <a className="btn btn-quiet" href={website} target="_blank" rel="noopener noreferrer">Official website</a> : null}
-        {sale.catalog_url ? <a className="btn btn-quiet" href={sale.catalog_url} target="_blank" rel="noopener noreferrer">Official catalog</a> : null}
-        {sale.results_url ? <a className="btn btn-quiet" href={sale.results_url} target="_blank" rel="noopener noreferrer">Official results</a> : null}
-        {house?.consignmentUrl && house.consignmentUrl !== website ? <a className="btn btn-quiet" href={house.consignmentUrl} target="_blank" rel="noopener noreferrer">Entries</a> : null}
-        {phone ? <a className="btn btn-quiet" href={`tel:${phone}`}>{house?.phone}</a> : null}
-        {house?.email ? <a className="btn btn-quiet" href={`mailto:${house.email}`}>{house.email}</a> : null}
+      <div className="auc-contact-links">
+        {website ? <a className="auc-micro" href={website} target="_blank" rel="noopener noreferrer">Official website</a> : null}
+        {sale.catalog_url ? <a className="auc-micro" href={sale.catalog_url} target="_blank" rel="noopener noreferrer">Official catalog</a> : null}
+        {sale.results_url ? <a className="auc-micro" href={sale.results_url} target="_blank" rel="noopener noreferrer">Official results</a> : null}
+        {house?.consignmentUrl && house.consignmentUrl !== website ? <a className="auc-micro" href={house.consignmentUrl} target="_blank" rel="noopener noreferrer">Entries</a> : null}
+        {phone ? <a className="auc-micro" href={`tel:${phone}`}>{house?.phone}</a> : null}
+        {house?.email ? <a className="auc-micro" href={`mailto:${house.email}`}>{house.email}</a> : null}
       </div>
       {house?.address ? <p>Sales office: {house.address}</p> : null}
       {house?.mailingAddress ? <p>Mailing address: {house.mailingAddress}</p> : null}
@@ -248,21 +248,15 @@ function SaleList({ sales, past = false }: { sales: AuctionSale[]; past?: boolea
     <ul className="auc-sales">
       {sales.map((sale) => (
         <li key={sale.id}>
-          <article className="auc-sale gx-glass">
+          <Link className="auc-sale gx-glass" to={`/auctions/${encodeURIComponent(sale.id)}`}>
             <BreedBadge breed={sale.breed} />
             <p className="auc-kicker">{textOf(sale.house) || "Auction house"}</p>
-            <h2>
-              <Link to={`/auctions/${encodeURIComponent(sale.id)}`}>{textOf(sale.name) || "Untitled sale"}</Link>
-            </h2>
+            <h2>{textOf(sale.name) || "Untitled sale"}</h2>
             <p className="auc-dates">{dateLabel(sale) || "Dates not published yet"}</p>
             {hasHorses(sale) ? <p className="auc-count">{consignedLabel(sale.hip_count)}</p> : past ? null : <p className="auc-count">Consignments TBD</p>}
             {textOf(sale.location) ? <p className="auc-meta">{textOf(sale.location)}</p> : null}
-            <div className="auc-actions">
-              <Link className="btn btn-quiet" to={`/auctions/${encodeURIComponent(sale.id)}`}>Open sale</Link>
-              {past && sale.results_url ? <a className="btn btn-quiet" href={sale.results_url} target="_blank" rel="noopener noreferrer">Official results</a> : null}
-              {sale.catalog_url ? <a className="btn btn-quiet" href={sale.catalog_url} target="_blank" rel="noopener noreferrer">Official catalog</a> : null}
-            </div>
-          </article>
+            <span className="auc-open">{past ? "View sale" : "Open sale"}</span>
+          </Link>
         </li>
       ))}
     </ul>
@@ -502,10 +496,10 @@ export function SaleHips() {
           {!hasHorses(sale) && !sale.results_url && hips.length === 0 && !q && (
             <p>No catalog horses or sale results are on file yet. Stayblz checks this auction house once a day.</p>
           )}
-          <HouseContact sale={sale} />
         </article>
       )}
       {!missing && <ShortlistLaunch sales={sale ? [{ id: sale.id, name: textOf(sale.name) || title }] : []} saleId={sale?.id || saleId} />}
+      {sale && <HouseContact sale={sale} />}
       {example && (
         <ExampleNote>Example hips for this sample sale. Search filters these rows in the browser.</ExampleNote>
       )}

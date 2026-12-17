@@ -58,7 +58,8 @@ test("public auctions show thoroughbred and quarter horse sales", async ({ page 
   await expect(page.getByRole("heading", { name: "September Yearling Sale" })).toBeVisible();
   await expect(page.getByText("Sep 13–25, 2027")).toBeVisible();
   await expect(page.getByText("Consignments TBD").first()).toBeVisible();
-  await expect(page.locator('a[href*="keeneland.com"]')).toBeVisible();
+  await expect(page.locator('a[href*="keeneland.com"]')).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /September Yearling Sale/ })).toHaveAttribute("href", "/auctions/keeneland-sep");
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Los Alamitos Equine Sale" })).toHaveCount(0);
   await page.getByRole("tab", { name: /Quarter Horse/ }).click();
@@ -68,7 +69,8 @@ test("public auctions show thoroughbred and quarter horse sales", async ({ page 
   await expect(page.getByRole("heading", { name: "September Yearling Sale" })).toHaveCount(0);
   await page.getByRole("button", { name: "Past", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Fall Mixed Sale" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Official results" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Official results" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Fall Mixed Sale/ })).toHaveAttribute("href", "/auctions/heritage-fall");
   await expect(page.getByRole("heading", { name: "Los Alamitos Equine Sale" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Winter Mixed Sale" })).toHaveCount(0);
   await page.goto("/auctions/los-al");
