@@ -1110,6 +1110,25 @@ details.bl-card summary {
   }
 }
 
+.bl-pay-kind button,
+.bl-method-sheet .btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+.bl-bank-setup .bl-field input {
+  min-height: 44px;
+}
+@media (max-width: 480px) {
+  .modal.bl-method-sheet {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    overflow: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bl-done-mark {
     animation: none;

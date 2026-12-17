@@ -10,6 +10,7 @@ import "./billing.css";
 /** Add a card or bank account to your account (the processor's own fields; test mode: Stayblz test numbers only). */
 export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: () => void; onAdded: () => void; first: boolean }) {
   const [value, setValue] = useState(emptyCard());
+  const [kind, setKind] = useState<"card" | "bank">("card");
   const [makeDefault, setMakeDefault] = useState(first);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -34,7 +35,7 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
   }
 
   return (
-    <Modal label="Add a payment method" onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog">
+    <Modal label="Add a payment method" onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog bl-method-sheet">
       <DialogHead kicker="PAYMENT METHODS" title={takesBanks(processor) ? "Add a card or bank account" : "Add a card"} onClose={busy ? undefined : onClose} />
       <form
         className="dlg bl-checkout"
@@ -44,19 +45,28 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
         }}
       >
         <TestModeNotice compact />
-        <CardFields ref={fields} value={value} onChange={setValue} errorField={field} disabled={busy} />
-        <label className="bl-check">
-          <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} disabled={busy || first} />
-          <span>Use it for my plans and bills by default</span>
-        </label>
-        <p className="bl-hint">Stayblz keeps only the last 4 digits and the expiry. The full number is never stored.</p>
+        {processor.provider === "stripe" && takesBanks(processor) && (
+          <div className="bl-seg bl-pay-kind" role="group" aria-label="Payment method">
+            <button type="button" aria-pressed={kind === "card"} className={kind === "card" ? "is-on" : ""} onClick={() => setKind("card")}>
+              Card
+            </button>
+            <button type="button" aria-pressed={kind === "bank"} className={kind === "bank" ? "is-on" : ""} onClick={() => setKind("bank")}>
+              US bank account
+            </button>
+          </div>
+        )}
+        <CardFields ref={fields} value={value} onChange={setValue} errorField={field} disabled={busy} allowCard={processor.provider === "stripe" ? kind === "card" : true} allowBank={processor.provider === "stripe" ? kind === "bank" : true} />
+        <button type="button" className={`btn btn-quiet${makeDefault ? " is-on" : ""}`} aria-pressed={makeDefault} disabled={busy || first} onClick={() => setMakeDefault((on) => !on)}>
+          {makeDefault ? "Default for plans and bills" : "Use for plans and bills by default"}
+        </button>
+        <p className="bl-hint">{kind === "bank" && processor.provider === "stripe" ? "ACH debits the account you connect. Stayblz keeps the bank name and last 4 digits." : "Stayblz keeps only the last 4 digits and the expiry. The full number is never stored."}</p>
         {error && <p className="bl-error" role="alert">{error}</p>}
         <div className="dlg-actions">
           <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>
             Cancel
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? "Saving…" : value.kind === "card" ? "Save card" : "Save bank account"}
+            {busy ? "Saving…" : processor.provider === "stripe" && kind === "bank" ? "Connect bank account" : value.kind === "card" ? "Save card" : "Save bank account"}
           </button>
         </div>
       </form>
