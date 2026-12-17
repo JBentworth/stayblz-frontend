@@ -1,5 +1,9 @@
 # Rollback
 
+## Stable switcher
+
+The Stable workspace section lists every stable returned by `GET /api/workspaces` and stores the choice in this browser at `stayblz.stable.<user id>`. The menu is drawn on the page, outside the scrolling sidebar, so a tap can reach another barn. One stable shows "Create or join a stable", which opens `/stables`. There is no flag and no schema. To take it down, revert this pull request.
+
 ## Sale catalog Quarter Horse line
 
 While `qhCatalogs` is off, Sale catalogs says those pages are not turned on yet and still links the sale company. To take this down, revert this pull request.

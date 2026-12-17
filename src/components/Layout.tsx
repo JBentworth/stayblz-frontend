@@ -15,7 +15,7 @@ import CartReview from "./pps/CartReview";
 import { useCart } from "./pps/CartContext";
 import PPNavigation from "./pps/PPNavigation";
 import { useWorkspace } from "../workspace";
-import GlassSelect from "./stallions/GlassSelect";
+import StableSwitcher from "./StableSwitcher";
 import "./team.css";
 import "./workspace.css";
 import "./my-racing/my-racing.css";
@@ -509,34 +509,12 @@ export default function Layout() {
           </span>
         </summary>
         <div className="gx-workspace-body">
-          {stables.length > 0 && (
-            featureFlags.stableInventoryCards ? (
-              <div className="gx-label gx-stable-select">
-                <GlassSelect
-                  label="Stable"
-                  id="current-stable"
-                  value={stable?.id ?? ""}
-                  options={stables.map((s) => ({ value: s.id, label: s.name }))}
-                  onChange={select}
-                />
-              </div>
-            ) : (
-              <label className="gx-label gx-stable-select">
-                <span>Stable</span>
-                <select
-                  aria-label="Current stable"
-                  value={stable?.id ?? ""}
-                  onChange={(e) => select(e.target.value)}
-                >
-                  {stables.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )
-          )}
+          <StableSwitcher
+            stables={stables}
+            activeId={stable?.id ?? ""}
+            onSelect={select}
+            onNavigate={closeMenu}
+          />
           {WORKSPACE_ITEMS.filter((item) => !("staffOnly" in item) || stable?.role === "owner" || stable?.role === "manager").map((item) => (
             <NavLink
               key={item.to}

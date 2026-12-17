@@ -119,7 +119,9 @@ test("regular users create a stable, manage horses, and lose write controls in m
     expect(route.request().headers()["x-stayblz-stable"]).toBe(otherStable);
     return route.fulfill({ json: { items: [] } });
   });
-  await page.getByLabel("Current stable").selectOption(otherStable);
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await menu.getByRole("button", { name: /Current stable/ }).click();
+  await page.getByRole("option", { name: "Other stable" }).click();
   await expect(
     page.getByRole("button", { name: "Add horse", exact: true }),
   ).toHaveCount(0);

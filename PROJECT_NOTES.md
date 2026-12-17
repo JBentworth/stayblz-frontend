@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: The Stable workspace switcher lists every stable from `GET /api/workspaces`, saves the choice in `stayblz.stable.<user id>`, and the workspace pages follow that stable. The menu sits on the page so the sidebar cannot clip it. One stable shows Create or join a stable, linking to `/stables`.
 - 2026-12-17: Admins can replace a track photo only when `trackPhotoUpload` is true. The file is stored like other member uploads and loaded from `/api/nominations/tracks/:id/photo` (`img-src 'self'`). A credit mark shows only when a credit is set. Removing the override restores the seed photo, or the pastel panel. The table stays in the API repo and is not applied from here.
 - 2026-12-17: The Pay step lists the owner's horses. Grouped schedule rows keep horses on `eligibleHorses`, so reading only a top-level `horseId` left the step blank. A race does not filter the list. One horse still skips ahead. Empty, error, and loading each have their own state.
 - 2026-12-17: A Commons `Special:FilePath` link with `?width=960` redirects to `thumb.wikimedia.org`. `img-src` must allow that host, along with `commons.wikimedia.org` and `live.staticflickr.com`. Flickr does not redirect. The track page source link uses the URL's hostname (Wikipedia only when the host is Wikipedia). `lastVerified` is a date-only string from the hub seed and is printed as that calendar date.
