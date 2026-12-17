@@ -7,6 +7,10 @@ import { CHARGE_CATEGORIES, categoryLabel, centsToInput, money, parseDollars, pe
 import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
 import { useStableBilling, type Client, type HorseOwners, type LineDraft } from "./stableBillingApi";
+import { useFeatures } from "../../../features/flags";
+import { ApiError } from "../../../api";
+import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
+import { usePaidFeature } from "../PaidFeature";
 
 type Row = { key: string; category: string; description: string; quantity: string; price: string; taxable: boolean; horseId: string; serviceOn: string; shareBps: number | null; chargeId: string | null };
 type Form = { clientId: string; dueOn: string; memo: string; taxRate: string; allowCard: boolean; allowBank: boolean; rows: Row[] };
@@ -33,6 +37,8 @@ const toRow = (l: NonNullable<Invoice["lines"]>[number]): Row => ({
 
 export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice; onSaved?: (i: Invoice) => void }) {
   const billing = useStableBilling();
+  const flags = useFeatures();
+  const texting = usePaidFeature("sms");
   const confirm = useConfirm();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -42,6 +48,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   const [addingClient, setAddingClient] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [needPay, setNeedPay] = useState(false);
 
   const initial: Form = useMemo(
     () =>
@@ -292,6 +299,9 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
             <dd>{money(total)}</dd>
           </div>
         </dl>
+        {flags.sms && <SmsNotice />}
+        {flags.sms && !clientList.find((c) => c.id === form.clientId)?.phone && form.clientId && <p>This client has no phone number, so a text cannot be sent.</p>}
+        <SmsPayLink show={needPay} />
         {error && <p className="bl-error" role="alert">{error}</p>}
         <div className="bl-actions">
           <Link className="btn btn-quiet" to={invoice ? `/workspace/billing/invoices/${invoice.id}` : "/workspace/billing/invoices"}>
@@ -303,6 +313,44 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save(true)}>
             Save and send
           </button>
+          {flags.sms && (
+            <button
+              type="button"
+              className="btn btn-quiet"
+              disabled={busy || !clientList.find((c) => c.id === form.clientId)?.phone}
+              onClick={() => void (async () => {
+                setNeedPay(false);
+                const who = clientList.find((c) => c.id === form.clientId);
+                const ok = await confirm({ title: `Text this invoice to ${who?.name ?? "the client"}?`, message: "The invoice is sent, then a text goes to their phone with the amount and pay link.", confirmLabel: "Send invoice by text" });
+                if (!ok) return;
+                if (!(await texting.ensure())) return;
+                setBusy(true);
+                setError("");
+                try {
+                  let b;
+                  try {
+                    b = body();
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : "Check the invoice.");
+                    return;
+                  }
+                  let saved = invoice ? (await billing.saveInvoice(invoice.id, b)).invoice : (await billing.createInvoice(b)).invoice;
+                  if (!invoice) discard();
+                  if (saved.status === "draft") saved = (await billing.sendInvoice(saved.id)).invoice;
+                  await billing.sendInvoiceSms(saved.id);
+                  if (onSaved) onSaved(saved);
+                  else navigate(`/workspace/billing/invoices/${saved.id}`, { replace: true });
+                } catch (e) {
+                  if (smsBlock(e) || (e instanceof ApiError && e.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
+                  setError(e instanceof Error ? e.message : "The text could not be sent.");
+                } finally {
+                  setBusy(false);
+                }
+              })()}
+            >
+              Send invoice by text
+            </button>
+          )}
         </div>
       </form>
       {addingClient && (

@@ -108,6 +108,10 @@ Program numbers use pastel saddle-cloth badges (`SaddleTowel`, tokens `--gx-towe
 
 To roll back, deploy the previous website. The horse list and the old profile return. Notes already saved stay in the API's inventory JSON.
 
+## Texting
+
+Texting stays hidden unless `GET /api/features` sends `sms: true`. The API sends that only when `FEATURE_SMS` is exactly `on`. The barn office then shows the texting number, or that none is assigned, and the Stayblz per-segment price. Turning the flag off hides the buttons. Saved messages stay in the API database.
+
 ## Collections assistant
 
 Collections is a chip on Invoices. It stays hidden unless `GET /api/features` sends `aiCollections: true`. The API sends that only when `FEATURE_AI_COLLECTIONS` is exactly `on`. Turning the flag off and reloading hides the chip. Notes already saved stay in the API database and are not deleted from the website.
