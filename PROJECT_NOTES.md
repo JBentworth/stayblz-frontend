@@ -20,6 +20,7 @@ Existing application source remains in place; this setup does not rebuild the ap
 - 2026-11-01: User requested a new public landing/login/sign-up design using forest green, warm gold, and cream, with racing summaries inspired by the supplied Equibase content reference. Design and interactions first; auth implementation follows separately.
 
 ## Verified implementation
+- 2026-12-17: Barn office can text a client or an open invoice when `sms` is true. The screen shows the barn's number, or that none is assigned, and the Stayblz per-segment price. A missing card opens Billing methods. Needs the API branch `cursor/sms-telnyx-fa06`.
 - 2026-12-17: `/inventory/:id` follows the My Horses hero and glass cards. Status is one pill that opens a short list. Call and email sit on the Client card. Sections scroll in one strip. Needs the API branch `cursor/inventory-trainer-fa06`.
 - 2026-12-17: Invoices shows a Collections chip only when `aiCollections` is true. The chip is hidden when the flag is off. Aging, a review-before-send draft, and Autopilot sit on that view. Needs the API branch `cursor/ai-collections-fa06`.
 - 2026-12-17: Change photo is on a track page for an admin when `trackPhotoUpload` is true. The sheet is glass, the controls are at least 44px, and it accepts JPG, PNG, and WebP up to 10 MB with an optional credit and source link. The info mark stays off when credit is null. Not checked: a real phone.

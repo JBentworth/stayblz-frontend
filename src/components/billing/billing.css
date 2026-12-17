@@ -1,4 +1,5 @@
 /* Stayblz Billing: on the glass theme (--gx-* tokens from layout-glass.css), light and dark, 320px → 2560px. */
+.sms-note { margin: 0; }
 .bl-page {
   display: grid;
   gap: var(--gx-gap, 14px);
