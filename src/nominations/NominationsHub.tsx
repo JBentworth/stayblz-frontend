@@ -11,6 +11,7 @@ import StakesDirectory from "./StakesDirectory";
 import TrackDirectory from "./TrackDirectory";
 import { thumbForTrack } from "./trackMedia";
 import { NomEmpty, NomSkeleton, PayActions } from "./ui";
+import UpcomingPayments from "./payments/UpcomingPayments";
 import "./nominations.css";
 
 type TabId = "shop" | "mine" | "calendar" | "reminders" | "tracks";
@@ -346,6 +347,7 @@ export default function NominationsHub() {
       ) : null}
       {seen.has("mine") ? (
         <div id="nom-panel-mine" role="tabpanel" aria-labelledby="nom-tab-mine" hidden={tab !== "mine"}>
+          <UpcomingPayments />
           <Mine initial={schedule} onLoaded={setSchedule} />
         </div>
       ) : null}

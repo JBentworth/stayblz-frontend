@@ -1,0 +1,40 @@
+.nom-pay-home, .nom-upcoming, .nom-timeline { min-width: 0; max-width: 100%; }
+.nom-next, .nom-installment, .nom-upcoming { display: grid; gap: 8px; padding: 14px; border-radius: 18px; }
+.nom-next-amount { margin: 0; font-size: 1.4rem; font-weight: 750; color: var(--gx-accent); }
+.nom-timeline ol, .nom-upcoming ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nom-installment { min-height: 44px; }
+.nom-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 40%, transparent);
+  color: var(--gx-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.nom-method { display: flex; flex-wrap: wrap; gap: 8px; }
+.nom-method button {
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 40%, transparent);
+  background: transparent;
+  color: inherit;
+  padding: 0 12px;
+}
+.nom-method button[aria-pressed="true"] { background: var(--gx-accent-soft); border-color: var(--gx-accent); }
+.nom-pay-sheet .nom-method button { width: auto; }
+.nom-sheet-back:has(.nom-pay-sheet) { z-index: 80; background: rgba(16, 24, 32, 0.55); align-items: flex-end; }
+.nom-pay-sheet {
+  width: min(560px, 100%);
+  max-height: min(92vh, 760px);
+  overflow: auto;
+  background: var(--gx-surface-solid, #f7f4ee);
+  box-shadow: 0 18px 50px -24px rgba(0, 0, 0, 0.45);
+}
+.nom-upcoming li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--gx-border, transparent); }
+.nom-upcoming li strong,
+.nom-upcoming li span { display: block; }
+.nom-pay-home { padding-bottom: calc(24px + var(--gx-tabbar-space, 86px)); }
