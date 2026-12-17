@@ -1,5 +1,9 @@
 # Rollback
 
+## Share Horse sheet and Getting Started strip polish
+
+Added 2026-12-17 on top of main `800561fcefd1d18040fda4817692e2c356e59260`. Fixes Share Horse modal desktop width and mobile 390px viewport fit, removes green label and duplicate title, adds copy link bar and glass Post to the Feed button, and compacts the dashboard Getting Started checklist into a slim frosted-glass strip above Overview. No backend or schema changes. To roll back, revert this pull request or deploy `800561fcefd1d18040fda4817692e2c356e59260`.
+
 ## Race purse and claiming price
 
 Added 2026-12-17 on top of main `47a4abe4eed06a93cc1512486603160dc5dcb5fd`. Meeting rows, the race modal Form and Result tabs, and `/dashboard` show glass Purse and Claim pills when the API sends the amounts. A missing, blank, or zero purse is left off. There is no flag and no schema in this app. To take it down, revert this pull request. Main before the merge is `47a4abe4eed06a93cc1512486603160dc5dcb5fd`.
