@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi } from "../api";
@@ -23,6 +23,10 @@ export default function PayFlow() {
   const documentId = search.get("documentId") ?? "";
   const requestedHorse = search.get("horseId") ?? search.get("horse") ?? "";
   const [choices, setChoices] = useState<Choice[]>([]);
+  const [horsesState, setHorsesState] = useState<"loading" | "ready" | "error">(requestedHorse ? "ready" : "loading");
+  const [horseError, setHorseError] = useState("");
+  const [horseQuery, setHorseQuery] = useState("");
+  const [horseAttempt, setHorseAttempt] = useState(0);
   const [horseId, setHorseId] = useState(requestedHorse);
   const [step, setStep] = useState<Step>(requestedHorse ? "review" : "horse");
   const [kit, setKit] = useState<PayKit | null>(null);
@@ -38,20 +42,28 @@ export default function PayFlow() {
   useEffect(() => {
     if (requestedHorse) return;
     let gone = false;
+    setHorsesState("loading");
+    setHorseError("");
     horsesForPay(raceId, deadlineId).then((list) => {
       if (gone) return;
       setChoices(list);
+      setHorsesState("ready");
+      const named = list.find((horse) => horse.id === requestedHorse);
+      if (named) setHorseId(named.id);
       if (list.length === 1) {
         setHorseId(list[0].id);
         setStep("review");
       }
     }).catch((reason) => {
-      if (!gone) setError(reason instanceof ApiError ? reason.message : "The horses couldn't load.");
+      if (gone) return;
+      setChoices([]);
+      setHorsesState("error");
+      setHorseError(reason instanceof ApiError ? reason.message : "The horses couldn't load.");
     });
     return () => {
       gone = true;
     };
-  }, [deadlineId, raceId, requestedHorse]);
+  }, [deadlineId, horseAttempt, raceId, requestedHorse]);
 
   useEffect(() => {
     if (!raceId || !horseId || !deadlineId) return;
@@ -78,6 +90,8 @@ export default function PayFlow() {
   }, [deadlineId, documentId, horseId, raceId]);
 
   const index = STEPS.indexOf(step);
+  const needle = horseQuery.trim().toLowerCase();
+  const shown = needle ? choices.filter((horse) => horse.name.toLowerCase().includes(needle)) : choices;
   const prefilled = kit ? kit.strategy !== "sheet" : true;
   const price = digitalPrice(quote, moneyCents);
 
@@ -158,15 +172,61 @@ export default function PayFlow() {
       {step !== "horse" && !kit ? <p className="nom-wait">Loading this payment…</p> : null}
 
       {step === "horse" ? (
-        <div>
+        <div className="nom-horse-step">
           <h2>Which horse?</h2>
-          <div className="nom-choice">
-            {choices.map((horse) => (
-              <button key={horse.id} type="button" className="nom-btn" onClick={() => { setHorseId(horse.id); setStep("review"); }}>
-                {horse.name}
-              </button>
-            ))}
-          </div>
+          {horsesState === "loading" ? (
+            <div className="nom-horse-skeleton" aria-busy="true" aria-live="polite">
+              <p className="nom-meta">Loading your horses…</p>
+              <span />
+              <span />
+              <span />
+            </div>
+          ) : null}
+          {horsesState === "error" ? (
+            <div className="nom-empty gx-glass">
+              <p role="alert">{horseError || "The horses couldn't load."}</p>
+              <button type="button" className="nom-btn" onClick={() => setHorseAttempt((n) => n + 1)}>Retry</button>
+            </div>
+          ) : null}
+          {horsesState === "ready" && choices.length === 0 ? (
+            <div className="nom-empty gx-glass">
+              <h3>No horses on this account</h3>
+              <p>Add a horse, then come back to pay a nomination.</p>
+              <div className="nom-choice">
+                <Link className="nom-btn" to="/account/horses?edit=new">Add a horse</Link>
+                <Link className="nom-btn nom-btn-quiet" to="/account/horses">My horses</Link>
+              </div>
+            </div>
+          ) : null}
+          {horsesState === "ready" && choices.length > 0 ? (
+            <>
+              {choices.length > 6 ? (
+                <label className="nom-field nom-horse-search">
+                  <span>Search horses</span>
+                  <input
+                    type="search"
+                    value={horseQuery}
+                    placeholder="Search by name"
+                    onChange={(event) => setHorseQuery(event.target.value)}
+                  />
+                </label>
+              ) : null}
+              <div className="nom-choice">
+                {shown.map((horse) => (
+                  <button
+                    key={horse.id}
+                    type="button"
+                    className={horse.id === horseId ? "nom-horse-card is-selected" : "nom-horse-card"}
+                    aria-pressed={horse.id === horseId}
+                    onClick={() => { setHorseId(horse.id); setStep("review"); }}
+                  >
+                    {horse.name}
+                  </button>
+                ))}
+              </div>
+              {shown.length === 0 ? <p className="nom-meta">No horse matches that search.</p> : null}
+            </>
+          ) : null}
         </div>
       ) : null}
 

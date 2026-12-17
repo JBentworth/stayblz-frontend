@@ -359,5 +359,9 @@ export interface ImportSummary {
   skippedClaimed: number;
   duplicates: number;
   errors: number;
-  results: { row: number; status: string; message?: string; stallionId?: string }[];
+  rehosted?: number;
+  failed?: number;
+  skipped_owner_photo?: number;
+  kept?: number;
+  results: { row: number; status: string; message?: string; stallionId?: string; photo?: string; photoReason?: string }[];
 }
