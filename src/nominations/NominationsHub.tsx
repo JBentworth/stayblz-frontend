@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFeatureGate, useFeatures } from "../features/flags";
-import { ApiError, nominationsApi, type ScheduleItem } from "./api";
+import { ApiError, type ScheduleItem } from "./api";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
 import { dayLabel, horseLabel, inWindow, isPaid, moneyCents, todayIso } from "./format";
@@ -12,6 +12,7 @@ import TrackDirectory from "./TrackDirectory";
 import { thumbForTrack } from "./trackMedia";
 import { NomEmpty, NomSkeleton, PayActions } from "./ui";
 import UpcomingPayments from "./payments/UpcomingPayments";
+import ReminderBoard from "./ReminderBoard";
 import "./nominations.css";
 
 type TabId = "shop" | "mine" | "calendar" | "reminders" | "tracks";
@@ -30,28 +31,6 @@ const CHIPS: { id: ChipId; label: string }[] = [
   { id: "trials", label: "Trials" },
   { id: "finals", label: "Finals" },
 ];
-
-const LEADS = [
-  { day: 14, label: "14 days" },
-  { day: 7, label: "7 days" },
-  { day: 2, label: "2 days" },
-  { day: 1, label: "1 day" },
-  { day: 0, label: "Day of" },
-];
-const ACCOUNT_DAYS = new Set(LEADS.map((lead) => lead.day));
-
-const REMINDER_KEY = "stayblz.nominations.reminder-ui";
-let reminderLoad: Promise<unknown> | null = null;
-
-function loadReminders() {
-  if (!reminderLoad) {
-    reminderLoad = nominationsApi.reminders().catch((error) => {
-      reminderLoad = null;
-      throw error;
-    });
-  }
-  return reminderLoad as Promise<{ enabled: boolean; daysBefore: number[] }>;
-}
 
 type RaceRow = {
   raceId: string;
@@ -76,8 +55,6 @@ type HorseCardModel = {
   races: RaceRow[];
   eligible: number;
 };
-
-type ReminderUi = { days: number[]; email: boolean; inApp: boolean; scope: string };
 
 function legacyRedirect(params: URLSearchParams): URLSearchParams | null {
   const view = params.get("view");
@@ -199,20 +176,6 @@ function matchesChip(row: RaceRow, chips: Set<string>): boolean {
   if (chips.has("trials") && row.eventKind === "trial") return true;
   if (chips.has("finals") && row.eventKind === "final") return true;
   return false;
-}
-
-function readReminderUi(): ReminderUi {
-  try {
-    const raw = JSON.parse(localStorage.getItem(REMINDER_KEY) || "") as Partial<ReminderUi>;
-    return {
-      days: [14, 7, 1],
-      email: raw.email !== false,
-      inApp: raw.inApp !== false,
-      scope: typeof raw.scope === "string" ? raw.scope : "all",
-    };
-  } catch {
-    return { days: [14, 7], email: true, inApp: true, scope: "all" };
-  }
 }
 
 export default function NominationsHub() {
@@ -363,7 +326,7 @@ export default function NominationsHub() {
       ) : null}
       {seen.has("reminders") ? (
         <div id="nom-panel-reminders" role="tabpanel" aria-labelledby="nom-tab-reminders" hidden={tab !== "reminders"}>
-          <Reminders horses={(schedule ?? peekSchedule() ?? []).length ? horseCards(schedule ?? peekSchedule() ?? []) : []} />
+          <ReminderBoard />
         </div>
       ) : null}
     </div>
@@ -625,121 +588,6 @@ function DayDeadline({ item, thumb }: { item: ScheduleItem; thumb?: string }) {
         </div>
       </div>
     </li>
-  );
-}
-
-function Reminders({ horses }: { horses: HorseCardModel[] }) {
-  const [ui, setUi] = useState<ReminderUi>(() => readReminderUi());
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    loadReminders()
-      .then((prefs) => {
-        if (!live) return;
-        const days = (prefs.enabled ? prefs.daysBefore : []).filter((day) => ACCOUNT_DAYS.has(day));
-        setUi((current) => ({ ...current, days }));
-        setReady(true);
-      })
-      .catch((reason) => {
-        if (!live) return;
-        setError(reason instanceof ApiError ? reason.message : "Reminders couldn't be loaded.");
-        setReady(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  function toggleDay(day: number) {
-    setSaved(false);
-    setUi((current) => {
-      const days = current.days.includes(day) ? current.days.filter((item) => item !== day) : [...current.days, day];
-      return { ...current, days };
-    });
-  }
-
-  async function save() {
-    setBusy(true);
-    setError("");
-    const phone = { email: ui.email, inApp: ui.inApp, scope: ui.scope };
-    localStorage.setItem(REMINDER_KEY, JSON.stringify(phone));
-    const daysBefore = [...ui.days].filter((day) => ACCOUNT_DAYS.has(day)).sort((a, b) => b - a);
-    try {
-      await nominationsApi.saveReminders({
-        enabled: daysBefore.length > 0,
-        daysBefore: daysBefore.length ? daysBefore : [14, 7, 1],
-        remindTrainers: false,
-      });
-      reminderLoad = null;
-      setSaved(true);
-    } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : "Reminders couldn't be saved.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="nom-panel nom-remind-guide">
-      <h2>Reminders</h2>
-      <p className="nom-lead">A note before a payment is due. Nothing is sent before 9 AM Mountain Time.</p>
-      {!ready && !error ? <NomSkeleton rows={2} /> : null}
-      {ready ? (
-      <>
-      <fieldset className="nom-field">
-        <legend>Who</legend>
-        <div className="nom-chips nom-who" role="group" aria-label="Who is reminded">
-          <button type="button" className="nom-chip" aria-pressed={ui.scope === "all"} onClick={() => setUi((current) => ({ ...current, scope: "all" }))}>
-            All horses
-          </button>
-          {horses.map((horse) => (
-            <button
-              key={horse.id}
-              type="button"
-              className="nom-chip"
-              aria-pressed={ui.scope === horse.id}
-              onClick={() => setUi((current) => ({ ...current, scope: horse.id }))}
-            >
-              {horse.name}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="nom-field">
-        <legend>When</legend>
-        <div className="nom-chips" role="group" aria-label="Lead time">
-          {LEADS.map((lead) => (
-            <button key={lead.day} type="button" className="nom-chip" aria-pressed={ui.days.includes(lead.day)} onClick={() => toggleDay(lead.day)}>
-              {lead.label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="nom-field">
-        <legend>How</legend>
-        <div className="nom-chips" role="group" aria-label="Channels">
-          <button type="button" className="nom-chip" aria-pressed={ui.email} onClick={() => setUi((current) => ({ ...current, email: !current.email }))}>
-            Email
-          </button>
-          <button type="button" className="nom-chip" aria-pressed={ui.inApp} onClick={() => setUi((current) => ({ ...current, inApp: !current.inApp }))}>
-            In the app
-          </button>
-          <button type="button" className="nom-chip" disabled>
-            Push · when the app is out
-          </button>
-        </div>
-      </fieldset>
-      {error ? <p className="nom-error" role="alert">{error} <button type="button" className="nom-btn nom-btn-quiet" onClick={() => void save()}>Try again</button></p> : null}
-      <button type="button" className="nom-btn nom-btn-glass" onClick={() => void save()} disabled={busy}>
-        {busy ? "Saving…" : saved ? "Saved" : "Save reminders"}
-      </button>
-      </>
-      ) : null}
-    </div>
   );
 }
 

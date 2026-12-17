@@ -195,6 +195,21 @@ export type HorseNomination = {
 
 export type HorseNominations = { canEdit: boolean; nominations: HorseNomination[] };
 
+export type ReminderRow = {
+  horseId: string;
+  horseName: string;
+  raceId: string;
+  raceName: string;
+  trackName: string;
+  deadlineId: string;
+  title: string;
+  amountCents: number | null;
+  dueOn: string | null;
+  daysLeft: number | null;
+  status: string;
+  reminder: { enabled: boolean; days: number[] } | null;
+};
+
 export type ReminderPrefs = { enabled: boolean; daysBefore: number[]; remindTrainers: boolean };
 
 export type NomDocument = {
@@ -1186,6 +1201,21 @@ export const nominationsApi = {
     return api.delete(`/api/nominations/horses/${horse}/deadlines/${deadline}/reminders/${reminder}`);
   },
 
+  reminderBoard: (horseId = "") => {
+    const query = horseId ? `?horse=${encodeURIComponent(horseId)}` : "";
+    return api.get<unknown>(`/api/nominations/reminder-board${query}`).then((body) => {
+      const rows = Array.isArray((body as { rows?: unknown }).rows) ? (body as { rows: unknown[] }).rows : [];
+      return rows.map(reminderRow).filter((row): row is ReminderRow => !!row);
+    });
+  },
+
+  saveReminderRow: (input: { horseId: string; deadlineId: string; enabled: boolean; days: number[] }) =>
+    api.put<unknown>("/api/nominations/reminder-board", input).then((body) => {
+      const row = bag(body);
+      const days = list(row.days).map((item) => num(item)).filter((item): item is number => item != null);
+      return { enabled: row.enabled !== false, days };
+    }),
+
   reminders: () =>
     api.get<unknown>("/api/nominations/reminders").then((body) => {
       const raw = bag(bag(body).prefs ?? body);
@@ -1284,6 +1314,30 @@ function nomDocument(value: unknown): NomDocument | null {
 
 function documentList(body: unknown): NomDocument[] {
   return rows(body, ["documents", "items", "rows"]).map(nomDocument).filter((item): item is NomDocument => !!item);
+}
+
+function reminderRow(value: unknown): ReminderRow | null {
+  const row = bag(value);
+  const horseId = str(pick(row, ["horseId", "horse_id"]));
+  const deadlineId = str(pick(row, ["deadlineId", "deadline_id"]));
+  const raceName = str(pick(row, ["raceName", "race_name"]));
+  if (!horseId || !deadlineId || !raceName) return null;
+  const reminder = bag(row.reminder);
+  const days = list(reminder.days).map((item) => num(item)).filter((item): item is number => item === 30 || item === 14 || item === 7 || item === 2 || item === 1);
+  return {
+    horseId,
+    horseName: str(pick(row, ["horseName", "horse_name"])) || "Horse",
+    raceId: str(pick(row, ["raceId", "race_id"])),
+    raceName,
+    trackName: str(pick(row, ["trackName", "track_name"])),
+    deadlineId,
+    title: str(row.title) || "Payment",
+    amountCents: num(pick(row, ["amountCents", "amount_cents"])),
+    dueOn: str(pick(row, ["dueOn", "due_on"])) || null,
+    daysLeft: num(pick(row, ["daysLeft", "days_left"])),
+    status: str(row.status),
+    reminder: row.reminder ? { enabled: reminder.enabled !== false, days: days.length ? days : [14, 7, 2] } : null,
+  };
 }
 
 function extraReminder(value: unknown): ExtraReminder | null {

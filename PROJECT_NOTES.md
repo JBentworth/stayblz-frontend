@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-17: The Reminders tab names the stakes, track, installment, amount, deadline, and days left. Each due row has a glass switch and 30/14/7/2/1 day chips. A selected horse shows only that horse. Paid rows show Paid and no switch. Past and ineligible rows sit behind Show past/ineligible.
 - 2026-12-17: An unpublished purse shows as a dashed "Est. purse ~$450,000" with "Based on 2024–2026" when the API sends `purseEstimate`. No estimate hides the purse.
 - 2026-12-17: A shop card shows the stakes name, track, date or trials and final, distance, grade, added money, estimated purse, plain eligibility, due now, and the selected horse. See stakes details opens the schedule, trials, conditions, late fees, a verified payee, and the official book or program. A missing fact stays off the card.
 - 2026-12-17: Selecting a horse on the shop no longer hides the other races. Each card adds Eligible, Not eligible with the reason, or Check eligibility, plus what is paid and the next due installment. A program URL is View official program. Unknown date, distance, and conditions stay off the card.
