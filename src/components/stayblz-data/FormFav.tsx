@@ -100,6 +100,25 @@ export default function FormFav({ view }: { view: View }) {
 
 // ── Meetings ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Latest day one search can include from today. The server allows MAX_SPAN days, and nothing past MAX_DAYS. */
+function upcomingEnd(day: string) {
+  return [shiftDate(day, MAX_DAYS), shiftDate(day, MAX_SPAN - 1)].sort()[0];
+}
+
+function groupByDate(meetings: Meeting[]) {
+  const map = new Map<string, Meeting[]>();
+  for (const meeting of meetings) {
+    const rows = map.get(meeting.date);
+    if (rows) rows.push(meeting);
+    else map.set(meeting.date, [meeting]);
+  }
+  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => ({ date, items }));
+}
+
+function meetingWord(count: number) {
+  return count === 1 ? "meeting" : "meetings";
+}
+
 function MeetingsView({
   params,
   set,
@@ -112,15 +131,19 @@ function MeetingsView({
   const today = todayISO();
   const min = shiftDate(today, MIN_DAYS);
   const max = shiftDate(today, MAX_DAYS);
+  const horizon = upcomingEnd(today);
   const inWindow = (v: string | null): v is string => isISODate(v) && v >= min && v <= max;
   const rawFrom = params.get("from");
-  const from = inWindow(rawFrom) ? rawFrom : today;
-  const lastTo = [max, shiftDate(from, MAX_SPAN - 1)].sort()[0];
   const rawTo = params.get("to");
-  const to = inWindow(rawTo) && rawTo >= from && rawTo <= lastTo ? rawTo : from;
+  // No from/to in the address means every upcoming day the search can cover. A chosen date, including today, stays put.
+  const custom = inWindow(rawFrom) || inWindow(rawTo);
+  const queryFrom = !custom ? today : inWindow(rawFrom) ? rawFrom : today;
+  const queryCap = [max, shiftDate(queryFrom, MAX_SPAN - 1)].sort()[0];
+  const queryTo = !custom ? horizon : inWindow(rawTo) && rawTo >= queryFrom && rawTo <= queryCap ? rawTo : queryFrom;
   const codes = listParam(params.get("codes"), CODES);
   const zones = listParam(params.get("tz"), ZONES);
   const countries = listParam(params.get("country"), COUNTRIES);
+  const narrowed = codes.length < CODES.length || zones.length < ZONES.length || countries.length < COUNTRIES.length;
   const [filter, setFilter] = useState("");
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
@@ -137,32 +160,58 @@ function MeetingsView({
       country: meeting.country ?? "us",
     });
   };
-  const multiDay = from !== to;
-  const query = `${from}|${to}|${codes}|${zones}|${countries}`;
+  const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}`;
   const meetings = useTimedLoad(
     `meetings:${query}`,
-    (signal) => formFav.meetings({ from, to, codes, zones, countries }, signal),
+    (signal) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal),
     [query],
   );
   const data = meetings.data;
   const error = meetings.error;
 
+  const availableDates = useMemo(() => {
+    const dates = new Set<string>();
+    for (const meeting of data?.meetings ?? []) {
+      if (meeting.date >= queryFrom && meeting.date <= queryTo) dates.add(meeting.date);
+    }
+    return [...dates].sort();
+  }, [data, queryFrom, queryTo]);
+  // Until the list arrives, show the window we asked for. Afterward, show only dates that have meetings.
+  const displayFrom = !custom && data ? (availableDates[0] ?? today) : queryFrom;
+  const displayTo = !custom && data ? (availableDates[availableDates.length - 1] ?? displayFrom) : queryTo;
+  const toCap = [max, shiftDate(displayFrom, MAX_SPAN - 1)].sort()[0];
+  const multiDay = displayFrom !== displayTo;
+
   const shown = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return (data?.meetings ?? []).filter((m) => !q || (m.track ?? "").toLowerCase().includes(q));
   }, [data, filter]);
+  const groups = useMemo(() => groupByDate(shown), [shown]);
 
+  const showAll = () => set({ from: "", to: "" });
   const setFrom = (value: string) => {
     if (!inWindow(value)) return;
-    // Keep the range valid: To moves with From when it would end up before it or too far after it.
-    const keepTo = to >= value && to <= shiftDate(value, MAX_SPAN - 1);
-    set({ from: value === today ? "" : value, to: keepTo && to !== value ? to : "" });
+    const cap = shiftDate(value, MAX_SPAN - 1);
+    const keep = displayTo >= value && displayTo <= cap ? displayTo : value;
+    set({ from: value, to: keep });
   };
   const setTo = (value: string) => {
     if (!inWindow(value)) return;
-    if (value < from) return set({ from: value === today ? "" : value, to: "" });
-    set({ to: value === from || value > lastTo ? "" : value });
+    if (value < displayFrom) {
+      set({ from: value, to: value });
+      return;
+    }
+    set({ from: displayFrom, to: value > toCap ? toCap : value });
   };
+
+  const rangeWords =
+    displayFrom === displayTo ? `for ${dateLabel(displayFrom)}` : `from ${dateLabel(displayFrom)} through ${dateLabel(displayTo)}`;
+  const summary =
+    groups.length === 0
+      ? ""
+      : groups.length === 1
+        ? `${dateLabel(groups[0].date)} · ${shown.length} ${meetingWord(shown.length)}`
+        : `${dateLabel(groups[0].date, "short")} – ${dateLabel(groups[groups.length - 1].date, "short")} · ${shown.length} meetings`;
 
   return (
     <>
@@ -170,15 +219,20 @@ function MeetingsView({
         <div className="sd-ff-days">
           <label className="cm-select">
             <span>From</span>
-            <input type="date" value={from} min={min} max={max} onChange={(e) => setFrom(e.target.value)} />
+            <input type="date" value={displayFrom} min={min} max={max} onChange={(e) => setFrom(e.target.value)} />
           </label>
           <label className="cm-select">
             <span>To</span>
-            <input type="date" value={to} min={from} max={lastTo} onChange={(e) => setTo(e.target.value)} />
+            <input type="date" value={displayTo} min={displayFrom} max={toCap} onChange={(e) => setTo(e.target.value)} />
           </label>
           {multiDay && (
-            <button type="button" className="cm-btn cm-btn-sm cm-btn-ghost" onClick={() => set({ to: "" })}>
+            <button type="button" className="sd-ff-reset gx-glass" onClick={() => set({ from: displayFrom, to: displayFrom })}>
               Single day
+            </button>
+          )}
+          {custom && (
+            <button type="button" className="sd-ff-reset gx-glass" onClick={showAll}>
+              All available
             </button>
           )}
         </div>
@@ -210,22 +264,51 @@ function MeetingsView({
             </p>
           )}
           {!shown.length ? (
-            <Empty title="No meetings match">
-              <p>Try other days, codes, countries or time zones.</p>
-            </Empty>
+            filter.trim() && (data.meetings?.length ?? 0) > 0 ? (
+              <Empty title="No tracks match">
+                <p>No meeting {rangeWords} includes “{filter.trim()}”. Clear the track filter, or try another name.</p>
+              </Empty>
+            ) : (
+              <Empty title={custom ? "No meetings on these days" : narrowed ? "No meetings for this filter" : "No meetings listed yet"}>
+                <p>
+                  {custom
+                    ? `Nothing is listed ${rangeWords}. Try another range, or show every upcoming day.`
+                    : narrowed
+                      ? `Nothing is listed from today through ${dateLabel(horizon)} for this code, country, or time zone.`
+                      : `Nothing is listed from today through ${dateLabel(horizon)}. Check back closer to race day, or pick an earlier date.`}
+                </p>
+                {custom && (
+                  <button type="button" className="sd-ff-reset gx-glass" onClick={showAll}>
+                    All available
+                  </button>
+                )}
+              </Empty>
+            )
           ) : (
-            <section className="sd-list" aria-label="Meetings">
+            <section className="sd-list sd-ff-by-date" aria-label="Meetings by date">
               <p className="sd-count" role="status">
-                {multiDay ? `${dateLabel(from, "short")} – ${dateLabel(to, "short")}` : dateLabel(from)} · {shown.length}{" "}
-                {shown.length === 1 ? "meeting" : "meetings"}
+                {summary}
               </p>
-              <div className="cm-grid sd-grid sd-ff-grid">
-                {shown.map((m) => (
-                  <div key={`${m.date}-${m.raceCode}-${m.country}-${m.slug}`}>
-                    <MeetingCard meeting={m} showDate={multiDay} onRace={(r) => openRace(m, r)} />
-                  </div>
-                ))}
-              </div>
+              {groups.map((group) => {
+                const id = `ff-day-${group.date}`;
+                return (
+                  <section key={group.date} className="sd-ff-day" aria-labelledby={id}>
+                    <h2 className="sd-ff-day-head" id={id}>
+                      <span>{dateLabel(group.date)}</span>
+                      <span className="sd-ff-day-count">
+                        {group.items.length} {meetingWord(group.items.length)}
+                      </span>
+                    </h2>
+                    <div className="cm-grid sd-grid sd-ff-grid">
+                      {group.items.map((m) => (
+                        <div key={`${m.date}-${m.raceCode}-${m.country}-${m.slug}`}>
+                          <MeetingCard meeting={m} onRace={(r) => openRace(m, r)} />
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
             </section>
           )}
         </>
@@ -261,7 +344,7 @@ function MeetingsView({
   );
 }
 
-function MeetingCard({ meeting, showDate, onRace }: { meeting: Meeting; showDate: boolean; onRace: (r: MeetingRace) => void }) {
+function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: MeetingRace) => void }) {
   const [expanded, setExpanded] = useState(false);
   const first = clock(meeting.races.find((r) => r.startTime)?.startTime ?? null);
   const listId = `ff-${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
@@ -279,13 +362,7 @@ function MeetingCard({ meeting, showDate, onRace }: { meeting: Meeting; showDate
           <span className="sd-track">
             {regionName(meeting.country)}
           </span>
-          {(first || showDate) && (
-            <span className="sd-time">
-              {[showDate ? dateLabel(meeting.date, "short").replace(/,? \d{4}$/, "") : null, first ? `First ${first}` : null]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          )}
+          {first && <span className="sd-time">First {first}</span>}
         </span>
         <strong className="sd-title">{meeting.track ?? meeting.slug}</strong>
         <span className="sd-facts">

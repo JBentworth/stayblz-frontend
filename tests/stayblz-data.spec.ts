@@ -32,13 +32,16 @@ const meetingRace = (
   ...extra,
 });
 // Plays the server: every day in from…to, chosen codes and countries (zones only change which day a meeting is on).
-function meetings(url: URL) {
+function meetings(url: URL, meetingDays?: number) {
   const from = url.searchParams.get("from")!;
   const to = url.searchParams.get("to") ?? from;
   const codes = (url.searchParams.get("race_codes") ?? "gallops,harness,greyhounds").split(",");
   const countries = (url.searchParams.get("countries") ?? "us,ca").split(",");
   const out = [];
+  let counted = 0;
   for (let date = from; date <= to; date = shift(date, 1)) {
+    if (meetingDays !== undefined && counted >= meetingDays) break;
+    counted += 1;
     out.push(
       { date, raceCode: "gallops", timezone: "America/New_York", track: "Woodbine", slug: "woodbine", country: "ca", abandoned: false, races: [meetingRace(date, 1, "Woodbine Maiden", "18", 10, { raceClass: "MAIDEN SPECIAL WEIGHT", purse: 0, claimingPrice: 40000 })] },
       {
@@ -173,7 +176,7 @@ const JOCKEY_ROWS = SURNAMES.map((s, i) => ({ kind: "jockey", name: `${String.fr
 const bySurname = (a: { name: string }, b: { name: string }) => collator.compare(a.name.split(" ").at(-1)!, b.name.split(" ").at(-1)!);
 const listMeta = { building: false, updatedAt: new Date().toISOString(), coverage: { from: shift(today(), -29), to: shift(today(), 2) } };
 
-async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus?: number; withResult?: boolean; partial?: boolean } = {}) {
+async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus?: number; withResult?: boolean; partial?: boolean; meetingDays?: number } = {}) {
   const requests: string[] = [];
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
@@ -191,7 +194,7 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
     if (path.endsWith("/meetings"))
       return opts.meetingsStatus
         ? route.fulfill({ status: opts.meetingsStatus, json: { error: "FormFav data isn't available right now." } })
-        : route.fulfill({ json: { ...meetings(url), partial: opts.partial ?? false } });
+        : route.fulfill({ json: { ...meetings(url, opts.meetingDays), partial: opts.partial ?? false } });
     if (path.endsWith("/race")) return route.fulfill({ json: race(date, opts.withResult ?? true, url.searchParams.get("race") ?? "1") });
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 20);
@@ -273,6 +276,8 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
 }
 
 const ALL = "race_codes=gallops%2Charness%2Cgreyhounds&timezones=America%2FNew_York%2CAmerica%2FLos_Angeles&countries=us%2Cca";
+/** Furthest day the meetings search will ask for from today (MAX_DAYS and MAX_SPAN - 1). */
+const horizon = () => [shift(today(), 7), shift(today(), 6)].sort()[0];
 
 test("FormFav tab lists US and Canada meetings, filters them and opens a race with form, predictions and result", async ({ page }) => {
   const requests = await mockFormFav(page);
@@ -284,9 +289,10 @@ test("FormFav tab lists US and Canada meetings, filters them and opens a race wi
   const tabs = page.getByRole("navigation", { name: "Entries & Results sections" }).getByRole("button");
   await expect(tabs).toHaveText(["Meeting", "Horses", "Stats"]);
   await expect(page.getByRole("button", { name: "Meeting", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("status").filter({ hasText: "3 meetings" })).toBeVisible();
-  // Default: today only, every code, both zones, both countries.
-  expect(requests).toContain(`/api/stayblz-data/formfav/meetings?from=${today()}&to=${today()}&${ALL}`);
+  await expect(page.getByRole("status").filter({ hasText: "21 meetings" })).toBeVisible();
+  // Default: today through the furthest upcoming day, every code, both zones, both countries.
+  expect(requests).toContain(`/api/stayblz-data/formfav/meetings?from=${today()}&to=${horizon()}&${ALL}`);
+  await expect(page.getByRole("button", { name: "All available" })).toHaveCount(0);
   for (const name of ["Thoroughbreds", "Harness", "Greyhounds", "New York", "Los Angeles", "United States", "Canada"])
     await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("group", { name: "Country" }).getByRole("button")).toHaveCount(2);
@@ -295,20 +301,20 @@ test("FormFav tab lists US and Canada meetings, filters them and opens a race wi
   // The track filter works on the loaded list without asking again.
   await page.getByLabel("Filter tracks").fill("moh");
   await expect(page.getByText("Woodbine", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Mohawk", { exact: true })).toBeVisible();
+  await expect(page.getByText("Mohawk", { exact: true }).first()).toBeVisible();
   await page.getByLabel("Filter tracks").fill("");
 
   // Canada off → United States only; the last country can't be switched off.
   await page.getByRole("button", { name: "Canada", exact: true }).click();
   await expect(page).toHaveURL(/country=us(&|$)/);
-  await expect(page.getByRole("status").filter({ hasText: "1 meeting" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "7 meetings" })).toBeVisible();
   await page.getByRole("button", { name: "United States", exact: true }).click();
   await expect(page.getByRole("button", { name: "United States", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Canada", exact: true }).click();
   await expect(page).not.toHaveURL(/country=/);
 
   // Del Mar race 1.
-  await page.getByRole("button", { name: /Del Mar/ }).click();
+  await page.getByRole("button", { name: /Del Mar/ }).first().click();
   await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Del Mar Allowance" })).toBeVisible();
@@ -345,7 +351,7 @@ test("FormFav tab lists US and Canada meetings, filters them and opens a race wi
 test("a runner in a race's details opens the horse; the horse's race opens the race again", async ({ page }) => {
   const requests = await mockFormFav(page);
   await page.goto("/stayblz-data");
-  await page.getByRole("button", { name: /Del Mar/ }).click();
+  await page.getByRole("button", { name: /Del Mar/ }).first().click();
   await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).click();
   let dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Del Mar Allowance" })).toBeVisible();
@@ -378,14 +384,14 @@ test("a runner in a race's details opens the horse; the horse's race opens the r
 test("FormFav codes and time zones: one, two or all", async ({ page }) => {
   const requests = await mockFormFav(page);
   await page.goto("/stayblz-data");
-  await expect(page.getByRole("status").filter({ hasText: "3 meetings" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "21 meetings" })).toBeVisible();
   await page.getByRole("button", { name: "Greyhounds", exact: true }).click();
   await expect(page).toHaveURL(/codes=gallops%2Charness|codes=gallops,harness/);
   await expect.poll(() => requests.at(-1)).toContain("race_codes=gallops%2Charness&");
   await page.getByRole("button", { name: "Thoroughbreds", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "1 meeting" })).toBeVisible();
-  await expect(page.getByText("Mohawk", { exact: true })).toBeVisible();
-  await expect(page.getByText("1 race · Harness")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "7 meetings" })).toBeVisible();
+  await expect(page.getByText("Mohawk", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("1 race · Harness").first()).toBeVisible();
   // Harness is the only one left: it stays on.
   await page.getByRole("button", { name: "Harness", exact: true }).click();
   await expect(page.getByRole("button", { name: "Harness", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -421,7 +427,7 @@ test("FormFav day range: several days or a single day", async ({ page }) => {
 test("FormFav race without a result yet says so; track bias opens", async ({ page }) => {
   await mockFormFav(page, { withResult: false });
   await page.goto("/stayblz-data");
-  await page.getByRole("button", { name: /Del Mar/ }).click();
+  await page.getByRole("button", { name: /Del Mar/ }).first().click();
   await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Result" }).click();
@@ -536,7 +542,7 @@ test("FormFav errors and a missing key show friendly messages", async ({ page })
   await mockFormFav(page, { partial: true });
   await page.reload();
   await expect(page.getByRole("alert")).toContainText("may be incomplete");
-  await expect(page.getByRole("status").filter({ hasText: "3 meetings" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "21 meetings" })).toBeVisible();
 
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockFormFav(page, { enabled: false });
@@ -548,7 +554,7 @@ test("FormFav tab fits a phone screen", async ({ page }) => {
   await mockFormFav(page);
   await page.setViewportSize({ width: 360, height: 760 });
   await page.goto("/stayblz-data");
-  await page.getByRole("button", { name: /Del Mar/ }).click();
+  await page.getByRole("button", { name: /Del Mar/ }).first().click();
   await expect(page.getByRole("button", { name: /R1 Del Mar Allowance/ })).toBeVisible();
   let overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (overflow > 0)
@@ -611,7 +617,7 @@ test("purse and claiming price show on race rows and the race card", async ({ pa
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/stayblz-data");
-    await page.getByRole("button", { name: /Del Mar/ }).click();
+    await page.getByRole("button", { name: /Del Mar/ }).first().click();
     const claiming = page.getByRole("button", { name: /R2 Del Mar Claiming/ });
     await expect(claiming).toContainText("Purse");
     await expect(claiming).toContainText("$36,000");
@@ -619,7 +625,7 @@ test("purse and claiming price show on race rows and the race card", async ({ pa
     const allowance = page.getByRole("button", { name: /R1 Del Mar Allowance/ });
     await expect(allowance).not.toContainText("Purse");
     await expect(allowance).not.toContainText("Claim");
-    await page.getByRole("button", { name: /Woodbine/ }).click();
+    await page.getByRole("button", { name: /Woodbine/ }).first().click();
     const special = page.getByRole("button", { name: /Woodbine Maiden/ });
     await expect(special).toContainText("MAIDEN SPECIAL WEIGHT");
     await expect(special).not.toContainText("Purse");
@@ -646,4 +652,81 @@ test("purse and claiming price show on race rows and the race card", async ({ pa
     expect(await overflow(), `dialog ${width}`).toBeLessThanOrEqual(0);
     await page.keyboard.press("Escape");
   }
+});
+
+test("Entries & Results opens on every upcoming day and groups them by date", async ({ page }) => {
+  const requests = await mockFormFav(page, { meetingDays: 4 });
+  const end = horizon();
+  const shownEnd = shift(today(), 3);
+  await page.goto("/stayblz-data");
+  await expect(page.getByRole("status").filter({ hasText: "12 meetings" })).toBeVisible();
+  expect(requests).toContain(`/api/stayblz-data/formfav/meetings?from=${today()}&to=${end}&${ALL}`);
+  await expect(page).not.toHaveURL(/[?&]from=/);
+  await expect(page.getByRole("button", { name: "All available" })).toHaveCount(0);
+  await expect(page.locator(".sd-ff-day")).toHaveCount(4);
+  await expect(page.locator(".sd-ff-day-head").first()).toContainText("3 meetings");
+  await expect(page.getByRole("textbox", { name: "From", exact: true })).toHaveValue(today());
+  await expect(page.getByRole("textbox", { name: "To", exact: true })).toHaveValue(shownEnd);
+
+  await page.getByRole("button", { name: "Single day" }).click();
+  await expect(page.getByRole("button", { name: "All available" })).toBeVisible();
+  await expect.poll(() => requests.at(-1)).toBe(`/api/stayblz-data/formfav/meetings?from=${today()}&to=${today()}&${ALL}`);
+  await page.getByRole("button", { name: "All available" }).click();
+  await expect(page).not.toHaveURL(/[?&]from=/);
+  await expect(page.locator(".sd-ff-day")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "All available" })).toHaveCount(0);
+
+  await page.getByLabel("Filter tracks").fill("zzzz");
+  await expect(page.getByRole("heading", { name: "No tracks match" })).toBeVisible();
+  await expect(page.getByText("No results")).toHaveCount(0);
+  await page.getByLabel("Filter tracks").fill("");
+
+  const green = /rgb\(13,\s*159,\s*116\)|rgb\(95,\s*227,\s*169\)/;
+  const paint = () =>
+    page.evaluate(() => {
+      const style = (sel: string) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        const s = getComputedStyle(el);
+        return { color: s.color, backgroundColor: s.backgroundColor, backgroundImage: s.backgroundImage };
+      };
+      return {
+        kicker: style(".sd .cm-kicker"),
+        dot: style(".sd .cm-pulse"),
+        period: style(".sd .cm-hero h1 span"),
+        track: style(".sd .sd-ff-meeting .sd-track"),
+      };
+    });
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"] as const) {
+      if (theme === "dark") await page.getByRole("switch", { name: "Dark mode" }).click();
+      await expect(page.locator(".gx-shell")).toHaveAttribute("data-theme", theme);
+      const colors = await paint();
+      expect(colors.kicker?.color, `${width} ${theme} explore`).not.toMatch(green);
+      expect(colors.track?.color, `${width} ${theme} track`).not.toMatch(green);
+      expect(colors.period?.backgroundImage, `${width} ${theme} period`).toContain("linear-gradient");
+      expect(colors.period?.color, `${width} ${theme} period`).toMatch(/rgba?\(0,\s*0,\s*0,\s*0\)|transparent/);
+      expect(colors.dot?.backgroundImage, `${width} ${theme} dot`).toContain("linear-gradient");
+      expect(colors.dot?.backgroundColor ?? "", `${width} ${theme} dot`).not.toMatch(green);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${width} ${theme}`).toBeLessThanOrEqual(0);
+      if (theme === "dark") await page.getByRole("switch", { name: "Dark mode" }).click();
+    }
+  }
+});
+
+test("a custom range with no meetings names the days", async ({ page }) => {
+  await mockFormFav(page, { meetingDays: 0 });
+  const from = shift(today(), -4);
+  const to = shift(today(), -2);
+  await page.goto(`/stayblz-data?from=${from}&to=${to}`);
+  await expect(page.getByRole("heading", { name: "No meetings on these days" })).toBeVisible();
+  await expect(page.getByText(/Nothing is listed from/)).toBeVisible();
+  await expect(page.getByText("No results")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "All available" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "All available" }).first().click();
+  await expect(page).not.toHaveURL(/[?&]from=/);
+  await expect(page.getByRole("heading", { name: "No meetings listed yet" })).toBeVisible();
+  await expect(page.getByText("No results")).toHaveCount(0);
 });

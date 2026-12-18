@@ -1,5 +1,9 @@
 # Rollback
 
+## Entries & Results upcoming dates
+
+Added 2026-12-17 on top of main `0fe67d6954b373bd942d2a9647c2fa5d8cd555a9`. `/stayblz-data` opens on today through the furthest day one meetings search can cover (the shorter of 7 days ahead and a 7-day span). From and To then show the first and last dates that actually came back. A chosen From or To, including one in the address, stays as chosen. All available clears it. Meetings sit under each date. To take this down, revert this pull request. Main before it is `0fe67d6954b373bd942d2a9647c2fa5d8cd555a9`.
+
 ## Share Horse sheet and Getting Started strip polish
 
 Added 2026-12-17 on top of main `800561fcefd1d18040fda4817692e2c356e59260`. Fixes Share Horse modal desktop width and mobile 390px viewport fit, removes green label and duplicate title, adds copy link bar and glass Post to the Feed button, and compacts the dashboard Getting Started checklist into a slim frosted-glass strip above Overview. No backend or schema changes. To roll back, revert this pull request or deploy `800561fcefd1d18040fda4817692e2c356e59260`.
