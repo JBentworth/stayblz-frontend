@@ -5,6 +5,8 @@
    "gold" for history only: they mean "accent". New work uses `--gx-*` directly. */
 
 :root {
+  /* Bumps the hashed CSS filename so a stale immutable CDN copy is not reused. */
+  --stayblz-asset-rev: 2;
   /* shared */
   --gold: #5fe3a9;
   --gold-bright: #8af0c4;
