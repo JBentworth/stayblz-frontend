@@ -648,7 +648,7 @@ export default function Dashboard() {
             <div className="gd-quick-links">
               {[
                 ["/messages", "Messages", "Private conversations"],
-                ["/my-racing", "Following", "Horses, jockeys & trainers"],
+                ["/my-racing", "Virtual Stayblz", "Horses, families & people"],
                 ["/my-racing?tab=notes", "My notes", "Notes only you can see"],
                 ["/my-racing?tab=alerts", "Alert settings", "Choose which updates you want"],
               ].map(([to, label, sub], i) => (

@@ -13,6 +13,7 @@ const prefixes = [
   "/team-messages",
   "/paddock",
   "/my-racing",
+  "/following",
   "/workspace",
   "/inventory",
   "/tracker",
