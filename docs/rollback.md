@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game
+
+Added 2026-12-18 on top of main `0a145ba584152259c666431c6768a045a6302cd2`. `/claim-game` is the Claim Game scouting board and Danny's Claimers Report dashboard. The gate shows the Stayblz price at $99/month, records consent with `POST /api/claim-game/consent`, and sends a missing card to `/billing/methods?returnTo=/claim-game`. The board reads `/api/claim-game/board` and `/api/claim-game/reports`. Status and barn notes use `PATCH /api/claim-game/scout-briefs/:id`. Track in Virtual Stayblz uses `POST /api/my-racing/virtual`. There is no schema in this app. Horses and Danny's notes appear only when the API sends them. To take it down, revert this pull request. Main before the branch is `0a145ba584152259c666431c6768a045a6302cd2`.
+
 ## Share Horse sheet and Getting Started strip polish
 
 Added 2026-12-17 on top of main `800561fcefd1d18040fda4817692e2c356e59260`. Fixes Share Horse modal desktop width and mobile 390px viewport fit, removes green label and duplicate title, adds copy link bar and glass Post to the Feed button, and compacts the dashboard Getting Started checklist into a slim frosted-glass strip above Overview. No backend or schema changes. To roll back, revert this pull request or deploy `800561fcefd1d18040fda4817692e2c356e59260`.
