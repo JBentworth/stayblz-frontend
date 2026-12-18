@@ -2,7 +2,11 @@
 
 ## Claim Game
 
-Added 2026-12-18 on top of main `0a145ba584152259c666431c6768a045a6302cd2`. `/claim-game` is the Claim Game scouting board and Danny's Claimers Report dashboard. The gate shows the Stayblz price at $99/month, records consent with `POST /api/claim-game/consent`, and sends a missing card to `/billing/methods?returnTo=/claim-game`. The board reads `/api/claim-game/board` and `/api/claim-game/reports`. Status and barn notes use `PATCH /api/claim-game/scout-briefs/:id`. Track in Virtual Stayblz uses `POST /api/my-racing/virtual`. There is no schema in this app. Horses and Danny's notes appear only when the API sends them. To take it down, revert this pull request. Main before the branch is `0a145ba584152259c666431c6768a045a6302cd2`.
+Added 2026-12-18 on top of main `c5733860b0a95ad09c8fc5b30c435da79ee65a7f`. `/claim-game` is the Claim Game scouting board and Danny's Claimers Report dashboard. The gate shows the Stayblz price at $99/month, records consent with `POST /api/claim-game/consent`, and sends a missing card to `/billing/methods?returnTo=/claim-game`. The board reads `/api/claim-game/board` and `/api/claim-game/reports`. Status and barn notes use `PATCH /api/claim-game/scout-briefs/:id`. Track in Virtual Stayblz uses `POST /api/my-racing/virtual`. There is no schema in this app. Horses and Danny's notes appear only when the API sends them. To take it down, revert this pull request. Main before the branch is `c5733860b0a95ad09c8fc5b30c435da79ee65a7f`.
+
+## Entries & Results upcoming dates
+
+Added 2026-12-17 on top of main `0fe67d6954b373bd942d2a9647c2fa5d8cd555a9`. `/stayblz-data` opens on today through the furthest day one meetings search can cover (the shorter of 7 days ahead and a 7-day span). From and To then show the first and last dates that actually came back. A chosen From or To, including one in the address, stays as chosen. All available clears it. Meetings sit under each date. To take this down, revert this pull request. Main before it is `0fe67d6954b373bd942d2a9647c2fa5d8cd555a9`.
 
 ## Share Horse sheet and Getting Started strip polish
 

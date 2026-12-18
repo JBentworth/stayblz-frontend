@@ -27,10 +27,10 @@ export default function MyRacingPanel() {
       {data && <div className="ov-personal-grid">
         {[
           [
-            "Following",
+            "Virtual Stayblz",
             data?.following,
             "/my-racing",
-            "Horses, jockeys & trainers",
+            "Horses, families & people",
           ],
           [
             "My notes",

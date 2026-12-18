@@ -1,7 +1,7 @@
 /* Stayblz Data (Explore → Stayblz Data). Builds on the community glass styles and --gx-* tokens. */
 
 .sd-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.sd-count { margin: 0; font-size: 0.8rem; color: var(--gx-muted); }
+.sd-count { margin: 0; font-size: 0.8rem; color: var(--gx-muted); font-variant-numeric: tabular-nums; }
 .sd-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .sd-grid > div { display: flex; min-width: 0; }
 .sd-more { display: flex; justify-content: center; padding: 8px 0 4px; }
@@ -83,13 +83,13 @@
 .sd-ff-grid { align-items: start; }
 .sd-ff-meeting .sd-card-top { flex-wrap: wrap; row-gap: 2px; }
 .sd-ff-meeting .sd-track { white-space: nowrap; }
-.sd-ff-days { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.sd-ff-days { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .sd-ff-filter { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .sd-ff-filter-label { flex: none; padding-left: 4px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gx-muted); }
-.sd-ff-filter .cm-seg button { height: 32px; padding: 0 12px; }
+.sd-ff-filter .cm-seg button { min-height: 44px; height: 44px; padding: 0 12px; }
 .sd-ff-filter .cm-seg { min-width: 0; }
 .sd-ff-days .cm-select { min-width: 0; }
-.cm-select input[type="date"] { height: 36px; padding: 0 8px; border: 0; background: transparent; color: var(--gx-text); font: inherit; font-size: 0.86rem; font-weight: 600; letter-spacing: normal; text-transform: none; color-scheme: light dark; min-width: 0; }
+.cm-select input[type="date"] { height: 44px; padding: 0 8px; border: 0; background: transparent; color: var(--gx-text); font: inherit; font-size: 0.86rem; font-weight: 600; letter-spacing: normal; text-transform: none; color-scheme: light dark; min-width: 0; max-width: 100%; font-variant-numeric: tabular-nums; }
 .sd-ff-credit { margin: 0; font-size: 0.78rem; color: var(--gx-muted); }
 .sd-ff-credit a { color: var(--gx-accent); font-weight: 650; text-decoration: none; }
 .sd-ff-credit a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -196,3 +196,116 @@
 .sd-older-head h3 { margin: 0; font-size: 1rem; }
 .sd-older-head p { margin: 2px 0 0; font-size: 0.82rem; color: var(--gx-muted, var(--muted)); }
 .sd-older-card .sd-track { color: var(--gx-warn, var(--gold)); }
+
+/* Entries & Results: slate ink and the teal-to-blue gradient. No flat green on this page. */
+.cm.sd .cm-kicker { color: var(--gx-text-2); }
+.cm.sd .cm-pulse {
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  animation-name: sd-pulse;
+}
+@keyframes sd-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gx-accent-2) 45%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.cm.sd .cm-hero h1 span {
+  background-image: linear-gradient(120deg, var(--gx-accent), var(--gx-accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.cm.sd .sd-track,
+.modal.sd-modal .sd-track { color: var(--gx-text-2); }
+.cm.sd .sd-older-card .sd-track { color: var(--gx-warn, var(--gold)); }
+.cm.sd .cm-link,
+.modal.sd-modal .cm-link,
+.cm.sd .sd-source a,
+.modal.sd-modal .sd-source a,
+.cm.sd .sd-ff-credit a { color: var(--gx-accent-2); }
+.cm.sd .sd-ff-rno,
+.modal.sd-modal .sd-ff-rno,
+.cm.sd .sd-ff-badge:not(.is-neg),
+.modal.sd-modal .sd-ff-badge:not(.is-neg),
+.cm.sd .sd-pill.sd-ff-next,
+.modal.sd-modal .sd-pill.sd-ff-next,
+.cm.sd .sd-fig,
+.modal.sd-modal .sd-fig {
+  color: var(--gx-text);
+  background: color-mix(in srgb, var(--gx-accent-2) 14%, transparent);
+}
+.cm.sd .sd-ff-bar-track > span,
+.modal.sd-modal .sd-ff-bar-track > span { background: linear-gradient(90deg, var(--gx-accent), var(--gx-accent-2)); }
+.cm.sd .sd-card:hover { border-color: color-mix(in srgb, var(--gx-accent-2) 45%, transparent); }
+.cm.sd :focus-visible,
+.modal.sd-modal :focus-visible { outline-color: var(--gx-accent-2); }
+.cm.sd .sd-card:focus-visible,
+.cm.sd .sd-ff-meeting-head:focus-visible,
+.cm.sd .sd-ff-races button:focus-visible { outline-color: var(--gx-accent-2); }
+.cm.sd .cm-search:focus-within {
+  border-color: color-mix(in srgb, var(--gx-accent-2) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gx-accent-2) 16%, transparent);
+}
+.cm.sd .cm-empty-icon {
+  color: var(--gx-accent-2);
+  background: color-mix(in srgb, var(--gx-accent-2) 12%, transparent);
+  border-color: color-mix(in srgb, var(--gx-accent-2) 30%, transparent);
+}
+.cm.sd .cm-spinner { border-top-color: var(--gx-accent-2); }
+.cm.sd .cm-hero-tabs button { min-height: 44px; height: 44px; }
+.cm.sd .cm-link,
+.modal.sd-modal .cm-link { display: inline-flex; align-items: center; min-height: 44px; }
+
+.sd-ff-days .cm-select {
+  min-height: 44px;
+  height: 44px;
+  background: var(--gx-surface);
+  -webkit-backdrop-filter: var(--gx-blur);
+  backdrop-filter: var(--gx-blur);
+  box-shadow: inset 0 1px 0 var(--gx-highlight);
+}
+.sd-ff-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sd-ff-reset:hover { border-color: color-mix(in srgb, var(--gx-accent-2) 45%, var(--gx-border)); }
+.cm-empty .sd-ff-reset { margin-top: 4px; }
+
+.sd-ff-by-date { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.sd-ff-day { min-width: 0; }
+.cm .sd-ff-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+  padding: 0 2px 10px;
+  border-bottom: 1px solid var(--gx-border);
+  color: var(--gx-text);
+  font-size: clamp(0.98rem, 2.4vw, 1.12rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.cm .sd-ff-day-head > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.sd-ff-day-count {
+  color: var(--gx-muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.sd-ff-day-count::before { content: "·"; margin-right: 10px; font-weight: 500; }

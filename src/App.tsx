@@ -353,6 +353,7 @@ export default function App() {
           }
         />
         <Route path="/my-racing" element={<MyRacing />} />
+        <Route path="/following" element={<Navigate to="/my-racing?tab=virtual" replace />} />
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/stallions/*" element={<Stallions />} />
         <Route path="/workout-horses/:id" element={<WorkoutHorsePage />} />

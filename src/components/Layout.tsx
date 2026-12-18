@@ -299,7 +299,7 @@ const GROUPS = [
     label: "My racing",
     items: [
       { to: "/account/horses", label: "My horses", icon: <HorseIcon /> },
-      { to: "/my-racing", label: "Following & notebook", icon: <StableIcon /> },
+      { to: "/my-racing", label: "Virtual Stayblz & notes", icon: <StableIcon /> },
       { to: "/messages", label: CHAT_NAME, icon: <MessagesIcon /> },
       { to: "/paddock", label: PADDOCK_NAME, icon: <PaddockIcon /> },
       { to: "/account", label: "My account", icon: <UserIcon /> },
