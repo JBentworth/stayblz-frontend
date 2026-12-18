@@ -41,10 +41,14 @@ export type OnboardingEventBody = {
   completedCount: number;
 };
 
+const posted = new Set<string>();
+
 export function trackOnboardingEvent(
   event: OnboardingEvent,
   detail: { stepKey?: string; channel?: string; completedCount: number },
 ): void {
+  if (typeof window !== "undefined" && window.location.pathname !== "/dashboard") return;
+  if (!Number.isFinite(detail.completedCount) || detail.completedCount < 0) return;
   const body: OnboardingEventBody = {
     event,
     stepKey: detail.stepKey ?? null,
@@ -52,6 +56,9 @@ export function trackOnboardingEvent(
     surface: "dashboard",
     completedCount: detail.completedCount,
   };
+  const key = JSON.stringify(body);
+  if (posted.has(key)) return;
+  posted.add(key);
   void api.post("/api/dashboard/growth/events", body).catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 404) return;
   });

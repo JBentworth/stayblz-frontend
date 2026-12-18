@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { canUse } from "../account/roles";
@@ -8,7 +8,7 @@ import { useConfirm } from "../ui/Confirm";
 import { stallionMediaUrl, stallionsApi } from "./api";
 import { directoryPath, isKnownBreed } from "./breeds";
 import ClaimDialog, { ClaimOffer } from "./ClaimDialog";
-import BreedingReport from "./BreedingReport";
+const BreedingReport = lazy(() => import("./BreedingReport"));
 import FeatureStallion from "./FeatureStallion";
 import Gallery from "./Gallery";
 import OffspringPanel, { OwnRecord } from "./OffspringPanel";
@@ -453,7 +453,11 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
         </aside>
       </div>
 
-      <BreedingReport stallionId={s.id} seasonYear={s.seasonYear} signedIn={signedIn} owner={!!s.mine} stallionName={s.name} registration={s.registration} />
+      {signedIn ? (
+        <Suspense fallback={null}>
+          <BreedingReport stallionId={s.id} seasonYear={s.seasonYear} signedIn={signedIn} owner={!!s.mine} stallionName={s.name} registration={s.registration} />
+        </Suspense>
+      ) : null}
 
       <div className="st-columns">
         <section className="st-panel gx-glass">

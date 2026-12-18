@@ -40,6 +40,10 @@
   display: flex;
   gap: 14px;
   align-items: flex-start;
+  min-height: 112px;
+}
+.spd-verdict {
+  min-height: 128px;
 }
 .svc-verdict h2 {
   margin: 0 0 4px;

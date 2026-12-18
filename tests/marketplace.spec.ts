@@ -142,7 +142,7 @@ test("sidebar has an Explore section with Marketplace and STAYBLZ TV", async ({ 
   await page.goto("/dashboard");
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByText("Explore", { exact: true })).toBeVisible();
-  await nav.getByRole("link", { name: "STAYBLZ TV", exact: true }).click();
+  await nav.getByRole("link", { name: "Stayblz TV", exact: true }).click();
   await expect(page).toHaveURL(/\/tv$/);
   await expect(page.getByRole("heading", { name: /STAYBLZ TV/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No live broadcast right now" })).toBeVisible();

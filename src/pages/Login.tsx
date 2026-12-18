@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "../components/auth/AuthLayout";
 import AuthForm from "../components/auth/AuthForm";
@@ -21,12 +22,20 @@ export default function Login() {
       ? queryReturn
       : "/dashboard";
   const intent = typeof state?.intent === "string" ? state.intent.slice(0, 150) : "";
+  const [showHero, setShowHero] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 881px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 881px)");
+    const sync = () => setShowHero(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   return (
     <AuthLayout>
       <div className="au-split gx-glass">
         <aside className="au-visual" aria-hidden="true">
-          <img src="/images/racing-editorial.jpg" alt="" fetchPriority="high" />
+          {showHero ? <img src="/images/racing-editorial.jpg" alt="" fetchPriority="high" /> : null}
           <div className="au-visual-copy">
             <Brand />
             <p>

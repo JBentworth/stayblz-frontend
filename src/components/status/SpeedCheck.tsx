@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   connectionHint,
   measure,
@@ -51,7 +51,7 @@ function Row({ label, hint, value, rating }: { label: string; hint: string; valu
 
 /**
  * "Is it my internet or Stayblz?" Times this device's connection, the download speed and the Stayblz server, puts
- * the server's own numbers beside them, and says in one line whose side is slow. Runs once when the page opens.
+ * the server's own numbers beside them, and says in one line whose side is slow. Starts only when Check speed is pressed.
  */
 export default function SpeedCheck({ online, server, serverKnown }: { online: boolean; server: ServerSide; serverKnown: boolean }) {
   const [result, setResult] = useState<Measured | null>(null);
@@ -70,15 +70,13 @@ export default function SpeedCheck({ online, server, serverKnown }: { online: bo
     setAt(Date.now());
     setStep(null);
   }, []);
-  useEffect(() => {
-    void run();
-    return () => {
-      latest.current++;
-    };
-  }, [run]);
 
   const verdict = result ? verdictFor(online, result, server) : null;
-  const [tone, title, text] = verdict ? VERDICT[verdict] : ["wait", "Measuring…", "This takes a few seconds."];
+  const [tone, title, text] = verdict
+    ? VERDICT[verdict]
+    : step
+      ? (["wait", "Measuring…", "This takes a few seconds."] as const)
+      : (["wait", "Not measured yet", "Run the check when you want a reading. It is not automatic."] as const);
   const share = result ? serverShare(result) : null;
 
   return (
@@ -151,7 +149,7 @@ export default function SpeedCheck({ online, server, serverKnown }: { online: bo
       <div className="svc-foot">
         <span>{at ? `Measured at ${fmtTime(at, { hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" })}` : "Not measured yet"}</span>
         <button type="button" className="btn btn-quiet" onClick={() => void run()} disabled={!!step}>
-          {step ? STEP[step] : "Run again"}
+          {step ? STEP[step] : result ? "Run again" : "Check speed"}
         </button>
       </div>
     </section>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -6,7 +6,7 @@ import UpdatesHeader from "../components/updates/UpdatesHeader";
 import { useUpdates } from "../components/updates/UpdatesContext";
 import { CardSkeleton, UpdateCard } from "../components/updates/UpdateParts";
 import { kindFilters, type UpdateFeed, type UpdateKind, type UpdatePost } from "../components/updates/types";
-import { useReactionCounts } from "../components/updates/reactions";
+import { useReactionCounts, type ReactionSummary } from "../components/updates/reactions";
 import usePublicMotion from "../components/usePublicMotion";
 import PublicHeader from "../components/PublicHeader";
 import PublicFooter from "../components/PublicFooter";
@@ -116,7 +116,16 @@ function Feed({ seenAt }: { seenAt: string | null }) {
   const filtering = !!kind || !!query;
   const [lead, ...rest] = feed.posts;
   const pinned = feed.pinned.filter((post) => post.id !== lead?.id);
-  const reactions = useReactionCounts([...feed.posts, ...pinned].map((post) => post.slug));
+  const seeded = useMemo(() => {
+    const map: Record<string, ReactionSummary> = {};
+    for (const post of [...feed.posts, ...pinned]) {
+      const reactions = post.reactions;
+      if (post.slug && reactions && typeof reactions.counts === "object" && Array.isArray(reactions.mine)) map[post.slug] = reactions;
+    }
+    return map;
+  }, [feed.posts, pinned]);
+  const fetched = useReactionCounts([...feed.posts, ...pinned].map((post) => post.slug).filter((slug) => slug && !seeded[slug]));
+  const reactions = { ...seeded, ...fetched };
 
   return (
     <div className="up-feed">

@@ -19,8 +19,8 @@ export const totalOf = (summary: ReactionSummary | undefined) =>
  * Reaction counts for the posts on screen, fetched in one request. Quiet on failure: the feed
  * still works, it just leaves the counts out. Late answers for an older list are ignored.
  */
-export function useReactionCounts(slugs: string[]) {
-  const [counts, setCounts] = useState<Record<string, ReactionSummary>>({});
+export function useReactionCounts(slugs: string[], seeded: Record<string, ReactionSummary> = {}) {
+  const [counts, setCounts] = useState<Record<string, ReactionSummary>>(seeded);
   // Posts already asked about (so "Load older posts" only fetches the new ones), and whether we're still on screen.
   const asked = useRef(new Set<string>());
   const alive = useRef(true);
@@ -32,7 +32,7 @@ export function useReactionCounts(slugs: string[]) {
   }, []);
   const key = slugs.join(",");
   useEffect(() => {
-    const wanted = [...new Set(slugs)].filter((slug) => slug && !asked.current.has(slug));
+    const wanted = [...new Set(slugs)].filter((slug) => slug && !seeded[slug] && !asked.current.has(slug));
     wanted.forEach((slug) => asked.current.add(slug));
     // The API answers for up to 30 posts at a time.
     for (let i = 0; i < wanted.length; i += 30) {

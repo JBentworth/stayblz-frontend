@@ -1168,7 +1168,8 @@ a.nom-year-strip {
   .nom-featured.is-many .nom-feature { flex-basis: calc(33.333% - 16px); }
 }
 @media (max-width: 767px) {
-  .nom-featured.is-many .nom-feature { flex-basis: calc(100% - 48px); }
+  .nom-featured { padding-right: 16px; scroll-padding-right: 16px; }
+  .nom-featured.is-many .nom-feature { flex-basis: 100%; max-width: 100%; }
   .nom-stakes .nom-state-chips {
     flex-wrap: wrap;
     overflow: visible;
