@@ -92,6 +92,12 @@ function bredMark(value: string): string {
   return trimmed.length <= 3 ? `(${trimmed.toUpperCase()})` : `(${trimmed})`;
 }
 
+/** Equibase stores 5-2 and 5/2. Show the slash form. A missing line stays an em dash. */
+export function morningLineLabel(value: string | null): string {
+  if (!value) return "—";
+  return /^\d{1,3}-\d{1,2}$/.test(value) ? value.replace("-", "/") : value;
+}
+
 function pedigree(card: RunnerCardFields): string | null {
   if (!card.sire && !card.dam && !card.damSire) return null;
   const parents = [card.sire, card.dam].filter(Boolean).join(" – ");
@@ -114,74 +120,53 @@ export function RunnerCards({
 }) {
   if (!runners.length) return <p className="sd-muted">No runners listed yet.</p>;
   return (
-    <div className="sd-runners" role="table" aria-label="Runners">
+    <div className="sd-eq" role="table" aria-label="Runners">
+      <div className="sd-eq-head" role="row">
+        <span role="columnheader">Pgm</span>
+        <span role="columnheader">Horse</span>
+        <span role="columnheader">M/L</span>
+      </div>
       {runners.map((raw) => {
         const card = readRunnerCard(raw);
         const claim = isNonClaimingRace(race) ? null : runnerClaimText(raw, currency);
         const line = pedigree(card);
-        const connections = [
-          card.jockey ? ["Jockey", person("jockey", card.jockey)] : null,
-          card.trainer ? ["Trainer", person("trainer", card.trainer)] : null,
-          card.owner ? ["Owner", card.owner] : null,
-          card.breeder ? ["Breeder", card.breeder] : null,
-        ].filter((item): item is [string, ReactNode] => item !== null);
-        const specs = [
-          card.age ? ["Age", card.age] : null,
-          card.sex ? ["Sex", card.sex] : null,
-          card.weight ? ["Weight", card.weight] : null,
-          claim ? ["Claim", claim] : null,
-          card.post ? ["PP", card.post] : null,
-          card.form ? ["Form", card.form] : null,
-        ].filter((item): item is [string, string] => item !== null);
+        const facts = [
+          card.age && card.sex ? `${card.age}${card.sex.slice(0, 1)}` : [card.age, card.sex].filter(Boolean).join(" "),
+          card.weight ? `${card.weight}` : "",
+          card.post ? `PP ${card.post}` : "",
+          card.form ?? "",
+          claim ? `Claim ${claim}` : "",
+        ].filter(Boolean);
+        const people = [card.owner ? `Owner ${card.owner}` : "", card.breeder ? `Breeder ${card.breeder}` : ""].filter(Boolean);
         return (
-          <article
-            key={`${card.number}-${card.name}`}
-            className={`sd-runner-card gx-glass${card.scratched ? " is-scratched" : ""}`}
-            role="row"
-          >
-            <div className="sd-runner-top" role="cell">
-              <SaddleTowel program={card.number} />
-              <div className="sd-runner-name">
+          <article key={`${card.number}-${card.name}`} className={`sd-eq-row${card.scratched ? " is-scratched" : ""}`} role="row">
+            <SaddleTowel program={card.number} />
+            <div className="sd-eq-horse" role="cell">
+              <div className="sd-eq-name">
                 {nameOf(card.name)}
-                {card.bred && <span className="sd-bred">{bredMark(card.bred)}</span>}
+                {card.bred ? <span className="sd-bred">{bredMark(card.bred)}</span> : null}
               </div>
-              <span className="sd-odds">
-                <span className="sd-micro">M/L</span>
-                <strong>{card.odds ?? "—"}</strong>
-              </span>
+              {line ? <p className="sd-eq-sub">{line}</p> : null}
+              <p className="sd-eq-sub">
+                {card.jockey ? person("jockey", card.jockey) : null}
+                {card.jockey && card.trainer ? <span aria-hidden="true"> · </span> : null}
+                {card.trainer ? person("trainer", card.trainer) : null}
+                {facts.length ? <span>{(card.jockey || card.trainer ? " · " : "") + facts.join(" · ")}</span> : null}
+              </p>
+              {people.length ? <p className="sd-eq-sub">{people.join(" · ")}</p> : null}
+              {card.badges.some((badge) => badge.label) ? (
+                <p className="sd-eq-tags">
+                  {card.badges.map((badge, index) =>
+                    badge.label ? (
+                      <span key={index} className={`sd-ff-badge${badge.sentiment === "-" ? " is-neg" : ""}`} title={badge.detail ?? undefined}>
+                        {badge.label}
+                      </span>
+                    ) : null,
+                  )}
+                </p>
+              ) : null}
             </div>
-            {line && <p className="sd-pedigree">{line}</p>}
-            {connections.length > 0 && (
-              <dl className="sd-connections">
-                {connections.map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {specs.length > 0 && (
-              <dl className="sd-specs">
-                {specs.map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {card.badges.some((badge) => badge.label) && (
-              <div className="sd-ff-badges">
-                {card.badges.map((badge, index) =>
-                  badge.label ? (
-                    <span key={index} className={`sd-ff-badge${badge.sentiment === "-" ? " is-neg" : ""}`} title={badge.detail ?? undefined}>
-                      {badge.label}
-                    </span>
-                  ) : null,
-                )}
-              </div>
-            )}
+            <span className="sd-eq-ml" role="cell">{morningLineLabel(card.odds)}</span>
           </article>
         );
       })}
