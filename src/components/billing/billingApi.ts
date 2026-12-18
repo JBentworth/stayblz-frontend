@@ -142,6 +142,8 @@ export interface Invoice {
   attempts?: number;
   nextAttemptAt?: string | null;
   inFlight: boolean;
+  /** Paid with test money or, with nothing paid online yet, billing is in test mode. The server works it out per invoice. */
+  test?: boolean;
   createdAt: string;
   lines?: InvoiceLine[];
   payments?: Payment[];
@@ -248,7 +250,9 @@ export const invoiceStatusLabel = (i: Pick<Invoice, "status" | "dueOn" | "inFlig
     } as Record<string, { text: string; tone: string }>
   )[i.status];
 };
-/** The small print on every invoice and receipt, on the page and in the PDF. */
+/** Says "Test" unless the server clearly says it's a real one: test money must never look like real money. */
+export const isTestInvoice = (i: Pick<Invoice, "test">) => i.test !== false;
+/** The small print on a test invoice or receipt (isTestInvoice), on the page and in the PDF. Real ones have none. */
 export const testNote = (i: Pick<Invoice, "status">) => `Test mode: this ${i.status === "paid" ? "receipt" : "invoice"} is from Stayblz's billing test. No real money moved.`;
 export const subStatusLabel = (s: Subscription) => {
   if (s.status === "active" && s.cancelAtPeriodEnd) return { text: "Ending", tone: "warn" };
