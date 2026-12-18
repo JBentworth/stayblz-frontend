@@ -1,0 +1,332 @@
+/** Published Stayblz AI plan. A different amount from the API replaces this. */
+export const AI_PRICE = "$19/month";
+export const AI_INCLUDED_RUNS = 100;
+export const AI_OVERAGE = "$0.25";
+export const AI_BILLING = "/billing/methods?returnTo=/ai";
+
+export const TOOLS = [
+  {
+    id: "barn-copilot",
+    label: "Barn Copilot",
+    endpoint: "/api/ai/barn-copilot",
+    summary: "Ask about a horse, the barn, or the books. The answer uses only what you send and what Stayblz already stores.",
+  },
+  {
+    id: "sale-hip",
+    label: "Sale Hip Analyzer",
+    endpoint: "/api/ai/sale-hip",
+    summary: "Read one catalog hip. The note stays a draft until you check the page, the vet, and the papers yourself.",
+  },
+  {
+    id: "stallion-match",
+    label: "Stallion Match",
+    endpoint: "/api/ai/stallion-match",
+    summary: "Compare a stallion with a mare you name. Mating notes are not a breeding recommendation.",
+  },
+  {
+    id: "race-briefing",
+    label: "Race Briefing",
+    endpoint: "/api/ai/race-briefing",
+    summary: "A short briefing for a race or a horse on the card. It does not pick a winner.",
+  },
+  {
+    id: "note-to-invoice",
+    label: "Note-to-Invoice Draft",
+    endpoint: "/api/ai/note-to-invoice",
+    summary: "Turn a plain note into itemized draft lines. You review every line before a bill is saved or sent.",
+  },
+  {
+    id: "listing",
+    label: "Listing & Syndicate Writer",
+    endpoint: "/api/ai/listing",
+    summary: "Draft a sale listing or a syndicate update. Nothing is published until you post it yourself.",
+  },
+] as const;
+
+export type ToolId = (typeof TOOLS)[number]["id"];
+
+export function toolById(id: string | null | undefined): (typeof TOOLS)[number] | null {
+  return TOOLS.find((tool) => tool.id === id) ?? null;
+}
+
+export type AiFeatureUse = { id: string; label: string; runs: number };
+
+export type AiUsage = {
+  used: number | null;
+  included: number | null;
+  remaining: number | null;
+  overage: number | null;
+  cycle: string;
+  features: AiFeatureUse[];
+};
+
+export type AiStatus = {
+  available: boolean;
+  configured: boolean | null;
+  subscribed: boolean;
+  complimentary: boolean;
+  hasConsent: boolean;
+  hasPaymentMethod: boolean | null;
+  consentText: string;
+  consentVersion: string;
+  priceLabel: string;
+  includedRuns: number;
+  overageLabel: string;
+  usage: AiUsage | null;
+};
+
+export type AiLine = { description: string; quantity: string; price: string };
+
+export type AiResult = {
+  title: string;
+  summary: string;
+  sections: { label: string; body: string }[];
+  bullets: string[];
+  lines: AiLine[];
+  warnings: string[];
+  usage: AiUsage | null;
+};
+
+export function hasSuite(status: AiStatus | null): boolean {
+  if (!status) return false;
+  if (status.complimentary) return true;
+  if (!status.available) return false;
+  return status.subscribed && status.hasConsent;
+}
+
+type HttpError = { status?: number; code?: string; details?: { code?: unknown } };
+
+function httpError(error: unknown): HttpError | null {
+  if (!error || typeof error !== "object") return null;
+  return error as HttpError;
+}
+
+export function paymentRequired(error: unknown): boolean {
+  const err = httpError(error);
+  if (!err || err.status !== 402) return false;
+  const code = String(err.code ?? err.details?.code ?? "").toUpperCase();
+  return code === "PAYMENT_METHOD_REQUIRED";
+}
+
+export function isMissingRoute(error: unknown): boolean {
+  const status = httpError(error)?.status;
+  return status === 404 || status === 501;
+}
+
+export function isUnconfigured(error: unknown): boolean {
+  const err = httpError(error);
+  if (!err) return false;
+  const code = String(err.code ?? err.details?.code ?? "").toLowerCase();
+  if (code === "ai_unavailable" || code === "model_unconfigured" || code === "model_key_missing") return true;
+  return err.status === 503;
+}
+
+export const UNCONFIGURED_COPY = "The Stayblz AI model key isn't configured yet. Nothing was generated.";
+export const MISSING_WORKFLOW_COPY = "This Stayblz AI workflow isn't on this server yet. Nothing was generated.";
+
+function record(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function moneyFromCents(cents: number): string {
+  const dollars = cents / 100;
+  return Number.isInteger(dollars) ? `$${dollars}` : `$${dollars.toFixed(2)}`;
+}
+
+export function priceLabel(cents: number | null, formatted: string): string {
+  if (cents === 1900) return AI_PRICE;
+  if (/\$\s*19(?:\.00)?\s*\/\s*month/i.test(formatted)) return AI_PRICE;
+  if (formatted) return formatted;
+  if (cents != null) return `${moneyFromCents(cents)}/month`;
+  return AI_PRICE;
+}
+
+export function overageLabel(cents: number | null, formatted: string): string {
+  if (cents === 25) return AI_OVERAGE;
+  if (/\$\s*0?\.25/.test(formatted)) return AI_OVERAGE;
+  if (formatted) return formatted;
+  if (cents != null) return moneyFromCents(cents);
+  return AI_OVERAGE;
+}
+
+const FEATURE_LABELS: Record<string, string> = {
+  "barn-copilot": "Barn Copilot",
+  barn_copilot: "Barn Copilot",
+  "sale-hip": "Sale Hip Analyzer",
+  sale_hip: "Sale Hip Analyzer",
+  "stallion-match": "Stallion Match",
+  stallion_match: "Stallion Match",
+  "race-briefing": "Race Briefing",
+  race_briefing: "Race Briefing",
+  "note-to-invoice": "Note-to-Invoice Draft",
+  note_to_invoice: "Note-to-Invoice Draft",
+  listing: "Listing & Syndicate Writer",
+  "listing-writer": "Listing & Syndicate Writer",
+};
+
+export function parseUsage(value: unknown): AiUsage | null {
+  const root = record(value);
+  if (!root) return null;
+  const obj = record(root.usage) ?? root;
+  const used = num(obj.used ?? obj.runsUsed ?? obj.usedRuns);
+  const included = num(obj.included ?? obj.includedRuns);
+  const remaining = num(obj.remaining ?? obj.remainingRuns);
+  const overage = num(obj.overage ?? obj.overageRuns);
+  const cycle = text(obj.cycle ?? obj.cycleLabel ?? obj.period);
+  const rawFeatures = obj.byFeature ?? obj.features ?? obj.breakdown;
+  const features: AiFeatureUse[] = [];
+  if (Array.isArray(rawFeatures)) {
+    for (const row of rawFeatures) {
+      const item = record(row);
+      if (!item) continue;
+      const runs = num(item.runs ?? item.count ?? item.used);
+      const id = text(item.feature ?? item.id ?? item.tool ?? item.key);
+      const label = text(item.label) || FEATURE_LABELS[id] || id;
+      if (!label || runs == null) continue;
+      features.push({ id: id || label, label, runs });
+    }
+  }
+  if (used == null && included == null && remaining == null && overage == null && !cycle && !features.length) return null;
+  return { used, included, remaining, overage, cycle, features };
+}
+
+export function parseStatus(value: unknown): AiStatus | null {
+  const obj = record(value);
+  if (!obj) return null;
+  const body = record(obj.status) ?? obj;
+  const priceCents = num(body.priceCents);
+  const overageCents = num(body.overageCents ?? body.extraRunCents);
+  const included = num(body.includedRuns);
+  return {
+    available: body.available === false ? false : true,
+    configured: typeof body.configured === "boolean" ? body.configured : null,
+    subscribed: body.subscribed === true || body.hasAccess === true,
+    complimentary: body.complimentary === true,
+    hasConsent: body.hasConsent === true || body.consent === true,
+    hasPaymentMethod: typeof body.hasPaymentMethod === "boolean" ? body.hasPaymentMethod : null,
+    consentText: text(body.consentText),
+    consentVersion: text(body.consentVersion),
+    priceLabel: priceLabel(priceCents, text(body.priceFormatted ?? body.priceLabel)),
+    includedRuns: included ?? AI_INCLUDED_RUNS,
+    overageLabel: overageLabel(overageCents, text(body.overageFormatted ?? body.overageLabel)),
+    usage: usageFromStatus(body),
+  };
+}
+
+function usageFromStatus(body: Record<string, unknown>): AiUsage | null {
+  if (body.usage) return parseUsage(body.usage);
+  if (body.used == null && body.runsUsed == null && body.byFeature == null) return null;
+  return parseUsage({
+    used: body.used ?? body.runsUsed,
+    included: body.includedRuns,
+    remaining: body.remaining ?? body.remainingRuns,
+    overage: body.overage ?? body.overageRuns,
+    cycle: body.cycle ?? body.cycleLabel,
+    byFeature: body.byFeature,
+  });
+}
+
+function priceInput(cents: number): string {
+  return (Math.abs(cents) / 100).toFixed(2);
+}
+
+function parseLine(value: unknown): AiLine | null {
+  const row = record(value);
+  if (!row) return null;
+  const description = text(row.description ?? row.label ?? row.name);
+  if (!description) return null;
+  const quantity = num(row.quantity);
+  const cents = num(row.unitCents ?? row.amountCents ?? row.priceCents);
+  return {
+    description,
+    quantity: quantity != null && quantity > 0 ? String(quantity) : "1",
+    price: cents != null && cents >= 0 ? priceInput(cents) : "",
+  };
+}
+
+export function parseResult(value: unknown): AiResult | null {
+  const root = record(value);
+  if (!root) return null;
+  const obj = record(root.result) ?? record(root.draft) ?? root;
+  const title = text(obj.title ?? obj.headline);
+  const summary = text(obj.summary ?? obj.body ?? obj.text ?? obj.draftText);
+  const sections: AiResult["sections"] = [];
+  const rawSections = obj.sections ?? obj.blocks;
+  if (Array.isArray(rawSections)) {
+    for (const row of rawSections) {
+      const item = record(row);
+      if (!item) continue;
+      const body = text(item.body ?? item.text ?? item.content);
+      const label = text(item.label ?? item.heading ?? item.title);
+      if (!body && !label) continue;
+      sections.push({ label, body });
+    }
+  }
+  const bullets: string[] = [];
+  const rawBullets = obj.bullets ?? obj.points ?? obj.notes;
+  if (Array.isArray(rawBullets)) {
+    for (const row of rawBullets) {
+      const line = text(row) || text(record(row)?.text);
+      if (line) bullets.push(line);
+    }
+  }
+  const lines: AiLine[] = [];
+  const rawLines = obj.lines ?? obj.items;
+  if (Array.isArray(rawLines)) {
+    for (const row of rawLines) {
+      const line = parseLine(row);
+      if (line) lines.push(line);
+    }
+  }
+  const warnings: string[] = [];
+  if (Array.isArray(obj.warnings)) {
+    for (const row of obj.warnings) {
+      const line = text(row);
+      if (line) warnings.push(line);
+    }
+  }
+  const usage = parseUsage(root.usage ?? obj.usage);
+  if (!title && !summary && !sections.length && !bullets.length && !lines.length && !warnings.length) return null;
+  return { title, summary, sections, bullets, lines, warnings, usage };
+}
+
+export function resultText(result: AiResult): string {
+  const parts = [
+    result.title,
+    result.summary,
+    ...result.sections.map((section) => (section.label ? `${section.label}\n${section.body}` : section.body)),
+    ...result.bullets,
+    ...result.lines.map((line) => [line.description, line.quantity ? `qty ${line.quantity}` : "", line.price ? `$${line.price}` : ""].filter(Boolean).join(" · ")),
+    ...result.warnings,
+    "Not checked.",
+  ].filter(Boolean);
+  return parts.join("\n\n");
+}
+
+export function cleanPrefill(prefill: Record<string, string> | undefined): Record<string, string> {
+  const next: Record<string, string> = {};
+  if (!prefill) return next;
+  for (const [key, value] of Object.entries(prefill)) {
+    const trimmed = value.trim().slice(0, 2000);
+    if (trimmed) next[key] = trimmed;
+  }
+  return next;
+}
+
+export function aiHref(tool: ToolId, prefill: Record<string, string> = {}): string {
+  const params = new URLSearchParams({ tool });
+  for (const [key, value] of Object.entries(cleanPrefill(prefill))) {
+    if (key === "source" || key === "note") continue;
+    params.set(key, value.slice(0, 180));
+  }
+  return `/ai?${params.toString()}`;
+}

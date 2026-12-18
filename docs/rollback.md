@@ -1,5 +1,9 @@
 # Rollback
 
+## Stayblz AI
+
+Added 2026-12-18 on top of main `3b2f7cf8e28274a51f7d998fd14c7830e869f450`. `/ai` is the Stayblz AI hub. The plan is `$19/month`, `100` included runs, then `$0.25` a run. Consent is `POST /api/ai/consent`. A `402` `PAYMENT_METHOD_REQUIRED` goes to `/billing/methods?returnTo=/ai`. `complimentary: true` skips the paywall and shows no dollar amounts. The sidebar, Ask Stayblz AI, and the surface buttons do not show the price. The price appears on `/ai` before access, and in the Copilot drawer when it is opened without access. Usage is shown only when `GET /api/ai/status` or `GET /api/ai/usage` sends it. The six tools post to `/api/ai/barn-copilot`, `/api/ai/sale-hip`, `/api/ai/stallion-match`, `/api/ai/race-briefing`, `/api/ai/note-to-invoice`, and `/api/ai/listing`. Drafts stay labeled Not checked. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `3b2f7cf8e28274a51f7d998fd14c7830e869f450`.
+
 ## Claim Game value explainer
 
 Added 2026-12-18 on top of main `3b2f7cf8e28274a51f7d998fd14c7830e869f450`. `/claim-game` shows a frosted What's Included explainer for the $99/month Stayblz subscription on the paywall and when the board is unavailable. A subscriber opens the same explainer with What's included. `complimentary: true` on `GET /api/claim-game/status` shows a Complimentary access pill and the dashboard, with no paywall. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `3b2f7cf8e28274a51f7d998fd14c7830e869f450`.

@@ -10,6 +10,7 @@ import { RaceDialog, StatsDialog } from "./formfavDialogs";
 import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { RaceMoneyPills } from "./RaceMoney";
+import AiLaunch from "../../ai/AiLaunch";
 import { usDistance } from "./usDistance";
 import {
   CODES,
@@ -391,6 +392,16 @@ function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: Meetin
                 </span>
                 {r.abandoned && <span className="sd-pill is-off">Abandoned</span>}
               </button>
+              <AiLaunch
+                tool="race-briefing"
+                label="AI Race Briefing"
+                prefill={{
+                  race: r.name ?? (r.number != null ? `Race ${r.number}` : ""),
+                  track: meeting.track ?? "",
+                  date: meeting.date,
+                  source: "entries-results",
+                }}
+              />
             </li>
           ))}
         </ul>

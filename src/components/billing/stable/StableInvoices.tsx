@@ -5,6 +5,7 @@ import { useLoad } from "../useLoad";
 import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
 import Collections from "./Collections";
+import AiLaunch from "../../../ai/AiLaunch";
 
 const FILTERS = [
   { id: "", label: "All" },
@@ -29,6 +30,7 @@ export default function StableInvoices() {
           <button type="button" className="btn btn-quiet" onClick={() => void billing.exportCsv("invoices")}>
             Export (CSV)
           </button>
+          <AiLaunch tool="note-to-invoice" label="AI Note-to-Invoice" prefill={{ source: "barn-office" }} />
           <Link className="btn btn-primary" to="/workspace/billing/invoices/new">
             New invoice
           </Link>

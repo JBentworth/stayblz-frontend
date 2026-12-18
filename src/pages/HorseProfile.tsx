@@ -35,6 +35,7 @@ import SaleCatalogSection from "../components/auction/SaleCatalogSection";
 import HorseNominations from "../nominations/HorseNominations";
 import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
+import AiLaunch from "../ai/AiLaunch";
 
 function papersStatus(horse: HorseDetail, count: number | null) {
   const confirmed = horse.breedConfirmed || horse.breedConfirmStatus === "confirmed";
@@ -270,6 +271,11 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             </button>
           </div>
           <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
+          <AiLaunch
+            tool="listing"
+            label="AI Listing & Update"
+            prefill={{ horse: horse.name, horseId: horse.id, sire: horse.sire, dam: horse.dam, source: "horse-profile" }}
+          />
           {trainer && barn && (
             <div className="sg-stable-summary gx-glass">
               <StatusBadge status={horse.status} label={barn.status || undefined} />

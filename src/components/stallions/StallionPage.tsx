@@ -38,6 +38,7 @@ import {
 } from "./options";
 import type { StallionProfile } from "./types";
 import AuctionHistory from "../auction/AuctionHistory";
+import AiLaunch from "../../ai/AiLaunch";
 
 function videoLabel(href: string) {
   try {
@@ -289,6 +290,12 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             <button type="button" className="btn btn-quiet" onClick={() => void share()}>
               Share
             </button>
+            <AiLaunch
+              tool="stallion-match"
+              label="AI Stallion Match"
+              signedIn={signedIn}
+              prefill={{ stallion: s.name, stallionId: s.id, breed: breedLabel(s.breed), source: "stallions" }}
+            />
             {askButton}
           </>
         }

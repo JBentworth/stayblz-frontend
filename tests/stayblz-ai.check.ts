@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { AI_OVERAGE, AI_PRICE, parseResult, parseStatus, paymentRequired, priceLabel } from "../src/ai/contract.ts";
+
+test("the published plan is $19/month and $0.25", () => {
+  assert.equal(priceLabel(1900, ""), AI_PRICE);
+  assert.equal(priceLabel(null, ""), AI_PRICE);
+  const status = parseStatus({ priceCents: 1900, overageCents: 25, includedRuns: 100, complimentary: false });
+  assert.ok(status);
+  assert.equal(status.priceLabel, AI_PRICE);
+  assert.equal(status.overageLabel, AI_OVERAGE);
+  assert.equal(status.includedRuns, 100);
+  assert.equal(status.usage, null);
+});
+
+test("a result with no text is not invented", () => {
+  assert.equal(parseResult({ ok: true }), null);
+  const result = parseResult({ summary: "Only this sentence.", checked: true });
+  assert.ok(result);
+  assert.equal(result.summary, "Only this sentence.");
+  assert.equal(result.title, "");
+  assert.deepEqual(result.lines, []);
+});
+
+test("402 PAYMENT_METHOD_REQUIRED is the billing redirect", () => {
+  assert.equal(paymentRequired({ status: 402, code: "PAYMENT_METHOD_REQUIRED" }), true);
+  assert.equal(paymentRequired({ status: 402, code: "OTHER" }), false);
+  assert.equal(paymentRequired({ status: 404 }), false);
+});
