@@ -473,7 +473,7 @@ export default function Dashboard() {
                     <RaceMoneyPills race={featured} prominent />
                   </>
                 ) : (
-                  <p>{loading ? "Loading race data…" : "See today's meetings and race cards in Entries & Results."}</p>
+                  <p>{loading ? "Loading race data…" : "See upcoming meetings and race cards in Entries & Results."}</p>
                 )}
                 {featured && featured.raceNumber !== null ? (
                   <button type="button" className="gd-btn gd-btn-primary" onClick={() => openRace(featured)}>
@@ -670,7 +670,7 @@ export default function Dashboard() {
             </div>
             <div className="gd-directory">
               {[
-                ["/stayblz-data", "Today's meetings & race cards"],
+                ["/stayblz-data", "Meetings & race cards"],
                 ["/stayblz-data?tab=horses", "Horses A–Z"],
                 ["/stayblz-data?tab=stats", "Jockey statistics"],
                 ["/stayblz-data?tab=stats&kind=trainer", "Trainer statistics"],
