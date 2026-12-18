@@ -241,6 +241,16 @@ function usageFromStatus(body: Record<string, unknown>): AiUsage | null {
   });
 }
 
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const lines: string[] = [];
+  for (const row of value) {
+    const line = text(row) || text(record(row)?.text);
+    if (line && !lines.includes(line)) lines.push(line);
+  }
+  return lines;
+}
+
 function priceInput(cents: number): string {
   return (Math.abs(cents) / 100).toFixed(2);
 }
@@ -264,7 +274,7 @@ export function parseResult(value: unknown): AiResult | null {
   if (!root) return null;
   const obj = record(root.result) ?? record(root.draft) ?? root;
   const title = text(obj.title ?? obj.headline);
-  const summary = text(obj.summary ?? obj.body ?? obj.text ?? obj.draftText);
+  const summary = text(obj.summary ?? obj.briefing ?? obj.answer ?? obj.body ?? obj.text ?? obj.draftText);
   const sections: AiResult["sections"] = [];
   const rawSections = obj.sections ?? obj.blocks;
   if (Array.isArray(rawSections)) {
@@ -276,6 +286,15 @@ export function parseResult(value: unknown): AiResult | null {
       if (!body && !label) continue;
       sections.push({ label, body });
     }
+  }
+  for (const [label, value] of [
+    ["Strengths", obj.strengths],
+    ["Risks", obj.riskFlags],
+    ["Angles", obj.angles],
+    ["Suggested actions", obj.suggestedActions],
+  ] as const) {
+    const body = stringList(value).join("\n");
+    if (body) sections.push({ label, body });
   }
   const bullets: string[] = [];
   const rawBullets = obj.bullets ?? obj.points ?? obj.notes;
@@ -294,11 +313,8 @@ export function parseResult(value: unknown): AiResult | null {
     }
   }
   const warnings: string[] = [];
-  if (Array.isArray(obj.warnings)) {
-    for (const row of obj.warnings) {
-      const line = text(row);
-      if (line) warnings.push(line);
-    }
+  for (const line of [...stringList(obj.warnings), ...stringList(obj.notChecked)]) {
+    if (!warnings.includes(line)) warnings.push(line);
   }
   const usage = parseUsage(root.usage ?? obj.usage);
   if (!title && !summary && !sections.length && !bullets.length && !lines.length && !warnings.length) return null;

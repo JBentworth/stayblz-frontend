@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game Stayblz AI
+
+Added 2026-12-18 on top of main `82a78b434946b22250c6d4b6c4dad4844e5397eb`. Each horse on `/claim-game`, including standouts, can ask Stayblz AI to explain the claiming value and risks already on that card. The draft is labeled Draft for review and Not checked. A card with a horse, a track of 80 characters or fewer, a `YYYY-MM-DD` date, and a race number from 1 to 99 posts `POST /api/ai/race-briefing` with `mode: pre_race` and those facts in `form`. Any other card posts `POST /api/ai/sale-hip-analyze` with the same facts in `notes`. Blank fields are left off. Barn notes are not sent. There is no claiming-value route and no schema in this app. To take it down, revert this pull request. Main before the branch is `82a78b434946b22250c6d4b6c4dad4844e5397eb`.
+
 ## Claim Game value board
 
 Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`. `/claim-game` reads optional value fields on the existing `/api/claim-game/board` response. Standouts, black type, earnings versus the tag, sale price versus the tag, breeding future, and risk flags show only when that response sends them. Geldings sit in a collapsed section at the bottom of each price tier. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`.

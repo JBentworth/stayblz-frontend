@@ -22,6 +22,23 @@ test("a result with no text is not invented", () => {
   assert.deepEqual(result.lines, []);
 });
 
+test("a race briefing and a sale brief keep the server's sections", () => {
+  const briefing = parseResult({
+    headline: "Claiming note",
+    briefing: "Earnings are on the card.",
+    angles: ["Tag is listed"],
+    notChecked: ["Vet exam"],
+  });
+  assert.ok(briefing);
+  assert.equal(briefing.title, "Claiming note");
+  assert.equal(briefing.summary, "Earnings are on the card.");
+  assert.equal(briefing.sections[0]?.label, "Angles");
+  assert.equal(briefing.sections[0]?.body, "Tag is listed");
+  assert.deepEqual(briefing.warnings, ["Vet exam"]);
+  const sale = parseResult({ summary: "Catalog draft.", strengths: ["Black type"], riskFlags: ["Layoff"] });
+  assert.equal(sale?.sections.map((section) => section.label).join(","), "Strengths,Risks");
+});
+
 test("402 PAYMENT_METHOD_REQUIRED is the billing redirect", () => {
   assert.equal(paymentRequired({ status: 402, code: "PAYMENT_METHOD_REQUIRED" }), true);
   assert.equal(paymentRequired({ status: 402, code: "OTHER" }), false);
