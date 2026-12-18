@@ -438,6 +438,15 @@
   overflow: hidden;
 }
 .cg-idline { margin: 0; min-width: 0; }
+.cg-name-ped { font-weight: 550; color: var(--gx-text-2); font-size: 0.82em; }
+.cg-gelding {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--gx-warn) 78%, var(--gx-text));
+}
 .cg-count {
   min-width: 32px;
   height: 32px;
@@ -480,6 +489,7 @@
 }
 .cg-name-link {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   min-height: 44px;
   color: inherit;

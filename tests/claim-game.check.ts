@@ -182,7 +182,7 @@ test("a value report entry keeps black type, ratios, risks, and the Stayblz path
   assert.equal(board?.standouts[0]?.horseName, "Party in the Army");
   const gelding = board?.tiers[0]?.entries[1];
   assert.equal(gelding?.breeding, "gelding");
-  assert.equal(sexLine(gelding!), "Gelding — no breeding future");
+  assert.equal(sexLine(gelding!), "GELDING — NO BREEDING FUTURE");
   assert.equal(gelding?.saleRatio, 3.7);
   assert.equal(gelding?.standout, false);
   const split = splitBreeding(sortClaimEntries(board!.tiers[0].entries, "report"));

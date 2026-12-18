@@ -6,12 +6,18 @@ import { MISSING_WORKFLOW_COPY, UNCONFIGURED_COPY, isMissingRoute, isUnconfigure
 export type AiExplainRequest = {
   horseName: string;
   /** Empty when the card cannot be sent. Nothing is posted. */
-  endpoint: "/api/ai/race-briefing" | "/api/ai/sale-hip-analyze" | "";
+  endpoint: "/api/ai/claim-value" | "";
   body: Record<string, unknown>;
   workflowLabel: string;
   /** Why this draft is limited. Shown with the result. No prices. */
   limit: string;
 };
+
+function unsavedClaimValue(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = String((error as { code?: unknown; details?: { code?: unknown } }).code ?? (error as { details?: { code?: unknown } }).details?.code ?? "");
+  return code === "claim_value_not_saved";
+}
 
 const recent = new Map<string, Promise<unknown>>();
 
@@ -68,6 +74,7 @@ export default function ExplainPanel({
       .catch((reason: unknown) => {
         if (gone) return;
         if (paymentRequired(reason)) onPayment();
+        else if (unsavedClaimValue(reason)) setPending(reason instanceof Error && reason.message ? reason.message : "Claim value isn't saved for this horse yet. Nothing was generated.");
         else if (isUnconfigured(reason)) setPending(UNCONFIGURED_COPY);
         else if (isMissingRoute(reason)) setPending(MISSING_WORKFLOW_COPY);
         else setError(reason instanceof Error ? reason.message : "Stayblz AI could not read this card.");
