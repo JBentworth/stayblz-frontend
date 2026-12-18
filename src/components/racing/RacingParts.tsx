@@ -219,7 +219,7 @@ const personLink = (person: Runner["jockey"]) =>
   person ? <Link to={`/racing/people/${person.id}`}>{person.name}</Link> : <span className="rc-muted">—</span>;
 
 /** Entries (before the race) or the result chart (once official). */
-export function RaceView({ race, compact = false }: { race: Race; compact?: boolean }) {
+export function RaceView({ race, compact = false, card }: { race: Race; compact?: boolean; card?: { track: string; date: string } }) {
   const runners = race.runners ?? [];
   const official = race.status === "official";
   const rider = race.breed === "harness" ? "Driver" : "Jockey";
@@ -243,7 +243,23 @@ export function RaceView({ race, compact = false }: { race: Race; compact?: bool
             </span>
           </p>
           {race.conditions && <p className="rc-conditions">{race.conditions}</p>}
-          <AiLaunch tool="race-briefing" label="AI Race Briefing" prefill={{ race: raceTitle(race), raceId: race.id, source: "entries-results" }} />
+          <AiLaunch
+            tool="race-briefing"
+            label="AI Race Briefing"
+            prefill={{
+              race: race.name || raceTitle(race),
+              raceNumber: String(race.number),
+              track: card?.track ?? "",
+              date: card?.date ?? "",
+              distance: race.distance,
+              raceClass: race.type,
+              surface: race.surface,
+              runners: String(race.runnerCount),
+              mode: race.status === "official" ? "post_race" : "pre_race",
+              raceId: race.id,
+              source: "entries-results",
+            }}
+          />
         </div>
       </header>
       {!runners.length ? (
