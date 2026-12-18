@@ -487,7 +487,7 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Entries & Results",
     "My racing",
     "My horses",
-    "Following & notebook",
+    "Virtual Stayblz & notes",
     "Stayblz Chat",
     "Stayblz Paddock",
     "My account",
@@ -561,7 +561,7 @@ test("sidebar leaves out the racing pages and the PP menu", async ({ page }) => 
   await page.goto("/dashboard");
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(
-    nav.getByRole("link", { name: "Following & notebook", exact: true }),
+    nav.getByRole("link", { name: "Virtual Stayblz & notes", exact: true }),
   ).toBeVisible();
   for (const name of [
     "Overview",

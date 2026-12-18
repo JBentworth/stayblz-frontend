@@ -14,7 +14,7 @@ This compares the current application with the supplied mock and Equibase screen
 | Stable counts | Calculated from the selected stable's records | Workspace overview |
 | Upcoming races for stable horses | Shown from manually entered next-race details; not an official entry feed | Workspace overview and Horse Tracker |
 | Team messages | Saved conversations restricted to current stable members who participate | Stable workspace → Team messages |
-| Followed horses | Saved per account; expanded to jockeys and trainers | Following & notebook |
+| Followed horses | Saved per account; horses, families, and people sit on Virtual Stayblz | Virtual Stayblz & notes |
 | Betting, wallet and deposits | The mock used simulated credits. No real betting or payment service is connected | No active betting controls |
 | Unread counts, read receipts and live message updates | Not implemented; refresh conversations to check replies | Messages and Team messages |
 

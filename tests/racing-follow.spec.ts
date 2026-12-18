@@ -105,8 +105,9 @@ test("follow a horse and its family from the horse page, then see and unfollow t
   ]);
 
   await page.goto("/my-racing");
-  await expect(page.locator("#mrg-panel-title")).toHaveText("Following");
-  const items = page.locator(".fl-item");
+  await expect(page.getByRole("button", { name: /Virtual Stayblz/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Following", exact: true })).toHaveCount(0);
+  const items = page.locator(".vs-hub-card");
   await expect(items).toHaveCount(2);
   await expect(items.first()).toContainText("By Fixture Sire out of Fixture Dam");
   await expect(items.first().getByRole("link", { name: /Race 3 · FX/ })).toHaveAttribute("href", `/racing/races/${RACE}`);
@@ -116,7 +117,7 @@ test("follow a horse and its family from the horse page, then see and unfollow t
   await expect(items).toHaveCount(1);
   await items.first().getByRole("button", { name: "Unfollow" }).click();
   await expect(page.getByText("Stopped following Alpha Fixture's family.")).toBeVisible();
-  await expect(page.getByText("Nothing in this group yet.")).toBeVisible();
+  await expect(page.getByText(/No families followed yet/)).toBeVisible();
   expect(posts.at(-1)).toEqual({ kind: "family", id: HORSE, on: false });
 });
 
