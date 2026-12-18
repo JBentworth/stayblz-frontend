@@ -309,6 +309,12 @@ export function parseResult(value: unknown): AiResult | null {
       if (line) bullets.push(line);
     }
   }
+  if (Array.isArray(obj.angles)) {
+    for (const row of obj.angles) {
+      const line = text(row);
+      if (line && !bullets.includes(line)) bullets.push(line);
+    }
+  }
   const lines: AiLine[] = [];
   const rawLines = obj.lines ?? obj.items;
   if (Array.isArray(rawLines)) {

@@ -2,7 +2,11 @@
 
 ## Claim Game value on the horse and claiming-value AI
 
-Added 2026-12-18 on top of main `82a78b434946b22250c6d4b6c4dad4844e5397eb`. `/h/:id` reads `GET /api/public/horses/:id/claim-value` and shows the saved pedigree, sex, black type, earnings, sales, and risk flags. A gelding reads GELDING — NO BREEDING FUTURE. A missing record stays pending. Claim Game names a horse `Name (Sire × Dam, by Dam Sire)`. The sparkle posts `POST /api/ai/claim-value` with `entryId` when it is a uuid, plus `horseId`, `horseName`, `raceDate`, and `trackName`. The profile reads `stored` and `unavailable`. A missing saved row is `stored: false`. The AI draft for a missing row is 404 `claim_value_not_stored`. Missing tables are 503 `claim_value_unavailable`. The draft is labeled Draft for review and Not checked. The contract is `docs/claim-value.md`. There is no schema in this app and no notification sending. To take it down, revert this pull request. Main before the branch is `82a78b434946b22250c6d4b6c4dad4844e5397eb`.
+Added 2026-12-18 on top of main `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`. `/h/:id` reads `GET /api/public/horses/:id/claim-value` and shows the saved pedigree, sex, black type, earnings, sales, and risk flags. A gelding reads GELDING — NO BREEDING FUTURE. A missing record stays pending. Claim Game names a horse `Name (Sire × Dam, by Dam Sire)`. The sparkle posts `POST /api/ai/claim-value` with `entryId` when it is a uuid, plus `horseId`, `horseName`, `raceDate`, and `trackName`. The profile reads `stored` and `unavailable`. A missing saved row is `stored: false`. The AI draft for a missing row is 404 `claim_value_not_stored`. Missing tables are 503 `claim_value_unavailable`. The draft is labeled Draft for review and Not checked. The contract is `docs/claim-value.md`. There is no schema in this app and no notification sending. To take it down, revert this pull request. Main before the branch is `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`.
+
+## Race briefing from the card
+
+Added 2026-12-18 on top of main `82a78b434946b22250c6d4b6c4dad4844e5397eb`. Race Briefing opened from a race, a horse, or Entries & Results sends the track, date, and race number already on that page. A horse name is sent only when that page shows one. The general Stayblz AI page, with no race in the address, lists published meetings instead of empty text fields. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `82a78b434946b22250c6d4b6c4dad4844e5397eb`.
 
 ## Claim Game value board
 
