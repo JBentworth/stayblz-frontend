@@ -17,7 +17,7 @@
 }
 .pp-page-heading h1 {
   font:
-    400 clamp(32px, 3.4vw, 54px) / 1.15 Archivo, system-ui, sans-serif;
+    800 clamp(32px, 3.4vw, 54px) / 1.15 Archivo, system-ui, sans-serif;
   margin: 10px 0 18px;
   overflow-wrap: anywhere;
 }
@@ -69,7 +69,8 @@
 }
 .pps-page h2 {
   font:
-    400 30px/1.25 Archivo, system-ui, sans-serif;
+    700 30px/1.25 Archivo, system-ui, sans-serif;
+  letter-spacing: -0.02em;
   margin-bottom: 12px;
 }
 .pp-section-heading h2 {
@@ -392,21 +393,24 @@
 .pp-route-content {
   animation: pp-enter 180ms ease-out;
 }
+/* The start card used the retired --ws-header green, which no longer exists in the glass app: its cream text sat on
+   a light card and could hardly be read (2026-12-17). It now uses the glass tokens, in both themes. */
 .pp-start {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  border: 1px solid var(--ws-line);
+  border: 1px solid var(--gx-border-strong);
   margin: 8px 0 26px;
-  border-radius: 4px;
+  border-radius: 18px;
   overflow: hidden;
+  background: var(--gx-surface-strong);
+  box-shadow: var(--gx-shadow), inset 0 1px 0 var(--gx-highlight);
 }
 .pp-start > div:first-child {
-  background: var(--ws-header);
-  color: #f4f0e6;
+  color: var(--gx-text);
   padding: 30px;
 }
 .pp-start .pp-kicker {
-  color: #d9bc79;
+  color: var(--gx-accent);
 }
 .pp-start h2 {
   font-size: clamp(28px, 2.6vw, 38px);
@@ -417,19 +421,25 @@
   font-size: 13px;
   line-height: 1.8;
   max-width: 500px;
-  color: #d2dccc;
+  color: var(--gx-muted);
   margin-bottom: 20px;
 }
 .pp-start > div > a {
-  font-size: 12px;
-  color: #e2ca8f;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gx-accent);
   text-decoration: none;
-  border-bottom: 1px solid #c5a468;
-  padding-bottom: 4px;
+}
+.pp-start > div > a:hover {
+  text-decoration: underline;
 }
 .pp-start-steps {
   padding: 8px 24px;
-  background: var(--ws-paper);
+  border-left: 1px solid var(--gx-border);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -440,31 +450,31 @@
   gap: 16px;
   padding: 20px 0 !important;
   border: 0 !important;
-  border-bottom: 1px solid var(--ws-line) !important;
-  color: var(--ws-ink) !important;
+  border-bottom: 1px solid var(--gx-border) !important;
+  color: var(--gx-text) !important;
 }
 .pp-start-steps a:last-child {
   border-bottom: 0 !important;
 }
 .pp-start-steps a > span {
   font:
-    18px Archivo, system-ui, sans-serif;
-  color: var(--ws-gold);
+    600 18px Archivo, system-ui, sans-serif;
+  color: var(--gx-accent);
 }
 .pp-start-steps a > b {
   margin-left: auto;
-  color: var(--ws-gold);
+  color: var(--gx-accent);
   font-weight: 400;
 }
 .pp-start-steps strong {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
 }
 .pp-start-steps small {
   display: block;
   margin-top: 6px;
-  font-size: 11px;
-  color: var(--ws-muted);
+  font-size: 12px;
+  color: var(--gx-muted);
 }
 .pp-browse-controls {
   display: flex;
@@ -538,6 +548,8 @@
   }
   .pp-start-steps {
     padding: 8px 24px;
+    border-left: 0;
+    border-top: 1px solid var(--gx-border);
   }
   .pp-product-grid {
     grid-template-columns: 1fr;

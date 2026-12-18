@@ -927,6 +927,8 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
   .cm-mini-stats > div:last-child { grid-column: 1 / -1; }
   .cm-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cm-person-actions { flex-direction: column; }
+  /* flex: 1 (basis 0) in a column squashed Follow / View profile to 21px; stacked they keep a finger-sized height. */
+  .cm-person-actions > * { flex: none; height: auto; min-height: 40px; }
 }
 @media (hover: none) {
   .cm-horse:hover, .cm-person:hover { transform: none; }

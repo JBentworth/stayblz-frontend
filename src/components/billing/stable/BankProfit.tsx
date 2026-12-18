@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { utahToday } from "./financeMath";
 import { Link } from "react-router-dom";
 import { usePlaidLink } from "react-plaid-link";
 import { runPaidAction } from "../PaymentMethodRequired";
@@ -49,7 +50,7 @@ function iso(date: Date) {
 }
 
 function bounds(id: string, custom: { from: string; to: string }) {
-  const now = new Date();
+  const now = utahToday();
   const year = now.getFullYear();
   const month = now.getMonth();
   if (id === "quarter") {

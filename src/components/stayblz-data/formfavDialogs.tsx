@@ -2,7 +2,7 @@ import { useState } from "react";
 import { dateLabel } from "../racing/format";
 import { DetailShell, DetailState, useDetail } from "./detail";
 import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
-import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoney";
+import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
 import { Bar, Facts, Table, clock, label, n, pct, rateCols, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
@@ -81,7 +81,7 @@ export function RaceDialog({
                 form.condition,
                 form.weather,
                 hidePrize ? null : form.prizeMoney && /^\d+$/.test(form.prizeMoney)
-                  ? `${Number(form.prizeMoney).toLocaleString()} prize money`
+                  ? `${Number(form.prizeMoney).toLocaleString("en-US")} prize money`
                   : form.prizeMoney,
                 form.numberOfRunners !== null ? `${form.numberOfRunners} runners` : null,
               ]

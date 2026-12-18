@@ -10,7 +10,8 @@
 }
 .team-card h2 {
   font:
-    26px Archivo, system-ui, sans-serif;
+    700 24px/1.2 Archivo, system-ui, sans-serif;
+  letter-spacing: -0.02em;
   margin-bottom: 16px;
 }
 .team-card h3 {

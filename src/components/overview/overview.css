@@ -18,7 +18,7 @@
 }
 .ov-heading h1 {
   font-family: Archivo, system-ui, sans-serif;
-  font-weight: 400;
+  font-weight: 800;
   font-size: clamp(36px, 3.5vw, 58px);
   line-height: 1.15;
   margin: 8px 0 12px;
@@ -146,16 +146,20 @@
 .ov-section-heading h2 {
   font-family: Archivo, system-ui, sans-serif;
   font-size: 25px;
-  font-weight: 400;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   margin-top: 4px;
 }
 .ov-section-heading > a {
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 12px;
+  font-weight: 600;
   text-decoration: none;
-  color: var(--ws-green);
+  color: var(--gx-accent, var(--ws-green));
   white-space: nowrap;
-  padding-bottom: 3px;
 }
 .ov-section-heading > a:hover {
   text-decoration: underline;
@@ -492,7 +496,7 @@
 }
 .ov-rail-head h2 {
   font-family: Archivo, system-ui, sans-serif;
-  font-weight: 400;
+  font-weight: 700;
   font-size: 20px;
 }
 .ov-rail-head > span {
@@ -605,7 +609,7 @@
 .ov-stable-stats strong {
   display: block;
   font:
-    30px Archivo, system-ui, sans-serif;
+    700 30px Archivo, system-ui, sans-serif;
   color: var(--ws-green);
 }
 .ov-stable-stats span {
@@ -625,15 +629,24 @@
 }
 .ov-stable-grid h3 {
   font:
-    400 20px Archivo, system-ui, sans-serif;
+    700 20px Archivo, system-ui, sans-serif;
+  letter-spacing: -0.01em;
   margin-bottom: 16px;
 }
 .ov-stable-grid h3 a {
   float: right;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-top: -10px;
   font:
-    10px "Archivo",
+    600 12px "Archivo",
     sans-serif;
-  color: var(--ws-green);
+  color: var(--gx-accent, var(--ws-green));
+  text-decoration: none;
+}
+.ov-stable-grid h3 a:hover {
+  text-decoration: underline;
 }
 .ov-composer textarea {
   width: 100%;

@@ -8,7 +8,7 @@ import { useFormFavOverview } from "../components/overview/raceWatch";
 import type { DashOpen } from "../components/overview/DashboardDialogs";
 import type { OverviewRace, OverviewResult, RaceWhere } from "../components/stayblz-data/formfavApi";
 import { clock, pct, regionName } from "../components/stayblz-data/formfavUi";
-import { RaceMoneyPills } from "../components/stayblz-data/RaceMoney";
+import { RaceMoneyPills } from "../components/stayblz-data/RaceMoneyPills";
 import "../components/stayblz-data/stayblz-data.css";
 import { dateLabel } from "../components/racing/format";
 import { GettingStarted, InviteShareCard, SinceLastVisit } from "../components/overview/GrowthCards";

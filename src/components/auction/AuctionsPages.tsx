@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { zoneDateInput } from "../../appTime";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { useWorkspace } from "../../workspace";
@@ -31,9 +32,9 @@ const WHEN = [
 
 type WhenId = (typeof WHEN)[number]["id"];
 
-function localIso(now = new Date()) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+/** Today in Utah (app rule), so a sale turns "live"/"past" on Utah's date, not the device's. */
+function localIso() {
+  return zoneDateInput();
 }
 
 function saleWhen(sale: AuctionSale, today = localIso()) {

@@ -694,7 +694,7 @@ test("Entries & Results opens on every upcoming day and groups them by date", as
         kicker: style(".sd .cm-kicker"),
         dot: style(".sd .cm-pulse"),
         period: style(".sd .cm-hero h1 span"),
-        track: style(".sd .sd-ff-meeting .sd-track"),
+        track: style(".sd .sd-ff-meeting .sd-ff-kicker"),
       };
     });
   for (const width of [390, 768, 1280, 1440]) {

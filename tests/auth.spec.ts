@@ -347,7 +347,8 @@ test("failed logout reports the error and does not pretend the cookie session en
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.getByRole("button", { name: "Log out", exact: true }).click();
   await sure.getByRole("button", { name: "Log out", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText(
+  // The dashboard's own panels can show load notices (also role="alert"); look for the sign-out one.
+  await expect(page.getByRole("alert").filter({ hasText: "Sign-out could not be confirmed." })).toHaveText(
     "Sign-out could not be confirmed.",
   );
   await expect(page).toHaveURL(/\/dashboard$/);

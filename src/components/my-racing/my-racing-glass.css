@@ -264,3 +264,8 @@
 @media (prefers-reduced-motion: reduce) {
   .mrg *, .mrg *::before, .mrg *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
+/* The panel header above already names the section ("Following · Horses, families & people"); each panel's own
+   kicker + heading said it a second time (2026-12-17). Keep only the explanation under the header. */
+.mrg-panel-body > section > .mr-intro > :is(.ov-kicker, h2) { display: none; }
+.mrg-panel-body > section > .mr-intro { margin-top: 2px; }
+.mrg-panel-body > section > .mr-intro p { margin: 0; color: var(--gx-muted); font-size: 0.9rem; line-height: 1.6; max-width: 68ch; }

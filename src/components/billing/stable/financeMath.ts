@@ -1,6 +1,12 @@
+import { zoneDateInput } from "../../../appTime";
 /** Period math for the Barn office dashboard. Amounts stay in cents. Missing data stays missing. */
 
 export type PeriodId = "30" | "90" | "ytd" | "all";
+
+/** Today in Utah as a plain local Date at noon, so getFullYear/getMonth/getDate give the Utah date (app rule: Utah time). */
+export function utahToday() {
+  return new Date(`${zoneDateInput()}T12:00:00`);
+}
 
 export function isoDate(date: Date) {
   const pad = (n: number) => String(n).padStart(2, "0");

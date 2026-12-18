@@ -9,7 +9,7 @@ import { formFav, type IndexCode, type Meeting, type MeetingRace, type RaceWhere
 import { RaceDialog, StatsDialog } from "./formfavDialogs";
 import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
-import { RaceMoneyPills } from "./RaceMoney";
+import { RaceMoneyPills } from "./RaceMoneyPills";
 import AiLaunch from "../../ai/AiLaunch";
 import { usDistance } from "./usDistance";
 import {

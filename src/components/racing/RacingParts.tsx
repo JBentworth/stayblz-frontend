@@ -138,7 +138,7 @@ function GlassDate({ date, onChange, racingDates }: { date: string; onChange: (d
     const next = new Date(Date.UTC(year, monthNumber - 1 + step, 1));
     setMonth(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`);
   };
-  const monthName = new Date(month + "-01T12:00:00Z").toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+  const monthName = new Date(month + "-01T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   return (
     <div className="rc-date-pick" ref={box}>
       <button type="button" className="rc-date-btn" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((value) => !value)}>
@@ -196,7 +196,7 @@ export function DateNav({ date, onChange, racingDates }: { date: string; onChang
               aria-label={`${dateLabel(day)}${racingDates?.has(day) ? " (racing)" : ""}`}
               onClick={() => onChange(day)}
             >
-              <small>{new Date(day + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" })}</small>
+              <small>{new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })}</small>
               <strong>{Number(day.slice(8))}</strong>
             </button>
           </li>

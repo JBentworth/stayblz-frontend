@@ -73,6 +73,8 @@ async function mockApp(page: Page, { mine = true, papers = [] as Paper[], failLi
     const url = new URL(request.url());
     const path = url.pathname;
     const method = request.method();
+    // Production's switches for this area (since 2026-12-16 a missing switch means off).
+    if (path === "/api/features") return route.fulfill({ json: { registryFilings: true, registryDocumentCenter: true, breedConfirmation: true, ownershipStates: true } });
     if (path === "/api/auth/me" || path === "/api/auth/session")
       return route.fulfill({ json: { user: { id: ME, username: "rita", displayName: "Rita Archer", role: "member" } } });
     if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air", title: null, startsAt: null } });
@@ -121,12 +123,22 @@ async function mockApp(page: Page, { mine = true, papers = [] as Paper[], failLi
   return state;
 }
 
+
+/** Since 2026-12-15 the papers sit in "Registration & papers" → "Filings", both closed at first (open state is remembered). */
+async function openPapers(page: Page) {
+  const fold = page.getByRole("button", { name: /^Registration & papers/ });
+  if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
+  const row = page.getByRole("button", { name: "Filings", exact: true });
+  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
+  await page.getByRole("tab", { name: "Documents" }).click();
+}
+
 const PDF = Buffer.from("%PDF-1.7\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF");
 
 test("owner adds an expired Coggins with its PDF: saved, uploaded, flagged as expired", async ({ page }) => {
   const state = await mockApp(page);
   await page.goto(`/community/horses/${HORSE}`);
-  await page.getByRole("tab", { name: "Documents" }).click();
+  await openPapers(page);
   const card = page.locator("#papers");
   await expect(card.getByRole("heading", { name: "Papers & ID" })).toBeVisible();
   await expect(card).toContainText("Only the owners see these");
@@ -164,7 +176,7 @@ test("owner adds an expired Coggins with its PDF: saved, uploaded, flagged as ex
 test("microchip number alone; change it; delete only after confirming", async ({ page }) => {
   const state = await mockApp(page, { papers: [paper({ kind: "microchip", number: "985141000123456" })] });
   await page.goto(`/community/horses/${HORSE}`);
-  await page.getByRole("tab", { name: "Documents" }).click();
+  await openPapers(page);
   const card = page.locator("#papers");
   const row = card.locator(".cm-paper");
   await expect(row).toContainText("Microchip / ID");
@@ -217,7 +229,7 @@ test("microchip number alone; change it; delete only after confirming", async ({
 test("a failed load shows the error and Try again; other members never see the card", async ({ page }) => {
   const broken = await mockApp(page, { failLists: true, papers: [paper({ kind: "registration", number: "QH-5521873" })] });
   await page.goto(`/community/horses/${HORSE}`);
-  await page.getByRole("tab", { name: "Documents" }).click();
+  await openPapers(page);
   const card = page.locator("#papers");
   await expect(card.getByRole("alert")).toContainText("Horse papers are temporarily unavailable");
   broken.failLists = false;
@@ -243,7 +255,7 @@ test("phone: the card and the dialog fit a 375px screen in light and dark", asyn
   for (const theme of ["light", "dark"]) {
     await page.addInitScript((t) => localStorage.setItem("stayblz.theme", t), theme);
     await page.goto(`/community/horses/${HORSE}`);
-    await page.getByRole("tab", { name: "Documents" }).click();
+    await openPapers(page);
     const card = page.locator("#papers");
     await expect(card.locator(".cm-paper")).toContainText("CVI-NM-2026-000123");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

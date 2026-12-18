@@ -4,7 +4,7 @@ import { dateText, money, type Invoice, type Payment } from "../billingApi";
 import { api } from "../../../api";
 import { useFeatures } from "../../../features/flags";
 import { useStableBilling, type Client, type StableOverviewData } from "./stableBillingApi";
-import { bounds, dayOf, daysLate, inSpan, isoDate, monthKeys, priorBounds, type PeriodId } from "./financeMath";
+import { bounds, dayOf, daysLate, inSpan, isoDate, monthKeys, priorBounds, utahToday, type PeriodId } from "./financeMath";
 import "./finance.css";
 
 const PERIODS: { id: PeriodId; label: string }[] = [
@@ -66,7 +66,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
       return;
     }
     let gone = false;
-    const today = isoDate(new Date());
+    const today = isoDate(utahToday());
     fetchBank(billing.stableId).then((bank) => {
       if (gone || !bank) return;
       setAccounts(bank.accounts);
@@ -81,9 +81,9 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
     return () => { gone = true; };
   }, [bankOn, billing]);
 
-  const today = isoDate(new Date());
-  const span = bounds(period, new Date());
-  const prior = priorBounds(period, new Date());
+  const today = isoDate(utahToday());
+  const span = bounds(period, utahToday());
+  const prior = priorBounds(period, utahToday());
   const paidNow = sumPaid(payments, span.from, span.to);
   const paidBefore = prior && payments ? sumPaid(payments, prior.from, prior.to) : null;
   const bankNow = bankTxns ? cashFlow(bankTxns, span.from, span.to) : null;

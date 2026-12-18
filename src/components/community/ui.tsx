@@ -32,7 +32,7 @@ import {
 import { HorseShareBlock } from "./HorseShare";
 import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
-import { fmtDateTime } from "../../appTime";
+import { fmtDateTime, fmtDayOrDate } from "../../appTime";
 
 /* ============================== Icons ============================== */
 const I = {
@@ -533,7 +533,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           <span className="cm-result-text">
             <strong>{p.result.raceName || "Race"}</strong>
             <small>
-              {[p.result.track, new Date(`${p.result.raceDate}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }), usDistance(p.result.distance), surfaceText(p.result.surface)]
+              {[p.result.track, p.result.raceDate ? fmtDayOrDate(p.result.raceDate) : null, usDistance(p.result.distance), surfaceText(p.result.surface)]
                 .filter(Boolean)
                 .join(" · ")}
               {p.result.fieldSize ? ` · ${p.result.fieldSize} runners` : ""}

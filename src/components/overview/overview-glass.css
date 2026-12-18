@@ -40,6 +40,12 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  /* The gradient is painted only inside the text box, and tight letter-spacing pushes the last letter past it
+     ("Welcome back, Membe|r"): give the paint a little room without moving the text. */
+  padding-right: 0.08em;
+  margin-right: -0.08em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* ---------- Hero ---------- */
