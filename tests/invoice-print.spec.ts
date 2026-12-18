@@ -121,6 +121,38 @@ test.describe("iPhone", () => {
       expect(pdf[0]).not.toMatch(/Stayblz fee|you get|\$1\.50|\$48\.50/);
     });
 
+  // Real bills must not say "Test" once billing is live, and test ones always must: on the page, on paper and in the PDF.
+  for (const where of ["mine", "stable", "paylink"] as const)
+    test(`${where}: only a test bill says "Test"`, async ({ page }) => {
+      const paid = { status: "paid", paidAt: "2026-12-01T18:00:00Z", due: 0 };
+      const cases = [
+        { test: false, says: false },
+        { test: false, ...paid, says: false },
+        { test: true, says: true },
+        { test: true, ...paid, says: true },
+        // Not told (an older server, or no setting): never pass test money off as real.
+        { test: null, ...paid, says: true },
+      ];
+      for (const { says, ...over } of cases) {
+        const name = JSON.stringify(over);
+        await open(page, where, { inv: invoice(over) });
+        const sheet = page.locator(".bl-invoice");
+        await expect(sheet.getByText("Test", { exact: true }), name).toHaveCount(says ? 1 : 0);
+        await expect(sheet.getByText("No real money moved"), name).toHaveCount(says ? 1 : 0);
+
+        await button(page).click();
+        await expect.poll(async () => (await probe(page)).shared.length).toBe(1);
+        const pdf = (await readPdf(Uint8Array.from((await probe(page)).shared[0].bytes))).join(" ");
+        const paper = await print(page);
+        expect(paper.pages.map((p) => p.length > 0), `one page, not blank: ${name}`).toEqual([true]);
+        for (const text of [pdf, paper.pages[0].map((i) => i.text).join(" ")]) {
+          expect(text, name).toContain("$212.50");
+          if (says) expect(text, name).toContain("No real money moved");
+          else expect(text, name).not.toMatch(/\bTest\b|real money/);
+        }
+      }
+    });
+
   test("closing the share sheet changes nothing; the button works again", async ({ page }) => {
     await open(page, "mine");
     await page.evaluate(() => window.probe.refusals.push("AbortError"));

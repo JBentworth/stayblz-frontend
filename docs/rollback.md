@@ -2,7 +2,11 @@
 
 ## Compact race rows
 
-Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`. Runner rows on the race card are a short Equibase-style list with Stayblz colors, alternating shade, and clickable horse names. Morning line reads `mlOdds` / `ml_odds`. There is no schema. To take it down, revert this pull request. Main before the branch is `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`.
+Added 2026-12-18 on top of main `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`. Runner rows on the race card are a short Equibase-style list with Stayblz colors, alternating shade, and clickable horse names. Morning line reads `mlOdds` / `ml_odds`. Race Briefing still sends the track, date, and race number already on the page. There is no schema. To take it down, revert this pull request. Main before the branch is `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`.
+
+## Race briefing from the card
+
+Added 2026-12-18 on top of main `82a78b434946b22250c6d4b6c4dad4844e5397eb`. Race Briefing opened from a race, a horse, or Entries & Results sends the track, date, and race number already on that page. A horse name is sent only when that page shows one. The general Stayblz AI page, with no race in the address, lists published meetings instead of empty text fields. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `82a78b434946b22250c6d4b6c4dad4844e5397eb`.
 
 ## Claim Game value board
 

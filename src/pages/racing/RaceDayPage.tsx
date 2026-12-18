@@ -77,8 +77,8 @@ export default function RaceDayPage() {
             <Empty title="No races on this card yet" />
           ) : (
             <div className="rc-races">
-              {shown.map((race) => (
-                <RaceView key={race.id} race={race} compact={!selected && races.length > 1} />
+              {day && shown.map((race) => (
+                <RaceView key={race.id} race={race} compact={!selected && races.length > 1} card={{ track: day.track.name, date: day.date }} />
               ))}
             </div>
           )}
