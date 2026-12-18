@@ -4,7 +4,7 @@ import { DetailShell, DetailState, useDetail } from "./detail";
 import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
-import { Bar, Facts, Table, clock, label, n, pct, rateCols, text, type StatsTarget } from "./formfavUi";
+import { Bar, Facts, Table, clock, label, n, pct, rateCols, savedRacingNote, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
@@ -118,6 +118,12 @@ export function RaceDialog({
               />
             </p>
           </header>
+
+          {savedRacingNote(data) && (
+            <p className="cm-error" role="status">
+              {savedRacingNote(data)}
+            </p>
+          )}
 
           <nav className="cm-seg" aria-label="Race views">
             <button type="button" aria-pressed={view === "form"} onClick={() => setView("form")}>
@@ -239,7 +245,12 @@ export function PersonStatsView({
             Career: {n(career.totalStarts)} starts · {n(career.totalWins)} wins · {pct(career.winRate)} win · {pct(career.placeRate)} place
           </p>
         )}
-        {data?.noStats && <p className="sd-facts">FormFav has no career stats for this person.</p>}
+        {savedRacingNote(data) && (
+          <p className="cm-error" role="status">
+            {savedRacingNote(data)}
+          </p>
+        )}
+        {data?.noStats && <p className="sd-facts">FormFav has no career stats for this person. Counts below are from races Stayblz already saved.</p>}
         {data?.countryConfirmed === false && <span className="sd-pill">FormFav doesn't confirm where this person rides</span>}
         {career && (career.bestCondition || career.worstCondition) && (
           <p className="sd-facts">

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { dateLabel, ordinal } from "../racing/format";
 import { HorseDialog, codeLabel } from "../stayblz-data/FormFavLists";
 import { RaceDialog, StatsDialog } from "../stayblz-data/formfavDialogs";
-import { COUNTRIES, Toggles, regionName, type StatsTarget } from "../stayblz-data/formfavUi";
+import { COUNTRIES, Toggles, regionName, savedRacingNote, type StatsTarget } from "../stayblz-data/formfavUi";
 import type { Country, IndexCode, ListMeta, ListPage, RaceWhere } from "../stayblz-data/formfavApi";
 import PagedList from "../stayblz-data/PagedList";
 import type { RacingHorseRow, VirtualApi, VirtualMode } from "./api";
@@ -80,7 +80,9 @@ export default function RacingHorsesPanel({
       </div>}
       {meta && (
         <p className="sd-ff-coverage" role="note">
-          {meta.building ? (
+          {savedRacingNote(meta) ? (
+            savedRacingNote(meta)
+          ) : meta.building ? (
             <>
               Still gathering the last 30 days of racing, so this list may be short.{" "}
               <button type="button" className="cm-link" onClick={() => setAttempt((a) => a + 1)}>

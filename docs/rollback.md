@@ -2,7 +2,11 @@
 
 ## Claim Game value on the horse and claiming-value AI
 
-Added 2026-12-18 on top of main `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`. `/h/:id` reads `GET /api/public/horses/:id/claim-value` and shows the saved pedigree, sex, black type, earnings, sales, and risk flags. A gelding reads GELDING — NO BREEDING FUTURE. A missing record stays pending. Claim Game names a horse `Name (Sire × Dam, by Dam Sire)`. The sparkle posts `POST /api/ai/claim-value` with `entryId` when it is a uuid, plus `horseId`, `horseName`, `raceDate`, and `trackName`. The profile reads `stored` and `unavailable`. A missing saved row is `stored: false`. The AI draft for a missing row is 404 `claim_value_not_stored`. Missing tables are 503 `claim_value_unavailable`. The draft is labeled Draft for review and Not checked. The contract is `docs/claim-value.md`. There is no schema in this app and no notification sending. To take it down, revert this pull request. Main before the branch is `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`.
+Added 2026-12-18 on top of main `90d788914c696404c4b314ebf73df0feb0a3f805`. `/h/:id` reads `GET /api/public/horses/:id/claim-value` and shows the saved pedigree, sex, black type, earnings, sales, and risk flags. A gelding reads GELDING — NO BREEDING FUTURE. A missing record stays pending. Claim Game names a horse `Name (Sire × Dam, by Dam Sire)`. The sparkle posts `POST /api/ai/claim-value` with `entryId` when it is a uuid, plus `horseId`, `horseName`, `raceDate`, and `trackName`. The profile reads `stored` and `unavailable`. A missing saved row is `stored: false`. The AI draft for a missing row is 404 `claim_value_not_stored`. Missing tables are 503 `claim_value_unavailable`. The draft is labeled Draft for review and Not checked. The contract is `docs/claim-value.md`. There is no schema in this app and no notification sending. To take it down, revert this pull request. Main before the branch is `90d788914c696404c4b314ebf73df0feb0a3f805`.
+
+## Saved racing label
+
+Added 2026-12-18 on top of main `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`. Entries & Results, the race card, horse and people lists, racing horses, and the dashboard stay open when FormFav is off. A saved or stale answer says when that copy was stored. There is no schema. To take it down, revert this pull request. Main before this change, after the race briefing from the card, is `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`.
 
 ## Race briefing from the card
 

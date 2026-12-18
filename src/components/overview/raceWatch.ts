@@ -84,7 +84,6 @@ export function useFormFavOverview(track: string, version: number) {
         const s = await formFav.status();
         if (c.signal.aborted) return;
         setEnabled(s.enabled);
-        if (!s.enabled) return;
         const o = await formFav.overview({ track: track || undefined }, c.signal);
         if (c.signal.aborted) return;
         if (!o || !Array.isArray(o.upcoming) || !Array.isArray(o.results) || !o.leaders || !o.stakes)
