@@ -180,8 +180,8 @@ test("a missing model key stays pending and does not invent a draft", async ({ p
 test("the server without Stayblz AI stays empty", async ({ page }) => {
   await install(page, "missing");
   await page.goto("/ai");
-  await expect(page.getByRole("heading", { name: "Stayblz AI isn't on this server yet" })).toBeVisible();
-  await expect(page.getByText("No sample answers are shown.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stayblz AI is on the way" })).toBeVisible();
+  await expect(page.getByText("Nothing runs until it is turned on.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
 });
 

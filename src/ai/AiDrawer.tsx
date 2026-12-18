@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import ToolPanel from "./ToolPanel";
 import { useAi } from "./context";
 import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, hasSuite, toolById } from "./contract";
+import StayblzAiIcon from "./StayblzAiIcon";
 import "./ai.css";
 
 export default function AiDrawer() {
@@ -84,7 +85,7 @@ export function AskStayblz() {
   if (hidden || ai.drawer || ai.live !== true) return null;
   return (
     <button type="button" className="ai-ask gx-glass" onClick={ai.openCopilot}>
-      <span className="ai-pill" aria-hidden="true">AI</span>
+      <StayblzAiIcon size={28} />
       Ask Stayblz AI
     </button>
   );

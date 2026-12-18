@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { aiApi } from "./api";
-import { AI_BILLING, AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, cleanPrefill, hasSuite, isMissingRoute, paymentRequired, type AiStatus, type AiUsage, type ToolId } from "./contract";
+import { AI_BILLING, AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, cleanPrefill, hasSuite, isNotReady, paymentRequired, type AiStatus, type AiUsage, type ToolId } from "./contract";
 
 export type AiDrawer =
   | { kind: "copilot" }
@@ -76,7 +76,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
       })
       .catch((reason) => {
         if (gone) return;
-        if (isMissingRoute(reason)) {
+        if (isNotReady(reason)) {
           setLive(false);
           setStatus(null);
           setPhase("missing");

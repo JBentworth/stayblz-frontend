@@ -655,6 +655,20 @@ html[data-theme="dark"] .gx-layer,
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
   box-shadow: 0 6px 16px -6px var(--gx-accent);
 }
+.gx-soon {
+  flex: none;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-surface-2, transparent) 82%, transparent);
+  color: var(--gx-muted);
+  font-size: 0.58rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.is-collapsed .gx-sidebar .gx-soon { display: none; }
 .gx-label {
   flex: 1;
   min-width: 0;

@@ -1,5 +1,9 @@
 # Rollback
 
+## Race card redesign
+
+Added 2026-12-18 on top of main `09a3d526035d8bdae9922566ae9072561c611dd4`. The track race list and the race card use frosted rows and runner cards. Stayblz AI uses one sparkle mark. There is no schema. To take it down, revert this pull request. Main before the branch is `09a3d526035d8bdae9922566ae9072561c611dd4`.
+
 ## QA audit frontend
 
 Added 2026-12-18 on top of main `46d45b954cc0aa108b07edff958c403bd46a4c86`. Workbook failures stay visible, Stayblz AI and Claim Game hide until their status says they are on, the public shell no longer downloads the signed-in layout, and the status speed check waits for a click. There is no schema. To take it down, revert this pull request. Main before the branch is `46d45b954cc0aa108b07edff958c403bd46a4c86`.

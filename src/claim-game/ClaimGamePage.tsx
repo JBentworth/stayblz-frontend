@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { ApiError } from "../api";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import Board from "./Board";
 import Gate from "./Gate";
 import { CLAIM_GAME_PRICE, billingHref, subscriptionPrice, type ClaimStatus } from "./parse";
-import ValueExplainer, { IncludedToggle } from "./ValueExplainer";
+import { IncludedToggle } from "./ValueExplainer";
 import "./claim-game.css";
 
 type Phase = "loading" | "missing" | "error" | "ready";
@@ -35,7 +36,8 @@ export default function ClaimGamePage() {
         setPhase("ready");
         return;
       }
-      if (isMissingRoute(reason)) {
+      if (isMissingRoute(reason) || (reason instanceof ApiError && reason.status === 503)) {
+        setStatus(null);
         setPhase("missing");
         return;
       }
@@ -52,7 +54,7 @@ export default function ClaimGamePage() {
   const needsPayment = Boolean(payHref) && !status?.hasAccess && !complimentary;
   const showBoard = Boolean(status && (status.hasAccess || status.complimentary) && !needsPayment);
   const showPending = Boolean(status && !status.available && !showBoard && !needsPayment);
-  const showExplainer = phase === "error" || phase === "missing" || showPending;
+  const comingSoon = phase === "missing" || showPending;
   const price = status ? subscriptionPrice(status) : CLAIM_GAME_PRICE;
 
   return (
@@ -63,30 +65,23 @@ export default function ClaimGamePage() {
           {complimentary && phase === "ready" ? <p className="cg-comp gx-glass">Complimentary access</p> : null}
         </div>
         <h1>Claim Game</h1>
-        <p className="cg-lede">A claiming-race scouting board. Price tiers, a target stallion, a watchlist, and Virtual Stayblz tracking.</p>
+        {comingSoon ? null : <p className="cg-lede">A claiming-race scouting board. Price tiers, a target stallion, a watchlist, and Virtual Stayblz tracking.</p>}
         {showBoard && status ? <IncludedToggle price={price} complimentary={status.complimentary} /> : null}
       </header>
       {phase === "loading" ? <p className="cg-status" role="status">Opening Claim Game…</p> : null}
+      {comingSoon ? (
+        <section className="cg-empty gx-glass">
+          <p className="cg-micro">Coming soon</p>
+          <h2>Claim Game is on the way</h2>
+          <p className="cg-copy">It will be a claiming-race board for the horses the race office publishes. Nothing is listed until that board is on.</p>
+        </section>
+      ) : null}
       {phase === "error" ? (
         <section className="cg-empty gx-glass" role="alert">
           <h2>Claim Game didn't open</h2>
           <p className="cg-copy">{error}</p>
-          <button type="button" className="cg-quiet" onClick={() => void load()}>Try again</button>
         </section>
       ) : null}
-      {phase === "missing" ? (
-        <section className="cg-empty gx-glass">
-          <h2>Claim Game isn't on this server yet</h2>
-          <p className="cg-copy">The scouting board stays empty until Stayblz publishes claiming entries. No sample horses are shown.</p>
-        </section>
-      ) : null}
-      {phase === "ready" && showPending && status ? (
-        <section className="cg-empty gx-glass">
-          <h2>Claim Game isn't turned on yet</h2>
-          <p className="cg-copy">Stayblz hasn't opened Claim Game on this account yet. No sample horses are shown.</p>
-        </section>
-      ) : null}
-      {showExplainer ? <ValueExplainer price={price} /> : null}
       {phase === "ready" && !showBoard && !showPending ? (
         <Gate
           status={status ?? {
