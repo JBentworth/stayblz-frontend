@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { aiApi } from "./api";
 import { AI_BILLING, AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, cleanPrefill, hasSuite, isMissingRoute, paymentRequired, type AiStatus, type AiUsage, type ToolId } from "./contract";
 
@@ -8,7 +8,7 @@ export type AiDrawer =
   | { kind: "tool"; tool: ToolId; prefill: Record<string, string>; onApply?: (result: import("./contract").AiResult) => void }
   | null;
 
-type Phase = "loading" | "missing" | "error" | "ready";
+type Phase = "idle" | "loading" | "missing" | "error" | "ready";
 
 type AiContextValue = {
   phase: Phase;
@@ -40,19 +40,22 @@ export function useAiOptional(): AiContextValue | null {
 
 export function AiProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
-  const [phase, setPhase] = useState<Phase>("loading");
+  const { pathname } = useLocation();
+  const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [usage, setUsage] = useState<AiUsage | null>(null);
   const [usageState, setUsageState] = useState<AiContextValue["usageState"]>("idle");
   const [drawer, setDrawer] = useState<AiDrawer>(null);
   const [tick, setTick] = useState(0);
+  const drawerOpen = drawer !== null;
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
 
   useEffect(() => {
+    if (pathname !== "/ai" && !drawerOpen) return;
     let gone = false;
-    setPhase("loading");
+    setPhase((current) => (current === "ready" || current === "missing" || current === "error" ? current : "loading"));
     setError("");
     aiApi
       .status()
@@ -101,7 +104,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
     return () => {
       gone = true;
     };
-  }, [tick]);
+  }, [drawerOpen, pathname, tick]);
 
   useEffect(() => {
     if (!hasSuite(status) || status?.usage) return;

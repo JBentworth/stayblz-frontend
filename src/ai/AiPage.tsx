@@ -30,7 +30,7 @@ export default function AiPage() {
         </div>
         <p className="ai-lede">Six workflows for the barn. You review every draft before it is saved or sent.</p>
       </header>
-      {ai.phase === "loading" ? <p className="ai-status" role="status">Opening Stayblz AI…</p> : null}
+      {ai.phase === "idle" || ai.phase === "loading" ? <p className="ai-status" role="status">Opening Stayblz AI…</p> : null}
       {ai.phase === "error" ? (
         <section className="ai-card gx-glass" role="alert">
           <h2>Stayblz AI didn't open</h2>

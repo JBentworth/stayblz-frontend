@@ -280,6 +280,25 @@
 
 .sc-actions .ai-launch,
 .st-head-actions .ai-launch { flex: 1 1 auto; justify-content: center; }
+.sc-tools .ai-launch { flex: 0 1 auto; order: 2; }
+@media (max-width: 767px) {
+  .sc-tools .ai-launch {
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+    gap: 0;
+  }
+  .sc-tools .ai-launch .ai-pill {
+    font-size: 0.62rem;
+    min-height: 22px;
+  }
+}
 .sd-ff-races button.ai-launch {
   width: calc(100% - 16px);
   margin: 0 8px 8px;

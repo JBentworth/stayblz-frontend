@@ -150,6 +150,19 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
             {following ? "Following" : "Follow"}
           </button>
           <button type="button" className="sc-text-btn sc-tool-share" aria-label="Share this catalog" onClick={onShare}>Share</button>
+          <AiLaunch
+            tool="sale-hip"
+            label="Analyze Hip with AI"
+            prefill={{
+              hip: page.hip,
+              horse: page.title,
+              sire: page.pedigree.sire.name,
+              dam: page.pedigree.dam.name,
+              sale: page.saleName,
+              consignor: page.consignor,
+              source: "sale-catalog",
+            }}
+          />
           <div className="sc-overflow">
             <button type="button" className="sc-text-btn sc-more-btn" aria-label="More actions" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((open) => !open)}>•••</button>
             {more && (
@@ -160,19 +173,6 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           </div>
         </div>
         {followNote && <p className="sc-follow-note" role="status">{followNote}</p>}
-        <AiLaunch
-          tool="sale-hip"
-          label="Analyze Hip with AI"
-          prefill={{
-            hip: page.hip,
-            horse: page.title,
-            sire: page.pedigree.sire.name,
-            dam: page.pedigree.dam.name,
-            sale: page.saleName,
-            consignor: page.consignor,
-            source: "sale-catalog",
-          }}
-        />
       </div>
       <div className="sc-brand">
         <Brand />

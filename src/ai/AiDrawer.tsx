@@ -42,7 +42,7 @@ export default function AiDrawer() {
           {ai.status?.complimentary ? <span className="ai-pill">Complimentary access</span> : null}
           <button ref={closeRef} type="button" className="ai-quiet" onClick={ai.closeDrawer}>Close</button>
         </header>
-        {ai.phase === "loading" ? (
+        {ai.phase === "idle" || ai.phase === "loading" ? (
           <p className="ai-status" role="status">Opening Stayblz AI…</p>
         ) : ai.phase === "missing" || (ai.status && !ai.status.available && !ai.status.complimentary) ? (
           <section className="ai-card">
