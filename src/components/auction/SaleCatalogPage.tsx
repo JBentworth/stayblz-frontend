@@ -6,6 +6,7 @@ import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { followsApi } from "../racing/follows";
+import AiLaunch from "../../ai/AiLaunch";
 import { money, resultPhrase, showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
@@ -149,6 +150,19 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
             {following ? "Following" : "Follow"}
           </button>
           <button type="button" className="sc-text-btn sc-tool-share" aria-label="Share this catalog" onClick={onShare}>Share</button>
+          <AiLaunch
+            tool="sale-hip"
+            label="Analyze Hip with AI"
+            prefill={{
+              hip: page.hip,
+              horse: page.title,
+              sire: page.pedigree.sire.name,
+              dam: page.pedigree.dam.name,
+              sale: page.saleName,
+              consignor: page.consignor,
+              source: "sale-catalog",
+            }}
+          />
           <div className="sc-overflow">
             <button type="button" className="sc-text-btn sc-more-btn" aria-label="More actions" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((open) => !open)}>•••</button>
             {more && (

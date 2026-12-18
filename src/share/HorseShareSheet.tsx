@@ -6,6 +6,7 @@ import { prefersNativeShare, type ShareNetwork } from "./links";
 import { horseShareLine, horseShareUrl, type HorseSharePreview } from "./horseLinks";
 import { recordHorseShare } from "./recordHorseShare";
 import { ShareMark } from "./shareMarks";
+import AiLaunch from "../ai/AiLaunch";
 import "./horse-share.css";
 
 const CHANNELS: { id: ShareNetwork; label: string }[] = [
@@ -156,6 +157,11 @@ export default function HorseShareSheet({
           </div>
 
           {note && <p className="hs-note" role="status">{note}</p>}
+          <AiLaunch
+            tool="listing"
+            label="AI Listing & Update"
+            prefill={{ horse: horse.name, horseId: horse.id, sire: horse.sire, dam: horse.dam, kind: "listing", source: "horse-share" }}
+          />
           {onFeed && (
             <button type="button" className="hs-feed" onClick={onFeed}>Post to the Feed</button>
           )}

@@ -6,6 +6,7 @@ import { conditionLabels, currencySymbol, odds, ordinal, payout, raceFacts, race
 import type { Race, Runner } from "./types";
 import "./racing.css";
 import SaddleTowel from "../SaddleTowel";
+import AiLaunch from "../../ai/AiLaunch";
 
 export const racingLinks = [
   { to: "/dashboard", label: "Overview" },
@@ -242,6 +243,7 @@ export function RaceView({ race, compact = false }: { race: Race; compact?: bool
             </span>
           </p>
           {race.conditions && <p className="rc-conditions">{race.conditions}</p>}
+          <AiLaunch tool="race-briefing" label="AI Race Briefing" prefill={{ race: raceTitle(race), raceId: race.id, source: "entries-results" }} />
         </div>
       </header>
       {!runners.length ? (

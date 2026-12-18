@@ -1,0 +1,91 @@
+import { useEffect, useId, useRef } from "react";
+import { Link, useLocation } from "react-router-dom";
+import ToolPanel from "./ToolPanel";
+import { useAi } from "./context";
+import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, hasSuite, toolById } from "./contract";
+import "./ai.css";
+
+export default function AiDrawer() {
+  const ai = useAi();
+  const { pathname } = useLocation();
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const drawer = ai.drawer;
+  const closeDrawer = ai.closeDrawer;
+
+  useEffect(() => {
+    if (!drawer) return;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeDrawer();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [closeDrawer, drawer]);
+
+  if (!drawer) return null;
+  const entitled = hasSuite(ai.status);
+  const onPage = pathname === "/ai";
+  const tool = drawer.kind === "copilot" ? "barn-copilot" : drawer.tool;
+  const prefill = drawer.kind === "tool" ? drawer.prefill : {};
+  const onApply = drawer.kind === "tool" ? drawer.onApply : undefined;
+
+  return (
+    <>
+      <button type="button" className="ai-scrim" aria-label="Close Stayblz AI" onClick={ai.closeDrawer} />
+      <aside className="ai-drawer gx-glass" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <header className="ai-drawer-head">
+          <div>
+            <p className="ai-micro">Stayblz AI</p>
+            <h2 id={titleId}>{drawer.kind === "copilot" ? "Barn Copilot" : toolById(tool)?.label}</h2>
+          </div>
+          {ai.status?.complimentary ? <span className="ai-pill">Complimentary access</span> : null}
+          <button ref={closeRef} type="button" className="ai-quiet" onClick={ai.closeDrawer}>Close</button>
+        </header>
+        {ai.phase === "idle" || ai.phase === "loading" ? (
+          <p className="ai-status" role="status">Opening Stayblz AI…</p>
+        ) : ai.phase === "missing" || (ai.status && !ai.status.available && !ai.status.complimentary) ? (
+          <section className="ai-card">
+            <p className="ai-status">{ai.phase === "missing" ? "Stayblz AI isn't on this server yet." : "Stayblz AI isn't turned on yet."}</p>
+          </section>
+        ) : !entitled ? (
+          <section className="ai-card">
+            <p className="ai-micro">Stayblz AI</p>
+            <p className="ai-price">{ai.status?.priceLabel || AI_PRICE}</p>
+            <p className="ai-copy">
+              {ai.status?.priceLabel || AI_PRICE} includes {ai.status?.includedRuns || AI_INCLUDED_RUNS} runs a month, then {ai.status?.overageLabel || AI_OVERAGE} a run. Cancel anytime.
+            </p>
+            {onPage ? (
+              <p className="ai-copy">Use the agreement on this page to start.</p>
+            ) : (
+              <Link className="ai-go" to="/ai" onClick={ai.closeDrawer}>Unlock Stayblz AI</Link>
+            )}
+          </section>
+        ) : (
+          <ToolPanel
+            key={`${tool}:${JSON.stringify(prefill)}`}
+            tool={tool}
+            prefill={prefill}
+            configured={ai.status?.configured ?? null}
+            onApply={onApply}
+            onPayment={ai.goToBilling}
+            onUsage={ai.noteUsage}
+          />
+        )}
+      </aside>
+    </>
+  );
+}
+
+export function AskStayblz() {
+  const ai = useAi();
+  const { pathname } = useLocation();
+  const hidden = /^\/(messages|team-messages)\/[^/]+$/.test(pathname) || /^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname);
+  if (hidden || ai.drawer) return null;
+  return (
+    <button type="button" className="ai-ask gx-glass" onClick={ai.openCopilot}>
+      <span className="ai-pill" aria-hidden="true">AI</span>
+      Ask Stayblz AI
+    </button>
+  );
+}

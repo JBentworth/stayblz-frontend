@@ -37,6 +37,8 @@ import { PADDOCK_NAME } from "./paddock/brand";
 import { useActiveCall } from "./paddock/engine/store";
 import { VERSION_LABEL, VERSION_TITLE } from "../version";
 import "./updates/updates.css";
+import { AiProvider } from "../ai/context";
+import AiDrawer, { AskStayblz } from "../ai/AiDrawer";
 import BackButton from "./ui/BackButton";
 import { useConfirm } from "./ui/Confirm";
 import DialogHead from "./ui/DialogHead";
@@ -133,6 +135,12 @@ const ClaimIcon = () => (
     <path d="M8 4h8a1 1 0 0 1 1 1v2H7V5a1 1 0 0 1 1-1z" />
     <path d="M7 7h10l-1 13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1L7 7z" />
     <path d="M10 11h4" />
+  </svg>
+);
+const AiIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M12 3.2 13.2 7.4 17.4 8.6 13.2 9.8 12 14l-1.2-4.2L6.6 8.6l4.2-1.2z" />
+    <path d="M18 13.5 18.7 16 21.2 16.7 18.7 17.4 18 19.9 17.3 17.4 14.8 16.7 17.3 16z" />
   </svg>
 );
 const AuctionIcon = () => (
@@ -290,6 +298,7 @@ const GROUPS = [
       { to: "/marketplace", label: "Marketplace", icon: <MarketIcon /> },
       { to: "/stallions", label: "Stallions", icon: <StallionIcon /> },
       { to: "/auctions", label: "Auctions", icon: <AuctionIcon /> },
+      { to: "/ai", label: "Stayblz AI", icon: <AiIcon />, ai: true },
       { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon />, pro: true },
       { to: "/tv", label: TV_NAME, icon: <TvIcon /> },
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
@@ -579,6 +588,7 @@ export default function Layout() {
             >
               <span className="gx-nav-icon">{item.icon}</span>
               <span className="gx-label">{item.label}</span>
+              {"ai" in item && item.ai ? <span className="ai-nav-pill" aria-hidden="true">AI</span> : null}
               {"pro" in item && item.pro ? <span className="cg-nav-pro" aria-hidden="true">PRO</span> : null}
               {badge(navBadge[item.to])}
             </Link>
@@ -668,6 +678,7 @@ export default function Layout() {
   const isApp = APP_PAGE(path);
 
   return (
+    <AiProvider>
     <div
       data-theme={isDark ? "dark" : "light"}
       className={[
@@ -1065,7 +1076,10 @@ export default function Layout() {
           </div>
         </Modal>
       )}
+      <AskStayblz />
+      <AiDrawer />
     </div>
+    </AiProvider>
   );
 }
 
