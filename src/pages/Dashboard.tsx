@@ -7,7 +7,7 @@ import YourHorsesPanel from "../components/overview/YourHorsesPanel";
 import { useFormFavOverview } from "../components/overview/raceWatch";
 import type { DashOpen } from "../components/overview/DashboardDialogs";
 import type { OverviewRace, OverviewResult, RaceWhere } from "../components/stayblz-data/formfavApi";
-import { clock, pct, regionName } from "../components/stayblz-data/formfavUi";
+import { clock, pct, regionName, savedRacingNote } from "../components/stayblz-data/formfavUi";
 import { RaceMoneyPills } from "../components/stayblz-data/RaceMoneyPills";
 import "../components/stayblz-data/stayblz-data.css";
 import { dateLabel } from "../components/racing/format";
@@ -153,7 +153,7 @@ export default function Dashboard() {
 
   const empty = loading
     ? "Loading race data…"
-    : disabled
+    : disabled && !data
       ? "Race data isn't available right now."
       : !data && race.error
         ? "Race data is unavailable. Use Refresh to try again."
@@ -334,8 +334,11 @@ export default function Dashboard() {
   };
 
   const updated = data?.updatedAt ? fmtTime(data.updatedAt, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : null;
-  const statusError = !!race.error || disabled;
-  const statusText = disabled
+  const statusError = (!data && !!race.error) || (disabled && !data);
+  const savedNote = savedRacingNote(data);
+  const statusText = savedNote
+    ? savedNote
+    : disabled
     ? "Race data isn't available right now."
     : race.error
       ? `${race.error}${data ? " Showing the last race data loaded." : ""}`

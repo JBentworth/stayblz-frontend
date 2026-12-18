@@ -29,6 +29,21 @@ export type StatsTarget =
   | { kind: "runner"; id: number; name: string }
   | { kind: "track"; slug: string; name: string; code: RaceCode; country: string };
 
+/** Honest line for a copy Stayblz kept because live FormFav did not answer. */
+export function savedRacingNote(data: { saved?: boolean; stale?: boolean; savedAt?: string | null } | null | undefined) {
+  if (!data?.saved && !data?.stale) return null;
+  const when = data.savedAt ? new Date(data.savedAt) : null;
+  const label = when && !Number.isNaN(when.getTime()) ? when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : null;
+  if (data.saved) {
+    return label
+      ? `Showing saved racing data from ${label}. Live FormFav isn't available, so this may be behind.`
+      : "Showing saved racing data. Live FormFav isn't available, so this may be behind.";
+  }
+  return label
+    ? `Showing the last copy loaded at ${label}. Live FormFav didn't answer.`
+    : "Showing the last copy loaded on this server. Live FormFav didn't answer.";
+}
+
 export const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0)}%`);
 export const n = (v: unknown) => (typeof v === "number" ? v.toLocaleString() : "—");
 export const text = (v: unknown) => (typeof v === "string" && v ? v : "—");
