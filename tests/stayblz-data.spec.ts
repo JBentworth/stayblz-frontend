@@ -550,7 +550,48 @@ test("FormFav errors and a missing key show friendly messages", async ({ page })
   await expect(page.getByText("FormFav data isn't available right now")).toBeVisible();
 });
 
-test("FormFav tab fits a phone screen", async ({ page }) => {
+test("FormFav tab fits a phone screen", async ({ page, browser, baseURL }) => {
+  // From and To stack in one full-width column on phones up to 560px wide, so each date stays readable next to its
+  // calendar button. A touch screen, as on a real phone (fields there use 16px text). The browser's own calendar
+  // popup is drawn by the browser or phone and isn't checked here.
+  for (const width of [320, 360, 390, 430, 560]) {
+    const phone = await browser.newContext({ baseURL, viewport: { width, height: 760 }, isMobile: true, hasTouch: true, timezoneId: "America/Denver" });
+    const tab = await phone.newPage();
+    const requests = await mockFormFav(tab);
+    await tab.goto("/stayblz-data");
+    const from = tab.getByRole("textbox", { name: "From", exact: true });
+    const to = tab.getByRole("textbox", { name: "To", exact: true });
+    await expect(tab.getByRole("button", { name: /Del Mar/ }).first()).toBeVisible();
+    const clientWidth = await tab.evaluate(() => document.documentElement.clientWidth);
+    // The field boxes (label and date together), and the date inputs inside them.
+    const a = (await tab.locator(".sd-ff-days .cm-select").filter({ has: from }).boundingBox())!;
+    const b = (await tab.locator(".sd-ff-days .cm-select").filter({ has: to }).boundingBox())!;
+    for (const box of [a, b, (await from.boundingBox())!, (await to.boundingBox())!]) {
+      expect(box.x, `${width}px`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${width}px`).toBeLessThanOrEqual(clientWidth);
+    }
+    for (const input of [from, to]) expect((await input.boundingBox())!.width, `${width}px`).toBeGreaterThanOrEqual(180);
+    expect(Math.abs(a.x - b.x), `${width}px: From and To line up`).toBeLessThanOrEqual(1);
+    expect(b.y, `${width}px: To sits under From`).toBeGreaterThanOrEqual(a.y + a.height);
+    expect(await tab.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
+    // The meetings still follow the toolbar.
+    const toolbar = (await tab.locator(".sd-ff-toolbar").first().boundingBox())!;
+    const meeting = tab.getByRole("button", { name: /Del Mar/ }).first();
+    await meeting.scrollIntoViewIfNeeded();
+    await expect(meeting).toBeInViewport();
+    const scrolled = await tab.evaluate(() => window.scrollY);
+    expect((await meeting.boundingBox())!.y + scrolled, `${width}px`).toBeGreaterThan(toolbar.y + toolbar.height);
+    // Choosing a day and Single day still work.
+    await tab.getByRole("button", { name: "Single day" }).click();
+    await expect(tab.getByRole("button", { name: "Single day" })).toHaveCount(0);
+    await expect(tab.getByRole("status").filter({ hasText: "3 meetings" })).toBeVisible();
+    const day = shift(today(), 1);
+    await from.fill(day);
+    await expect.poll(() => requests.at(-1), `${width}px`).toBe(`/api/stayblz-data/formfav/meetings?from=${day}&to=${day}&${ALL}`);
+    await expect(to).toHaveValue(day);
+    await phone.close();
+  }
+
   await mockFormFav(page);
   await page.setViewportSize({ width: 360, height: 760 });
   await page.goto("/stayblz-data");

@@ -225,7 +225,7 @@
   .sd-horse-head { flex-direction: column; align-items: flex-start; }
   .sd-ff-toolbar .cm-select { flex: 1 1 140px; }
   .sd-ff-toolbar .cm-select select, .sd-ff-toolbar .cm-select input { flex: 1; }
-  .sd-ff-days { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .sd-ff-days { flex: 1 1 100%; display: grid; grid-template-columns: 1fr; }
   .sd-ff-days .cm-select { gap: 4px; padding-left: 10px; }
   .sd-ff-days .cm-select input { width: 100%; padding: 0 2px; font-size: 0.8rem; }
   .sd-ff-days > button { grid-column: 1 / -1; }
@@ -235,7 +235,6 @@
 }
 
 @media (max-width: 400px) {
-  .sd-ff-days { grid-template-columns: 1fr; }
   .sd-ff-filter .cm-seg button { padding: 0 6px; font-size: 0.78rem; }
 }
 
