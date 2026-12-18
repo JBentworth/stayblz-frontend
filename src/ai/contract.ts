@@ -264,7 +264,7 @@ export function parseResult(value: unknown): AiResult | null {
   if (!root) return null;
   const obj = record(root.result) ?? record(root.draft) ?? root;
   const title = text(obj.title ?? obj.headline);
-  const summary = text(obj.summary ?? obj.body ?? obj.text ?? obj.draftText);
+  const summary = text(obj.summary ?? obj.briefing ?? obj.body ?? obj.text ?? obj.draftText);
   const sections: AiResult["sections"] = [];
   const rawSections = obj.sections ?? obj.blocks;
   if (Array.isArray(rawSections)) {
@@ -285,6 +285,12 @@ export function parseResult(value: unknown): AiResult | null {
       if (line) bullets.push(line);
     }
   }
+  if (Array.isArray(obj.angles)) {
+    for (const row of obj.angles) {
+      const line = text(row);
+      if (line && !bullets.includes(line)) bullets.push(line);
+    }
+  }
   const lines: AiLine[] = [];
   const rawLines = obj.lines ?? obj.items;
   if (Array.isArray(rawLines)) {
@@ -298,6 +304,12 @@ export function parseResult(value: unknown): AiResult | null {
     for (const row of obj.warnings) {
       const line = text(row);
       if (line) warnings.push(line);
+    }
+  }
+  if (Array.isArray(obj.notChecked)) {
+    for (const row of obj.notChecked) {
+      const line = text(row);
+      if (line && !warnings.includes(line)) warnings.push(line);
     }
   }
   const usage = parseUsage(root.usage ?? obj.usage);

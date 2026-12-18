@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { aiApi } from "./api";
+import RacePicker from "./RacePicker";
+import { raceBriefingBody, raceContext, raceContextLine } from "./raceBrief";
 import {
   MISSING_WORKFLOW_COPY,
   TOOLS,
@@ -45,6 +47,8 @@ const FIELDS: Record<ToolId, { key: string; label: string; multiline?: boolean }
     { key: "dam", label: "Dam" },
   ],
 };
+
+const briefPosts = new Map<string, Promise<AiResult | null>>();
 
 function canRun(tool: ToolId, values: Record<string, string>): boolean {
   const has = (key: string) => Boolean(values[key]?.trim());
@@ -165,7 +169,57 @@ export default function ToolPanel({
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
   const [result, setResult] = useState<AiResult | null>(null);
-  const ready = canRun(tool, values);
+  const [picked, setPicked] = useState<Record<string, string> | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const seeded = tool === "race-briefing" ? raceContext(prefill) : null;
+  const context = seeded ?? (picked ? raceContext(picked) : null);
+  const briefBody = context && configured !== false ? raceBriefingBody(context) : null;
+  const briefKey = briefBody ? `${attempt}:${JSON.stringify(briefBody)}` : "";
+  const ready = tool === "race-briefing" ? false : canRun(tool, values);
+  const payRef = useRef(onPayment);
+  const usageRef = useRef(onUsage);
+  payRef.current = onPayment;
+  usageRef.current = onUsage;
+
+  useEffect(() => {
+    if (!briefKey) return;
+    const body = JSON.parse(briefKey.slice(briefKey.indexOf(":") + 1)) as Record<string, unknown>;
+    let gone = false;
+    setBusy(true);
+    setError("");
+    setPending("");
+    setResult(null);
+    const existing = briefPosts.get(briefKey);
+    const promise = existing ?? aiApi.run("race-briefing", body);
+    if (!existing) {
+      briefPosts.set(briefKey, promise);
+      window.setTimeout(() => {
+        if (briefPosts.get(briefKey) === promise) briefPosts.delete(briefKey);
+      }, 1500);
+    }
+    promise
+      .then((next) => {
+        if (gone) return;
+        if (!next) setPending("Stayblz AI returned no briefing. Nothing was added.");
+        else {
+          setResult(next);
+          usageRef.current(next.usage);
+        }
+      })
+      .catch((reason: unknown) => {
+        if (gone) return;
+        if (paymentRequired(reason)) payRef.current();
+        else if (isUnconfigured(reason)) setPending(UNCONFIGURED_COPY);
+        else if (isMissingRoute(reason)) setPending(MISSING_WORKFLOW_COPY);
+        else setError(reason instanceof Error ? reason.message : "Stayblz AI could not run.");
+      })
+      .finally(() => {
+        if (!gone) setBusy(false);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [briefKey]);
 
   async function run() {
     if (!ready || busy) return;
@@ -229,7 +283,11 @@ export default function ToolPanel({
             <button type="button" aria-pressed={kind === "syndicate"} onClick={() => setKind("syndicate")}>Syndicate update</button>
           </div>
         ) : null}
-        {FIELDS[tool].map((field) => (
+        {tool === "race-briefing" && context ? (
+          <p className="ai-copy">{raceContextLine(context)}</p>
+        ) : null}
+        {tool === "race-briefing" && !context ? <RacePicker onPick={setPicked} /> : null}
+        {tool === "race-briefing" ? null : FIELDS[tool].map((field) => (
           <label key={field.key} className="ai-field">
             <span className="ai-micro">{field.label}</span>
             {field.multiline ? (
@@ -239,9 +297,20 @@ export default function ToolPanel({
             )}
           </label>
         ))}
-        <button type="button" className="ai-go" disabled={!ready || busy} onClick={() => void run()}>
-          {busy ? "Running…" : "Run Stayblz AI"}
-        </button>
+        {tool === "race-briefing" && !seeded && picked ? (
+          <button type="button" className="ai-quiet" onClick={() => { setPicked(null); setResult(null); setError(""); setPending(""); }}>
+            Choose another race
+          </button>
+        ) : null}
+        {tool === "race-briefing" ? (
+          busy ? <p className="ai-status" role="status">Writing the race briefing…</p> : context && configured !== false && (error || pending) ? (
+            <button type="button" className="ai-quiet" onClick={() => setAttempt((value) => value + 1)}>Try again</button>
+          ) : null
+        ) : (
+          <button type="button" className="ai-go" disabled={!ready || busy} onClick={() => void run()}>
+            {busy ? "Running…" : "Run Stayblz AI"}
+          </button>
+        )}
         {error ? <p className="ai-alert" role="alert">{error}</p> : null}
         {pending ? <p className="ai-status" role="status">{pending}</p> : null}
       </section>
@@ -259,7 +328,7 @@ export function prefillFor(tool: ToolId, params: URLSearchParams): Record<string
   }
   const kind = params.get("kind");
   if (kind === "listing" || kind === "syndicate") bag.kind = kind;
-  for (const key of ["stallionId", "horseId", "raceId", "source"]) {
+  for (const key of ["stallionId", "horseId", "raceId", "source", "raceNumber", "mode", "distance", "raceClass", "surface", "runners"]) {
     const value = params.get(key);
     if (value) bag[key] = value;
   }
