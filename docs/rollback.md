@@ -2,7 +2,11 @@
 
 ## Google sign-in and device passkeys
 
-Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`, then brought up to main `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`. Sign-in can offer Continue with Google and a device passkey (Face ID, fingerprint, or Windows Hello). Account → Security can add and remove a passkey. No face image is stored. The buttons stay hidden until `GET /api/auth/providers` says they are on. The contract is `docs/auth-providers.md`. There is no schema in this app. To take it down, revert this pull request. Main before this update is `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`.
+Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`, then brought up to main `90d788914c696404c4b314ebf73df0feb0a3f805`. Sign-in can offer Continue with Google and a device passkey (Face ID, fingerprint, or Windows Hello). Account → Security can add and remove a passkey. No face image is stored. The buttons stay hidden until `GET /api/auth/providers` says they are on. The contract is `docs/auth-providers.md`. There is no schema in this app. To take it down, revert this pull request. Main before this update is `90d788914c696404c4b314ebf73df0feb0a3f805`.
+
+## Saved racing label
+
+Added 2026-12-18 on top of main `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`. Entries & Results, the race card, horse and people lists, racing horses, and the dashboard stay open when FormFav is off. A saved or stale answer says when that copy was stored. There is no schema. To take it down, revert this pull request. Main before this change, after the race briefing from the card, is `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`.
 
 ## Race briefing from the card
 

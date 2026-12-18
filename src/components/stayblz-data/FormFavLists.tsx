@@ -4,7 +4,7 @@ import { dateLabel, ordinal } from "../racing/format";
 import { DetailShell, DetailState, useDetail } from "./detail";
 import { formFav, type HorseRow, type HorseStart, type IndexCode, type ListMeta, type ListPage, type PersonRow, type RaceWhere } from "./formfavApi";
 import { RaceDialog, RunnerStatsView } from "./formfavDialogs";
-import { COUNTRIES, Table, Toggles, clock, listParam, listValue, n, pct, regionName, type StatsTarget } from "./formfavUi";
+import { COUNTRIES, Table, Toggles, clock, listParam, listValue, n, pct, regionName, savedRacingNote, type StatsTarget } from "./formfavUi";
 import PagedList from "./PagedList";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { OlderHorseDialog, OlderHorses, OlderPeople } from "./OlderResults";
@@ -40,7 +40,9 @@ function Coverage({ meta, noun, onRefresh }: { meta: ListMeta | null; noun: stri
   if (!meta) return null;
   return (
     <p className="sd-ff-coverage" role="note">
-      {meta.building ? (
+      {savedRacingNote(meta) ? (
+        savedRacingNote(meta)
+      ) : meta.building ? (
         <>
           Still gathering the last 30 days of racing, so this list may be short.{" "}
           <button type="button" className="cm-link" onClick={onRefresh}>
