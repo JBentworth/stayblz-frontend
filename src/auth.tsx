@@ -22,6 +22,8 @@ interface AuthState {
   loading: boolean;
   restoreError: string;
   login: (username: string, password: string, remember?: boolean) => Promise<User>;
+  /** A passkey (or any in-page sign-in) already set the session cookie. */
+  finishSignIn: (user: User, token?: string | null) => void;
   /** Signs out this device, or every device when `everywhere` is true. */
   logout: (everywhere?: boolean) => Promise<void>;
   acceptUser: (user: User | null) => void;
@@ -126,6 +128,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void restore();
     return () => controller.abort();
   }, []);
+  const finishSignIn = useCallback((next: User, token?: string | null) => {
+    ++epoch.current;
+    setToken(token ?? null);
+    rememberSession(true);
+    markPass();
+    setUser(next);
+    setRestoreError("");
+  }, []);
   const acceptUser = useCallback((next: User | null) => {
     ++epoch.current;
     setToken(null);
@@ -148,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       loading,
       restoreError,
+      finishSignIn,
       login: async (username, password, remember = true) => {
         const start = ++epoch.current;
         const response = await api.post<{ user: User; token?: string }>(
@@ -178,7 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       acceptUser,
     }),
-    [user, loading, restoreError, acceptUser],
+    [user, loading, restoreError, acceptUser, finishSignIn],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

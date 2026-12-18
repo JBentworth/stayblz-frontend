@@ -1,5 +1,9 @@
 # Rollback
 
+## Google sign-in and device passkeys
+
+Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`. Sign-in can offer Continue with Google and a device passkey (Face ID, fingerprint, or Windows Hello). Account → Security can add and remove a passkey. No face image is stored. The buttons stay hidden until `GET /api/auth/providers` says they are on. The contract is `docs/auth-providers.md`. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`.
+
 ## Race card redesign
 
 Added 2026-12-18 on top of main `09a3d526035d8bdae9922566ae9072561c611dd4`. The track race list and the race card use frosted rows and runner cards. Stayblz AI uses one sparkle mark. There is no schema. To take it down, revert this pull request. Main before the branch is `09a3d526035d8bdae9922566ae9072561c611dd4`.

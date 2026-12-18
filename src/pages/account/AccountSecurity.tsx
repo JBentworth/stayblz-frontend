@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { useAuth } from "../../auth";
+import PasskeySettings from "../../components/account/PasskeySettings";
 import TwoStepSettings from "../../components/account/TwoStepSettings";
 import ViewAsSettings from "../../components/account/ViewAsSettings";
 import AccountHeader from "./AccountNav";
@@ -111,9 +112,10 @@ function Devices() {
 export default function AccountSecurity() {
   return (
     <>
-      <AccountHeader title="Security" intro="Your password, 2-step login and signed-in devices." />
+      <AccountHeader title="Security" intro="Your password, device sign-in, 2-step login and signed-in devices." />
       <div className="acct-sections">
         <TwoStepSettings />
+        <PasskeySettings />
         <ChangePassword />
         <Devices />
         <ViewAsSettings />
