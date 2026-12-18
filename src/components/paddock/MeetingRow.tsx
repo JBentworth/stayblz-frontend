@@ -134,9 +134,11 @@ export default function MeetingRow({
         </span>
       </div>
       <div className="pd-meeting-actions">
-        <Link className={`pd-btn ${live || inCall ? "is-primary" : "is-quiet"} is-small pd-row-join`} to={`/paddock/${meeting.code}`}>
-          {inCall ? "Return" : "Join"}
-        </Link>
+        {!past && (
+          <Link className={`pd-btn ${live || inCall ? "is-primary" : "is-quiet"} is-small pd-row-join`} to={`/paddock/${meeting.code}`}>
+            {inCall ? "Return" : "Join"}
+          </Link>
+        )}
         <button
           ref={more}
           type="button"

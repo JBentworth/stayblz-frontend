@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { aiApi } from "./api";
 import { AI_BILLING, AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, cleanPrefill, hasSuite, isMissingRoute, paymentRequired, type AiStatus, type AiUsage, type ToolId } from "./contract";
 
@@ -12,6 +12,8 @@ type Phase = "idle" | "loading" | "missing" | "error" | "ready";
 
 type AiContextValue = {
   phase: Phase;
+  /** True only when the API says Stayblz AI is available or complimentary. Null while that check is in flight. */
+  live: boolean | null;
   error: string;
   status: AiStatus | null;
   usage: AiUsage | null;
@@ -40,20 +42,18 @@ export function useAiOptional(): AiContextValue | null {
 
 export function AiProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const [phase, setPhase] = useState<Phase>("idle");
+  const [live, setLive] = useState<boolean | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [usage, setUsage] = useState<AiUsage | null>(null);
   const [usageState, setUsageState] = useState<AiContextValue["usageState"]>("idle");
   const [drawer, setDrawer] = useState<AiDrawer>(null);
   const [tick, setTick] = useState(0);
-  const drawerOpen = drawer !== null;
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
 
   useEffect(() => {
-    if (pathname !== "/ai" && !drawerOpen) return;
     let gone = false;
     setPhase((current) => (current === "ready" || current === "missing" || current === "error" ? current : "loading"));
     setError("");
@@ -61,6 +61,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
       .status()
       .then((next) => {
         if (gone) return;
+        setLive(!!next && (next.available || next.complimentary));
         if (!next) {
           setStatus(null);
           setPhase("missing");
@@ -75,7 +76,14 @@ export function AiProvider({ children }: { children: ReactNode }) {
       })
       .catch((reason) => {
         if (gone) return;
+        if (isMissingRoute(reason)) {
+          setLive(false);
+          setStatus(null);
+          setPhase("missing");
+          return;
+        }
         if (paymentRequired(reason)) {
+          setLive(true);
           setStatus({
             available: true,
             configured: null,
@@ -93,18 +101,14 @@ export function AiProvider({ children }: { children: ReactNode }) {
           setPhase("ready");
           return;
         }
-        if (isMissingRoute(reason)) {
-          setStatus(null);
-          setPhase("missing");
-          return;
-        }
+        setLive(false);
         setError(reason instanceof Error ? reason.message : "Stayblz AI could not be opened.");
         setPhase("error");
       });
     return () => {
       gone = true;
     };
-  }, [drawerOpen, pathname, tick]);
+  }, [tick]);
 
   useEffect(() => {
     if (!hasSuite(status) || status?.usage) return;
@@ -154,6 +158,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AiContextValue>(
     () => ({
       phase,
+      live,
       error,
       status,
       usage,
@@ -167,7 +172,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
       drawer,
       goToBilling,
     }),
-    [drawer, error, goToBilling, noteUsage, phase, reload, replaceStatus, status, usage, usageState],
+    [drawer, error, goToBilling, live, noteUsage, phase, reload, replaceStatus, status, usage, usageState],
   );
 
   return <AiContext.Provider value={value}>{children}</AiContext.Provider>;

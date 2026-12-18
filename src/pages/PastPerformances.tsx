@@ -16,6 +16,8 @@ import PPProductPage from "../components/pps/PPProductPage";
 import { recordsForDiscipline } from "../components/pps/racingDiscipline";
 import { canonicalPPPath } from "../components/pps/legacyRoutes";
 import CartReview from "../components/pps/CartReview";
+import { CartProvider } from "../components/pps/CartContext";
+import { useAuth } from "../auth";
 import PPPreview from "../components/pps/PPPreview";
 import PPPageNav from "../components/pps/PPPageNav";
 import useRacingOverview from "../components/landing/useRacingOverview";
@@ -257,7 +259,7 @@ function Comparison() {
   );
 }
 
-export default function PastPerformances() {
+function PastPerformancesPage() {
   const { pathname, search, state } = useLocation();
   const { productId, view } = useParams();
   const { params, change, clear } = usePPFilters();
@@ -593,5 +595,15 @@ export default function PastPerformances() {
         <Link to="/faq">Help & FAQ ↗</Link>
       </footer>
     </div>
+  );
+}
+
+export default function PastPerformances() {
+  const { user } = useAuth();
+  if (!user) return null;
+  return (
+    <CartProvider key={user.id} accountId={user.id}>
+      <PastPerformancesPage />
+    </CartProvider>
   );
 }

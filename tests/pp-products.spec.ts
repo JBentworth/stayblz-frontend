@@ -103,18 +103,15 @@ test("cart preview deduplicates selections, persists per account, and never enab
   await page.getByRole("button", { name: "Add to cart", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Cart updated");
   await page.getByRole("button", { name: "Add to cart", exact: true }).click();
-  await page
-    .getByRole("button", { name: /^Shopping cart/ })
-    .click();
-  const modal = page.getByRole("dialog", { name: "Shopping cart" });
-  await expect(modal.locator(".pp-cart-items li")).toHaveCount(2);
+  await page.getByRole("link", { name: "View cart", exact: true }).click();
+  await expect(page.locator(".pp-cart-items li")).toHaveCount(2);
   await expect(
-    modal.getByRole("button", { name: "Checkout unavailable" }),
+    page.getByRole("button", { name: "Checkout unavailable" }),
   ).toBeDisabled();
-  await modal
+  await page
     .getByRole("button", { name: "Remove Test Track A", exact: true })
     .click();
-  await page.keyboard.press("Escape");
+  await page.goBack();
   await page.getByRole("button", { name: "Day pass", exact: false }).click();
   await page.getByRole("button", { name: "Add to cart", exact: true }).click();
   await page.getByRole("link", { name: "View cart", exact: true }).click();

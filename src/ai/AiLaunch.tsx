@@ -18,6 +18,7 @@ export default function AiLaunch({
   const ai = useAiOptional();
   const destination = aiHref(tool, prefill);
   const mark = <span className="ai-pill" aria-hidden="true">AI</span>;
+  if (ai && ai.live !== true) return null;
   if (!ai || !signedIn) {
     return (
       <Link className="ai-launch" to={signedIn ? destination : "/login"} state={signedIn ? undefined : { destination }}>

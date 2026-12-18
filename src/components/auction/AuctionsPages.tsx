@@ -180,7 +180,9 @@ function ShortlistLaunch({
   const { user } = useAuth();
   const { active } = useWorkspace();
   const navigate = useNavigate();
-  const [books, setBooks] = useState<WorkbookSummary[]>([]);
+  const [books, setBooks] = useState<WorkbookSummary[] | null>(null);
+  const [booksError, setBooksError] = useState(false);
+  const [booksTry, setBooksTry] = useState(0);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (opened) setOpen(true);
@@ -195,16 +197,23 @@ function ShortlistLaunch({
   useEffect(() => {
     if (!user) {
       setBooks([]);
+      setBooksError(false);
       return;
     }
     const controller = new AbortController();
-    shortlistApi.list(saleId, active?.id).then((body) => {
+    setBooks(null);
+    setBooksError(false);
+    shortlistApi.list(saleId, active?.id, controller.signal).then((body) => {
       if (!controller.signal.aborted) setBooks(body.workbooks ?? []);
-    }).catch(() => {
-      if (!controller.signal.aborted) setBooks([]);
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) return;
+      if (!controller.signal.aborted) {
+        setBooks(null);
+        setBooksError(true);
+      }
     });
     return () => controller.abort();
-  }, [user, saleId, active?.id]);
+  }, [user, saleId, active?.id, booksTry]);
   return (
     <section className="sl-launch" aria-label="Sale-Day Shortlist">
       {!hideCta && (demo ? (
@@ -216,9 +225,15 @@ function ShortlistLaunch({
       ))}
       <div>
         <p className="sl-kicker">My Workbooks</p>
-        {books.length === 0 && <p className="auc-empty">No sale workbooks yet.</p>}
+        {booksError && (
+          <div className="auc-books-error gx-glass" role="alert">
+            <p>Sale workbooks could not be loaded.</p>
+            <button type="button" className="btn btn-quiet" onClick={() => setBooksTry((n) => n + 1)}>Retry</button>
+          </div>
+        )}
+        {books && books.length === 0 && !booksError && <p className="auc-empty">No sale workbooks yet.</p>}
         <ul className="sl-books">
-          {books.map((book) => (
+          {(books ?? []).map((book) => (
             <li key={book.id}>
               <Link className="sl-book gx-glass" to={`/auctions/workbooks/${encodeURIComponent(book.id)}`}>
                 <strong>{book.title}</strong>

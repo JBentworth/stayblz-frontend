@@ -1,5 +1,6 @@
 // Stayblz Updates: release notes, announcements, news, maintenance and events.
 import { fmt } from "../../appTime";
+import type { ReactionSummary } from "./reactions";
 // Posts come from the API (`/api/updates`); admins write them at /admin/updates.
 
 export type UpdateKind = "update" | "announcement" | "news" | "maintenance" | "event";
@@ -24,6 +25,7 @@ export interface UpdatePost {
   readMinutes: number;
   hasBody: boolean;
   body?: string;
+  reactions?: ReactionSummary;
 }
 
 export interface UpdateFeed {

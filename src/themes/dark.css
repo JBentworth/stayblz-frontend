@@ -2,6 +2,9 @@
    Landing overrides are scoped here; toggling changes one attribute, not stylesheets. */
 html[data-theme="dark"] {
   color-scheme: dark;
+  --gx-line: rgba(200, 255, 225, 0.14);
+  --gx-ink: #ecf5ef;
+  --gx-surface-2: rgba(220, 255, 235, 0.06);
 }
 html[data-theme="light"] {
   color-scheme: light;

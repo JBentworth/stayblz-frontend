@@ -59,6 +59,19 @@
   .auc-catalog-entry:active { background: inherit; }
 }
 
+.auc-books-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border, var(--line));
+}
+.auc-books-error p { margin: 0; }
+.auc-books-error .btn { min-height: 44px; width: auto; }
 .auc-loading,
 .auc-empty,
 .auc-lead,

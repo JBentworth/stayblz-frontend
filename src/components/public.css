@@ -36,6 +36,12 @@
   grid-row: 1;
   grid-column: 1 / -1;
 }
+.ld-public-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
 .ld-public-footer a:hover {
   color: var(--ld-gold);
 }

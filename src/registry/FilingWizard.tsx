@@ -973,7 +973,7 @@ export function JockeyClubMessages({ horse }: { horse: HorseDetail }) {
             </button>
           </div>
         </div>
-      ) : soon ? <p>A private forward address is coming soon. The horse needs <code>GET /api/my-horses/:id/registry-inbox</code> from the breed-confirmation inbox (<code>reg-&lt;token&gt;@stayblz-app.com</code>).</p> : <p role="status">Looking up the forward address…</p>}
+      ) : soon ? <p>A private forward address is coming soon. Replies from the registry will show on this horse once that address is ready.</p> : <p role="status">Looking up the forward address…</p>}
       <div className="dc-chips" role="group" aria-label="Suggested questions">
         {TEMPLATES.map(([label, text]) => (
           <button key={label} type="button" aria-pressed={template === label} onClick={() => { setTemplate(label); setBody(text); }}>{label}</button>

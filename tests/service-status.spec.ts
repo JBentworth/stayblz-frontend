@@ -125,6 +125,7 @@ test.describe("speed check", () => {
   test("fast on both sides: says so and shows each measurement", async ({ page }) => {
     await api(page, null, { up: true });
     await page.goto("/status");
+    await speed(page).getByRole("button", { name: "Check speed" }).click();
     await expect(speed(page).getByRole("heading", { name: "Your internet and Stayblz are both fast right now" })).toBeVisible({ timeout: 20_000 });
     await expect(speed(page)).toContainText("Your side");
     await expect(speed(page)).toContainText("Stayblz's side");
@@ -140,6 +141,7 @@ test.describe("speed check", () => {
   test("a slow server is named as Stayblz's side, not the visitor's", async ({ page }) => {
     await api(page, null, { up: true, databaseMs: 2600, typicalMs: 3100 });
     await page.goto("/status");
+    await speed(page).getByRole("button", { name: "Check speed" }).click();
     await expect(speed(page).getByRole("heading", { name: "It looks like Stayblz" })).toBeVisible({ timeout: 20_000 });
     await expect(speed(page)).toContainText("it's on us");
     await expect(speed(page)).toContainText(/Database[\s\S]*2\.6 s[\s\S]*Slow/);
@@ -155,6 +157,7 @@ test.describe("speed check", () => {
     await page.route("**/speed/ping.txt*", slow);
     await page.route("**/api/health", slow);
     await page.goto("/status");
+    await speed(page).getByRole("button", { name: "Check speed" }).click();
     await expect(speed(page).getByRole("heading", { name: "It looks like your connection" })).toBeVisible({ timeout: 30_000 });
     await expect(speed(page)).toContainText("switch between Wi-Fi and mobile data");
   });
@@ -191,6 +194,7 @@ test("one slow request right after a restart is not called a slow server", async
   await page.route("**/api/auth/**", (route) => route.fulfill({ status: 401, json: { error: "Sign in to continue." } }));
   await page.goto("/status");
   const speed = page.getByRole("region", { name: "Speed check: is it my internet or Stayblz?" });
+  await speed.getByRole("button", { name: "Check speed" }).click();
   await expect(speed.getByRole("heading", { name: "Your internet and Stayblz are both fast right now" })).toBeVisible({ timeout: 20_000 });
   await expect(speed).toContainText(/Recent answers[\s\S]*Quiet/);
 });

@@ -1,5 +1,9 @@
 # Rollback
 
+## QA audit frontend
+
+Added 2026-12-18 on top of main `46d45b954cc0aa108b07edff958c403bd46a4c86`. Workbook failures stay visible, Stayblz AI and Claim Game hide until their status says they are on, the public shell no longer downloads the signed-in layout, and the status speed check waits for a click. There is no schema. To take it down, revert this pull request. Main before the branch is `46d45b954cc0aa108b07edff958c403bd46a4c86`.
+
 ## Vercel asset rewrite
 
 Added 2026-12-18 on top of main `8c2a1031caa721053e5de818e1e02bc8b905251e`. The SPA rewrite skips `/assets/` and `/fonts/` so those files are not served as `index.html` with a year-long immutable cache. `--stayblz-asset-rev` in `src/styles.css` forces a new hashed CSS file. There is no schema. To take it down, revert this pull request. Main before the branch is `8c2a1031caa721053e5de818e1e02bc8b905251e`.
