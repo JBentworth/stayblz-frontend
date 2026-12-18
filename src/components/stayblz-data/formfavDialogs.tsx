@@ -48,7 +48,7 @@ export function RaceDialog({
   // User, 2026-12-01: the horse in a race's details opens its details, like jockeys and trainers open their stats.
   const runner = (name: string | null) =>
     name && onHorse && horseCode ? (
-      <button type="button" className="cm-link sd-runner" onClick={() => onHorse({ name, code: horseCode })}>
+      <button type="button" className="cm-link sd-runner sd-horse-link" onClick={() => onHorse({ name, code: horseCode })}>
         {name}
       </button>
     ) : (

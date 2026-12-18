@@ -140,22 +140,42 @@
   cursor: pointer;
 }
 .sd-post { margin: 0; color: var(--gx-text); font-weight: 750; }
-.sd-runners { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.sd-runner-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px; border-radius: 18px; }
-.sd-runner-card.is-scratched { color: var(--gx-muted); }
-.sd-runner-card.is-scratched .sd-runner-name { text-decoration: line-through; }
-.sd-runner-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; }
-.sd-runner-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; font-weight: 800; }
-.sd-runner-name .cm-link, .sd-runner-name strong { overflow-wrap: anywhere; }
-.sd-bred { color: var(--gx-muted); font-size: 0.82rem; font-weight: 650; }
-.sd-odds { display: grid; justify-items: end; gap: 2px; min-width: 52px; padding: 6px 8px; border: 1px solid var(--gx-line, var(--gx-border)); border-radius: 12px; background: color-mix(in srgb, var(--gx-surface-2, transparent) 80%, transparent); }
-.sd-odds strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
-.sd-pedigree { margin: 0; color: var(--gx-text-2); overflow-wrap: anywhere; }
-.sd-connections, .sd-specs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 0; min-width: 0; }
-.sd-connections > div, .sd-specs > div { min-width: 0; }
-.sd-connections dt, .sd-specs dt { color: var(--gx-muted); font-size: 0.62rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; }
-.sd-connections dd, .sd-specs dd { margin: 2px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.sd-connections .cm-link { min-height: 44px; display: inline-flex; align-items: center; }
+.sd-eq { min-width: 0; border: 1px solid var(--gx-border-strong, var(--gx-line)); border-radius: 14px; overflow: hidden; background: var(--gx-surface-solid, #fff); }
+.sd-eq-head, .sd-eq-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 46px; gap: 8px; align-items: start; min-width: 0; padding: 6px 8px; border-bottom: 1px solid var(--gx-border-strong, var(--gx-line)); }
+.sd-eq-row:last-child { border-bottom: 0; }
+.sd-eq-row:nth-child(even) { background: color-mix(in srgb, var(--gx-text) 6%, var(--gx-surface-solid, #fff)); }
+.sd-eq-row:nth-child(odd) { background: color-mix(in srgb, var(--gx-accent-2) 8%, var(--gx-surface-solid, #fff)); }
+.sd-eq-head { align-items: center; color: var(--gx-text-2); font-size: 0.62rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; background: color-mix(in srgb, var(--gx-text) 8%, var(--gx-surface-solid, #fff)); }
+.sd-eq-head span:last-child, .sd-eq-ml { text-align: right; font-variant-numeric: tabular-nums; }
+.sd-eq-ml { font-weight: 800; color: var(--gx-text); padding-top: 2px; font-size: 0.95rem; }
+.sd-eq-horse { min-width: 0; }
+.sd-eq-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
+.sd-horse-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--gx-accent-2, #3b6cf6);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.modal.sd-modal .sd-eq-row .cm-link,
+.sd-eq-row .cm-link { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--gx-accent-2, #3b6cf6); font: inherit; font-size: 0.78rem; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.sd-eq-sub { margin: 1px 0 0; color: var(--gx-text-2); font-size: 0.75rem; line-height: 1.35; overflow-wrap: anywhere; }
+.sd-eq-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 0; }
+.sd-eq-tags .sd-ff-badge { margin: 0; }
+.sd-bred { color: var(--gx-muted); font-size: 0.75rem; font-weight: 650; }
+.sd-eq-row.is-scratched { color: var(--gx-muted); }
+.sd-eq-row.is-scratched .sd-horse-link { text-decoration: line-through; }
+.sd-eq .gx-towel { width: 28px; height: 28px; font-size: 0.78rem; }
 
 /* Purse and claiming price. Glass only — the accent gradient stays on the one primary action. */
 .sd-money { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; margin-top: 4px; }
