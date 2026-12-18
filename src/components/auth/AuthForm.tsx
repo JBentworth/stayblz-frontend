@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
+import { clearAuthReturn } from "../../authDestination";
 import { api, ApiError } from "../../api";
 import PasswordField from "../PasswordField";
 import { TERMS_UPDATED, TERMS_VERSION } from "../../content/legal";
@@ -11,6 +12,7 @@ import { useDraft } from "../ui/useDraft";
 import { useQuickTransition } from "../usePublicMotion";
 import { inboxFor, passwordRules } from "./inbox";
 import { attributionFromSearch } from "../../share/links";
+import OtherSignIn from "./OtherSignIn";
 import "../../pages/legal.css";
 
 /** What people type is kept on this device until the account exists (never passwords). */
@@ -25,14 +27,16 @@ interface Props {
   onModeChange: (mode: "login" | "signup") => void;
   destination: string;
   intent: string;
+  /** Set when Google sent the person back with ?google=error. */
+  googleProblem?: string;
 }
 
 /**
  * The Stayblz account card: log in, sign up (name, email, password, one agreement), forgot password, and
  * "Check your inbox" after we email a link. Verification and password resets work by link only (no codes).
  */
-export default function AuthForm({ mode, onModeChange, destination, intent }: Props) {
-  const { login, restoreError } = useAuth();
+export default function AuthForm({ mode, onModeChange, destination, intent, googleProblem = "" }: Props) {
+  const { login, finishSignIn, restoreError } = useAuth();
   const navigate = useNavigate();
   const { key: navigationKey, search: locationSearch } = useLocation();
   // Bumped on every new screen, so a late answer from an old request can't change the new one.
@@ -52,10 +56,14 @@ export default function AuthForm({ mode, onModeChange, destination, intent }: Pr
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [altBusy, setAltBusy] = useState(false);
   const [retryUntil, setRetryUntil] = useState(0);
   const [retrySeconds, setRetrySeconds] = useState(0);
   const bodyRef = useQuickTransition(`${view}:${inbox.kind}`);
   const moved = useRef(false);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const held = busy || altBusy;
 
   // A new mode or a new visit to /login or /signup starts clean.
   useEffect(() => {
@@ -66,10 +74,12 @@ export default function AuthForm({ mode, onModeChange, destination, intent }: Pr
     setPassword("");
     setConfirmPassword("");
     setBusy(false);
+    setAltBusy(false);
+    setError(mode === "login" || mode === "signup" ? googleProblem : "");
     return () => {
       ++operation.current;
     };
-  }, [mode, navigationKey]);
+  }, [mode, navigationKey, googleProblem]);
   // After the person switches screens, focus goes to that screen's first field.
   useEffect(() => {
     if (!moved.current) return;
@@ -123,7 +133,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent }: Pr
 
   async function submitLogin(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (held) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -132,6 +142,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent }: Pr
       await login(username.trim(), password, remember);
       if (operation.current !== current) return;
       clearUsername();
+      clearAuthReturn();
       navigate(destination, { replace: true });
     } catch (reason) {
       if (operation.current !== current) return;
@@ -148,7 +159,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent }: Pr
 
   async function submitSignup(event: FormEvent) {
     event.preventDefault();
-    if (busy || waiting) return;
+    if (held || waiting) return;
     setError("");
     setNotice("");
     if (password !== confirmPassword) return setError("Passwords do not match.");
@@ -277,6 +288,27 @@ export default function AuthForm({ mode, onModeChange, destination, intent }: Pr
             {error}
           </p>
         )}
+        {(view === "login" || view === "signup") && (
+          <OtherSignIn
+            mode={view}
+            destination={destination}
+            remember={remember}
+            agreed={agreed}
+            busy={held}
+            search={locationSearch}
+            onBusy={setAltBusy}
+            onError={(message) => {
+              if (viewRef.current !== "login" && viewRef.current !== "signup") return;
+              setNotice("");
+              setError(message);
+            }}
+            onSignedIn={(user, token) => {
+              finishSignIn(user, token);
+              clearAuthReturn();
+              navigate(destination, { replace: true });
+            }}
+          />
+        )}
         {notice && (
           <p className="au-msg is-ok" role="status">
             {notice}
@@ -330,7 +362,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent }: Pr
                 <small>Turn off on shared or public computers.</small>
               </span>
             </label>
-            <button className="au-submit" type="submit" disabled={busy}>
+            <button className="au-submit" type="submit" disabled={held}>
               {busy ? "Logging in…" : "Log in"}
             </button>
           </form>
@@ -417,7 +449,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent }: Pr
                 .
               </span>
             </label>
-            <button className="au-submit" type="submit" disabled={busy || waiting}>
+            <button className="au-submit" type="submit" disabled={held || waiting}>
               {waiting ? `Try again in ${retrySeconds}s` : busy ? "Creating your account…" : "Create account"}
             </button>
           </form>

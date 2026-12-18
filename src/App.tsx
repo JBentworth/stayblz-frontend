@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useParams, Link } from "react-router-dom";
 import { canonicalPPPath } from "./components/pps/legacyRoutes";
 import { isPPDestination } from "./components/pps/catalog";
@@ -16,7 +16,7 @@ import { UpdatesProvider } from "./components/updates/UpdatesContext";
 import { NotificationsProvider } from "./notifications/NotificationsContext";
 import { isAppPath } from "./appPaths";
 import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
-import { signedInDestination } from "./authDestination";
+import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
 import { page, preloadPages } from "./lazyPages";
 import { sessionHint } from "./sessionHint";
 
@@ -128,8 +128,18 @@ function OldUpdatesAdminLink() {
 
 /** Signed in: skip the welcome page and go to the dashboard (or the page that asked for a log in). */
 function SignedInHome() {
-  const { state } = useLocation();
-  return <Navigate to={signedInDestination(state)} replace />;
+  const { state, search } = useLocation();
+  const [destination] = useState(() => {
+    const fromState = signedInDestination(state);
+    if (fromState !== "/dashboard") return fromState;
+    const query = new URLSearchParams(search).get("returnTo") ?? "";
+    if (allowedDestination(query)) return query;
+    return storedAuthReturn() || "/dashboard";
+  });
+  useEffect(() => {
+    clearAuthReturn();
+  }, []);
+  return <Navigate to={destination} replace />;
 }
 
 /** Log in, then open the page that was asked for (a shared horse, a bill, TV, and so on). */
