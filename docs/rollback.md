@@ -2,7 +2,11 @@
 
 ## Google sign-in and device passkeys
 
-Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`, then brought up to main `235eec6c04c8c8522d6370631cbd09c72d008510`. Sign-in can offer Continue with Google and a device passkey (Face ID, fingerprint, or Windows Hello). Account → Security can add and remove a passkey. No face image is stored. The buttons stay hidden until `GET /api/auth/providers` says they are on. The contract is `docs/auth-providers.md`. There is no schema in this app. To take it down, revert this pull request. Main before this update is `235eec6c04c8c8522d6370631cbd09c72d008510`.
+Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`, then brought up to main `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`. Sign-in can offer Continue with Google and a device passkey (Face ID, fingerprint, or Windows Hello). Account → Security can add and remove a passkey. No face image is stored. The buttons stay hidden until `GET /api/auth/providers` says they are on. The contract is `docs/auth-providers.md`. There is no schema in this app. To take it down, revert this pull request. Main before this update is `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`.
+
+## Race briefing from the card
+
+Added 2026-12-18 on top of main `82a78b434946b22250c6d4b6c4dad4844e5397eb`. Race Briefing opened from a race, a horse, or Entries & Results sends the track, date, and race number already on that page. A horse name is sent only when that page shows one. The general Stayblz AI page, with no race in the address, lists published meetings instead of empty text fields. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `82a78b434946b22250c6d4b6c4dad4844e5397eb`.
 
 ## Claim Game value board
 

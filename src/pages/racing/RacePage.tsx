@@ -70,7 +70,7 @@ export default function RacePage() {
             <span aria-hidden="true">/</span>
             <span aria-current="page">Race {card.race.number}</span>
           </nav>
-          <RaceView race={card.race} />
+          <RaceView race={card.race} card={{ track: card.track.name, date: card.day.date }} />
           <nav className="up-neighbours rc-neighbours" aria-label="Other races">
             {card.previous ? (
               <Link className="up-neighbour" to={`/racing/races/${card.previous.id}`}>
