@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
+import AiLaunch from "../../ai/AiLaunch";
 import { horseName, resultPhrase, textOf } from "./format";
 import { CatalogEntry } from "./CatalogEntry";
 import { pickFromHip, readLightPicks, writeLightPicks, type LightPick } from "./lightShortlist";
@@ -209,6 +210,20 @@ export function LightCatalog({
               <a className="lc-out" href={open.catalog_url} target="_blank" rel="noreferrer">Open original PDF</a>
             )}
             <button type="button" className="lc-star" aria-pressed={starred.has(open.id)} onClick={() => toggle(open)}>{starred.has(open.id) ? "Starred" : "Star"}</button>
+            <AiLaunch
+              tool="sale-hip"
+              label="Analyze Hip with AI"
+              prefill={{
+                hip: textOf(open.hip),
+                horse: horseName(open.horse_name),
+                sire: textOf(open.sire),
+                dam: textOf(open.dam),
+                consignor: textOf(open.consignor),
+                year: open.foaling_year ? String(open.foaling_year) : "",
+                sex: textOf(open.sex),
+                source: "sale-catalog",
+              }}
+            />
             <button type="button" className="btn btn-quiet" onClick={() => setOpen(null)}>Close</button>
           </div>
         </div>

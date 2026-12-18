@@ -8,6 +8,7 @@ import { Bar, Facts, Table, clock, label, n, pct, rateCols, text, type StatsTarg
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
+import AiLaunch from "../../ai/AiLaunch";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
 
@@ -91,6 +92,16 @@ export function RaceDialog({
               >
                 Track bias
               </button>
+              <AiLaunch
+                tool="race-briefing"
+                label="AI Race Briefing"
+                prefill={{
+                  race: form.raceName ?? `Race ${form.raceNumber}`,
+                  track: form.track ?? "",
+                  date: where.date,
+                  source: "entries-results",
+                }}
+              />
             </p>
           </header>
 

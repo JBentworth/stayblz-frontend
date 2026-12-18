@@ -8,6 +8,7 @@ const RacingHorsesPanel = lazy(() => import("./RacingHorsesPanel"));
 import AddVirtualHorseDialog, { initials } from "./AddVirtualHorseDialog";
 import TrackedHub from "./TrackedHub";
 import HorseShareSheet from "../../share/HorseShareSheet";
+import AiLaunch from "../../ai/AiLaunch";
 import { previewFromHorse } from "../../share/horseLinks";
 import VirtualHorseDetail from "./VirtualHorseDetail";
 import { SOURCE_LABELS, dayLabel, useVirtualApis, type VirtualApi, type VirtualListHorse, type VirtualMode } from "./api";
@@ -288,6 +289,17 @@ function VirtualHorseList({
               >
                 <ShareGlyph />
               </button>
+              <AiLaunch
+                tool="race-briefing"
+                label="AI Race Briefing"
+                prefill={{
+                  horse: h.name,
+                  race: h.race?.nextEntry?.raceNumber ? `Race ${h.race.nextEntry.raceNumber}` : "",
+                  track: h.race?.nextEntry?.track ?? h.race?.nextEntry?.slug ?? "",
+                  date: h.race?.nextEntry?.date ?? "",
+                  source: "virtual-stayblz",
+                }}
+              />
             </li>
           ))}
         </ul>

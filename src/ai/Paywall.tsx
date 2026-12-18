@@ -1,0 +1,87 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { aiApi } from "./api";
+import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, TOOLS, isMissingRoute, paymentRequired, type AiStatus } from "./contract";
+
+export default function Paywall({
+  status,
+  onUnlocked,
+  onPayment,
+}: {
+  status: AiStatus;
+  onUnlocked: (next: AiStatus) => void;
+  onPayment: () => void;
+}) {
+  const [accepted, setAccepted] = useState(status.hasConsent);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const needsPayment = status.hasPaymentMethod === false;
+  const canUnlock = accepted && Boolean(status.consentText) && !needsPayment;
+
+  async function unlock() {
+    if (!canUnlock || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const next = await aiApi.consent(status.consentVersion);
+      if (next) onUnlocked(next);
+      else setError("Stayblz AI did not confirm the agreement. Nothing was unlocked.");
+      setBusy(false);
+    } catch (reason) {
+      if (paymentRequired(reason)) {
+        onPayment();
+        return;
+      }
+      if (isMissingRoute(reason)) setError("Stayblz AI consent isn't on this server yet. Nothing was unlocked.");
+      else setError(reason instanceof Error ? reason.message : "Stayblz AI could not be unlocked.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <section className="ai-card gx-glass" aria-labelledby="ai-value-title">
+        <p className="ai-micro">What you get</p>
+        <h2 id="ai-value-title">Six workflows, one plan</h2>
+        <ul className="ai-points">
+          {TOOLS.map((tool) => (
+            <li key={tool.id}>
+              <strong>{tool.label}</strong>
+              <span>{tool.summary}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="ai-card gx-glass" aria-labelledby="ai-price-title">
+        <p className="ai-micro">Stayblz AI</p>
+        <h2 id="ai-price-title" className="ai-price">{status.priceLabel || AI_PRICE}</h2>
+        <p className="ai-copy">
+          {status.priceLabel || AI_PRICE} includes {status.includedRuns || AI_INCLUDED_RUNS} Stayblz AI runs each month.
+          Extra runs are {status.overageLabel || AI_OVERAGE} each. Cancel anytime.
+        </p>
+      </section>
+      {needsPayment ? (
+        <section className="ai-card gx-glass" aria-labelledby="ai-pay-title">
+          <p className="ai-micro">Payment method</p>
+          <h2 id="ai-pay-title">Add a card or US bank account</h2>
+          <p className="ai-copy">Stayblz AI bills through Stayblz. A card or US bank account has to be on file before it unlocks. Nothing is charged on this screen.</p>
+          <Link className="ai-go" to="/billing/methods?returnTo=/ai">Add a card or bank account</Link>
+        </section>
+      ) : (
+        <section className="ai-card gx-glass" aria-labelledby="ai-consent-title">
+          <p className="ai-micro">Consent</p>
+          <h2 id="ai-consent-title">Agree before Stayblz AI opens</h2>
+          {status.consentText ? <p className="ai-copy">{status.consentText}</p> : <p className="ai-status">Stayblz hasn't published the Stayblz AI agreement yet.</p>}
+          <button type="button" className="ai-consent" role="checkbox" aria-checked={accepted} onClick={() => setAccepted((on) => !on)}>
+            <span>I agree to the Stayblz AI terms shown above. {AI_PRICE}, {AI_INCLUDED_RUNS} runs, then {AI_OVERAGE} a run. Cancel anytime.</span>
+            <span className="ai-box" aria-hidden="true" />
+          </button>
+          <button type="button" className="ai-go" disabled={!canUnlock || busy} onClick={() => void unlock()}>
+            {busy ? "Starting…" : "Start Stayblz AI"}
+          </button>
+          {error ? <p className="ai-alert" role="alert">{error}</p> : null}
+        </section>
+      )}
+    </>
+  );
+}

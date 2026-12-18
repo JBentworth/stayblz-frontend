@@ -11,6 +11,7 @@ import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { usePaidFeature } from "../PaidFeature";
+import AiLaunch from "../../../ai/AiLaunch";
 
 type Row = { key: string; category: string; description: string; quantity: string; price: string; taxable: boolean; horseId: string; serviceOn: string; shareBps: number | null; chargeId: string | null };
 type Form = { clientId: string; dueOn: string; memo: string; taxRate: string; allowCard: boolean; allowBank: boolean; rows: Row[] };
@@ -193,6 +194,22 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
           </label>
         </div>
 
+        <AiLaunch
+          tool="note-to-invoice"
+          label="AI Note-to-Invoice"
+          prefill={{ note: form.memo, source: "barn-office" }}
+          onApply={(result) => {
+            if (!result.lines.length) return;
+            setForm((current) => ({
+              ...current,
+              rows: [
+                ...current.rows.filter((row) => row.description.trim() || row.price.trim()),
+                ...result.lines.map((line) => ({ ...blankRow(), description: line.description, quantity: line.quantity || "1", price: line.price })),
+              ],
+            }));
+          }}
+        />
+        <p className="ai-status">Draft lines stay on this invoice until you save. Nothing is sent.</p>
         <fieldset className="bl-lines-edit" disabled={busy}>
           <legend>Lines</legend>
           {form.rows.map((r, i) => {

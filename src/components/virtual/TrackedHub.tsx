@@ -11,6 +11,7 @@ import { TopLayer } from "../community/HorseShare";
 import DialogHead from "../ui/DialogHead";
 import { useConfirm } from "../ui/Confirm";
 import HorseShareSheet from "../../share/HorseShareSheet";
+import AiLaunch from "../../ai/AiLaunch";
 import { previewFromHorse, type HorseSharePreview } from "../../share/horseLinks";
 import AddVirtualHorseDialog, { initials } from "./AddVirtualHorseDialog";
 import {
@@ -394,6 +395,17 @@ export default function TrackedHub({
                       </div>
                     </div>
                     <div className="vs-hub-actions">
+                      <AiLaunch
+                        tool="race-briefing"
+                        label="AI Race Briefing"
+                        prefill={{
+                          horse: item.name,
+                          race: item.follow?.next ? `Race ${item.follow.next.race}` : item.virtual?.race?.nextEntry?.raceNumber ? `Race ${item.virtual.race.nextEntry.raceNumber}` : "",
+                          track: item.follow?.next?.track || item.virtual?.race?.nextEntry?.track || item.virtual?.race?.nextEntry?.slug || "",
+                          date: item.follow?.next?.date || item.virtual?.race?.nextEntry?.date || "",
+                          source: "virtual-stayblz",
+                        }}
+                      />
                       <button type="button" className="vs-hub-btn" aria-label={`Share ${item.name}`} onClick={() => setShare(sharePreview(item))}>
                         Share horse
                       </button>
