@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import { subscriptionPrice, type ClaimStatus } from "./parse";
+import ValueExplainer from "./ValueExplainer";
 
 export default function Gate({
   status,
@@ -40,23 +41,7 @@ export default function Gate({
 
   return (
     <>
-      <section className="cg-card gx-glass" aria-labelledby="cg-intro-title">
-        <p className="cg-micro">What it does</p>
-        <h2 id="cg-intro-title">Scouting board for claiming races</h2>
-        <ul className="cg-points">
-          <li>Upcoming claiming and optional-claiming entries, grouped by price tier.</li>
-          <li>A target stallion, sex, and track filters, plus a saved scouting profile.</li>
-          <li>A watchlist and post-time alert hooks for the horses you mark.</li>
-          <li>One tap sends a scouted horse to Virtual Stayblz for race-day and re-entry alerts.</li>
-        </ul>
-        <p className="cg-copy">Horses appear only when the race office publishes them.</p>
-      </section>
-      <section className="cg-card gx-glass" aria-labelledby="cg-price-title">
-        <p className="cg-micro">Stayblz subscription</p>
-        <h2 id="cg-price-title" className="cg-price">{price}</h2>
-        {status.planName ? <p className="cg-micro">{status.planName}</p> : null}
-        <p className="cg-copy">Stayblz bills Claim Game at {price}. The price is shown before first use.</p>
-      </section>
+      <ValueExplainer price={price} />
       {needsPayment ? (
         <section className="cg-card gx-glass" aria-labelledby="cg-pay-title">
           <p className="cg-micro">Payment method</p>
