@@ -29,11 +29,14 @@ export type StatsTarget =
   | { kind: "runner"; id: number; name: string }
   | { kind: "track"; slug: string; name: string; code: RaceCode; country: string };
 
-/** Honest line for a copy Stayblz kept because live FormFav did not answer. */
+/** Honest line for a copy Stayblz stored. A fresh copy does not claim that FormFav is down. */
 export function savedRacingNote(data: { saved?: boolean; stale?: boolean; savedAt?: string | null } | null | undefined) {
   if (!data?.saved && !data?.stale) return null;
   const when = data.savedAt ? new Date(data.savedAt) : null;
   const label = when && !Number.isNaN(when.getTime()) ? when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : null;
+  if (data.saved && !data.stale) {
+    return label ? `Showing racing data saved at ${label}.` : "Showing racing data Stayblz already saved.";
+  }
   if (data.saved) {
     return label
       ? `Showing saved racing data from ${label}. Live FormFav isn't available, so this may be behind.`
