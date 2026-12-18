@@ -200,8 +200,7 @@ export function ShareInviteSheet({ onClose, onCompleted }: { onClose: () => void
                         key={item.id}
                         className="ob-glass"
                         href={socialHref(item.id, horse, sharerId)}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        target="_blank" rel="noopener noreferrer"
                         onClick={() => {
                           recordHorseShare(horse.id, item.id);
                           onCompleted(item.id);
