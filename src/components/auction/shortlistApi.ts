@@ -108,10 +108,10 @@ const headersFor = (stableId?: string) => (stableId ? { "X-Stayblz-Stable": stab
 
 export const shortlistApi = {
   pricing: (stableId?: string) => api.get<Pricing>("/api/shortlist-workbooks/pricing", { headers: headersFor(stableId) }),
-  list: (auctionId?: string, stableId?: string) =>
+  list: (auctionId?: string, stableId?: string, signal?: AbortSignal) =>
     api.get<{ workbooks: WorkbookSummary[] }>(
       auctionId ? `/api/auctions/${encodeURIComponent(auctionId)}/shortlist-workbooks` : "/api/shortlist-workbooks",
-      { headers: headersFor(stableId) },
+      { headers: headersFor(stableId), signal },
     ),
   create: (auctionId: string, body: Record<string, unknown>, stableId?: string) =>
     api.post<WorkbookDetail & { catalogNote: string }>(`/api/auctions/${encodeURIComponent(auctionId)}/shortlist-workbooks`, body, { headers: headersFor(stableId) }),

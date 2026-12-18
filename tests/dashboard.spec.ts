@@ -221,6 +221,8 @@ test.beforeEach(async ({ page }) => {
       return route.fulfill({
         json: { sections, fetchedAt: "2026-11-03T06:00:00Z" },
       });
+    if (path === "/api/ai/status") return route.fulfill({ json: { available: true, complimentary: false, subscribed: false } });
+    if (path === "/api/claim-game/status") return route.fulfill({ json: { available: true, hasAccess: false, complimentary: false } });
     if (path.startsWith("/api/racing/published/"))
       return route.fulfill({
         json: {
@@ -485,7 +487,7 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Auctions",
     "Stayblz AI",
     "Claim Game",
-    "STAYBLZ TV",
+    "Stayblz TV",
     "Entries & Results",
     "My racing",
     "My horses",
@@ -594,11 +596,7 @@ test("sidebar collapse persists, theme works and header actions are honest", asy
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await page.getByRole("switch", { name: "Dark mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Shopping cart" }).click();
-  await expect(page.getByRole("dialog")).toContainText(
-    "checkout are not available yet",
-  );
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Shopping cart" })).toHaveCount(0);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByRole("button", { name: "Share overview" }).click();
   await expect(page.getByText("Overview link copied.")).toBeVisible();

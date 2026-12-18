@@ -330,18 +330,19 @@
 }
 .au-check {
   display: grid;
-  grid-template-columns: 20px 1fr;
+  grid-template-columns: 44px 1fr;
   gap: 10px;
-  align-items: start;
+  align-items: center;
+  min-height: 44px;
   color: var(--gx-text);
   font-size: 14px;
   line-height: 1.5;
   cursor: pointer;
 }
 .au-check input {
-  width: 18px;
-  height: 18px;
-  margin: 2px 0 0;
+  width: 22px;
+  height: 22px;
+  margin: 0;
   accent-color: var(--gx-accent);
 }
 .au-check small {
@@ -479,6 +480,13 @@
   color: var(--gx-muted);
   font-size: 14px;
   text-align: center;
+}
+.au-switch a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
 }
 .au-small {
   margin: 12px 0 0;
@@ -786,6 +794,10 @@
   gap: 4px 16px;
 }
 .au-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
   color: var(--gx-muted);
   text-decoration: none;
 }

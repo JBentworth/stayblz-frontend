@@ -172,10 +172,13 @@ test("AQHA registration wizard counts the taps and signs in ink", async ({ page 
     }
     if (path.endsWith("/filing-photos/check")) return route.fulfill({ json: { ok: true, issues: [] } });
     if (path.endsWith("/prefill")) return route.fulfill({ status: 200, contentType: "application/pdf", body: pdf });
-    if (path.endsWith("/status")) {
-      const body = request.postDataJSON() as { status?: string };
-      statuses.push(body.status ?? "");
-      return route.fulfill({ json: { filing: { status: body.status } } });
+    if (request.method() === "GET" && (path === "/api/ai/status" || path === "/api/claim-game/status")) {
+      return route.fulfill({ json: { available: false, complimentary: false, hasAccess: false } });
+    }
+    if (request.method() === "POST" && path.endsWith("/status")) {
+      const body = request.postDataJSON() as { status?: string } | null;
+      statuses.push(body?.status ?? "");
+      return route.fulfill({ json: { filing: { status: body?.status ?? "" } } });
     }
     return route.fulfill({ status: 404, json: { error: "Not found" } });
   });
@@ -429,7 +432,10 @@ test("Thoroughbred filing stays beside Interactive Registration", async ({ page 
       return route.fulfill({ json: { status: "confirmed", markings: { face: ["star"], legs: { leftFore: "none", rightFore: "none", leftHind: "none", rightHind: "sock" }, description: "Star. Left hind sock." }, svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"8\"/></svg>" } });
     }
     if (path.endsWith("/filing-photos/check")) return route.fulfill({ json: { ok: true, issues: [] } });
-    if (path.endsWith("/status")) return route.fulfill({ json: { filing: { status: "submitted", method: "online" } } });
+    if (request.method() === "GET" && (path === "/api/ai/status" || path === "/api/claim-game/status")) {
+      return route.fulfill({ json: { available: false, complimentary: false, hasAccess: false } });
+    }
+    if (request.method() === "POST" && path.endsWith("/status")) return route.fulfill({ json: { filing: { status: "submitted", method: "online" } } });
     return route.fulfill({ status: 404, json: { error: "Not found" } });
   });
 

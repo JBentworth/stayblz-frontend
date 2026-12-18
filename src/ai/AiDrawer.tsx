@@ -81,7 +81,7 @@ export function AskStayblz() {
   const ai = useAi();
   const { pathname } = useLocation();
   const hidden = /^\/(messages|team-messages)\/[^/]+$/.test(pathname) || /^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname);
-  if (hidden || ai.drawer) return null;
+  if (hidden || ai.drawer || ai.live !== true) return null;
   return (
     <button type="button" className="ai-ask gx-glass" onClick={ai.openCopilot}>
       <span className="ai-pill" aria-hidden="true">AI</span>

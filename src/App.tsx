@@ -1,10 +1,9 @@
-import { Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation, useParams, Link } from "react-router-dom";
 import { canonicalPPPath } from "./components/pps/legacyRoutes";
 import { isPPDestination } from "./components/pps/catalog";
 import { useAuth } from "./auth";
-import { CartProvider } from "./components/pps/CartContext";
-import Layout from "./components/Layout";
+const Layout = lazy(() => import("./components/Layout"));
 import Login from "./pages/Login";
 import StartupLoader from "./components/StartupLoader";
 import PageLoading from "./components/ui/PageLoading";
@@ -151,8 +150,8 @@ export default function App() {
 
   // Once the first screen is up, fetch the other pages quietly so moving around doesn't wait.
   useEffect(() => {
-    if (!loading) preloadPages();
-  }, [loading]);
+    if (!loading && user) preloadPages();
+  }, [loading, user]);
 
   // The status page must open even while sign-in is still waiting for a server that doesn't answer.
   if (loading && pathname === "/status")
@@ -247,13 +246,11 @@ export default function App() {
         element={
           <WorkspaceProvider key={user.id}>
             <PaidFeatureHost />
-            <CartProvider key={user.id} accountId={user.id}>
-              <UpdatesProvider>
-                <NotificationsProvider>
-                  <Layout />
-                </NotificationsProvider>
-              </UpdatesProvider>
-            </CartProvider>
+            <UpdatesProvider>
+              <NotificationsProvider>
+                <Layout />
+              </NotificationsProvider>
+            </UpdatesProvider>
           </WorkspaceProvider>
         }
       >

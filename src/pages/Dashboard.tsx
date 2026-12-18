@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import useRacingOverview, { type RacingRecord } from "../components/landing/useRacingOverview";
 import { RecordDialog } from "../components/overview/RacingSections";
@@ -21,7 +21,7 @@ import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import "../components/overview/growth.css";
 import { RACE_HORSES_PATH } from "../components/virtual/api";
-import { fmt, fmtTime, zoneAbbr, zoneDateInput } from "../appTime";
+import { fmtTime, zoneDateInput } from "../appTime";
 
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
 const codeName = (c: string) => (c === "harness" ? "Harness" : "Thoroughbred");
@@ -72,16 +72,6 @@ function Section({
   );
 }
 
-/** Ticks once a minute so the header clock stays current. */
-function useNow() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-  return now;
-}
-
 const JUMPS = [
   ["your-horses", "01", "Your horses"],
   ["racing-desk", "02", "Entries & results"],
@@ -121,7 +111,6 @@ export default function Dashboard() {
   const [stakes, setStakes] = useState<DeskView>("upcoming");
   const [note, setNote] = useState<RacingRecord | null>(null);
   const [dialog, setDialog] = useState<DashOpen | null>(null);
-  const now = useNow();
 
   const data = race.data;
   const has = (...values: (string | null | undefined)[]) =>
@@ -370,15 +359,6 @@ export default function Dashboard() {
             Overview<span>.</span>
           </h1>
           <p>US &amp; Canada racing. Your horses. A clearer view of what’s next.</p>
-        </div>
-        <div className="gd-clock">
-          <span>{fmt(now, { weekday: "long" })}</span>
-          <strong>
-            {fmtTime(now)}
-          </strong>
-          <small>
-            {fmt(now, { day: "numeric", month: "long", year: "numeric" })} · {zoneAbbr(now)}
-          </small>
         </div>
         <dl className={`gd-stats${loading ? " is-loading" : ""}`}>
           {stats.map((s) => (

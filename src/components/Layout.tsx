@@ -8,12 +8,11 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { useAuth } from "../auth";
+import { api } from "../api";
 import { useTheme } from "../theme";
 import Brand from "./Brand";
 import Modal from "./Modal";
-import CartReview from "./pps/CartReview";
-import { useCart } from "./pps/CartContext";
-import PPNavigation from "./pps/PPNavigation";
+import { parseStatus as parseClaimStatus } from "../claim-game/parse";
 import { useWorkspace } from "../workspace";
 import StableSwitcher from "./StableSwitcher";
 import "./team.css";
@@ -32,12 +31,11 @@ import { InstallButton } from "../install/InstallGuide";
 import HeaderClock from "./HeaderClock";
 import PaddockAlerts from "../notifications/PaddockAlerts";
 import { CHAT_NAME, TEAM_CHAT_NAME } from "./messenger/brand";
-import { TV_NAME } from "./tv/brand";
 import { PADDOCK_NAME } from "./paddock/brand";
 import { useActiveCall } from "./paddock/engine/store";
 import { VERSION_LABEL, VERSION_TITLE } from "../version";
 import "./updates/updates.css";
-import { AiProvider } from "../ai/context";
+import { AiProvider, useAi } from "../ai/context";
 import AiDrawer, { AskStayblz } from "../ai/AiDrawer";
 import BackButton from "./ui/BackButton";
 import { useConfirm } from "./ui/Confirm";
@@ -239,13 +237,6 @@ const ShareIcon = () => (
     <path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7" />
   </svg>
 );
-const CartIcon = () => (
-  <svg {...ICON_PROPS}>
-    <path d="M2 3h3l3 13h11l3-9H6" />
-    <circle cx="9" cy="21" r="1" />
-    <circle cx="19" cy="21" r="1" />
-  </svg>
-);
 const ChevronIcon = () => (
   <svg {...ICON_PROPS} width={14} height={14} strokeWidth={2.4}>
     <path d="M15 18l-6-6 6-6" />
@@ -285,8 +276,6 @@ const initialsOf = (name?: string) =>
     .join("")
     .toUpperCase() || "?";
 
-/** The Past Performances menu is hidden from the sidebar for now; set to true to bring it back. */
-const SHOW_PP_NAV = false;
 // The Racing group (Overview, Entries, Results & Charts, Workouts, Speed Figures, Statistics,
 // Stakes Schedule) was removed from the sidebar. The pages and their routes still exist; the
 // logo still goes to the overview.
@@ -300,7 +289,7 @@ const GROUPS = [
       { to: "/auctions", label: "Auctions", icon: <AuctionIcon /> },
       { to: "/ai", label: "Stayblz AI", icon: <AiIcon />, ai: true },
       { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon />, pro: true },
-      { to: "/tv", label: TV_NAME, icon: <TvIcon /> },
+      { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
     ],
   },
@@ -333,7 +322,29 @@ const MOBILE_TABS = [
   { to: "/messages", label: "Chat", full: CHAT_NAME, icon: <MessagesIcon /> },
 ];
 
-export default function Layout() {
+function useClaimLive() {
+  const [live, setLive] = useState<boolean | null>(null);
+  useEffect(() => {
+    let gone = false;
+    api
+      .get<unknown>("/api/claim-game/status")
+      .then((body) => {
+        const parsed = parseClaimStatus(body);
+        if (!gone) setLive(!!parsed && (parsed.available || parsed.complimentary));
+      })
+      .catch(() => {
+        if (!gone) setLive(false);
+      });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  return live;
+}
+
+function LayoutFrame() {
+  const aiLive = useAi().live;
+  const claimLive = useClaimLive();
   const { active: stable, stables, select } = useWorkspace();
   const { user, logout } = useAuth();
   const { unread: unreadUpdates } = useUpdates();
@@ -355,7 +366,12 @@ export default function Layout() {
       const at = items.findIndex((item) => item.to === "/account/horses");
       items.splice(at + 1, 0, { to: "/nominations", label: "Nominations", icon: <NomIcon /> });
     }
-    return items === group.items ? group : { ...group, items };
+    const visible = items.filter((item) => {
+      if ("ai" in item && item.ai) return aiLive === true;
+      if ("pro" in item && item.pro) return claimLive === true;
+      return true;
+    });
+    return visible === group.items ? group : { ...group, items: visible };
   });
   const navBadge: Record<string, number> = {
     "/messages": chats.personal + chats.requests,
@@ -423,8 +439,6 @@ export default function Layout() {
   }, []);
 
   const [notice, setNotice] = useState("");
-  const [cart, setCart] = useState(false);
-  const { items: cartItems } = useCart();
   const [logoutError, setLogoutError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   useEffect(() => {
@@ -549,13 +563,6 @@ export default function Layout() {
           ))}
         </div>
       </details>
-      {SHOW_PP_NAV && (
-        <PPNavigation
-          collapsed={collapsed}
-          onNavigate={closeMenu}
-          onExpand={() => setCollapsed(false)}
-        />
-      )}
       {navGroups.map((g) => (
         <Fragment key={g.label}>
           <div className="gx-nav-group">
@@ -678,7 +685,6 @@ export default function Layout() {
   const isApp = APP_PAGE(path);
 
   return (
-    <AiProvider>
     <div
       data-theme={isDark ? "dark" : "light"}
       className={[
@@ -834,24 +840,6 @@ export default function Layout() {
             title="Share overview"
           >
             <ShareIcon />
-          </button>
-          <button
-            type="button"
-            className="gx-icon-btn"
-            onClick={() => setCart(true)}
-            aria-label={
-              cartItems.length
-                ? `Shopping cart (${cartItems.length} selections)`
-                : "Shopping cart"
-            }
-            title="Shopping cart"
-          >
-            <CartIcon />
-            {cartItems.length > 0 && (
-              <span className="gx-dot-count" aria-hidden="true">
-                {countLabel(cartItems.length)}
-              </span>
-            )}
           </button>
           <button
             type="button"
@@ -1068,17 +1056,16 @@ export default function Layout() {
           <MiniCall />
         </Suspense>
       )}
-      {cart && (
-        <Modal label="Shopping cart" onClose={() => setCart(false)}>
-          <DialogHead title="Your cart" kicker="Cart preview" onClose={() => setCart(false)} />
-          <div className="dlg">
-            <CartReview inDialog onNavigate={() => setCart(false)} />
-          </div>
-        </Modal>
-      )}
       <AskStayblz />
       <AiDrawer />
     </div>
+  );
+}
+
+export default function Layout() {
+  return (
+    <AiProvider>
+      <LayoutFrame />
     </AiProvider>
   );
 }

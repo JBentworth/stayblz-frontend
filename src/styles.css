@@ -54,6 +54,9 @@
   --scrim: rgba(2, 10, 6, 0.62);
   --selection: rgba(95, 227, 169, 0.28);
   --grid-line: rgba(220, 255, 235, 0.035);
+  --gx-line: rgba(200, 255, 225, 0.14);
+  --gx-ink: #ecf5ef;
+  --gx-surface-2: rgba(220, 255, 235, 0.06);
 }
 
 :root[data-theme='light'] {
@@ -93,6 +96,9 @@
   --scrim: rgba(15, 23, 42, 0.42);
   --selection: rgba(13, 159, 116, 0.22);
   --grid-line: rgba(15, 23, 42, 0.04);
+  --gx-line: rgba(15, 23, 42, 0.12);
+  --gx-ink: #0b1324;
+  --gx-surface-2: rgba(15, 23, 42, 0.04);
 }
 
 * { box-sizing: border-box; }
@@ -248,12 +254,12 @@ input, select { font: inherit; }
 
 .btn-primary {
   width: 100%;
-  background: var(--gold);
-  border-color: var(--gold-dim);
-  color: var(--on-accent);
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  border-color: transparent;
+  color: var(--gx-accent-ink, #fff);
   letter-spacing: 0.02em;
 }
-.btn-primary:hover { background: var(--gold-bright); }
+.btn-primary:hover { filter: brightness(1.06); }
 .btn-primary:disabled { opacity: 0.6; cursor: default; }
 
 .btn-quiet { background: transparent; border-color: var(--line); color: var(--ink); }

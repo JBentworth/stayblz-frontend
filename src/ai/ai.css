@@ -246,7 +246,7 @@
   position: fixed;
   z-index: 46;
   right: max(12px, env(safe-area-inset-right));
-  bottom: calc(var(--gx-tabbar-space, 0px) + 12px);
+  bottom: calc(var(--gx-tabbar-space, 0px) + 96px);
   max-width: calc(100vw - 24px);
   -webkit-backdrop-filter: var(--gx-blur);
   backdrop-filter: var(--gx-blur);

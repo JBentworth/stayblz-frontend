@@ -150,6 +150,7 @@ export function CardSkeleton({ count = 3 }: { count?: number }) {
           <span />
           <span />
           <span />
+          <span />
         </div>
       ))}
     </div>
