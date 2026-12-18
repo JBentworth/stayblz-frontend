@@ -1,5 +1,9 @@
 # Rollback
 
+## Compact race rows
+
+Added 2026-12-18 on top of main `90d788914c696404c4b314ebf73df0feb0a3f805`. Runner rows on the race card are a short Equibase-style list with Stayblz colors, alternating shade, and clickable horse names. Morning line reads `mlOdds` / `ml_odds`. Race Briefing still sends the track, date, and race number already on the page. A saved or stale FormFav copy still shows when that copy was stored. There is no schema. To take it down, revert this pull request. Main before the branch is `90d788914c696404c4b314ebf73df0feb0a3f805`.
+
 ## Saved racing label
 
 Added 2026-12-18 on top of main `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`. Entries & Results, the race card, horse and people lists, racing horses, and the dashboard stay open when FormFav is off. A saved or stale answer says when that copy was stored. There is no schema. To take it down, revert this pull request. Main before this change, after the race briefing from the card, is `e61b3dfdd67669eabf95c890c79176e2ea1ca59c`.
