@@ -154,6 +154,8 @@ export type ClaimStatus = {
   hasAccess: boolean;
   hasConsent: boolean;
   hasPaymentMethod: boolean;
+  /** Admin or owner comp. Skips the $99/month paywall. */
+  complimentary: boolean;
   planName: string;
   priceCents: number | null;
   priceFormatted: string;
@@ -562,6 +564,7 @@ export function parseStatus(value: unknown): ClaimStatus | null {
     hasAccess: flag(obj.hasAccess ?? obj.has_access),
     hasConsent: flag(obj.hasConsent ?? obj.has_consent),
     hasPaymentMethod: flag(obj.hasPaymentMethod ?? obj.has_payment_method),
+    complimentary: flag(obj.complimentary),
     planName: pick(obj, ["planName", "plan_name"]),
     priceCents: num(obj.priceCents ?? obj.price_cents),
     priceFormatted: pick(obj, ["priceFormatted", "price_formatted"]),

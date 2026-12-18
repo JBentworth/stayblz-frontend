@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { profileComplete } from "../../pages/Welcome";
 import ProfileNudge from "../account/ProfileNudge";
 import { dismissChecklist, loadGrowth, markVisit, type ChecklistStep, type GrowthSnapshot, type VisitItem } from "./growthApi";
+import { AlertsSheet, FollowHorseSheet, ShareInviteSheet } from "./OnboardingSheets";
+import { onboardingAction, readOnboardingDone, rememberOnboardingDone, sameOnboardingStep, trackOnboardingEvent } from "./onboarding";
 import "./growth.css";
 
 const FALLBACK: ChecklistStep[] = [
@@ -128,47 +130,121 @@ export function SinceLastVisit() {
 /** Getting started, or the profile nudge once the list is done or dismissed. */
 export function GettingStarted() {
   const growth = useGrowth();
-  if (!growth.showChecklist) return <ProfileNudge />;
-  const done = growth.steps.filter((step) => step.done).length;
-  const total = growth.steps.length;
+  const { user } = useAuth();
+  const [localDone, setLocalDone] = useState<Set<string>>(() => new Set());
+  const [sheet, setSheet] = useState<"share" | "follow" | "alerts" | null>(null);
+  const viewed = useRef(false);
+  const steps = growth.steps.map((step) => ({ ...step, done: step.done || localDone.has(step.key) }));
+  const done = steps.filter((step) => step.done).length;
+  const total = steps.length;
+  const finished = total > 0 && done === total;
+
+  useEffect(() => {
+    setLocalDone(user ? readOnboardingDone(user.id) : new Set());
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!growth.showChecklist || !user || !growth.data || viewed.current) return;
+    const key = `stayblz.onboarding.viewed.${user.id}`;
+    try {
+      if (sessionStorage.getItem(key) === "1") {
+        viewed.current = true;
+        return;
+      }
+      sessionStorage.setItem(key, "1");
+    } catch {
+      /* Count this visit anyway. */
+    }
+    viewed.current = true;
+    const stored = readOnboardingDone(user.id);
+    const completedCount = growth.steps.filter((step) => step.done || stored.has(step.key)).length;
+    trackOnboardingEvent("onboarding_strip_viewed", { completedCount });
+  }, [growth.showChecklist, growth.data, growth.steps, user]);
+
+  if (!growth.showChecklist || finished) return <ProfileNudge />;
+
+  function countWith(stepKey?: string) {
+    return steps.filter((step) => step.done || (stepKey ? sameOnboardingStep(step.key, stepKey) : false)).length;
+  }
+
+  function mark(stepKey: string, channel: string, event: "onboarding_share_completed" | "onboarding_alerts_enabled" | "onboarding_horse_followed") {
+    if (user) {
+      rememberOnboardingDone(user.id, stepKey);
+      setLocalDone(readOnboardingDone(user.id));
+    }
+    const completedCount = countWith(stepKey);
+    trackOnboardingEvent(event, { stepKey, channel, completedCount });
+    trackOnboardingEvent("onboarding_step_completed", { stepKey, channel, completedCount });
+  }
+
+  function open(step: ChecklistStep, action: "share" | "follow" | "alerts") {
+    trackOnboardingEvent("onboarding_step_clicked", { stepKey: step.key, completedCount: done });
+    setSheet(action);
+  }
+
   const pct = total ? Math.round((done / total) * 100) : 0;
+  const active = steps.find((step) => onboardingAction(step) === sheet);
   return (
-    <section className="gd-start gx-glass" aria-labelledby="gd-start-title">
-      <header className="gd-start-head">
-        <div className="gd-start-lead">
-          <h2 id="gd-start-title">
-            <span>Getting started</span>
-            <b>{done} of {total}</b>
-          </h2>
-          <div className="gd-progress" aria-hidden="true">
-            <span style={{ width: `${pct}%` }} />
+    <>
+      <section className="gd-start gx-glass" aria-labelledby="gd-start-title">
+        <header className="gd-start-head">
+          <div className="gd-start-lead">
+            <h2 id="gd-start-title">
+              <span>Getting started</span>
+              <b>{done} of {total}</b>
+            </h2>
+            <div className="gd-progress" aria-hidden="true">
+              <span style={{ width: `${pct}%` }} />
+            </div>
           </div>
-        </div>
-        <button type="button" className="gd-start-dismiss" disabled={growth.busy === "dismiss"} onClick={() => void growth.dismiss()}>
-          Dismiss
-        </button>
-      </header>
-      <ol className="gd-start-grid">
-        {growth.steps.map((step) => {
-          const className = step.done ? "is-done" : undefined;
-          const inner = (
-            <>
-              <span className="gd-step-mark" aria-hidden="true">{step.done ? "✓" : ""}</span>
-              <span>{step.label}</span>
-            </>
-          );
-          return (
-            <li key={step.key}>
-              {step.href.startsWith("#") ? (
-                <a className={className} href={step.href}>{inner}</a>
-              ) : (
-                <Link className={className} to={step.href}>{inner}</Link>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </section>
+          <button
+            type="button"
+            className="gd-start-dismiss"
+            disabled={growth.busy === "dismiss"}
+            onClick={() => {
+              trackOnboardingEvent("onboarding_dismissed", { completedCount: done });
+              void growth.dismiss();
+            }}
+          >
+            Dismiss
+          </button>
+        </header>
+        <ol className="gd-start-grid">
+          {steps.map((step) => {
+            const className = step.done ? "is-done" : undefined;
+            const action = onboardingAction(step);
+            const inner = (
+              <>
+                <span className="gd-step-mark" aria-hidden="true">{step.done ? "✓" : ""}</span>
+                <span>{step.label}</span>
+              </>
+            );
+            return (
+              <li key={step.key}>
+                {action === "share" || action === "follow" || action === "alerts" ? (
+                  <button type="button" className={className} onClick={() => open(step, action)}>
+                    {inner}
+                  </button>
+                ) : (
+                  <Link className={className} to={step.href || "/welcome"} onClick={() => trackOnboardingEvent("onboarding_step_clicked", { stepKey: step.key, completedCount: done })}>
+                    {inner}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+      {sheet === "share" && active && (
+        <ShareInviteSheet onClose={() => setSheet(null)} onCompleted={(channel) => mark(active.key, channel, "onboarding_share_completed")} />
+      )}
+      {sheet === "follow" && active && (
+        <FollowHorseSheet onClose={() => setSheet(null)} onFollowed={() => mark(active.key, "follow", "onboarding_horse_followed")} />
+      )}
+      {sheet === "alerts" && active && (
+        <AlertsSheet onClose={() => setSheet(null)} onEnabled={(channel) => mark(active.key, channel, "onboarding_alerts_enabled")} />
+      )}
+    </>
   );
 }
 

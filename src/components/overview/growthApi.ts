@@ -67,8 +67,11 @@ function list(value: unknown, kind: VisitKind): VisitItem[] {
 const STEP_DEFAULTS: Record<string, { label: string; href: string }> = {
   profile: { label: "Finish profile", href: "/welcome" },
   follow: { label: "Follow a horse", href: "/my-racing" },
+  follow_horse: { label: "Follow a horse", href: "/my-racing" },
   alerts: { label: "Turn on alerts", href: "/account/notifications" },
+  enable_alerts: { label: "Turn on alerts", href: "/account/notifications" },
   invite: { label: "Invite / Share", href: "#gd-invite" },
+  share_or_invite: { label: "Share a horse or invite someone", href: "" },
 };
 
 function stepsOf(value: unknown): ChecklistStep[] | null {
@@ -86,8 +89,12 @@ function stepsOf(value: unknown): ChecklistStep[] | null {
       const known = STEP_DEFAULTS[key];
       const label = text(item.label) || known?.label;
       if (!key || !label) return null;
-      const href = text(item.href || item.to) || known?.href || "/dashboard";
-      return { key, label, href: href.startsWith("/") || href.startsWith("#") ? href : known?.href || "/dashboard", done: item.done === true || item.complete === true };
+      const raw = text(item.href || item.to);
+      const knownHref = known?.href ?? "";
+      const href = raw || knownHref;
+      const safe = href.startsWith("/") || href.startsWith("#") ? href : knownHref.startsWith("/") || knownHref.startsWith("#") ? knownHref : "";
+      const done = item.done === true || item.complete === true || item.completed === true;
+      return { key, label, href: safe, done };
     })
     .filter((step): step is ChecklistStep => !!step);
   return steps.length ? steps : null;

@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CLAIM_GAME_PRICE, billingHref, parseBoard, parseReports, subscriptionPrice } from "../src/claim-game/parse.ts";
+import { CLAIM_GAME_PRICE, billingHref, parseBoard, parseReports, parseStatus, subscriptionPrice } from "../src/claim-game/parse.ts";
 
 const priced = {
   available: true,
   hasAccess: false,
   hasConsent: false,
   hasPaymentMethod: true,
+  complimentary: false,
   planName: "Claim Game",
   priceCents: 9900,
   priceFormatted: "$99",
@@ -17,6 +18,9 @@ const priced = {
 };
 
 test("$99 a month is the Stayblz subscription price", () => {
+  assert.equal(parseStatus(priced)?.complimentary, false);
+  assert.equal(parseStatus({ ...priced, complimentary: true })?.complimentary, true);
+  assert.equal(parseStatus({ ...priced, hasAccess: false, complimentary: "true" })?.complimentary, true);
   assert.equal(subscriptionPrice(priced), CLAIM_GAME_PRICE);
   assert.equal(subscriptionPrice({ ...priced, priceFormatted: "$99/month", priceCents: null, interval: "" }), "$99/month");
   assert.equal(billingHref(), "/billing/methods?returnTo=/claim-game");
