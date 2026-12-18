@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game value on the horse and claiming-value AI
+
+Added 2026-12-18 on top of main `163ac03b6215c605819d0f45829010acabe9f6a6`. `/h/:id` reads `GET /api/public/horses/:id/claim-value` and shows the saved pedigree, sex, black type, earnings, sales, and risk flags. A gelding reads GELDING — NO BREEDING FUTURE. A missing record stays pending. Claim Game names a horse `Name (Sire × Dam, by Dam Sire)`. The sparkle posts `POST /api/ai/claim-value` with `entryId` when it is a uuid, plus `horseId`, `horseName`, `raceDate`, and `trackName`. The profile reads `stored` and `unavailable`. A missing saved row is `stored: false`. The AI draft for a missing row is 404 `claim_value_not_stored`. Missing tables are 503 `claim_value_unavailable`. The draft is labeled Draft for review and Not checked. The contract is `docs/claim-value.md`. There is no schema in this app and no notification sending. To take it down, revert this pull request. Main before the branch is `163ac03b6215c605819d0f45829010acabe9f6a6`.
+
 ## Google sign-in and device passkeys
 
 Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`, then brought up to main `e5b20c074581e1bf5b841c78fcb9567705ed5d59`. Sign-in can offer Continue with Google and a device passkey (Face ID, fingerprint, or Windows Hello). Account → Security can add and remove a passkey. No face image is stored. The buttons stay hidden until `GET /api/auth/providers` says they are on. The contract is `docs/auth-providers.md`. There is no schema in this app. To take it down, revert this pull request. Main before this update is `e5b20c074581e1bf5b841c78fcb9567705ed5d59`.

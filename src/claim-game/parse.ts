@@ -927,9 +927,16 @@ function tierLabel(min: number | null, max: number | null): string {
 
 export function pedigreeLine(entry: ClaimEntry): string {
   if (entry.pedigree) return entry.pedigree;
+  return boardPedigree(entry);
+}
+
+/** Name (Sire × Dam, by Dam Sire). The parenthesis is empty when the card has no parents. */
+export function boardPedigree(entry: ClaimEntry): string {
   const cross = entry.sire && entry.dam ? `${entry.sire} × ${entry.dam}` : entry.sire || entry.dam;
-  if (entry.damSire) return cross ? `${cross}, by ${entry.damSire}` : `by ${entry.damSire}`;
-  return cross;
+  if (entry.damSire && cross) return `${cross}, by ${entry.damSire}`;
+  if (cross) return cross;
+  if (entry.damSire) return `by ${entry.damSire}`;
+  return entry.pedigree.trim();
 }
 
 export function claimTag(entry: ClaimEntry): string {
@@ -939,9 +946,9 @@ export function claimTag(entry: ClaimEntry): string {
 }
 
 export function sexLine(entry: ClaimEntry): string {
+  if (entry.breeding === "gelding") return "GELDING — NO BREEDING FUTURE";
   if (entry.sexLabel) return entry.sexLabel;
   const word = sexWord(entry.sex);
-  if (entry.breeding === "gelding") return word ? `${word} — no breeding future` : "Gelding — no breeding future";
   if (entry.breeding === "breeding") return word ? `${word} — breeding future` : "Breeding future";
   if (entry.breeding === "ridgling") return word || "Ridgling";
   if (entry.breeding === "unverified") return "Sex not verified";

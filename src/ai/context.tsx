@@ -2,10 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useNavigate } from "react-router-dom";
 import { aiApi } from "./api";
 import { AI_BILLING, AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, cleanPrefill, hasSuite, isNotReady, paymentRequired, type AiStatus, type AiUsage, type ToolId } from "./contract";
+import type { AiExplainRequest } from "./explain";
 
 export type AiDrawer =
   | { kind: "copilot" }
   | { kind: "tool"; tool: ToolId; prefill: Record<string, string>; onApply?: (result: import("./contract").AiResult) => void }
+  | { kind: "explain"; request: AiExplainRequest }
   | null;
 
 type Phase = "idle" | "loading" | "missing" | "error" | "ready";
@@ -23,6 +25,7 @@ type AiContextValue = {
   noteUsage: (next: AiUsage | null) => void;
   openCopilot: () => void;
   openTool: (tool: ToolId, prefill?: Record<string, string>, onApply?: (result: import("./contract").AiResult) => void) => void;
+  openExplain: (request: AiExplainRequest) => void;
   closeDrawer: () => void;
   drawer: AiDrawer;
   goToBilling: () => void;
@@ -168,6 +171,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
       noteUsage,
       openCopilot: () => setDrawer({ kind: "copilot" }),
       openTool: (tool, prefill, onApply) => setDrawer({ kind: "tool", tool, prefill: cleanPrefill(prefill), onApply }),
+      openExplain: (request) => setDrawer({ kind: "explain", request }),
       closeDrawer: () => setDrawer(null),
       drawer,
       goToBilling,

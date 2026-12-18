@@ -17,6 +17,7 @@ import {
   type HorseSharePreview,
 } from "../share/horseLinks";
 import FollowPromptBanner from "../components/racing/FollowPrompt";
+import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -134,6 +135,7 @@ function HorseCard({ horse, signedIn }: { horse: HorseSharePreview; signedIn: bo
       {horse.logCount != null && (
         <p className="ph-log">{horse.logCount === 0 ? "No races in the log yet." : `${horse.logCount} ${horse.logCount === 1 ? "race" : "races"} in the log`}</p>
       )}
+      <ClaimValuePanel id={horse.id} />
       {signedIn && horse.code && <RaceFollow horse={horse} />}
     </article>
   );

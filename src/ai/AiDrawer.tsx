@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
+import ExplainPanel from "./explain";
 import ToolPanel from "./ToolPanel";
 import { useAi } from "./context";
 import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, hasSuite, toolById } from "./contract";
@@ -27,9 +28,10 @@ export default function AiDrawer() {
   if (!drawer) return null;
   const entitled = hasSuite(ai.status);
   const onPage = pathname === "/ai";
-  const tool = drawer.kind === "copilot" ? "barn-copilot" : drawer.tool;
+  const tool = drawer.kind === "tool" ? drawer.tool : "barn-copilot";
   const prefill = drawer.kind === "tool" ? drawer.prefill : {};
   const onApply = drawer.kind === "tool" ? drawer.onApply : undefined;
+  const title = drawer.kind === "explain" ? "Claiming value" : drawer.kind === "copilot" ? "Barn Copilot" : toolById(tool)?.label;
 
   return (
     <>
@@ -38,7 +40,7 @@ export default function AiDrawer() {
         <header className="ai-drawer-head">
           <div>
             <p className="ai-micro">Stayblz AI</p>
-            <h2 id={titleId}>{drawer.kind === "copilot" ? "Barn Copilot" : toolById(tool)?.label}</h2>
+            <h2 id={titleId}>{title}</h2>
           </div>
           {ai.status?.complimentary ? <span className="ai-pill">Complimentary access</span> : null}
           <button ref={closeRef} type="button" className="ai-quiet" onClick={ai.closeDrawer}>Close</button>
@@ -62,6 +64,13 @@ export default function AiDrawer() {
               <Link className="ai-go" to="/ai" onClick={ai.closeDrawer}>Unlock Stayblz AI</Link>
             )}
           </section>
+        ) : drawer.kind === "explain" ? (
+          <ExplainPanel
+            key={`${drawer.request.endpoint}:${drawer.request.horseName}:${JSON.stringify(drawer.request.body)}`}
+            request={drawer.request}
+            onPayment={ai.goToBilling}
+            onUsage={ai.noteUsage}
+          />
         ) : (
           <ToolPanel
             key={`${tool}:${JSON.stringify(prefill)}`}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import ClaimAiButton from "./ClaimAiButton";
 import {
   STATUS_ACTIONS,
   STATUS_FILTERS,
@@ -7,7 +8,7 @@ import {
   briefVisible,
   claimTag,
   isDanny,
-  pedigreeLine,
+  boardPedigree,
   profileHref,
   publishedLabel,
   riskChips,
@@ -98,7 +99,8 @@ export default function ScoutCard({
   const vetChecked = open ? draft.vetChecked : watch ? watch.vetChecked : entry.vetChecked;
   const unchecked = uncheckedLabel(salesChecked, vetChecked);
   const tag = claimTag(entry);
-  const pedigree = pedigreeLine(entry);
+  const pedigree = boardPedigree(entry);
+  const gelding = entry.breeding === "gelding";
   const when = scheduleLine(entry);
   const identity = [sexLine(entry), ageLabel(entry)].filter(Boolean).join(" · ");
   const href = profileHref(entry);
@@ -171,14 +173,16 @@ export default function ScoutCard({
       <div className="cg-scout-main">
         <div className="cg-card-top">
           {href ? (
-            <Link className="cg-name cg-name-link" to={href}>{entry.horseName}</Link>
+            <Link className="cg-name cg-name-link" to={href}>{entry.horseName}{pedigree ? <span className="cg-name-ped"> ({pedigree})</span> : null}</Link>
           ) : (
-            <h3 className="cg-name">{entry.horseName}</h3>
+            <h3 className="cg-name">{entry.horseName}{pedigree ? <span className="cg-name-ped"> ({pedigree})</span> : null}</h3>
           )}
-          {tag ? <span className="cg-chip cg-tag">{tag}</span> : null}
+          <div className="cg-card-tools">
+            {tag ? <span className="cg-chip cg-tag">{tag}</span> : null}
+            <ClaimAiButton entry={entry} />
+          </div>
         </div>
-        {identity ? <p className="cg-idline"><span className="cg-micro">{identity}</span></p> : null}
-        {pedigree ? <p className="cg-ped">{pedigree}</p> : null}
+        {identity ? gelding ? <p className="cg-gelding">{identity}</p> : <p className="cg-idline"><span className="cg-micro">{identity}</span></p> : null}
         {when ? <p className="cg-meta">{when}</p> : null}
         {entry.trainer ? <p className="cg-meta">{entry.trainer}</p> : null}
         {evidence.length ? (
