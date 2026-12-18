@@ -184,7 +184,7 @@ test("racing and account tools work while the optional stable service is unavail
     page.getByRole("link", { name: "Inventory", exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole("link", { name: "Following & notebook", exact: true })
+    .getByRole("link", { name: "Virtual Stayblz & notes", exact: true })
     .click();
   await expect(page.getByRole("heading", { name: "My racing." })).toBeVisible();
   await expect(page.getByText("You're not following anything yet.")).toBeVisible();

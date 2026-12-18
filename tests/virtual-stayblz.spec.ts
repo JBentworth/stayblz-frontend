@@ -218,7 +218,7 @@ test("My racing → Virtual Stayblz: add a horse by hand, log a sales entry, the
 
   // Back to the list: the horse is there.
   await page.getByRole("button", { name: "← All tracked horses" }).click();
-  await expect(page.getByRole("button", { name: /Sale Prospect/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sale Prospect", exact: true })).toBeVisible();
 });
 
 test("Stable workspace → Virtual Stayblz is shared: calls carry the stable header and entries show who logged them", async ({ page }) => {
@@ -226,7 +226,7 @@ test("Stable workspace → Virtual Stayblz is shared: calls carry the stable hea
   await page.goto("/workspace/virtual");
   await expect(page.getByRole("heading", { name: "Virtual Stayblz." })).toBeVisible();
   await expect(page.getByText("Shared with Bishop Racing")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Virtual Stayblz" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Virtual Stayblz", exact: true })).toHaveAttribute("aria-current", "page");
 
   await page.getByRole("button", { name: "+ Add horse" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a horse to Virtual Stayblz" });
@@ -322,7 +322,7 @@ test("Public horses → Members' horses: a list searched by name and filtered; t
   await expect(row.getByText("Added ✓")).toBeVisible();
 
   await page.getByRole("tab", { name: "My tracked horses" }).click();
-  await expect(page.getByRole("button", { name: /Midnight Runner/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Midnight Runner", exact: true })).toBeVisible();
 });
 
 for (const theme of ["light", "dark"] as const)

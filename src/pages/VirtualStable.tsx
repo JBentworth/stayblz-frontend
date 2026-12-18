@@ -11,7 +11,7 @@ interface WatchItem {
 type Kind = "horses" | "jockeys" | "trainers";
 /**
  * Follows saved on the earlier flat racing records (/api/watchlist). New follows use the linked racing data
- * (My racing → Following, components/my-racing/FollowingPanel.tsx); this list is shown there as "Earlier racing
+ * (My racing → Virtual Stayblz). This list is shown there as "Earlier racing
  * records you follow" (legacy) so nobody loses what they saved.
  */
 export default function VirtualStable({

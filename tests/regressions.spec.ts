@@ -129,7 +129,7 @@ test("watch updates reject duplicate clicks and show failures without losing the
   });
   await button.click();
   await expect(button).toBeDisabled();
-  await expect(page.getByRole("alert")).toHaveText("Test save failure");
+  await expect(page.getByRole("alert").filter({ hasText: "Test save failure" })).toHaveText("Test save failure");
   await expect(button).toBeEnabled();
   expect(calls).toBe(1);
 });

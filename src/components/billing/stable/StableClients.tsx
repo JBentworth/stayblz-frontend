@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { api } from "../../../api";
+import { errorText } from "../../community/api";
 import Modal from "../../Modal";
 import DialogHead from "../../ui/DialogHead";
 import { useConfirm } from "../../ui/Confirm";
-import { money, percent } from "../billingApi";
+import { dateText, money, percent } from "../billingApi";
 import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
-import { useStableBilling, type Client, type HorseOwners } from "./stableBillingApi";
+import InviteClientModal from "./InviteClientModal";
+import { inviteWhen, memberChatId, memberProfilePath } from "./clientStayblz";
+import { useStableBilling, type Client, type HorseOwners, type StayblzInvite } from "./stableBillingApi";
 
 /** Clients (owners you bill), what each owes, and who owns what share of each horse. */
 export default function StableClients() {
@@ -15,10 +19,33 @@ export default function StableClients() {
   const [archived, setArchived] = useState(false);
   const clients = useLoad(() => billing.clients(archived).then((r) => r.clients), [billing, archived]);
   const horses = useLoad(() => billing.horses().then((r) => r.horses), [billing]);
+  const navigate = useNavigate();
   const [editing, setEditing] = useState<Client | "new" | null>(null);
+  const [inviting, setInviting] = useState<Client | null>(null);
+  const [messagingId, setMessagingId] = useState("");
   const [owners, setOwners] = useState<HorseOwners | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  function rememberInvite(clientId: string, invite: StayblzInvite) {
+    clients.setData((rows) => rows?.map((row) => (row.id === clientId ? { ...row, stayblzInvite: { ...row.stayblzInvite, ...invite, status: "pending" } } : row)) ?? rows);
+  }
+
+  async function message(client: Client) {
+    const member = client.stayblzMember;
+    const id = member ? memberChatId(member) : "";
+    if (!id || messagingId) return;
+    setMessagingId(client.id);
+    setError("");
+    try {
+      // Same call MemberProfile uses to open a one-to-one chat. The body stays empty, so no message is sent.
+      const thread = await api.post<{ conversation?: { id: string } }>(`/api/messages/people/${encodeURIComponent(id)}/chat`, {});
+      navigate(thread?.conversation?.id ? `/messages/${thread.conversation.id}` : "/messages");
+    } catch (err) {
+      setError(errorText(err, "A chat couldn't be started."));
+      setMessagingId("");
+    }
+  }
 
   return (
     <>
@@ -29,7 +56,7 @@ export default function StableClients() {
             <button type="button" className="btn btn-quiet" aria-pressed={archived} onClick={() => setArchived((a) => !a)}>
               {archived ? "Hide archived" : "Show archived"}
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
+            <button type="button" className="btn bl-glass-btn" onClick={() => setEditing("new")}>
               New client
             </button>
           </div>
@@ -45,12 +72,30 @@ export default function StableClients() {
           </div>
         ) : (
           <ul className="bl-list">
-            {clients.data.map((c) => (
-              <li key={c.id}>
+            {clients.data.map((c) => {
+              const member = c.stayblzMember;
+              const pending = !member && c.stayblzInvite?.status === "pending";
+              const invitedOn = pending ? inviteWhen(c.stayblzInvite) : "";
+              return (
+              <li key={c.id} className="bl-client-row">
                 <span className="bl-list-main">
-                  <Link to={`/workspace/billing/clients/${c.id}`}>
-                    {c.name} {c.archived && <span className="bl-pill">Archived</span>}
-                  </Link>
+                  <span className="bl-client-name">
+                    <Link to={`/workspace/billing/clients/${c.id}`}>
+                      {c.name}
+                    </Link>
+                    {c.archived && <span className="bl-pill">Archived</span>}
+                    {member ? (
+                      <Link className="bl-member-badge" to={memberProfilePath(member)}>
+                        Stayblz member
+                      </Link>
+                    ) : null}
+                    {pending ? (
+                      <button type="button" className="bl-invited" onClick={() => setInviting(c)}>
+                        Invited
+                        {invitedOn ? <time dateTime={invitedOn}>{dateText(invitedOn)}</time> : null}
+                      </button>
+                    ) : null}
+                  </span>
                   <small>{[c.company, c.email, c.phone].filter(Boolean).join(" · ") || "No contact details"}</small>
                 </span>
                 <span className="bl-amount">
@@ -85,9 +130,24 @@ export default function StableClients() {
                   >
                     {c.archived ? "Bring back" : "Archive"}
                   </button>
+                  {member ? (
+                    <button
+                      type="button"
+                      className="btn btn-quiet"
+                      disabled={!memberChatId(member) || messagingId === c.id}
+                      onClick={() => void message(c)}
+                    >
+                      {messagingId === c.id ? "Opening…" : "Message"}
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn-quiet" onClick={() => setInviting(c)}>
+                      Invite to Stayblz
+                    </button>
+                  )}
                 </span>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </section>
@@ -121,6 +181,13 @@ export default function StableClients() {
         )}
       </section>
 
+      {inviting && (
+        <InviteClientModal
+          client={inviting}
+          onClose={() => setInviting(null)}
+          onInvited={(invite) => rememberInvite(inviting.id, invite)}
+        />
+      )}
       {editing && (
         <ClientDialog
           client={editing === "new" ? undefined : editing}
