@@ -59,7 +59,7 @@ async function existingVirtualId(entry: ClaimEntry): Promise<string> {
 }
 
 export const claimApi = {
-  status: async (): Promise<ClaimStatus | null> => parseStatus(await api.get<unknown>("/api/claim-game/status")),
+  status: async (): Promise<ClaimStatus | null> => parseStatus(await api.get<unknown>("/api/claim-game/status", { background: true })),
   consent: async (consentVersion = ""): Promise<ClaimStatus | null> =>
     parseStatus(await api.post<unknown>("/api/claim-game/consent", consentVersion ? { accepted: true, consentVersion } : { accepted: true })),
   reports: async () => {

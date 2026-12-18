@@ -113,6 +113,12 @@ export function isMissingRoute(error: unknown): boolean {
   return status === 404 || status === 501;
 }
 
+/** The feature route is absent or not serving yet. One quiet check is enough. */
+export function isNotReady(error: unknown): boolean {
+  const status = httpError(error)?.status;
+  return status === 404 || status === 501 || status === 503;
+}
+
 export function isUnconfigured(error: unknown): boolean {
   const err = httpError(error);
   if (!err) return false;

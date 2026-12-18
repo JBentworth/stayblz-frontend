@@ -2,7 +2,7 @@ import { api } from "../api";
 import { isMissingRoute, parseResult, parseStatus, parseUsage, toolById, type AiResult, type AiStatus, type AiUsage, type ToolId } from "./contract";
 
 export const aiApi = {
-  status: async (): Promise<AiStatus | null> => parseStatus(await api.get<unknown>("/api/ai/status")),
+  status: async (): Promise<AiStatus | null> => parseStatus(await api.get<unknown>("/api/ai/status", { background: true })),
   usage: async (): Promise<AiUsage | null | "missing"> => {
     try {
       return parseUsage(await api.get<unknown>("/api/ai/usage"));

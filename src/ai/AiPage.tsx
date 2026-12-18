@@ -13,6 +13,7 @@ export default function AiPage() {
   const status = ai.status;
   const entitled = hasSuite(status);
   const showPending = Boolean(status && !status.available && !status.complimentary);
+  const comingSoon = ai.phase === "missing" || (ai.phase === "ready" && showPending);
 
   function choose(tool: ToolId) {
     const next = new URLSearchParams(params);
@@ -28,26 +29,20 @@ export default function AiPage() {
           <h1>Stayblz AI</h1>
           {status?.complimentary ? <span className="ai-pill">Complimentary access</span> : null}
         </div>
-        <p className="ai-lede">Six workflows for the barn. You review every draft before it is saved or sent.</p>
+        {comingSoon ? null : <p className="ai-lede">Six workflows for the barn. You review every draft before it is saved or sent.</p>}
       </header>
       {ai.phase === "idle" || ai.phase === "loading" ? <p className="ai-status" role="status">Opening Stayblz AI…</p> : null}
+      {comingSoon ? (
+        <section className="ai-card gx-glass">
+          <p className="ai-micro">Coming soon</p>
+          <h2>Stayblz AI is on the way</h2>
+          <p className="ai-copy">It will draft barn notes, sale reads, and race briefings for you to review. Nothing runs until it is turned on.</p>
+        </section>
+      ) : null}
       {ai.phase === "error" ? (
         <section className="ai-card gx-glass" role="alert">
           <h2>Stayblz AI didn't open</h2>
-          <p className="ai-copy">{ai.error}</p>
-          <button type="button" className="ai-quiet" onClick={ai.reload}>Try again</button>
-        </section>
-      ) : null}
-      {ai.phase === "missing" ? (
-        <section className="ai-card gx-glass">
-          <h2>Stayblz AI isn't on this server yet</h2>
-          <p className="ai-copy">The hub stays empty until the Stayblz AI routes are published. No sample answers are shown.</p>
-        </section>
-      ) : null}
-      {ai.phase === "ready" && showPending ? (
-        <section className="ai-card gx-glass">
-          <h2>Stayblz AI isn't turned on yet</h2>
-          <p className="ai-copy">Stayblz hasn't opened Stayblz AI on this account. The plan appears here when it does. No sample answers are shown.</p>
+          <p className="ai-copy">{ai.error || "Stayblz AI could not be opened."}</p>
         </section>
       ) : null}
       {ai.phase === "ready" && status && !entitled && !showPending ? (

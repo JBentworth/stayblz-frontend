@@ -226,10 +226,9 @@ test("complimentary access skips the paywall", async ({ page }) => {
 test("the value explainer stays on the fallback", async ({ page }) => {
   await install(page, "missing");
   await page.goto("/claim-game");
-  await expect(page.getByRole("heading", { name: "Claim Game isn't on this server yet" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "What's Included in Claim Game", level: 2 })).toBeVisible();
-  await expect(page.locator(".cg-price")).toHaveText("$99/month");
-  await expect(page.getByText("Cancel anytime.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Claim Game is on the way" })).toBeVisible();
+  await expect(page.getByText("Nothing is listed until that board is on.")).toBeVisible();
+  await expect(page.locator(".cg-price")).toHaveCount(0);
   await expect(page.getByText("Sample Claimer")).toHaveCount(0);
   await expect(page.locator(".cg-go")).toHaveCount(0);
   await themesAndWidths(page);
@@ -238,8 +237,8 @@ test("the value explainer stays on the fallback", async ({ page }) => {
 test("a closed account still shows what Claim Game includes", async ({ page }) => {
   await install(page, "pending");
   await page.goto("/claim-game");
-  await expect(page.getByRole("heading", { name: "Claim Game isn't turned on yet" })).toBeVisible();
-  await expect(page.locator(".cg-price")).toHaveText("$99/month");
+  await expect(page.getByRole("heading", { name: "Claim Game is on the way" })).toBeVisible();
+  await expect(page.locator(".cg-price")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Unlock Claim Game" })).toHaveCount(0);
   await expect(page.getByText("Sample Claimer")).toHaveCount(0);
 });
