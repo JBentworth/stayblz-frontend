@@ -9,12 +9,20 @@ import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
 import AiLaunch from "../../ai/AiLaunch";
+import { RunnerCards } from "./runnerSheet";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
 
 // ── Race ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 type RaceView = "form" | "predictions" | "result";
+
+function raceSurface(raw: unknown): string | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const value = row.surface ?? row.trackSurface ?? row.track_surface;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
 
 export function RaceDialog({
   where,
@@ -61,14 +69,14 @@ export function RaceDialog({
       ) : (
         <>
           <header className="sd-detail-head">
-            <span className="sd-track">
-              {form.track} · Race {form.raceNumber} · {dateLabel(where.date, "short")}
-              {clock(form.startTime) && ` · ${clock(form.startTime)}`}
+            <span className="sd-micro">
+              {form.track} · Race {form.raceNumber}
             </span>
             <h2>{form.raceName ?? `Race ${form.raceNumber}`}</h2>
             <p className="sd-facts">
               {[
                 usDistance(form.distance),
+                raceSurface(form),
                 form.raceClass,
                 form.condition,
                 form.weather,
@@ -81,11 +89,12 @@ export function RaceDialog({
                 .join(" · ")}
             </p>
             {money && <RaceMoneyPills race={form} prominent />}
+            {clock(form.startTime) && <p className="sd-post sd-num">{clock(form.startTime)} · {dateLabel(where.date, "short")}</p>}
             {form.abandoned && <span className="sd-pill is-off">Abandoned</span>}
             <p className="sd-ff-actions">
               <button
                 type="button"
-                className="cm-btn cm-btn-sm"
+                className="sd-glass-pill"
                 onClick={() =>
                   onStats({ kind: "track", slug: where.track, name: form.track ?? where.track, code: where.code, country: where.country })
                 }
@@ -118,38 +127,7 @@ export function RaceDialog({
           </nav>
 
           {view === "form" && (
-            <Table
-              head={["#", "Runner", "Bar", "Jockey", "Trainer", "Wt", "Form", "Win", "Place"]}
-              rows={form.runners.map((r) => ({
-                key: `${r.number}-${r.name}`,
-                scratched: r.scratched,
-                cells: [
-                  <SaddleTowel program={r.number} />,
-                  <>
-                    {runner(r.name)}
-                    {(r.age || r.sex) && <small> {[r.age ? `${r.age}yo` : null, r.sex].filter(Boolean).join(" ")}</small>}
-                    {r.badges.length > 0 && (
-                      <span className="sd-ff-badges">
-                        {r.badges.map((b, i) => (
-                          <span key={i} className={`sd-ff-badge${b.sentiment === "-" ? " is-neg" : ""}`} title={b.detail ?? undefined}>
-                            {b.label}
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                    <RunnerClaimTag race={form} runner={r} />
-                  </>,
-                  r.barrier ?? "—",
-                  person("jockey", r.jockey),
-                  person("trainer", r.trainer),
-                  r.weight ?? "—",
-                  <code>{r.form ?? "—"}</code>,
-                  pct(r.stats?.overall?.winPercent),
-                  pct(r.stats?.overall?.placePercent),
-                ],
-              }))}
-              empty="No runners listed yet."
-            />
+            <RunnerCards runners={form.runners} race={form} currency={money?.currency ?? "USD"} nameOf={runner} person={person} />
           )}
 
           {view === "predictions" &&

@@ -345,11 +345,21 @@ function MeetingsView({
   );
 }
 
+function textField(raw: MeetingRace, keys: string[]): string | null {
+  const row = raw as MeetingRace & Record<string, unknown>;
+  for (const key of keys) {
+    const value = row[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return null;
+}
+
 function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: MeetingRace) => void }) {
   const [expanded, setExpanded] = useState(false);
   const first = clock(meeting.races.find((r) => r.startTime)?.startTime ?? null);
   const listId = `ff-${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
   const code = CODES.find((c) => c.value === meeting.raceCode)?.label;
+  const surfaces = [...new Set(meeting.races.map((race) => textField(race, ["surface", "trackSurface", "track_surface"])).filter((value): value is string => !!value))];
   return (
     <div className="sd-card sd-ff-meeting gx-glass">
       <button
@@ -359,40 +369,45 @@ function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: Meetin
         aria-controls={listId}
         onClick={() => setExpanded((x) => !x)}
       >
-        <span className="sd-card-top">
-          <span className="sd-track">
-            {regionName(meeting.country)}
+        <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
+        <span className="sd-ff-head-row">
+          <strong className="sd-title">{meeting.track ?? meeting.slug}</strong>
+          <span className="sd-ff-head-side">
+            {first && <span className="sd-time sd-num">{first}</span>}
+            <span className="sd-ff-chevron" aria-hidden="true">
+              <Icon.Right />
+            </span>
           </span>
-          {first && <span className="sd-time">First {first}</span>}
         </span>
-        <strong className="sd-title">{meeting.track ?? meeting.slug}</strong>
         <span className="sd-facts">
           {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
           {code && ` · ${code}`}
+          {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
         </span>
         {meeting.abandoned && <span className="sd-pill is-off">Abandoned</span>}
-        <span className="sd-ff-chevron" aria-hidden="true">
-          <Icon.Right />
-        </span>
       </button>
       {expanded && (
         <ul className="sd-ff-races" id={listId}>
           {meeting.races.map((r) => (
-            <li key={r.number}>
-              <button type="button" onClick={() => onRace(r)} disabled={r.number === null}>
+            <li key={r.number} className="sd-ff-race">
+              <button type="button" className="sd-ff-race-open" onClick={() => onRace(r)} disabled={r.number === null}>
                 <span className="sd-ff-rno">R{r.number}</span>
                 <span className="sd-ff-rmain">
-                  <span>{r.name ?? `Race ${r.number}`}</span>
-                  <small>
-                    {[clock(r.startTime), usDistance(r.distance), r.raceClass, r.runners !== null ? `${r.runners} runners` : null]
+                  <span className="sd-ff-rname">{r.name ?? `Race ${r.number}`}</span>
+                  <small className="sd-num">
+                    {[clock(r.startTime), usDistance(r.distance), textField(r, ["surface", "trackSurface", "track_surface"]), r.raceClass]
                       .filter(Boolean)
                       .join(" · ")}
                   </small>
                   <RaceMoneyPills race={r} />
                 </span>
                 {r.abandoned && <span className="sd-pill is-off">Abandoned</span>}
+                <span className="sd-ff-go" aria-hidden="true">
+                  <Icon.Right />
+                </span>
               </button>
               <AiLaunch
+                chip
                 tool="race-briefing"
                 label="AI Race Briefing"
                 prefill={{
