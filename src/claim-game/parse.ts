@@ -170,7 +170,7 @@ export type ClaimEntry = {
   damBlackType: boolean;
   damBlackTypeText: string;
   earningsUsd: number | null;
-  /** Earnings divided by the claiming tag. Null until both numbers are sent, or a ratio is sent. */
+  /** The report's earnings multiple. A stated ratio is kept as sent. Null when the report did not state one. */
   earningsRatio: number | null;
   recordLine: string;
   salePriceUsd: number | null;
@@ -186,7 +186,15 @@ export type ClaimEntry = {
   layoffDays: number | null;
   /** Null when this report did not say whether the vet's list was checked. */
   vetListChecked: boolean | null;
+  /** False when the report says the layoff was not checked. */
+  layoffChecked: boolean | null;
   trainer: string;
+  /** Value-report tier label, such as `$50k+`. */
+  tierLabel: string;
+  /** The value-row id used to save status and barn notes. Blank on a horse that is not in a value report. */
+  valueEntryId: string;
+  standoutRank: number | null;
+  sortIndex: number | null;
 };
 
 export type ClaimReport = {
@@ -225,6 +233,8 @@ export type ClaimBoard = {
   totalEntries: number;
   emptyReason: string;
   tracks: string[];
+  /** The report's four bands, in report order, when the board sends `valueTiers`. */
+  valueTiers: ClaimTier[];
   /** Horses the report marked as standouts, in report order. Empty when none were sent. */
   standouts: ClaimEntry[];
 };
@@ -528,58 +538,84 @@ type ValueFields = Pick<
   | "longLayoff"
   | "layoffDays"
   | "vetListChecked"
+  | "layoffChecked"
   | "trainer"
+  | "tierLabel"
+  | "valueEntryId"
+  | "standoutRank"
+  | "sortIndex"
   | "sex"
   | "sire"
   | "dam"
   | "damSire"
   | "pedigree"
->;
+> & { formfavFromValue: "" | "gallops" | "harness"; optionalFromValue: boolean };
+
+/** A ratio the report wrote down. Present and null stays null. Absent falls back to amount / tag. */
+function statedMultiple(sources: Record<string, unknown>[], keys: string[], amount: number | null, price: number | null): number | null {
+  for (const source of sources) {
+    for (const key of keys) {
+      if (Object.prototype.hasOwnProperty.call(source, key)) return num(source[key]);
+    }
+  }
+  return ratioOf(amount, price, null);
+}
 
 function readValue(source: Record<string, unknown>, price: number | null, sex: string, sire: string, dam: string, damSire: string, pedigree: string): ValueFields {
   const obj = flatEntry(source);
-  const sexRecord = record(obj.sex) ?? record(source.sex);
-  const ped = record(obj.pedigree) ?? record(source.pedigree);
-  const stay = record(obj.stayblz) ?? record(source.stayblz);
-  const value = record(obj.valueEvidence) ?? record(obj.value_evidence) ?? record(source.valueEvidence) ?? record(source.value_evidence);
+  const nested = record(obj.value);
+  const sexRecord = record(nested?.sex) ?? record(obj.sex) ?? record(source.sex);
+  const ped = record(nested?.pedigree) ?? (typeof obj.pedigree === "object" ? record(obj.pedigree) : null) ?? record(source.pedigree);
+  const stay = record(nested?.stayblz) ?? record(obj.stayblz) ?? record(source.stayblz);
+  const evidence = record(obj.valueEvidence) ?? record(obj.value_evidence) ?? record(source.valueEvidence) ?? record(source.value_evidence);
   const own = evidenceOf(
-    value?.ownBlackType ?? value?.own_black_type ?? obj.ownBlackType ?? obj.own_black_type,
+    nested?.ownBlackType ?? nested?.own_black_type ?? evidence?.ownBlackType ?? evidence?.own_black_type ?? obj.ownBlackType ?? obj.own_black_type,
     ["confirmed", "ownBlackType"],
     ["text", "note", "line"],
   );
   const damEvidence = evidenceOf(
-    value?.firstDam ?? value?.first_dam ?? obj.firstDam ?? obj.first_dam ?? obj.damBlackType ?? obj.dam_black_type ?? obj.firstDamBlackType ?? obj.first_dam_black_type,
-    ["dam_black_type_confirmed", "damBlackTypeConfirmed"],
-    ["dam_black_type_text", "damBlackTypeText", "text", "note"],
+    nested?.firstDam ?? nested?.first_dam ?? evidence?.firstDam ?? evidence?.first_dam ?? obj.firstDam ?? obj.first_dam ?? obj.damBlackType ?? obj.dam_black_type ?? obj.firstDamBlackType ?? obj.first_dam_black_type,
+    ["damBlackTypeConfirmed", "dam_black_type_confirmed"],
+    ["damBlackTypeText", "dam_black_type_text", "text", "note"],
   );
-  if (own.confirmed && !own.text) own.text = pick(obj, ["ownBlackTypeText", "own_black_type_text"]);
+  if (own.confirmed && !own.text) own.text = pick(nested ?? {}, ["ownBlackTypeText", "own_black_type_text"]) || pick(obj, ["ownBlackTypeText", "own_black_type_text"]);
   if (damEvidence.confirmed && !damEvidence.text) {
-    damEvidence.text = pick(obj, ["damBlackTypeText", "firstDamBlackTypeText", "dam_black_type_text", "first_dam_black_type_text"]);
+    damEvidence.text = pick(nested ?? {}, ["damBlackTypeText", "firstDamBlackTypeText", "dam_black_type_text", "first_dam_black_type_text"]) || pick(obj, ["damBlackTypeText", "firstDamBlackTypeText", "dam_black_type_text", "first_dam_black_type_text"]);
   }
-  const earningsRecord = value ? record(value.recordAndEarnings) ?? record(value.record_and_earnings) : null;
-  const salesRecord = value ? record(value.salesHistory) ?? record(value.sales_history) : null;
-  const layoff = record(obj.layoff) ?? record(source.layoff);
-  const vets = record(obj.vetsList) ?? record(obj.vets_list) ?? record(obj.vetList) ?? record(source.vetsList) ?? record(source.vets_list);
-  const sexText = sex || (sexRecord ? pick(sexRecord, ["value", "pq_sex", "hrn_sex", "pqSex", "hrnSex"]) : "") || (typeof obj.sex === "string" ? str(obj.sex) : "");
-  const category = pick(obj, ["breedingFuture", "breeding_future", "breedingFutureCategory", "breeding_future_category"]) || (sexRecord ? pick(sexRecord, ["breeding_future_category", "breedingFutureCategory"]) : "");
-  const geldingFlag = explicitBool(obj.isGelding ?? obj.is_gelding ?? sexRecord?.is_gelding ?? sexRecord?.isGelding);
+  const earningsRecord = evidence ? record(evidence.recordAndEarnings) ?? record(evidence.record_and_earnings) : null;
+  const salesRecord = record(nested?.salesHistory) ?? record(nested?.sales_history) ?? (evidence ? record(evidence.salesHistory) ?? record(evidence.sales_history) : null);
+  const race = record(nested?.race);
+  const layoff = record(nested?.layoff) ?? record(obj.layoff) ?? record(source.layoff);
+  const vets = record(nested?.vetsList) ?? record(nested?.vets_list) ?? record(obj.vetsList) ?? record(obj.vets_list) ?? record(obj.vetList) ?? record(source.vetsList) ?? record(source.vets_list);
+  const sexText = (nested && typeof nested.sex === "string" ? str(nested.sex) : "") || sex || (sexRecord ? pick(sexRecord, ["value", "pq_sex", "hrn_sex", "pqSex", "hrnSex"]) : "") || (typeof obj.sex === "string" ? str(obj.sex) : "");
+  const category = (nested ? pick(nested, ["breedingFutureCategory", "breeding_future_category", "breedingFuture", "breeding_future"]) : "") || pick(obj, ["breedingFuture", "breeding_future", "breedingFutureCategory", "breeding_future_category"]) || (sexRecord ? pick(sexRecord, ["breeding_future_category", "breedingFutureCategory"]) : "");
+  const geldingFlag = explicitBool(nested?.isGelding ?? nested?.is_gelding ?? obj.isGelding ?? obj.is_gelding ?? sexRecord?.is_gelding ?? sexRecord?.isGelding);
   const breeding = breedingOf(category, sexText, geldingFlag);
-  const earningsUsd = num(obj.earningsUsd ?? obj.earnings_usd ?? obj.careerEarnings ?? obj.career_earnings ?? earningsRecord?.earnings_usd ?? earningsRecord?.earningsUsd ?? obj.earnings);
-  const earningsRatio = ratioOf(earningsUsd, price, num(obj.earningsVsTag ?? obj.earnings_vs_tag ?? obj.earningsRatio ?? obj.earnings_ratio));
-  const salePriceUsd = num(obj.salePriceUsd ?? obj.sale_price_usd ?? obj.maxSalePriceUsd ?? obj.max_sale_price_usd ?? salesRecord?.max_sale_price_usd ?? salesRecord?.maxSalePriceUsd);
-  const saleRatio = ratioOf(salePriceUsd, price, num(obj.saleVsTag ?? obj.sale_vs_tag ?? obj.saleRatio ?? obj.sale_ratio));
-  const layoffDays = num(obj.layoffDays ?? obj.layoff_days ?? layoff?.days_since_last_start_for_entry ?? layoff?.daysSinceLastStartForEntry ?? layoff?.days_since_last_start ?? layoff?.daysSinceLastStart);
-  const layoffFlag = explicitBool(obj.longLayoff ?? obj.long_layoff ?? layoff?.is_long_layoff_for_entry ?? layoff?.isLongLayoffForEntry ?? layoff?.is_long_layoff ?? layoff?.isLongLayoff);
-  const threshold = num(layoff?.threshold_days ?? layoff?.thresholdDays) ?? 90;
-  const profile = stayblzPath(obj.profilePath ?? obj.profile_path ?? stay?.profile_path ?? stay?.profilePath ?? obj.stayblzLink ?? obj.stayblz_link ?? obj.profileUrl ?? obj.profile_url ?? stay?.profile_url ?? stay?.profileUrl);
-  const sentLabel = pick(obj, ["sexLabel", "sex_label"]);
+  const earningsUsd = num(nested?.earningsUsd ?? nested?.earnings_usd ?? obj.earningsUsd ?? obj.earnings_usd ?? obj.careerEarnings ?? obj.career_earnings ?? earningsRecord?.earnings_usd ?? earningsRecord?.earningsUsd ?? obj.earnings);
+  const ratioSources = [nested, obj].filter((item): item is Record<string, unknown> => item != null);
+  const earningsRatio = statedMultiple(ratioSources, ["earningsToTag", "earnings_to_tag", "earningsVsTag", "earnings_vs_tag", "earningsRatio", "earnings_ratio"], earningsUsd, price);
+  const salePriceUsd = num(nested?.salePriceUsd ?? nested?.sale_price_usd ?? nested?.maxSalePriceUsd ?? salesRecord?.maxSalePriceUsd ?? salesRecord?.max_sale_price_usd ?? obj.salePriceUsd ?? obj.sale_price_usd ?? obj.maxSalePriceUsd ?? obj.max_sale_price_usd);
+  const saleRatio = statedMultiple(ratioSources, ["saleToTag", "sale_to_tag", "saleVsTag", "sale_vs_tag", "saleRatio", "sale_ratio"], salePriceUsd, price);
+  const layoffDays = num(nested?.layoffDays ?? nested?.layoff_days ?? layoff?.daysSinceLastStart ?? layoff?.days_since_last_start ?? layoff?.daysSinceLastStartForEntry ?? layoff?.days_since_last_start_for_entry ?? obj.layoffDays ?? obj.layoff_days);
+  const layoffSource = layoff ?? nested ?? obj;
+  const layoffKey = ["isLongLayoff", "is_long_layoff", "isLongLayoffForEntry", "is_long_layoff_for_entry", "longLayoff", "long_layoff"].find((key) => key in layoffSource);
+  const layoffFlag = layoffKey ? explicitBool(layoffSource[layoffKey]) : null;
+  const threshold = num(layoff?.thresholdDays ?? layoff?.threshold_days) ?? 90;
+  const profile = stayblzPath(
+    obj.stayblzProfileUrl ?? obj.stayblz_profile_url ?? nested?.stayblzProfileUrl ?? nested?.stayblz_profile_url ?? stay?.profileUrl ?? stay?.profile_url ?? obj.profilePath ?? obj.profile_path ?? stay?.profilePath ?? stay?.profile_path ?? obj.stayblzLink ?? obj.stayblz_link ?? obj.profileUrl ?? obj.profile_url,
+  );
+  const sentLabel = (nested ? pick(nested, ["sexLine", "sex_line", "sexLabel", "sex_label"]) : "") || pick(obj, ["sexLabel", "sex_label", "sexLine", "sex_line"]);
+  const riskFlags = Array.isArray(nested?.riskFlags) ? nested.riskFlags : Array.isArray(nested?.risk_flags) ? nested.risk_flags : [];
+  const mainTrackFlag = riskFlags.some((item) => /main[\s-]*track/i.test(str(item)));
+  const recordLine = (nested && typeof nested.record === "string" ? str(nested.record) : "") || pick(obj, ["recordLine", "record_line"]) || (typeof obj.record === "string" ? str(obj.record) : "") || (earningsRecord ? pick(earningsRecord, ["record"]) : "");
+  const code = formfavCode((nested ? pick(nested, ["formfavCode", "formfav_code"]) : "") || (stay ? pick(stay, ["formfavCode", "formfav_code"]) : ""));
   return {
     sex: sexText,
     sire: sire || (ped ? pick(ped, ["sire"]) : ""),
     dam: dam || (ped ? pick(ped, ["dam"]) : ""),
     damSire: damSire || (ped ? pick(ped, ["damSire", "dam_sire", "damsire"]) : ""),
-    pedigree: pedigree || (ped ? pick(ped, ["pedigree_line", "pedigreeLine"]) : "") || (typeof obj.pedigree === "string" ? str(obj.pedigree) : ""),
-    age: ageOf(obj.age ?? obj.age2026 ?? obj.age_2026),
+    pedigree: pedigree || (ped ? pick(ped, ["line", "pedigree_line", "pedigreeLine"]) : "") || (typeof obj.pedigree === "string" ? str(obj.pedigree) : ""),
+    age: ageOf(obj.age ?? nested?.age ?? obj.age2026 ?? obj.age_2026),
     sexLabel: sentLabel.replace(/\*+/g, "").replace(/\s+/g, " ").trim(),
     breeding,
     profilePath: profile,
@@ -589,20 +625,27 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
     damBlackTypeText: damEvidence.text,
     earningsUsd,
     earningsRatio,
-    recordLine: pick(obj, ["recordLine", "record_line", "record"]) || (earningsRecord ? pick(earningsRecord, ["record"]) : ""),
+    recordLine,
     salePriceUsd,
     saleRatio,
-    saleNote: salePriceUsd == null ? pick(obj, ["saleNote", "sale_note", "salesPq", "sales_pq"]) || (salesRecord ? pick(salesRecord, ["sales_pq", "salesPq"]) : "") : "",
-    valueScore: num(obj.valueScore ?? obj.value_score),
-    whyValue: pick(obj, ["whyValue", "why_value"]),
-    standout: flag(obj.standout ?? obj.isStandout ?? obj.is_standout),
-    scratched: flag(obj.scratched ?? obj.scratchedOnEntries ?? obj.scratched_on_entries),
-    alsoEligible: flag(obj.alsoEligible ?? obj.also_eligible),
-    mainTrackOnly: flag(obj.mainTrackOnly ?? obj.main_track_only ?? obj.isMto ?? obj.is_mto),
-    longLayoff: layoffFlag ?? (layoffDays != null ? layoffDays >= threshold : false),
+    saleNote: salePriceUsd == null ? pick(salesRecord ?? {}, ["salesPq", "sales_pq", "catalogSales", "catalog_sales"]) || pick(obj, ["saleNote", "sale_note", "salesPq", "sales_pq"]) : "",
+    valueScore: num(nested?.valueScore ?? nested?.value_score ?? obj.valueScore ?? obj.value_score),
+    whyValue: (nested ? pick(nested, ["whyValue", "why_value"]) : "") || pick(obj, ["whyValue", "why_value"]),
+    standout: nested && ("standout" in nested || "isStandout" in nested || "is_standout" in nested) ? flag(nested.standout ?? nested.isStandout ?? nested.is_standout) : flag(obj.standout ?? obj.isStandout ?? obj.is_standout),
+    scratched: flag(race?.scratched ?? race?.scratchedOnEntries ?? race?.scratched_on_entries ?? obj.scratched ?? obj.scratchedOnEntries ?? obj.scratched_on_entries),
+    alsoEligible: flag(race?.alsoEligible ?? race?.also_eligible ?? obj.alsoEligible ?? obj.also_eligible),
+    mainTrackOnly: flag(obj.mainTrackOnly ?? obj.main_track_only ?? obj.isMto ?? obj.is_mto ?? nested?.mainTrackOnly ?? nested?.isMto ?? nested?.is_mto) || mainTrackFlag,
+    longLayoff: layoffFlag === true || (layoffFlag == null && layoffKey == null && layoffDays != null && layoffDays >= threshold),
     layoffDays,
     vetListChecked: explicitBool(obj.vetListChecked ?? obj.vet_list_checked ?? vets?.checked),
-    trainer: pick(obj, ["trainer"]),
+    layoffChecked: layoff && "checked" in layoff ? explicitBool(layoff.checked) : null,
+    trainer: pick(obj, ["trainer"]) || (race ? pick(race, ["trainer"]) : ""),
+    tierLabel: nested ? pick(nested, ["tier"]) : "",
+    valueEntryId: pick(obj, ["valueEntryId", "value_entry_id"]) || (nested ? pick(obj, ["id"]) : ""),
+    standoutRank: num(nested?.standoutRank ?? nested?.standout_rank),
+    sortIndex: num(nested?.sortIndex ?? nested?.sort_index),
+    formfavFromValue: code,
+    optionalFromValue: flag(race?.optionalClaiming ?? race?.optional_claiming),
   };
 }
 
@@ -620,14 +663,16 @@ export function parseEntry(value: unknown): ClaimEntry | null {
   const formfav = record(flat.formfav);
   const code = formfavCode(pick(flat, ["formfavCode", "formfav_code"]) || (formfav ? pick(formfav, ["code"]) : ""));
   const runner = num(flat.formfavRunnerId ?? flat.formfav_runner_id ?? formfav?.runnerId);
-  const optional = flag(flat.isOptionalClaiming ?? flat.is_optional_claiming ?? flat.optionalClaiming ?? flat.optional_claiming ?? flat.maidenOptional);
+  const factsForFlags = readValue(obj, claimingPrice(flat), pick(flat, ["sex"]), sire, dam, damSire, pedigree);
+  const optional = flag(flat.isOptionalClaiming ?? flat.is_optional_claiming ?? flat.optionalClaiming ?? flat.optional_claiming ?? flat.maidenOptional) || factsForFlags.optionalFromValue;
   const note = pick(flat, ["optionalClaimNote", "optional_claim_note", "optionalClaimingNote", "caution"]);
   const id = pick(flat, ["id", "entryId", "entry_id", "horseKey", "horse_key"]) || [horseName, pick(flat, ["track", "trackName"]), pick(flat, ["raceNumber", "race_number", "race"]), pick(flat, ["raceDate", "race_date", "date"])].filter(Boolean).join("|");
   const nested = readBrief(flat.scoutBrief ?? flat.scout_brief, ["id", "briefId", "brief_id", "scoutBriefId", "scout_brief_id"]);
   const brief = readBrief(flat, ["scoutBriefId", "scout_brief_id", "briefId", "brief_id"]);
   const scoutBrief = mergeBrief(nested, brief);
   const price = claimingPrice(flat);
-  const facts = readValue(obj, price, pick(flat, ["sex"]), sire, dam, damSire, pedigree);
+  const facts = factsForFlags;
+  const valueEntryId = facts.valueEntryId;
   const status = pipelineStatus(flat.status) || pipelineStatus(flat.reviewStatus ?? flat.review_status) || pipelineStatus(scoutBrief?.status) || "new";
   return {
     id,
@@ -652,9 +697,9 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     vetChecked: checkedFromList(flat, ["vetChecked", "vet_checked"], "vet"),
     communityHorseId: pick(flat, ["communityHorseId", "community_horse_id"]),
     racingHorseId: pick(flat, ["racingHorseId", "racing_horse_id"]),
-    formfavCode: code,
+    formfavCode: code || facts.formfavFromValue,
     formfavRunnerId: runner,
-    briefId: scoutBrief?.id || pick(flat, ["scoutBriefId", "scout_brief_id", "briefId", "brief_id"]),
+    briefId: valueEntryId || scoutBrief?.id || pick(flat, ["scoutBriefId", "scout_brief_id", "briefId", "brief_id"]),
     status,
     managerNotes: pick(flat, ["managerNotes", "manager_notes", "barnNotes", "barn_notes"]) || scoutBrief?.managerNotes || "",
     scoutBrief,
@@ -681,8 +726,19 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     longLayoff: facts.longLayoff,
     layoffDays: facts.layoffDays,
     vetListChecked: facts.vetListChecked,
+    layoffChecked: facts.layoffChecked,
     trainer: facts.trainer,
+    tierLabel: facts.tierLabel,
+    valueEntryId,
+    standoutRank: facts.standoutRank,
+    sortIndex: facts.sortIndex,
   };
+}
+
+/** The id PATCH /api/claim-game/scout-briefs/:id must use. A value row wins over Danny's published brief. */
+export function statusTarget(entry: ClaimEntry): string {
+  if (entry.valueEntryId) return entry.valueEntryId;
+  return entry.briefId || entry.scoutBrief?.id || entry.id;
 }
 
 function briefCarrier(value: unknown): { entryId: string; horseName: string; brief: ScoutBrief; raw: Record<string, unknown> } | null {
@@ -748,7 +804,8 @@ export function parseBoard(value: unknown): ClaimBoard | null {
   });
   const counted = tiers.reduce((sum, tier) => sum + tier.entries.length, 0);
   const reported = num(obj.totalEntries ?? obj.total_entries);
-  const listed = tiers.flatMap((tier) => tier.entries);
+  const valueTiers = readPlainTiers(obj.valueTiers ?? obj.value_tiers, tracks);
+  const listed = (valueTiers.length ? valueTiers : tiers).flatMap((tier) => tier.entries);
   const standouts = standoutEntries(obj, listed);
   standouts.forEach((standout) => {
     const match = listed.find((entry) => sameClaim(entry, standout));
@@ -759,8 +816,25 @@ export function parseBoard(value: unknown): ClaimBoard | null {
     totalEntries: reported ?? counted,
     emptyReason: str(obj.emptyReason ?? obj.empty_reason),
     tracks: [...tracks].sort((a, b) => a.localeCompare(b)),
+    valueTiers,
     standouts,
   };
+}
+
+function readPlainTiers(raw: unknown, tracks: Set<string>): ClaimTier[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((tier) => {
+    const row = record(tier);
+    if (!row) return [];
+    const minPrice = num(row.minPrice ?? row.min_price ?? row.min);
+    const maxPrice = num(row.maxPrice ?? row.max_price ?? row.max);
+    const entries = (Array.isArray(row.entries) ? row.entries : []).map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null);
+    entries.forEach((entry) => {
+      if (entry.track) tracks.add(entry.track);
+    });
+    if (!entries.length) return [];
+    return [{ label: pick(row, ["label"]) || tierLabel(minPrice, maxPrice), minPrice, maxPrice, entries }];
+  });
 }
 
 function sameClaim(entry: ClaimEntry, other: ClaimEntry): boolean {
@@ -841,7 +915,7 @@ function standoutEntries(obj: Record<string, unknown>, listed: ClaimEntry[]): Cl
     standouts.push(next);
   });
   if (standouts.length) return standouts;
-  return listed.filter((entry) => entry.standout);
+  return listed.filter((entry) => entry.standout).sort((left, right) => (left.standoutRank ?? 999) - (right.standoutRank ?? 999) || (left.sortIndex ?? 999) - (right.sortIndex ?? 999));
 }
 
 function tierLabel(min: number | null, max: number | null): string {
@@ -942,7 +1016,50 @@ export function riskChips(entry: ClaimEntry): RiskChip[] {
   if (entry.mainTrackOnly) chips.push({ label: "Main track only", tone: "caution" });
   if (entry.longLayoff) chips.push({ label: entry.layoffDays != null ? `Long layoff · ${entry.layoffDays}d` : "Long layoff", tone: "caution" });
   if (entry.vetListChecked === false) chips.push({ label: "Vet's list not checked", tone: "muted" });
+  if (entry.layoffChecked === false && !entry.longLayoff) chips.push({ label: "Layoff not checked", tone: "muted" });
   return chips;
+}
+
+function tierIdFromValueLabel(label: string): TierId {
+  const key = label.toLowerCase().replace(/\s+/g, "");
+  if (key.startsWith("under")) return "u10";
+  if (key.startsWith("$50")) return "50";
+  if (key.startsWith("$25")) return "25";
+  if (key.startsWith("$10")) return "10";
+  return "all";
+}
+
+export function pooledEntries(board: ClaimBoard): ClaimEntry[] {
+  if (!board.valueTiers.length) return board.tiers.flatMap((tier) => tier.entries);
+  const seen = new Set(board.valueTiers.flatMap((tier) => tier.entries.map((entry) => entry.id)));
+  const extra = board.tiers.flatMap((tier) => tier.entries).filter((entry) => !seen.has(entry.id));
+  return [...board.valueTiers.flatMap((tier) => tier.entries), ...extra];
+}
+
+export function boardGroups(board: ClaimBoard, visible: ClaimEntry[], sort: SortId): DisplayTier[] {
+  if (!board.valueTiers.length) return groupByDisplayTier(sortClaimEntries(visible, sort));
+  const groups = board.valueTiers.flatMap((tier) => {
+    const ids = new Set(tier.entries.map((entry) => entry.id));
+    const rows = sortClaimEntries(visible.filter((entry) => ids.has(entry.id)), sort);
+    if (!rows.length) return [];
+    return [{ id: tierIdFromValueLabel(tier.label), label: tier.label, entries: rows }];
+  });
+  const seen = new Set(board.valueTiers.flatMap((tier) => tier.entries.map((entry) => entry.id)));
+  return [...groups, ...groupByDisplayTier(sortClaimEntries(visible.filter((entry) => !seen.has(entry.id)), sort))];
+}
+
+export function standoutGroups(entries: ClaimEntry[]): DisplayTier[] {
+  const order: string[] = [];
+  const buckets = new Map<string, ClaimEntry[]>();
+  entries.forEach((entry) => {
+    const label = entry.tierLabel || displayTierLabel(tierIdForPrice(entry.claimingPrice) || "all");
+    if (!buckets.has(label)) {
+      order.push(label);
+      buckets.set(label, []);
+    }
+    buckets.get(label)?.push(entry);
+  });
+  return order.map((label) => ({ id: tierIdFromValueLabel(label), label, entries: buckets.get(label) ?? [] }));
 }
 
 export function tierIdForPrice(price: number | null): TierId | "" {
@@ -1019,6 +1136,9 @@ export function sortClaimEntries(entries: ClaimEntry[], sort: SortId): ClaimEntr
     .map((entry, index) => ({ entry, index }))
     .sort((left, right) => {
       if (sort === "report") {
+        if (left.entry.sortIndex != null || right.entry.sortIndex != null) {
+          return (left.entry.sortIndex ?? Number.MAX_SAFE_INTEGER) - (right.entry.sortIndex ?? Number.MAX_SAFE_INTEGER);
+        }
         const category = categoryRank(left.entry) - categoryRank(right.entry);
         if (category) return category;
       }
@@ -1343,7 +1463,12 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     longLayoff: false,
     layoffDays: null,
     vetListChecked: null,
+    layoffChecked: null,
     trainer: "",
+    tierLabel: "",
+    valueEntryId: "",
+    standoutRank: null,
+    sortIndex: null,
   };
 }
 

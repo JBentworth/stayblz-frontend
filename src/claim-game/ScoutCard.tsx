@@ -180,6 +180,7 @@ export default function ScoutCard({
         {identity ? <p className="cg-idline"><span className="cg-micro">{identity}</span></p> : null}
         {pedigree ? <p className="cg-ped">{pedigree}</p> : null}
         {when ? <p className="cg-meta">{when}</p> : null}
+        {entry.trainer ? <p className="cg-meta">{entry.trainer}</p> : null}
         {evidence.length ? (
           <div className="cg-pills">
             {evidence.map((chip) => (
@@ -197,7 +198,7 @@ export default function ScoutCard({
             ))}
           </div>
         ) : null}
-        {entry.whyValue && evidence.length === 0 ? <p className="cg-meta cg-clamp">{entry.whyValue}</p> : null}
+        {entry.whyValue ? <p className="cg-meta cg-clamp">{entry.whyValue}</p> : null}
         <div className="cg-pills">
           {visibleBrief?.scoutAgentName ? (
             <span className="cg-chip">

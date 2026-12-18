@@ -225,3 +225,119 @@ test("value board screenshots at 390 and 1440", async ({ page }) => {
     if (shot.file) await saveShot(page, shot.file);
   }
 });
+
+test("a backend value row shows chips, standouts, geldings, and saves the value row", async ({ page }) => {
+  const patches: { id: string; body: unknown }[] = [];
+  const profile = "https://stayblz-app.com/h/ff_party?promptFollow=1";
+  const party = {
+    id: "value-row-1",
+    valueEntryId: "value-row-1",
+    scoutBriefId: "value-row-1",
+    publishedBriefId: "danny-brief-9",
+    horseName: "Party in the Army",
+    sex: "filly",
+    age: 3,
+    trackName: "Belmont Park",
+    raceNumber: 9,
+    raceDate: "2026-12-20",
+    postTime: "Sun Dec 20 1:40 PM MT",
+    claimingPrice: 55000,
+    isOptionalClaiming: true,
+    optionalClaimNote: "OPTIONAL CLAIMING: Confirm claim eligibility",
+    salesChecked: true,
+    vetChecked: false,
+    formfavCode: "gallops",
+    stayblzProfileUrl: profile,
+    trainer: "Jeremiah C. Englehart",
+    pedigree: "Army Mule x Party Like Grandma, by Desert Party",
+    scoutBrief: { id: "value-row-1", status: "new" },
+    value: {
+      tier: "$50k+",
+      standout: true,
+      standoutRank: 1,
+      sortIndex: 1,
+      breedingFutureCategory: "breeding_future",
+      sex: "filly",
+      sexLine: "Sex: FILLY — breeding-future prospect.",
+      isGelding: false,
+      age: 3,
+      race: { alsoEligible: false, scratched: false, optionalClaiming: true, trainer: "Jeremiah C. Englehart" },
+      pedigree: { line: "Army Mule x Party Like Grandma, by Desert Party", sire: "Army Mule", dam: "Party Like Grandma", damSire: "Desert Party" },
+      ownBlackType: { confirmed: true, text: "At 3: 3rd Mike Lee S (Sar,rB,7fD)" },
+      firstDam: { damBlackTypeConfirmed: true, damBlackTypeText: "At 2: 1st Seeking the Ante S." },
+      record: "11 sts: 3-5-3",
+      earningsUsd: 305231,
+      earningsToTag: 5.5,
+      salesHistory: { maxSalePriceUsd: null },
+      saleToTag: null,
+      whyValue: "own black type; black-type first dam; career earnings $305,231 (5.5x $55,000 tag).",
+      valueScore: 119,
+      layoff: { checked: false, isLongLayoff: null, daysSinceLastStart: null },
+      vetsList: { checked: false, statusNote: "Not checked" },
+      stayblzProfileUrl: profile,
+    },
+  };
+  const gelding = {
+    id: "value-row-2",
+    valueEntryId: "value-row-2",
+    horseName: "Judge Davis",
+    sex: "gelding",
+    age: 7,
+    trackName: "Gulfstream Park",
+    raceNumber: 9,
+    raceDate: "2026-12-20",
+    postTime: "Sun Dec 20 2:18 PM MT",
+    claimingPrice: 75000,
+    salesChecked: true,
+    vetChecked: false,
+    stayblzProfileUrl: "https://stayblz-app.com/h/ff_judge?promptFollow=1",
+    value: {
+      tier: "$50k+",
+      standout: false,
+      sortIndex: 2,
+      breedingFutureCategory: "gelding",
+      sex: "gelding",
+      sexLine: "Sex: GELDING — NO BREEDING FUTURE",
+      isGelding: true,
+      age: 7,
+      ownBlackType: { confirmed: false, text: null },
+      firstDam: { damBlackTypeConfirmed: false },
+      earningsToTag: null,
+      saleToTag: null,
+      vetsList: { checked: false },
+      layoff: { checked: false, isLongLayoff: null },
+    },
+  };
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } } });
+    if (path === "/api/claim-game/status") return route.fulfill({ json: { available: true, hasAccess: true, hasConsent: true, hasPaymentMethod: true, complimentary: false } });
+    if (path === "/api/claim-game/reports") return route.fulfill({ json: { reports: [] } });
+    if (path === "/api/claim-game/board") {
+      return route.fulfill({ json: { tiers: [{ label: "$50,000 to $99,999", min: 50000, max: 99999, entries: [party, gelding] }], valueTiers: [{ label: "$50k+", min: 50000, max: null, entries: [party, gelding] }], totalEntries: 2, valueCount: 2 } });
+    }
+    if (path === "/api/claim-game/profile") return route.fulfill({ json: { profile: {} } });
+    if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { watchlist: [] } });
+    if (path.startsWith("/api/claim-game/scout-briefs/") && method === "PATCH") {
+      patches.push({ id: path.split("/").pop() ?? "", body: route.request().postDataJSON() });
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path === "/api/my-racing/virtual") return route.fulfill({ json: { horses: [] } });
+    return route.fulfill({ json: {} });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/claim-game");
+  await expect(page.getByRole("heading", { name: "Standouts" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Party in the Army" }).first()).toHaveAttribute("href", "/h/ff_party?promptFollow=1");
+  await expect(page.getByText("Own black type").first()).toBeVisible();
+  await expect(page.getByText("At 3: 3rd Mike Lee S (Sar,rB,7fD)").first()).toBeVisible();
+  await expect(page.getByText("Dam black type").first()).toBeVisible();
+  await expect(page.getByText(/Earnings \$305,231 5\.5× tag/).first()).toBeVisible();
+  await expect(page.getByText("Vet's list not checked").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Geldings — no breeding future/ })).toBeVisible();
+  await page.getByRole("button", { name: "Shortlist", exact: true }).first().click();
+  await expect.poll(() => patches[0]?.id).toBe("value-row-1");
+  await fits(page);
+});

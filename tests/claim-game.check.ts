@@ -14,6 +14,7 @@ import {
   sexLine,
   sortClaimEntries,
   splitBreeding,
+  statusTarget,
   subscriptionPrice,
   DEFAULT_FILTERS,
 } from "../src/claim-game/parse.ts";
@@ -192,4 +193,131 @@ test("a value report entry keeps black type, ratios, risks, and the Stayblz path
   assert.equal(passesFilters(party!, { ...DEFAULT_FILTERS, valueSignals: ["ownBlackType", "standouts"] }), true);
   assert.equal(passesFilters(gelding!, { ...DEFAULT_FILTERS, valueSignals: ["standouts"] }), false);
   assert.equal(profileHref({ ...party!, profilePath: "", formfavCode: "gallops" }).startsWith("/h/ff_"), true);
+});
+
+test("a backend value row keeps the nested value object, the stated ratio, and the value-row id", () => {
+  const party = {
+    id: "value-row-1",
+    valueEntryId: "value-row-1",
+    scoutBriefId: "value-row-1",
+    publishedBriefId: "danny-brief-9",
+    horseKey: "party-in-the-army|2026-12-20|belmont-park",
+    horseName: "Party in the Army",
+    sire: "Army Mule",
+    dam: "Party Like Grandma",
+    damSire: "Desert Party",
+    sex: "filly",
+    age: 3,
+    trackName: "Belmont Park",
+    raceNumber: 9,
+    raceDate: "2026-12-20",
+    postTime: "Sun Dec 20 1:40 PM MT",
+    claimingPrice: 55000,
+    isOptionalClaiming: true,
+    optionalClaimNote: "OPTIONAL CLAIMING: Confirm claim eligibility (entries do not show whether this horse is entered for the tag)",
+    salesChecked: false,
+    vetChecked: false,
+    notChecked: ["vet", "layoff", "equibase", "sales"],
+    status: "new",
+    reviewStatus: "new",
+    formfavCode: "gallops",
+    stayblzProfileUrl: "https://stayblz-app.com/h/ff_party?promptFollow=1",
+    trainer: "Jeremiah C. Englehart",
+    pedigree: "Army Mule x Party Like Grandma, by Desert Party",
+    scoutBrief: { id: "value-row-1", summaryNotes: "own black type; black-type first dam; career earnings $305,231 (5.5x $55,000 tag).", status: "new" },
+    value: {
+      tier: "$50k+",
+      standout: true,
+      standoutRank: 1,
+      sortIndex: 1,
+      breedingFutureCategory: "breeding_future",
+      sex: "filly",
+      sexLine: "Sex: FILLY — breeding-future prospect.",
+      isGelding: false,
+      age: 3,
+      race: { track: "Belmont Park", date: "2026-12-20", raceNumber: 9, postTime: "Sun Dec 20 1:40 PM MT", claimingPrice: 55000, optionalClaiming: true, alsoEligible: false, scratched: false, trainer: "Jeremiah C. Englehart" },
+      pedigree: { sire: "Army Mule", dam: "Party Like Grandma", damSire: "Desert Party", line: "Army Mule x Party Like Grandma, by Desert Party" },
+      ownBlackType: { confirmed: true, text: "At 3: 3rd Mike Lee S (Sar,rB,7fD)" },
+      firstDam: { damName: "Party Like Grandma", damBlackTypeConfirmed: true, damBlackTypeText: "At 2: 1st Seeking the Ante S.; 3rd Shesastonecoldfox S" },
+      record: "11 sts: 3-5-3",
+      earningsUsd: 305231,
+      earningsToTag: 5.5,
+      salesHistory: { salesPq: null, maxSalePriceUsd: null },
+      saleToTag: null,
+      whyValue: "own black type; black-type first dam; career earnings $305,231 (5.5x $55,000 tag).",
+      valueScore: 119,
+      riskFlags: ["OPTIONAL CLAIMING: Confirm claim eligibility (entries do not show whether this horse is entered for the tag)"],
+      layoff: { checked: false, thresholdDays: 90, daysSinceLastStart: null, isLongLayoff: null },
+      vetsList: { checked: false, onList: null, statusNote: "Not checked: HISA Veterinarians' List is not publicly searchable." },
+      notChecked: ["vet", "layoff", "equibase", "sales"],
+      stayblzProfileUrl: "https://stayblz-app.com/h/ff_party?promptFollow=1",
+      formfavCode: "gallops",
+    },
+  };
+  const gelding = {
+    id: "value-row-2",
+    valueEntryId: "value-row-2",
+    horseName: "Judge Davis",
+    sex: "gelding",
+    age: 7,
+    trackName: "Gulfstream Park",
+    raceNumber: 9,
+    raceDate: "2026-12-20",
+    postTime: "Sun Dec 20 2:18 PM MT",
+    claimingPrice: 75000,
+    vetChecked: false,
+    stayblzProfileUrl: "https://stayblz-app.com/h/ff_judge?promptFollow=1",
+    value: {
+      tier: "$50k+",
+      standout: false,
+      standoutRank: null,
+      sortIndex: 2,
+      breedingFutureCategory: "gelding",
+      sex: "gelding",
+      sexLine: "Sex: GELDING — NO BREEDING FUTURE",
+      isGelding: true,
+      age: 7,
+      race: { alsoEligible: false, scratched: false, optionalClaiming: true, trainer: "Saffie A. Joseph, Jr." },
+      ownBlackType: { confirmed: false, text: null },
+      firstDam: { damBlackTypeConfirmed: false, damBlackTypeText: null },
+      earningsUsd: 1,
+      earningsToTag: null,
+      salesHistory: { maxSalePriceUsd: 280000 },
+      saleToTag: null,
+      vetsList: { checked: false },
+      layoff: { checked: false, isLongLayoff: null, daysSinceLastStart: null },
+    },
+  };
+  const kept = parseEntry({ ...party, value: { ...party.value, earningsUsd: 1, earningsToTag: 5.5 } });
+  assert.equal(kept?.earningsRatio, 5.5);
+  const board = parseBoard({
+    tiers: [{ id: "50_100", label: "$50,000 to $99,999", min: 50000, max: 99999, entries: [party, gelding] }],
+    valueTiers: [{ label: "$50k+", min: 50000, max: null, entries: [party, gelding] }],
+    totalEntries: 2,
+    valueCount: 2,
+  });
+  const filly = board?.valueTiers[0]?.entries[0];
+  const geld = board?.valueTiers[0]?.entries[1];
+  assert.equal(filly?.ownBlackTypeText, "At 3: 3rd Mike Lee S (Sar,rB,7fD)");
+  assert.equal(filly?.damBlackTypeText, "At 2: 1st Seeking the Ante S.; 3rd Shesastonecoldfox S");
+  assert.equal(filly?.earningsRatio, 5.5);
+  assert.equal(filly?.recordLine, "11 sts: 3-5-3");
+  assert.equal(filly?.saleRatio, null);
+  assert.equal(filly?.standout, true);
+  assert.equal(filly?.vetListChecked, false);
+  assert.equal(filly?.longLayoff, false);
+  assert.equal(filly?.layoffChecked, false);
+  assert.equal(sexLine(filly!), "Sex: FILLY — breeding-future prospect.");
+  assert.equal(profileHref(filly!), "/h/ff_party?promptFollow=1");
+  assert.equal(filly?.valueEntryId, "value-row-1");
+  assert.equal(filly?.briefId, "value-row-1");
+  assert.equal(statusTarget(filly!), "value-row-1");
+  assert.equal(geld?.breeding, "gelding");
+  assert.equal(geld?.earningsRatio, null);
+  assert.equal(geld?.saleRatio, null);
+  assert.equal(geld?.salePriceUsd, 280000);
+  assert.equal(board?.standouts.map((entry) => entry.horseName).join(","), "Party in the Army");
+  const split = splitBreeding(board!.valueTiers[0].entries);
+  assert.deepEqual(split.geldings.map((entry) => entry.horseName), ["Judge Davis"]);
+  assert.equal(comparisonChip("Earnings", filly!.earningsUsd, filly!.earningsRatio).includes("5.5× tag"), true);
 });

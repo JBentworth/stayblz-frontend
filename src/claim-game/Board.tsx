@@ -16,15 +16,18 @@ import {
   dateChipLabel,
   emptyCopy,
   filtersActive,
-  groupByDisplayTier,
+  boardGroups,
   kpiText,
   latestReportAt,
   matchTracked,
   passesFilters,
   publishedLabel,
   raceDates,
+  pooledEntries,
   sortClaimEntries,
   splitBreeding,
+  standoutGroups,
+  statusTarget,
   watchCreateBody,
   watchFor,
   type ClaimBoard,
@@ -277,7 +280,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   async function onStatus(entry: ClaimEntry, status: PipelineStatus) {
-    const id = entry.briefId || entry.scoutBrief?.id || entry.id;
+    const id = statusTarget(entry);
     setBusy(entry.id);
     try {
       await claimApi.patchBrief(id, { status });
@@ -288,7 +291,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   async function onManagerNotes(entry: ClaimEntry, managerNotes: string) {
-    const id = entry.briefId || entry.scoutBrief?.id || entry.id;
+    const id = statusTarget(entry);
     setBusy(entry.id);
     try {
       await claimApi.patchBrief(id, { managerNotes, barnNotes: managerNotes });
@@ -314,7 +317,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     return id ? { id, alertsOn: true } : null;
   }
 
-  const entries = (board?.tiers.flatMap((tier) => tier.entries) ?? []).map(present);
+  const entries = (board ? pooledEntries(board) : []).map(present);
   const viewFilters = { ...filters, targetStallion: stallion };
   const visible = sortClaimEntries(entries.filter((entry) => passesFilters(entry, viewFilters, search)), viewFilters.sort);
   const standoutMatches = (board?.standouts ?? []).map(present).filter((entry) => passesFilters(entry, viewFilters, search));
@@ -576,20 +579,20 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                 <span className="cg-count">{standouts.length}</span>
               </div>
               <p className="cg-meta">Marked standouts on this report, ahead of the full list.</p>
-              {groupByDisplayTier(standouts).map((tier) => (
-                <div key={`standout-${tier.id}`}>
+              {standoutGroups(standouts).map((tier) => (
+                <div key={`standout-${tier.label}`}>
                   <h3 className="cg-subhead">{tier.label}</h3>
-                  {renderRows(tier.entries, `standout-${tier.id}`)}
+                  {renderRows(tier.entries, `standout-${tier.label}`)}
                 </div>
               ))}
             </section>
           ) : null}
-          {groupByDisplayTier(visible).map((tier) => {
-            const ordered = sortClaimEntries(tier.entries, viewFilters.sort);
+          {(board ? boardGroups(board, visible, viewFilters.sort) : []).map((tier) => {
+            const ordered = tier.entries;
             const split = splitBreeding(ordered);
-            const geldOpen = viewFilters.breeding === "gelding" || openGeldings[tier.id] === true;
+            const geldOpen = viewFilters.breeding === "gelding" || openGeldings[tier.label] === true;
             return (
-              <section className="cg-tier gx-glass" key={tier.id}>
+              <section className="cg-tier gx-glass" key={tier.label}>
                 <div className="cg-tier-head">
                   <h2>{tier.label}</h2>
                   <span className="cg-count">{ordered.length}</span>
@@ -601,7 +604,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                       type="button"
                       className="cg-geld-btn"
                       aria-expanded={geldOpen}
-                      onClick={() => setOpenGeldings((prev) => ({ ...prev, [tier.id]: !geldOpen }))}
+                      onClick={() => setOpenGeldings((prev) => ({ ...prev, [tier.label]: !geldOpen }))}
                     >
                       <span>Geldings — no breeding future</span>
                       <span className="cg-count">{split.geldings.length}</span>
