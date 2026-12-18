@@ -16,7 +16,7 @@ export type AiExplainRequest = {
 function unsavedClaimValue(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const code = String((error as { code?: unknown; details?: { code?: unknown } }).code ?? (error as { details?: { code?: unknown } }).details?.code ?? "");
-  return code === "claim_value_not_saved";
+  return code === "claim_value_not_stored" || code === "claim_value_unavailable";
 }
 
 const recent = new Map<string, Promise<unknown>>();
@@ -74,7 +74,7 @@ export default function ExplainPanel({
       .catch((reason: unknown) => {
         if (gone) return;
         if (paymentRequired(reason)) onPayment();
-        else if (unsavedClaimValue(reason)) setPending(reason instanceof Error && reason.message ? reason.message : "Claim value isn't saved for this horse yet. Nothing was generated.");
+        else if (unsavedClaimValue(reason)) setPending(reason instanceof Error && reason.message ? reason.message : "That horse has no saved claiming value. Nothing was generated.");
         else if (isUnconfigured(reason)) setPending(UNCONFIGURED_COPY);
         else if (isMissingRoute(reason)) setPending(MISSING_WORKFLOW_COPY);
         else setError(reason instanceof Error ? reason.message : "Stayblz AI could not read this card.");

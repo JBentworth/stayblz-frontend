@@ -73,10 +73,19 @@ async function install(page: Page, ai: "on" | "off" | "locked") {
       runs.push({ path, body: route.request().postDataJSON() });
       return route.fulfill({
         json: {
-          title: "Claiming note",
-          summary: "Earnings are 5.5× the tag on the saved record.",
-          sections: [{ label: "Risks", body: "Vet's list was not checked." }],
-          notChecked: ["Vet exam"],
+          draft: true,
+          requiresReview: true,
+          horseName: "Party in the Army",
+          nameLine: "Party in the Army (Army Mule × Party Like Grandma (Desert Party))",
+          pedigree: "Army Mule × Party Like Grandma (Desert Party)",
+          breedingFutureLabel: "Breeding-future prospect",
+          headline: "Draft for review",
+          explanation: "Own black type against the stored tag.",
+          valueVersusTag: ["Career earnings $305,231 (5.5x the $55,000 tag)"],
+          risks: ["Vet's list: Not checked"],
+          notChecked: ["Vet's list: Not checked"],
+          entryId: "11111111-1111-4111-8111-111111111111",
+          usage: { feature: "claiming_value" },
         },
       });
     }
@@ -130,19 +139,21 @@ test("a horse card asks for claiming value and shows the parents beside the name
   await expect(page.getByRole("heading", { name: "Claiming value" })).toBeVisible();
   await expect(page.locator(".ai-pill", { hasText: "Draft for review" })).toBeVisible();
   await expect(page.locator(".ai-pill", { hasText: "Not checked" })).toBeVisible();
-  await expect(page.getByText("Earnings are 5.5× the tag on the saved record.")).toBeVisible();
+  await expect(page.getByText("Own black type against the stored tag.")).toBeVisible();
+  await expect(page.getByText("Career earnings $305,231 (5.5x the $55,000 tag)")).toBeVisible();
+  await expect(page.getByText("Vet's list: Not checked").first()).toBeVisible();
   await expect(page.getByText("saved Claim Game record")).toBeVisible();
   await expect(page.locator(".ai-drawer")).not.toContainText("$19");
   await expect(page.locator(".ai-drawer")).not.toContainText("secret barn note");
   expect(runs).toHaveLength(1);
   expect(runs[0].path).toBe("/api/ai/claim-value");
-  const body = runs[0].body as { horseName: string; horseId: string; claimEntryId: string; source: string; form?: unknown; mode?: unknown };
+  const body = runs[0].body as { horseName: string; horseId: string; raceDate: string; trackName: string; entryId?: string; claimEntryId?: string };
   expect(body.horseName).toBe("Party in the Army");
   expect(body.horseId).toBe("ff_party");
-  expect(body.claimEntryId).toBe("party");
-  expect(body.source).toBe("claim-game");
-  expect(body.form).toBeUndefined();
-  expect(body.mode).toBeUndefined();
+  expect(body.raceDate).toBe("2026-12-20");
+  expect(body.trackName).toBe("Belmont Park");
+  expect(body.entryId).toBeUndefined();
+  expect(body.claimEntryId).toBeUndefined();
   expect(JSON.stringify(body)).not.toContain("secret barn note");
   expect(JSON.stringify(body)).not.toContain("305231");
   await fits(page);
@@ -157,7 +168,7 @@ test("a horse card asks for claiming value and shows the parents beside the name
     await fits(page);
   }
   await ask.first().click();
-  await expect(page.getByText("Earnings are 5.5× the tag on the saved record.")).toBeVisible();
+  await expect(page.getByText("Own black type against the stored tag.")).toBeVisible();
   await fits(page);
 });
 
@@ -166,7 +177,7 @@ test("a horse without a race still uses the claiming-value request", async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/claim-game");
   await page.getByRole("button", { name: "Explain claiming value for Only a Name" }).click();
-  await expect(page.getByText("Earnings are 5.5× the tag on the saved record.")).toBeVisible();
+  await expect(page.getByText("Own black type against the stored tag.")).toBeVisible();
   await expect(page.locator(".ai-pill", { hasText: "Draft for review" })).toBeVisible();
   expect(runs.map((run) => run.path)).toEqual(["/api/ai/claim-value"]);
   const body = runs[0].body as { horseName: string; sire?: string; notes?: string; form?: unknown };

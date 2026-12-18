@@ -1,85 +1,57 @@
-# Claim Game value on the horse page
+# Claim Game value on a horse profile
 
-The public horse page `/h/:id` reads a saved Claim Game record. Claim Game's Stayblz AI button asks for an explanation of that saved record. This app does not calculate ratios, black type, or vet status. A missing field reads **Not checked**. A missing record stays pending.
+Matches backend PR #157 (`docs/claim-value-profile.md` on `cursor/claim-value-profile-b69d`). This app does not recompute a ratio. A fact the saved row does not have reads **Not checked**.
 
 Main before this work: `82a78b434946b22250c6d4b6c4dad4844e5397eb`.
 
-## Saved record
+## Horse profile
 
 `GET /api/public/horses/:id/claim-value`
 
-`:id` is the `/h/:id` segment, including an `ff_` race-data id. The route is public. `200` with `saved: false`, or `404`, means nothing is stored. The page then says the record hasn't been saved and fills nothing in.
+`:id` is the public profile id (`ff_…`, `gallops|name`, or a horse uuid). No sign-in.
+
+A stored horse has `stored: true` and `unavailable: false`, plus `horseName`, `nameLine`, `pedigree`, `sire`, `dam`, `damSire`, `sex`, `sexLine`, `breedingFutureCategory`, `breedingFutureLabel`, `gelding`, `age`, `followPath`, `profilePath`, `updatedAt`, `reportGenerated`, `notChecked`, and `entries[]`.
+
+Each entry includes `id`, `raceDate`, `trackName`, `raceNumber`, `claimingPrice`, `tier`, `ownBlackType`, `firstDamBlackType`, `record`, `earningsUsd`, `earningsToTag`, `earningsComparedWithTag`, `salesHistory`, `saleToTag`, `saleComparedWithTag`, `whyValue`, `riskFlags`, `scratched`, `alsoEligible`, `longLayoff`, `layoffDays`, `vetsList`, and `notChecked`.
+
+`earningsComparedWithTag` and `saleComparedWithTag` are shown as sent. This page does not divide earnings or a sale price by the tag. A gelding uses `breedingFutureLabel` (`GELDING — NO BREEDING FUTURE`) when `gelding` is true.
+
+Nothing stored, and the id is still a horse:
 
 ```json
-{
-  "saved": true,
-  "updatedAt": "2026-12-18T16:15:00Z",
-  "horseName": "Party in the Army",
-  "sire": "Army Mule",
-  "dam": "Party Like Grandma",
-  "damSire": "Desert Party",
-  "sex": "colt",
-  "age": 3,
-  "breedingFuture": "breeding",
-  "isGelding": false,
-  "claimingPriceUsd": 55000,
-  "ownBlackType": { "confirmed": true, "text": "At 3: 3rd Mike Lee S" },
-  "firstDam": {
-    "name": "Party Like Grandma",
-    "blackTypeConfirmed": true,
-    "blackTypeText": "At 2: 1st Seeking the Ante S."
-  },
-  "earningsUsd": 305231,
-  "earningsToTag": 5.5,
-  "record": "11 sts: 3-5-3",
-  "salesChecked": false,
-  "salePriceUsd": null,
-  "saleToTag": null,
-  "salesNote": null,
-  "risks": {
-    "vetsListChecked": false,
-    "vetsListOn": null,
-    "scratched": false,
-    "alsoEligible": false,
-    "layoffChecked": true,
-    "longLayoff": false,
-    "layoffDays": 29
-  },
-  "whyValue": "own black type; black-type first dam."
-}
+{ "stored": false, "unavailable": false, "horseName": "Value Filly", "breedingFutureLabel": "Not checked", "gelding": null, "entries": [], "notChecked": ["claiming value"] }
 ```
 
-`breedingFuture` is `breeding`, `gelding`, `ridgling`, or `unverified`. A gelding is shown as **GELDING — NO BREEDING FUTURE**. `earningsToTag` and `saleToTag` are multiples the server already stored. This app does not divide earnings by the tag. `salesChecked: false` or a missing sales block is **Not checked**. `salesChecked: true` with no price is **None listed**.
+The page says the record hasn't been saved and fills nothing in. Value tables missing: `stored: false` and `unavailable: true`. The page says claiming value isn't available on this server yet. An id that is not a horse is 404.
 
-The same parser accepts Danny's cache record (`identity`, `pedigree`, `sex`, `value_evidence`, `risk_flags`) when the response is that object or `{ "saved": true, "record": { ... } }`.
-
-## Claiming-value AI
+## Claiming-value draft
 
 `POST /api/ai/claim-value`
 
-Same consent, payment-method, and usage behavior as the other Stayblz AI routes. The body names the horse. It does not send earnings, black type, vet findings, or barn notes.
+```json
+{ "entryId": "uuid of entries[0].id" }
+```
+
+`horseId` or `horseName`, with optional `raceDate` and `trackName`, finds the same row. The Claim Game sparkle sends a uuid `entryId` when the card has one, plus `horseId`, `horseName`, `raceDate`, and `trackName`. It does not send earnings, black type, or vet findings.
 
 ```json
 {
-  "horseId": "ff_…",
-  "horseName": "Party in the Army",
-  "claimEntryId": "value-row id",
-  "source": "claim-game"
+  "draft": true,
+  "requiresReview": true,
+  "horseName": "Value Filly",
+  "nameLine": "Value Filly (Army Mule × Party Like Grandma (Desert Party))",
+  "pedigree": "Army Mule × Party Like Grandma (Desert Party)",
+  "breedingFutureLabel": "Breeding-future prospect",
+  "headline": "Draft for review",
+  "explanation": "Own black type against the stored tag.",
+  "valueVersusTag": ["Career earnings $246,446 (4.9x the $55,000 tag)"],
+  "risks": ["Vet's list: Not checked"],
+  "notChecked": ["Vet's list: Not checked"],
+  "entryId": "uuid",
+  "usage": { "feature": "claiming_value" }
 }
 ```
 
-`horseId` is the `/h/:id` id when the card has a Stayblz profile path. `claimEntryId` is the value-row id, or the board entry id. The server loads the saved record above and writes the draft from that record only.
-
-```json
-{
-  "title": "Claiming note",
-  "summary": "Earnings are 5.5× the tag on the saved record.",
-  "sections": [{ "label": "Risks", "body": "Vet's list was not checked." }],
-  "notChecked": ["Vet exam"],
-  "usage": { "used": 1, "included": 100, "remaining": 99 }
-}
-```
-
-`404` with `code: "claim_value_not_saved"` means the route is up and this horse has no saved record. The drawer shows that error and does not generate a note. Any other `404` or `501` means the route is not on the server yet. Claim Game does not fall back to Race Briefing or Sale Hip Analyzer.
+The drawer shows the name line, explanation, value versus the tag, and risks. The draft stays labeled Draft for review and Not checked. No saved row is 404 `claim_value_not_stored`. Tables unavailable is 503 `claim_value_unavailable`. Nothing is generated in either case.
 
 There is no schema in this app. Nothing here sends a push notification.

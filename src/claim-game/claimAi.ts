@@ -2,13 +2,13 @@ import type { AiExplainRequest } from "../ai/explain";
 import type { ClaimEntry } from "./parse";
 
 /**
- * Ask Stayblz AI to explain one Claim Game horse's claiming value and risks.
- * POST /api/ai/claim-value. The server reads the saved claim-value record.
- * This request does not send earnings, black type, or vet findings.
+ * POST /api/ai/claim-value. The server loads the saved row.
+ * Earnings, black type, and vet findings are not sent.
  * See docs/claim-value.md.
  */
 
 const LIMIT = "Draft for review. Stayblz AI explains this horse's claiming value and risks from the saved Claim Game record. It is not a claim recommendation.";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function shareId(entry: ClaimEntry): string {
   const match = /\/h\/([^/?#]+)/.exec(entry.profilePath.trim());
@@ -18,6 +18,11 @@ function shareId(entry: ClaimEntry): string {
   } catch {
     return match[1];
   }
+}
+
+function uuid(value: string): string {
+  const trimmed = value.trim();
+  return UUID.test(trimmed) ? trimmed : "";
 }
 
 export function claimExplain(entry: ClaimEntry): AiExplainRequest {
@@ -31,11 +36,15 @@ export function claimExplain(entry: ClaimEntry): AiExplainRequest {
       limit: "This card has no horse name. Nothing was sent to Stayblz AI.",
     };
   }
-  const body: Record<string, unknown> = { horseName, source: "claim-game" };
+  const body: Record<string, unknown> = { horseName };
+  const entryId = uuid(entry.valueEntryId) || uuid(entry.id);
   const horseId = shareId(entry);
-  const claimEntryId = (entry.valueEntryId || entry.id).trim();
+  const raceDate = /^(\d{4}-\d{2}-\d{2})/.exec(entry.raceDate.trim())?.[1] ?? "";
+  const trackName = entry.track.trim();
+  if (entryId) body.entryId = entryId;
   if (horseId) body.horseId = horseId;
-  if (claimEntryId) body.claimEntryId = claimEntryId;
+  if (raceDate) body.raceDate = raceDate;
+  if (trackName && trackName.length <= 120) body.trackName = trackName;
   return {
     horseName,
     endpoint: "/api/ai/claim-value",

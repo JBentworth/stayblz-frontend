@@ -8,26 +8,44 @@ const ID =
   "ff_eyJjb2RlIjoiZ2FsbG9wcyIsIm5hbWUiOiJHdW5zIExvYWRlZCIsImJyZWVkIjoiVGhvcm91Z2hicmVkIiwidHJhaW5lciI6IlNhZmZpZSBBIEpvc2VwaCBKciIsInN0YXJ0cyI6MSwid2lucyI6MSwicGxhY2VzIjoxLCJsb2ciOjF9";
 
 const saved = {
-  saved: true,
-  updatedAt: "2026-12-18T16:15:00Z",
+  stored: true,
+  unavailable: false,
   horseName: "Guns Loaded",
-  sire: "Gun Runner",
-  dam: "Loaded Smile",
-  damSire: "Distorted Humor",
+  nameLine: "Guns Loaded (Gun Runner × Loaded Smile (Distorted Humor))",
+  pedigree: "Gun Runner × Loaded Smile (Distorted Humor)",
   sex: "gelding",
-  isGelding: true,
+  sexLine: "Sex: GELDING — NO BREEDING FUTURE.",
+  breedingFutureLabel: "GELDING — NO BREEDING FUTURE",
+  gelding: true,
   age: 5,
-  claimingPriceUsd: 25000,
-  ownBlackType: { confirmed: true, text: "At 4: 3rd a listed stakes" },
-  firstDam: { name: "Loaded Smile", blackTypeConfirmed: false },
-  earningsUsd: 180000,
-  earningsToTag: 7.2,
-  record: "18 sts: 4-3-2",
-  salesChecked: true,
-  salePriceUsd: 90000,
-  saleToTag: 3.6,
-  risks: { vetsListChecked: false, scratched: false, alsoEligible: false, layoffChecked: true, longLayoff: true, layoffDays: 120 },
-  whyValue: "Own black type and earnings above the tag.",
+  followPath: `/h/${ID}?promptFollow=1`,
+  updatedAt: "2026-12-18T16:15:00.000Z",
+  notChecked: ["Vet's list: Not checked"],
+  entries: [{
+    id: "11111111-1111-4111-8111-111111111111",
+    raceDate: "2026-12-20",
+    trackName: "Delta Downs",
+    raceNumber: 2,
+    claimingPrice: 25000,
+    tier: "$25k–$49k",
+    ownBlackType: { confirmed: true, text: "At 4: 3rd a listed stakes", status: "At 4: 3rd a listed stakes" },
+    firstDamBlackType: { confirmed: null, text: null, damName: "Loaded Smile", status: "Not checked" },
+    record: "18 sts: 4-3-2",
+    earningsUsd: 180000,
+    earningsToTag: 7.2,
+    earningsComparedWithTag: "Career earnings $180,000 (7.2x the $25,000 tag)",
+    salesHistory: { salesPq: null, catalogSales: null, maxSalePriceUsd: 90000 },
+    saleToTag: 3.6,
+    saleComparedWithTag: "Sale price $90,000 (3.6x the $25,000 tag)",
+    whyValue: "Own black type and earnings above the tag.",
+    riskFlags: [],
+    scratched: false,
+    alsoEligible: false,
+    longLayoff: true,
+    layoffDays: 120,
+    vetsList: { checked: false, onList: null, status: "Not checked" },
+    notChecked: ["Vet's list: Not checked"],
+  }],
 };
 
 async function saveShot(page: import("@playwright/test").Page, file: string) {
@@ -47,13 +65,13 @@ test("a public horse shows saved claiming value and keeps follow account creatio
   });
   await page.goto(`/h/${ID}?promptFollow=1`);
   await expect(page.getByRole("heading", { name: "Guns Loaded" })).toBeVisible();
-  await expect(page.getByText("Gun Runner × Loaded Smile (Distorted Humor)")).toBeVisible();
-  await expect(page.getByText("GELDING — NO BREEDING FUTURE")).toBeVisible();
+  await expect(page.getByText("Guns Loaded (Gun Runner × Loaded Smile (Distorted Humor))")).toBeVisible();
+  await expect(page.getByText("GELDING — NO BREEDING FUTURE").first()).toBeVisible();
   await expect(page.getByText("At 4: 3rd a listed stakes")).toBeVisible();
-  await expect(page.getByText("$180,000")).toBeVisible();
-  await expect(page.getByText("7.2× the tag")).toBeVisible();
-  await expect(page.getByText("None listed")).toBeVisible();
-  await expect(page.getByText("Vet's list not checked")).toBeVisible();
+  await expect(page.getByText("Career earnings $180,000 (7.2x the $25,000 tag)")).toBeVisible();
+  await expect(page.getByText("Sale price $90,000 (3.6x the $25,000 tag)")).toBeVisible();
+  await expect(page.getByText("First-dam black type")).toBeVisible();
+  await expect(page.getByText("Vet's list: Not checked").first()).toBeVisible();
   await expect(page.getByText("Long layoff · 120d")).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
   const cta = page.getByRole("link", { name: "Create a free Stayblz account" });
@@ -64,7 +82,7 @@ test("a public horse shows saved claiming value and keeps follow account creatio
     const box = await page.evaluate(() => {
       const doc = document.documentElement;
       const small: string[] = [];
-      for (const el of document.querySelectorAll<HTMLElement>(".ph-cta, .ph button")) {
+      for (const el of document.querySelectorAll<HTMLElement>(".ph-cta, .ph-quiet, .ph button")) {
         const rect = el.getBoundingClientRect();
         if (rect.width < 1 || rect.height < 1) continue;
         if (rect.width < 43.5 || rect.height < 43.5) small.push(`${el.innerText.slice(0, 40)} ${rect.width.toFixed(1)}x${rect.height.toFixed(1)}`);
@@ -88,11 +106,14 @@ test("a horse with no saved claiming value stays pending", async ({ page }) => {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/me") return route.fulfill({ status: 401, json: { error: "Sign in" } });
+    if (path === `/api/public/horses/${ID}/claim-value`) {
+      return route.fulfill({ json: { stored: false, unavailable: false, horseName: "Guns Loaded", breedingFutureLabel: "Not checked", gelding: null, entries: [], notChecked: ["claiming value"] } });
+    }
     return route.fulfill({ status: 404, json: { error: "missing" } });
   });
   await page.goto(`/h/${ID}`);
   await expect(page.getByRole("heading", { name: "Guns Loaded" })).toBeVisible();
-  await expect(page.getByText("Claiming value hasn't been saved for this horse yet.")).toBeVisible();
+  await expect(page.getByText("Claiming value hasn't been saved for Guns Loaded yet.")).toBeVisible();
   await expect(page.getByText("Nothing is filled in.")).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("$180,000")).toHaveCount(0);

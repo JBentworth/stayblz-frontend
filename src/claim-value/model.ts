@@ -1,23 +1,40 @@
 /**
- * Saved Claim Game value for a public horse.
- * The server owns the record. This module only reads what that response sends.
- * See docs/claim-value.md.
+ * Saved Claim Game value from GET /api/public/horses/:id/claim-value.
+ * The server owns the record. Ratios are not calculated here.
+ * See docs/claim-value.md and backend docs/claim-value-profile.md.
  */
 
 export type ClaimFact = { label: string; value: string; unchecked: boolean };
 export type ClaimRisk = { label: string; tone: "caution" | "muted" };
 
+export type ClaimEntryView = {
+  id: string;
+  when: string;
+  facts: ClaimFact[];
+  whyValue: string;
+  risks: ClaimRisk[];
+  notChecked: string[];
+};
+
 export type ClaimValueView = {
   horseName: string;
-  /** Sire × Dam (Dam Sire), from the fields the record actually sent. */
+  nameLine: string;
   pedigree: string;
   sexLine: string;
+  breedingFutureLabel: string;
   gelding: boolean;
-  facts: ClaimFact[];
-  risks: ClaimRisk[];
-  whyValue: string;
+  age: string;
   savedLabel: string;
+  reportGenerated: string;
+  followPath: string;
+  notChecked: string[];
+  entries: ClaimEntryView[];
 };
+
+export type ParsedClaimValue =
+  | { kind: "unavailable" }
+  | { kind: "empty"; horseName: string; notChecked: string[] }
+  | { kind: "ready"; value: ClaimValueView };
 
 function record(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -34,19 +51,22 @@ function num(value: unknown): number | null {
 
 function bool(value: unknown): boolean | null {
   if (value === true || value === false) return value;
-  if (value === "true" || value === 1 || value === "1") return true;
-  if (value === "false" || value === 0 || value === "0") return false;
   return null;
+}
+
+function lines(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const row of value) {
+    const line = text(row);
+    if (line && !out.includes(line)) out.push(line);
+  }
+  return out;
 }
 
 function money(amount: number): string {
   const digits = Number.isInteger(amount) ? 0 : 2;
   return amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits });
-}
-
-function times(ratio: number): string {
-  const digits = Number.isInteger(ratio) ? 0 : 1;
-  return `${ratio.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}× the tag`;
 }
 
 function savedLabel(value: string): string {
@@ -57,145 +77,103 @@ function savedLabel(value: string): string {
   return `Saved ${label}`;
 }
 
-function pedigreeOf(sire: string, dam: string, damSire: string): string {
-  const cross = sire && dam ? `${sire} × ${dam}` : sire || dam;
-  if (damSire && cross) return `${cross} (${damSire})`;
-  return cross;
+function fact(label: string, value: string): ClaimFact {
+  const shown = value.trim();
+  const unchecked = !shown || /^not checked$/i.test(shown);
+  return { label, value: shown || "Not checked", unchecked };
 }
 
-function sexWords(sex: string, gelding: boolean): { line: string; gelding: boolean } {
-  if (gelding) return { line: "GELDING — NO BREEDING FUTURE", gelding: true };
-  const word = sex.toLowerCase();
-  if (!word) return { line: "Sex not checked", gelding: false };
-  if (word === "colt") return { line: "COLT — breeding future", gelding: false };
-  if (word === "filly") return { line: "FILLY — breeding future", gelding: false };
-  if (word === "mare") return { line: "MARE — breeding future", gelding: false };
-  if (word === "horse" || word === "entire" || word.includes("entire")) return { line: "ENTIRE HORSE — breeding future", gelding: false };
-  if (word === "ridgling") return { line: "RIDGLING", gelding: false };
-  return { line: sex, gelding: false };
+function blackStatus(node: Record<string, unknown> | null, name = ""): string {
+  if (!node) return "";
+  const status = text(node.status);
+  const written = text(node.text);
+  const confirmed = bool(node.confirmed);
+  const line = status || written;
+  if (!line || /^not checked$/i.test(line)) return "";
+  if (confirmed === false && !written) return "None listed";
+  return name && line ? `${name}: ${line}` : line;
 }
 
-function fact(label: string, value: string, unchecked = false): ClaimFact {
-  return { label, value: value || "Not checked", unchecked: unchecked || !value };
+function salesLine(node: Record<string, unknown> | null): string {
+  if (!node) return "";
+  const note = [text(node.salesPq), text(node.catalogSales)].filter(Boolean).join(" · ");
+  const price = num(node.maxSalePriceUsd);
+  const amount = price == null ? "" : money(price);
+  return [note, amount].filter(Boolean).join(" · ");
 }
 
-type BlackType = { state: "text" | "none" | "unchecked"; text: string };
-
-function blackType(node: Record<string, unknown> | null, confirmedKeys: string[], textKeys: string[]): BlackType {
-  if (!node) return { state: "unchecked", text: "" };
-  const confirmed = confirmedKeys.map((key) => bool(node[key])).find((item) => item != null) ?? null;
-  const written = textKeys.map((key) => text(node[key])).find(Boolean) ?? "";
-  if (confirmed === true) return { state: "text", text: written || "Listed" };
-  if (confirmed === false) return { state: "none", text: "None listed" };
-  if (written) return { state: "text", text: written };
-  return { state: "unchecked", text: "" };
+function layoffRisk(value: unknown, days: number | null): ClaimRisk {
+  if (value === true) return { label: days == null ? "Long layoff" : `Long layoff · ${days}d`, tone: "caution" };
+  if (typeof value === "string" && value.trim()) {
+    const line = /^not checked$/i.test(value.trim()) ? "Long layoff: Not checked" : value.trim();
+    return { label: line, tone: "muted" };
+  }
+  if (value === false) return { label: days == null ? "Not a long layoff" : `${days} days since last start`, tone: "muted" };
+  return { label: "Long layoff: Not checked", tone: "muted" };
 }
 
-function fromContract(body: Record<string, unknown>): ClaimValueView | null {
-  const identity = record(body.identity);
-  const pedigree = record(body.pedigree);
-  const sex = record(body.sex);
-  const evidence = record(body.valueEvidence) ?? record(body.value_evidence);
-  const ownNode = record(body.ownBlackType) ?? record(evidence?.ownBlackType) ?? record(evidence?.own_black_type);
-  const damNode = record(body.firstDam) ?? record(evidence?.firstDam) ?? record(evidence?.first_dam);
-  const earningsNode = record(body.recordAndEarnings) ?? record(evidence?.recordAndEarnings) ?? record(evidence?.record_and_earnings);
-  const salesNode = record(body.salesHistory) ?? record(evidence?.salesHistory) ?? record(evidence?.sales_history);
-  const risks = record(body.risks) ?? record(body.riskFlags) ?? record(body.risk_flags);
-  const vet = record(risks?.vetsList) ?? record(risks?.vets_list);
-  const layoff = record(risks?.layoff);
-  const scratches = record(risks?.scratchesAndEntryStatus) ?? record(risks?.scratches_and_entry_status);
-
-  const horseName = text(body.horseName ?? body.horse_name ?? identity?.horse);
-  const sire = text(body.sire ?? pedigree?.sire ?? identity?.sire);
-  const dam = text(body.dam ?? pedigree?.dam);
-  const damSire = text(body.damSire ?? body.dam_sire ?? pedigree?.damSire ?? pedigree?.dam_sire);
-  const sexValue = text(body.sex ?? sex?.value ?? sex?.pq_sex);
-  const breeding = text(body.breedingFuture ?? body.breeding_future ?? sex?.breedingFutureCategory ?? sex?.breeding_future_category);
-  const geldingFlag = bool(body.isGelding ?? body.is_gelding ?? sex?.isGelding ?? sex?.is_gelding);
-  const gelding = geldingFlag === true || breeding === "gelding" || sexValue.toLowerCase() === "gelding";
-  const age = num(body.age ?? body.age2026 ?? body.age_2026 ?? identity?.age_2026 ?? identity?.age);
-  const price = num(body.claimingPriceUsd ?? body.claimingPrice ?? body.claiming_price);
-  const earnings = num(body.earningsUsd ?? body.earnings_usd ?? earningsNode?.earningsUsd ?? earningsNode?.earnings_usd);
-  const earningsRatio = num(body.earningsToTag ?? body.earnings_to_tag ?? body.earningsVsTag);
-  const recordLine = text(body.record ?? earningsNode?.record);
-  const salePrice = num(body.salePriceUsd ?? body.sale_price_usd ?? salesNode?.maxSalePriceUsd ?? salesNode?.max_sale_price_usd);
-  const saleRatio = num(body.saleToTag ?? body.sale_to_tag ?? body.saleVsTag);
-  const salesNote = text(body.salesNote ?? body.sales_note ?? salesNode?.salesPq ?? salesNode?.sales_pq ?? salesNode?.catalogSales ?? salesNode?.catalog_sales);
-  const salesChecked = bool(body.salesChecked ?? body.sales_checked);
-  const salesLooked = salesChecked === true || Boolean(text(salesNode?.lastChecked ?? salesNode?.last_checked_mt));
-  const own = blackType(ownNode, ["confirmed"], ["text"]);
-  const damBlack = blackType(damNode, ["blackTypeConfirmed", "dam_black_type_confirmed", "confirmed"], ["blackTypeText", "dam_black_type_text", "text"]);
-  const damName = text(damNode?.name ?? damNode?.dam_name);
-  const whyValue = text(body.whyValue ?? body.why_value);
-  const updated = text(body.updatedAt ?? body.updated_at ?? body.cachedAt ?? body.cached_at_mt);
-
-  const hasAny = Boolean(horseName || sire || dam || damSire || sexValue || gelding || age != null || price != null || earnings != null || own.state !== "unchecked" || damBlack.state !== "unchecked" || whyValue);
-  if (!hasAny) return null;
-
-  const sexLine = sexWords(gelding ? "gelding" : sexValue, gelding);
-  const firstDam = damBlack.state === "text"
-    ? [damName, damBlack.text].filter(Boolean).join(": ")
-    : damBlack.state === "none"
-      ? "None listed"
-      : "";
-  const salesValue = salePrice != null ? money(salePrice) : salesNote ? salesNote : salesLooked ? "None listed" : "";
-
-  const vetChecked = bool(risks?.vetsListChecked ?? risks?.vets_list_checked ?? vet?.checked);
-  const vetOn = bool(risks?.vetsListOn ?? risks?.vets_list_on ?? vet?.onList ?? vet?.on_list);
-  const scratched = bool(risks?.scratched ?? scratches?.scratchedOnEntries ?? scratches?.scratched_on_entries);
-  const alsoEligible = bool(risks?.alsoEligible ?? risks?.also_eligible ?? scratches?.alsoEligible ?? scratches?.also_eligible);
-  const layoffChecked = bool(risks?.layoffChecked ?? risks?.layoff_checked ?? layoff?.checked);
-  const longLayoff = bool(risks?.longLayoff ?? risks?.long_layoff ?? layoff?.isLongLayoff ?? layoff?.is_long_layoff);
-  const layoffDays = num(risks?.layoffDays ?? risks?.layoff_days ?? layoff?.daysSinceLastStart ?? layoff?.days_since_last_start);
-
+function entryView(value: unknown, index: number): ClaimEntryView | null {
+  const row = record(value);
+  if (!row) return null;
+  const own = record(row.ownBlackType);
+  const dam = record(row.firstDamBlackType);
+  const sales = record(row.salesHistory);
+  const vet = record(row.vetsList);
+  const price = num(row.claimingPrice);
+  const when = [text(row.trackName), text(row.raceDate), num(row.raceNumber) != null ? `Race ${num(row.raceNumber)}` : "", text(row.tier)].filter(Boolean).join(" · ");
+  const risks: ClaimRisk[] = lines(row.riskFlags).map((label) => ({ label, tone: "caution" as const }));
+  if (row.scratched === true) risks.push({ label: "Scratched", tone: "caution" });
+  if (row.alsoEligible === true) risks.push({ label: "Also eligible", tone: "caution" });
+  risks.push(layoffRisk(row.longLayoff, num(row.layoffDays)));
+  const vetStatus = text(vet?.status);
+  if (vetStatus) risks.push({ label: /^not checked$/i.test(vetStatus) ? "Vet's list: Not checked" : `Vet's list: ${vetStatus}`, tone: vet?.onList === true ? "caution" : "muted" });
+  else risks.push({ label: "Vet's list: Not checked", tone: "muted" });
   return {
-    horseName,
-    pedigree: pedigreeOf(sire, dam, damSire),
-    sexLine: sexLine.line,
-    gelding: sexLine.gelding,
+    id: text(row.id) || `entry-${index}`,
+    when,
     facts: [
-      fact("Age", age == null ? "" : `${age}yo`),
       fact("Claiming price", price == null ? "" : money(price)),
-      fact("Own black type", own.state === "none" ? "None listed" : own.text, own.state === "unchecked"),
-      fact("First-dam black type", firstDam, damBlack.state === "unchecked"),
-      fact("Earnings", earnings == null ? "" : money(earnings)),
-      fact("Earnings vs tag", earningsRatio == null ? "" : times(earningsRatio)),
-      fact("Record", recordLine),
-      fact("Sales", salesValue, !salesValue),
-      fact("Sale vs tag", saleRatio == null ? "" : times(saleRatio)),
+      fact("Own black type", blackStatus(own)),
+      fact("First-dam black type", blackStatus(dam, text(dam?.damName))),
+      fact("Record", text(row.record)),
+      fact("Earnings vs tag", text(row.earningsComparedWithTag)),
+      fact("Sales", salesLine(sales)),
+      fact("Sale vs tag", text(row.saleComparedWithTag)),
     ],
-    risks: [
-      vetChecked === true && vetOn === true
-        ? { label: "On the vet's list", tone: "caution" }
-        : vetChecked === true && vetOn === false
-          ? { label: "Not on the vet's list", tone: "muted" }
-          : { label: "Vet's list not checked", tone: "muted" },
-      scratched === true
-        ? { label: "Scratched", tone: "caution" }
-        : scratched === false
-          ? { label: "Not scratched", tone: "muted" }
-          : { label: "Scratches not checked", tone: "muted" },
-      alsoEligible === true
-        ? { label: "Also eligible", tone: "caution" }
-        : alsoEligible === false
-          ? { label: "Not also eligible", tone: "muted" }
-          : { label: "Also-eligible not checked", tone: "muted" },
-      layoffChecked !== true
-        ? { label: "Layoff not checked", tone: "muted" }
-        : longLayoff === true
-          ? { label: layoffDays == null ? "Long layoff" : `Long layoff · ${layoffDays}d`, tone: "caution" }
-          : { label: layoffDays == null ? "Layoff checked" : `${layoffDays} days since last start`, tone: "muted" },
-    ],
-    whyValue,
-    savedLabel: savedLabel(updated),
+    whyValue: text(row.whyValue),
+    risks,
+    notChecked: lines(row.notChecked),
   };
 }
 
-/** A saved record, or null when the response says nothing is stored. */
-export function parseClaimValue(value: unknown): ClaimValueView | null {
+function ready(body: Record<string, unknown>): ClaimValueView {
+  const gelding = body.gelding === true;
+  const age = num(body.age);
+  const follow = text(body.followPath);
+  const entries = Array.isArray(body.entries) ? body.entries.map(entryView).filter((item): item is ClaimEntryView => item != null) : [];
+  return {
+    horseName: text(body.horseName),
+    nameLine: text(body.nameLine),
+    pedigree: text(body.pedigree),
+    sexLine: text(body.sexLine),
+    breedingFutureLabel: text(body.breedingFutureLabel) || (gelding ? "GELDING — NO BREEDING FUTURE" : "Not checked"),
+    gelding,
+    age: age == null ? "" : `${age}yo`,
+    savedLabel: savedLabel(text(body.updatedAt)),
+    reportGenerated: text(body.reportGenerated),
+    followPath: follow.startsWith("/") && !follow.startsWith("//") ? follow : "",
+    notChecked: lines(body.notChecked),
+    entries,
+  };
+}
+
+/** The profile response, or null when the payload is not that contract. */
+export function parseClaimValue(value: unknown): ParsedClaimValue | null {
   const root = record(value);
-  if (!root) return null;
-  if (root.saved === false) return null;
-  const nested = record(root.claimValue) ?? record(root.record) ?? root;
-  return fromContract(nested);
+  if (!root || !("stored" in root)) return null;
+  if (root.stored === false && root.unavailable === true) return { kind: "unavailable" };
+  if (root.stored !== true) {
+    return { kind: "empty", horseName: text(root.horseName), notChecked: lines(root.notChecked) };
+  }
+  return { kind: "ready", value: ready(root) };
 }

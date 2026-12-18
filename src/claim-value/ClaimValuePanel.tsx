@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { parseClaimValue, type ClaimValueView } from "./model";
 
-type Phase = { kind: "loading" } | { kind: "pending"; message: string } | { kind: "ready"; value: ClaimValueView };
+type Phase = { kind: "loading" } | { kind: "pending"; message: string; notes: string[] } | { kind: "ready"; value: ClaimValueView };
 
 const PENDING = "Claiming value hasn't been saved for this horse yet. It will show here when Stayblz stores the record. Nothing is filled in.";
+const UNAVAILABLE = "Claiming value isn't available on this server yet. Nothing is filled in.";
+const MISSING = "Claiming value isn't available for this link. Nothing is filled in.";
 const FAILED = "Claiming value couldn't be loaded. Nothing is filled in.";
 
 export default function ClaimValuePanel({ id }: { id: string }) {
@@ -12,7 +15,7 @@ export default function ClaimValuePanel({ id }: { id: string }) {
 
   useEffect(() => {
     if (!id) {
-      setPhase({ kind: "pending", message: PENDING });
+      setPhase({ kind: "pending", message: PENDING, notes: [] });
       return;
     }
     const controller = new AbortController();
@@ -21,13 +24,30 @@ export default function ClaimValuePanel({ id }: { id: string }) {
       .get<unknown>(`/api/public/horses/${encodeURIComponent(id)}/claim-value`, { signal: controller.signal })
       .then((body) => {
         if (controller.signal.aborted) return;
-        const value = parseClaimValue(body);
-        setPhase(value ? { kind: "ready", value } : { kind: "pending", message: PENDING });
+        const parsed = parseClaimValue(body);
+        if (!parsed || parsed.kind === "empty") {
+          const name = parsed?.kind === "empty" ? parsed.horseName : "";
+          const message = name
+            ? `Claiming value hasn't been saved for ${name} yet. It will show here when Stayblz stores the record. Nothing is filled in.`
+            : PENDING;
+          setPhase({ kind: "pending", message, notes: parsed?.kind === "empty" ? parsed.notChecked : [] });
+          return;
+        }
+        if (parsed.kind === "unavailable") {
+          setPhase({ kind: "pending", message: UNAVAILABLE, notes: [] });
+          return;
+        }
+        setPhase({ kind: "ready", value: parsed.value });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        const missing = error instanceof ApiError && (error.status === 404 || error.status === 501);
-        setPhase({ kind: "pending", message: missing ? PENDING : FAILED });
+        const status = error instanceof ApiError ? error.status : 0;
+        const code = error instanceof ApiError ? String(error.code ?? error.details?.code ?? "") : "";
+        if (code === "claim_value_unavailable" || (status === 503 && code === "claim_value_unavailable")) {
+          setPhase({ kind: "pending", message: UNAVAILABLE, notes: [] });
+          return;
+        }
+        setPhase({ kind: "pending", message: status === 404 || status === 501 ? MISSING : FAILED, notes: [] });
       });
     return () => controller.abort();
   }, [id]);
@@ -36,34 +56,56 @@ export default function ClaimValuePanel({ id }: { id: string }) {
     <section className="ph-value" aria-labelledby="ph-value-title">
       <p className="ph-kicker" id="ph-value-title">Claiming value</p>
       {phase.kind === "loading" ? <p className="ph-quiet-note" role="status">Checking the saved claiming value…</p> : null}
-      {phase.kind === "pending" ? <p className="ph-quiet-note" role="status">{phase.message}</p> : null}
+      {phase.kind === "pending" ? (
+        <>
+          <p className="ph-quiet-note" role="status">{phase.message}</p>
+          {phase.notes.length ? (
+            <ul className="ph-risks">
+              {phase.notes.map((note) => <li key={note}>{note}</li>)}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
       {phase.kind === "ready" ? <ValueBody value={phase.value} /> : null}
     </section>
   );
 }
 
 function ValueBody({ value }: { value: ClaimValueView }) {
+  const title = value.nameLine || value.horseName;
   return (
     <>
       {value.savedLabel ? <p className="ph-quiet-note">{value.savedLabel}</p> : null}
-      {value.pedigree ? <p className="ph-ped">{value.pedigree}</p> : <p className="ph-quiet-note">Pedigree not checked</p>}
-      <p className={value.gelding ? "ph-gelding" : "ph-sex"}>{value.sexLine}</p>
-      <dl className="ph-facts">
-        {value.facts.map((item) => (
-          <div className="ph-fact" key={item.label}>
-            <dt className="ph-kicker">{item.label}</dt>
-            <dd className={item.unchecked ? "is-unchecked" : "ph-num"}>{item.value}</dd>
-          </div>
-        ))}
-      </dl>
-      {value.whyValue ? (
-        <p className="ph-why"><span className="ph-kicker">Why the value</span>{value.whyValue}</p>
+      {value.reportGenerated ? <p className="ph-quiet-note">{value.reportGenerated}</p> : null}
+      {title ? <p className="ph-ped">{title}</p> : null}
+      {value.pedigree && value.pedigree !== title && !title.includes(value.pedigree) ? <p className="ph-ped">{value.pedigree}</p> : null}
+      <p className={value.gelding ? "ph-gelding" : "ph-sex"}>{value.breedingFutureLabel}</p>
+      {value.sexLine && value.sexLine !== value.breedingFutureLabel ? <p className="ph-sex">{value.sexLine}</p> : null}
+      {value.age ? <p className="ph-sex"><span className="ph-kicker">Age</span> <span className="ph-num">{value.age}</span></p> : <p className="ph-quiet-note">Age not checked</p>}
+      {value.entries.map((entry) => (
+        <article className="ph-entry" key={entry.id}>
+          {entry.when ? <p className="ph-kicker">{entry.when}</p> : null}
+          <dl className="ph-facts">
+            {entry.facts.map((item) => (
+              <div className="ph-fact" key={item.label}>
+                <dt className="ph-kicker">{item.label}</dt>
+                <dd className={item.unchecked ? "is-unchecked" : "ph-num"}>{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {entry.whyValue ? <p className="ph-why"><span className="ph-kicker">Why the value</span>{entry.whyValue}</p> : null}
+          <ul className="ph-risks">
+            {entry.risks.map((risk) => (
+              <li className={risk.tone === "caution" ? "is-caution" : ""} key={risk.label}>{risk.label}</li>
+            ))}
+          </ul>
+          {entry.notChecked.length ? <p className="ph-quiet-note">{entry.notChecked.join(" · ")}</p> : null}
+        </article>
+      ))}
+      {value.notChecked.filter((note) => !value.entries.some((entry) => entry.notChecked.includes(note))).length ? (
+        <p className="ph-quiet-note">{value.notChecked.filter((note) => !value.entries.some((entry) => entry.notChecked.includes(note))).join(" · ")}</p>
       ) : null}
-      <ul className="ph-risks">
-        {value.risks.map((risk) => (
-          <li className={risk.tone === "caution" ? "is-caution" : ""} key={risk.label}>{risk.label}</li>
-        ))}
-      </ul>
+      {value.followPath ? <Link className="ph-quiet" to={value.followPath}>Follow this horse</Link> : null}
     </>
   );
 }

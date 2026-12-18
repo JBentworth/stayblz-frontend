@@ -112,6 +112,10 @@
   text-decoration: none;
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-weight: 750;
 }
 .ph-quiet-note { margin: 0; color: var(--gx-muted); font-size: 0.86rem; overflow-wrap: anywhere; }
 .ph-value {
@@ -129,6 +133,13 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--gx-warn) 78%, var(--gx-text));
+}
+.ph-entry {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--gx-border);
 }
 .ph-facts { display: grid; gap: 8px; margin: 0; }
 .ph-fact { display: grid; gap: 2px; min-width: 0; }

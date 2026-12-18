@@ -273,8 +273,9 @@ export function parseResult(value: unknown): AiResult | null {
   const root = record(value);
   if (!root) return null;
   const obj = record(root.result) ?? record(root.draft) ?? root;
-  const title = text(obj.title ?? obj.headline);
-  const summary = text(obj.summary ?? obj.briefing ?? obj.answer ?? obj.body ?? obj.text ?? obj.draftText);
+  const headline = text(obj.headline);
+  const title = text(obj.title) || (/^draft for review\.?$/i.test(headline) ? "" : headline) || text(obj.nameLine);
+  const summary = text(obj.summary ?? obj.explanation ?? obj.briefing ?? obj.answer ?? obj.body ?? obj.text ?? obj.draftText);
   const sections: AiResult["sections"] = [];
   const rawSections = obj.sections ?? obj.blocks;
   if (Array.isArray(rawSections)) {
@@ -288,12 +289,16 @@ export function parseResult(value: unknown): AiResult | null {
     }
   }
   for (const [label, value] of [
+    ["Pedigree", obj.pedigree],
+    ["Breeding future", obj.breedingFutureLabel],
     ["Strengths", obj.strengths],
+    ["Value versus tag", obj.valueVersusTag],
+    ["Risks", obj.risks],
     ["Risks", obj.riskFlags],
     ["Angles", obj.angles],
     ["Suggested actions", obj.suggestedActions],
   ] as const) {
-    const body = stringList(value).join("\n");
+    const body = typeof value === "string" ? value.trim() : stringList(value).join("\n");
     if (body) sections.push({ label, body });
   }
   const bullets: string[] = [];
