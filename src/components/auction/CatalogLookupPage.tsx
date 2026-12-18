@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { catalogScreensOn, useFeatureGate } from "../../features/flags";
 import CatalogCheckout from "./CatalogCheckout";
 import { CatalogGiveUp, CatalogWait } from "./CatalogStatus";
@@ -9,9 +9,7 @@ import {
   dollars,
   fetchCatalogHipPage,
   loadCatalogHip,
-  QUARTER_HORSE_HOUSES,
   settleCatalogHip,
-  THOROUGHBRED_HOUSES,
   unlockCatalogHip,
   type CatalogSuggestion,
   type SaleCatalogPage,
@@ -196,6 +194,7 @@ export default function CatalogLookupPage() {
 
   return (
     <article className={`sc-page${phase === "failed" ? " is-stage" : ""}`}>
+      <p className="sc-back"><Link to="/auctions">All auctions</Link></p>
       {phase === "loading" && waited !== "long" && (
         <>
           <CatalogWait slow={waited === "short"} />
@@ -244,15 +243,13 @@ export default function CatalogLookupPage() {
         <CatalogGiveUp message="This catalog page is taking too long to open." onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
-      {phase === "failed" && failure.withheld && (
-        <WithheldLookup message={failure.message} officialUrl={failure.officialUrl} />
-      )}
+      {phase === "failed" && failure.withheld && <HipOnFile hip={hip} />}
 
       {phase === "failed" && !failure.withheld && (
         <CatalogGiveUp message={failure.message || "This catalog page didn't open."} onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
-      {phase === "ready" && built && <StayblzCatalogSheet built={built} sire={hip?.sire || ""} dam={hip?.dam || ""} />}
+      {phase === "ready" && built && <StayblzCatalogSheet built={built} sire={hip?.sire || ""} dam={hip?.dam || ""} links={false} />}
 
       {phase === "ready" && page && (
         <>
@@ -262,7 +259,7 @@ export default function CatalogLookupPage() {
               <p>Yours to keep. {page.saleName} · Hip {page.hip}</p>
             </section>
           )}
-          <SaleCatalogSheet page={page} example={false} onShare={() => undefined} />
+          <SaleCatalogSheet page={page} example={false} onShare={() => undefined} links={false} />
         </>
       )}
 
@@ -288,23 +285,20 @@ export default function CatalogLookupPage() {
   );
 }
 
-function WithheldLookup({ message, officialUrl }: { message: string; officialUrl: string }) {
-  const quarterHorse = /quarter horse/i.test(message);
-  const houses = quarterHorse ? QUARTER_HORSE_HOUSES : THOROUGHBRED_HOUSES;
-  const copy = quarterHorse
-    ? "Quarter Horse catalog pages aren't available. The sale company's catalog is the place to read this horse."
-    : message || "This catalog page can't be shown accurately.";
+function HipOnFile({ hip }: { hip: CatalogSuggestion | null }) {
+  const title = hip?.horseName || (hip?.hip && hip.hip !== "—" ? `Hip ${hip.hip}` : "Catalog page");
+  const parents = [hip?.sire, hip?.dam].filter(Boolean).join(" × ");
+  const where = [hip?.saleName, hip?.year].filter(Boolean).join(" · ");
   return (
-    <section className="sc-lookup gx-glass sc-withheld-card" aria-labelledby="sc-withheld-lookup">
-      <h1 id="sc-withheld-lookup">This page can't be shown accurately</h1>
-      <p>{copy}</p>
-      {officialUrl ? (
-        <a className="sc-tap" href={officialUrl} target="_blank" rel="noreferrer">Official catalog</a>
-      ) : null}
-      <div className="sc-official">
-        {houses.map((sale) => (
-          <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
-        ))}
+    <section className="sc-frame gx-glass" aria-labelledby="sc-hip-on-file">
+      <div className="sc-paper">
+        <header className="sc-id">
+          <h1 id="sc-hip-on-file">{title}</h1>
+        </header>
+        {hip?.hip && hip.hip !== "—" ? <p><strong>Hip {hip.hip}</strong></p> : null}
+        {parents ? <p>{parents}</p> : null}
+        {where ? <p>{where}</p> : null}
+        {!hip && <p>This catalog page is not on file yet.</p>}
       </div>
     </section>
   );

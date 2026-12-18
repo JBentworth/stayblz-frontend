@@ -279,23 +279,19 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(ok.getByRole("heading", { name: "Anonymity", exact: true })).toBeVisible();
     await expect(ok.locator(".sc-black", { hasText: "HANSEN" }).first()).toBeVisible();
     await expect(ok.getByText("current as of December 9, 2026").first()).toBeVisible();
-    await expect(ok.getByRole("link", { name: "Anonymity, 1st dam, December Digital, Hip 659" }).first()).toBeVisible();
+    await expect(ok.getByText("Anonymity, 1st dam, December Digital, Hip 659").first()).toBeVisible();
     await expect(ok.getByRole("heading", { name: "Sources" })).toBeVisible();
     await expect(ok.getByText("Tapit").first()).toBeVisible();
     await expect(ok.locator(".sc-title")).toHaveCSS("text-align", "center");
     const prov = ok.locator(".sc-section-prov").first();
     await expect(prov).toBeVisible();
-    const provLink = prov.locator("a").first();
-    const provBox = await provLink.boundingBox();
-    const provMin = await provLink.evaluate((el) => parseFloat(getComputedStyle(el).minHeight));
-    expect(provMin).toBeGreaterThanOrEqual(44);
-    expect(Math.round(provBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    await expect(prov.locator("a")).toHaveCount(0);
     const sources = await ok.locator("#catalog-sources").innerText();
     expect(sources).toContain("Dec 9, 2026");
     expect(sources).not.toContain("Dec 14");
     await layout(page, `ok ${width}`);
     if (width <= 900) {
-      const info = await ok.locator(".sc-built-sales a").last().evaluate((el) => {
+      const info = await ok.locator(".sc-built-sales").evaluate((el) => {
         const scrollers = [document.scrollingElement, document.querySelector(".gx-main"), document.querySelector(".gx-content")].filter((node): node is HTMLElement => node instanceof HTMLElement);
         for (const node of scrollers) node.scrollTop = node.scrollHeight;
         const tab = document.querySelector(".gx-tabbar");
@@ -321,11 +317,8 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(plain.locator(".sc-built-block strong, .sc-hang strong, .sc-foal strong")).toHaveCount(0);
     const noteWeight = await plain.locator(".sc-sheet-note").evaluate((el) => Number(getComputedStyle(el).fontWeight));
     expect(noteWeight).toBeLessThan(700);
-    const official = plain.locator(".sc-official a").first();
-    await expect(official).toBeVisible();
-    await expect(official).toHaveAttribute("href", SOURCE);
-    const officialBox = await official.boundingBox();
-    expect(Math.round(officialBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    await expect(plain.locator(".sc-official a")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "All auctions" })).toBeVisible();
     await expect(plain.getByText("HANSEN").first()).toBeVisible();
     await expect(plain.getByRole("heading", { name: "Sources" })).toBeVisible();
     await layout(page, `emphasis-unknown ${width}`);
@@ -336,8 +329,9 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(blocked).toHaveAttribute("data-status", "blocked");
     await expect(blocked.getByRole("heading", { name: "This page can't be shown accurately" })).toBeVisible();
     await expect(blocked.getByText("Two catalogs disagree on this page. See the official catalog.")).toBeVisible();
-    await expect(blocked.getByRole("link", { name: "December Digital · Hip 659" })).toBeVisible();
-    await expect(blocked.getByRole("link", { name: "Other sale · Hip 2" })).toBeVisible();
+    await expect(blocked.getByRole("link", { name: "December Digital · Hip 659" })).toHaveCount(0);
+    await expect(blocked.getByRole("link", { name: "Other sale · Hip 2" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "All auctions" })).toBeVisible();
     await expect(blocked.locator(".sc-ped")).toHaveCount(0);
     await expect(blocked.getByText("HANSEN")).toHaveCount(0);
     await expect(blocked.getByText("SECRET PEDIGREE")).toHaveCount(0);
@@ -347,15 +341,12 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(blocked.getByText("Stormy Sunday")).toHaveCount(0);
     await expect(blocked.locator(".sc-black")).toHaveCount(0);
     await expect(blocked.locator("[role='alert']")).toHaveCount(0);
-    const action = blocked.locator(".sc-official a").first();
-    const actionBox = await action.boundingBox();
-    expect(Math.round(actionBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
     const paper = await blocked.locator(".sc-paper").evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(paper).toBe("rgb(255, 255, 255)");
     await layout(page, `blocked ${width}`);
     await page.screenshot({ path: `${ART}/catalog-relaunch-blocked-${width}.png`, fullPage: true, animations: "disabled" });
 
-    const linkBottom = await action.evaluate((el) => {
+    const linkBottom = await page.getByRole("link", { name: "All auctions" }).evaluate((el) => {
       el.scrollIntoView({ block: "end" });
       const tab = document.querySelector(".gx-tabbar");
       const box = el.getBoundingClientRect();
@@ -372,7 +363,8 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   const printed = page.locator(".sc-section-prov").first();
   await expect(printed).toBeVisible();
   await expect(printed.getByText("current as of December 9, 2026")).toBeVisible();
-  await expect(printed.getByRole("link", { name: "Anonymity, 1st dam, December Digital, Hip 659" })).toBeVisible();
+  await expect(printed.getByText("Anonymity, 1st dam, December Digital, Hip 659")).toBeVisible();
+  await expect(printed.getByRole("link")).toHaveCount(0);
   await page.emulateMedia({ media: "screen" });
 
   for (const width of widths) {
@@ -438,10 +430,18 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await expect(page.locator(".sc-ped")).toHaveCount(0);
 
   await page.goto("/auction/catalog/hip/qh-off");
-  await expect(page.getByRole("heading", { name: "This page can't be shown accurately" })).toBeVisible();
-  await expect(page.getByText("Quarter Horse catalog pages aren't available.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Official catalog" })).toHaveAttribute("href", "https://www.heritageplace.com/");
-  await expect(page.getByRole("link", { name: "Heritage Place" })).toBeVisible();
+  await expect(page).toHaveURL(/\/auction\/catalog\/hip\/qh-off$/);
+  await expect(page.getByRole("heading", { name: "Hip 12" })).toBeVisible();
+  await expect(page.getByText("Dash For Cash × Easy Date")).toBeVisible();
+  await expect(page.getByText("Heritage Place")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Official catalog" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Heritage Place" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Fasig-Tipton" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "All auctions" })).toHaveAttribute("href", "/auctions");
   await expect(page.getByText("didn't open")).toHaveCount(0);
-  await expect(page.locator("[role='alert']")).toHaveCount(0);
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `hip ${width}`).toBeLessThanOrEqual(1);
+  }
 });

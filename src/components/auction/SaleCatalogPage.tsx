@@ -110,7 +110,7 @@ export default function SaleCatalogRoute() {
   );
 }
 
-export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalogPage; example: boolean; onShare: () => void }) {
+export function SaleCatalogSheet({ page, example, onShare, links = true }: { page: SaleCatalogPage; example: boolean; onShare: () => void; links?: boolean }) {
   const when = showDate(page.saleDate);
   const [more, setMore] = useState(false);
   const [following, setFollowing] = useState(false);
@@ -207,7 +207,7 @@ export function SaleCatalogSheet({ page, example, onShare }: { page: SaleCatalog
           <DamBlock key={dam.label} dam={dam} className={index > 0 ? "sc-later" : ""} />
         ))}
         <footer className="sc-foot">
-          <ProvenanceLine company={page.saleCompany} sale={page.saleName} hip={page.hip} sourceDate={page.sourceDate || page.saleDate} url={page.officialCatalogUrl} />
+          <ProvenanceLine company={page.saleCompany} sale={page.saleName} hip={page.hip} sourceDate={page.sourceDate || page.saleDate} url={links ? page.officialCatalogUrl : ""} />
           <div className="sc-flags">
             {page.footerFlags.map((flag) => (
               <p key={flag}>{flag}</p>
