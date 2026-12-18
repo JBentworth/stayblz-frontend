@@ -3,19 +3,31 @@ import { Link, useSearchParams } from "react-router-dom";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import ScoutCard, { type NoteDraft } from "./ScoutCard";
 import {
+  BREEDING_FILTERS,
   DEFAULT_FILTERS,
   PRICE_TIERS,
+  RISK_FILTERS,
   SEX_FILTERS,
+  SORTS,
   STATUS_FILTERS,
+  VALUE_SIGNALS,
   coverageLine,
   dashboardKpis,
+  dateChipLabel,
   emptyCopy,
   filtersActive,
+  boardGroups,
   kpiText,
   latestReportAt,
   matchTracked,
   passesFilters,
   publishedLabel,
+  raceDates,
+  pooledEntries,
+  sortClaimEntries,
+  splitBreeding,
+  standoutGroups,
+  statusTarget,
   watchCreateBody,
   watchFor,
   type ClaimBoard,
@@ -23,11 +35,21 @@ import {
   type ClaimReport,
   type Filters,
   type PipelineStatus,
+  type RiskFlag,
   type TrackedHorse,
+  type ValueSignal,
   type WatchItem,
 } from "./parse";
 
 type TrackState = { id: string; alertsOn: boolean };
+
+function toggleSignal(current: ValueSignal[], id: ValueSignal): ValueSignal[] {
+  return current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+}
+
+function toggleRisk(current: RiskFlag[], id: RiskFlag): RiskFlag[] {
+  return current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+}
 
 function GlassList({
   label,
@@ -103,6 +125,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [reports, setReports] = useState<ClaimReport[] | null>(null);
   const [reportId, setReportId] = useState("");
   const [search, setSearch] = useState("");
+  const [openGeldings, setOpenGeldings] = useState<Record<string, boolean>>({});
   const [overrides, setOverrides] = useState<Record<string, { status?: PipelineStatus; managerNotes?: string }>>({});
   const boardGen = useRef(0);
   const payRef = useRef(onPayment);
@@ -257,7 +280,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   async function onStatus(entry: ClaimEntry, status: PipelineStatus) {
-    const id = entry.briefId || entry.scoutBrief?.id || entry.id;
+    const id = statusTarget(entry);
     setBusy(entry.id);
     try {
       await claimApi.patchBrief(id, { status });
@@ -268,7 +291,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   async function onManagerNotes(entry: ClaimEntry, managerNotes: string) {
-    const id = entry.briefId || entry.scoutBrief?.id || entry.id;
+    const id = statusTarget(entry);
     setBusy(entry.id);
     try {
       await claimApi.patchBrief(id, { managerNotes, barnNotes: managerNotes });
@@ -294,9 +317,12 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     return id ? { id, alertsOn: true } : null;
   }
 
-  const entries = (board?.tiers.flatMap((tier) => tier.entries) ?? []).map(present);
+  const entries = (board ? pooledEntries(board) : []).map(present);
   const viewFilters = { ...filters, targetStallion: stallion };
-  const visible = entries.filter((entry) => passesFilters(entry, viewFilters, search));
+  const visible = sortClaimEntries(entries.filter((entry) => passesFilters(entry, viewFilters, search)), viewFilters.sort);
+  const standoutMatches = (board?.standouts ?? []).map(present).filter((entry) => passesFilters(entry, viewFilters, search));
+  const standouts = viewFilters.sort === "report" ? standoutMatches : sortClaimEntries(standoutMatches, viewFilters.sort);
+  const dates = raceDates(entries);
   const filtered = filtersActive(viewFilters, search);
   const empty = emptyCopy(board?.emptyReason ?? "", filtered);
   const selectedReport = reports?.find((item) => item.id === reportId) ?? null;
@@ -306,6 +332,34 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const missingBoard = !loading && !boardError && !board;
   const noRows = !loading && !boardError && board !== null && visible.length === 0;
   const trackOptions = [{ value: "", label: "All tracks" }, ...tracks.map((track) => ({ value: track, label: track }))];
+
+  function renderRows(rows: ClaimEntry[], keyPrefix: string) {
+    return (
+      <ol className="cg-list">
+        {rows.map((entry, index) => {
+          const item = watchFor(entry, watch ?? []);
+          const state = trackState(entry);
+          return (
+            <li key={`${keyPrefix}-${entry.id}-${index}`}>
+              <ScoutCard
+                entry={entry}
+                watch={item}
+                trackedId={state?.id ?? ""}
+                alertsOn={state?.alertsOn !== false}
+                busy={busy === entry.id}
+                showSavedNotes={Boolean(item?.notes || item?.stallionCrossNote)}
+                onWatch={(on) => onWatch(entry, on)}
+                onSaveNotes={(draft) => onSaveNotes(entry, draft)}
+                onTrack={() => onTrack(entry)}
+                onStatus={(status) => onStatus(entry, status)}
+                onManagerNotes={(notes) => onManagerNotes(entry, notes)}
+              />
+            </li>
+          );
+        })}
+      </ol>
+    );
+  }
 
   return (
     <>
@@ -331,14 +385,13 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
             </div>
           ) : (
             <ol className="cg-list">
-              {(watch ?? []).map((item, index) => {
+              {(watch ?? []).map((item) => {
                 const fromBoard = entries.find((entry) => entry.id === item.entryId || entry.horseName.toLowerCase() === item.horseName.toLowerCase());
-                const entry = fromBoard?.scoutBrief && !item.entry.scoutBrief ? { ...item.entry, scoutBrief: fromBoard.scoutBrief } : item.entry;
+                const entry = fromBoard ? { ...item.entry, ...fromBoard, id: item.entry.id || fromBoard.id, scoutBrief: item.entry.scoutBrief ?? fromBoard.scoutBrief } : item.entry;
                 const state = trackState(entry);
                 return (
                   <li key={item.id}>
                       <ScoutCard
-                        index={index + 1}
                         entry={entry}
                         watch={item}
                         trackedId={state?.id ?? ""}
@@ -414,6 +467,61 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                 Optional claiming
               </button>
             </div>
+            <div>
+              <p className="cg-micro">Value signals</p>
+              <div className="cg-scroller" role="group" aria-label="Value signals">
+                {VALUE_SIGNALS.map((signal) => (
+                  <button
+                    key={signal.id}
+                    type="button"
+                    className="cg-pill-btn"
+                    aria-pressed={filters.valueSignals.includes(signal.id)}
+                    onClick={() => setFilters((prev) => ({ ...prev, valueSignals: toggleSignal(prev.valueSignals, signal.id) }))}
+                  >
+                    {signal.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="cg-micro">Breeding future</p>
+              <div className="cg-scroller" role="group" aria-label="Breeding future">
+                {BREEDING_FILTERS.map((item) => (
+                  <button key={item.id} type="button" className="cg-pill-btn" aria-pressed={filters.breeding === item.id} onClick={() => setFilters((prev) => ({ ...prev, breeding: item.id }))}>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="cg-micro">Date</p>
+              <div className="cg-scroller" role="group" aria-label="Race date">
+                <button type="button" className="cg-pill-btn" aria-pressed={filters.date === ""} onClick={() => setFilters((prev) => ({ ...prev, date: "" }))}>
+                  All dates
+                </button>
+                {dates.map((day) => (
+                  <button key={day} type="button" className="cg-pill-btn" aria-pressed={filters.date === day} onClick={() => setFilters((prev) => ({ ...prev, date: prev.date === day ? "" : day }))}>
+                    {dateChipLabel(day)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="cg-micro">Risk flags</p>
+              <div className="cg-scroller" role="group" aria-label="Risk flags">
+                {RISK_FILTERS.map((risk) => (
+                  <button
+                    key={risk.id}
+                    type="button"
+                    className="cg-pill-btn"
+                    aria-pressed={filters.risks.includes(risk.id)}
+                    onClick={() => setFilters((prev) => ({ ...prev, risks: toggleRisk(prev.risks, risk.id) }))}
+                  >
+                    {risk.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="cg-fields">
               <label className="cg-field">
                 <span className="cg-micro">Search horse, sire, dam, or track</span>
@@ -424,6 +532,10 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                 <input value={stallion} placeholder="Panther Island" autoComplete="off" maxLength={80} onChange={(event) => setStallion(event.target.value)} />
               </label>
               <GlassList label="Track" value={filters.track} options={trackOptions} onChange={(track) => setFilters((prev) => ({ ...prev, track }))} />
+              <GlassList label="Sort" value={filters.sort} options={SORTS.map((item) => ({ value: item.id, label: item.label }))} onChange={(sort) => {
+                const next = SORTS.find((item) => item.id === sort);
+                if (next) setFilters((prev) => ({ ...prev, sort: next.id }));
+              }} />
             </div>
             <div className="cg-switches">
               <button type="button" className="cg-switch" role="switch" aria-checked={filters.notifyOnNewMatches} onClick={() => setFilters((prev) => ({ ...prev, notifyOnNewMatches: !prev.notifyOnNewMatches }))}>
@@ -459,40 +571,48 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
               <p className="cg-copy">{empty.body}</p>
             </div>
           ) : null}
-          {board?.tiers.map((tier) => {
-            const rows = tier.entries.map(present).filter((entry) => passesFilters(entry, viewFilters, search));
-            if (!rows.length) return null;
-            return (
-            <section className="cg-tier gx-glass" key={`${tier.label}-${tier.minPrice ?? "n"}-${tier.maxPrice ?? "n"}`}>
+          {visible.length > 0 ? <p className="cg-meta cg-tally">{visible.length === 1 ? "1 claiming entry" : `${visible.length.toLocaleString("en-US")} claiming entries`}</p> : null}
+          {standouts.length > 0 ? (
+            <section className="cg-tier gx-glass" aria-labelledby="cg-standouts-title">
               <div className="cg-tier-head">
-                <h2>{tier.label}</h2>
-                <span className="cg-count">{rows.length}</span>
+                <h2 id="cg-standouts-title">Standouts</h2>
+                <span className="cg-count">{standouts.length}</span>
               </div>
-              <ol className="cg-list">
-                {rows.map((entry, index) => {
-                  const item = watchFor(entry, watch ?? []);
-                  const state = trackState(entry);
-                  return (
-                    <li key={entry.id}>
-                      <ScoutCard
-                        index={index + 1}
-                        entry={entry}
-                        watch={item}
-                        trackedId={state?.id ?? ""}
-                        alertsOn={state?.alertsOn !== false}
-                        busy={busy === entry.id}
-                        showSavedNotes={Boolean(item?.notes || item?.stallionCrossNote)}
-                        onWatch={(on) => onWatch(entry, on)}
-                        onSaveNotes={(draft) => onSaveNotes(entry, draft)}
-                        onTrack={() => onTrack(entry)}
-                        onStatus={(status) => onStatus(entry, status)}
-                        onManagerNotes={(notes) => onManagerNotes(entry, notes)}
-                      />
-                    </li>
-                  );
-                })}
-              </ol>
+              <p className="cg-meta">Marked standouts on this report, ahead of the full list.</p>
+              {standoutGroups(standouts).map((tier) => (
+                <div key={`standout-${tier.label}`}>
+                  <h3 className="cg-subhead">{tier.label}</h3>
+                  {renderRows(tier.entries, `standout-${tier.label}`)}
+                </div>
+              ))}
             </section>
+          ) : null}
+          {(board ? boardGroups(board, visible, viewFilters.sort) : []).map((tier) => {
+            const ordered = tier.entries;
+            const split = splitBreeding(ordered);
+            const geldOpen = viewFilters.breeding === "gelding" || openGeldings[tier.label] === true;
+            return (
+              <section className="cg-tier gx-glass" key={tier.label}>
+                <div className="cg-tier-head">
+                  <h2>{tier.label}</h2>
+                  <span className="cg-count">{ordered.length}</span>
+                </div>
+                {split.prospects.length > 0 ? renderRows(split.prospects, tier.id) : null}
+                {split.geldings.length > 0 ? (
+                  <div className="cg-geld">
+                    <button
+                      type="button"
+                      className="cg-geld-btn"
+                      aria-expanded={geldOpen}
+                      onClick={() => setOpenGeldings((prev) => ({ ...prev, [tier.label]: !geldOpen }))}
+                    >
+                      <span>Geldings — no breeding future</span>
+                      <span className="cg-count">{split.geldings.length}</span>
+                    </button>
+                    {geldOpen ? renderRows(split.geldings, `${tier.id}-gelding`) : null}
+                  </div>
+                ) : null}
+              </section>
             );
           })}
         </>
