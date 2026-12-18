@@ -105,9 +105,14 @@ export function RaceDialog({
                 tool="race-briefing"
                 label="AI Race Briefing"
                 prefill={{
-                  race: form.raceName ?? `Race ${form.raceNumber}`,
+                  race: form.raceName ?? "",
+                  raceNumber: String(where.race),
                   track: form.track ?? "",
                   date: where.date,
+                  distance: form.distance ?? "",
+                  raceClass: form.raceClass ?? "",
+                  surface: raceSurface(form) ?? "",
+                  runners: form.numberOfRunners != null ? String(form.numberOfRunners) : "",
                   source: "entries-results",
                 }}
               />

@@ -411,17 +411,24 @@ function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: Meetin
                   <Icon.Right />
                 </span>
               </button>
-              <AiLaunch
-                chip
-                tool="race-briefing"
-                label="AI Race Briefing"
-                prefill={{
-                  race: r.name ?? (r.number != null ? `Race ${r.number}` : ""),
-                  track: meeting.track ?? "",
-                  date: meeting.date,
-                  source: "entries-results",
-                }}
-              />
+              {meeting.track && r.number != null && r.number >= 1 ? (
+                <AiLaunch
+                  chip
+                  tool="race-briefing"
+                  label="AI Race Briefing"
+                  prefill={{
+                    race: r.name ?? "",
+                    raceNumber: String(r.number),
+                    track: meeting.track,
+                    date: meeting.date,
+                    distance: r.distance ?? "",
+                    raceClass: r.raceClass ?? "",
+                    surface: textField(r, ["surface", "trackSurface", "track_surface"]) ?? "",
+                    runners: r.runners != null ? String(r.runners) : "",
+                    source: "entries-results",
+                  }}
+                />
+              ) : null}
             </li>
           ))}
         </ul>
