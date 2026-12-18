@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { categoryLabel, channelLabel, dateText, invoiceStatusLabel, methodLabel, money, offlineLabel, percent, testNote, type Invoice } from "./billingApi";
+import { categoryLabel, channelLabel, dateText, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice } from "./billingApi";
 
 /** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly.
  *  invoicePdf.ts makes the same document as a file: change one, change the other. `showFees` is for the stable's screen
  *  only: what Stayblz keeps is never printed or in the PDF, because the stable may pass those on to its client. */
 export default function InvoiceView({ invoice, actions, showFees = false }: { invoice: Invoice; actions?: ReactNode; showFees?: boolean }) {
   const status = invoiceStatusLabel(invoice);
+  const isTest = isTestInvoice(invoice);
   const lines = invoice.lines ?? [];
   const showShare = lines.some((l) => l.shareBps !== null && l.shareBps !== undefined);
   const showHorse = lines.some((l) => l.horseName);
@@ -17,7 +18,7 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
           <span className="bl-kicker">{invoice.status === "paid" ? "RECEIPT" : invoice.status === "draft" ? "DRAFT INVOICE" : "INVOICE"}</span>
           <h2 id="bl-invoice-title">{invoice.number ?? "Draft"}</h2>
           <span className={`bl-pill is-${status.tone}`}>{status.text}</span>
-          <span className="bl-pill is-test">Test</span>
+          {isTest && <span className="bl-pill is-test">Test</span>}
         </div>
         <dl className="bl-invoice-dates">
           {invoice.issuedAt && (
@@ -165,7 +166,7 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
         </section>
       )}
       {actions && <div className="bl-invoice-actions">{actions}</div>}
-      <p className="bl-fineprint">{testNote(invoice)}</p>
+      {isTest && <p className="bl-fineprint">{testNote(invoice)}</p>}
     </article>
   );
 }
