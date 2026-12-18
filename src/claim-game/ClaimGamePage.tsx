@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import Board from "./Board";
 import Gate from "./Gate";
-import { billingHref, type ClaimStatus } from "./parse";
+import { CLAIM_GAME_PRICE, billingHref, subscriptionPrice, type ClaimStatus } from "./parse";
+import ValueExplainer, { IncludedToggle } from "./ValueExplainer";
 import "./claim-game.css";
 
 type Phase = "loading" | "missing" | "error" | "ready";
@@ -47,16 +48,23 @@ export default function ClaimGamePage() {
     void load();
   }, [load]);
 
-  const needsPayment = Boolean(payHref) && !status?.hasAccess;
-  const showBoard = Boolean(status?.hasAccess) && !needsPayment;
-  const showPending = Boolean(status && !status.available && !status.hasAccess && !needsPayment);
+  const complimentary = Boolean(status?.complimentary);
+  const needsPayment = Boolean(payHref) && !status?.hasAccess && !complimentary;
+  const showBoard = Boolean(status && (status.hasAccess || status.complimentary) && !needsPayment);
+  const showPending = Boolean(status && !status.available && !showBoard && !needsPayment);
+  const showExplainer = phase === "error" || phase === "missing" || showPending;
+  const price = status ? subscriptionPrice(status) : CLAIM_GAME_PRICE;
 
   return (
     <div className="cg-page">
       <header className="cg-head">
-        <p className="cg-micro">Stayblz Pro</p>
+        <div className="cg-kicker">
+          <p className="cg-micro">Stayblz Pro</p>
+          {complimentary && phase === "ready" ? <p className="cg-comp gx-glass">Complimentary access</p> : null}
+        </div>
         <h1>Claim Game</h1>
         <p className="cg-lede">A claiming-race scouting board. Price tiers, a target stallion, a watchlist, and Virtual Stayblz tracking.</p>
+        {showBoard && status ? <IncludedToggle price={price} complimentary={status.complimentary} /> : null}
       </header>
       {phase === "loading" ? <p className="cg-status" role="status">Opening Claim Game…</p> : null}
       {phase === "error" ? (
@@ -75,9 +83,10 @@ export default function ClaimGamePage() {
       {phase === "ready" && showPending && status ? (
         <section className="cg-empty gx-glass">
           <h2>Claim Game isn't turned on yet</h2>
-          <p className="cg-copy">Stayblz hasn't opened Claim Game on this account. The price and the board appear here when it does. No sample horses are shown.</p>
+          <p className="cg-copy">Stayblz hasn't opened Claim Game on this account yet. No sample horses are shown.</p>
         </section>
       ) : null}
+      {showExplainer ? <ValueExplainer price={price} /> : null}
       {phase === "ready" && !showBoard && !showPending ? (
         <Gate
           status={status ?? {
@@ -85,6 +94,7 @@ export default function ClaimGamePage() {
             hasAccess: false,
             hasConsent: false,
             hasPaymentMethod: false,
+            complimentary: false,
             planName: "",
             priceCents: null,
             priceFormatted: "",

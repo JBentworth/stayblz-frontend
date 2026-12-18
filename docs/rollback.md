@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game value explainer
+
+Added 2026-12-18 on top of main `3b2f7cf8e28274a51f7d998fd14c7830e869f450`. `/claim-game` shows a frosted What's Included explainer for the $99/month Stayblz subscription on the paywall and when the board is unavailable. A subscriber opens the same explainer with What's included. `complimentary: true` on `GET /api/claim-game/status` shows a Complimentary access pill and the dashboard, with no paywall. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `3b2f7cf8e28274a51f7d998fd14c7830e869f450`.
+
 ## Getting Started activation sheets
 
 Added 2026-12-17 on top of main `d61edf148aeaa4f713f3c8b15f2abe52385d766e`. The Share a horse or invite someone tile no longer links to `/dashboard` or opens another tab. Follow a horse, Turn on alerts, and Share & Invite open frosted sheets on `/dashboard`. Copy, text, native share, and a followed horse check the tile off in this browser. Events post to `POST /api/dashboard/growth/events` and a 404 is ignored. Alert switches save `PATCH /api/my-racing/preferences` (`entry_alerts`, `result_alerts`, `workout_alerts`) and `POST /api/notifications/settings` (`racing`, `community`, `horse_discovery`, plus the account switch). There is no flag and no schema in this app. To take it down, revert this pull request. Main before the branch is `d61edf148aeaa4f713f3c8b15f2abe52385d766e`.

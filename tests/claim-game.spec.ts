@@ -70,7 +70,7 @@ const report = {
   coverage: "Sample Park card",
 };
 
-async function install(page: Page, mode: "gate" | "pay" | "board" | "empty") {
+async function install(page: Page, mode: "gate" | "pay" | "board" | "empty" | "comp" | "missing" | "pending") {
   const consentPosts: unknown[] = [];
   const patches: { id: string; body: unknown }[] = [];
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
@@ -79,7 +79,10 @@ async function install(page: Page, mode: "gate" | "pay" | "board" | "empty") {
     const method = route.request().method();
     if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
     if (path === "/api/claim-game/status") {
+      if (mode === "missing") return route.fulfill({ json: { ok: true } });
+      if (mode === "pending") return route.fulfill({ json: status({ available: false, hasAccess: false }) });
       if (mode === "pay") return route.fulfill({ json: status({ hasPaymentMethod: false }) });
+      if (mode === "comp") return route.fulfill({ json: status({ complimentary: true, hasAccess: false, hasConsent: false, hasPaymentMethod: false }) });
       if (mode === "board" || mode === "empty") return route.fulfill({ json: status({ hasAccess: true, hasConsent: true }) });
       return route.fulfill({ json: status() });
     }
@@ -89,10 +92,10 @@ async function install(page: Page, mode: "gate" | "pay" | "board" | "empty") {
       return route.fulfill({ json: status({ hasAccess: true, hasConsent: true }) });
     }
     if (path === "/api/claim-game/reports") {
-      return route.fulfill({ json: { reports: mode === "board" ? [report] : [] } });
+      return route.fulfill({ json: { reports: mode === "board" || mode === "comp" ? [report] : [] } });
     }
     if (path === "/api/claim-game/board") {
-      return route.fulfill({ json: mode === "board" ? board : { tiers: [], totalEntries: 0, emptyReason: "Danny's first Claimers Report hasn't been published yet." } });
+      return route.fulfill({ json: mode === "board" || mode === "comp" ? board : { tiers: [], totalEntries: 0, emptyReason: "Danny's first Claimers Report hasn't been published yet." } });
     }
     if (path === "/api/claim-game/profile") return route.fulfill({ json: { profile: {} } });
     if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { watchlist: [] } });
@@ -106,6 +109,16 @@ async function install(page: Page, mode: "gate" | "pay" | "board" | "empty") {
     return route.fulfill({ json: {} });
   });
   return { consentPosts, patches };
+}
+
+async function themesAndWidths(page: Page) {
+  for (const theme of ["light", "dark"] as const) {
+    if (theme === "dark") await page.getByRole("switch", { name: "Dark mode" }).click();
+    for (const width of [390, 768, 1280, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : width === 768 ? 1024 : 900 });
+      await tapsAndOverflow(page);
+    }
+  }
 }
 
 async function tapsAndOverflow(page: Page) {
@@ -127,15 +140,31 @@ test("the gate shows $99/month and records consent", async ({ page }) => {
   const api = await install(page, "gate");
   await page.goto("/claim-game");
   await expect(page.getByRole("heading", { name: "Claim Game", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What's Included in Claim Game", level: 2 })).toBeVisible();
   await expect(page.locator(".cg-price")).toHaveText("$99/month");
-  await expect(page.getByText("Stayblz subscription")).toBeVisible();
+  await expect(page.getByText("Stayblz subscription", { exact: true })).toBeVisible();
+  await expect(page.getByText("Cancel anytime.")).toBeVisible();
+  for (const title of [
+    "Daily US & Canada Entries & Results Scan",
+    "Deep Pedigree & Broodmare Scouting",
+    "Honest Verification Flags",
+    "Barn Shortlist & Management Dashboard",
+    "One-Tap Virtual Stayblz Tracking",
+  ]) {
+    await expect(page.getByRole("heading", { name: title, level: 3 })).toBeVisible();
+  }
+  await expect(page.getByText("$50k+", { exact: true })).toBeVisible();
+  await expect(page.getByText("Not checked", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dismissed", { exact: true })).toBeVisible();
   const unlock = page.getByRole("button", { name: "Unlock Claim Game" });
   await expect(unlock).toBeDisabled();
   await expect(page.locator(".cg-go")).toHaveCount(1);
+  await themesAndWidths(page);
   await page.getByRole("checkbox", { name: /I agree/ }).click();
   await unlock.click();
   await expect.poll(() => api.consentPosts).toEqual([{ accepted: true, consentVersion: "2026-12-18" }]);
   await expect(page.getByRole("tab", { name: "Board" })).toBeVisible();
+  await expect(page.locator(".cg-price")).toHaveCount(0);
 });
 
 test("a missing card goes to billing and comes back to Claim Game", async ({ page }) => {
@@ -145,6 +174,7 @@ test("a missing card goes to billing and comes back to Claim Game", async ({ pag
   const add = page.getByRole("link", { name: "Add a card or bank account" });
   await expect(add).toHaveAttribute("href", "/billing/methods?returnTo=/claim-game");
   await expect(page.locator(".cg-go")).toHaveCount(1);
+  await themesAndWidths(page);
 });
 
 test("Danny's report is manageable and stays inside the viewport", async ({ page }) => {
@@ -160,13 +190,12 @@ test("Danny's report is manageable and stays inside the viewport", async ({ page
   expect(api.patches[0]).toMatchObject({ id: "brief-1", body: { status: "shortlisted" } });
   await page.getByRole("button", { name: "Track in Virtual Stayblz" }).click();
   await expect(page.getByRole("link", { name: "In Virtual Stayblz" })).toHaveAttribute("href", /\/my-racing/);
-  for (const theme of ["light", "dark"] as const) {
-    if (theme === "dark") await page.getByRole("switch", { name: "Dark mode" }).click();
-    for (const width of [390, 768, 1280, 1440]) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : width === 768 ? 1024 : 900 });
-      await tapsAndOverflow(page);
-    }
-  }
+  await expect(page.getByRole("heading", { name: "What's Included in Claim Game" })).toHaveCount(0);
+  await page.getByRole("button", { name: "What's included" }).click();
+  await expect(page.getByRole("heading", { name: "What's Included in Claim Game", level: 2 })).toBeVisible();
+  await expect(page.locator(".cg-price")).toHaveText("$99/month");
+  await expect(page.locator(".cg-go")).toHaveCount(1);
+  await themesAndWidths(page);
 });
 
 test("the first Danny report is not invented", async ({ page }) => {
@@ -176,6 +205,43 @@ test("the first Danny report is not invented", async ({ page }) => {
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("Sample Claimer")).toHaveCount(0);
   await expect(page.getByText("Scouted by Danny")).toHaveCount(0);
+});
+
+test("complimentary access skips the paywall", async ({ page }) => {
+  await install(page, "comp");
+  await page.goto("/claim-game");
+  await expect(page.getByText("Complimentary access")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Board" })).toBeVisible();
+  await expect(page.getByText("Sample Claimer")).toBeVisible();
+  await expect(page.locator(".cg-price")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Unlock Claim Game" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Add a card or bank account" })).toHaveCount(0);
+  await page.getByRole("button", { name: "What's included" }).click();
+  await expect(page.getByRole("heading", { name: "Daily US & Canada Entries & Results Scan", level: 3 })).toBeVisible();
+  await expect(page.getByText("No subscription charge on this account.")).toBeVisible();
+  await expect(page.locator(".cg-price")).toHaveCount(0);
+  await themesAndWidths(page);
+});
+
+test("the value explainer stays on the fallback", async ({ page }) => {
+  await install(page, "missing");
+  await page.goto("/claim-game");
+  await expect(page.getByRole("heading", { name: "Claim Game isn't on this server yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What's Included in Claim Game", level: 2 })).toBeVisible();
+  await expect(page.locator(".cg-price")).toHaveText("$99/month");
+  await expect(page.getByText("Cancel anytime.")).toBeVisible();
+  await expect(page.getByText("Sample Claimer")).toHaveCount(0);
+  await expect(page.locator(".cg-go")).toHaveCount(0);
+  await themesAndWidths(page);
+});
+
+test("a closed account still shows what Claim Game includes", async ({ page }) => {
+  await install(page, "pending");
+  await page.goto("/claim-game");
+  await expect(page.getByRole("heading", { name: "Claim Game isn't turned on yet" })).toBeVisible();
+  await expect(page.locator(".cg-price")).toHaveText("$99/month");
+  await expect(page.getByRole("button", { name: "Unlock Claim Game" })).toHaveCount(0);
+  await expect(page.getByText("Sample Claimer")).toHaveCount(0);
 });
 
 test("Claim Game is in the menu on a phone", async ({ page }) => {
