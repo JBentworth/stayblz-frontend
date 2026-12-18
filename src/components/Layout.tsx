@@ -128,6 +128,13 @@ const CatalogIcon = () => (
     <path d="M8 13h8M8 17h6" />
   </svg>
 );
+const ClaimIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M8 4h8a1 1 0 0 1 1 1v2H7V5a1 1 0 0 1 1-1z" />
+    <path d="M7 7h10l-1 13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1L7 7z" />
+    <path d="M10 11h4" />
+  </svg>
+);
 const AuctionIcon = () => (
   <svg {...ICON_PROPS}>
     <path d="M6 3h9a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z" />
@@ -283,6 +290,7 @@ const GROUPS = [
       { to: "/marketplace", label: "Marketplace", icon: <MarketIcon /> },
       { to: "/stallions", label: "Stallions", icon: <StallionIcon /> },
       { to: "/auctions", label: "Auctions", icon: <AuctionIcon /> },
+      { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon />, pro: true },
       { to: "/tv", label: TV_NAME, icon: <TvIcon /> },
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
     ],
@@ -571,6 +579,7 @@ export default function Layout() {
             >
               <span className="gx-nav-icon">{item.icon}</span>
               <span className="gx-label">{item.label}</span>
+              {"pro" in item && item.pro ? <span className="cg-nav-pro" aria-hidden="true">PRO</span> : null}
               {badge(navBadge[item.to])}
             </Link>
             );

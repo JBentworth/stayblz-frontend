@@ -31,6 +31,7 @@ export const PAID_FEATURE_TITLES: Record<string, string> = {
   bank_link: "Stayblz Bank & Profit Linking",
   ai_collections: "Stayblz Automated Collections",
   postgrid_mail: "Stayblz Mailed Checks & Notices",
+  claim_game: "Claim Game",
 };
 
 export function safeReturnTo(value: string | null) {

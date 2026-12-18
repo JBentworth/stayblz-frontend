@@ -1,0 +1,188 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const member = {
+  id: "member",
+  username: "member",
+  displayName: "Racing Member",
+  role: "member",
+};
+
+const consentText = "I agree Stayblz bills Claim Game at $99/month.";
+
+function status(extra: Record<string, unknown> = {}) {
+  return {
+    available: true,
+    hasAccess: false,
+    hasConsent: false,
+    hasPaymentMethod: true,
+    planName: "Claim Game",
+    priceCents: 9900,
+    priceFormatted: "$99",
+    interval: "month",
+    consentVersion: "2026-12-18",
+    consentText,
+    billingReturnPath: "/billing/methods?returnTo=/claim-game",
+    ...extra,
+  };
+}
+
+const dannyEntry = {
+  id: "entry-1",
+  horseName: "Sample Claimer",
+  sire: "Sample Sire",
+  dam: "Sample Dam",
+  damSire: "Sample Damsire",
+  claimingPrice: 25000,
+  isOptionalClaiming: true,
+  track: "Sample Park",
+  raceNumber: "7",
+  raceDate: "2026-12-20",
+  postTimeLocal: "2:15 PM",
+  postTimeZone: "PT",
+  reEntered: true,
+  scoutBrief: {
+    id: "brief-1",
+    scoutAgentName: "Danny",
+    summaryNotes: "Black type through the sire. Risk is the optional claim.",
+    crossNotes: "Cross checked against the target stallion.",
+    reEnteredNote: "In for the second time this meet.",
+    publishedAt: "2026-12-18T18:00:00Z",
+    equibaseUrl: "https://www.equibase.com/profiles/Results.cfm?type=Horse&refno=1",
+  },
+};
+
+const board = {
+  tiers: [{ label: "$25k–$49k", minPrice: 25000, maxPrice: 49999, entries: [dannyEntry] }],
+  totalEntries: 1,
+  tracks: ["Sample Park"],
+};
+
+const report = {
+  id: "report-1",
+  label: "Dec 18, 2026",
+  date: "2026-12-18",
+  publishedAt: "2026-12-18T18:00:00Z",
+  racesScanned: 42,
+  horsesScanned: 310,
+  claimersScouted: 1,
+  shortlisted: 0,
+  watching: 0,
+  coverage: "Sample Park card",
+};
+
+async function install(page: Page, mode: "gate" | "pay" | "board" | "empty") {
+  const consentPosts: unknown[] = [];
+  const patches: { id: string; body: unknown }[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/claim-game/status") {
+      if (mode === "pay") return route.fulfill({ json: status({ hasPaymentMethod: false }) });
+      if (mode === "board" || mode === "empty") return route.fulfill({ json: status({ hasAccess: true, hasConsent: true }) });
+      return route.fulfill({ json: status() });
+    }
+    if (path === "/api/claim-game/consent" && method === "POST") {
+      consentPosts.push(route.request().postDataJSON());
+      if (mode === "pay") return route.fulfill({ status: 402, json: { code: "PAYMENT_METHOD_REQUIRED", returnTo: "/billing/methods?returnTo=/claim-game" } });
+      return route.fulfill({ json: status({ hasAccess: true, hasConsent: true }) });
+    }
+    if (path === "/api/claim-game/reports") {
+      return route.fulfill({ json: { reports: mode === "board" ? [report] : [] } });
+    }
+    if (path === "/api/claim-game/board") {
+      return route.fulfill({ json: mode === "board" ? board : { tiers: [], totalEntries: 0, emptyReason: "Danny's first Claimers Report hasn't been published yet." } });
+    }
+    if (path === "/api/claim-game/profile") return route.fulfill({ json: { profile: {} } });
+    if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { watchlist: [] } });
+    if (path.startsWith("/api/claim-game/scout-briefs/") && method === "PATCH") {
+      patches.push({ id: path.split("/").pop() ?? "", body: route.request().postDataJSON() });
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path === "/api/my-racing/virtual" && method === "POST") return route.fulfill({ json: { horse: { id: "virtual-1", name: "Sample Claimer" } } });
+    if (path === "/api/my-racing/virtual/virtual-1/alerts") return route.fulfill({ json: { alertsOn: true } });
+    if (path === "/api/my-racing/virtual") return route.fulfill({ json: { horses: [] } });
+    return route.fulfill({ json: {} });
+  });
+  return { consentPosts, patches };
+}
+
+async function tapsAndOverflow(page: Page) {
+  const box = await page.evaluate(() => {
+    const doc = document.documentElement;
+    const small: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(".cg-page button, .cg-page a")) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) continue;
+      if (rect.width < 44 || rect.height < 44) small.push(`${el.innerText.replace(/\s+/g, " ").trim().slice(0, 40)} ${Math.round(rect.width)}x${Math.round(rect.height)}`);
+    }
+    return { overflow: doc.scrollWidth - doc.clientWidth, small };
+  });
+  expect(box.overflow, box.small.join("\n")).toBeLessThanOrEqual(1);
+  expect(box.small, box.small.join("\n")).toEqual([]);
+}
+
+test("the gate shows $99/month and records consent", async ({ page }) => {
+  const api = await install(page, "gate");
+  await page.goto("/claim-game");
+  await expect(page.getByRole("heading", { name: "Claim Game", level: 1 })).toBeVisible();
+  await expect(page.locator(".cg-price")).toHaveText("$99/month");
+  await expect(page.getByText("Stayblz subscription")).toBeVisible();
+  const unlock = page.getByRole("button", { name: "Unlock Claim Game" });
+  await expect(unlock).toBeDisabled();
+  await expect(page.locator(".cg-go")).toHaveCount(1);
+  await page.getByRole("checkbox", { name: /I agree/ }).click();
+  await unlock.click();
+  await expect.poll(() => api.consentPosts).toEqual([{ accepted: true, consentVersion: "2026-12-18" }]);
+  await expect(page.getByRole("tab", { name: "Board" })).toBeVisible();
+});
+
+test("a missing card goes to billing and comes back to Claim Game", async ({ page }) => {
+  await install(page, "pay");
+  await page.goto("/claim-game");
+  await expect(page.locator(".cg-price")).toHaveText("$99/month");
+  const add = page.getByRole("link", { name: "Add a card or bank account" });
+  await expect(add).toHaveAttribute("href", "/billing/methods?returnTo=/claim-game");
+  await expect(page.locator(".cg-go")).toHaveCount(1);
+});
+
+test("Danny's report is manageable and stays inside the viewport", async ({ page }) => {
+  const api = await install(page, "board");
+  await page.goto("/claim-game");
+  await expect(page.getByText("Sample Claimer")).toBeVisible();
+  await expect(page.getByText("Scouted by Danny")).toBeVisible();
+  await expect(page.getByText("Sample Sire × Sample Dam, by Sample Damsire")).toBeVisible();
+  await expect(page.getByText("Not checked: sales, vet")).toBeVisible();
+  await expect(page.getByText("42 / 310")).toBeVisible();
+  await page.getByRole("button", { name: "Shortlist", exact: true }).click();
+  await expect.poll(() => api.patches.length).toBe(1);
+  expect(api.patches[0]).toMatchObject({ id: "brief-1", body: { status: "shortlisted" } });
+  await page.getByRole("button", { name: "Track in Virtual Stayblz" }).click();
+  await expect(page.getByRole("link", { name: "In Virtual Stayblz" })).toHaveAttribute("href", /\/my-racing/);
+  for (const theme of ["light", "dark"] as const) {
+    if (theme === "dark") await page.getByRole("switch", { name: "Dark mode" }).click();
+    for (const width of [390, 768, 1280, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : width === 768 ? 1024 : 900 });
+      await tapsAndOverflow(page);
+    }
+  }
+});
+
+test("the first Danny report is not invented", async ({ page }) => {
+  await install(page, "empty");
+  await page.goto("/claim-game");
+  await expect(page.getByText(/first Claimers Report hasn't been published yet/).first()).toBeVisible();
+  await expect(page.getByText("No results")).toHaveCount(0);
+  await expect(page.getByText("Sample Claimer")).toHaveCount(0);
+  await expect(page.getByText("Scouted by Danny")).toHaveCount(0);
+});
+
+test("Claim Game is in the menu on a phone", async ({ page }) => {
+  await install(page, "gate");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/claim-game");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await expect(page.getByRole("link", { name: "Claim Game", exact: true })).toBeVisible();
+  await expect(page.locator(".cg-nav-pro").first()).toHaveText("PRO");
+});

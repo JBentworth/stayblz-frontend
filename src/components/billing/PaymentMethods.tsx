@@ -14,7 +14,7 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
   const { user } = useAuth();
   const [params] = useSearchParams();
   const returnTo = safeReturnTo(params.get("returnTo"));
-  const featureTitle = PAID_FEATURE_TITLES[params.get("feature") ?? ""] ?? "";
+  const featureTitle = PAID_FEATURE_TITLES[params.get("feature") ?? ""] || (returnTo?.startsWith("/claim-game") ? "Claim Game" : "");
   const banks = takesBanks(useProcessor());
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
