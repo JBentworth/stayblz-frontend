@@ -3,13 +3,18 @@ import { Link } from "react-router-dom";
 import {
   STATUS_ACTIONS,
   STATUS_FILTERS,
+  ageLabel,
   briefVisible,
   claimTag,
   isDanny,
   pedigreeLine,
+  profileHref,
   publishedLabel,
+  riskChips,
   scheduleLine,
+  sexLine,
   uncheckedLabel,
+  valueChips,
   type ClaimEntry,
   type PipelineStatus,
   type ScoutBrief,
@@ -57,7 +62,6 @@ function BriefNotes({ brief }: { brief: ScoutBrief }) {
 }
 
 export default function ScoutCard({
-  index,
   entry,
   watch,
   trackedId,
@@ -70,7 +74,6 @@ export default function ScoutCard({
   onStatus,
   onManagerNotes,
 }: {
-  index: number;
   entry: ClaimEntry;
   watch: WatchItem | null;
   trackedId: string;
@@ -97,6 +100,10 @@ export default function ScoutCard({
   const tag = claimTag(entry);
   const pedigree = pedigreeLine(entry);
   const when = scheduleLine(entry);
+  const identity = [sexLine(entry), ageLabel(entry)].filter(Boolean).join(" · ");
+  const href = profileHref(entry);
+  const evidence = valueChips(entry);
+  const risks = riskChips(entry);
   const reEntered = entry.reEntered || Boolean(visibleBrief?.reEnteredNote);
   const published = publishedLabel(visibleBrief?.publishedAt ?? "");
   const virtualHref = trackedId ? `/my-racing?tab=virtual&horse=${encodeURIComponent(trackedId)}` : "/my-racing?tab=virtual";
@@ -161,27 +168,53 @@ export default function ScoutCard({
 
   return (
     <article className="cg-scout">
-      <span className="cg-num">{String(index).padStart(2, "0")}</span>
       <div className="cg-scout-main">
         <div className="cg-card-top">
-          <h3 className="cg-name">{entry.horseName}</h3>
+          {href ? (
+            <Link className="cg-name cg-name-link" to={href}>{entry.horseName}</Link>
+          ) : (
+            <h3 className="cg-name">{entry.horseName}</h3>
+          )}
+          {tag ? <span className="cg-chip cg-tag">{tag}</span> : null}
+        </div>
+        {identity ? <p className="cg-idline"><span className="cg-micro">{identity}</span></p> : null}
+        {pedigree ? <p className="cg-ped">{pedigree}</p> : null}
+        {when ? <p className="cg-meta">{when}</p> : null}
+        {entry.trainer ? <p className="cg-meta">{entry.trainer}</p> : null}
+        {evidence.length ? (
+          <div className="cg-pills">
+            {evidence.map((chip) => (
+              <span className="cg-chip" key={chip.label} title={chip.detail || undefined}>{chip.label}</span>
+            ))}
+          </div>
+        ) : null}
+        {evidence.some((chip) => chip.detail) ? (
+          <div className="cg-evidence">
+            {evidence.filter((chip) => chip.detail).map((chip) => (
+              <p className="cg-evidence-line" key={`${chip.label}-detail`}>
+                <span className="cg-micro">{chip.detailLabel}</span>
+                <span className="cg-clamp">{chip.detail}</span>
+              </p>
+            ))}
+          </div>
+        ) : null}
+        {entry.whyValue ? <p className="cg-meta cg-clamp">{entry.whyValue}</p> : null}
+        <div className="cg-pills">
           {visibleBrief?.scoutAgentName ? (
             <span className="cg-chip">
               {isDanny(visibleBrief) ? "Scouted by Danny" : `Scouted by ${visibleBrief.scoutAgentName}`}
               {published ? ` · ${published}` : ""}
             </span>
           ) : null}
-        </div>
-        {pedigree ? <p className="cg-ped">{pedigree}</p> : null}
-        <div className="cg-pills">
-          {tag ? <span className="cg-chip">{tag}</span> : null}
           {entry.isOptionalClaiming ? <span className="cg-chip is-caution">{entry.optionalClaimNote}</span> : null}
           {reEntered ? <span className="cg-chip">Re-entered</span> : null}
+          {risks.map((chip) => (
+            <span className={`cg-chip${chip.tone === "caution" ? " is-caution" : " is-muted"}`} key={chip.label}>{chip.label}</span>
+          ))}
           <span className="cg-chip is-muted">{STATUS_FILTERS.find((item) => item.id === entry.status)?.label ?? entry.status}</span>
           {watch ? <span className="cg-chip is-muted">{watch.postTimeAlert ? "Post-time alert on" : "Post-time alert off"}</span> : null}
           {unchecked ? <span className="cg-chip is-muted">{unchecked}</span> : null}
         </div>
-        {when ? <p className="cg-meta">{when}</p> : null}
         {visibleBrief ? <BriefNotes brief={visibleBrief} /> : null}
         {entry.managerNotes ? <p className="cg-note"><span className="cg-micro">Barn / manager</span>{entry.managerNotes}</p> : null}
         {showSavedNotes && (watch?.stallionCrossNote || watch?.notes) ? (

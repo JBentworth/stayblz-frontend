@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game value board
+
+Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`. `/claim-game` reads optional value fields on the existing `/api/claim-game/board` response. Standouts, black type, earnings versus the tag, sale price versus the tag, breeding future, and risk flags show only when that response sends them. Geldings sit in a collapsed section at the bottom of each price tier. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`.
+
 ## Race card redesign
 
 Added 2026-12-18 on top of main `09a3d526035d8bdae9922566ae9072561c611dd4`. The track race list and the race card use frosted rows and runner cards. Stayblz AI uses one sparkle mark. There is no schema. To take it down, revert this pull request. Main before the branch is `09a3d526035d8bdae9922566ae9072561c611dd4`.
