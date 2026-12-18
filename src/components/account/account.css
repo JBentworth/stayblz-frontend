@@ -257,3 +257,66 @@
 @keyframes acct-rise {
   from { opacity: 0; transform: translateY(8px); }
 }
+
+.pk-kicker {
+  margin: 0 0 6px;
+  color: var(--gx-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.pk-note {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 12px;
+  background: var(--gx-surface-strong);
+  color: var(--gx-text);
+}
+.pk-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--gx-border);
+  border-radius: 14px;
+  background: var(--gx-surface-strong);
+}
+.pk-row p {
+  min-width: 0;
+  margin: 0;
+}
+.pk-row strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.pk-row small {
+  display: block;
+  color: var(--gx-muted);
+  font-size: 12.5px;
+}
+.pk-row button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--gx-text);
+  font: 650 14px/1 "Archivo", system-ui, sans-serif;
+}
+.pk-actions .btn {
+  min-height: 44px;
+}

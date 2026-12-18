@@ -28,3 +28,32 @@ export function signedInDestination(state: unknown): string {
   const wanted = (state as { destination?: unknown } | null)?.destination;
   return allowedDestination(wanted) ? wanted : "/dashboard";
 }
+
+const RETURN_KEY = "stayblz.auth.returnTo";
+
+/** Kept on this browser while Google's page is open, in case the API returns to /login without returnTo. */
+export function rememberAuthReturn(destination: string) {
+  try {
+    if (allowedDestination(destination) && destination !== "/dashboard") sessionStorage.setItem(RETURN_KEY, destination);
+    else sessionStorage.removeItem(RETURN_KEY);
+  } catch {
+    /* The address can still carry returnTo. */
+  }
+}
+
+export function storedAuthReturn(): string {
+  try {
+    const value = sessionStorage.getItem(RETURN_KEY);
+    return allowedDestination(value) ? value : "";
+  } catch {
+    return "";
+  }
+}
+
+export function clearAuthReturn() {
+  try {
+    sessionStorage.removeItem(RETURN_KEY);
+  } catch {
+    /* Already gone. */
+  }
+}

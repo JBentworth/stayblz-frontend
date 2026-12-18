@@ -1,5 +1,9 @@
 # Rollback
 
+## Google sign-in and device passkeys
+
+Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`, then brought up to main `e5b20c074581e1bf5b841c78fcb9567705ed5d59`. Sign-in can offer Continue with Google and a device passkey (Face ID, fingerprint, or Windows Hello). Account → Security can add and remove a passkey. No face image is stored. The buttons stay hidden until `GET /api/auth/providers` says they are on. The contract is `docs/auth-providers.md`. There is no schema in this app. To take it down, revert this pull request. Main before this update is `e5b20c074581e1bf5b841c78fcb9567705ed5d59`.
+
 ## Compact race rows
 
 Added 2026-12-18 on top of main `90d788914c696404c4b314ebf73df0feb0a3f805`. Runner rows on the race card are a short Equibase-style list with Stayblz colors, alternating shade, and clickable horse names. Morning line reads `mlOdds` / `ml_odds`. Race Briefing still sends the track, date, and race number already on the page. A saved or stale FormFav copy still shows when that copy was stored. There is no schema. To take it down, revert this pull request. Main before the branch is `90d788914c696404c4b314ebf73df0feb0a3f805`.

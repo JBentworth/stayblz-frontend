@@ -666,14 +666,16 @@ test("a signed-out visit asks once and never gets a 401", async ({ page }) => {
     const path = new URL(route.request().url()).pathname;
     asked.push(path);
     if (path === "/api/auth/session") return route.fulfill({ json: { user: null } });
+    // Public sign-in options. Off, so the card does not add a button. Not a session check.
+    if (path === "/api/auth/providers") return route.fulfill({ json: { google: false, passkeys: false } });
     return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
   });
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   await page.waitForTimeout(400);
-  // Only the session check (dev mode's StrictMode may ask it twice): no /me, no refresh.
+  // The session check, and the public providers check (StrictMode may ask each twice): no /me, no refresh.
   expect(asked.length).toBeGreaterThan(0);
-  expect(asked.every((p) => p === "/api/auth/session")).toBe(true);
+  expect(asked.every((p) => p === "/api/auth/session" || p === "/api/auth/providers")).toBe(true);
   expect(refused.filter((p) => p.startsWith("/api/auth/"))).toEqual([]);
 });
 
