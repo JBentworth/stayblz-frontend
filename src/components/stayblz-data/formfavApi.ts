@@ -26,7 +26,15 @@ export interface Meeting {
   abandoned: boolean;
   races: MeetingRace[];
 }
-export interface Meetings {
+/** Present when the answer is not a live FormFav response. */
+export interface SavedMark {
+  saved?: boolean;
+  stale?: boolean;
+  /** When Stayblz stored this copy. Null when the clock time was not kept. */
+  savedAt?: string | null;
+  source?: string;
+}
+export interface Meetings extends SavedMark {
   from: string;
   to: string;
   /** Some of FormFav's lookups failed: the list may be missing meetings. */
@@ -102,7 +110,7 @@ export interface Results {
     startingPrice: number | null;
   })[];
 }
-export interface RaceDetail {
+export interface RaceDetail extends SavedMark {
   form: RaceForm;
   predictions: Predictions | null;
   results: Results | null;
@@ -125,7 +133,7 @@ export interface SearchResults<T> {
 /** Rows FormFav sends in stats tables; every field may be missing. */
 export type StatRow = Record<string, string | number | boolean | null | undefined>;
 
-export interface PersonStats {
+export interface PersonStats extends SavedMark {
   kind: "jockey" | "trainer";
   name: string | null;
   raceCode: string | null;
@@ -199,7 +207,7 @@ export interface RaceWhere {
 
 // ── A–Z lists built from FormFav's US/Canada cards (about the last 30 days and the next 1–2) ─────────────────────────
 export type IndexCode = "gallops" | "harness";
-export interface ListMeta {
+export interface ListMeta extends SavedMark {
   /** The first build since the server started is still running: the list may be short. */
   building: boolean;
   updatedAt: string | null;

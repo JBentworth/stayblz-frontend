@@ -24,6 +24,7 @@ import {
   listParam,
   listValue,
   regionName,
+  savedRacingNote,
   type StatsTarget,
 } from "./formfavUi";
 
@@ -72,15 +73,14 @@ export default function FormFav({ view }: { view: View }) {
       </div>
     );
   if (enabled === null) return <Skeletons kind="card" count={6} />;
-  if (!enabled)
-    return (
-      <Empty title="FormFav data isn't available right now">
-        <p>Check back soon.</p>
-      </Empty>
-    );
 
   return (
     <div className="sd-ff">
+      {!enabled && (
+        <p className="cm-error" role="status">
+          Live FormFav isn't available. Saved racing data is shown when Stayblz has it.
+        </p>
+      )}
       {view === "meetings" ? (
         <MeetingsView params={params} set={set} onStats={setStats} />
       ) : view === "horses" ? (
@@ -256,6 +256,11 @@ function MeetingsView({
       <LoadNotice loading={meetings.loading && !data} error={error} hasData={!!data} loadingText="Loading meetings…" onRetry={meetings.retry} />
       {!data ? null : (
         <>
+          {savedRacingNote(data) && (
+            <p className="cm-error" role="status">
+              {savedRacingNote(data)}
+            </p>
+          )}
           {data.partial && (
             <p className="cm-error" role="alert">
               Some meetings couldn't be loaded from FormFav, so this list may be incomplete.{" "}
