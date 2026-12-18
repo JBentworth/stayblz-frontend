@@ -2,7 +2,11 @@
 
 ## Google sign-in and device passkeys
 
-Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`. Sign-in can offer Continue with Google and a device passkey (Face ID, fingerprint, or Windows Hello). Account → Security can add and remove a passkey. No face image is stored. The buttons stay hidden until `GET /api/auth/providers` says they are on. The contract is `docs/auth-providers.md`. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`.
+Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`, then brought up to main `235eec6c04c8c8522d6370631cbd09c72d008510`. Sign-in can offer Continue with Google and a device passkey (Face ID, fingerprint, or Windows Hello). Account → Security can add and remove a passkey. No face image is stored. The buttons stay hidden until `GET /api/auth/providers` says they are on. The contract is `docs/auth-providers.md`. There is no schema in this app. To take it down, revert this pull request. Main before this update is `235eec6c04c8c8522d6370631cbd09c72d008510`.
+
+## Claim Game value board
+
+Added 2026-12-18 on top of main `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`. `/claim-game` reads optional value fields on the existing `/api/claim-game/board` response. Standouts, black type, earnings versus the tag, sale price versus the tag, breeding future, and risk flags show only when that response sends them. Geldings sit in a collapsed section at the bottom of each price tier. There is no schema in this app. To take it down, revert this pull request. Main before the branch is `e025b8fd43a17a67eecfaf3dad8ade548d80c2df`.
 
 ## Race card redesign
 
