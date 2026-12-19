@@ -188,7 +188,7 @@ export function LightCatalog({
           )}
           {!hips.length && pdf && (
             <CatalogPdfCard
-              url={pdf}
+              originalUrl={pdf}
               kicker="Sale catalog"
               facts={[
                 { label: "Sale", value: textOf(saleName) },
@@ -230,12 +230,10 @@ export function LightCatalog({
               <button type="button" className="sl-close" onClick={() => setOpen(null)}>Close</button>
             </header>
             <div className="sl-dialog-body">
-            {open.catalog_url ? null : <p>{pedigree(open) || "Parentage is not on this catalog row."}</p>}
-            {open.catalog_url ? null : <p>{textOf(open.consignor) || "Consignor not on file"}{textOf(open.session) ? ` · ${textOf(open.session)}` : ""}{textOf(open.barn) ? ` · Barn ${textOf(open.barn)}` : ""}</p>}
             {textOf(open.status) ? <ResultBadge status={open.status} price={open.price} currency={open.currency} buyer={open.buyer} /> : <p>{resultPhrase(open.status) || "No sale result is on file."}</p>}
-            {open.catalog_url ? (
-              <CatalogPdfCard
-                url={open.catalog_url}
+            <CatalogPdfCard
+                hipId={open.id}
+                originalUrl={open.catalog_url || ""}
                 facts={[
                   { label: "Hip", value: textOf(open.hip) },
                   { label: "Horse", value: hipTitle(open) },
@@ -251,7 +249,6 @@ export function LightCatalog({
                   { label: "Pedigree", value: pedigree(open) },
                 ]}
               />
-            ) : null}
             <button type="button" className="lc-star" aria-pressed={starred.has(open.id)} onClick={() => toggle(open)}>{starred.has(open.id) ? "Starred" : "Star"}</button>
             <AiLaunch
               tool="sale-hip"

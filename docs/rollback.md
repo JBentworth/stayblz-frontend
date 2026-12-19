@@ -2,7 +2,11 @@
 
 ## Stayblz AI hub and one-tap drafts
 
-Added 2026-12-19 on top of main `be537f5248408557ec3f0eb857279eacc4794e40`. `/ai` opens four barn tools. Consent reads `hasConsent` or `consented`. Stallion Match shows ranked cards. Note-to-Invoice shows each line price and can save a draft invoice without sending it. Paddock meeting-note placeholders and the Claim Game claiming-value AI button are gone. Race Briefing stays on the race page. There is no schema. To take it down, revert this pull request. Main before this update is `be537f5248408557ec3f0eb857279eacc4794e40`.
+Added 2026-12-19 on top of main `3e97adccd1b9cb433aa0379bd2754560bd9aa422`. `/ai` opens four barn tools. Consent reads `hasConsent` or `consented`. Stallion Match shows ranked cards. Note-to-Invoice shows each line price and can save a draft invoice without sending it. Paddock meeting-note placeholders and the Claim Game claiming-value AI button are gone. Race Briefing stays on the race page. There is no schema. To take it down, revert this pull request. Main before this update is `3e97adccd1b9cb433aa0379bd2754560bd9aa422`.
+
+## Hip catalog page inside the hip popup
+
+Added 2026-12-19 on top of main `be537f5248408557ec3f0eb857279eacc4794e40`. Hip Detail draws `/api/auction/hips/:id/catalog-page.pdf` on a canvas, on phones and desktop. Pinch and Expand open the same page. A missing page says Catalog page not on file yet. Open original PDF stays as a quiet fallback. There is no schema. To take it down, revert this pull request. Main before this update is `be537f5248408557ec3f0eb857279eacc4794e40`.
 
 ## Opaque sheet headers and Entries & Results retry
 
