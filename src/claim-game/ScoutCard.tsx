@@ -236,7 +236,7 @@ export default function ScoutCard({
         </div>
         <div className="cg-actions">
           <button type="button" className="cg-switch" role="switch" aria-checked={watch?.postTimeAlert === true} disabled={busy} onClick={() => void toggleWatch()}>
-            <span>Watch &amp; Alert</span>
+            <span>Watchlist</span>
             <span className="cg-knob" aria-hidden="true"><i /></span>
           </button>
           <button type="button" className="cg-quiet" aria-expanded={open} onClick={() => setOpen((value) => !value)}>

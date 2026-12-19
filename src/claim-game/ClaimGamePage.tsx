@@ -61,11 +61,11 @@ export default function ClaimGamePage() {
     <div className="cg-page">
       <header className="cg-head">
         <div className="cg-kicker">
-          <p className="cg-micro">Stayblz Pro</p>
+          <p className="cg-micro">Stayblz</p>
           {complimentary && phase === "ready" ? <p className="cg-comp gx-glass">Complimentary access</p> : null}
         </div>
         <h1>Claim Game</h1>
-        {comingSoon ? null : <p className="cg-lede">A claiming-race scouting board. Price tiers, a target stallion, a watchlist, and Virtual Stayblz tracking.</p>}
+        {comingSoon ? null : <p className="cg-lede">Value Claimers, grouped by price, with a watchlist.</p>}
         {showBoard && status ? <IncludedToggle price={price} complimentary={status.complimentary} /> : null}
       </header>
       {phase === "loading" ? <p className="cg-status" role="status">Opening Claim Game…</p> : null}

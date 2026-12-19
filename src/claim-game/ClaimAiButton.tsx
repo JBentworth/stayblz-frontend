@@ -10,7 +10,8 @@ export default function ClaimAiButton({ entry }: { entry: ClaimEntry }) {
   const label = `Explain claiming value for ${entry.horseName.trim()}`;
   return (
     <button type="button" className="cg-ai" aria-label={label} onClick={() => ai.openExplain(claimExplain(entry))}>
-      <StayblzAiIcon size={34} />
+      <StayblzAiIcon size={28} />
+      <span>Draft for review</span>
     </button>
   );
 }

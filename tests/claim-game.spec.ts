@@ -184,7 +184,10 @@ test("Danny's report is manageable and stays inside the viewport", async ({ page
   await expect(page.getByText("Scouted by Danny")).toBeVisible();
   await expect(page.getByText("Sample Sire × Sample Dam, by Sample Damsire")).toBeVisible();
   await expect(page.getByText("Not checked: sales, vet")).toBeVisible();
-  await expect(page.getByText("42 / 310")).toBeVisible();
+  await expect(page.getByText(/42 \/ 310/)).toBeVisible();
+  await expect(page.getByText("Panther Island")).toHaveCount(0);
+  await expect(page.getByText("Stayblz Pro")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Filters" })).toBeVisible();
   await page.getByRole("button", { name: "Shortlist", exact: true }).click();
   await expect.poll(() => api.patches.length).toBe(1);
   expect(api.patches[0]).toMatchObject({ id: "brief-1", body: { status: "shortlisted" } });
@@ -193,15 +196,16 @@ test("Danny's report is manageable and stays inside the viewport", async ({ page
   await expect(page.getByRole("heading", { name: "What's Included in Claim Game" })).toHaveCount(0);
   await page.getByRole("button", { name: "What's included" }).click();
   await expect(page.getByRole("heading", { name: "What's Included in Claim Game", level: 2 })).toBeVisible();
-  await expect(page.locator(".cg-price")).toHaveText("$99/month");
-  await expect(page.locator(".cg-go")).toHaveCount(1);
+  await expect(page.locator(".cg-price")).toHaveCount(0);
+  await expect(page.locator(".cg-go")).toHaveCount(0);
   await themesAndWidths(page);
 });
 
 test("the first Danny report is not invented", async ({ page }) => {
   await install(page, "empty");
   await page.goto("/claim-game");
-  await expect(page.getByText(/first Claimers Report hasn't been published yet/).first()).toBeVisible();
+  await expect(page.getByText("The next Value Claimers report will appear here once it is published.")).toBeVisible();
+  await expect(page.getByText("Not published")).toHaveCount(0);
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("Sample Claimer")).toHaveCount(0);
   await expect(page.getByText("Scouted by Danny")).toHaveCount(0);

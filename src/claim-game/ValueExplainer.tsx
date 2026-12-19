@@ -52,7 +52,7 @@ const BENEFITS: Benefit[] = [
   },
 ];
 
-export default function ValueExplainer({ price, showPrice = true }: { price: string; showPrice?: boolean }) {
+export default function ValueExplainer({ price, showPrice = true, complimentary = false }: { price: string; showPrice?: boolean; complimentary?: boolean }) {
   return (
     <section className="cg-value gx-glass" aria-labelledby="cg-value-title">
       <div className="cg-value-head">
@@ -63,8 +63,10 @@ export default function ValueExplainer({ price, showPrice = true }: { price: str
         </h2>
         {showPrice ? (
           <p className="cg-copy">Cancel anytime. {price} is the full price, billed by Stayblz.</p>
-        ) : (
+        ) : complimentary ? (
           <p className="cg-copy">Included with complimentary access. No subscription charge on this account.</p>
+        ) : (
+          <p className="cg-copy">Included with your Claim Game access.</p>
         )}
       </div>
       <ol className="cg-value-list">
@@ -104,7 +106,7 @@ export function IncludedToggle({ price, complimentary }: { price: string; compli
       </button>
       {open ? (
         <div id={panelId}>
-          <ValueExplainer price={price} showPrice={!complimentary} />
+          <ValueExplainer price={price} showPrice={false} complimentary={complimentary} />
         </div>
       ) : null}
     </div>
