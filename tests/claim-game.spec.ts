@@ -79,6 +79,9 @@ async function install(page: Page, mode: "gate" | "pay" | "board" | "empty" | "c
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
     if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/ai/status") {
+      return route.fulfill({ json: { available: true, configured: true, complimentary: true, hasConsent: true, subscribed: true } });
+    }
     if (path === "/api/claim-game/status") {
       if (mode === "missing") return route.fulfill({ json: { ok: true } });
       if (mode === "pending") return route.fulfill({ json: status({ available: false, hasAccess: false }) });
@@ -104,13 +107,41 @@ async function install(page: Page, mode: "gate" | "pay" | "board" | "empty" | "c
     if (path === "/api/claim-game/profile") return route.fulfill({ json: { profile: {} } });
     if (path === "/api/claim-game/watchlist" && method === "POST") {
       const body = route.request().postDataJSON() as Record<string, unknown>;
-      watchlist.push({ id: "watch-1", entryId: body.entryId, horseName: body.horseName, postTimeAlert: body.postTimeAlert !== false, notes: "", entry: { ...dannyEntry, ...body } });
-      return route.fulfill({ json: { ok: true } });
+      const item = {
+        id: "watch-1",
+        horseKey: "sample-claimer|2026-12-20|sample-park",
+        horseName: body.horseName,
+        raceDate: body.raceDate ?? dannyEntry.raceDate,
+        raceNumber: body.raceNumber ?? dannyEntry.raceNumber,
+        trackName: body.track ?? dannyEntry.track,
+        alertBeforePost: body.postTimeAlert === true || body.alertBeforePost === true,
+        notes: "",
+      };
+      watchlist.splice(0, watchlist.length, item);
+      return route.fulfill({ status: 201, json: { item } });
     }
-    if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { watchlist } });
+    if (path.startsWith("/api/claim-game/watchlist/") && method === "PATCH") {
+      const id = path.split("/").pop() ?? "";
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      const current = watchlist.find((row) => row.id === id);
+      if (!current) return route.fulfill({ status: 404, json: { code: "watchlist_not_found" } });
+      if (body.postTimeAlert !== undefined || body.alertBeforePost !== undefined) {
+        current.alertBeforePost = body.postTimeAlert === true || body.alertBeforePost === true;
+      }
+      if (typeof body.notes === "string") current.notes = body.notes;
+      return route.fulfill({ json: { item: current } });
+    }
+    if (path.startsWith("/api/claim-game/watchlist/") && method === "DELETE") {
+      const id = path.split("/").pop() ?? "";
+      const index = watchlist.findIndex((row) => row.id === id);
+      if (index < 0) return route.fulfill({ status: 404, json: { code: "watchlist_not_found" } });
+      watchlist.splice(index, 1);
+      return route.fulfill({ json: { deleted: true } });
+    }
+    if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { items: watchlist } });
     if (path.startsWith("/api/claim-game/scout-briefs/") && method === "PATCH") {
       patches.push({ id: path.split("/").pop() ?? "", body: route.request().postDataJSON() });
-      return route.fulfill({ json: { ok: true } });
+      return route.fulfill({ json: { brief: { status: (route.request().postDataJSON() as { status?: string }).status } } });
     }
     if (path === "/api/my-racing/virtual" && method === "POST") return route.fulfill({ json: { horse: { id: "virtual-1", name: "Sample Claimer" } } });
     if (path === "/api/my-racing/virtual/virtual-1/alerts") return route.fulfill({ json: { alertsOn: true } });
@@ -200,6 +231,21 @@ test("Danny's report is manageable and stays inside the viewport", async ({ page
   await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
   await page.getByRole("button", { name: "Watch & Alert" }).click();
   await expect(page.getByRole("button", { name: "Watching" })).toBeVisible();
+  await page.getByRole("tab", { name: /My Targets/ }).click();
+  await expect(page.getByText("Sample Claimer")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Alert on/ })).toBeVisible();
+  await page.getByRole("button", { name: /Alert on/ }).click();
+  await expect(page.getByRole("button", { name: /Alert off/ })).toBeVisible();
+  await page.getByRole("button", { name: "Targeting" }).click();
+  await expect.poll(() => api.patches).toEqual([{ id: "brief-1", body: { status: "shortlisted" } }]);
+  await expect(page.getByRole("button", { name: "Targeting" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("No targets yet.")).toBeVisible();
+  await page.getByRole("tab", { name: "Top 20 Picks" }).click();
+  await page.getByRole("button", { name: "Watch & Alert" }).click();
+  await expect(page.getByRole("button", { name: "Watching" })).toBeVisible();
+  await page.getByRole("button", { name: "Watching" }).click();
+  await expect(page.getByRole("button", { name: "Watch & Alert" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What's Included in Claim Game" })).toHaveCount(0);
   await page.getByRole("button", { name: "What's included" }).click();
   await expect(page.getByRole("heading", { name: "What's Included in Claim Game", level: 2 })).toBeVisible();
@@ -252,6 +298,30 @@ test("a closed account still shows what Claim Game includes", async ({ page }) =
   await expect(page.locator(".cg-price")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Unlock Claim Game" })).toHaveCount(0);
   await expect(page.getByText("Sample Claimer")).toHaveCount(0);
+});
+
+test("Ask Stayblz AI stays clear of Claim Game cards on a phone", async ({ page }) => {
+  await install(page, "board");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/claim-game");
+  await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
+  const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
+  await expect(ask).toBeVisible();
+  await expect(ask).toHaveClass(/is-compact/);
+  await page.locator(".cg-pick").last().scrollIntoViewIfNeeded();
+  const overlap = await page.evaluate(() => {
+    const pill = document.querySelector(".ai-ask")?.getBoundingClientRect();
+    if (!pill) return ["missing Ask Stayblz AI"];
+    const hits: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(".cg-pick-name, .cg-why-copy, .cg-pick-actions, .cg-watch, .cg-quiet-link, .cg-status-btn")) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) continue;
+      const covered = !(rect.right < pill.left || rect.left > pill.right || rect.bottom < pill.top || rect.top > pill.bottom);
+      if (covered) hits.push((el.innerText || el.className).replace(/\s+/g, " ").trim().slice(0, 48));
+    }
+    return hits;
+  });
+  expect(overlap).toEqual([]);
 });
 
 test("Claim Game is in the menu on a phone", async ({ page }) => {

@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game Top 20 watch, alert, and status
+
+Added 2026-12-19 on top of main `97a982032a7a6b861c79a4ac0e2ae12bc9138425`. Watching a pick can be undone, My Targets has Remove, the alert switch reads `alertBeforePost` from the watchlist, and Targeting / Claimed / Passed PATCH the pick's value-row UUID. Dam black type is labeled as the dam's record. Claim Game Profile links omit `promptFollow=1`. On a phone, Ask Stayblz AI is a compact button and Claim Game leaves room above it. There is no schema. To take it down, revert this pull request. Main before this update is `97a982032a7a6b861c79a4ac0e2ae12bc9138425`.
+
 ## Stayblz AI form, labels, usage, and mare picker
 
 Added 2026-12-19 on top of main `f9e3314d2f8818d4e4abdcfbdf127d48cbcfb370`. Stallion Match has optional Sire and Broodmare sire fields, keeps the last results in this tab, and lists each barn mare once without a Pending placeholder. Missing-info chips and usage history use plain-English labels. The usage meter keeps the reported run count after a workflow finishes. There is no schema. To take it down, revert this pull request. Main before this update is `f9e3314d2f8818d4e4abdcfbdf127d48cbcfb370`.

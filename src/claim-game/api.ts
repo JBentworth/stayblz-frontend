@@ -9,6 +9,7 @@ import {
   parseReports,
   parseStatus,
   parseVirtualList,
+  parseWatchItem,
   parseWatchlist,
   profileBody,
   virtualAddBody,
@@ -99,8 +100,10 @@ export const claimApi = {
   profile: async (): Promise<ScoutingProfile | null> => parseProfile(await api.get<unknown>("/api/claim-game/profile")),
   saveProfile: async (filters: Filters): Promise<ScoutingProfile | null> => parseProfile(await api.put<unknown>("/api/claim-game/profile", profileBody(filters))),
   watchlist: async (): Promise<WatchItem[] | null> => parseWatchlist(await api.get<unknown>("/api/claim-game/watchlist")),
-  addWatch: (body: Record<string, unknown>) => api.post<unknown>("/api/claim-game/watchlist", body),
-  patchWatch: (id: string, body: Record<string, unknown>) => api.patch<unknown>(`/api/claim-game/watchlist/${encodeURIComponent(id)}`, body),
+  addWatch: async (body: Record<string, unknown>): Promise<WatchItem | null> => parseWatchItem(await api.post<unknown>("/api/claim-game/watchlist", body)),
+  patchWatch: async (id: string, body: Record<string, unknown>): Promise<WatchItem | null> =>
+    parseWatchItem(await api.patch<unknown>(`/api/claim-game/watchlist/${encodeURIComponent(id)}`, body)),
+  removeWatch: (id: string) => api.delete<unknown>(`/api/claim-game/watchlist/${encodeURIComponent(id)}`),
   virtualList: async (): Promise<TrackedHorse[] | null> => parseVirtualList(await api.get<unknown>("/api/my-racing/virtual")),
   track: async (entry: ClaimEntry): Promise<{ id: string; alertsOn: boolean }> => {
     const body = virtualAddBody(entry);

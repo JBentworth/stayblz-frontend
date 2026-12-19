@@ -286,6 +286,7 @@ export type ScoutingProfile = {
 export type WatchItem = {
   id: string;
   entryId: string;
+  horseKey: string;
   horseName: string;
   postTimeAlert: boolean;
   stallionCrossNote: string;
@@ -467,21 +468,29 @@ function explicitBool(value: unknown): boolean | null {
   return null;
 }
 
-function withFollow(path: string): string {
-  if (!path || path.includes("promptFollow=")) return path;
-  return `${path}${path.includes("?") ? "&" : "?"}promptFollow=1`;
+/** Claim Game Profile opens the horse page. Drop the follow prompt so the page is not interrupted. */
+export function plainProfilePath(path: string): string {
+  if (!path) return "";
+  try {
+    const url = new URL(path, "https://stayblz-app.com");
+    url.searchParams.delete("promptFollow");
+    const search = url.searchParams.toString();
+    return `${url.pathname}${search ? `?${search}` : ""}${url.hash}`;
+  } catch {
+    return path.replace(/([?&])promptFollow=[^&]*&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/, "?");
+  }
 }
 
 /** A Stayblz profile path from a relative path or a stayblz-app.com URL. Other hosts are left off. */
 export function stayblzPath(value: unknown): string {
   const raw = str(value);
   if (!raw) return "";
-  if (raw.startsWith("/") && !raw.startsWith("//")) return withFollow(raw);
+  if (raw.startsWith("/") && !raw.startsWith("//")) return plainProfilePath(raw);
   try {
     const url = new URL(raw);
     const host = url.hostname.replace(/^www\./, "");
     if (host !== "stayblz-app.com") return "";
-    return withFollow(`${url.pathname}${url.search}`);
+    return plainProfilePath(`${url.pathname}${url.search}`);
   } catch {
     return "";
   }
@@ -716,7 +725,11 @@ export function parseEntry(value: unknown): ClaimEntry | null {
   const id = pick(flat, ["id", "entryId", "entry_id", "horseKey", "horse_key"]) || [horseName, pick(flat, ["track", "trackName"]), pick(flat, ["raceNumber", "race_number", "race"]), pick(flat, ["raceDate", "race_date", "date"])].filter(Boolean).join("|");
   const nested = readBrief(flat.scoutBrief ?? flat.scout_brief, ["id", "briefId", "brief_id", "scoutBriefId", "scout_brief_id"]);
   const brief = readBrief(flat, ["scoutBriefId", "scout_brief_id", "briefId", "brief_id"]);
-  const scoutBrief = mergeBrief(mergeBrief(nested, brief), notesFromValue(obj) ?? notesFromValue(flat));
+  const briefText = typeof flat.scoutBrief === "string" ? str(flat.scoutBrief) : typeof flat.scout_brief === "string" ? str(flat.scout_brief) : "";
+  const scoutBrief = mergeBrief(
+    mergeBrief(mergeBrief(nested, brief), notesFromValue(obj) ?? notesFromValue(flat)),
+    briefText ? { ...EMPTY_BRIEF, summaryNotes: briefText } : null,
+  );
   const price = claimingPrice(flat);
   const facts = factsForFlags;
   const valueEntryId = facts.valueEntryId;
@@ -807,10 +820,44 @@ function raceExtras(flat: Record<string, unknown>, value: Record<string, unknown
   };
 }
 
-/** The id PATCH /api/claim-game/scout-briefs/:id must use. A value row wins over Danny's published brief. */
+function claimUuid(value: string): string {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : "";
+}
+
+/** The id PATCH /api/claim-game/scout-briefs/:id must use. Prefer a UUID value-row or pick id. */
 export function statusTarget(entry: ClaimEntry): string {
-  if (entry.valueEntryId) return entry.valueEntryId;
-  return entry.briefId || entry.scoutBrief?.id || entry.id;
+  return (
+    claimUuid(entry.valueEntryId) ||
+    claimUuid(entry.id) ||
+    claimUuid(entry.briefId) ||
+    claimUuid(entry.scoutBrief?.id ?? "") ||
+    entry.valueEntryId ||
+    entry.briefId ||
+    entry.scoutBrief?.id ||
+    entry.id
+  );
+}
+
+/** Copy the weekly pick's UUID onto a watch row so status buttons do not PATCH the watchlist id. */
+export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): WatchItem[] {
+  return items.map((item) => {
+    const pick =
+      picks.find((entry) => watchFor(entry, [item])) ??
+      picks.find((entry) => entry.horseName.toLowerCase() === item.horseName.toLowerCase() && (!item.entry.raceDate || entry.raceDate === item.entry.raceDate));
+    if (!pick) return item;
+    return {
+      ...item,
+      entryId: pick.valueEntryId || pick.id || item.entryId,
+      entry: {
+        ...item.entry,
+        id: pick.id,
+        valueEntryId: pick.valueEntryId || item.entry.valueEntryId,
+        briefId: pick.briefId || item.entry.briefId,
+        scoutBrief: pick.scoutBrief ?? item.entry.scoutBrief,
+        status: item.entry.status && item.entry.status !== "new" ? item.entry.status : pick.status,
+      },
+    };
+  });
 }
 
 function briefCarrier(value: unknown): { entryId: string; horseName: string; brief: ScoutBrief; raw: Record<string, unknown> } | null {
@@ -1145,13 +1192,13 @@ function formfavProfilePath(code: "gallops" | "harness", name: string, trainer: 
     bin += String.fromCharCode(byte);
   });
   const id = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-  return withFollow(`/h/ff_${id}`);
+  return `/h/ff_${id}`;
 }
 
 export function profileHref(entry: ClaimEntry): string {
-  if (entry.profilePath) return entry.profilePath;
-  if (entry.communityHorseId) return withFollow(`/community/horses/${encodeURIComponent(entry.communityHorseId)}`);
-  if (entry.racingHorseId) return withFollow(`/racing/horses/${encodeURIComponent(entry.racingHorseId)}`);
+  if (entry.profilePath) return plainProfilePath(entry.profilePath);
+  if (entry.communityHorseId) return `/community/horses/${encodeURIComponent(entry.communityHorseId)}`;
+  if (entry.racingHorseId) return `/racing/horses/${encodeURIComponent(entry.racingHorseId)}`;
   if (entry.formfavCode && entry.horseName) return formfavProfilePath(entry.formfavCode, entry.horseName, entry.trainer);
   return "";
 }
@@ -1598,7 +1645,7 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
   const parsed = parseEntry({ ...obj, horseName, name: horseName });
   if (parsed) return parsed;
   return {
-    id: pick(obj, ["entryId", "entry_id", "id"]) || horseName,
+    id: pick(obj, ["entryId", "entry_id", "valueEntryId", "value_entry_id", "horseKey", "horse_key"]) || horseName,
     horseName,
     sire: "",
     dam: "",
@@ -1669,6 +1716,17 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
   };
 }
 
+function watchAlertOn(row: Record<string, unknown>): boolean {
+  return flag(row.postTimeAlert ?? row.post_time_alert ?? row.alertBeforePost ?? row.alert_before_post ?? row.alert);
+}
+
+export function parseWatchItem(value: unknown): WatchItem | null {
+  const obj = record(value);
+  const row = record(obj?.item) ?? obj;
+  if (!row) return null;
+  return parseWatchlist([row])?.[0] ?? null;
+}
+
 export function parseWatchlist(value: unknown): WatchItem[] | null {
   const obj = record(value);
   const list = Array.isArray(value) ? value : obj ? obj.watchlist ?? obj.items ?? obj.horses ?? obj.entries : null;
@@ -1679,25 +1737,41 @@ export function parseWatchlist(value: unknown): WatchItem[] | null {
     const nested = record(row.entry) ?? record(row.horse);
     const horseName = pick(row, ["horseName", "horse_name", "name"]) || (nested ? pick(nested, ["horseName", "name"]) : "");
     if (!horseName) return [];
-    const source = nested ? { ...nested, ...row, horseName } : { ...row, horseName };
+    const watchId = pick(row, ["id"]);
+    const horseKey = pick(row, ["horseKey", "horse_key"]) || (nested ? pick(nested, ["horseKey", "horse_key"]) : "");
+    const source: Record<string, unknown> = nested ? { ...nested, ...row, horseName } : { ...row, horseName };
+    const entryId =
+      pick(row, ["entryId", "entry_id", "valueEntryId", "value_entry_id"]) ||
+      (nested ? pick(nested, ["entryId", "entry_id", "valueEntryId", "value_entry_id", "id"]) : "") ||
+      horseKey;
+    if (watchId && source.id === watchId) {
+      if (entryId) source.id = entryId;
+      else delete source.id;
+    }
     const entry = watchEntry(source, horseName);
-    const id = pick(row, ["id"]) || entry.id;
+    const id = watchId || entry.id;
     return [{
       id,
-      entryId: pick(row, ["entryId", "entry_id"]) || entry.id,
+      entryId: entryId || entry.id,
+      horseKey,
       horseName,
-      postTimeAlert: flag(row.postTimeAlert ?? row.post_time_alert ?? row.alert),
-      stallionCrossNote: pick(row, ["stallionCrossNote", "stallion_cross_note", "crossNote"]),
+      postTimeAlert: watchAlertOn(row) || (nested ? watchAlertOn(nested) : false),
+      stallionCrossNote: pick(row, ["stallionCrossNote", "stallion_cross_note", "crossNote", "cross_note"]),
       salesChecked: flag(row.salesChecked ?? row.sales_checked),
       vetChecked: flag(row.vetChecked ?? row.vet_checked),
-      notes: pick(row, ["notes", "personalNotes", "personal_notes"]),
-      entry: { ...entry, id: pick(row, ["entryId", "entry_id"]) || entry.id, salesChecked: flag(row.salesChecked ?? row.sales_checked ?? entry.salesChecked), vetChecked: flag(row.vetChecked ?? row.vet_checked ?? entry.vetChecked) },
+      notes: pick(row, ["notes", "personalNotes", "personal_notes", "scoutNotes", "scout_notes"]),
+      entry: {
+        ...entry,
+        id: entryId || entry.id,
+        salesChecked: flag(row.salesChecked ?? row.sales_checked ?? entry.salesChecked),
+        vetChecked: flag(row.vetChecked ?? row.vet_checked ?? entry.vetChecked),
+      },
     }];
   });
 }
 
 export function watchFor(entry: ClaimEntry, items: WatchItem[]): WatchItem | null {
-  const byId = items.find((item) => item.entryId === entry.id || item.id === entry.id);
+  const byId = items.find((item) => item.entryId === entry.id || item.entry.id === entry.id || item.entry.valueEntryId === entry.id || (entry.valueEntryId && (item.entryId === entry.valueEntryId || item.entry.valueEntryId === entry.valueEntryId)));
   if (byId) return byId;
   return items.find((item) => item.horseName.toLowerCase() === entry.horseName.toLowerCase() && item.entry.raceDate === entry.raceDate && item.entry.raceNumber === entry.raceNumber) ?? null;
 }
@@ -1777,7 +1851,7 @@ export function virtualHorseId(value: unknown): string {
 
 export function watchCreateBody(entry: ClaimEntry, patch: Record<string, unknown>): Record<string, unknown> {
   const body: Record<string, unknown> = {
-    entryId: entry.id,
+    entryId: entry.valueEntryId || entry.id,
     horseName: entry.horseName,
     track: entry.track,
     raceNumber: entry.raceNumber,
