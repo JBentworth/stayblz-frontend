@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game board cleanup
+
+Added 2026-12-19 on top of main `934a63bc5b07a3cbe16acc57723fdd76cdbf2d80`. `/claim-game` opens on the Value Claimers standouts and board. The header says Stayblz, not Stayblz Pro. Search, price tier, value signals, track, and sort sit in one toolbar, and the other filters open from Filters. The target stallion field and the alert switches are gone. A report that is not published yet shows one note instead of empty dashes. There is no schema. To take it down, revert this pull request. Main before this update is `934a63bc5b07a3cbe16acc57723fdd76cdbf2d80`.
+
 ## Shop stakes show year and race information
 
 Added 2026-12-19 on top of main `9b8269f06abd97d44d6c6b61ac6936f338d63ab9`. `/nominations?tab=shop` names each stake with its year, track, and grade, and lists purse, distance, trials, finals, eligibility, and the payment schedule from `GET /api/nominations/races`. Missing figures stay TBA. There is no schema. To take it down, revert this pull request. Main before this update is `9b8269f06abd97d44d6c6b61ac6936f338d63ab9`.

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import ScoutCard, { type NoteDraft } from "./ScoutCard";
 import {
@@ -21,7 +21,6 @@ import {
   latestReportAt,
   matchTracked,
   passesFilters,
-  publishedLabel,
   raceDates,
   pooledEntries,
   sortClaimEntries,
@@ -107,8 +106,8 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "watchlist" ? "watchlist" : "board";
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
-  const [stallion, setStallion] = useState("");
   const [applied, setApplied] = useState<Filters>(DEFAULT_FILTERS);
+  const [drawer, setDrawer] = useState(false);
   const [ready, setReady] = useState(false);
   const [board, setBoard] = useState<ClaimBoard | null>(null);
   const [boardError, setBoardError] = useState("");
@@ -135,9 +134,9 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     let gone = false;
     claimApi.profile().then((profile) => {
       if (gone || !profile) return;
-      setFilters(profile.filters);
-      setStallion(profile.filters.targetStallion);
-      setApplied(profile.filters);
+      const next = { ...profile.filters, targetStallion: "" };
+      setFilters(next);
+      setApplied(next);
     }).catch(() => undefined).finally(() => {
       if (!gone) setReady(true);
     });
@@ -147,9 +146,9 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setApplied({ ...filters, targetStallion: stallion }), 280);
+    const timer = window.setTimeout(() => setApplied({ ...filters, targetStallion: "" }), 280);
     return () => window.clearTimeout(timer);
-  }, [filters, stallion]);
+  }, [filters]);
 
   useEffect(() => {
     if (!ready) return;
@@ -230,7 +229,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     setSaving(true);
     setSaveError("");
     setNotice("");
-    const next = { ...filters, targetStallion: stallion };
+    const next = { ...filters, targetStallion: "" };
     try {
       await claimApi.saveProfile(next);
       setNotice("Scouting profile saved.");
@@ -318,7 +317,17 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   const entries = (board ? pooledEntries(board) : []).map(present);
-  const viewFilters = { ...filters, targetStallion: stallion };
+  const viewFilters = { ...filters, targetStallion: "" };
+  const secondaryCount = [
+    filters.status !== "all",
+    filters.sex !== "all",
+    filters.optionalOnly,
+    filters.breeding !== "all",
+    Boolean(filters.date),
+    filters.risks.length > 0,
+  ].filter(Boolean).length;
+  const reportReady = Boolean((reports && reports.length > 0) || (board && pooledEntries(board).length > 0));
+  const unpublished = Boolean(reports && reports.length === 0 && !loading && (!board || pooledEntries(board).length === 0));
   const visible = sortClaimEntries(entries.filter((entry) => passesFilters(entry, viewFilters, search)), viewFilters.sort);
   const standoutMatches = (board?.standouts ?? []).map(present).filter((entry) => passesFilters(entry, viewFilters, search));
   const standouts = viewFilters.sort === "report" ? standoutMatches : sortClaimEntries(standoutMatches, viewFilters.sort);
@@ -363,12 +372,17 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
 
   return (
     <>
-      <div className="cg-tabs" role="tablist" aria-label="Claim Game">
-        <button type="button" className="cg-tab" role="tab" aria-selected={tab === "board"} onClick={() => setTab("board")}>Board</button>
-        <button type="button" className="cg-tab" role="tab" aria-selected={tab === "watchlist"} onClick={() => setTab("watchlist")}>
-          Watchlist
-          {watch && watch.length > 0 ? <span className="cg-tab-count">{watch.length}</span> : null}
-        </button>
+      <div className="cg-board-bar">
+        <div className="cg-tabs" role="tablist" aria-label="Claim Game">
+          <button type="button" className="cg-tab" role="tab" aria-selected={tab === "board"} onClick={() => setTab("board")}>Board</button>
+          <button type="button" className="cg-tab" role="tab" aria-selected={tab === "watchlist"} onClick={() => setTab("watchlist")}>
+            Watchlist
+            {watch && watch.length > 0 ? <span className="cg-tab-count">{watch.length}</span> : null}
+          </button>
+        </div>
+        {tab === "board" && reportReady ? (
+          <GlassList label="Report" value={reportId} options={reportOptions.filter((option) => option.value)} onChange={setReportId} />
+        ) : null}
       </div>
       {tab === "watchlist" ? (
         <section className="cg-tier gx-glass" aria-labelledby="cg-watch-title">
@@ -412,146 +426,125 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
         </section>
       ) : (
         <>
-          <section className="cg-kpis" aria-label="Claimers report summary">
-            <div className="cg-kpi gx-glass"><span className="cg-micro">Claimers scouted</span><strong>{kpiText(kpis.claimersScouted)}</strong></div>
-            <div className="cg-kpi gx-glass"><span className="cg-micro">Races / horses scanned</span><strong>{kpis.racesScanned == null && kpis.horsesScanned == null ? "—" : `${kpiText(kpis.racesScanned)} / ${kpiText(kpis.horsesScanned)}`}</strong></div>
-            <div className="cg-kpi gx-glass"><span className="cg-micro">Shortlisted</span><strong>{kpiText(kpis.shortlisted)}</strong></div>
-            <div className="cg-kpi gx-glass"><span className="cg-micro">Watching / tracked</span><strong>{kpis.watching == null && kpis.tracked == null ? "—" : `${kpiText(kpis.watching)} / ${kpiText(kpis.tracked)}`}</strong></div>
-            <div className="cg-kpi gx-glass"><span className="cg-micro">Latest Danny report</span><strong>{kpis.latestAt ? publishedLabel(kpis.latestAt) : "Not published"}</strong></div>
-          </section>
-          <section className="cg-card gx-glass" aria-label="Report selector">
-            <p className="cg-micro">Danny's Claimers Reports</p>
-            {reports && reports.length > 0 ? (
-              <GlassList label="Report date" value={reportId} options={reportOptions.filter((option) => option.value)} onChange={setReportId} />
-            ) : (
-              <p className="cg-copy">Danny's first Claimers Report hasn't been published yet. The date list stays empty until Stayblz publishes one. No sample report is filled in.</p>
-            )}
-            {selectedReport ? <p className="cg-meta">{coverageLine(selectedReport) || "Scan coverage wasn't included with this report."}</p> : null}
-          </section>
-          <p className="cg-callout gx-glass">
-            Track a scouted horse and it goes straight to <Link className="cg-text-link" to="/my-racing?tab=virtual">Virtual Stayblz</Link> for race-day and re-entry alerts.
-          </p>
-          <section className="cg-filter gx-glass" aria-label="Scouting filters">
-            <div>
-              <p className="cg-micro">Status</p>
-              <div className="cg-scroller" role="group" aria-label="Status">
-                {STATUS_FILTERS.map((status) => (
-                  <button key={status.id} type="button" className="cg-pill-btn" aria-pressed={filters.status === status.id} onClick={() => setFilters((prev) => ({ ...prev, status: status.id }))}>
-                    {status.label}
-                  </button>
-                ))}
-              </div>
+          {unpublished ? (
+            <div className="cg-empty gx-glass">
+              <p className="cg-micro">Value Claimers</p>
+              <h2>The next report will appear here</h2>
+              <p className="cg-copy">The next Value Claimers report will appear here once it is published. No sample horses are shown.</p>
             </div>
-            <div>
-              <p className="cg-micro">Claiming price tier</p>
-              <div className="cg-scroller" role="group" aria-label="Price tier">
-                {PRICE_TIERS.map((tier) => (
-                  <button key={tier.id} type="button" className="cg-pill-btn" aria-pressed={filters.tier === tier.id} onClick={() => setFilters((prev) => ({ ...prev, tier: tier.id }))}>
-                    {tier.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="cg-micro">Sex</p>
-              <div className="cg-scroller" role="group" aria-label="Sex">
-                {SEX_FILTERS.map((sex) => (
-                  <button key={sex.id} type="button" className="cg-pill-btn" aria-pressed={filters.sex === sex.id} onClick={() => setFilters((prev) => ({ ...prev, sex: sex.id }))}>
-                    {sex.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="cg-scroller" role="group" aria-label="Optional claiming">
-              <button type="button" className="cg-pill-btn" aria-pressed={filters.optionalOnly} onClick={() => setFilters((prev) => ({ ...prev, optionalOnly: !prev.optionalOnly }))}>
-                Optional claiming
-              </button>
-            </div>
-            <div>
-              <p className="cg-micro">Value signals</p>
-              <div className="cg-scroller" role="group" aria-label="Value signals">
-                {VALUE_SIGNALS.map((signal) => (
-                  <button
-                    key={signal.id}
-                    type="button"
-                    className="cg-pill-btn"
-                    aria-pressed={filters.valueSignals.includes(signal.id)}
-                    onClick={() => setFilters((prev) => ({ ...prev, valueSignals: toggleSignal(prev.valueSignals, signal.id) }))}
-                  >
-                    {signal.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="cg-micro">Breeding future</p>
-              <div className="cg-scroller" role="group" aria-label="Breeding future">
-                {BREEDING_FILTERS.map((item) => (
-                  <button key={item.id} type="button" className="cg-pill-btn" aria-pressed={filters.breeding === item.id} onClick={() => setFilters((prev) => ({ ...prev, breeding: item.id }))}>
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="cg-micro">Date</p>
-              <div className="cg-scroller" role="group" aria-label="Race date">
-                <button type="button" className="cg-pill-btn" aria-pressed={filters.date === ""} onClick={() => setFilters((prev) => ({ ...prev, date: "" }))}>
-                  All dates
-                </button>
-                {dates.map((day) => (
-                  <button key={day} type="button" className="cg-pill-btn" aria-pressed={filters.date === day} onClick={() => setFilters((prev) => ({ ...prev, date: prev.date === day ? "" : day }))}>
-                    {dateChipLabel(day)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="cg-micro">Risk flags</p>
-              <div className="cg-scroller" role="group" aria-label="Risk flags">
-                {RISK_FILTERS.map((risk) => (
-                  <button
-                    key={risk.id}
-                    type="button"
-                    className="cg-pill-btn"
-                    aria-pressed={filters.risks.includes(risk.id)}
-                    onClick={() => setFilters((prev) => ({ ...prev, risks: toggleRisk(prev.risks, risk.id) }))}
-                  >
-                    {risk.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="cg-fields">
-              <label className="cg-field">
-                <span className="cg-micro">Search horse, sire, dam, or track</span>
-                <input value={search} placeholder="Search the report" autoComplete="off" maxLength={80} onChange={(event) => setSearch(event.target.value)} />
+          ) : (
+            <>
+          {reportReady ? (
+            <section className="cg-toolbar gx-glass" aria-label="Board filters">
+              <label className="cg-field cg-search">
+                <span className="cg-micro">Search</span>
+                <input value={search} placeholder="Horse, sire, dam, or track" autoComplete="off" maxLength={80} onChange={(event) => setSearch(event.target.value)} />
               </label>
-              <label className="cg-field">
-                <span className="cg-micro">Target stallion</span>
-                <input value={stallion} placeholder="Panther Island" autoComplete="off" maxLength={80} onChange={(event) => setStallion(event.target.value)} />
-              </label>
+              <GlassList label="Price tier" value={filters.tier} options={PRICE_TIERS.map((tier) => ({ value: tier.id, label: tier.label }))} onChange={(tier) => {
+                const next = PRICE_TIERS.find((item) => item.id === tier);
+                if (next) setFilters((prev) => ({ ...prev, tier: next.id }));
+              }} />
+              <div className="cg-field cg-menu">
+                <span className="cg-micro">Value signals</span>
+                <div className="cg-signal-row" role="group" aria-label="Value signals">
+                  {VALUE_SIGNALS.map((signal) => (
+                    <button
+                      key={signal.id}
+                      type="button"
+                      className="cg-pill-btn"
+                      aria-pressed={filters.valueSignals.includes(signal.id)}
+                      onClick={() => setFilters((prev) => ({ ...prev, valueSignals: toggleSignal(prev.valueSignals, signal.id) }))}
+                    >
+                      {signal.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <GlassList label="Track" value={filters.track} options={trackOptions} onChange={(track) => setFilters((prev) => ({ ...prev, track }))} />
               <GlassList label="Sort" value={filters.sort} options={SORTS.map((item) => ({ value: item.id, label: item.label }))} onChange={(sort) => {
                 const next = SORTS.find((item) => item.id === sort);
                 if (next) setFilters((prev) => ({ ...prev, sort: next.id }));
               }} />
-            </div>
-            <div className="cg-switches">
-              <button type="button" className="cg-switch" role="switch" aria-checked={filters.notifyOnNewMatches} onClick={() => setFilters((prev) => ({ ...prev, notifyOnNewMatches: !prev.notifyOnNewMatches }))}>
-                <span>Notify on new matches</span>
-                <span className="cg-knob" aria-hidden="true"><i /></span>
+              <button type="button" className="cg-quiet cg-filters-btn" aria-expanded={drawer} onClick={() => setDrawer((open) => !open)}>
+                Filters{secondaryCount ? <span className="cg-badge">{secondaryCount}</span> : null}
               </button>
-              <button type="button" className="cg-switch" role="switch" aria-checked={filters.postTimeReminder} onClick={() => setFilters((prev) => ({ ...prev, postTimeReminder: !prev.postTimeReminder }))}>
-                <span>Post-time reminder</span>
-                <span className="cg-knob" aria-hidden="true"><i /></span>
-              </button>
-            </div>
-            <p className="cg-status">Alert hooks are saved with your scouting profile.</p>
-            <button type="button" className="cg-go" disabled={saving} onClick={() => void saveProfile()}>{saving ? "Saving…" : "Save scouting profile"}</button>
-            {notice ? <p className="cg-ok" role="status">{notice}</p> : null}
-            {saveError ? <p className="cg-alert" role="alert">{saveError}</p> : null}
-          </section>
+            </section>
+          ) : null}
+          {drawer && reportReady ? (
+            <section className="cg-filter gx-glass" aria-label="More filters">
+              <div>
+                <p className="cg-micro">Status</p>
+                <div className="cg-scroller" role="group" aria-label="Status">
+                  {STATUS_FILTERS.map((status) => (
+                    <button key={status.id} type="button" className="cg-pill-btn" aria-pressed={filters.status === status.id} onClick={() => setFilters((prev) => ({ ...prev, status: status.id }))}>
+                      {status.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="cg-micro">Sex</p>
+                <div className="cg-scroller" role="group" aria-label="Sex">
+                  {SEX_FILTERS.map((sex) => (
+                    <button key={sex.id} type="button" className="cg-pill-btn" aria-pressed={filters.sex === sex.id} onClick={() => setFilters((prev) => ({ ...prev, sex: sex.id }))}>
+                      {sex.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="cg-scroller" role="group" aria-label="Optional claiming">
+                <button type="button" className="cg-pill-btn" aria-pressed={filters.optionalOnly} onClick={() => setFilters((prev) => ({ ...prev, optionalOnly: !prev.optionalOnly }))}>
+                  Optional claiming
+                </button>
+              </div>
+              <div>
+                <p className="cg-micro">Breeding future</p>
+                <div className="cg-scroller" role="group" aria-label="Breeding future">
+                  {BREEDING_FILTERS.map((item) => (
+                    <button key={item.id} type="button" className="cg-pill-btn" aria-pressed={filters.breeding === item.id} onClick={() => setFilters((prev) => ({ ...prev, breeding: item.id }))}>
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="cg-micro">Date</p>
+                <div className="cg-scroller" role="group" aria-label="Race date">
+                  <button type="button" className="cg-pill-btn" aria-pressed={filters.date === ""} onClick={() => setFilters((prev) => ({ ...prev, date: "" }))}>
+                    All dates
+                  </button>
+                  {dates.map((day) => (
+                    <button key={day} type="button" className="cg-pill-btn" aria-pressed={filters.date === day} onClick={() => setFilters((prev) => ({ ...prev, date: prev.date === day ? "" : day }))}>
+                      {dateChipLabel(day)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="cg-micro">Risk flags</p>
+                <div className="cg-scroller" role="group" aria-label="Risk flags">
+                  {RISK_FILTERS.map((risk) => (
+                    <button
+                      key={risk.id}
+                      type="button"
+                      className="cg-pill-btn"
+                      aria-pressed={filters.risks.includes(risk.id)}
+                      onClick={() => setFilters((prev) => ({ ...prev, risks: toggleRisk(prev.risks, risk.id) }))}
+                    >
+                      {risk.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="cg-copy">Save keeps the filters you are using now on this account. It does not send a notification.</p>
+              <button type="button" className="cg-quiet" disabled={saving} onClick={() => void saveProfile()}>{saving ? "Saving…" : "Save scouting profile"}</button>
+              {notice ? <p className="cg-ok" role="status">{notice}</p> : null}
+              {saveError ? <p className="cg-alert" role="alert">{saveError}</p> : null}
+            </section>
+          ) : null}
+          {selectedReport && (kpis.racesScanned != null || kpis.horsesScanned != null) ? (
+            <p className="cg-meta">{kpiText(kpis.claimersScouted)} scouted · {kpiText(kpis.racesScanned)} / {kpiText(kpis.horsesScanned)} scanned{coverageLine(selectedReport) ? ` · ${coverageLine(selectedReport)}` : ""}</p>
+          ) : null}
           {loading && !board ? <p className="cg-status" role="status">Loading claiming entries…</p> : null}
           {boardError ? (
             <div className="cg-empty gx-glass" role="alert">
@@ -559,10 +552,10 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
               <p className="cg-copy">{boardError}</p>
             </div>
           ) : null}
-          {missingBoard ? (
+          {missingBoard && !unpublished ? (
             <div className="cg-empty gx-glass">
-              <h2>{reports && reports.length === 0 ? "Waiting on Danny's first report" : "Claiming board not published yet"}</h2>
-              <p className="cg-copy">{reports && reports.length === 0 ? "Danny's first Claimers Report hasn't been published yet. Scouted horses will be listed here when it is. Nothing on this page is a sample horse." : "The claiming board isn't on this server yet. Entries will group by price tier once Stayblz publishes them. No sample horses are shown."}</p>
+              <h2>Claiming board not published yet</h2>
+              <p className="cg-copy">The claiming board isn't on this server yet. Entries will group by price tier once Stayblz publishes them. No sample horses are shown.</p>
             </div>
           ) : null}
           {noRows ? (
@@ -575,7 +568,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
           {standouts.length > 0 ? (
             <section className="cg-tier gx-glass" aria-labelledby="cg-standouts-title">
               <div className="cg-tier-head">
-                <h2 id="cg-standouts-title">Standouts</h2>
+                <h2 id="cg-standouts-title">Value Claimers Standouts</h2>
                 <span className="cg-count">{standouts.length}</span>
               </div>
               <p className="cg-meta">Marked standouts on this report, ahead of the full list.</p>
@@ -615,6 +608,8 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
               </section>
             );
           })}
+            </>
+          )}
         </>
       )}
     </>
