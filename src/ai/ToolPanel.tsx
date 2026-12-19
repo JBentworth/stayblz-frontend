@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { auctionApi } from "../components/auction/api";
 import type { AuctionSale, SaleHip } from "../components/auction/types";
-import { raceWatch } from "../components/overview/raceWatch";
 import { aiApi } from "./api";
 import BarnCopilot from "./BarnCopilot";
+import { loadMatchMares } from "./loadMatchMares";
+import type { MatchMare } from "./matchMares";
+import MissingChips from "./MissingChips";
 import RacePicker from "./RacePicker";
 import { CreateDraftInvoice, HipScoutActions, InvoiceLines, RaceBriefView, StallionMatchCards } from "./ResultActions";
+import { readStallionMatchSession, writeStallionMatchSession } from "./sessionMatch";
 import { raceBriefingBody, raceContext, raceContextLine } from "./raceBrief";
 import {
   MISSING_WORKFLOW_COPY,
@@ -37,6 +40,8 @@ const FIELDS: Record<ToolId, { key: string; label: string; multiline?: boolean }
   "stallion-match": [
     { key: "stallion", label: "Stallion" },
     { key: "mare", label: "Mare" },
+    { key: "sire", label: "Sire" },
+    { key: "damSire", label: "Broodmare sire" },
     { key: "breed", label: "Breed" },
   ],
   "race-briefing": [
@@ -121,9 +126,7 @@ function ResultView({
         </div>
       ) : null}
       {draft ? <p className="ai-status">Draft only. Review it before you save, send, or publish.</p> : null}
-      {result.warnings.map((warning) => (
-        <p key={warning} className="ai-status">{warning}</p>
-      ))}
+      <MissingChips items={result.warnings} />
       {onApply && tool === "note-to-invoice" && result.lines.length ? (
         <button
           type="button"
@@ -206,25 +209,25 @@ function SaleHipPicker({ onPick }: { onPick: (sale: AuctionSale, hip: SaleHip) =
   );
 }
 
-function MarePicker({ onPick }: { onPick: (mare: { id: string; name: string }) => void }) {
-  const [mares, setMares] = useState<{ id: string; name: string }[] | null>(null);
+function MarePicker({ onPick }: { onPick: (mare: MatchMare) => void }) {
+  const [mares, setMares] = useState<MatchMare[] | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    raceWatch(controller.signal).then((body) => {
-      if (controller.signal.aborted) return;
-      setMares((body.horses ?? []).map((horse) => ({ id: horse.key, name: horse.name })).filter((horse) => horse.name));
+    loadMatchMares(controller.signal).then((rows) => {
+      if (!controller.signal.aborted) setMares(rows);
     }).catch(() => {
       if (!controller.signal.aborted) setMares([]);
     });
     return () => controller.abort();
   }, []);
   if (mares === null) return <p className="ai-status" role="status">Loading mares in your barn…</p>;
-  if (!mares.length) return <p className="ai-status">No mares are in your barn list yet. Add a horse in My Racing, then come back.</p>;
+  if (!mares.length) return <p className="ai-status">No mares are in your barn list yet. Add a mare in My horses, then come back.</p>;
   return (
     <div className="ai-horse-pick" role="list" aria-label="Mares in your barn">
       {mares.map((mare) => (
-        <button key={mare.id} type="button" className="ai-race" onClick={() => onPick(mare)}>
+        <button key={`${mare.id}-${mare.name}`} type="button" className="ai-race" onClick={() => onPick(mare)}>
           <span>{mare.name}</span>
+          {mare.sire || mare.damSire ? <span className="ai-micro">{[mare.sire, mare.damSire ? `by ${mare.damSire}` : ""].filter(Boolean).join(" · ")}</span> : null}
         </button>
       ))}
     </div>
@@ -252,16 +255,18 @@ export default function ToolPanel({
   onPayment: () => void;
   onUsage: (usage: AiUsage | null) => void;
 }) {
+  const storedMatch = tool === "stallion-match" && !prefill.mare ? readStallionMatchSession() : null;
   const [values, setValues] = useState<Record<string, string>>(() => {
     const next: Record<string, string> = {};
-    for (const field of FIELDS[tool]) next[field.key] = prefill[field.key] ?? "";
+    for (const field of FIELDS[tool]) next[field.key] = prefill[field.key] ?? storedMatch?.values[field.key] ?? "";
     return next;
   });
+  const [mareId, setMareId] = useState(prefill.horseId ?? prefill.mareId ?? storedMatch?.mareId ?? "");
   const [kind, setKind] = useState(prefill.kind === "syndicate" ? "syndicate" : "listing");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
-  const [result, setResult] = useState<AiResult | null>(null);
+  const [result, setResult] = useState<AiResult | null>(storedMatch?.result ?? null);
   const [picked, setPicked] = useState<Record<string, string> | null>(null);
   const [scoutSale, setScoutSale] = useState(prefill.saleId ?? "");
   const [scoutHip, setScoutHip] = useState<SaleHip | null>(() =>
@@ -292,6 +297,11 @@ export default function ToolPanel({
   const usageRef = useRef(onUsage);
   payRef.current = onPayment;
   usageRef.current = onUsage;
+
+  useEffect(() => {
+    if (tool !== "stallion-match" || !result) return;
+    writeStallionMatchSession({ values, mareId, result });
+  }, [mareId, result, tool, values]);
 
   useEffect(() => {
     if (!briefKey) return;
@@ -357,11 +367,31 @@ export default function ToolPanel({
     if (prefill.raceId) body.raceId = prefill.raceId;
     if (prefill.source) body.source = prefill.source;
     if (tool === "listing") body.kind = kind;
+    if (tool === "stallion-match") {
+      if (values.mare?.trim()) {
+        body.mare = values.mare.trim();
+        body.mareName = values.mare.trim();
+      }
+      if (mareId) {
+        body.mareId = mareId;
+        body.horseId = mareId;
+      }
+      if (values.sire?.trim()) {
+        body.sire = values.sire.trim();
+        body.mareSire = values.sire.trim();
+      }
+      if (values.damSire?.trim()) {
+        body.damSire = values.damSire.trim();
+        body.mareDamSire = values.damSire.trim();
+        body.broodmareSire = values.damSire.trim();
+      }
+    }
     try {
       const next = await aiApi.run(tool, body);
       if (!next) setPending("Stayblz AI returned no draft.");
       else {
         setResult(next);
+        if (tool === "stallion-match") writeStallionMatchSession({ values, mareId, result: next });
         onUsage(next.usage);
       }
     } catch (reason) {
@@ -435,6 +465,18 @@ export default function ToolPanel({
           <p className="ai-copy">{[scoutHip.horse_name || `Hip ${scoutHip.hip ?? ""}`, scoutHip.sire, scoutHip.dam].filter(Boolean).join(" · ")}</p>
         ) : null}
         {tool === "stallion-match" && values.mare?.trim() ? <p className="ai-copy">Mare · {values.mare}</p> : null}
+        {tool === "stallion-match" && values.mare?.trim() && !editing ? (
+          <>
+            <label className="ai-field">
+              <span className="ai-micro">Sire</span>
+              <input value={values.sire ?? ""} maxLength={80} onChange={(event) => setValues((current) => ({ ...current, sire: event.target.value }))} />
+            </label>
+            <label className="ai-field">
+              <span className="ai-micro">Broodmare sire</span>
+              <input value={values.damSire ?? ""} maxLength={80} onChange={(event) => setValues((current) => ({ ...current, damSire: event.target.value }))} />
+            </label>
+          </>
+        ) : null}
         {tool === "sale-hip" && !seededFields && !scoutHip ? (
           <SaleHipPicker
             onPick={(sale, hip) => {
@@ -457,7 +499,14 @@ export default function ToolPanel({
         {tool === "stallion-match" && !values.mare?.trim() && !prefill.mare ? (
           <MarePicker
             onPick={(mare) => {
-              setValues((current) => ({ ...current, mare: mare.name }));
+              setMareId(mare.id);
+              setValues((current) => ({
+                ...current,
+                mare: mare.name,
+                sire: current.sire || mare.sire,
+                damSire: current.damSire || mare.damSire,
+                breed: current.breed || mare.breed,
+              }));
               setEditing(false);
             }}
           />
@@ -515,7 +564,7 @@ export function prefillFor(tool: ToolId, params: URLSearchParams): Record<string
   }
   const kind = params.get("kind");
   if (kind === "listing" || kind === "syndicate") bag.kind = kind;
-  for (const key of ["stallionId", "horseId", "raceId", "source", "raceNumber", "mode", "distance", "raceClass", "surface", "runners", "hipId", "saleId"]) {
+  for (const key of ["stallionId", "horseId", "mareId", "raceId", "source", "raceNumber", "mode", "distance", "raceClass", "surface", "runners", "hipId", "saleId"]) {
     const value = params.get(key);
     if (value) bag[key] = value;
   }

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AI_OVERAGE, AI_PRICE, parseResult, parseStatus, paymentRequired, priceLabel } from "../src/ai/contract.ts";
+import { AI_OVERAGE, AI_PRICE, parseResult, parseStatus, parseUsage, paymentRequired, priceLabel } from "../src/ai/contract.ts";
+import { humanizeAiLabel } from "../src/ai/labels.ts";
+import { cleanMatchMares } from "../src/ai/matchMares.ts";
 
 test("the published plan is $19/month and $0.25", () => {
   assert.equal(priceLabel(1900, ""), AI_PRICE);
@@ -60,4 +62,49 @@ test("402 PAYMENT_METHOD_REQUIRED is the billing redirect", () => {
   assert.equal(paymentRequired({ status: 402, code: "PAYMENT_METHOD_REQUIRED" }), true);
   assert.equal(paymentRequired({ status: 402, code: "OTHER" }), false);
   assert.equal(paymentRequired({ status: 404 }), false);
+});
+
+test("plain-English labels cover missing-info keys and usage history", () => {
+  assert.equal(humanizeAiLabel("damSire"), "Broodmare sire");
+  assert.equal(humanizeAiLabel("maxStudFeeDollars"), "Max stud fee");
+  assert.equal(humanizeAiLabel("horsesOnFile"), "Horses on file");
+  assert.equal(humanizeAiLabel("invoice_draft"), "Note-to-Invoice");
+  assert.equal(humanizeAiLabel("sale_hip_analyze"), "Sale Hip Scout");
+  assert.equal(humanizeAiLabel("barn_copilot"), "Barn Copilot");
+  assert.equal(humanizeAiLabel("stallion_match"), "Stallion Match");
+  assert.equal(humanizeAiLabel("coveringSire"), "Covering sire");
+  const result = parseResult({ summary: "Draft.", notChecked: ["damSire", "maxStudFeeDollars", "horsesOnFile"] });
+  assert.deepEqual(result?.warnings, ["Broodmare sire", "Max stud fee", "Horses on file"]);
+});
+
+test("run usage reads creditsUsed so the meter keeps a real count", () => {
+  const usage = parseUsage({ creditsUsed: 13, creditsRemaining: 87, overageRuns: 0, includedCredits: 100 });
+  assert.equal(usage?.used, 13);
+  assert.equal(usage?.remaining, 87);
+  assert.equal(usage?.included, 100);
+  const history = parseUsage({
+    used: 13,
+    included: 100,
+    remaining: 87,
+    byFeature: [
+      { feature: "invoice_draft", runs: 2 },
+      { feature: "sale_hip_analyze", runs: 1 },
+      { feature: "barn_copilot", runs: 4 },
+      { feature: "stallion_match", runs: 3 },
+    ],
+  });
+  assert.deepEqual(history?.features.map((row) => row.label), ["Note-to-Invoice", "Sale Hip Scout", "Barn Copilot", "Stallion Match"]);
+  const status = parseStatus({ creditsUsed: 13, creditsRemaining: 87, includedRuns: 100, overageRuns: 0 });
+  assert.equal(status?.usage?.used, 13);
+});
+
+test("stallion match mares drop Pending and keep one row per name", () => {
+  const mares = cleanMatchMares([
+    { id: "m1", name: "April Rain", sire: "Khozan", damSire: "", breed: "" },
+    { id: "m1", name: "April Rain", sire: "Khozan", damSire: "", breed: "" },
+    { id: "m2", name: "Pending", sire: "", damSire: "", breed: "" },
+    { id: "m3", name: "April Rain", sire: "", damSire: "", breed: "" },
+    { id: "m4", name: "Bay Ribbon", sire: "", damSire: "", breed: "" },
+  ]);
+  assert.deepEqual(mares.map((mare) => mare.name), ["April Rain", "Bay Ribbon"]);
 });

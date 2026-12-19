@@ -412,6 +412,12 @@
 .ai-guide-card small { color: var(--gx-text-2); font-weight: 500; }
 .ai-guide-card[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--gx-border-strong); }
 .ai-horse-pick { display: grid; gap: 8px; min-width: 0; }
+.ai-missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
 
 .sc-actions .ai-launch,
 .st-head-actions .ai-launch { flex: 1 1 auto; justify-content: center; }

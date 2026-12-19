@@ -28,9 +28,17 @@ const usage = {
   overage: 3,
   cycle: "Dec 2026",
   byFeature: [
-    { feature: "barn-copilot", runs: 4 },
-    { feature: "sale-hip", runs: 2 },
+    { feature: "barn_copilot", runs: 4 },
+    { feature: "sale_hip_analyze", runs: 2 },
+    { feature: "invoice_draft", runs: 1 },
   ],
+};
+
+const runUsage = {
+  creditsUsed: 13,
+  creditsRemaining: 87,
+  overageRuns: 3,
+  includedCredits: 100,
 };
 
 async function install(page: Page, mode: "gate" | "pay" | "suite" | "missing" | "unconfigured") {
@@ -50,7 +58,10 @@ async function install(page: Page, mode: "gate" | "pay" | "suite" | "missing" | 
       if (mode === "unconfigured") return route.fulfill({ json: status({ complimentary: true, hasConsent: true, subscribed: true, configured: false }) });
       return route.fulfill({ json: status() });
     }
-    if (path === "/api/ai/usage") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/ai/usage") {
+      if (mode === "suite") return route.fulfill({ json: { ...usage, used: runs.length ? 13 : 12, remaining: runs.length ? 87 : 88 } });
+      return route.fulfill({ status: 404, json: { error: "Not found" } });
+    }
     if (path === "/api/ai/consent" && method === "POST") {
       consentPosts.push(route.request().postDataJSON());
       if (mode === "pay") return route.fulfill({ status: 402, json: { code: "PAYMENT_METHOD_REQUIRED", error: "Add a card or bank account." } });
@@ -60,20 +71,22 @@ async function install(page: Page, mode: "gate" | "pay" | "suite" | "missing" | 
       runs.push({ path, body: route.request().postDataJSON() });
       if (mode === "unconfigured") return route.fulfill({ status: 503, json: { code: "ai_unavailable", error: "The model key is not configured." } });
       if (path === "/api/ai/sale-hip") {
-        return route.fulfill({ json: { summary: "Hip 12 is a filly by the sire named on the page.", sections: [{ label: "Page", body: "Consignor was sent with the request." }] } });
+        return route.fulfill({ json: { summary: "Hip 12 is a filly by the sire named on the page.", sections: [{ label: "Page", body: "Consignor was sent with the request." }], notChecked: ["damSire", "coveringSire"], usage: runUsage } });
       }
       if (path === "/api/ai/note-to-invoice") {
-        return route.fulfill({ json: { lines: [{ description: "Board", quantity: 1, unitPriceCents: 9500 }] } });
+        return route.fulfill({ json: { lines: [{ description: "Board", quantity: 1, unitPriceCents: 9500 }], notChecked: ["horsesOnFile"], usage: runUsage } });
       }
       if (path === "/api/ai/stallion-match") {
         return route.fulfill({
           json: {
             summary: "One stallion fits this mare.",
             matches: [{ stallionId: "stallion-1", stallionName: "Sample Sire", farm: "Sample Farm", studFeeCents: 500000, fitScore: 82, reasoning: ["Shared nick on the page"] }],
+            notChecked: ["maxStudFeeDollars"],
+            usage: runUsage,
           },
         });
       }
-      return route.fulfill({ json: { summary: "Barn note from the question you sent." } });
+      return route.fulfill({ json: { summary: "Barn note from the question you sent.", usage: runUsage } });
     }
     return route.fulfill({ json: {} });
   });
@@ -162,6 +175,10 @@ test("complimentary access skips the paywall and shows the usage meter", async (
   await expect(page.locator(".ai-page")).not.toContainText("$");
   await expect(page.getByRole("button", { name: "Ask Stayblz AI" })).not.toContainText("$");
   await expect(page.getByText("Barn Copilot").first()).toBeVisible();
+  await expect(page.getByText("Sale Hip Scout").first()).toBeVisible();
+  await expect(page.getByText("Note-to-Invoice").first()).toBeVisible();
+  await expect(page.getByText("sale_hip_analyze")).toHaveCount(0);
+  await expect(page.getByText("invoice_draft")).toHaveCount(0);
   await expect(page.getByText("4").first()).toBeVisible();
   await page.getByRole("button", { name: /Sale Hip Scout/ }).click();
   await expect(page.getByText("Not checked")).toHaveCount(0);
@@ -172,8 +189,12 @@ test("complimentary access skips the paywall and shows the usage meter", async (
   await expect.poll(() => api.runs.length).toBe(1);
   expect(api.runs[0].path).toBe("/api/ai/sale-hip");
   expect(api.runs[0].body).toMatchObject({ hip: "12", horse: "Sample Filly" });
-  await expect(page.getByText("Not checked")).toBeVisible();
+  await expect(page.getByText("Not checked").first()).toBeVisible();
   await expect(page.getByText("Hip 12 is a filly by the sire named on the page.")).toBeVisible();
+  await expect(page.getByText("Broodmare sire")).toBeVisible();
+  await expect(page.getByText("damSire")).toHaveCount(0);
+  await expect(page.getByText("13 / 100 runs used this cycle")).toBeVisible();
+  await expect(page.getByText("Runs used this cycle haven't been reported.")).toHaveCount(0);
   await expect(page.getByText("Northern Ledger")).toHaveCount(0);
 });
 
@@ -217,16 +238,39 @@ test("note to invoice shows the line price and saves a draft without sending", a
 });
 
 test("stallion match shows the ranked card and open stallion", async ({ page }) => {
-  await install(page, "suite");
-  await page.route("**/api/my-racing/race-watch", (route) => route.fulfill({ json: { horses: [{ key: "mare-1", name: "Sample Mare" }] } }));
+  const api = await install(page, "suite");
+  await page.route("**/api/my-racing/race-watch", (route) =>
+    route.fulfill({
+      json: {
+        horses: [
+          { key: "mare-1", name: "Sample Mare" },
+          { key: "mare-1b", name: "Sample Mare" },
+          { key: "pending-1", name: "Pending" },
+        ],
+      },
+    }),
+  );
   await page.goto("/ai?tool=stallion-match");
+  await expect(page.getByRole("button", { name: "Sample Mare" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Pending" })).toHaveCount(0);
   await page.getByRole("button", { name: "Sample Mare" }).click();
+  await page.getByRole("textbox", { name: "Sire", exact: true }).fill("Into Mischief");
+  await page.getByRole("textbox", { name: "Broodmare sire", exact: true }).fill("Storm Cat");
   await page.getByRole("button", { name: "Run Stayblz AI" }).click();
+  await expect.poll(() => api.runs.length).toBe(1);
+  expect(api.runs[0].body).toMatchObject({ mare: "Sample Mare", mareSire: "Into Mischief", mareDamSire: "Storm Cat" });
   await expect(page.getByRole("heading", { name: "Sample Sire" })).toBeVisible();
   await expect(page.getByText("Sample Farm")).toBeVisible();
   await expect(page.getByText("Shared nick on the page")).toBeVisible();
+  await expect(page.getByText("Max stud fee")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Stallion" })).toHaveAttribute("href", "/stallions/stallion-1");
   await expect(page.getByRole("button", { name: "Save Match" })).toBeVisible();
+  await expect(page.getByText("13 / 100 runs used this cycle")).toBeVisible();
+  await page.getByRole("link", { name: "Open Stallion" }).click();
+  await expect(page).toHaveURL(/\/stallions\/stallion-1/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Sample Sire" })).toBeVisible();
+  await expect(page.getByText("Shared nick on the page")).toBeVisible();
 });
 
 test("the server without Stayblz AI stays empty", async ({ page }) => {

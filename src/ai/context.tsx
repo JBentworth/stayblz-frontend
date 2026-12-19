@@ -23,6 +23,7 @@ type AiContextValue = {
   reload: () => void;
   replaceStatus: (next: AiStatus) => void;
   noteUsage: (next: AiUsage | null) => void;
+  refreshUsage: () => void;
   openCopilot: () => void;
   openTool: (tool: ToolId, prefill?: Record<string, string>, onApply?: (result: import("./contract").AiResult) => void) => void;
   openExplain: (request: AiExplainRequest) => void;
@@ -147,11 +148,34 @@ export function AiProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const noteUsage = useCallback((next: AiUsage | null) => {
-    if (!next) return;
-    setUsage(next);
-    setUsageState("ready");
+  const refreshUsage = useCallback(() => {
+    aiApi
+      .usage()
+      .then((next) => {
+        if (next && next !== "missing" && next.used != null) {
+          setUsage(next);
+          setUsageState("ready");
+        }
+      })
+      .catch(() => {
+        /* Keep the last reported count if this refresh fails. */
+      });
   }, []);
+
+  const noteUsage = useCallback((next: AiUsage | null) => {
+    if (next && next.used != null) {
+      setUsage((current) => ({
+        used: next.used,
+        included: next.included ?? current?.included ?? null,
+        remaining: next.remaining ?? current?.remaining ?? null,
+        overage: next.overage ?? current?.overage ?? null,
+        cycle: next.cycle || current?.cycle || "",
+        features: next.features.length ? next.features : current?.features ?? [],
+      }));
+      setUsageState("ready");
+    }
+    refreshUsage();
+  }, [refreshUsage]);
 
   const goToBilling = useCallback(() => {
     setDrawer(null);
@@ -169,6 +193,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
       reload,
       replaceStatus,
       noteUsage,
+      refreshUsage,
       openCopilot: () => setDrawer({ kind: "copilot" }),
       openTool: (tool, prefill, onApply) => setDrawer({ kind: "tool", tool, prefill: cleanPrefill(prefill), onApply }),
       openExplain: (request) => setDrawer({ kind: "explain", request }),
@@ -176,7 +201,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
       drawer,
       goToBilling,
     }),
-    [drawer, error, goToBilling, live, noteUsage, phase, reload, replaceStatus, status, usage, usageState],
+    [drawer, error, goToBilling, live, noteUsage, phase, refreshUsage, reload, replaceStatus, status, usage, usageState],
   );
 
   return <AiContext.Provider value={value}>{children}</AiContext.Provider>;

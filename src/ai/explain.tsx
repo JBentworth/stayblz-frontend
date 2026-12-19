@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { MISSING_WORKFLOW_COPY, UNCONFIGURED_COPY, isMissingRoute, isUnconfigured, parseResult, paymentRequired, resultText, type AiResult, type AiUsage } from "./contract";
+import MissingChips from "./MissingChips";
 
 /** A Claim Game card asking an existing Stayblz AI workflow to read that card. */
 export type AiExplainRequest = {
@@ -134,9 +135,7 @@ export default function ExplainPanel({
               ))}
             </ul>
           ) : null}
-          {result.warnings.map((warning) => (
-            <p key={warning} className="ai-status">{warning}</p>
-          ))}
+          <MissingChips items={result.warnings} />
           <p className="ai-status">{request.limit}</p>
           <div className="ai-result-actions">
             <button type="button" className="ai-quiet" onClick={() => void copy()}>Copy</button>
