@@ -38,11 +38,11 @@ export default function AiDrawer() {
       <button type="button" className="ai-scrim" aria-label="Close Stayblz AI" onClick={ai.closeDrawer} />
       <aside className="ai-drawer gx-glass" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <header className="ai-drawer-head">
-          <div>
+          <div className="ai-drawer-title">
             <p className="ai-micro">Stayblz AI</p>
             <h2 id={titleId}>{title}</h2>
+            {ai.status?.complimentary ? <span className="ai-pill">Complimentary access</span> : null}
           </div>
-          {ai.status?.complimentary ? <span className="ai-pill">Complimentary access</span> : null}
           <button ref={closeRef} type="button" className="ai-quiet" onClick={ai.closeDrawer}>Close</button>
         </header>
         {ai.phase === "idle" || ai.phase === "loading" ? (

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import AiLaunch from "../../ai/AiLaunch";
-import { horseName, resultPhrase, textOf } from "./format";
+import { resultPhrase, textOf } from "./format";
 import { CatalogEntry } from "./CatalogEntry";
 import { pickFromHip, readLightPicks, writeLightPicks, type LightPick } from "./lightShortlist";
 import { ResultBadge } from "./parts";
+import { CatalogPdfCard } from "./CatalogPdfCard";
 import type { SaleHip } from "./types";
 import "./shortlist.css";
 
@@ -47,6 +48,7 @@ function asPickView(pick: LightPick): SaleHip {
 
 export function LightCatalog({
   saleId,
+  saleName,
   hips,
   catalogUrl,
   listedCount,
@@ -57,6 +59,7 @@ export function LightCatalog({
   onPicksChange,
 }: {
   saleId: string;
+  saleName?: string;
   hips: SaleHip[];
   catalogUrl?: string | null;
   listedCount?: number | null;
@@ -184,12 +187,14 @@ export function LightCatalog({
             </ul>
           )}
           {!hips.length && pdf && (
-            <div className="lc-pdf gx-glass">
-              <p className="sl-kicker">Sale catalog</p>
-              <p>This sale published one catalog file. The hips are not broken out on Stayblz yet.</p>
-              <iframe title="Sale catalog" src={pdf} />
-              <a className="lc-out" href={pdf} target="_blank" rel="noreferrer">Open original PDF</a>
-            </div>
+            <CatalogPdfCard
+              url={pdf}
+              kicker="Sale catalog"
+              facts={[
+                { label: "Sale", value: textOf(saleName) },
+                { label: "Catalog", value: "This sale published one catalog file. The hips are not broken out on Stayblz yet." },
+              ]}
+            />
           )}
         </div>
         <aside className="lc-upgrade gx-glass">
@@ -216,32 +221,52 @@ export function LightCatalog({
       {open && (
         <div className="sl-backdrop" onMouseDown={() => setOpen(null)}>
           <div className="sl-dialog gx-glass" role="dialog" aria-modal="true" aria-labelledby="lc-hip-title" onMouseDown={(event) => event.stopPropagation()}>
-            <p className="sl-kicker">Hip {textOf(open.hip) || "—"}</p>
-            <h2 id="lc-hip-title">{hipTitle(open)}</h2>
-            <p>{[textOf(open.sex), textOf(open.color), open.foaling_year ? String(open.foaling_year) : ""].filter(Boolean).join(" · ") || "Age and sex are not on file."}</p>
-            <p>{pedigree(open) || "Parentage is not on this catalog row."}</p>
-            <p>{textOf(open.consignor) || "Consignor not on file"}{textOf(open.session) ? ` · ${textOf(open.session)}` : ""}{textOf(open.barn) ? ` · Barn ${textOf(open.barn)}` : ""}</p>
+            <header className="sl-dialog-head lc-hip-head">
+              <div>
+                <p className="sl-kicker">Hip {textOf(open.hip) || "—"}</p>
+                <h2 id="lc-hip-title">{hipTitle(open)}</h2>
+                <p>{[textOf(open.sex), textOf(open.color), open.foaling_year ? String(open.foaling_year) : ""].filter(Boolean).join(" · ") || "Age and sex are not on file."}</p>
+              </div>
+              <button type="button" className="sl-close" onClick={() => setOpen(null)}>Close</button>
+            </header>
+            {open.catalog_url ? null : <p>{pedigree(open) || "Parentage is not on this catalog row."}</p>}
+            {open.catalog_url ? null : <p>{textOf(open.consignor) || "Consignor not on file"}{textOf(open.session) ? ` · ${textOf(open.session)}` : ""}{textOf(open.barn) ? ` · Barn ${textOf(open.barn)}` : ""}</p>}
             {textOf(open.status) ? <ResultBadge status={open.status} price={open.price} currency={open.currency} buyer={open.buyer} /> : <p>{resultPhrase(open.status) || "No sale result is on file."}</p>}
-            {open.catalog_url && <iframe title="Catalog page" src={open.catalog_url} className="lc-frame" />}
-            {open.catalog_url && (
-              <a className="lc-out" href={open.catalog_url} target="_blank" rel="noreferrer">Open original PDF</a>
-            )}
+            {open.catalog_url ? (
+              <CatalogPdfCard
+                url={open.catalog_url}
+                facts={[
+                  { label: "Hip", value: textOf(open.hip) },
+                  { label: "Horse", value: hipTitle(open) },
+                  { label: "Sire", value: textOf(open.sire) },
+                  { label: "Dam", value: textOf(open.dam) },
+                  { label: "Broodmare sire", value: textOf(open.damsire) },
+                  { label: "Consignor", value: textOf(open.consignor) },
+                  { label: "Year", value: open.foaling_year ? String(open.foaling_year) : "" },
+                  { label: "Sex", value: textOf(open.sex) },
+                  { label: "Color", value: textOf(open.color) },
+                  { label: "Session", value: textOf(open.session) },
+                  { label: "Sale result", value: resultPhrase(open.status, open.price, open.currency, open.buyer) },
+                  { label: "Pedigree", value: pedigree(open) },
+                ]}
+              />
+            ) : null}
             <button type="button" className="lc-star" aria-pressed={starred.has(open.id)} onClick={() => toggle(open)}>{starred.has(open.id) ? "Starred" : "Star"}</button>
             <AiLaunch
               tool="sale-hip"
               label="Analyze Hip with AI"
               prefill={{
                 hip: textOf(open.hip),
-                horse: horseName(open.horse_name),
+                horse: textOf(open.horse_name) || hipTitle(open),
                 sire: textOf(open.sire),
                 dam: textOf(open.dam),
+                sale: textOf(saleName),
                 consignor: textOf(open.consignor),
                 year: open.foaling_year ? String(open.foaling_year) : "",
                 sex: textOf(open.sex),
                 source: "sale-catalog",
               }}
             />
-            <button type="button" className="btn btn-quiet" onClick={() => setOpen(null)}>Close</button>
           </div>
         </div>
       )}

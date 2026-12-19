@@ -162,7 +162,7 @@ async function mockApp(page: Page, role: "member" | "admin" | "superadmin", mode
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       const sex = (url.searchParams.get("sex") ?? "").toLowerCase();
       const pageNo = Number(url.searchParams.get("page") ?? "1");
-      const rows = hips[1] === "sale-tb" ? [{ id: "hip-tb", hip: 12, horse_name: "Sample Star", sex: "colt", sire: "Sample Sire", dam: "Sample Dam", status: "sold", price: 180000, currency: "USD", buyer: "Sample Buyer" }] : [{ id: "hip-qh", hip: 3, horse_name: "", sex: "mare", color: "Sorrel", foaling_year: 2024, sire: "Sample Dash", dam: "Sample Melody", status: "rna" }];
+      const rows = hips[1] === "sale-tb" ? [{ id: "hip-tb", hip: 12, horse_name: "Sample Star", sex: "colt", color: "Bay", foaling_year: 2025, sire: "Sample Sire", dam: "Sample Dam", damsire: "Sample Damsire", consignor: "Sample Consignor", session: "1", catalog_url: "https://example.test/sample-star.pdf", status: "sold", price: 180000, currency: "USD", buyer: "Sample Buyer" }] : [{ id: "hip-qh", hip: 3, horse_name: "", sex: "mare", color: "Sorrel", foaling_year: 2024, sire: "Sample Dash", dam: "Sample Melody", status: "rna" }];
       const filtered = rows.filter((row) => (!q || `${row.horse_name} ${row.sire} ${row.hip}`.toLowerCase().includes(q)) && (!sex || row.sex.toLowerCase() === sex));
       if (mode !== "live") return route.fulfill({ status: 404, json: { error: "Not found" } });
       return route.fulfill({ json: { hips: pageNo > 1 ? [] : filtered, page: pageNo, pages: 1, more: false } });
@@ -290,14 +290,18 @@ test("auctions keep Thoroughbred and Quarter Horse sales apart and search hips",
   const star = page.getByRole("button", { name: "Sample Star" });
   await expect(star).toBeVisible();
   await star.click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sample Star" })).toBeVisible();
+  const hip = page.getByRole("dialog");
+  await expect(hip).toBeVisible();
+  await expect(hip.getByRole("heading", { name: "Sample Star" })).toBeVisible();
+  await expect(hip.getByRole("link", { name: "Open Catalog Page (PDF)" })).toBeVisible();
+  await expect(hip.locator("iframe")).toHaveCount(0);
+  await hip.getByRole("button", { name: "Close", exact: true }).click();
 });
 
 test("sidebar opens auctions and the catalog prints without the print button", async ({ page }) => {
   await mockApp(page, "member", "live");
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Auctions", exact: true }).first().click();
+  await page.getByRole("link", { name: "Auctions & Catalogs", exact: true }).first().click();
   await expect(page).toHaveURL(/\/auctions/);
   await page.goto("/auction/hips/hip-tb");
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();

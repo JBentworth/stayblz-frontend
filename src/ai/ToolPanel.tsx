@@ -174,6 +174,10 @@ export default function ToolPanel({
   const [result, setResult] = useState<AiResult | null>(null);
   const [picked, setPicked] = useState<Record<string, string> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const seededFields = FIELDS[tool].some((field) => Boolean(prefill[field.key]?.trim()));
+  const [editing, setEditing] = useState(!seededFields || tool === "note-to-invoice" || tool === "barn-copilot");
+  const autoSale = tool === "sale-hip" && Boolean(prefill.source) && Boolean(prefill.hip?.trim() || prefill.horse?.trim());
+  const autoStarted = useRef(false);
   const seeded = tool === "race-briefing" ? raceContext(prefill) : null;
   const context = seeded ?? (picked ? raceContext(picked) : null);
   const briefBody = context && configured !== false ? raceBriefingBody(context) : null;
@@ -223,6 +227,14 @@ export default function ToolPanel({
       gone = true;
     };
   }, [briefKey]);
+
+  useEffect(() => {
+    if (!autoSale || autoStarted.current || configured === false) return;
+    autoStarted.current = true;
+    void run();
+    // The hip context is already on the request. One run is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSale, configured]);
 
   async function run() {
     if (!ready || busy) return;
@@ -299,9 +311,9 @@ export default function ToolPanel({
           ))}
         </div>
       ) : null}
-      <section className="ai-card gx-glass" aria-labelledby={`ai-tool-${tool}`}>
-        <p className="ai-micro">Workflow</p>
-        <h2 id={`ai-tool-${tool}`}>{toolById(tool)?.label}</h2>
+      <section className="ai-card gx-glass" aria-labelledby={inDrawer ? undefined : `ai-tool-${tool}`} aria-label={inDrawer ? toolById(tool)?.label : undefined}>
+        {inDrawer ? null : <p className="ai-micro">Workflow</p>}
+        {inDrawer ? null : <h2 id={`ai-tool-${tool}`}>{toolById(tool)?.label}</h2>}
         <p className="ai-copy">{toolById(tool)?.summary}</p>
         {configured === false ? <p className="ai-status">{UNCONFIGURED_COPY}</p> : null}
         {tool === "listing" ? (
@@ -314,7 +326,19 @@ export default function ToolPanel({
           <p className="ai-copy">{raceContextLine(context)}</p>
         ) : null}
         {tool === "race-briefing" && !context ? <RacePicker onPick={setPicked} /> : null}
-        {tool === "race-briefing" ? null : FIELDS[tool].map((field) => (
+        {tool !== "race-briefing" && seededFields && !editing ? (
+          <div className="ai-context">
+            {FIELDS[tool].filter((field) => values[field.key]?.trim()).map((field) => (
+              <p key={field.key} className="ai-copy"><span className="ai-micro">{field.label}</span> {values[field.key]}</p>
+            ))}
+          </div>
+        ) : null}
+        {tool !== "race-briefing" && seededFields ? (
+          <button type="button" className="ai-edit" onClick={() => setEditing((value) => !value)}>
+            {editing ? "Hide details" : "Edit details"}
+          </button>
+        ) : null}
+        {tool === "race-briefing" || (seededFields && !editing) ? null : FIELDS[tool].map((field) => (
           <label key={field.key} className="ai-field">
             <span className="ai-micro">{field.label}</span>
             {field.multiline ? (
@@ -335,7 +359,7 @@ export default function ToolPanel({
           ) : null
         ) : (
           <button type="button" className="ai-go" disabled={!ready || busy} onClick={() => void run()}>
-            {busy ? "Running…" : "Run Stayblz AI"}
+            {busy ? "Running…" : result ? "Run Stayblz AI again" : "Run Stayblz AI"}
           </button>
         )}
         {error ? <p className="ai-alert" role="alert">{error}</p> : null}
