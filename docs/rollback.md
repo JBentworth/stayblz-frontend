@@ -1,5 +1,9 @@
 # Rollback
 
+## Stored racing copy without an outage warning
+
+Added 2026-12-18 on top of main `7897b9a00ec5c1b99fbfadfef4700bb862a047b9`. A saved racing answer that is not stale says when Stayblz stored it. A stale answer still says live FormFav is not available. There is no schema. To take it down, revert this pull request. Main before the branch is `7897b9a00ec5c1b99fbfadfef4700bb862a047b9`.
+
 ## Claim Game value on the horse and claiming-value AI
 
 Added 2026-12-18 on top of main `163ac03b6215c605819d0f45829010acabe9f6a6`. `/h/:id` reads `GET /api/public/horses/:id/claim-value` and shows the saved pedigree, sex, black type, earnings, sales, and risk flags. A gelding reads GELDING — NO BREEDING FUTURE. A missing record stays pending. Claim Game names a horse `Name (Sire × Dam, by Dam Sire)`. The sparkle posts `POST /api/ai/claim-value` with `entryId` when it is a uuid, plus `horseId`, `horseName`, `raceDate`, and `trackName`. The profile reads `stored` and `unavailable`. A missing saved row is `stored: false`. The AI draft for a missing row is 404 `claim_value_not_stored`. Missing tables are 503 `claim_value_unavailable`. The draft is labeled Draft for review and Not checked. The contract is `docs/claim-value.md`. There is no schema in this app and no notification sending. To take it down, revert this pull request. Main before the branch is `163ac03b6215c605819d0f45829010acabe9f6a6`.
