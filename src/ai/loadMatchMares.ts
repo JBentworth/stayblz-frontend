@@ -1,9 +1,8 @@
 import { api } from "../api";
-import { community } from "../components/community/api";
 import { raceWatch } from "../components/overview/raceWatch";
 import { stallionsApi } from "../components/stallions/api";
 import type { InventoryMare } from "../components/stallions/MarePicker";
-import { cleanMatchMares, isMareSex, isPlaceholderMare, type MatchMare } from "./matchMares";
+import { cleanMatchMares, isPlaceholderMare, type MatchMare } from "./matchMares";
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -48,20 +47,6 @@ async function savedMares(): Promise<MatchMare[]> {
   }
 }
 
-async function ownedMares(): Promise<MatchMare[]> {
-  try {
-    const me = await community.me();
-    if (!me.person) return [];
-    const body = await community.personHorses(me.person.id);
-    return (body.horses ?? [])
-      .filter((horse) => isMareSex(horse.sex))
-      .map((horse) => mareFrom(horse))
-      .filter((mare): mare is MatchMare => Boolean(mare));
-  } catch {
-    return [];
-  }
-}
-
 async function watchHorses(signal: AbortSignal): Promise<MatchMare[]> {
   try {
     const body = await raceWatch(signal);
@@ -73,8 +58,8 @@ async function watchHorses(signal: AbortSignal): Promise<MatchMare[]> {
 
 /** Barn mares for Stallion Match. Owned and saved mares win; race-watch fills in when those lists are empty. */
 export async function loadMatchMares(signal: AbortSignal): Promise<MatchMare[]> {
-  const [inventory, saved, owned] = await Promise.all([inventoryMares(signal), savedMares(), ownedMares()]);
-  const mares = cleanMatchMares([...inventory, ...saved, ...owned]);
+  const [inventory, saved] = await Promise.all([inventoryMares(signal), savedMares()]);
+  const mares = cleanMatchMares([...inventory, ...saved]);
   if (mares.length) return mares;
   if (signal.aborted) return [];
   return cleanMatchMares(await watchHorses(signal));

@@ -10,11 +10,6 @@ export function isPlaceholderMare(name: string): boolean {
   return name.trim().toLowerCase() === "pending";
 }
 
-export function isMareSex(sex: string): boolean {
-  const value = sex.trim().toLowerCase();
-  return value === "mare" || value === "filly" || value === "female" || value === "broodmare";
-}
-
 /** Drop placeholder names and keep one row per id or mare name. */
 export function cleanMatchMares(rows: MatchMare[]): MatchMare[] {
   const ids = new Set<string>();
