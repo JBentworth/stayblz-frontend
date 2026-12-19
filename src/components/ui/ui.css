@@ -99,6 +99,11 @@
   gap: 16px;
   padding: 20px clamp(18px, 4vw, 28px) 14px;
   border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-shrink: 0;
+  background: var(--gx-surface-solid, var(--paper, #fff));
 }
 .dlg-head + .dlg {
   padding-top: 18px;

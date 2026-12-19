@@ -1,5 +1,9 @@
 # Rollback
 
+## Opaque sheet headers and Entries & Results retry
+
+Added 2026-12-19 on top of main `889268f1a7e4694cf0752c231ba7b50087bbced9`. Hip, shortlist, Stayblz AI, and shared dialog headers stay opaque while the body scrolls, so text does not show through and taps do not land on hidden rows. Entries & Results waits up to 20 seconds for meetings, and Try again aborts the old request and starts a new one. There is no schema. To take it down, revert this pull request. Main before this update is `889268f1a7e4694cf0752c231ba7b50087bbced9`.
+
 ## Mobile modals, catalog PDFs, and Stayblz AI sheets
 
 Added 2026-12-19 on top of main `054f8ed55746065674e61c603e0aa5d0b153f4e1`. Hip detail and sale catalog PDFs show a facts card and Open Catalog Page (PDF) instead of a blank frame on a phone. Hip and Stayblz AI sheets keep one header below the status bar, with Close clear of the title. Sale Hip Analyzer shows the sale name, a compact hip card, and Edit details. Opening a hip starts that workflow. There is no schema. To take it down, revert this pull request. Main before this update is `054f8ed55746065674e61c603e0aa5d0b153f4e1`.

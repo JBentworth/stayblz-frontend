@@ -229,6 +229,7 @@ export function LightCatalog({
               </div>
               <button type="button" className="sl-close" onClick={() => setOpen(null)}>Close</button>
             </header>
+            <div className="sl-dialog-body">
             {open.catalog_url ? null : <p>{pedigree(open) || "Parentage is not on this catalog row."}</p>}
             {open.catalog_url ? null : <p>{textOf(open.consignor) || "Consignor not on file"}{textOf(open.session) ? ` · ${textOf(open.session)}` : ""}{textOf(open.barn) ? ` · Barn ${textOf(open.barn)}` : ""}</p>}
             {textOf(open.status) ? <ResultBadge status={open.status} price={open.price} currency={open.currency} buyer={open.buyer} /> : <p>{resultPhrase(open.status) || "No sale result is on file."}</p>}
@@ -267,6 +268,7 @@ export function LightCatalog({
                 source: "sale-catalog",
               }}
             />
+            </div>
           </div>
         </div>
       )}
