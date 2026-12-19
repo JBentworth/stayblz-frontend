@@ -1,5 +1,9 @@
 # Rollback
 
+## Stayblz AI form, labels, usage, and mare picker
+
+Added 2026-12-19 on top of main `f9e3314d2f8818d4e4abdcfbdf127d48cbcfb370`. Stallion Match has optional Sire and Broodmare sire fields, keeps the last results in this tab, and lists each barn mare once without a Pending placeholder. Missing-info chips and usage history use plain-English labels. The usage meter keeps the reported run count after a workflow finishes. There is no schema. To take it down, revert this pull request. Main before this update is `f9e3314d2f8818d4e4abdcfbdf127d48cbcfb370`.
+
 ## Claim Game weekly picks
 
 Added 2026-12-19 on top of main `a86b34a10d1cd9e14bf28d08260cc8cb3b5f5f14`. `/claim-game` shows the top 20 value picks of the week and a My Targets list. It asks `GET /api/claim-game/picks?limit=20`, and if that route is missing it ranks the top 20 from `GET /api/claim-game/board`. The old search, filters, price tiers, and load more are off this page. The claiming-value AI button stays off the board. There is no schema. To take it down, revert this pull request. Main before this update is `a86b34a10d1cd9e14bf28d08260cc8cb3b5f5f14`.

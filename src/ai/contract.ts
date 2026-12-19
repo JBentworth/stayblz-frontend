@@ -1,3 +1,5 @@
+import { humanizeAiLabel, humanizeAiLabels } from "./labels";
+
 /** Published Stayblz AI plan. A different amount from the API replaces this. */
 export const AI_PRICE = "$19/month";
 export const AI_INCLUDED_RUNS = 100;
@@ -193,28 +195,13 @@ export function overageLabel(cents: number | null, formatted: string): string {
   return AI_OVERAGE;
 }
 
-const FEATURE_LABELS: Record<string, string> = {
-  "barn-copilot": "Barn Copilot",
-  barn_copilot: "Barn Copilot",
-  "sale-hip": "Sale Hip Scout",
-  sale_hip: "Sale Hip Scout",
-  "stallion-match": "Stallion Match",
-  stallion_match: "Stallion Match",
-  "race-briefing": "Race Briefing",
-  race_briefing: "Race Briefing",
-  "note-to-invoice": "Note-to-Invoice Draft",
-  note_to_invoice: "Note-to-Invoice Draft",
-  listing: "Listing & Syndicate Writer",
-  "listing-writer": "Listing & Syndicate Writer",
-};
-
 export function parseUsage(value: unknown): AiUsage | null {
   const root = record(value);
   if (!root) return null;
   const obj = record(root.usage) ?? root;
-  const used = num(obj.used ?? obj.runsUsed ?? obj.usedRuns);
-  const included = num(obj.included ?? obj.includedRuns);
-  const remaining = num(obj.remaining ?? obj.remainingRuns);
+  const used = num(obj.used ?? obj.runsUsed ?? obj.usedRuns ?? obj.creditsUsed);
+  const included = num(obj.included ?? obj.includedRuns ?? obj.includedCredits);
+  const remaining = num(obj.remaining ?? obj.remainingRuns ?? obj.creditsRemaining);
   const overage = num(obj.overage ?? obj.overageRuns);
   const cycle = text(obj.cycle ?? obj.cycleLabel ?? obj.period);
   const rawFeatures = obj.byFeature ?? obj.features ?? obj.breakdown;
@@ -223,9 +210,10 @@ export function parseUsage(value: unknown): AiUsage | null {
     for (const row of rawFeatures) {
       const item = record(row);
       if (!item) continue;
-      const runs = num(item.runs ?? item.count ?? item.used);
+      const runs = num(item.runs ?? item.count ?? item.used ?? item.creditsUsed);
       const id = text(item.feature ?? item.id ?? item.tool ?? item.key);
-      const label = text(item.label) || FEATURE_LABELS[id] || id;
+      const given = text(item.label);
+      const label = given && given !== id ? humanizeAiLabel(given) : humanizeAiLabel(id);
       if (!label || runs == null) continue;
       features.push({ id: id || label, label, runs });
     }
@@ -259,11 +247,11 @@ export function parseStatus(value: unknown): AiStatus | null {
 
 function usageFromStatus(body: Record<string, unknown>): AiUsage | null {
   if (body.usage) return parseUsage(body.usage);
-  if (body.used == null && body.runsUsed == null && body.byFeature == null) return null;
+  if (body.used == null && body.runsUsed == null && body.creditsUsed == null && body.byFeature == null) return null;
   return parseUsage({
-    used: body.used ?? body.runsUsed,
-    included: body.includedRuns,
-    remaining: body.remaining ?? body.remainingRuns,
+    used: body.used ?? body.runsUsed ?? body.creditsUsed,
+    included: body.included ?? body.includedRuns ?? body.includedCredits,
+    remaining: body.remaining ?? body.remainingRuns ?? body.creditsRemaining,
     overage: body.overage ?? body.overageRuns,
     cycle: body.cycle ?? body.cycleLabel,
     byFeature: body.byFeature,
@@ -367,7 +355,7 @@ export function parseResult(value: unknown): AiResult | null {
       const item = record(row);
       if (!item) continue;
       const body = text(item.body ?? item.text ?? item.content);
-      const label = text(item.label ?? item.heading ?? item.title);
+      const label = humanizeAiLabel(text(item.label ?? item.heading ?? item.title));
       if (!body && !label) continue;
       sections.push({ label, body });
     }
@@ -407,10 +395,7 @@ export function parseResult(value: unknown): AiResult | null {
       if (line) lines.push(line);
     }
   }
-  const warnings: string[] = [];
-  for (const line of [...stringList(obj.warnings), ...stringList(obj.notChecked)]) {
-    if (!warnings.includes(line)) warnings.push(line);
-  }
+  const warnings = humanizeAiLabels([...stringList(obj.warnings), ...stringList(obj.notChecked)]);
   const matches: StallionMatch[] = [];
   const rawMatches = obj.matches ?? root.matches;
   if (Array.isArray(rawMatches)) {

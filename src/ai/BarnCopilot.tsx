@@ -4,6 +4,7 @@ import { billingApi, money } from "../components/billing/billingApi";
 import { nominationsApi } from "../nominations/api";
 import { raceWatch, type WatchHorse } from "../components/overview/raceWatch";
 import { aiApi } from "./api";
+import MissingChips from "./MissingChips";
 import {
   MISSING_WORKFLOW_COPY,
   UNCONFIGURED_COPY,
@@ -213,6 +214,7 @@ export default function BarnCopilot({
           </div>
           {result.title ? <h3>{result.title}</h3> : null}
           {result.summary ? <p className="ai-copy">{result.summary}</p> : null}
+          <MissingChips items={result.warnings} />
           {result.sections.map((section) => (
             <div key={`${section.label}-${section.body.slice(0, 24)}`}>
               {section.label ? <p className="ai-micro">{section.label}</p> : null}
