@@ -35,7 +35,12 @@ export default function UpcomingCard() {
       </div>
       <LoadNotice loading={load.loading} error={load.error} hasData={!!items} loadingText="Loading deadlines…" onRetry={load.retry} />
       {items && items.length === 0 && !load.loading && !load.error ? (
-        <p className="nom-lead">Deadlines for your horses, foals, and expected foals will gather here once a race is pointed.</p>
+        <>
+          <p className="nom-lead">No nomination deadlines are listed for your horses yet. Open the shop to see published stakes.</p>
+          <Link className="nom-btn nom-btn-quiet" to="/nominations?tab=shop">
+            Nominations shop
+          </Link>
+        </>
       ) : items && items.length > 0 ? (
         <ul className="nom-upcoming-list">
           {items.map((item) => (

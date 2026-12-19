@@ -1,0 +1,235 @@
+import { Link } from "react-router-dom";
+import StayblzAiIcon from "../../ai/StayblzAiIcon";
+import { RaceMoneyPills } from "../stayblz-data/RaceMoneyPills";
+import { raceMoneyView } from "../stayblz-data/raceMoney";
+import { usDistance } from "../stayblz-data/usDistance";
+import type { OverviewRace } from "../stayblz-data/formfavApi";
+import { clock } from "../stayblz-data/formfavUi";
+import { dateLabel } from "../racing/format";
+import { useFeatures } from "../../features/flags";
+import { useRaceWatch, type WatchHorse } from "./raceWatch";
+import { personasFor, personaLabel, overviewLead } from "./dashboardProfile";
+import ClaimStandouts from "./ClaimStandouts";
+import WorkoutPeek from "./WorkoutPeek";
+import type { User } from "../../types";
+
+const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
+const when = (race: OverviewRace) => [shortDay(race.date), clock(race.startTime)].filter(Boolean).join(" · ");
+
+function raceKey(race: OverviewRace) {
+  return `${race.code}${race.date}${race.slug}${race.raceNumber}`;
+}
+
+function entered(horses: WatchHorse[]) {
+  return horses.filter((horse) => horse.race?.nextEntry).slice(0, 3);
+}
+
+export default function DashboardStage({
+  user,
+  featured,
+  upcoming,
+  stakes,
+  loading,
+  aiLive,
+  version,
+  onRace,
+}: {
+  user: User | null;
+  featured: OverviewRace | undefined;
+  upcoming: OverviewRace[];
+  stakes: OverviewRace[];
+  loading: boolean;
+  aiLive: boolean;
+  version: number;
+  onRace: (race: OverviewRace) => void;
+}) {
+  const flags = useFeatures();
+  const personas = personasFor(user);
+  const primary = personas[0] ?? "new";
+  const watch = useRaceWatch(version);
+  const entries = entered(watch.data?.horses ?? []);
+  const nextRaces = upcoming.filter((race) => raceKey(race) !== (featured ? raceKey(featured) : "")).slice(0, 3);
+  const nextStakes = stakes.filter((race) => raceKey(race) !== (featured ? raceKey(featured) : "")).slice(0, 3);
+  const claiming = upcoming.filter((race) => !!raceMoneyView(race).claim).slice(0, 3);
+  const showEntries = personas.includes("owner") || personas.includes("trainer");
+  const showWorkouts = personas.includes("trainer") || primary === "trainer";
+  const showBreeding = personas.includes("breeder");
+  const showClaim = personas.includes("bloodstock") || primary === "fan" || primary === "new" || primary === "admin" || personas.includes("bloodstock");
+  const showStakes = personas.includes("breeder") || personas.includes("owner") || primary === "new" || primary === "fan";
+
+  return (
+    <section className="gd-stage gx-glass" aria-labelledby="gd-stage-title">
+      <header className="gd-stage-head">
+        <div>
+          <p className="gd-kicker">
+            <span className="gd-pulse" aria-hidden="true" /> {personaLabel(user)}
+          </p>
+          <h1 id="gd-stage-title">
+            Overview<span>.</span>
+          </h1>
+          <p className="gd-stage-lead">{overviewLead(user)}</p>
+        </div>
+        {featured && featured.raceNumber !== null ? (
+          <button type="button" className="gd-btn gd-btn-primary" onClick={() => onRace(featured)}>
+            Open race card
+          </button>
+        ) : (
+          <Link className="gd-btn gd-btn-primary" to="/stayblz-data">
+            See meetings
+          </Link>
+        )}
+      </header>
+
+      <div className="gd-stage-grid">
+        <article className="gd-spot">
+          <p className="gd-kicker">{featured?.stakes ? "Next stakes race" : "Next race"}</p>
+          <h2>{featured?.raceName ?? (featured ? `Race ${featured.raceNumber}` : "Today's race cards")}</h2>
+          {featured ? (
+            <>
+              <p className="gd-spot-meta">
+                {[featured.track, when(featured), usDistance(featured.distance), featured.runners ? `${featured.runners} runners` : ""]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <RaceMoneyPills race={featured} prominent />
+            </>
+          ) : (
+            <p className="gd-spot-meta">{loading ? "Loading race data…" : "No upcoming race is listed yet. Open Entries & Results for every meeting."}</p>
+          )}
+          {nextRaces.length ? (
+            <ol className="gd-spot-races">
+              {nextRaces.map((race) => (
+                <li key={raceKey(race)}>
+                  <button type="button" onClick={() => onRace(race)} disabled={race.raceNumber === null}>
+                    <strong>{race.raceName ?? `Race ${race.raceNumber ?? ""}`}</strong>
+                    <span>{[race.track, when(race)].filter(Boolean).join(" · ")}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </article>
+
+        <div className="gd-spot-side">
+          {showEntries ? (
+            <article className="gd-spot-card">
+              <p className="gd-kicker">Your entries</p>
+              {entries.length ? (
+                <ul className="gd-focus-list">
+                  {entries.map((horse) => (
+                    <li key={horse.key}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = horse.race?.nextEntry;
+                          if (!next || next.raceNumber == null) return;
+                          onRace({
+                            date: next.date,
+                            code: next.code,
+                            timezone: next.timezone,
+                            track: next.track,
+                            slug: next.slug,
+                            country: next.country,
+                            raceNumber: next.raceNumber,
+                            raceName: horse.name,
+                            raceClass: null,
+                            distance: null,
+                            startTime: next.startTime,
+                            runners: 0,
+                            stakes: false,
+                          });
+                        }}
+                      >
+                        <strong>{horse.name}</strong>
+                        <small>{[horse.race?.nextEntry?.track, horse.race?.nextEntry?.raceNumber ? `Race ${horse.race.nextEntry.raceNumber}` : ""].filter(Boolean).join(" · ")}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="gd-spot-empty">{watch.loading ? "Checking entries…" : "No horses are entered yet. Today's race cards are still live below."}</p>
+              )}
+            </article>
+          ) : null}
+
+          {showStakes ? (
+            <article className="gd-spot-card">
+              <p className="gd-kicker">Stakes ahead</p>
+              {nextStakes.length ? (
+                <ul className="gd-focus-list">
+                  {nextStakes.map((race) => (
+                    <li key={raceKey(race)}>
+                      <button type="button" onClick={() => onRace(race)} disabled={race.raceNumber === null}>
+                        <strong>{race.raceName ?? `Race ${race.raceNumber ?? ""}`}</strong>
+                        <small>{[race.track, when(race)].filter(Boolean).join(" · ")}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="gd-spot-empty">{featured?.stakes ? "The next stakes race is the featured card on this page." : "No other stakes races are listed in the next two days."}</p>
+              )}
+              {flags.nominationsCalendar ? (
+                <Link className="gd-spot-more" to="/nominations?tab=shop">
+                  Nominations shop
+                </Link>
+              ) : null}
+            </article>
+          ) : null}
+
+          {showClaim ? (
+            <article className="gd-spot-card">
+              <p className="gd-kicker">
+                Claim Game <span className="gd-pill">PRO</span>
+              </p>
+              {claiming.length ? (
+                <ul className="gd-focus-list">
+                  {claiming.map((race) => (
+                    <li key={raceKey(race)}>
+                      <button type="button" onClick={() => onRace(race)} disabled={race.raceNumber === null}>
+                        <strong>{race.raceName ?? `Race ${race.raceNumber ?? ""}`}</strong>
+                        <small>{[race.track, raceMoneyView(race).claim ? `Claim ${raceMoneyView(race).claim}` : "", when(race)].filter(Boolean).join(" · ")}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <ClaimStandouts />
+              )}
+              <Link className="gd-spot-more" to="/claim-game">
+                Open Claim Game
+              </Link>
+            </article>
+          ) : null}
+
+          {showWorkouts ? (
+            <article className="gd-spot-card">
+              <p className="gd-kicker">Workouts</p>
+              <WorkoutPeek />
+            </article>
+          ) : null}
+
+          {showBreeding ? (
+            <article className="gd-spot-card">
+              <p className="gd-kicker">Breeding</p>
+              <p className="gd-spot-empty">Stallion pages and mare records stay on their own screens.</p>
+              <Link className="gd-spot-more" to="/stallions">
+                Open stallions
+              </Link>
+            </article>
+          ) : null}
+
+          {aiLive ? (
+            <Link className="gd-spot-card gd-spot-ai" to="/ai">
+              <StayblzAiIcon size={32} />
+              <span>
+                <strong>Race briefing</strong>
+                <small>Stayblz AI <span className="gd-pill">AI</span></small>
+              </span>
+            </Link>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}

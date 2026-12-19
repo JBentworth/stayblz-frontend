@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import useRacingOverview, { type RacingRecord } from "../components/landing/useRacingOverview";
 import { RecordDialog } from "../components/overview/RacingSections";
@@ -13,6 +13,14 @@ import "../components/stayblz-data/stayblz-data.css";
 import { dateLabel } from "../components/racing/format";
 import { GettingStarted, InviteShareCard, SinceLastVisit } from "../components/overview/GrowthCards";
 import TrackMenu from "../components/overview/TrackMenu";
+import { sectionOrder, SECTION_JUMP } from "../components/overview/dashboardProfile";
+import ClaimStandouts from "../components/overview/ClaimStandouts";
+import WorkoutPeek from "../components/overview/WorkoutPeek";
+import BreedingPeek from "../components/overview/BreedingPeek";
+import StayblzAiIcon from "../ai/StayblzAiIcon";
+import { useAiOptional } from "../ai/context";
+import DashboardStage from "../components/overview/DashboardStage";
+import { useFeatures } from "../features/flags";
 import { useAuth } from "../auth";
 import { usDistance } from "../components/stayblz-data/usDistance";
 import UpcomingCard from "../nominations/UpcomingCard";
@@ -72,15 +80,6 @@ function Section({
   );
 }
 
-const JUMPS = [
-  ["your-horses", "01", "Your horses"],
-  ["racing-desk", "02", "Entries & results"],
-  ["leaderboard", "03", "Leaders"],
-  ["in-form", "04", "In form"],
-  ["stakes", "05", "Stakes"],
-  ["my-racing", "06", "My account"],
-  ["racing-notes", "07", "Racing news"],
-] as const;
 
 type DeskView = "upcoming" | "results";
 type LeaderView = "horses" | "jockeys" | "trainers";
@@ -100,6 +99,14 @@ const localToday = () => zoneDateInput();
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const flags = useFeatures();
+  const ai = useAiOptional();
+  const order = useMemo(() => sectionOrder(user), [user]);
+  const visible = order.filter((id) => {
+    if (id === "nominations") return flags.nominationsCalendar;
+    if (id === "ai-tools") return ai?.live === true;
+    return true;
+  });
   const [version, setVersion] = useState(0);
   const [track, setTrack] = useState("");
   const race = useFormFavOverview(track, version);
@@ -161,7 +168,7 @@ export default function Dashboard() {
           ? "Race data is still loading on the server. This can take a minute."
           : query
             ? "Nothing matches your search."
-            : "Nothing here right now.";
+            : "No races are listed for this view. Open Entries & Results to see every meeting.";
   const openRace = (r: OverviewRace) => {
     const where = whereOfRace(r);
     if (where) setDialog({ kind: "race", where });
@@ -170,14 +177,6 @@ export default function Dashboard() {
     setVersion((v) => v + 1);
     refreshNotes();
   };
-
-  const topJockey = data?.leaders.jockeys[0];
-  const stats: { label: string; value: string; hint: string }[] = [
-    { label: "Races today", value: data ? String(data.counts.racesToday) : "—", hint: data ? `${data.counts.meetingsToday} meetings` : "US & Canada" },
-    { label: "Results in", value: data ? String(data.counts.resultsToday) : "—", hint: "today" },
-    { label: "Stakes ahead", value: data ? String(data.counts.stakesAhead) : "—", hint: "next 2 days" },
-    { label: "Top jockey", value: topJockey ? String(topJockey.wins) : "—", hint: topJockey ? `${topJockey.name} · wins` : "last 30 days" },
-  ];
 
   const seg = <K extends string>(keys: K[], labels: Record<K, string>, active: K, change: (key: K) => void, label: string) => (
     <div className="gd-seg" role="group" aria-label={label}>
@@ -351,30 +350,17 @@ export default function Dashboard() {
 
   return (
     <div className="gd">
+      <DashboardStage
+        user={user}
+        featured={featured}
+        upcoming={upcoming}
+        stakes={stakesUpcoming}
+        loading={loading}
+        aiLive={ai?.live === true}
+        version={version}
+        onRace={openRace}
+      />
       <GettingStarted />
-      {/* ---------- Hero ---------- */}
-      <header className="gd-hero gx-glass">
-        <div className="gd-hero-main">
-          <div className="gd-kicker">
-            <span className="gd-pulse" aria-hidden="true" /> Racing overview
-          </div>
-          <h1>
-            Overview<span>.</span>
-          </h1>
-          <p>US &amp; Canada racing. Your horses. A clearer view of what’s next.</p>
-        </div>
-        <dl className={`gd-stats${loading ? " is-loading" : ""}`}>
-          {stats.map((s) => (
-            <div key={s.label} className="gd-stat">
-              <dt>{s.label}</dt>
-              <dd>
-                <strong>{s.value}</strong>
-                <small>{s.hint}</small>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </header>
 
       {/* ---------- Toolbar ---------- */}
       <div className="gd-toolbar gx-glass">
@@ -411,31 +397,74 @@ export default function Dashboard() {
 
       {/* ---------- Section jumps ---------- */}
       <nav className="gd-jumps gx-glass" aria-label="Overview sections">
-        {JUMPS.map(([id, num, label]) => (
+        {visible.map((id, index) => (
           <a href={`#${id}`} key={id}>
-            <span className="gd-jump-num" aria-hidden="true">{num}</span>
-            {label}
+            <span className="gd-jump-num" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+            {SECTION_JUMP[id]}
           </a>
         ))}
       </nav>
 
       <div className="gd-layout">
         <div className="gd-primary">
-          <UpcomingCard />
           <SinceLastVisit />
+          {visible.map((id, index) => {
+            const number = String(index + 1).padStart(2, "0");
+            if (id === "your-horses")
+              return (
+                <Section
+                  key={id}
+                  id="your-horses"
+                  number={number}
+                  title="Your horses"
+                  subtitle="Tracked in Virtual Stayblz and your own horses: who's entered and how they ran"
+                  link="/my-racing?tab=virtual"
+                >
+                  <YourHorsesPanel version={version} query={query} onRace={(where) => setDialog({ kind: "race", where })} />
+                </Section>
+              );
+            if (id === "nominations")
+              return (
+                <div key={id} id="nominations">
+                  <UpcomingCard />
+                </div>
+              );
+            if (id === "claim-game")
+              return (
+                <Section key={id} id="claim-game" number={number} title="Claim Game" subtitle="Value standouts from today's claiming races" link="/claim-game">
+                  <ClaimStandouts />
+                </Section>
+              );
+            if (id === "workouts")
+              return (
+                <Section key={id} id="workouts" number={number} title="Workouts" subtitle="Published morning work" link="/racing-records/workouts">
+                  <WorkoutPeek />
+                </Section>
+              );
+            if (id === "breeding")
+              return (
+                <Section key={id} id="breeding" number={number} title="Breeding" subtitle="Stallions, mares, and registry papers" link="/stallions">
+                  <BreedingPeek />
+                </Section>
+              );
+            if (id === "ai-tools")
+              return (
+                <Section key={id} id="ai-tools" number={number} title="Stayblz AI" subtitle="Race briefings and barn tools" link="/ai">
+                  <Link className="gd-focus-link" to="/ai">
+                    <StayblzAiIcon size={34} />
+                    <span>
+                      <strong>Open Stayblz AI</strong>
+                      <small>Drafts stay marked Not checked</small>
+                    </span>
+                  </Link>
+                </Section>
+              );
+            if (id === "racing-desk")
+              return (
           <Section
-            id="your-horses"
-            number="01"
-            title="Your horses"
-            subtitle="Tracked in Virtual Stayblz and your own horses: who's entered and how they ran"
-            link="/my-racing?tab=virtual"
-          >
-            <YourHorsesPanel version={version} query={query} onRace={(where) => setDialog({ kind: "race", where })} />
-          </Section>
-
-          <Section
+            key={id}
             id="racing-desk"
-            number="02"
+            number={number}
             title="Entries & results"
             subtitle="US & Canada race cards and results"
             link={deskAll}
@@ -459,11 +488,11 @@ export default function Dashboard() {
                   <p>{loading ? "Loading race data…" : "See upcoming meetings and race cards in Entries & Results."}</p>
                 )}
                 {featured && featured.raceNumber !== null ? (
-                  <button type="button" className="gd-btn gd-btn-primary" onClick={() => openRace(featured)}>
+                  <button type="button" className="gd-btn" onClick={() => openRace(featured)}>
                     Race card <Arrow />
                   </button>
                 ) : (
-                  <Link className="gd-btn gd-btn-primary" to="/stayblz-data">
+                  <Link className="gd-btn" to="/stayblz-data">
                     See meetings <Arrow />
                   </Link>
                 )}
@@ -495,16 +524,20 @@ export default function Dashboard() {
               ? tableFoot(deskRows, ["race", "next races"], deskAll, "See all entries")
               : tableFoot(deskRows, ["result", "latest results"], deskAll, "See all results")}
           </Section>
-
-          <Section id="leaderboard" number="03" title="Leaders" subtitle="Horses, jockeys and trainers" link="/stayblz-data?tab=stats">
+              );
+            if (id === "leaderboard")
+              return (
+          <Section key={id} id="leaderboard" number={number} title="Leaders" subtitle="Horses, jockeys and trainers" link="/stayblz-data?tab=stats">
             <div className="gd-panel-toolbar">
               {seg<LeaderView>(["horses", "jockeys", "trainers"], LEADER_LABELS, leader, setLeader, "Leaderboard view")}
               <span>By wins · US &amp; Canada, last 30 days</span>
             </div>
             {leaderTable()}
           </Section>
-
-          <Section id="in-form" number="04" title="In form" subtitle="Horses winning and placing most often" link="/stayblz-data?tab=horses">
+              );
+            if (id === "in-form")
+              return (
+          <Section key={id} id="in-form" number={number} title="In form" subtitle="Horses winning and placing most often" link="/stayblz-data?tab=horses">
             {inForm.length ? (
               <>
                 <div className="gd-insights">
@@ -556,8 +589,10 @@ export default function Dashboard() {
               From US &amp; Canada results over the last 30 days (two runs or more). Form shows the latest finish first.
             </p>
           </Section>
-
-          <Section id="stakes" number="05" title="Stakes" subtitle="Stakes and graded races" link={stakesAll}>
+              );
+            if (id === "stakes")
+              return (
+          <Section key={id} id="stakes" number={number} title="Stakes" subtitle="Stakes and graded races" link={stakesAll}>
             <div className="gd-panel-toolbar">
               {seg<DeskView>(["upcoming", "results"], DESK_LABELS, stakes, setStakes, "Stakes view")}
             </div>
@@ -568,13 +603,16 @@ export default function Dashboard() {
               ? tableFoot(stakesRows, ["stakes race", "next stakes races"], stakesAll, "See all stakes")
               : tableFoot(stakesRows, ["stakes result", "latest stakes results"], stakesAll, "See all stakes results")}
           </Section>
-
-          {/* Section 06 renders its own markup; the wrapper gives it the glass treatment. */}
-          <div className="gd-legacy gx-glass">
+              );
+            if (id === "my-racing")
+              return (
+          <div key={id} className="gd-legacy gx-glass">
             <MyRacingPanel />
           </div>
-
-          <Section id="racing-notes" number="07" title="Racing news" subtitle="News and race updates" link="/racing-records/notes">
+              );
+            if (id === "racing-notes")
+              return (
+          <Section key={id} id="racing-notes" number={number} title="Racing news" subtitle="News and race updates" link="/racing-records/notes">
             {notesError && notes.length > 0 && <LoadNotice loading={false} error={notesError} hasData loadingText="Loading racing news…" onRetry={refreshNotes} />}
             {notes.length ? (
               <div className="gd-notes">
@@ -602,6 +640,9 @@ export default function Dashboard() {
               <p className="gd-empty">{query ? "Nothing in racing news matches your search." : "Racing news will show here when a note is published."}</p>
             )}
           </Section>
+              );
+            return null;
+          })}
         </div>
 
         {/* ---------- Right rail ---------- */}
@@ -617,7 +658,7 @@ export default function Dashboard() {
               .
             </h2>
             <p>View your saved horses, notes, and messages.</p>
-            <Link className="gd-btn gd-btn-primary" to="/account">
+            <Link className="gd-btn" to="/account">
               Manage your account <Arrow />
             </Link>
           </section>
@@ -683,6 +724,22 @@ export default function Dashboard() {
               <Link to="/stables">Stables and team access <Arrow /></Link>
             </div>
           </section>
+
+          {ai?.live ? (
+            <section className="gd-card gx-glass" aria-labelledby="gd-ai-rail">
+              <div className="gd-card-head">
+                <h2 id="gd-ai-rail">Stayblz AI</h2>
+                <span className="gd-pill">AI</span>
+              </div>
+              <Link className="gd-focus-link" to="/ai">
+                <StayblzAiIcon size={28} />
+                <span>
+                  <strong>Open Stayblz AI</strong>
+                  <small>Race briefings and barn tools</small>
+                </span>
+              </Link>
+            </section>
+          ) : null}
 
           <section className="gd-card gd-availability gx-glass" aria-labelledby="gd-data">
             <div className="gd-card-head">

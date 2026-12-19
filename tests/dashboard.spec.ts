@@ -252,8 +252,8 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "US & Canada race data" }).first()).toBeVisible();
-  await expect(page.locator(".gd-stat").filter({ hasText: "Races today" })).toContainText("18");
-  await expect(page.locator(".gd-stat").filter({ hasText: "Top jockey" })).toContainText("J. Ortiz");
+  await expect(page.locator(".gd-stage")).toContainText("Autumn Mile");
+  await expect(page.locator(".gd-stage")).toContainText("Evening Sprint");
   await expect(
     page
       .getByRole("navigation", { name: "Main" })
@@ -774,6 +774,7 @@ test("getting started is a compact strip and the overview stays in view", async 
     expect(overflow, `${width}px`).toBeLessThanOrEqual(1);
     const columns = await strip.locator(".gd-start-grid").evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
     expect(columns, `${width}px columns`).toBe(width < 768 ? 2 : 4);
+    await strip.getByRole("button", { name: "Follow a horse" }).scrollIntoViewIfNeeded();
     const tile = await strip.getByRole("button", { name: "Follow a horse" }).boundingBox();
     expect(tile && tile.height >= 44, `${width}px tile`).toBeTruthy();
   }
@@ -930,6 +931,79 @@ test("follow a horse uses today's runners and alerts save the return draws", asy
   expect(settings.some((body) => body.categories?.community === "off" && body.categories?.horse_discovery === "off")).toBe(true);
   expect(settings.some((body) => body.enabled === true)).toBe(true);
   await expect.poll(() => events.some((event) => event.event === "onboarding_alerts_enabled")).toBe(true);
+});
+
+async function asRole(page: import("@playwright/test").Page, racingRole: string, extras: string[] = []) {
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({
+      json: {
+        user: {
+          id: "member",
+          username: "member",
+          displayName: "Racing Member",
+          role: "member",
+          profile: { firstName: "Racing", lastName: "Member", country: "US", racingRole, communityRoles: extras },
+        },
+      },
+    }),
+  );
+}
+
+test("dashboard order follows the racing role and stays free of prices", async ({ page }) => {
+  await asRole(page, "trainer");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
+  await expect(page.getByText("Trainer").first()).toBeVisible();
+  const trainerOrder = await page.locator(".gd-primary > section[id], .gd-primary > div[id]").evaluateAll((nodes) => nodes.map((node) => node.id).filter(Boolean));
+  expect(trainerOrder.indexOf("your-horses")).toBeLessThan(trainerOrder.indexOf("racing-desk"));
+  expect(trainerOrder.indexOf("workouts")).toBeGreaterThan(-1);
+  await expect(page.getByText("$99")).toHaveCount(0);
+  await expect(page.getByText("$19")).toHaveCount(0);
+  await expect(page.locator(".gd-stage").getByRole("link", { name: /Race briefing/ })).toBeVisible();
+
+  await asRole(page, "breeder");
+  await page.goto("/dashboard");
+  await expect(page.getByText("Breeder").first()).toBeVisible();
+  await expect(page.locator("#breeding")).toBeVisible();
+  await expect(page.locator("#breeding").getByRole("link", { name: "Stallions", exact: true })).toBeVisible();
+
+  await asRole(page, "owner", ["trainer"]);
+  await page.goto("/dashboard");
+  await expect(page.getByText("Horse owner").first()).toBeVisible();
+  const ownerOrder = await page.locator(".gd-primary > section[id], .gd-primary > div[id]").evaluateAll((nodes) => nodes.map((node) => node.id).filter(Boolean));
+  expect(ownerOrder[0]).toBe("your-horses");
+});
+
+test("the first viewport leads with live racing, even for a new account", async ({ page }) => {
+  for (const width of [390, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/dashboard");
+    const stage = page.locator(".gd-stage");
+    await expect(stage.getByRole("heading", { name: "Overview." })).toBeVisible();
+    await expect(stage.getByText("Autumn Mile").first()).toBeVisible();
+    const box = await stage.boundingBox();
+    expect(box && box.y < (width === 390 ? 844 : 900), `${width}px stage starts in the first viewport`).toBeTruthy();
+    await expect(page.getByText("$99")).toHaveCount(0);
+    await expect(page.getByText("$19")).toHaveCount(0);
+    await page.screenshot({ path: `/opt/cursor/artifacts/dashboard-stage-${width}.png` });
+  }
+});
+
+test("dashboard stays inside the viewport at phone and desktop widths", async ({ page }) => {
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `overflow at ${width}px`).toBeLessThanOrEqual(1);
+    const taps = await page.locator(".gd .gd-btn, .gd .gd-focus-link, .gd-jumps a, .gd-spot-races button, .gd-spot-more").evaluateAll((nodes) =>
+      nodes
+        .filter((node) => (node as HTMLElement).offsetParent !== null)
+        .map((node) => ({ height: node.getBoundingClientRect().height, text: (node.textContent || "").trim().slice(0, 40) })),
+    );
+    expect(taps.filter((tap) => Math.round(tap.height) < 44), `short taps at ${width}px`).toEqual([]);
+  }
 });
 
 test.beforeEach(async ({ page }) => {

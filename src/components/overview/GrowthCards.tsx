@@ -96,6 +96,7 @@ const KIND_LABEL: Record<VisitItem["kind"], string> = { entry: "Entry", result: 
 export function SinceLastVisit() {
   const growth = useGrowth();
   const items = growth.items;
+  if (!items.length && !growth.note) return null;
   return (
     <section className="gd-growth gx-glass" aria-labelledby="gd-since-title">
       <div className="gd-growth-head">
