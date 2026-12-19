@@ -9,6 +9,7 @@ import {
   parseEntry,
   parseReports,
   parseStatus,
+  parseWatchlist,
   passesFilters,
   profileHref,
   sexLine,
@@ -18,6 +19,7 @@ import {
   subscriptionPrice,
   DEFAULT_FILTERS,
 } from "../src/claim-game/parse.ts";
+import { scoutProse, whyPillsFor } from "../src/claim-game/picks.ts";
 
 const priced = {
   available: true,
@@ -177,7 +179,7 @@ test("a value report entry keeps black type, ratios, risks, and the Stayblz path
   assert.equal(party?.longLayoff, false);
   assert.equal(party?.vetListChecked, false);
   assert.equal(party?.standout, true);
-  assert.equal(party?.profilePath, "/h/ff_party?promptFollow=1");
+  assert.equal(party?.profilePath, "/h/ff_party");
   assert.equal(party?.isOptionalClaiming, true);
   assert.equal(board?.standouts[0]?.horseName, "Party in the Army");
   const gelding = board?.tiers[0]?.entries[1];
@@ -308,10 +310,32 @@ test("a backend value row keeps the nested value object, the stated ratio, and t
   assert.equal(filly?.longLayoff, false);
   assert.equal(filly?.layoffChecked, false);
   assert.equal(sexLine(filly!), "Sex: FILLY — breeding-future prospect.");
-  assert.equal(profileHref(filly!), "/h/ff_party?promptFollow=1");
+  assert.equal(profileHref(filly!), "/h/ff_party");
   assert.equal(filly?.valueEntryId, "value-row-1");
   assert.equal(filly?.briefId, "value-row-1");
   assert.equal(statusTarget(filly!), "value-row-1");
+  assert.equal(whyPillsFor(filly!).includes("Dam black type"), true);
+  assert.equal(scoutProse(filly!).some((line) => line.startsWith("Dam's record:")), true);
+  const watched = parseWatchlist({
+    items: [{
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      horseKey: "party-in-the-army|2026-12-20|belmont-park",
+      horseName: "Party in the Army",
+      raceDate: "2026-12-20",
+      raceNumber: 9,
+      alertBeforePost: true,
+    }],
+  });
+  assert.equal(watched?.[0]?.postTimeAlert, true);
+  assert.equal(watched?.[0]?.id, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  assert.notEqual(watched?.[0]?.entry.id, watched?.[0]?.id);
+  const uuidPick = parseEntry({
+    id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    valueEntryId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    horseName: "Party in the Army",
+    raceDate: "2026-12-20",
+  });
+  assert.equal(statusTarget(uuidPick!), "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
   assert.equal(geld?.breeding, "gelding");
   assert.equal(geld?.earningsRatio, null);
   assert.equal(geld?.saleRatio, null);

@@ -4,6 +4,7 @@ import { fmtDayOrDate } from "../appTime";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import PickCard from "./PickCard";
 import {
+  attachWatchPicks,
   publishedLabel,
   statusTarget,
   watchCreateBody,
@@ -42,14 +43,20 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
+  const [actionError, setActionError] = useState("");
   const [openNotes, setOpenNotes] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+
+  function withPicks(list: WatchItem[] | null): WatchItem[] | null {
+    if (!list) return list;
+    return attachWatchPicks(list, picks?.picks ?? []);
+  }
 
   async function reloadWatch() {
     try {
       const list = await claimApi.watchlist();
       if (list) {
-        setWatch(list);
+        setWatch(withPicks(list));
         setWatchMissing(false);
       } else setWatchMissing(true);
     } catch (reason) {
@@ -82,6 +89,10 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     };
   }, [onPayment]);
 
+  useEffect(() => {
+    setWatch((current) => (current ? attachWatchPicks(current, picks?.picks ?? []) : current));
+  }, [picks]);
+
   function setTab(next: "picks" | "targets") {
     const copy = new URLSearchParams(params);
     if (next === "targets") copy.set("tab", "targets");
@@ -89,33 +100,88 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     setParams(copy, { replace: true });
   }
 
+  function applyWatch(saved: WatchItem | null) {
+    if (!saved) return;
+    setWatch((current) => {
+      const next = [...(current ?? [])];
+      const index = next.findIndex((item) => item.id === saved.id);
+      if (index >= 0) next[index] = saved;
+      else next.push(saved);
+      return attachWatchPicks(next, picks?.picks ?? []);
+    });
+  }
+
   async function saveWatch(entry: ClaimEntry, patch: Record<string, unknown>) {
     const current = watchFor(entry, watch ?? []);
-    if (current) await claimApi.patchWatch(current.id, patch);
-    else await claimApi.addWatch(watchCreateBody(entry, patch));
+    const saved = current ? await claimApi.patchWatch(current.id, patch) : await claimApi.addWatch(watchCreateBody(entry, patch));
+    applyWatch(saved);
     await reloadWatch();
   }
 
   async function onWatch(entry: ClaimEntry, on: boolean) {
     setBusy(entry.id);
+    setActionError("");
     try {
-      await saveWatch(entry, { postTimeAlert: on, alertDayOf: on, alertMinutesBefore: 10 });
+      const current = watchFor(entry, watch ?? []);
+      if (!on) {
+        if (current) {
+          await claimApi.removeWatch(current.id);
+          setWatch((list) => (list ?? []).filter((item) => item.id !== current.id));
+        }
+        return;
+      }
+      await saveWatch(entry, { postTimeAlert: true, alertBeforePost: true, alertDayOf: true, alertMinutesBefore: 10 });
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "That watch could not be saved.");
     } finally {
       setBusy("");
     }
   }
 
-  async function onStatus(entry: ClaimEntry, status: PipelineStatus) {
-    setBusy(entry.id);
+  async function onAlert(item: WatchItem, on: boolean) {
+    setBusy(item.id);
+    setActionError("");
     try {
-      await claimApi.patchBrief(statusTarget(entry), { status });
+      const saved = await claimApi.patchWatch(item.id, { postTimeAlert: on, alertBeforePost: on });
+      if (saved) applyWatch({ ...saved, postTimeAlert: saved.postTimeAlert });
+      else {
+        setWatch((current) => (current ?? []).map((row) => (row.id === item.id ? { ...row, postTimeAlert: on } : row)));
+      }
+      await reloadWatch();
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "That alert could not be saved.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function onRemove(item: WatchItem) {
+    setBusy(item.id);
+    setActionError("");
+    try {
+      await claimApi.removeWatch(item.id);
+      setWatch((current) => (current ?? []).filter((row) => row.id !== item.id));
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "That target could not be removed.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function onStatus(item: WatchItem, status: PipelineStatus) {
+    setBusy(item.id);
+    setActionError("");
+    try {
+      const saved = await claimApi.patchBrief(statusTarget(item.entry), { status });
+      const body = saved && typeof saved === "object" ? (saved as { brief?: { status?: string; reviewStatus?: string } }) : null;
+      const nextStatus = (body?.brief?.status || body?.brief?.reviewStatus || status) as PipelineStatus;
       setWatch((current) =>
-        (current ?? []).map((item) =>
-          item.entryId === entry.id || item.entry.id === entry.id
-            ? { ...item, entry: { ...item.entry, status } }
-            : item,
+        (current ?? []).map((row) =>
+          row.id === item.id ? { ...row, entry: { ...row.entry, status: nextStatus } } : row,
         ),
       );
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "That status could not be saved.");
     } finally {
       setBusy("");
     }
@@ -123,9 +189,13 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
 
   async function saveNotes(item: WatchItem) {
     setBusy(item.id);
+    setActionError("");
     try {
-      await claimApi.patchWatch(item.id, { notes: drafts[item.id] ?? item.notes });
+      const saved = await claimApi.patchWatch(item.id, { notes: drafts[item.id] ?? item.notes });
+      applyWatch(saved);
       await reloadWatch();
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "Those notes could not be saved.");
     } finally {
       setBusy("");
     }
@@ -154,6 +224,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
           {watch && watch.length > 0 ? <span className="cg-tab-count">{watch.length}</span> : null}
         </button>
       </div>
+      {actionError ? <p className="cg-alert" role="alert">{actionError}</p> : null}
       {tab === "targets" ? (
         <section className="cg-targets" aria-labelledby="cg-targets-title">
           <h3 id="cg-targets-title">My Targets</h3>
@@ -187,7 +258,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                       className={`cg-watch${item.postTimeAlert ? " is-on" : ""}`}
                       aria-pressed={item.postTimeAlert}
                       disabled={busy === item.id}
-                      onClick={() => void onWatch(entry, !item.postTimeAlert)}
+                      onClick={() => void onAlert(item, !item.postTimeAlert)}
                     >
                       {item.postTimeAlert ? "Alert on · day of and 10 min before post" : "Alert off · day of and 10 min before post"}
                     </button>
@@ -199,15 +270,20 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                           className="cg-status-btn"
                           aria-pressed={status === row.status}
                           disabled={busy === item.id}
-                          onClick={() => void onStatus(entry, row.status)}
+                          onClick={() => void onStatus(item, row.status)}
                         >
                           {row.label}
                         </button>
                       ))}
                     </div>
-                    <button type="button" className="cg-quiet-link" aria-expanded={notesOpen} onClick={() => setOpenNotes(notesOpen ? "" : item.id)}>
-                      Barn and vet notes
-                    </button>
+                    <div className="cg-pick-actions">
+                      <button type="button" className="cg-quiet-link" aria-expanded={notesOpen} onClick={() => setOpenNotes(notesOpen ? "" : item.id)}>
+                        Barn and vet notes
+                      </button>
+                      <button type="button" className="cg-quiet-link" disabled={busy === item.id} onClick={() => void onRemove(item)}>
+                        Remove
+                      </button>
+                    </div>
                     {notesOpen ? (
                       <div className="cg-notes">
                         <label>

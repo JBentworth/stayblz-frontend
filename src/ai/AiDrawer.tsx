@@ -95,11 +95,12 @@ export function AskStayblz() {
   const { pathname } = useLocation();
   const hidden = /^\/(messages|team-messages)\/[^/]+$/.test(pathname) || /^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname);
   const chatList = pathname === "/messages" || pathname === "/team-messages" || pathname.startsWith("/auctions/");
+  const compact = chatList || pathname === "/claim-game" || pathname.startsWith("/claim-game/");
   if (hidden || ai.drawer || ai.live !== true) return null;
   return (
-    <button type="button" className={`ai-ask gx-glass${chatList ? " is-compact" : ""}`} aria-label="Ask Stayblz AI" onClick={ai.openCopilot}>
+    <button type="button" className={`ai-ask gx-glass${compact ? " is-compact" : ""}`} aria-label="Ask Stayblz AI" onClick={ai.openCopilot}>
       <StayblzAiIcon size={28} />
-      {chatList ? null : "Ask Stayblz AI"}
+      {compact ? null : "Ask Stayblz AI"}
     </button>
   );
 }

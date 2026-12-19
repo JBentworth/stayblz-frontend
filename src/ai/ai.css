@@ -171,6 +171,12 @@
   padding: 0;
   gap: 0;
 }
+@media (max-width: 880px) {
+  .ai-ask.is-compact {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+  }
+}
 .ai-launch.is-chip {
   width: 44px;
   height: 44px;

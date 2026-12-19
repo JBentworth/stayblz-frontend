@@ -83,24 +83,45 @@ export function weekLabel(picks: WeeklyPicks | null): string {
   return from && to ? `${from} – ${to}` : "";
 }
 
+function labeled(label: string, text: string): string {
+  const value = text.trim();
+  if (!value) return "";
+  return value.toLowerCase().startsWith(label.toLowerCase()) ? value : `${label}: ${value}`;
+}
+
+function damRecord(entry: ClaimEntry): string {
+  return labeled("Dam's record", entry.firstDamText || entry.damBlackTypeText);
+}
+
+function ownRecord(entry: ClaimEntry): string {
+  return labeled("Own black type", entry.ownBlackTypeText);
+}
+
 export function whyPillsFor(entry: ClaimEntry): string[] {
-  if (entry.whyPills.length) return entry.whyPills.slice(0, 4);
-  const pills: string[] = [];
-  if (entry.earningsRatio != null) pills.push(`Earned ${entry.earningsRatio}× tag`);
-  if (entry.damBlackType) pills.push("Black-type dam");
-  if (entry.ownBlackType) pills.push("Own black type");
-  if (entry.salePriceUsd != null) pills.push(`Sold ${entry.salePriceUsd.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })}`);
-  if (entry.breeding === "breeding") pills.push("Breeding upside");
-  return pills.slice(0, 4);
+  const source = entry.whyPills.length
+    ? entry.whyPills
+    : [
+        entry.earningsRatio != null ? `Earned ${entry.earningsRatio}× tag` : "",
+        entry.damBlackType ? "Dam black type" : "",
+        entry.ownBlackType ? "Own black type" : "",
+        entry.salePriceUsd != null ? `Sold ${entry.salePriceUsd.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })}` : "",
+        entry.breeding === "breeding" ? "Breeding upside" : "",
+      ];
+  return source
+    .map((pill) => (/^black-type dam$/i.test(pill.trim()) ? "Dam black type" : pill.trim()))
+    .filter(Boolean)
+    .slice(0, 4);
 }
 
 export function scoutProse(entry: ClaimEntry): string[] {
   const brief = entry.scoutBrief;
+  const dam = damRecord(entry);
+  const own = ownRecord(entry);
   const parts = [
     brief?.summaryNotes ?? "",
     entry.whySummary || entry.whyValue,
-    entry.firstDamText || entry.damBlackTypeText,
-    entry.ownBlackTypeText,
+    own,
+    dam,
     entry.salesHistoryText || entry.saleNote,
     entry.recordLine,
     brief?.blackTypeNotes ?? "",
@@ -112,6 +133,8 @@ export function scoutProse(entry: ClaimEntry): string[] {
   return parts.flatMap((part) => {
     const textValue = part.trim();
     if (!textValue || seen.has(textValue)) return [];
+    if (dam && textValue === (entry.firstDamText || entry.damBlackTypeText).trim()) return [];
+    if (own && textValue === entry.ownBlackTypeText.trim()) return [];
     seen.add(textValue);
     return [textValue];
   });
