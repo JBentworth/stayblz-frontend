@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { claimApi } from "../../claim-game/api";
-import { DEFAULT_FILTERS, type ClaimEntry, type ClaimStatus } from "../../claim-game/parse";
+import { type ClaimEntry, type ClaimStatus } from "../../claim-game/parse";
 
 export default function ClaimStandouts() {
   const [status, setStatus] = useState<ClaimStatus | null>(null);
@@ -24,10 +24,9 @@ export default function ClaimStandouts() {
           setRows([]);
           return;
         }
-        const board = await claimApi.board(DEFAULT_FILTERS, "", { summaryOnly: true, limit: 10, offset: 0 });
+        const weekly = await claimApi.picks(20);
         if (!live) return;
-        const standouts = board?.standouts?.length ? board.standouts : (board ? board.valueTiers.flatMap((tier) => tier.entries).filter((entry) => entry.standout) : []);
-        setRows(standouts.slice(0, 3));
+        setRows((weekly?.picks ?? []).slice(0, 3));
       })
       .catch(() => {
         if (!live) return;
@@ -72,7 +71,7 @@ export default function ClaimStandouts() {
   if (!status.hasAccess && !status.complimentary) {
     return (
       <div className="gd-empty">
-        <p>Standouts from today's claiming races show here after Claim Game is on for this account.</p>
+        <p>This week's top value picks show here after Claim Game is on for this account.</p>
         <Link className="gd-btn" to="/claim-game">
           Open Claim Game
         </Link>
@@ -82,7 +81,7 @@ export default function ClaimStandouts() {
   if (!rows?.length) {
     return (
       <div className="gd-empty">
-        <p>No standouts are listed on today's board.</p>
+        <p>No weekly picks are listed yet.</p>
         <Link className="gd-btn" to="/claim-game">
           Open the board
         </Link>
@@ -95,7 +94,7 @@ export default function ClaimStandouts() {
         <li key={row.id}>
           <Link to="/claim-game">
             <strong>{row.horseName}</strong>
-            <small>{[row.track, row.raceNumber ? `Race ${row.raceNumber}` : "", row.tierLabel].filter(Boolean).join(" · ")}</small>
+            <small>{[row.track, row.raceNumber ? `Race ${row.raceNumber}` : "", row.claimingPrice != null ? `Claim $${row.claimingPrice.toLocaleString("en-US")}` : ""].filter(Boolean).join(" · ")}</small>
           </Link>
         </li>
       ))}

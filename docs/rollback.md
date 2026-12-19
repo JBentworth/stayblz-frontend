@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game weekly picks
+
+Added 2026-12-19 on top of main `a86b34a10d1cd9e14bf28d08260cc8cb3b5f5f14`. `/claim-game` shows the top 20 value picks of the week and a My Targets list. It asks `GET /api/claim-game/picks?limit=20`, and if that route is missing it ranks the top 20 from `GET /api/claim-game/board`. The old search, filters, price tiers, and load more are off this page. The claiming-value AI button stays off the board. There is no schema. To take it down, revert this pull request. Main before this update is `a86b34a10d1cd9e14bf28d08260cc8cb3b5f5f14`.
+
 ## Stayblz AI hub and one-tap drafts
 
 Added 2026-12-19 on top of main `3e97adccd1b9cb433aa0379bd2754560bd9aa422`. `/ai` opens four barn tools. Consent reads `hasConsent` or `consented`. Stallion Match shows ranked cards. Note-to-Invoice shows each line price and can save a draft invoice without sending it. Paddock meeting-note placeholders and the Claim Game claiming-value AI button are gone. Race Briefing stays on the race page. There is no schema. To take it down, revert this pull request. Main before this update is `3e97adccd1b9cb433aa0379bd2754560bd9aa422`.

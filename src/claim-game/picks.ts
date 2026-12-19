@@ -1,0 +1,118 @@
+import { addZoneDays, fmtDay, zoneDateInput } from "../appTime";
+import { pooledEntries, type ClaimBoard, type ClaimEntry } from "./parse";
+
+export type WeeklyPicks = {
+  picks: ClaimEntry[];
+  weekStart: string;
+  weekEnd: string;
+  updatedAt: string;
+  emptyReason: string;
+};
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** Top 20 from a published board: standouts first, then the highest stored value scores. */
+export function rankBoardPicks(board: ClaimBoard, limit = 20): ClaimEntry[] {
+  const listed = pooledEntries(board);
+  const standouts = (board.standouts.length ? board.standouts : listed.filter((entry) => entry.standout))
+    .slice()
+    .sort((left, right) => (left.standoutRank ?? 999) - (right.standoutRank ?? 999) || (left.sortIndex ?? 999) - (right.sortIndex ?? 999));
+  const seen = new Set<string>();
+  const ranked: ClaimEntry[] = [];
+  const push = (entry: ClaimEntry) => {
+    if (seen.has(entry.id) || ranked.length >= limit) return;
+    seen.add(entry.id);
+    ranked.push(entry);
+  };
+  standouts.forEach(push);
+  listed
+    .slice()
+    .sort((left, right) => (right.valueScore ?? -1) - (left.valueScore ?? -1) || (left.sortIndex ?? 999) - (right.sortIndex ?? 999))
+    .forEach(push);
+  return ranked;
+}
+
+export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => ClaimEntry | null): WeeklyPicks | null {
+  const obj = record(value);
+  const list = Array.isArray(value)
+    ? value
+    : obj
+      ? obj.picks ?? obj.entries ?? obj.horses ?? obj.items
+      : null;
+  if (!Array.isArray(list)) return null;
+  const picks = list.map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null).slice(0, 20);
+  return {
+    picks,
+    weekStart: obj ? text(obj.weekStart ?? obj.week_start ?? obj.from) : "",
+    weekEnd: obj ? text(obj.weekEnd ?? obj.week_end ?? obj.to) : "",
+    updatedAt: obj ? text(obj.updatedAt ?? obj.updated_at ?? obj.publishedAt ?? obj.published_at) : "",
+    emptyReason: obj ? text(obj.emptyReason ?? obj.empty_reason) : "",
+  };
+}
+
+function shortDay(day: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(day);
+  if (!match) return "";
+  return fmtDay(`${match[1]}-${match[2]}-${match[3]}`, { month: "short", day: "numeric" });
+}
+
+/** Week label from the API, else the race dates on the picks, else the next seven Utah days. */
+export function weekLabel(picks: WeeklyPicks | null): string {
+  const start = picks?.weekStart ? shortDay(picks.weekStart) : "";
+  const end = picks?.weekEnd ? shortDay(picks.weekEnd) : "";
+  if (start && end) return `${start} – ${end}`;
+  const dates = (picks?.picks ?? [])
+    .map((entry) => /^(\d{4}-\d{2}-\d{2})/.exec(entry.raceDate)?.[1] ?? "")
+    .filter(Boolean)
+    .sort();
+  if (dates.length) {
+    const first = shortDay(dates[0]);
+    const last = shortDay(dates[dates.length - 1]);
+    return first && last && first !== last ? `${first} – ${last}` : first;
+  }
+  const today = zoneDateInput();
+  const later = zoneDateInput(addZoneDays(Date.now(), 6));
+  const from = shortDay(today);
+  const to = shortDay(later);
+  return from && to ? `${from} – ${to}` : "";
+}
+
+export function whyPillsFor(entry: ClaimEntry): string[] {
+  if (entry.whyPills.length) return entry.whyPills.slice(0, 4);
+  const pills: string[] = [];
+  if (entry.earningsRatio != null) pills.push(`Earned ${entry.earningsRatio}× tag`);
+  if (entry.damBlackType) pills.push("Black-type dam");
+  if (entry.ownBlackType) pills.push("Own black type");
+  if (entry.salePriceUsd != null) pills.push(`Sold ${entry.salePriceUsd.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })}`);
+  if (entry.breeding === "breeding") pills.push("Breeding upside");
+  return pills.slice(0, 4);
+}
+
+export function scoutProse(entry: ClaimEntry): string[] {
+  const brief = entry.scoutBrief;
+  const parts = [
+    brief?.summaryNotes ?? "",
+    entry.whySummary || entry.whyValue,
+    entry.firstDamText || entry.damBlackTypeText,
+    entry.ownBlackTypeText,
+    entry.salesHistoryText || entry.saleNote,
+    entry.recordLine,
+    brief?.blackTypeNotes ?? "",
+    brief?.sireBookNotes ?? "",
+    brief?.crossNotes ?? "",
+    brief?.reEnteredNote ?? "",
+  ];
+  const seen = new Set<string>();
+  return parts.flatMap((part) => {
+    const textValue = part.trim();
+    if (!textValue || seen.has(textValue)) return [];
+    seen.add(textValue);
+    return [textValue];
+  });
+}

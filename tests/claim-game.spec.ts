@@ -73,6 +73,7 @@ const report = {
 async function install(page: Page, mode: "gate" | "pay" | "board" | "empty" | "comp" | "missing" | "pending") {
   const consentPosts: unknown[] = [];
   const patches: { id: string; body: unknown }[] = [];
+  const watchlist: Record<string, unknown>[] = [];
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -94,11 +95,19 @@ async function install(page: Page, mode: "gate" | "pay" | "board" | "empty" | "c
     if (path === "/api/claim-game/reports") {
       return route.fulfill({ json: { reports: mode === "board" || mode === "comp" ? [report] : [] } });
     }
+    if (path === "/api/claim-game/picks") {
+      return route.fulfill({ status: 404, json: { error: "Not found" } });
+    }
     if (path === "/api/claim-game/board") {
       return route.fulfill({ json: mode === "board" || mode === "comp" ? board : { tiers: [], totalEntries: 0, emptyReason: "Danny's first Claimers Report hasn't been published yet." } });
     }
     if (path === "/api/claim-game/profile") return route.fulfill({ json: { profile: {} } });
-    if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { watchlist: [] } });
+    if (path === "/api/claim-game/watchlist" && method === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      watchlist.push({ id: "watch-1", entryId: body.entryId, horseName: body.horseName, postTimeAlert: body.postTimeAlert !== false, notes: "", entry: { ...dannyEntry, ...body } });
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { watchlist } });
     if (path.startsWith("/api/claim-game/scout-briefs/") && method === "PATCH") {
       patches.push({ id: path.split("/").pop() ?? "", body: route.request().postDataJSON() });
       return route.fulfill({ json: { ok: true } });
@@ -163,7 +172,7 @@ test("the gate shows $99/month and records consent", async ({ page }) => {
   await page.getByRole("checkbox", { name: /I agree/ }).click();
   await unlock.click();
   await expect.poll(() => api.consentPosts).toEqual([{ accepted: true, consentVersion: "2026-12-18" }]);
-  await expect(page.getByRole("tab", { name: "Board" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Top 20 Picks" })).toBeVisible();
   await expect(page.locator(".cg-price")).toHaveCount(0);
 });
 
@@ -180,19 +189,17 @@ test("a missing card goes to billing and comes back to Claim Game", async ({ pag
 test("Danny's report is manageable and stays inside the viewport", async ({ page }) => {
   const api = await install(page, "board");
   await page.goto("/claim-game");
+  await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.getByText("Sample Claimer")).toBeVisible();
-  await expect(page.getByText("Scouted by Danny")).toBeVisible();
+  await expect(page.getByText("Black type through the sire. Risk is the optional claim.")).toBeVisible();
   await expect(page.getByText("Sample Sire × Sample Dam, by Sample Damsire")).toBeVisible();
   await expect(page.getByText("Not checked: sales, vet")).toBeVisible();
-  await expect(page.getByText(/42 \/ 310/)).toBeVisible();
   await expect(page.getByText("Panther Island")).toHaveCount(0);
   await expect(page.getByText("Stayblz Pro")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Filters" })).toBeVisible();
-  await page.getByRole("button", { name: "Shortlist", exact: true }).click();
-  await expect.poll(() => api.patches.length).toBe(1);
-  expect(api.patches[0]).toMatchObject({ id: "brief-1", body: { status: "shortlisted" } });
-  await page.getByRole("button", { name: "Track in Virtual Stayblz" }).click();
-  await expect(page.getByRole("link", { name: "In Virtual Stayblz" })).toHaveAttribute("href", /\/my-racing/);
+  await expect(page.getByRole("button", { name: "Filters" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Watch & Alert" }).click();
+  await expect(page.getByRole("button", { name: "Watching" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What's Included in Claim Game" })).toHaveCount(0);
   await page.getByRole("button", { name: "What's included" }).click();
   await expect(page.getByRole("heading", { name: "What's Included in Claim Game", level: 2 })).toBeVisible();
@@ -204,7 +211,7 @@ test("Danny's report is manageable and stays inside the viewport", async ({ page
 test("the first Danny report is not invented", async ({ page }) => {
   await install(page, "empty");
   await page.goto("/claim-game");
-  await expect(page.getByText("The next Value Claimers report will appear here once it is published.")).toBeVisible();
+  await expect(page.getByText("Danny's first Claimers Report hasn't been published yet.")).toBeVisible();
   await expect(page.getByText("Not published")).toHaveCount(0);
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("Sample Claimer")).toHaveCount(0);
@@ -215,7 +222,7 @@ test("complimentary access skips the paywall", async ({ page }) => {
   await install(page, "comp");
   await page.goto("/claim-game");
   await expect(page.getByText("Complimentary access")).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Board" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Top 20 Picks" })).toBeVisible();
   await expect(page.getByText("Sample Claimer")).toBeVisible();
   await expect(page.locator(".cg-price")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Unlock Claim Game" })).toHaveCount(0);

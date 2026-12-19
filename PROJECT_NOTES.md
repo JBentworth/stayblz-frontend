@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-19: `/claim-game` is a weekly board: Top 20 Value Picks of the Week and My Targets. Each pick shows the rank, claim tag, pedigree, race and claim-box details, why pills, the full scout brief, and risks or unchecked items. Watch & Alert uses the existing watchlist. Picks come from `GET /api/claim-game/picks?limit=20`. If that route is missing, the page ranks the top 20 from `/api/claim-game/board`. Overview shows the top 3 of those picks. The paywall, consent, and 402 handling stay. Prices stay off navigation.
 - 2026-12-19: Stayblz AI consent reads `hasConsent` or `consented`. `/ai` is a hub for Note-to-Invoice, Barn Copilot, Sale Hip Scout, and Stallion Match. Note-to-Invoice shows `unitCents` or `unitPriceCents` and can save a draft invoice without sending it. Stallion Match shows ranked cards with Open Stallion and Save Match. Race Briefing stays on the race page. Paddock meeting-note placeholders and the Claim Game claiming-value AI button are removed.
 - 2026-12-19: Hip Detail draws `GET /api/auction/hips/:id/catalog-page.pdf` inline with pdf.js on phones and desktop. A missing page says Catalog page not on file yet. Open original PDF stays as a fallback.
 - 2026-12-19: Sheet headers stay opaque and sit outside the scrolling body. Entries & Results gives meetings 20 seconds, and Try again aborts the previous request before it fetches again.

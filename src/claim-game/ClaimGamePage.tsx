@@ -65,7 +65,7 @@ export default function ClaimGamePage() {
           {complimentary && phase === "ready" ? <p className="cg-comp gx-glass">Complimentary access</p> : null}
         </div>
         <h1>Claim Game</h1>
-        {comingSoon ? null : <p className="cg-lede">Value Claimers, grouped by price, with a watchlist.</p>}
+        {comingSoon ? null : <p className="cg-lede">This week's value picks, with the reasons to claim and a place for your targets.</p>}
         {showBoard && status ? <IncludedToggle price={price} complimentary={status.complimentary} /> : null}
       </header>
       {phase === "loading" ? <p className="cg-status" role="status">Opening Claim Game…</p> : null}

@@ -195,6 +195,17 @@ export type ClaimEntry = {
   valueEntryId: string;
   standoutRank: number | null;
   sortIndex: number | null;
+  distance: string;
+  surface: string;
+  conditions: string;
+  purseUsd: number | null;
+  purseLabel: string;
+  programNumber: string;
+  claimBoxNote: string;
+  whyPills: string[];
+  whySummary: string;
+  firstDamText: string;
+  salesHistoryText: string;
 };
 
 export type ClaimReport = {
@@ -768,6 +779,31 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     valueEntryId,
     standoutRank: facts.standoutRank,
     sortIndex: facts.sortIndex,
+    ...raceExtras(flat, record(flat.value) ?? record(obj.value)),
+  };
+}
+
+function textList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => str(item)).filter(Boolean);
+}
+
+function raceExtras(flat: Record<string, unknown>, value: Record<string, unknown> | null) {
+  const race = record(value?.race) ?? record(flat.race);
+  const sales = record(value?.salesHistory) ?? record(value?.sales_history);
+  const pills = textList(flat.whyPills ?? flat.why_pills ?? value?.whyPills ?? value?.why_pills);
+  return {
+    distance: pick(flat, ["distance", "distanceText", "distance_text"]) || (race ? pick(race, ["distance", "distanceText"]) : ""),
+    surface: pick(flat, ["surface"]) || (race ? pick(race, ["surface"]) : ""),
+    conditions: pick(flat, ["conditions", "raceConditions", "race_conditions", "raceClass", "race_class"]) || (race ? pick(race, ["conditions", "raceClass"]) : ""),
+    purseUsd: num(flat.purseUsd ?? flat.purse_usd ?? flat.purse ?? race?.purseUsd ?? race?.purse),
+    purseLabel: pick(flat, ["purseLabel", "purse_label"]) || (race ? pick(race, ["purseLabel", "purse"]) : ""),
+    programNumber: pick(flat, ["programNumber", "program_number", "program", "postPosition", "post_position"]),
+    claimBoxNote: pick(flat, ["claimBoxNote", "claim_box_note", "claimCutoff", "claim_cutoff"]),
+    whyPills: pills,
+    whySummary: pick(flat, ["whySummary", "why_summary"]) || (value ? pick(value, ["whySummary", "why_summary"]) : ""),
+    firstDamText: pick(flat, ["firstDamText", "first_dam_text"]) || (value ? pick(value, ["firstDamText", "first_dam_text"]) : ""),
+    salesHistoryText: pick(flat, ["salesHistoryText", "sales_history_text"]) || (sales ? pick(sales, ["text", "summary", "line"]) : ""),
   };
 }
 
@@ -1619,6 +1655,17 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     valueEntryId: "",
     standoutRank: null,
     sortIndex: null,
+    distance: "",
+    surface: "",
+    conditions: "",
+    purseUsd: null,
+    purseLabel: "",
+    programNumber: "",
+    claimBoxNote: "",
+    whyPills: [],
+    whySummary: "",
+    firstDamText: "",
+    salesHistoryText: "",
   };
 }
 
