@@ -18,7 +18,7 @@ import type { OlderHorse } from "./formfavApi";
 const PAGE_SIZE = 20;
 /** FormFav has no North American greyhound racing, so the lists cover these two. */
 const LIST_CODES: { value: IndexCode; key: string; label: string }[] = [
-  { value: "gallops", key: "gallops", label: "Thoroughbreds" },
+  { value: "gallops", key: "gallops", label: "Gallops" },
   { value: "harness", key: "harness", label: "Harness" },
 ];
 export const codeLabel = (c: string) => LIST_CODES.find((x) => x.value === c)?.label ?? c;
@@ -289,7 +289,7 @@ export function HorseDialog({
               };
             })}
           />
-          <h3>FormFav career</h3>
+          <h3>Career</h3>
           <Career name={horse.name} code={horse.code} />
         </>
       )}
@@ -317,10 +317,10 @@ export function Career({ name, code }: { name: string; code: IndexCode }) {
         const pick = home.sort((a, b) => (b.lastRaceDate ?? "").localeCompare(a.lastRaceDate ?? ""))[0];
         setState({ id: pick?.id ?? null, done: true, error: "" });
       })
-      .catch((e) => !ctrl.signal.aborted && setState({ id: null, done: true, error: e instanceof Error ? e.message : "FormFav couldn't be reached." }));
+      .catch((e) => !ctrl.signal.aborted && setState({ id: null, done: true, error: e instanceof Error ? e.message : "Stayblz Racing Data couldn't be reached." }));
     return () => ctrl.abort();
   }, [name, code, attempt]);
-  if (!state.done) return <p className="sd-muted" role="status">Looking up {name} on FormFav…</p>;
+  if (!state.done) return <p className="sd-muted" role="status">Looking up {name}…</p>;
   if (state.error)
     return (
       <p className="cm-error" role="alert">
@@ -330,7 +330,7 @@ export function Career({ name, code }: { name: string; code: IndexCode }) {
         </button>
       </p>
     );
-  if (state.id === null) return <p className="sd-muted">FormFav has no US or Canada career record under this name.</p>;
+  if (state.id === null) return <p className="sd-muted">No US or Canada career record is on file under this name.</p>;
   return (
     <div className="sd-ff-career">
       <RunnerStatsView id={state.id} />

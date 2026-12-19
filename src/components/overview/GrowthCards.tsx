@@ -104,6 +104,7 @@ export function SinceLastVisit() {
           <span className="gd-growth-kicker">Since your last visit</span>
           <h2 id="gd-since-title">What's new</h2>
         </div>
+        {items.length > 0 ? <span className="gd-growth-count">{items.length}</span> : null}
         {items.length > 0 && (
           <button type="button" className="gd-btn" disabled={growth.busy === "visit"} onClick={() => void growth.caught()}>
             {growth.busy === "visit" ? "Saving…" : "Mark caught up"}

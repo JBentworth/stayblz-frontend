@@ -1,5 +1,9 @@
 # Rollback
 
+## P1 and P2 QA cleanup
+
+Added 2026-12-19 on top of main `bbdcc5d0580317edb655f829dfd4a1c36d60d25f`. Race Briefing rows keep the date and race name on separate lines. My Racing shows the horse's breed. Dashboard activity rows are unique, the count matches the list, and stakes are not abbreviated as S. Stakes. Horse workouts stop on an honest empty state, scrape notes stay hidden, and repeated headings are gone. Nominations Shop cards name the track and year once. Stayblz Data copy says Stayblz Racing Data. `/notifications` opens notification settings. A saved race card uses a quiet timestamp note. Barn Copilot leads with guided barn workflows, keeps the drawer header below the status bar, and does not repeat its title. There is no schema. To take it down, revert this pull request. Main before this update is `bbdcc5d0580317edb655f829dfd4a1c36d60d25f`.
+
 ## P0 QA fixes
 
 Added 2026-12-19 on top of main `fce7472e473335f337e08d8cce3cfbedb2376113`. Claim Game and dashboard section 03 ask for a slim board page and still read the current full board. Scout notes read the summary from the brief, the value object, or the entry. `/claim-game` shows standouts and horses before the filter panel. `/status` says Service degraded when the page is showing errors or severe delay. A sale catalog with no hip rows shows one note, and the hips request uses the API's first page. The Google button uses an integer width. There is no schema. To take it down, revert this pull request. Main before this update is `fce7472e473335f337e08d8cce3cfbedb2376113`.

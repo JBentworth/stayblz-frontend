@@ -194,8 +194,10 @@
 }
 .ai-race {
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
   width: 100%;
+  min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--gx-border-strong);
   border-radius: 16px;
@@ -205,9 +207,16 @@
   font-weight: 650;
   text-align: left;
   cursor: pointer;
-  overflow-wrap: anywhere;
+  overflow: hidden;
 }
-.ai-race span { min-width: 0; }
+.ai-race span {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.ai-race .ai-micro { letter-spacing: 0.08em; }
 .ai-field { display: grid; gap: 6px; min-width: 0; }
 .ai-field input,
 .ai-field textarea {
@@ -304,12 +313,53 @@
   display: grid;
   align-content: start;
   gap: 14px;
-  padding: max(16px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
   border-radius: 0;
   border-right: 0;
 }
-.ai-drawer-head { justify-content: space-between; }
-.ai-drawer .ai-card { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.ai-drawer-head {
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-bottom: 8px;
+  background: color-mix(in srgb, var(--gx-surface-strong) 88%, transparent);
+}
+.ai-drawer .ai-card,
+.ai-drawer .ai-result {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ai-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.ai-guide { display: grid; gap: 8px; min-width: 0; }
+.ai-guide-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--gx-surface-strong) 78%, transparent);
+  color: var(--gx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ai-guide-card span,
+.ai-guide-card small { color: var(--gx-text-2); font-weight: 500; }
+.ai-guide-card[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--gx-border-strong); }
+.ai-horse-pick { display: grid; gap: 8px; min-width: 0; }
 
 .sc-actions .ai-launch,
 .st-head-actions .ai-launch { flex: 1 1 auto; justify-content: center; }

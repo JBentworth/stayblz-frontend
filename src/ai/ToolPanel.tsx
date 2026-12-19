@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { aiApi } from "./api";
+import BarnCopilot from "./BarnCopilot";
 import RacePicker from "./RacePicker";
 import { raceBriefingBody, raceContext, raceContextLine } from "./raceBrief";
 import {
@@ -149,11 +150,13 @@ export default function ToolPanel({
   onApply,
   onPayment,
   onUsage,
+  inDrawer = false,
 }: {
   tool: ToolId;
   prefill: Record<string, string>;
   configured: boolean | null;
   showTabs?: boolean;
+  inDrawer?: boolean;
   onTool?: (tool: ToolId) => void;
   onApply?: (result: AiResult) => void;
   onPayment: () => void;
@@ -252,6 +255,30 @@ export default function ToolPanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (tool === "barn-copilot") {
+    return (
+      <>
+        {showTabs ? (
+          <div className="ai-tabs" role="tablist" aria-label="Stayblz AI tools">
+            {TOOLS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={item.id === tool}
+                className={item.id === tool ? "is-on" : undefined}
+                onClick={() => onTool?.(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <BarnCopilot configured={configured} inDrawer={inDrawer} onPayment={onPayment} onUsage={onUsage} />
+      </>
+    );
   }
 
   return (

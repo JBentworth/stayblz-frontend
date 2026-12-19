@@ -194,6 +194,7 @@ export default function App() {
         <Route path="/updates" element={<Updates />} />
         <Route path="/updates/:slug" element={<UpdatePost />} />
         <Route path="/updates/manage/*" element={<AskToLogIn />} />
+        <Route path="/notifications" element={<AskToLogIn />} />
         <Route path="/bulletin" element={<Navigate to="/updates" replace />} />
         <Route path="/auth/confirm" element={<AuthConfirm />} />
         <Route path="/auth/not-me" element={<NotMe />} />
@@ -277,6 +278,7 @@ export default function App() {
         <Route path="/account/security" element={<AccountSecurity />} />
         <Route path="/account/preferences" element={<AccountPreferences />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
+        <Route path="/notifications" element={<Navigate to="/account/notifications" replace />} />
         <Route path="/account/horses" element={<MyHorses />} />
         <Route path="/nominations" element={<NominationsOn><MySchedule /></NominationsOn>} />
         <Route path="/nominations/tracks/:slug" element={<NominationsOn><NominationTrack /></NominationsOn>} />

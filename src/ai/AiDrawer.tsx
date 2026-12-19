@@ -80,6 +80,7 @@ export default function AiDrawer() {
             onApply={onApply}
             onPayment={ai.goToBilling}
             onUsage={ai.noteUsage}
+            inDrawer
           />
         )}
       </aside>

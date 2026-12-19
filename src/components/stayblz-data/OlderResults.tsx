@@ -15,9 +15,9 @@ export { olderHorseFacts };
  */
 
 export const OLDER_MIN = 3;
-export const HISTORY_NOTE = "Stayblz keeps race-by-race results from Oct 26, 2026 for a year; FormFav itself keeps about 30 days.";
+export const HISTORY_NOTE = "Stayblz keeps race-by-race results from Oct 26, 2026 for a year. Older race data covers about 30 days.";
 const longDay = (iso: string | null | undefined) => (iso ? dateLabel(iso.slice(0, 10), "short") : null);
-const CODE_LABEL: Record<IndexCode, string> = { gallops: "Thoroughbred", harness: "Harness" };
+const CODE_LABEL: Record<IndexCode, string> = { gallops: "Gallops", harness: "Harness" };
 
 type Older<T> = { rows: T[] | null; error: string };
 /** Older matches for `q` (3+ letters; the caller debounces). Late answers for an earlier search are dropped. */
@@ -58,9 +58,9 @@ export function OlderHorses({ q, codes, onOpen }: { q: string; codes: IndexCode[
           {rows.map((h) => (
             <div key={`${h.source}|${h.key}|${h.runnerId ?? ""}`}>
               <button type="button" className="sd-card gx-glass sd-ff-row sd-older-card" onClick={() => onOpen(h)}>
-                <span className="sd-track">{h.source === "history" ? "Stayblz history" : "FormFav profile"}</span>
+                <span className="sd-track">{h.source === "history" ? "Stayblz history" : "Race profile"}</span>
                 <strong className="sd-title">{h.name}</strong>
-                <span className="sd-facts">{olderHorseFacts(h).replace(/^(Stayblz history|FormFav profile) · /, "")}</span>
+                <span className="sd-facts">{olderHorseFacts(h).replace(/^(Stayblz history|Race profile) · /, "")}</span>
               </button>
             </div>
           ))}
@@ -78,7 +78,7 @@ export function OlderPeople({ kind, q, onOpen }: { kind: "jockey" | "trainer"; q
     <section className="sd-older" aria-label={`Older ${noun}`}>
       <header className="sd-older-head">
         <h3>Older {noun}</h3>
-        <p>Not seen in US or Canada racing in the last 30 days. FormFav doesn't say where its people ride, so those are marked.</p>
+        <p>Not seen in US or Canada racing in the last 30 days. Where a person rides is not confirmed, so those are marked.</p>
       </header>
       {error ? (
         <p className="cm-error" role="status">{error}</p>
@@ -91,7 +91,7 @@ export function OlderPeople({ kind, q, onOpen }: { kind: "jockey" | "trainer"; q
           {rows.map((p) => (
             <div key={`${p.source}|${p.key}`}>
               <button type="button" className="sd-card gx-glass sd-ff-row sd-older-card" onClick={() => onOpen(p)}>
-                <span className="sd-track">{p.source === "history" ? "Stayblz history" : "FormFav · country not confirmed"}</span>
+                <span className="sd-track">{p.source === "history" ? "Stayblz history" : "Country not confirmed"}</span>
                 <strong className="sd-title">{p.name}</strong>
                 <span className="sd-facts">
                   {[
@@ -100,7 +100,7 @@ export function OlderPeople({ kind, q, onOpen }: { kind: "jockey" | "trainer"; q
                     p.lastDate ? `last ${longDay(p.lastDate)}` : null,
                   ]
                     .filter(Boolean)
-                    .join(" · ") || "FormFav search result"}
+                    .join(" · ") || "Race search result"}
                 </span>
               </button>
             </div>
@@ -116,7 +116,7 @@ export function OlderHorseDialog({ horse, onClose }: { horse: OlderHorse; onClos
   return (
     <DetailShell label={horse.name} onClose={onClose}>
       <header className="sd-detail-head">
-        <span className="sd-track">FormFav profile · {CODE_LABEL[horse.code]}{horse.country ? ` · ${regionName(horse.country.slice(0, 2))}` : ""}</span>
+        <span className="sd-track">Race profile · {CODE_LABEL[horse.code]}{horse.country ? ` · ${regionName(horse.country.slice(0, 2))}` : ""}</span>
         <h2>{horse.name}</h2>
         <p className="sd-facts">
           {[horse.lastDate ? `Last raced ${longDay(horse.lastDate)}` : "No recent race date", horse.starts ? `${horse.starts} career starts` : null].filter(Boolean).join(" · ")}
@@ -132,13 +132,13 @@ export function OlderHorseDialog({ horse, onClose }: { horse: OlderHorse; onClos
         </p>
         <AddToVirtualButton target={{ formfav: { name: horse.name, code: horse.code, runnerId: horse.runnerId ?? null } }} name={horse.name} />
       </header>
-      <h3>FormFav career</h3>
+      <h3>Career</h3>
       {horse.runnerId ? (
         <div className="sd-ff-career">
           <RunnerStatsView id={horse.runnerId} />
         </div>
       ) : (
-        <p className="sd-muted">FormFav has no career record for this horse.</p>
+        <p className="sd-muted">No career record is on file for this horse.</p>
       )}
     </DetailShell>
   );

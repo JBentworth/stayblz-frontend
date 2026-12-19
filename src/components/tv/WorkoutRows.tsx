@@ -288,7 +288,7 @@ function WorkoutRail({ title, workouts, onOpen, compact = false }: { title: stri
   }
   return (
     <div className="wk-row">
-      <h3>{title}</h3>
+      {title ? <h3>{title}</h3> : null}
       <div className="wk-rail-wrap">
         {wide && !compact && workouts.length > 1 && (
           <button type="button" className="wk-arrow" aria-label={`Previous ${title}`} disabled={!edges.start} onClick={() => nudge(-1)}>‹</button>
@@ -685,12 +685,21 @@ export function WorkoutPlayer({ workout, queue = [], onClose, onChange }: { work
 export function HorseWorkouts({ horseId, horseName }: { horseId: string; horseName: string; mine?: boolean }) {
   const [clips, setClips] = useState<Workout[] | null>(null);
   const [open, setOpen] = useState<Workout | null>(null);
+  const [late, setLate] = useState(false);
   useEffect(() => {
     let live = true;
+    setClips(null);
+    setLate(false);
+    const timer = window.setTimeout(() => {
+      if (live) setLate(true);
+    }, 8000);
     api.get<unknown>(`/api/horses/${horseId}/workouts`).then((body) => {
       if (live) setClips(readList(body));
-    }).catch(() => live && setClips([]));
-    return () => { live = false; };
+    }).catch(() => live && setClips([])).finally(() => window.clearTimeout(timer));
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
   }, [horseId]);
   return (
     <section className="wk wk-horse gx-glass" id="horse-workouts" aria-labelledby="horse-workouts-title">
@@ -700,9 +709,10 @@ export function HorseWorkouts({ horseId, horseName }: { horseId: string; horseNa
         <Link to="/tv?tab=workouts">All workouts</Link>
         <AlertBell kind="horse" targetId={horseId} label={horseName}>Alert me when {horseName} has a new workout</AlertBell>
       </div>
-      {clips === null && <p role="status">Loading workouts…</p>}
+      {clips === null && !late && <p role="status">Loading workouts…</p>}
+      {clips === null && late && <p role="status">Workouts are taking longer than usual. Nothing is listed until they arrive.</p>}
       {clips && !clips.length && <p>No workouts yet. We'll alert you when one posts.</p>}
-      {!!clips?.length && <WorkoutRail title={`${horseName}'s works`} workouts={clips.filter((clip) => (!clip.horseName || clip.horseName === horseName) && (!clip.horseId || clip.horseId === horseId))} onOpen={setOpen} />}
+      {!!clips?.length && <WorkoutRail title="" workouts={clips.filter((clip) => (!clip.horseName || clip.horseName === horseName) && (!clip.horseId || clip.horseId === horseId))} onOpen={setOpen} />}
       {open && <WorkoutPlayer workout={open} queue={clips ?? []} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );

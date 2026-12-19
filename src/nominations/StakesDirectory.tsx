@@ -227,7 +227,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
       if (!slug) continue;
       const current = map.get(slug) ?? { slug, name: race.trackName || "Track", state: race.state, count: 0, preview: [] };
       current.count += 1;
-      if (current.preview.length < 3) current.preview.push(race.year != null ? `${race.name} ${race.year}` : race.name);
+      if (current.preview.length < 3) current.preview.push(race.year != null && !race.name.includes(String(race.year)) ? `${race.name} ${race.year}` : race.name);
       map.set(slug, current);
     }
     return [...map.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
@@ -344,15 +344,14 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
             {featured.map((race) => (
               <article key={race.id} className="nom-feature gx-glass nom-stake-card">
                 <Link to={`/nominations/races/${race.id}`}>
-                  <TrackHero
+                    <TrackHero
                     slug={race.trackSlug}
-                    name={race.trackName || race.name}
+                    name={race.trackName || "Track"}
                     state={race.state}
-                    raceName={race.name}
                     seed={race.id}
                     credits={false}
                     mark={false}
-                    overlay={heroOverlay(dreamFromSummary(race))}
+                    overlay={{ purse: heroOverlay(dreamFromSummary(race)).purse, purseLabel: heroOverlay(dreamFromSummary(race)).purseLabel, grade: race.grade, due: heroOverlay(dreamFromSummary(race)).due }}
                     priority={featured[0]?.id === race.id}
                   />
                 </Link>
@@ -397,9 +396,8 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
                         slug={race.trackSlug}
                         name={race.trackName || open.name}
                         state={race.state}
-                        raceName={race.name}
                         seed={race.id}
-                        overlay={heroOverlay(dreamFromSummary(race))}
+                        overlay={{ purse: heroOverlay(dreamFromSummary(race)).purse, purseLabel: heroOverlay(dreamFromSummary(race)).purseLabel, grade: race.grade, due: heroOverlay(dreamFromSummary(race)).due }}
                       />
                     </Link>
                     {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}

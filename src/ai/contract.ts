@@ -9,7 +9,7 @@ export const TOOLS = [
     id: "barn-copilot",
     label: "Barn Copilot",
     endpoint: "/api/ai/barn-copilot",
-    summary: "Ask about a horse, the barn, or the books. The answer uses only what you send and what Stayblz already stores.",
+    summary: "Draft a barn note from entries, invoices, nomination deadlines, or a horse Stayblz already tracks.",
   },
   {
     id: "sale-hip",
