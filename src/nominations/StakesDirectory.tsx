@@ -208,25 +208,39 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return [...counts.entries()].sort((a, b) => (STATE_NAMES[a[0]] || a[0]).localeCompare(STATE_NAMES[b[0]] || b[0]));
   }, [races]);
 
-  const shown = (races ?? []).filter((race) => {
-    if (state && race.state !== state) return false;
-    if (track && race.trackSlug !== track && race.trackId !== track) return false;
-    if (onlyFits && race.payable !== false && !fits[race.id]) return false;
-    return true;
-  });
+  const shown = useMemo(() => {
+    const rows = (races ?? []).filter((race) => {
+      if (state && race.state !== state) return false;
+      if (track && race.trackSlug !== track && race.trackId !== track) return false;
+      if (onlyFits && race.payable !== false && !fits[race.id]) return false;
+      return true;
+    });
+    return rows.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999") || a.name.localeCompare(b.name));
+  }, [races, state, track, onlyFits, fits]);
 
   const tracks = useMemo(() => {
     const pool = (races ?? []).filter((race) => !state || race.state === state);
-    const map = new Map<string, { slug: string; name: string; state: string; count: number }>();
-    for (const race of pool) {
+    const map = new Map<string, { slug: string; name: string; state: string; count: number; preview: string[] }>();
+    const ordered = [...pool].sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999") || a.name.localeCompare(b.name));
+    for (const race of ordered) {
       const slug = race.trackSlug || race.trackId;
       if (!slug) continue;
-      const current = map.get(slug) ?? { slug, name: race.trackName || "Track", state: race.state, count: 0 };
+      const current = map.get(slug) ?? { slug, name: race.trackName || "Track", state: race.state, count: 0, preview: [] };
       current.count += 1;
+      if (current.preview.length < 3) current.preview.push(race.year != null ? `${race.name} ${race.year}` : race.name);
       map.set(slug, current);
     }
     return [...map.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }, [races, state]);
+
+  const yearGroups = useMemo(() => {
+    const map = new Map<string, RaceSummary[]>();
+    for (const race of shown) {
+      const key = race.year != null ? String(race.year) : "";
+      map.set(key, [...(map.get(key) ?? []), race]);
+    }
+    return [...map.entries()];
+  }, [shown]);
 
   const open = tracks.find((item) => item.slug === track) ?? null;
   const featured = useMemo(() => {
@@ -328,20 +342,23 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
           <h2>Featured stakes</h2>
           <div className={`nom-featured${featured.length > 1 ? " is-many" : ""}`}>
             {featured.map((race) => (
-              <Link key={race.id} className="nom-feature gx-glass" to={`/nominations/races/${race.id}`}>
-                <TrackHero
-                  slug={race.trackSlug}
-                  name={race.trackName || race.name}
-                  state={race.state}
-                  raceName={race.name}
-                  seed={race.id}
-                  credits={false}
-                  mark={false}
-                  overlay={heroOverlay(dreamFromSummary(race))}
-                  priority={featured[0]?.id === race.id}
-                />
+              <article key={race.id} className="nom-feature gx-glass nom-stake-card">
+                <Link to={`/nominations/races/${race.id}`}>
+                  <TrackHero
+                    slug={race.trackSlug}
+                    name={race.trackName || race.name}
+                    state={race.state}
+                    raceName={race.name}
+                    seed={race.id}
+                    credits={false}
+                    mark={false}
+                    overlay={heroOverlay(dreamFromSummary(race))}
+                    priority={featured[0]?.id === race.id}
+                  />
+                </Link>
                 {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
-              </Link>
+                <StakeDream race={dreamFromSummary(race)} compact shop onHero />
+              </article>
             ))}
           </div>
         </div>
@@ -369,24 +386,29 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
           <p className="nom-countline">
             {open.count === 1 ? `1 ${breedName} stake` : `${open.count} ${breedName} stakes`}
           </p>
-          <ol className="nom-list">
-            {shown.map((race) => (
-              <li key={race.id} className="nom-card gx-glass nom-stake-card">
-                <Link to={`/nominations/races/${race.id}`}>
-                  <TrackHero
-                    slug={race.trackSlug}
-                    name={race.trackName || open.name}
-                    state={race.state}
-                    raceName={race.name}
-                    seed={race.id}
-                    overlay={heroOverlay(dreamFromSummary(race))}
-                  />
-                </Link>
-                {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
-                <StakeDream race={dreamFromSummary(race)} compact onHero />
-              </li>
-            ))}
-          </ol>
+          {yearGroups.map(([year, items]) => (
+            <section key={year || "undated"} className="nom-year-group" aria-label={year ? `${year} stakes` : "Stakes with year TBA"}>
+              {yearGroups.length > 1 ? <h2>{year ? `${year} stakes` : "Year TBA"}</h2> : null}
+              <ol className="nom-list">
+                {items.map((race) => (
+                  <li key={race.id} className="nom-card gx-glass nom-stake-card">
+                    <Link to={`/nominations/races/${race.id}`}>
+                      <TrackHero
+                        slug={race.trackSlug}
+                        name={race.trackName || open.name}
+                        state={race.state}
+                        raceName={race.name}
+                        seed={race.id}
+                        overlay={heroOverlay(dreamFromSummary(race))}
+                      />
+                    </Link>
+                    {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
+                    <StakeDream race={dreamFromSummary(race)} compact shop onHero />
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
           <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setAlerts(true)}>
             Alert me
           </button>
@@ -402,6 +424,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
                   <button type="button" className="nom-track-card gx-glass" onClick={() => setParams((current) => write(current, { track: item.slug }), { replace: true })}>
                     <TrackHero slug={item.slug} name={item.name} state={STATE_NAMES[item.state] || item.state} credits={false} />
                     <span className="nom-countline">{item.count === 1 ? "1 stake" : `${item.count} stakes`}</span>
+                    {item.preview.length ? <span className="nom-track-preview">{item.preview.join(" · ")}</span> : null}
                   </button>
                 </li>
               ))}

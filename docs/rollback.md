@@ -1,5 +1,9 @@
 # Rollback
 
+## Shop stakes show year and race information
+
+Added 2026-12-19 on top of main `9b8269f06abd97d44d6c6b61ac6936f338d63ab9`. `/nominations?tab=shop` names each stake with its year, track, and grade, and lists purse, distance, trials, finals, eligibility, and the payment schedule from `GET /api/nominations/races`. Missing figures stay TBA. There is no schema. To take it down, revert this pull request. Main before this update is `9b8269f06abd97d44d6c6b61ac6936f338d63ab9`.
+
 ## Google sign-in content security policy
 
 Added 2026-12-19 on top of main `fa80b8bd4dcc8a731a7bb7178e467b9e2acd9d9d`. The page policy allows Google Identity Services: `https://accounts.google.com/gsi/client` on scripts, `https://accounts.google.com/gsi/` on frames and connections, and `https://accounts.google.com/gsi/style` on styles. Cross-Origin-Opener-Policy is `same-origin-allow-popups` so the Google popup can answer. Profile photos stay inside Google's frame, so `img-src` is unchanged. There is no schema. To take it down, revert this pull request. Main before this update is `fa80b8bd4dcc8a731a7bb7178e467b9e2acd9d9d`.

@@ -40,8 +40,32 @@ const races = [
     sex: [],
     summary: "3 & up",
     formUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
+    officialPageUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
+    trialsText: "Trials: April 26, 2026",
+    finalsText: "Friday July 24, 2026",
+    eligibilityNote: "Open to nominated horses, 3-year-olds and up.",
     track: { id: "la", name: "Los Alamitos", slug: "los-alamitos", state: "CA" },
     nextDeadline: { id: "d1", kind: "sustaining", label: "Sustaining payment", dueOn: due, amountCents: 250000 },
+    deadlines: [
+      { id: "d1", kind: "sustaining", label: "Sustaining payment", dueOn: due, amountCents: 250000 },
+      { id: "d1b", kind: "original_nomination", label: "Original nomination", dueOn: denverPlus(4), amountCents: 50000, dueNote: "Postmark" },
+      { id: "d1c", kind: "sustaining", label: "Second sustaining", dueOn: denverPlus(40), amountCents: 250000 },
+      { id: "d1d", kind: "entry", label: "Entry fee", dueOn: denverPlus(80), amountCents: 100000 },
+    ],
+  }),
+  race({
+    id: "champ-2026",
+    name: "Champion of Champions",
+    year: 2026,
+    breed: "quarter_horse",
+    grade: "G1",
+    state: "CA",
+    purseCents: 200000000,
+    distance: "440 yards",
+    trialsText: "Trials: TBA",
+    finalsText: "",
+    track: { id: "la", name: "Los Alamitos", slug: "los-alamitos", state: "CA" },
+    nextDeadline: { id: "d1y", kind: "sustaining", label: "Sustaining payment", dueOn: denverPlus(2), amountCents: 250000 },
   }),
   race({
     id: "ed-burke",
@@ -192,6 +216,8 @@ async function install(page: Page, options: { horses?: { breed: string }[]; pay?
           distance: "440 yards",
           summary: "3 & up",
           eligibilityNote: "Open to nominated horses, 3-year-olds and up.",
+          trialsText: "Trials: April 26, 2026",
+          finalsText: "Friday July 24, 2026",
           eligibility: { breed: "quarter_horse", sexes: [], ageMin: 3, ageMax: null, summary: "3 & up" },
           purseAddedCents: 200000000,
           formUrl: "https://www.losalamitos.com/Racing/Stakes.aspx",
@@ -249,6 +275,9 @@ test("stakes stay split by breed and a stake is three taps", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Quarter Horse" })).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/breed=quarter_horse/);
   await expect(page.getByText("Champion of Champions").first()).toBeVisible();
+  await expect(page.getByText("2027").first()).toBeVisible();
+  await expect(page.getByText("$2,000,000 added").first()).toBeVisible();
+  await expect(page.getByText("Trials: April 26, 2026").first()).toBeVisible();
   await expect(page.getByText("Kentucky Derby")).toHaveCount(0);
   await expect(page.getByText("Unsorted Stakes")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Featured stakes" })).toBeVisible();
@@ -273,18 +302,30 @@ test("stakes stay split by breed and a stake is three taps", async ({ page }) =>
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Quarter Horse" }).click();
   await page.getByRole("button", { name: /Los Alamitos/ }).click();
-  await expect(page.getByRole("link", { name: "Champion of Champions" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Champion of Champions" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2026 stakes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2027 stakes" })).toBeVisible();
+  await expect(page.getByText("Trials: TBA")).toBeVisible();
+  await expect(page.getByText("Friday July 24, 2026")).toBeVisible();
+  await expect(page.getByText("Open to nominated horses, 3-year-olds and up.").first()).toBeVisible();
   await expect(page.getByText("Heritage Place Futurity")).toHaveCount(0);
+  await page.getByRole("button", { name: "+1 more" }).click();
+  await expect(page.getByText("Entry fee")).toBeVisible();
   await shot(page, "nominations-stakes-track-390");
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-stakes-track-1440");
   await page.setViewportSize({ width: 390, height: 844 });
 
-  await page.getByRole("link", { name: "Champion of Champions" }).click();
-  await expect(page.getByRole("heading", { name: "Champion of Champions" })).toBeVisible();
+  await page.getByRole("region", { name: "2027 stakes" }).getByRole("link", { name: "View details" }).first().click();
+  await expect(page).toHaveURL(/\/nominations\/races\/champ$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Champion of Champions" })).toBeVisible();
+  await expect(page.getByText("2027").first()).toBeVisible();
   await expect(page.getByText("$2,000,000")).toBeVisible();
   await expect(page.getByText("Sustaining due in 12 days")).toBeVisible();
   await expect(page.getByText("3 & up · 440 yds")).toBeVisible();
+  await expect(page.getByText("Trials: April 26, 2026")).toBeVisible();
+  await expect(page.getByText("Friday July 24, 2026")).toBeVisible();
+  await expect(page.getByText("Open to nominated horses, 3-year-olds and up.")).toBeVisible();
   await expect(page.getByText("Colt, Gelding")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Nominate & pay" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Pay", exact: true })).toHaveClass(/nom-btn-quiet/);
@@ -347,4 +388,20 @@ test("an empty stakes search offers to clear the filters", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator(".nom-stakes").getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByText("Champion of Champions").first()).toBeVisible();
+});
+
+test("shop cards stay inside the viewport at phone and desktop widths", async ({ page }) => {
+  await ready(page);
+  await install(page);
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/nominations?tab=shop&breed=quarter_horse&state=CA&track=los-alamitos");
+    await expect(page.getByText("Champion of Champions").first()).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `overflow at ${width}px`).toBeLessThanOrEqual(1);
+    const taps = await page.locator(".nom-stake-card .nom-btn, .nom-stake-card a.nom-btn").evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().height),
+    );
+    expect(taps.every((height) => height >= 44)).toBe(true);
+  }
 });
