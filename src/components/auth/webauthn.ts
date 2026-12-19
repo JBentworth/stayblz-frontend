@@ -14,7 +14,6 @@ export type SavedPasskey = {
 };
 
 const PASSKEY_ID = /^[\w-]{1,128}$/;
-const CHALLENGE_ID = /^[\w.-]{8,200}$/;
 
 export function deviceSignInLabel(): string {
   if (typeof navigator === "undefined") return "Sign in with this device";
@@ -95,12 +94,13 @@ function descriptors(value: unknown): PublicKeyCredentialDescriptor[] {
   return out;
 }
 
-function readChallenge(body: unknown, fallback: string): { challengeId: string; options: Record<string, unknown> } {
+function readOptions(body: unknown, fallback: string): Record<string, unknown> {
   if (!body || typeof body !== "object") throw new Error(fallback);
-  const raw = body as { challengeId?: unknown; options?: unknown };
-  if (typeof raw.challengeId !== "string" || !CHALLENGE_ID.test(raw.challengeId)) throw new Error(fallback);
-  if (!raw.options || typeof raw.options !== "object") throw new Error(fallback);
-  return { challengeId: raw.challengeId, options: raw.options as Record<string, unknown> };
+  const options = (body as { options?: unknown }).options;
+  if (!options || typeof options !== "object") throw new Error(fallback);
+  const record = options as Record<string, unknown>;
+  if (typeof record.challenge !== "string" || !record.challenge) throw new Error(fallback);
+  return record;
 }
 
 function credentialJSON(credential: PublicKeyCredential) {
@@ -140,7 +140,8 @@ export function readPasskey(value: unknown): SavedPasskey | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;
   if (typeof row.id !== "string" || !PASSKEY_ID.test(row.id)) return null;
-  const label = typeof row.label === "string" && row.label.trim() ? row.label.trim().slice(0, 80) : "This device";
+  const named = typeof row.name === "string" && row.name.trim() ? row.name : typeof row.label === "string" ? row.label : "";
+  const label = named.trim() ? named.trim().slice(0, 80) : "This device";
   return {
     id: row.id,
     label,
@@ -163,12 +164,11 @@ const signInFailed = "Device sign-in didn't finish. Try again, or use your email
 const saveFailed = "This device couldn't be saved. Try again.";
 
 export async function signInWithPasskey(remember: boolean): Promise<{ user: User; token?: string }> {
-  const started = await api.post<unknown>("/api/auth/passkeys/options", { remember });
-  const { challengeId, options } = readChallenge(started, "Stayblz couldn't start device sign-in.");
-  const challenge = typeof options.challenge === "string" ? options.challenge : "";
+  const started = await api.post<unknown>("/api/auth/passkeys/login/options", {});
+  const options = readOptions(started, "Stayblz couldn't start device sign-in.");
   let challengeBytes: ArrayBuffer;
   try {
-    challengeBytes = bufferFromBase64url(challenge);
+    challengeBytes = bufferFromBase64url(options.challenge as string);
   } catch {
     throw new Error("Stayblz couldn't start device sign-in.");
   }
@@ -183,8 +183,7 @@ export async function signInWithPasskey(remember: boolean): Promise<{ user: User
     },
   })) as PublicKeyCredential | null;
   if (!credential) throw new Error("Device sign-in was cancelled.");
-  const answer = await api.post<{ user?: User; token?: string }>("/api/auth/passkeys/verify", {
-    challengeId,
+  const answer = await api.post<{ user?: User; token?: string }>("/api/auth/passkeys/login/verify", {
     remember,
     credential: credentialJSON(credential),
   });
@@ -194,7 +193,7 @@ export async function signInWithPasskey(remember: boolean): Promise<{ user: User
 
 export async function registerPasskey(label: string): Promise<SavedPasskey> {
   const started = await api.post<unknown>("/api/auth/passkeys/register/options", {});
-  const { challengeId, options } = readChallenge(started, saveFailed);
+  const options = readOptions(started, saveFailed);
   const user = options.user && typeof options.user === "object" ? (options.user as Record<string, unknown>) : null;
   const rp = options.rp && typeof options.rp === "object" ? (options.rp as Record<string, unknown>) : null;
   if (!user || typeof user.id !== "string" || typeof user.name !== "string" || typeof user.displayName !== "string") {
@@ -236,8 +235,7 @@ export async function registerPasskey(label: string): Promise<SavedPasskey> {
   })) as PublicKeyCredential | null;
   if (!credential) throw new Error("This device wasn't added.");
   const answer = await api.post<unknown>("/api/auth/passkeys/register/verify", {
-    challengeId,
-    label: label.slice(0, 80),
+    name: label.slice(0, 80),
     credential: credentialJSON(credential),
   });
   const saved = readPasskey(answer && typeof answer === "object" ? (answer as { passkey?: unknown }).passkey : null);

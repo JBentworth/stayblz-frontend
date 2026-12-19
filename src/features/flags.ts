@@ -51,6 +51,10 @@ export type FeatureFlags = {
   aiCollections: boolean;
   /** Texting. On only when /api/features sends sms true or "on". A missing key stays off. */
   sms: boolean;
+  /** Google sign-in. On only when /api/features sends googleSignIn true. A missing key stays off. */
+  googleSignIn: boolean;
+  /** Device passkeys. On only when /api/features sends passkeys true. A missing key stays off. */
+  passkeys: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -82,6 +86,8 @@ const OFF: FeatureFlags = {
   bankLink: false,
   aiCollections: false,
   sms: false,
+  googleSignIn: false,
+  passkeys: false,
 };
 
 function flagOn(value: unknown) {

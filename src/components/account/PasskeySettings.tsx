@@ -28,7 +28,7 @@ export default function PasskeySettings() {
       })
       .catch((reason) => {
         if (!live) return;
-        if (reason instanceof ApiError && (reason.status === 404 || reason.code === "passkeys_unconfigured")) {
+        if (reason instanceof ApiError && (reason.status === 404 || reason.code === "route_not_found" || reason.code === "passkeys_unconfigured")) {
           setState("off");
           return;
         }
@@ -50,7 +50,7 @@ export default function PasskeySettings() {
       setRows((current) => [saved, ...current.filter((row) => row.id !== saved.id)]);
       setNotice("This device can sign you in now.");
     } catch (reason) {
-      if (reason instanceof ApiError && (reason.status === 404 || reason.code === "passkeys_unconfigured")) {
+      if (reason instanceof ApiError && (reason.status === 404 || reason.code === "route_not_found" || reason.code === "passkeys_unconfigured")) {
         setState("off");
         return;
       }

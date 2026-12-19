@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { useTheme } from "../../theme";
 import { api, ApiError } from "../../api";
 import { TERMS_VERSION } from "../../content/legal";
-import { allowedDestination, rememberAuthReturn } from "../../authDestination";
 import { attributionFromSearch } from "../../share/links";
 import type { User } from "../../types";
-import { googleAuthorizeUrl, loadAuthProviders } from "./providers";
+import { loadAuthProviders, loadGoogleClientId, loadGoogleIdentity } from "./providers";
 import { deviceSignInLabel, platformPasskeyReady, signInWithPasskey } from "./webauthn";
 
 type Props = {
@@ -12,25 +12,14 @@ type Props = {
   destination: string;
   remember: boolean;
   agreed: boolean;
+  firstName: string;
+  lastName: string;
   busy: boolean;
   search: string;
   onBusy: (busy: boolean) => void;
   onError: (message: string) => void;
   onSignedIn: (user: User, token?: string) => void;
 };
-
-/** Official Google "G". Brand colors stay on the mark; the button around it is Stayblz glass. */
-function GoogleMark() {
-  return (
-    <svg className="au-google-mark" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-      <path fill="none" d="M0 0h48v48H0z" />
-    </svg>
-  );
-}
 
 function FaceMark() {
   return (
@@ -47,22 +36,35 @@ function FaceMark() {
  * Google and device passkeys above the email form. Hidden until the API says that option is on.
  * A browser without passkeys gets a short note instead of a button that can't work.
  */
-export default function OtherSignIn({ mode, destination, remember, agreed, busy, search, onBusy, onError, onSignedIn }: Props) {
+export default function OtherSignIn({ mode, remember, agreed, firstName, lastName, busy, search, onBusy, onError, onSignedIn }: Props) {
+  const [theme] = useTheme();
   const [google, setGoogle] = useState(false);
+  const [clientId, setClientId] = useState("");
   const [passkeys, setPasskeys] = useState(false);
   const [support, setSupport] = useState<"pending" | "ready" | "none">("pending");
   const [ready, setReady] = useState(false);
-  const [pending, setPending] = useState<"" | "google" | "passkey">("");
+  const [pending, setPending] = useState<"" | "passkey">("");
+  const [finish, setFinish] = useState<{ idToken: string; firstName: string; lastName: string; agree: boolean } | null>(null);
   const lock = useRef(false);
+  const googleSlot = useRef<HTMLDivElement>(null);
+  const latest = useRef({ mode, remember, agreed, firstName, lastName, search });
+  latest.current = { mode, remember, agreed, firstName, lastName, search };
   const label = deviceSignInLabel();
 
   useEffect(() => {
     let live = true;
     loadAuthProviders().then(async (next) => {
       if (!live) return;
-      setGoogle(next.google);
       setPasskeys(next.passkeys);
       if (next.passkeys) setSupport((await platformPasskeyReady()) ? "ready" : "none");
+      if (next.google) {
+        const id = await loadGoogleClientId();
+        if (!live) return;
+        if (id) {
+          setClientId(id);
+          setGoogle(true);
+        }
+      }
       if (live) setReady(true);
     });
     return () => {
@@ -70,41 +72,96 @@ export default function OtherSignIn({ mode, destination, remember, agreed, busy,
     };
   }, []);
 
-  async function startGoogle() {
-    if (busy || lock.current) return;
-    if (mode === "signup" && !agreed) {
-      onError("Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.");
-      return;
-    }
-    lock.current = true;
-    setPending("google");
-    onBusy(true);
-    onError("");
+  async function completeGoogle(idToken: string, extra: Record<string, unknown> = {}) {
+    const current = latest.current;
+    const account =
+      current.mode === "signup" && current.agreed
+        ? {
+            acceptTerms: true,
+            ageConfirmed: true,
+            termsVersion: TERMS_VERSION,
+            marketingOptIn: false,
+            firstName: current.firstName.trim(),
+            lastName: current.lastName.trim(),
+          }
+        : {};
     try {
-      const answer = await api.post<{ url?: unknown }>("/api/auth/google/start", {
-        remember: mode === "login" ? remember : true,
-        ...(allowedDestination(destination) ? { returnTo: destination } : {}),
-        ...attributionFromSearch(search),
-        ...(mode === "signup"
-          ? { acceptTerms: true, ageConfirmed: true, termsVersion: TERMS_VERSION, marketingOptIn: false }
-          : {}),
+      const answer = await api.post<{ user?: User; token?: string }>("/api/auth/google", {
+        idToken,
+        remember: current.mode === "login" ? current.remember : true,
+        ...attributionFromSearch(current.search),
+        ...account,
+        ...extra,
       });
-      const url = googleAuthorizeUrl(answer.url);
-      if (!url) throw new Error("Google sign-in didn't start. Try again, or use your email and password.");
-      rememberAuthReturn(destination);
-      window.location.assign(url);
+      if (!answer.user?.id) throw new Error("Google sign-in didn't finish. Try again, or use your email and password.");
+      setFinish(null);
+      onSignedIn(answer.user, answer.token);
     } catch (reason) {
-      lock.current = false;
-      setPending("");
-      onBusy(false);
-      if (reason instanceof ApiError && (reason.status === 404 || reason.code === "google_unconfigured")) {
+      if (reason instanceof ApiError && reason.status === 409 && reason.code === "signup_required") {
+        const details = reason.details;
+        setFinish({
+          idToken,
+          firstName: typeof details.firstName === "string" ? details.firstName : current.firstName,
+          lastName: typeof details.lastName === "string" ? details.lastName : current.lastName,
+          agree: false,
+        });
+        onError(reason.message);
+        return;
+      }
+      if (reason instanceof ApiError && (reason.status === 404 || reason.code === "google_not_configured" || reason.code === "google_unconfigured")) {
         setGoogle(false);
+        setClientId("");
         onError("Google sign-in isn't available right now.");
         return;
       }
-      onError(reason instanceof Error ? reason.message : "Google sign-in didn't start. Try again.");
+      onError(reason instanceof Error ? reason.message : "Google sign-in didn't finish. Try again.");
     }
   }
+
+  useEffect(() => {
+    const slot = googleSlot.current;
+    if (!google || !clientId || !slot || finish) return;
+    let cancel = false;
+    loadGoogleIdentity()
+      .then((gis) => {
+        if (cancel || !googleSlot.current) return;
+        googleSlot.current.replaceChildren();
+        gis.accounts.id.initialize({
+          client_id: clientId,
+          context: latest.current.mode === "signup" ? "signup" : "signin",
+          ux_mode: "popup",
+          auto_select: false,
+          cancel_on_tap_outside: true,
+          callback: (response) => {
+            if (!response.credential) {
+              onError("Google sign-in didn't finish. Try again, or use your email and password.");
+              return;
+            }
+            if (latest.current.mode === "signup" && !latest.current.agreed) {
+              onError("Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.");
+              return;
+            }
+            void completeGoogle(response.credential);
+          },
+        });
+        const width = Math.min(400, Math.max(240, Math.floor(googleSlot.current.clientWidth || 320)));
+        gis.accounts.id.renderButton(googleSlot.current, {
+          type: "standard",
+          theme: theme === "dark" ? "filled_black" : "outline",
+          size: "large",
+          text: "continue_with",
+          shape: "rectangular",
+          logo_alignment: "left",
+          width,
+        });
+      })
+      .catch((reason) => {
+        if (!cancel) onError(reason instanceof Error ? reason.message : "Google sign-in couldn't be loaded.");
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [google, clientId, theme, finish]);
 
   async function startPasskey() {
     if (busy || lock.current) return;
@@ -141,11 +198,45 @@ export default function OtherSignIn({ mode, destination, remember, agreed, busy,
   return (
     <div className="au-alt">
       <p className="au-alt-kicker">Other ways</p>
-      {google && (
-        <button type="button" className="au-google" onClick={() => void startGoogle()} disabled={held}>
-          <GoogleMark />
-          {pending === "google" ? "Continuing to Google…" : "Continue with Google"}
-        </button>
+      {google && !finish && <div className="au-google-slot" ref={googleSlot} />}
+      {finish && (
+        <form
+          className="au-google-finish"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!finish.agree) {
+              onError("Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.");
+              return;
+            }
+            onBusy(true);
+            onError("");
+            void completeGoogle(finish.idToken, {
+              acceptTerms: true,
+              ageConfirmed: true,
+              termsVersion: TERMS_VERSION,
+              marketingOptIn: false,
+              firstName: finish.firstName.trim(),
+              lastName: finish.lastName.trim(),
+            }).finally(() => onBusy(false));
+          }}
+        >
+          <p className="au-alt-note">Google confirmed the email. Add your name and agreement to create the account.</p>
+          <label className="au-field">
+            <span>First name</span>
+            <input value={finish.firstName} onChange={(event) => setFinish({ ...finish, firstName: event.target.value })} maxLength={60} required />
+          </label>
+          <label className="au-field">
+            <span>Last name</span>
+            <input value={finish.lastName} onChange={(event) => setFinish({ ...finish, lastName: event.target.value })} maxLength={60} required />
+          </label>
+          <label className="au-check">
+            <input type="checkbox" checked={finish.agree} onChange={(event) => setFinish({ ...finish, agree: event.target.checked })} />
+            <span>I'm 18 or older and I agree to the Terms of Use and Privacy Notice.</span>
+          </label>
+          <button className="au-submit" type="submit" disabled={held}>
+            {busy ? "Creating your account…" : "Create account"}
+          </button>
+        </form>
       )}
       {showPasskey && support === "ready" && (
         <button type="button" className="au-passkey" onClick={() => void startPasskey()} disabled={held}>
