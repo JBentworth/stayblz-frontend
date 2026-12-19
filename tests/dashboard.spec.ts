@@ -480,29 +480,32 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
   const main = () => labelsIn(page.getByRole("navigation", { name: "Main" }));
   const shared = [
     "Stable workspace",
-    "Explore",
-    "Feeds",
-    "Marketplace",
-    "Stallions",
-    "Auctions",
-    "Stayblz AI",
-    "Claim Game",
-    "Stayblz TV",
+    "Racing",
+    "Dashboard",
     "Entries & Results",
-    "My racing",
+    "Claim Game",
+    "Stayblz AI",
+    "My barn & sales",
     "My horses",
     "Virtual Stayblz & notes",
+    "Marketplace",
+    "Stallions",
+    "Auctions & Catalogs",
+    "Stayblz TV",
+    "Community",
+    "Feeds",
     "Stayblz Chat",
     "Stayblz Paddock",
+    "Account",
     "My account",
-    "Support",
-    "Updates",
     "Billing",
+    "Updates",
+    "Help & FAQ",
   ];
 
   await page.setViewportSize({ width: 1440, height: 1200 });
   await page.goto("/dashboard");
-  await expect.poll(main).toEqual([...shared, "Help & FAQ"]);
+  await expect.poll(main).toEqual(shared);
   const side = page.getByRole("complementary", { name: "Workspace navigation" });
   await side.locator(".gx-workspace > summary").click();
   await expect(side.locator(".gx-workspace").getByRole("link", { name: "Barn office" })).toBeVisible();
@@ -518,7 +521,7 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     }),
   );
   await page.goto("/dashboard");
-  await expect.poll(main).toEqual([...shared, "Help & FAQ"]);
+  await expect.poll(main).toEqual(shared);
   await page.locator(".gx-workspace > summary:visible").click();
   await expect(page.locator(".gx-workspace").getByRole("link", { name: "Barn office" })).toHaveCount(0);
   await expect(page.locator(".gx-workspace").getByRole("link", { name: "Inventory", exact: true })).toBeVisible();
@@ -531,15 +534,15 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
   };
   await asUser(
     { id: "qa", displayName: "QA", role: "member", teamTasks: true },
-    ["Team tasks", "Help & FAQ"],
+    ["Admin", "Team tasks"],
   );
   await asUser(
     { id: "admin", displayName: "Admin", role: "admin", platformRole: "admin" },
-    ["Team tasks", "Publish racing", "Administration", "Help & FAQ"],
+    ["Admin", "Team tasks", "Publish racing", "Administration"],
   );
   await asUser(
     { id: "super", displayName: "Super", role: "superadmin", platformRole: "superadmin" },
-    ["Team tasks", "Publish racing", "Administration", "Help & FAQ"],
+    ["Admin", "Team tasks", "Publish racing", "Administration"],
   );
 
   await page.setViewportSize({ width: 375, height: 900 });
@@ -549,10 +552,10 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
   await expect(menu).toBeVisible();
   await expect.poll(() => labelsIn(menu.getByRole("navigation", { name: "Main" }))).toEqual([
     ...shared,
+    "Admin",
     "Team tasks",
     "Publish racing",
     "Administration",
-    "Help & FAQ",
   ]);
   await menu.locator(".gx-workspace > summary").click();
   await menu.screenshot({ path: "test-results/nav-order-mobile.png" });
@@ -578,7 +581,9 @@ test("sidebar leaves out the racing pages and the PP menu", async ({ page }) => 
     "Past performances (PPs)",
   ])
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
-  await expect(nav.getByText("Racing", { exact: true })).toHaveCount(0);
+  await expect(nav.getByText("Racing", { exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Entries & Results", exact: true })).toBeVisible();
   await expect(
     nav.getByRole("button", { name: "Toggle PP menu" }),
   ).toHaveCount(0);

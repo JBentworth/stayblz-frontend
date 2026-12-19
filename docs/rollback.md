@@ -1,5 +1,9 @@
 # Rollback
 
+## Simplified side menu and custom bottom bar
+
+Added 2026-12-19 on top of main `bbdcc5d0580317edb655f829dfd4a1c36d60d25f`. The side menu is grouped into Racing, My barn & sales, Community, Account, and Admin. Virtual Stayblz, Stallions, Sale catalogs, Billing, Updates, and Help stay reachable. The phone bar keeps Menu in the fifth slot, and each account can pick the other four tabs. Those picks stay in this browser under the account id. There is no schema. To take it down, revert this pull request. Main before this update is `bbdcc5d0580317edb655f829dfd4a1c36d60d25f`.
+
 ## P0 QA fixes
 
 Added 2026-12-19 on top of main `fce7472e473335f337e08d8cce3cfbedb2376113`. Claim Game and dashboard section 03 ask for a slim board page and still read the current full board. Scout notes read the summary from the brief, the value object, or the entry. `/claim-game` shows standouts and horses before the filter panel. `/status` says Service degraded when the page is showing errors or severe delay. A sale catalog with no hip rows shows one note, and the hips request uses the API's first page. The Google button uses an integer width. There is no schema. To take it down, revert this pull request. Main before this update is `fce7472e473335f337e08d8cce3cfbedb2376113`.

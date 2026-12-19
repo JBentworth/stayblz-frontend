@@ -109,6 +109,14 @@
   pointer-events: none;
 }
 .mp-hero-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mp-related { margin: 0; }
+.mp-related a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--gx-text);
+  font-weight: 650;
+}
 .mp-kicker {
   display: inline-flex;
   align-items: center;

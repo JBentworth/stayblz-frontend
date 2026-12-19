@@ -194,6 +194,20 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+.acct-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0 0 16px;
+}
+.acct-related a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--gx-text, var(--ink));
+  font-weight: 650;
+}
+.acct-customize { min-height: 44px; margin-top: 12px; }
 .acct-toggle {
   display: flex;
   align-items: flex-start;

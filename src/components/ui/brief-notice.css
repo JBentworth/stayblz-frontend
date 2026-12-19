@@ -175,7 +175,7 @@
   }
   html.has-corner-note .gx-main,
   html.has-corner-note .cm-horse-page {
-    padding-bottom: var(--corner-cover, calc(var(--corner-note-h, 80px) + var(--gx-tabbar-space, 86px) + env(safe-area-inset-bottom, 0px))) !important;
+    padding-bottom: var(--corner-cover, calc(var(--corner-note-h, 80px) + var(--gx-tabbar-space, 82px))) !important;
   }
   html.has-corner-note .gx-main:has(.sc-page) {
     padding-bottom: max(var(--corner-cover, 180px), calc(128px + var(--gx-tabbar-space, 86px))) !important;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { useAuth } from "../../auth";
@@ -9,6 +9,9 @@ import AccountHeader from "./AccountNav";
 import MembershipCard from "../../registry/MembershipCard";
 import { useFeatures } from "../../features/flags";
 import { AlertHost, useTvAlertToggle } from "../../tv/tvAlerts";
+import { canUse } from "../../components/account/roles";
+import BottomBarCustomizer from "../../components/BottomBarCustomizer";
+import { allowedTabs, clearTabIds, readTabIds, writeTabIds, type TabId } from "../../components/tabBar";
 
 export default function AccountPreferences() {
   const { user, acceptUser } = useAuth();
@@ -19,6 +22,17 @@ export default function AccountPreferences() {
   const [notice, setNotice] = useState("");
   const features = useFeatures();
   const alerts = useTvAlertToggle();
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const tabChoices = useMemo(
+    () =>
+      allowedTabs({
+        admin: canUse(user, "admin"),
+        team: !!user?.teamTasks,
+        nominations: features.nominationsCalendar,
+      }),
+    [user, features.nominationsCalendar],
+  );
+  const [tabIds, setTabIds] = useState<TabId[]>(() => readTabIds(user?.id, tabChoices));
 
   async function saveMarketing(next: boolean) {
     setMarketing(next);
@@ -48,6 +62,9 @@ export default function AccountPreferences() {
             <small>Saved on this device. You can also switch by tapping the Stayblz logo.</small>
           </span>
         </label>
+        <button type="button" className="btn acct-customize" onClick={() => setCustomizeOpen(true)}>
+          Customize bottom bar
+        </button>
       </section>
       <section className="panel account-profile acct-section" aria-labelledby="updates-title">
         <h2 id="updates-title">Updates</h2>
@@ -88,6 +105,23 @@ export default function AccountPreferences() {
       </section>
       {features.registryMemberships && <MembershipCard />}
       </div>
+      <BottomBarCustomizer
+        open={customizeOpen}
+        choices={tabChoices}
+        value={tabIds}
+        dark={theme === "dark"}
+        onClose={() => setCustomizeOpen(false)}
+        onSave={(ids) => {
+          writeTabIds(user?.id, ids);
+          setTabIds(ids);
+          setCustomizeOpen(false);
+        }}
+        onReset={() => {
+          clearTabIds(user?.id);
+          setTabIds(readTabIds(user?.id, tabChoices));
+          setCustomizeOpen(false);
+        }}
+      />
     </>
   );
 }
