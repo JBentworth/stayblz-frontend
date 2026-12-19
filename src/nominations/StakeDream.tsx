@@ -1,14 +1,38 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
-import { conditionsLine, dueChip, purseLine } from "./format";
+import { conditionsLine, dayLabel, distanceLabel, dueChip, moneyCents, purseLine, shopPurseLabel } from "./format";
 import type { RaceDetail, RaceSummary } from "./api";
 import type { HeroOverlay } from "./TrackVisual";
 import { OfficialFormLink } from "./ui";
 
+const STATE_NAMES: Record<string, string> = {
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut",
+  DE: "Delaware", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa",
+  KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan",
+  MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire",
+  NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma",
+  OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee",
+  TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
+};
+
+const SCHEDULE_PREVIEW = 3;
+
+type DreamDeadline = {
+  label: string;
+  dueOn: string | null;
+  amountCents: number | null;
+  dueNote: string;
+  kind: string;
+};
+
 type Dream = {
   id: string;
   name: string;
+  year: number | null;
   grade: string;
+  trackName: string;
+  state: string;
   nextKind: string;
   nextDueOn: string | null;
   purseAddedCents: number | null;
@@ -18,18 +42,50 @@ type Dream = {
   ageMax: number | null;
   summary: string;
   eligibilityNote: string;
+  trialsText: string;
+  finalsText: string;
+  raceDateEnd: string | null;
   distance: string;
   formUrl: string;
+  officialPageUrl: string;
   seedOnly: boolean;
   payable: boolean;
   closedLabel: string;
+  deadlines: DreamDeadline[];
 };
+
+function fromDeadline(item: { label: string; dueOn: string | null; amountCents?: number | null; dueNote?: string; kind?: string; paymentKind?: string }): DreamDeadline {
+  return {
+    label: item.label,
+    dueOn: item.dueOn,
+    amountCents: item.amountCents ?? null,
+    dueNote: item.dueNote ?? "",
+    kind: item.paymentKind || item.kind || "",
+  };
+}
+
+function listDeadlines(race: RaceSummary): DreamDeadline[] {
+  if (race.deadlines.length) return race.deadlines.map(fromDeadline);
+  if (race.nextDueOn || race.nextLabel) {
+    return [{
+      label: race.nextLabel || "Payment",
+      dueOn: race.nextDueOn,
+      amountCents: race.nextAmountCents,
+      dueNote: "",
+      kind: race.nextKind,
+    }];
+  }
+  return [];
+}
 
 export function dreamFromSummary(race: RaceSummary): Dream {
   return {
     id: race.id,
     name: race.name,
+    year: race.year,
     grade: race.grade,
+    trackName: race.trackName,
+    state: race.state,
     nextKind: race.nextKind,
     nextDueOn: race.nextDueOn,
     purseAddedCents: race.purseAddedCents,
@@ -38,12 +94,17 @@ export function dreamFromSummary(race: RaceSummary): Dream {
     ageMin: race.ageMin,
     ageMax: race.ageMax,
     summary: race.summary,
-    eligibilityNote: "",
+    eligibilityNote: race.eligibilityNote,
+    trialsText: race.trialsText,
+    finalsText: race.finalsText,
+    raceDateEnd: race.raceDateEnd,
     distance: race.distance,
     formUrl: race.formUrl,
+    officialPageUrl: race.officialPageUrl,
     seedOnly: race.seedOnly,
     payable: race.payable,
     closedLabel: race.closedLabel,
+    deadlines: listDeadlines(race),
   };
 }
 
@@ -52,7 +113,10 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
   return {
     id: race.id,
     name: race.name,
+    year: race.year,
     grade: race.grade,
+    trackName: race.trackName,
+    state: race.state,
     nextKind: nextKind || next?.paymentKind || next?.label || "",
     nextDueOn: nextDueOn || next?.dueOn || null,
     purseAddedCents: race.purseAddedCents,
@@ -62,11 +126,16 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
     ageMax: race.ageMax,
     summary: race.summary,
     eligibilityNote: race.eligibilityNote,
+    trialsText: race.trialsText,
+    finalsText: race.finalsText,
+    raceDateEnd: race.raceDateEnd,
     distance: race.distance,
     formUrl: race.formUrl,
+    officialPageUrl: race.officialPageUrl,
     seedOnly: race.seedOnly,
     payable: race.payable,
     closedLabel: race.closedLabel,
+    deadlines: race.deadlines.map((item) => fromDeadline(item)),
   };
 }
 
@@ -82,37 +151,188 @@ export function heroOverlay(race: Dream): HeroOverlay {
   };
 }
 
+function trackLine(race: Dream): string {
+  const state = STATE_NAMES[race.state] || race.state;
+  return [race.trackName, state].filter(Boolean).join(" · ");
+}
+
+function eligibilityLine(race: Dream): string {
+  if (race.eligibilityNote) return race.eligibilityNote;
+  if (race.summary) return race.summary;
+  return conditionsLine(race.sexes, race.ageMin, race.ageMax, "", "", "");
+}
+
+function datesLine(race: Dream): { trials: string; finals: string; end: string; tba: boolean } {
+  const trials = race.trialsText;
+  const finals = race.finalsText;
+  const end = race.raceDateEnd ? dayLabel(race.raceDateEnd, race.raceDateEnd) : "";
+  return { trials, finals, end, tba: !trials && !finals && !end };
+}
+
+function dueText(item: DreamDeadline): string {
+  if (item.dueOn) return dayLabel(item.dueOn);
+  if (item.dueNote) return item.dueNote;
+  return "Due date not stated";
+}
+
 /** Purse, the race, the next payment, and the way in. */
-export default function StakeDream({ race, compact, bare, onHero }: { race: Dream; compact?: boolean; bare?: boolean; onHero?: boolean }) {
+export default function StakeDream({
+  race,
+  compact,
+  bare,
+  onHero,
+  shop,
+}: {
+  race: Dream;
+  compact?: boolean;
+  bare?: boolean;
+  onHero?: boolean;
+  shop?: boolean;
+}) {
   const flags = useFeatures();
+  const [open, setOpen] = useState(false);
   const purse = purseLine(race.purseAddedCents, race.purseEstimatedCents);
   const due = dueChip(race.nextKind, race.nextDueOn);
   const conditions = conditionsLine(race.sexes, race.ageMin, race.ageMax, compact ? "" : "", race.distance, race.summary);
   const pay = flags.nominationPay;
+  const place = trackLine(race);
+  const dates = datesLine(race);
+  const eligibility = eligibilityLine(race);
+  const distance = distanceLabel(race.distance);
+  const shown = open ? race.deadlines : race.deadlines.slice(0, SCHEDULE_PREVIEW);
+  const extra = race.deadlines.length - shown.length;
+  const formUrl = race.formUrl || race.officialPageUrl;
+  const Title = compact ? "h2" : "h1";
+
   return (
     <div className="nom-dream">
-      {!onHero && purse ? (
-        <p className="nom-purse">
-          <span>{purse.label}</span>
-          {purse.amount}
+      {shop || compact ? (
+        <div className="nom-stake-id">
+          <Title className="nom-stake-name">{race.name}</Title>
+          {race.year != null ? <span className="nom-year-pill">{race.year}</span> : null}
+        </div>
+      ) : (
+        <>
+          {!onHero && purse ? (
+            <p className="nom-purse">
+              <span>{purse.label}</span>
+              {purse.amount}
+            </p>
+          ) : null}
+          <div className="nom-stake-id">
+            <Title className="nom-stake-name">{race.name}</Title>
+            {race.year != null ? <span className="nom-year-pill">{race.year}</span> : null}
+          </div>
+        </>
+      )}
+      {place || race.grade ? (
+        <p className="nom-kicker">
+          {[place, race.grade].filter(Boolean).join(" · ")}
         </p>
       ) : null}
-      {compact ? null : <h1>{race.name}</h1>}
-      {!onHero && race.grade ? <p className="nom-kicker">{race.grade}</p> : null}
-      {conditions ? <p className="nom-meta">{conditions}</p> : null}
-      {!onHero && due ? <p className="nom-due">{due}</p> : null}
-      {race.closedLabel ? <p className="nom-closed">{race.closedLabel}</p> : null}
-      {bare || race.closedLabel || race.payable === false ? null : race.seedOnly ? (
-        <OfficialFormLink url={race.formUrl} />
-      ) : pay ? (
-        <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${race.id}/pay`}>
-          Nominate & pay
-        </Link>
-      ) : race.formUrl ? (
-        <a className="nom-btn nom-btn-glass" href={race.formUrl} target="_blank" rel="noreferrer">
-          Official form
-        </a>
+      {shop || compact ? (
+        <dl className="nom-race-facts">
+          <div>
+            <dt>Purse</dt>
+            <dd className={shopPurseLabel(race.purseAddedCents, race.purseEstimatedCents) === "Purse TBA" ? "is-tba" : undefined}>
+              {shopPurseLabel(race.purseAddedCents, race.purseEstimatedCents)}
+            </dd>
+          </div>
+          {distance ? (
+            <div>
+              <dt>Distance</dt>
+              <dd>{distance}</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt>Trials</dt>
+            <dd className={dates.trials ? undefined : "is-tba"}>{dates.trials || (dates.tba ? "Dates TBA" : "—")}</dd>
+          </div>
+          <div>
+            <dt>Finals</dt>
+            <dd className={dates.finals ? undefined : "is-tba"}>{dates.finals || (dates.tba ? "Dates TBA" : "—")}</dd>
+          </div>
+          {dates.end ? (
+            <div>
+              <dt>Through</dt>
+              <dd>{dates.end}</dd>
+            </div>
+          ) : null}
+          {eligibility ? (
+            <div className="nom-race-facts-wide">
+              <dt>Eligibility</dt>
+              <dd>{eligibility}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : (
+        <>
+          {conditions ? <p className="nom-meta">{conditions}</p> : null}
+          <dl className="nom-race-facts">
+            <div>
+              <dt>Trials</dt>
+              <dd className={dates.trials ? undefined : "is-tba"}>{dates.trials || (dates.tba ? "Dates TBA" : "—")}</dd>
+            </div>
+            <div>
+              <dt>Finals</dt>
+              <dd className={dates.finals ? undefined : "is-tba"}>{dates.finals || (dates.tba ? "Dates TBA" : "—")}</dd>
+            </div>
+            {dates.end ? (
+              <div>
+                <dt>Through</dt>
+                <dd>{dates.end}</dd>
+              </div>
+            ) : null}
+            {race.eligibilityNote ? (
+              <div className="nom-race-facts-wide">
+                <dt>Eligibility</dt>
+                <dd>{race.eligibilityNote}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </>
+      )}
+      {(shop || compact) && race.deadlines.length ? (
+        <div className="nom-pay-schedule">
+          <p className="nom-kicker">Payment schedule</p>
+          <ol>
+            {shown.map((item, index) => (
+              <li key={`${item.label}-${item.dueOn ?? item.dueNote}-${index}`}>
+                <span>{item.label}</span>
+                <span>{dueText(item)}</span>
+                {item.amountCents != null ? <span>{moneyCents(item.amountCents)}</span> : null}
+              </li>
+            ))}
+          </ol>
+          {race.deadlines.length > SCHEDULE_PREVIEW ? (
+            <button type="button" className="nom-btn nom-btn-quiet nom-more" onClick={() => setOpen((value) => !value)}>
+              {open ? "Show fewer payments" : `+${extra} more`}
+            </button>
+          ) : null}
+        </div>
       ) : null}
+      {!onHero && due && !(shop || compact) ? <p className="nom-due">{due}</p> : null}
+      {race.closedLabel ? <p className="nom-closed">{race.closedLabel}</p> : null}
+      {bare || race.closedLabel || race.payable === false ? null : (
+        <div className="nom-stake-actions">
+          {race.seedOnly ? (
+            <OfficialFormLink url={formUrl} />
+          ) : pay ? (
+            <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${race.id}/pay`}>
+              Nominate & pay
+            </Link>
+          ) : formUrl ? (
+            <a className="nom-btn nom-btn-glass" href={formUrl} target="_blank" rel="noreferrer">
+              Official form
+            </a>
+          ) : null}
+          {shop ? (
+            <Link className="nom-btn nom-btn-quiet" to={`/nominations/races/${race.id}`}>
+              View details
+            </Link>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

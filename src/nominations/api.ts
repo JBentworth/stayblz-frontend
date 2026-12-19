@@ -113,6 +113,15 @@ export type DeadlineFact = {
   paymentKind: string;
 };
 
+export type RaceDeadline = {
+  dueOn: string | null;
+  label: string;
+  kind: EventKind;
+  paymentKind: string;
+  amountCents: number | null;
+  dueNote: string;
+};
+
 export type RaceSummary = {
   id: string;
   name: string;
@@ -135,15 +144,20 @@ export type RaceSummary = {
   ageMin: number | null;
   ageMax: number | null;
   summary: string;
+  eligibilityNote: string;
+  trialsText: string;
+  finalsText: string;
+  raceDateEnd: string | null;
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
   formUrl: string;
+  officialPageUrl: string;
   seedOnly: boolean;
   payable: boolean;
   closedLabel: string;
   distance: string;
-  deadlines: { dueOn: string | null; label: string; kind: EventKind }[];
-  events: { dueOn: string | null; label: string; kind: EventKind }[];
+  deadlines: RaceDeadline[];
+  events: RaceDeadline[];
 };
 
 export type TimelineStep = {
@@ -164,6 +178,9 @@ export type RaceDetail = {
   state: string;
   distance: string;
   eligibilityNote: string;
+  trialsText: string;
+  finalsText: string;
+  raceDateEnd: string | null;
   sexes: string[];
   ageMin: number | null;
   ageMax: number | null;
@@ -690,7 +707,7 @@ function raceCalendar(body: unknown): RaceCalendar {
 function raceSummary(value: unknown): RaceSummary {
   const raw = bag(value);
   const track = bag(pick(raw, ["track"]));
-  const dated = (items: unknown[]) =>
+  const dated = (items: unknown[]): RaceDeadline[] =>
     items.map((item) => {
       const row = bag(item);
       const kind = eventKindFrom(pick(row, ["kind", "eventKind", "event_kind"]), pick(row, ["type", "eventType", "event_type"]));
@@ -698,6 +715,9 @@ function raceSummary(value: unknown): RaceSummary {
         dueOn: str(pick(row, ["dueOn", "due_on", "on", "date"])) || null,
         label: str(pick(row, ["label", "name"])) || "Payment",
         kind,
+        paymentKind: str(pick(row, ["kind", "paymentKind", "payment_kind"])),
+        amountCents: num(pick(row, ["amountCents", "amount_cents"])),
+        dueNote: str(pick(row, ["dueNote", "due_note"])),
       };
     });
   const deadlines = dated(list(pick(raw, ["deadlines"])));
@@ -727,9 +747,14 @@ function raceSummary(value: unknown): RaceSummary {
     ageMin: num(pick(eligibilityOf(raw), ["ageMin", "age_min"])) ?? num(bag(raw.age).min),
     ageMax: num(pick(eligibilityOf(raw), ["ageMax", "age_max"])) ?? num(bag(raw.age).max),
     summary: str(pick(raw, ["summary", "eligibilitySummary", "eligibility_summary"])) || str(pick(eligibilityOf(raw), ["summary"])),
+    eligibilityNote: str(pick(raw, ["eligibilityNote", "eligibility_note"])),
+    trialsText: str(pick(raw, ["trialsText", "trials_text"])),
+    finalsText: str(pick(raw, ["finalsText", "finals_text"])),
+    raceDateEnd: str(pick(raw, ["raceDateEnd", "race_date_end"])) || null,
     purseAddedCents: listedPurse(raw).added,
     purseEstimatedCents: listedPurse(raw).estimated,
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
+    officialPageUrl: httpUrl(str(pick(raw, ["officialPageUrl", "official_page_url"]))),
     seedOnly: raw.seedOnly === true || raw.seed_only === true,
     payable: raw.payable !== false,
     closedLabel: str(raw.closedLabel),
@@ -785,12 +810,15 @@ function raceDetail(value: unknown): RaceDetail {
     state: str(race.state) || str(track.state),
     distance: str(race.distance),
     eligibilityNote: str(pick(race, ["eligibilityNote", "eligibility_note"])),
+    trialsText: str(pick(race, ["trialsText", "trials_text"])),
+    finalsText: str(pick(race, ["finalsText", "finals_text"])),
+    raceDateEnd: str(pick(race, ["raceDateEnd", "race_date_end"])) || null,
     sexes: sexesOf(race),
     ageMin: num(pick(eligibilityOf(race), ["ageMin", "age_min"])),
     ageMax: num(pick(eligibilityOf(race), ["ageMax", "age_max"])),
     summary: str(pick(race, ["summary", "eligibilitySummary", "eligibility_summary"])) || str(pick(eligibilityOf(race), ["summary"])),
-    purseAddedCents: num(pick(race, ["purseAddedCents", "purse_added_cents"])),
-    purseEstimatedCents: num(pick(race, ["purseEstimatedCents", "purse_estimated_cents"])),
+    purseAddedCents: listedPurse(race).added,
+    purseEstimatedCents: listedPurse(race).estimated,
     formUrl: httpUrl(str(pick(race, ["formUrl", "form_url"]))),
     seedOnly: race.seedOnly === true || race.seed_only === true,
     payable: race.payable !== false,

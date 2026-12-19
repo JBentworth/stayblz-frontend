@@ -67,6 +67,21 @@ export function purseLine(added: number | null, estimated: number | null): { lab
   return null;
 }
 
+/** Shop cards label the figure as added or estimated. A missing purse stays TBA. */
+export function shopPurseLabel(added: number | null, estimated: number | null): string {
+  if (added !== null && added > 0) return `${purseMoney(added)} added`;
+  if (estimated !== null && estimated > 0) return `${purseMoney(estimated)} est.`;
+  return "Purse TBA";
+}
+
+export function distanceLabel(distance: string): string {
+  return distance
+    .replace(/\byards\b/gi, "yds")
+    .replace(/\byard\b/gi, "yd")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function agePhrase(min: number | null, max: number | null) {
   if (min == null && max == null) return "";
   if (min != null && max != null && min === max) return min === 2 ? "2-year-olds" : min === 3 ? "3-year-olds" : `${min}-year-olds`;

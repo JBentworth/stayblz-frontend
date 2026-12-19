@@ -705,6 +705,7 @@
   .nom-tracks .nom-card { flex-direction: column; align-items: stretch; }
   .nom { max-width: 1040px; }
   .nom-card { flex-direction: row; align-items: flex-start; justify-content: space-between; }
+  .nom-stake-card.nom-card { flex-direction: column; align-items: stretch; }
   .nom-card .nom-pay,
   .nom-card .nom-form,
   .nom-card .nom-facts { flex: 1; }
@@ -1153,8 +1154,118 @@ a.nom-year-strip {
   background: var(--gx-surface-strong);
 }
 .nom-stake-card { overflow: hidden; padding: 0 0 12px; }
+.nom-stake-card.nom-card { flex-direction: column; align-items: stretch; }
 .nom-stake-card .nom-horse,
 .nom-stake-card .nom-meta { padding-inline: 12px; }
+.nom-stake-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.nom-stake-name {
+  margin: 0;
+  min-width: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+h1.nom-stake-name { font-size: 1.7rem; }
+.nom-year-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-2, var(--gx-surface-strong));
+  color: var(--gx-text);
+  font-size: 0.78rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.nom-race-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+.nom-race-facts > div {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--gx-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-surface-2, var(--gx-surface-strong)) 78%, transparent);
+}
+.nom-race-facts-wide { grid-column: 1 / -1; }
+.nom-race-facts dt {
+  margin: 0 0 2px;
+  color: var(--gx-muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nom-race-facts dd {
+  margin: 0;
+  color: var(--gx-text);
+  font-size: 0.92rem;
+  font-weight: 650;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.nom-race-facts dd.is-tba { color: var(--gx-muted); font-weight: 600; }
+.nom-pay-schedule { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nom-pay-schedule ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.nom-pay-schedule li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--gx-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-text) 4%, var(--gx-surface-solid, var(--gx-surface-strong)));
+  font-variant-numeric: tabular-nums;
+}
+.nom-pay-schedule li span { min-width: 0; overflow-wrap: anywhere; }
+.nom-pay-schedule li span:last-child { font-weight: 750; text-align: right; }
+.nom-stake-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.nom-stake-actions .nom-btn { flex: 1 1 140px; }
+.nom-more { align-self: flex-start; }
+.nom-year-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.nom-track-preview {
+  display: block;
+  margin: 0;
+  padding: 0 14px 12px;
+  color: var(--gx-text-2);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  background: var(--gx-surface-strong);
+}
+.nom-track-card .nom-countline { padding-bottom: 4px; }
+@media (max-width: 389px) {
+  .nom-race-facts { grid-template-columns: minmax(0, 1fr); }
+  .nom-pay-schedule li { grid-template-columns: minmax(0, 1fr); }
+}
 
 @media (min-width: 768px) {
   .nom-track-grid { grid-template-columns: 1fr 1fr; }
