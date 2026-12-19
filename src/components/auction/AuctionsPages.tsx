@@ -12,7 +12,7 @@ import LoadNotice from "../load/LoadNotice";
 import { runTimed, useTimedLoad } from "../load/useTimedLoad";
 import { auctionApi } from "./api";
 import { exampleSales } from "./fixtures";
-import { catalogBreed, consignedLabel, saleSpan, textOf } from "./format";
+import { catalogBreed, consignedLabel, saleSpan, textOf, uniqueSales } from "./format";
 import { BreedBadge, ExampleNote } from "./parts";
 import type { AuctionSale, CatalogBreed, SaleHip } from "./types";
 import "./auction.css";
@@ -314,7 +314,7 @@ export function AuctionsBrowse() {
   const featureFlags = useFeatures();
   const catalogOn = catalogScreensOn(featureFlags);
   const load = useTimedLoad("auctions", (signal) => auctionApi.sales(signal), []);
-  const sales = load.data?.sales ?? [];
+  const sales = uniqueSales(load.data?.sales ?? []);
   const example = load.data?.example ?? false;
 
   const [query, setQuery] = useState("");
@@ -487,15 +487,19 @@ export function SaleHips() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
+    if (page <= 1) setLoading(true);
     setError("");
     runTimed((signal) => Promise.all([auctionApi.sales(signal), auctionApi.sale(saleId, signal), auctionApi.saleHips(saleId, q, page, signal)]), 8_000)
       .then(([sales, single, list]) => {
         if (controller.signal.aborted) return;
         const sample = list.example || sales.example ? exampleSales.find((item) => item.id === saleId) ?? null : null;
-        const found = sales.sales.find((item) => item.id === saleId) ?? single ?? sample;
+        const found = single ?? sales.sales.find((item) => item.id === saleId) ?? sample;
         setSale(found);
-        setHips(list.hips);
+        setHips((current) => {
+          if (page <= 1) return list.hips;
+          const seen = new Set(current.map((hip) => hip.id));
+          return [...current, ...list.hips.filter((hip) => !seen.has(hip.id))];
+        });
         setMore(list.more);
         setExample(list.example || sales.example);
         setError(found ? "" : list.error);
@@ -515,6 +519,10 @@ export function SaleHips() {
     else copy.delete("page");
     setParams(copy);
   }
+
+  useEffect(() => {
+    setHips([]);
+  }, [saleId, q]);
 
   const title = textOf(sale?.name) || "Sale";
   const missing = !loading && !error && !sale && hips.length === 0;
@@ -543,17 +551,6 @@ export function SaleHips() {
           )}
         </article>
       )}
-      {sale && <HouseContact sale={sale} />}
-      {!missing && (
-        <ShortlistLaunch
-          hideCta
-          sales={sale ? [{ id: sale.id, name: textOf(sale.name) || title }] : []}
-          saleId={sale?.id || saleId}
-          starredHipIds={starred}
-          opened={upgrade}
-          onOpened={setUpgrade}
-        />
-      )}
       {example && (
         <ExampleNote>Example hips for this sample sale. Search filters these rows in the browser.</ExampleNote>
       )}
@@ -565,7 +562,7 @@ export function SaleHips() {
             id="auc-hip-search"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Name, hip, sire, or dam"
+            placeholder="Hip, sire, dam, or consignor"
             autoComplete="off"
           />
         </form>
@@ -576,8 +573,8 @@ export function SaleHips() {
           <button type="button" className="btn btn-quiet" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
         </p>
       )}
-      {loading && <p role="status">Loading hips…</p>}
-      {!missing && !loading && (
+      {loading && hips.length === 0 && <p role="status">Loading hips…</p>}
+      {!missing && (!loading || hips.length > 0) && (
         <LightCatalog
           saleId={sale?.id || saleId}
           hips={hips}
@@ -588,17 +585,24 @@ export function SaleHips() {
           onPicksChange={setStarred}
         />
       )}
-      {(page > 1 || more) && (
+      {more && (
         <div className="auc-pager">
-          {page > 1 && (
-            <button type="button" className="btn btn-quiet" onClick={() => go(page - 1)}>Previous</button>
-          )}
-          <span>Page {page}</span>
-          {more && (
-            <button type="button" className="btn btn-quiet" onClick={() => go(page + 1)}>Next</button>
-          )}
+          <button type="button" className="btn btn-quiet" disabled={loading} onClick={() => go(page + 1)}>
+            {loading ? "Loading…" : "Load more hips"}
+          </button>
         </div>
       )}
+      {!missing && (
+        <ShortlistLaunch
+          hideCta
+          sales={sale ? [{ id: sale.id, name: textOf(sale.name) || title }] : []}
+          saleId={sale?.id || saleId}
+          starredHipIds={starred}
+          opened={upgrade}
+          onOpened={setUpgrade}
+        />
+      )}
+      {sale && <HouseContact sale={sale} />}
     </div>
   );
 }

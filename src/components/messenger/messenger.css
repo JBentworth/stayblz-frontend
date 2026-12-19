@@ -818,11 +818,14 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   }
   .gx-main.is-app .mx {
     height: 100%;
-    padding: 0 8px 8px;
+    min-height: 0;
+    padding: 0 8px 0;
   }
   .mx-side {
     height: 100%;
+    min-height: 0;
   }
+  .mx-side-body { padding-bottom: 64px; }
   .mx-side-back {
     display: none;
   }

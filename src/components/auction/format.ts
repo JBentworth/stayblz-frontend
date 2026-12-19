@@ -1,5 +1,5 @@
 import { fmtDay } from "../../appTime";
-import type { CatalogBreed, DamProduceRow, HipDetail, HipMedia, SalesHistoryRow } from "./types";
+import type { AuctionSale, CatalogBreed, DamProduceRow, HipDetail, HipMedia, SalesHistoryRow } from "./types";
 
 const TB = new Set(["tb", "thoroughbred", "thoroughbreds"]);
 const QH = new Set(["qh", "quarter_horse", "quarterhorse", "quarter_horses", "quarter horse"]);
@@ -222,6 +222,40 @@ export function newestFirst(rows: SalesHistoryRow[] | null | undefined): SalesHi
     .map((row, index) => ({ row, index }))
     .sort((a, b) => historyTime(b.row) - historyTime(a.row) || a.index - b.index)
     .map((item) => item.row);
+}
+
+function saleTitleKey(name: unknown): string {
+  return textOf(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\b(in person|inperson|online|digital)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function saleScore(sale: AuctionSale): number {
+  const hips = typeof sale.hip_count === "number" && Number.isFinite(sale.hip_count) ? sale.hip_count : 0;
+  return hips * 1000 + textOf(sale.name).length;
+}
+
+/** Same house, same dates, and the same sale name after dropping "In Person" are one card. */
+export function uniqueSales(sales: AuctionSale[]): AuctionSale[] {
+  const best = new Map<string, AuctionSale>();
+  const order: string[] = [];
+  for (const sale of sales) {
+    const title = saleTitleKey(sale.name);
+    const key = title
+      ? [textOf(sale.house).toLowerCase(), textOf(sale.start_date), textOf(sale.end_date) || textOf(sale.start_date), title].join("|")
+      : sale.id;
+    const current = best.get(key);
+    if (!current) {
+      best.set(key, sale);
+      order.push(key);
+      continue;
+    }
+    if (saleScore(sale) > saleScore(current)) best.set(key, sale);
+  }
+  return order.map((key) => best.get(key)).filter((sale): sale is AuctionSale => !!sale);
 }
 
 /** Keep only sales of this horse's breed. A Quarter Horse row never stays on a Thoroughbred, or the other way around. */

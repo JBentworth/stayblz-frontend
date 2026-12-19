@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { horseBreedLabel } from "../src/components/virtual/breedLabel.ts";
 import { savedRacingNote, savedRacingWarns } from "../src/components/stayblz-data/formfavUi.tsx";
 import { copilotError, followUpPrompt, horseBriefPrompt, looksLikeHorseName } from "../src/ai/barnCopilot.ts";
+import { uniqueSales } from "../src/components/auction/format.ts";
 
 test("a stored breed is shown, and gallops is not printed as Thoroughbred", () => {
   assert.equal(horseBreedLabel("Quarter Horse", "gallops"), "Quarter Horse");
@@ -26,4 +27,15 @@ test("Barn Copilot wraps a short horse name and rewrites the old rejection", () 
     copilotError("Ask a question about your barn or a horse."),
     "Pick a barn workflow or a horse in your barn. A short name alone is not enough for Stayblz AI.",
   );
+});
+
+test("Keeneland January sales that differ only by In Person stay one card", () => {
+  const sales = uniqueSales([
+    { id: "k1", name: "In Person January Horses of All Ages Sale", house: "Keeneland", start_date: "2027-01-11", end_date: "2027-01-12", hip_count: 0 },
+    { id: "k2", name: "January Horses of All Ages Sale", house: "Keeneland", start_date: "2027-01-11", end_date: "2027-01-12", hip_count: 120 },
+    { id: "f1", name: "February Mixed Sale", house: "Fasig-Tipton", start_date: "2027-02-08", end_date: "2027-02-09" },
+  ]);
+  assert.equal(sales.length, 2);
+  assert.equal(sales[0]?.id, "k2");
+  assert.equal(sales[1]?.id, "f1");
 });

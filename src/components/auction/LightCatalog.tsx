@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import AiLaunch from "../../ai/AiLaunch";
 import { horseName, resultPhrase, textOf } from "./format";
-import { CatalogEntry } from "./CatalogEntry";
 import { pickFromHip, readLightPicks, writeLightPicks, type LightPick } from "./lightShortlist";
 import { ResultBadge } from "./parts";
 import type { SaleHip } from "./types";
@@ -60,6 +59,7 @@ export function LightCatalog({
   const [picks, setPicks] = useState<LightPick[]>([]);
   const [onlyStars, setOnlyStars] = useState(false);
   const [sex, setSex] = useState("");
+  const [session, setSession] = useState("");
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState<SortKey>("hip");
   const [open, setOpen] = useState<SaleHip | null>(null);
@@ -70,6 +70,7 @@ export function LightCatalog({
     onPicksChange?.(next.map((row) => row.id));
     setOnlyStars(false);
     setSex("");
+    setSession("");
     setStatus("");
   }, [saleId, userId, onPicksChange]);
 
@@ -81,6 +82,7 @@ export function LightCatalog({
   }
 
   const sexes = useMemo(() => [...new Set(hips.map((hip) => textOf(hip.sex)).filter(Boolean))], [hips]);
+  const sessions = useMemo(() => [...new Set(hips.map((hip) => textOf(hip.session)).filter(Boolean))], [hips]);
   const statuses = useMemo(() => [...new Set(hips.map((hip) => textOf(hip.status)).filter(Boolean))], [hips]);
   const starred = new Set(picks.map((row) => row.id));
   const live = new Map(hips.map((hip) => [hip.id, hip]));
@@ -90,6 +92,7 @@ export function LightCatalog({
   });
   const shown = [...source]
     .filter((hip) => !sex || textOf(hip.sex).toLowerCase() === sex.toLowerCase())
+    .filter((hip) => !session || textOf(hip.session).toLowerCase() === session.toLowerCase())
     .filter((hip) => !status || textOf(hip.status).toLowerCase() === status.toLowerCase())
     .sort((a, b) => {
       if (sort === "sire") return textOf(a.sire).localeCompare(textOf(b.sire));
@@ -99,15 +102,18 @@ export function LightCatalog({
   const pdf = catalogUrl && /\.pdf($|\?)/i.test(catalogUrl) ? catalogUrl : "";
 
   return (
-    <section className="lc" aria-label="Light Sale-Day Shortlist">
+    <section className="lc" aria-label="Sale catalog">
       <div className="lc-layout">
         <div className="lc-main">
-          <p className="sl-kicker">Light Sale-Day Shortlist</p>
+          <p className="sl-kicker">Cataloged horses</p>
           <div className="sl-pills" aria-label="Catalog filters">
-            <button type="button" className={!onlyStars && !sex && !status ? "is-on" : undefined} onClick={() => { setOnlyStars(false); setSex(""); setStatus(""); }}>All hips</button>
+            <button type="button" className={!onlyStars && !sex && !session && !status ? "is-on" : undefined} onClick={() => { setOnlyStars(false); setSex(""); setSession(""); setStatus(""); }}>All hips</button>
             <button type="button" className={onlyStars ? "is-on" : undefined} onClick={() => setOnlyStars((value) => !value)}>Light Shortlist ({picks.length})</button>
             {sexes.map((item) => (
               <button key={item} type="button" className={sex === item ? "is-on" : undefined} onClick={() => setSex(sex === item ? "" : item)}>{item}</button>
+            ))}
+            {sessions.map((item) => (
+              <button key={item} type="button" className={session === item ? "is-on" : undefined} onClick={() => setSession(session === item ? "" : item)}>{item}</button>
             ))}
             {statuses.map((item) => (
               <button key={item} type="button" className={status === item ? "is-on" : undefined} onClick={() => setStatus(status === item ? "" : item)}>{item}</button>
@@ -121,7 +127,7 @@ export function LightCatalog({
           {shown.length === 0 && onlyStars && <p className="auc-empty">Star a hip to keep it on your light shortlist for this sale.</p>}
           {shown.length === 0 && !onlyStars && hips.length > 0 && <p className="auc-empty">Nothing in this page of the catalog matches that filter. Clear the sex or status chip to see the hips on this page.</p>}
           {shown.length === 0 && !onlyStars && hips.length === 0 && searching && (
-            <p className="auc-empty">No hip on this sale matches that search. Try the hip number, horse, sire, dam, or consignor. Sample horses are not shown.</p>
+            <p className="auc-empty">No hips match that search.</p>
           )}
           {shown.length === 0 && !onlyStars && hips.length === 0 && !searching && (
             <p className="auc-empty">
@@ -131,54 +137,25 @@ export function LightCatalog({
             </p>
           )}
           {shown.length > 0 && (
-            <div className="auc-table-wrap">
-              <table className="auc-table lc-table">
-                <caption className="auc-sr">Light shortlist hips</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Save</th>
-                    <th scope="col">Hip</th>
-                    <th scope="col">Horse / Foal</th>
-                    <th scope="col">Sire × Dam</th>
-                    <th scope="col">Consignor</th>
-                    <th scope="col">Session / Day</th>
-                    <th scope="col">Catalog Page</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((hip) => {
-                    const name = horseName(hip.horse_name);
-                    const on = starred.has(hip.id);
-                    return (
-                      <tr key={hip.id}>
-                        <td>
-                          <button type="button" className="lc-star" aria-pressed={on} onClick={() => toggle(hip)}>{on ? "Starred" : "Star"}</button>
-                        </td>
-                        <td>
-                          <button type="button" className="lc-open" onClick={() => setOpen(hip)}>Hip {textOf(hip.hip) || "—"}</button>
-                        </td>
-                        <td>
-                          <button type="button" className="lc-name" onClick={() => setOpen(hip)}>{name}</button>
-                          <small>{[textOf(hip.sex), textOf(hip.color), hip.foaling_year ? String(hip.foaling_year) : ""].filter(Boolean).join(" · ")}</small>
-                        </td>
-                        <td>{pedigree(hip) || "—"}</td>
-                        <td>{textOf(hip.consignor) || "—"}{textOf(hip.barn) ? ` · Barn ${textOf(hip.barn)}` : ""}</td>
-                        <td>{textOf(hip.session) || "—"}</td>
-                        <td>
-                          <button type="button" className="lc-name" onClick={() => setOpen(hip)}>View in Stayblz</button>
-                          <CatalogEntry
-                            show={hip.catalog}
-                            horse={{ name: textOf(hip.horse_name) || "Hip", sire: textOf(hip.sire), dam: textOf(hip.dam), year: hip.foaling_year }}
-                            from={`/auctions/${saleId}`}
-                            label={`Hip ${textOf(hip.hip) || "—"}`}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <ul className="lc-hips">
+              {shown.map((hip) => {
+                const named = textOf(hip.horse_name);
+                const facts = [hip.foaling_year ? String(hip.foaling_year) : "", textOf(hip.sex), textOf(hip.color)].filter(Boolean).join(" · ");
+                const on = starred.has(hip.id);
+                return (
+                  <li key={hip.id} className="lc-hip gx-glass">
+                    <button type="button" className="lc-hip-main" onClick={() => setOpen(hip)}>
+                      <span className="lc-hip-num">Hip {textOf(hip.hip) || "—"}</span>
+                      <strong>{named || "Unnamed"}</strong>
+                      {facts ? <small>{facts}</small> : null}
+                      <span>{pedigree(hip) || "Parentage not on file"}</span>
+                      <small>{[textOf(hip.consignor) || "Consignor not on file", textOf(hip.session)].filter(Boolean).join(" · ")}</small>
+                    </button>
+                    <button type="button" className="lc-star" aria-pressed={on} onClick={() => toggle(hip)}>{on ? "Starred" : "Star"}</button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
           {!hips.length && pdf && (
             <div className="lc-pdf gx-glass">
