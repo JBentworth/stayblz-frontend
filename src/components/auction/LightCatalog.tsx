@@ -11,6 +11,13 @@ import "./shortlist.css";
 
 type SortKey = "hip" | "sire" | "price";
 
+function hipTitle(hip: SaleHip): string {
+  const named = textOf(hip.horse_name);
+  if (named) return named;
+  const facts = [hip.foaling_year ? String(hip.foaling_year) : "", textOf(hip.color), textOf(hip.sex)].filter(Boolean).join(" ");
+  return facts || "Unnamed";
+}
+
 function pedigree(row: { sire?: string | null; dam?: string | null; damsire?: string | null }) {
   const sire = textOf(row.sire);
   const dam = textOf(row.dam);
@@ -44,6 +51,8 @@ export function LightCatalog({
   catalogUrl,
   listedCount,
   searching,
+  sex,
+  onSex,
   onUpgrade,
   onPicksChange,
 }: {
@@ -52,6 +61,8 @@ export function LightCatalog({
   catalogUrl?: string | null;
   listedCount?: number | null;
   searching?: boolean;
+  sex: string;
+  onSex: (sex: string) => void;
   onUpgrade: () => void;
   onPicksChange?: (ids: string[]) => void;
 }) {
@@ -59,8 +70,8 @@ export function LightCatalog({
   const userId = user?.id ?? null;
   const [picks, setPicks] = useState<LightPick[]>([]);
   const [onlyStars, setOnlyStars] = useState(false);
-  const [sex, setSex] = useState("");
   const [session, setSession] = useState("");
+  const [sexChoices, setSexChoices] = useState<string[]>([]);
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState<SortKey>("hip");
   const [open, setOpen] = useState<SaleHip | null>(null);
@@ -70,9 +81,9 @@ export function LightCatalog({
     setPicks(next);
     onPicksChange?.(next.map((row) => row.id));
     setOnlyStars(false);
-    setSex("");
     setSession("");
     setStatus("");
+    setSexChoices([]);
   }, [saleId, userId, onPicksChange]);
 
   function toggle(hip: SaleHip) {
@@ -82,7 +93,13 @@ export function LightCatalog({
     onPicksChange?.(next.map((row) => row.id));
   }
 
-  const sexes = useMemo(() => [...new Set(hips.map((hip) => textOf(hip.sex)).filter(Boolean))], [hips]);
+  useEffect(() => {
+    if (sex) return;
+    const next = hips.map((hip) => textOf(hip.sex)).filter(Boolean);
+    if (!next.length) return;
+    setSexChoices((current) => [...new Set([...current, ...next])]);
+  }, [hips, sex]);
+  const sexes = sexChoices;
   const sessions = useMemo(() => [...new Set(hips.map((hip) => textOf(hip.session)).filter(Boolean))], [hips]);
   const statuses = useMemo(() => [...new Set(hips.map((hip) => textOf(hip.status)).filter(Boolean))], [hips]);
   const starred = new Set(picks.map((row) => row.id));
@@ -108,10 +125,10 @@ export function LightCatalog({
         <div className="lc-main">
           <p className="sl-kicker">Cataloged horses</p>
           <div className="sl-pills" aria-label="Catalog filters">
-            <button type="button" className={!onlyStars && !sex && !session && !status ? "is-on" : undefined} onClick={() => { setOnlyStars(false); setSex(""); setSession(""); setStatus(""); }}>All hips</button>
+            <button type="button" className={!onlyStars && !sex && !session && !status ? "is-on" : undefined} onClick={() => { setOnlyStars(false); onSex(""); setSession(""); setStatus(""); }}>All hips</button>
             <button type="button" className={onlyStars ? "is-on" : undefined} onClick={() => setOnlyStars((value) => !value)}>Light Shortlist ({picks.length})</button>
             {sexes.map((item) => (
-              <button key={item} type="button" className={sex === item ? "is-on" : undefined} onClick={() => setSex(sex === item ? "" : item)}>{item}</button>
+              <button key={item} type="button" className={sex === item ? "is-on" : undefined} onClick={() => onSex(sex === item ? "" : item)}>{item}</button>
             ))}
             {sessions.map((item) => (
               <button key={item} type="button" className={session === item ? "is-on" : undefined} onClick={() => setSession(session === item ? "" : item)}>{item}</button>
@@ -147,8 +164,8 @@ export function LightCatalog({
                   <li key={hip.id} className="lc-hip gx-glass">
                     <button type="button" className="lc-hip-main" onClick={() => setOpen(hip)}>
                       <span className="lc-hip-num">Hip {textOf(hip.hip) || "—"}</span>
-                      <strong>{named || "Unnamed"}</strong>
-                      {facts ? <small>{facts}</small> : null}
+                      <strong>{hipTitle(hip)}</strong>
+                      {named && facts ? <small>{facts}</small> : null}
                       <span>{pedigree(hip) || "Parentage not on file"}</span>
                       <small>{[textOf(hip.consignor) || "Consignor not on file", textOf(hip.session)].filter(Boolean).join(" · ")}</small>
                     </button>
@@ -200,7 +217,7 @@ export function LightCatalog({
         <div className="sl-backdrop" onMouseDown={() => setOpen(null)}>
           <div className="sl-dialog gx-glass" role="dialog" aria-modal="true" aria-labelledby="lc-hip-title" onMouseDown={(event) => event.stopPropagation()}>
             <p className="sl-kicker">Hip {textOf(open.hip) || "—"}</p>
-            <h2 id="lc-hip-title">{horseName(open.horse_name)}</h2>
+            <h2 id="lc-hip-title">{hipTitle(open)}</h2>
             <p>{[textOf(open.sex), textOf(open.color), open.foaling_year ? String(open.foaling_year) : ""].filter(Boolean).join(" · ") || "Age and sex are not on file."}</p>
             <p>{pedigree(open) || "Parentage is not on this catalog row."}</p>
             <p>{textOf(open.consignor) || "Consignor not on file"}{textOf(open.session) ? ` · ${textOf(open.session)}` : ""}{textOf(open.barn) ? ` · Barn ${textOf(open.barn)}` : ""}</p>

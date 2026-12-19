@@ -688,16 +688,20 @@ export function HorseWorkouts({ horseId, horseName }: { horseId: string; horseNa
   const [late, setLate] = useState(false);
   useEffect(() => {
     let live = true;
+    const controller = new AbortController();
     setClips(null);
     setLate(false);
-    const timer = window.setTimeout(() => {
-      if (live) setLate(true);
-    }, 8000);
-    api.get<unknown>(`/api/horses/${horseId}/workouts`).then((body) => {
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    api.get<unknown>(`/api/horses/${horseId}/workouts`, { signal: controller.signal, timeoutMs: 8000 }).then((body) => {
       if (live) setClips(readList(body));
-    }).catch(() => live && setClips([])).finally(() => window.clearTimeout(timer));
+    }).catch(() => {
+      if (!live) return;
+      if (controller.signal.aborted) setLate(true);
+      else setClips([]);
+    }).finally(() => window.clearTimeout(timer));
     return () => {
       live = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [horseId]);

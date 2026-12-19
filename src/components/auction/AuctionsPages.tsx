@@ -456,6 +456,7 @@ export function SaleHips() {
   const { saleId = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
+  const sex = params.get("sex") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
   const [draft, setDraft] = useState(q);
   const [sale, setSale] = useState<AuctionSale | null>(null);
@@ -489,7 +490,7 @@ export function SaleHips() {
     const controller = new AbortController();
     if (page <= 1) setLoading(true);
     setError("");
-    runTimed((signal) => Promise.all([auctionApi.sales(signal), auctionApi.sale(saleId, signal), auctionApi.saleHips(saleId, q, page, signal)]), 8_000)
+    runTimed((signal) => Promise.all([auctionApi.sales(signal), auctionApi.sale(saleId, signal), auctionApi.saleHips(saleId, q, page, signal, sex)]), 8_000)
       .then(([sales, single, list]) => {
         if (controller.signal.aborted) return;
         const sample = list.example || sales.example ? exampleSales.find((item) => item.id === saleId) ?? null : null;
@@ -511,7 +512,7 @@ export function SaleHips() {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [saleId, q, page, attempt]);
+  }, [saleId, q, sex, page, attempt]);
 
   function go(nextPage: number) {
     const copy = new URLSearchParams(params);
@@ -522,7 +523,7 @@ export function SaleHips() {
 
   useEffect(() => {
     setHips([]);
-  }, [saleId, q]);
+  }, [saleId, q, sex]);
 
   const title = textOf(sale?.name) || "Sale";
   const missing = !loading && !error && !sale && hips.length === 0;
@@ -580,7 +581,17 @@ export function SaleHips() {
           hips={hips}
           catalogUrl={sale?.catalog_url}
           listedCount={sale?.hip_count}
-          searching={Boolean(q)}
+          searching={Boolean(q || sex)}
+          sex={sex}
+          onSex={(next) => {
+            setParams((current) => {
+              const copy = new URLSearchParams(current);
+              if (next) copy.set("sex", next);
+              else copy.delete("sex");
+              copy.delete("page");
+              return copy;
+            }, { replace: true });
+          }}
           onUpgrade={() => setUpgrade(true)}
           onPicksChange={setStarred}
         />

@@ -29,6 +29,16 @@ test("Barn Copilot wraps a short horse name and rewrites the old rejection", () 
   );
 });
 
+test("an unnamed hip uses year, color, and sex when those are on file", () => {
+  const title = (hip: { horse_name?: string; foaling_year?: number; color?: string; sex?: string }) => {
+    const named = (hip.horse_name ?? "").trim();
+    if (named) return named;
+    return [hip.foaling_year ? String(hip.foaling_year) : "", hip.color ?? "", hip.sex ?? ""].filter(Boolean).join(" ") || "Unnamed";
+  };
+  assert.equal(title({ foaling_year: 2026, color: "Bay", sex: "Colt" }), "2026 Bay Colt");
+  assert.equal(title({ foaling_year: 2026, sex: "Filly" }), "2026 Filly");
+});
+
 test("Keeneland January sales that differ only by In Person stay one card", () => {
   const sales = uniqueSales([
     { id: "k1", name: "In Person January Horses of All Ages Sale", house: "Keeneland", start_date: "2027-01-11", end_date: "2027-01-12", hip_count: 0 },

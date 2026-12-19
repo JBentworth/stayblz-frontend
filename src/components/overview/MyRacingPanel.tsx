@@ -6,7 +6,7 @@ import { OverviewSection } from "./RacingSections";
 
 type AccountSummary = { following: number; notes: number; conversations: number };
 
-export default function MyRacingPanel() {
+export default function MyRacingPanel({ number }: { number: string }) {
   const load = useTimedLoad("overview-account", async (signal) => {
     const found = await api.get<AccountSummary>("/api/my-racing/summary", { signal, timeoutMs: 8_000 });
     if (!found || !["following", "notes", "conversations"].every((key) => typeof found[key as keyof AccountSummary] === "number")) {
@@ -18,7 +18,7 @@ export default function MyRacingPanel() {
   return (
     <OverviewSection
       id="my-racing"
-      number="06"
+      number={number}
       title="My account"
       subtitle="Saved horses, notes and messages"
       link="/my-racing"

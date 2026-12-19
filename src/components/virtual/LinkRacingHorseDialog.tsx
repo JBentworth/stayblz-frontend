@@ -149,7 +149,7 @@ export default function LinkRacingHorseDialog({
                     <li key={`${h.source}|${h.key}|${h.runnerId ?? ""}`} className="vs-result">
                       <span className="vs-result-text">
                         <strong>{h.name}</strong>
-                        <small>{breedLabel ? olderHorseFacts(h).replace(h.code === "harness" ? "Harness" : "Gallops", breedLabel) : olderHorseFacts(h)}</small>
+                        <small>{breedLabel ? olderHorseFacts(h).replace(h.code === "harness" ? "Harness" : "Thoroughbred", breedLabel) : olderHorseFacts(h)}</small>
                       </span>
                       <button type="button" className="vs-btn vs-btn-primary" disabled={saving !== null} onClick={() => void pick(h)} aria-label={`Link to ${h.name}`}>
                         {saving === k ? "Linking…" : "Link"}

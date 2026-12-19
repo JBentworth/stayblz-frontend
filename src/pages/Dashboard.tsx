@@ -32,7 +32,7 @@ import { RACE_HORSES_PATH } from "../components/virtual/api";
 import { fmtTime, zoneDateInput } from "../appTime";
 
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
-const codeName = (c: string) => (c === "harness" ? "Harness" : "Gallops");
+const codeName = (c: string) => (c === "harness" ? "Harness" : "Thoroughbred");
 
 function stakesLabel(value: string | null | undefined): string | null {
   const text = (value ?? "").trim();
@@ -614,7 +614,7 @@ export default function Dashboard() {
             if (id === "my-racing")
               return (
           <div key={id} className="gd-legacy gx-glass">
-            <MyRacingPanel />
+            <MyRacingPanel number={number} />
           </div>
               );
             if (id === "racing-notes")

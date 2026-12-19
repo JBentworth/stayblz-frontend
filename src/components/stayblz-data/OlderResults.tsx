@@ -17,7 +17,7 @@ export { olderHorseFacts };
 export const OLDER_MIN = 3;
 export const HISTORY_NOTE = "Stayblz keeps race-by-race results from Oct 26, 2026 for a year. Older race data covers about 30 days.";
 const longDay = (iso: string | null | undefined) => (iso ? dateLabel(iso.slice(0, 10), "short") : null);
-const CODE_LABEL: Record<IndexCode, string> = { gallops: "Gallops", harness: "Harness" };
+const CODE_LABEL: Record<IndexCode, string> = { gallops: "Thoroughbred", harness: "Harness" };
 
 type Older<T> = { rows: T[] | null; error: string };
 /** Older matches for `q` (3+ letters; the caller debounces). Late answers for an earlier search are dropped. */

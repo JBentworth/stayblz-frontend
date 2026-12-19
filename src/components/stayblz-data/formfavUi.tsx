@@ -6,7 +6,7 @@ import { fmtTime } from "../../appTime";
 /** Shared pieces of Stayblz Data → FormFav: filter options, formatting, on/off toggles and small tables. */
 
 export const CODES: { value: RaceCode; key: string; label: string }[] = [
-  { value: "gallops", key: "gallops", label: "Gallops" },
+  { value: "gallops", key: "gallops", label: "Thoroughbreds" },
   { value: "harness", key: "harness", label: "Harness" },
   { value: "greyhounds", key: "greyhounds", label: "Greyhounds" },
 ];
@@ -192,7 +192,7 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 
 export const rateCols = (r: StatRow) => [n(r.totalStarts), n(r.wins), pct(r.winRate as number | null), pct(r.placeRate as number | null)];
 
-const OLDER_CODE_LABEL: Record<IndexCode, string> = { gallops: "Gallops", harness: "Harness" };
+const OLDER_CODE_LABEL: Record<IndexCode, string> = { gallops: "Thoroughbred", harness: "Harness" };
 const olderDay = (iso: string) => dateLabel(iso.slice(0, 10), "short");
 
 /** One line about an older horse: where its record comes from, last race, pedigree. */
