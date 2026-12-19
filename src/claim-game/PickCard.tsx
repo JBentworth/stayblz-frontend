@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
-import ClaimAiButton from "./ClaimAiButton";
 import {
   ageLabel,
   boardPedigree,
@@ -81,7 +80,6 @@ export default function PickCard({
           {boardPedigree(entry) ? <p className="cg-pick-ped">{boardPedigree(entry)}</p> : null}
         </div>
         {claimPill(entry) ? <span className="cg-claim-pill">{claimPill(entry)}</span> : null}
-        <ClaimAiButton entry={entry} />
       </div>
       {strip.length ? <p className="cg-pick-strip">{strip.join(" · ")}</p> : null}
       <section className="cg-why" aria-label={`Why claim ${entry.horseName}`}>

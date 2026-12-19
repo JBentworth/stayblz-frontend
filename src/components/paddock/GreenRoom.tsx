@@ -17,8 +17,6 @@ import { SettingsDialog } from "./SettingsDialog";
 import { meetingTime } from "./time";
 import { newPeerId, useMedia } from "./useCall";
 import WaitingRoom from "./WaitingRoom";
-import AiNotes from "./AiNotes";
-
 type Info =
   | { kind: "loading" }
   | { kind: "missing" }
@@ -524,8 +522,6 @@ export default function GreenRoom({ code }: { code: string }) {
               <dd>Never</dd>
             </div>
           </dl>
-          <AiNotes variant="row" />
-
           <details className="pd-about">
             <summary>How {PADDOCK_NAME} calls work</summary>
             <ul>

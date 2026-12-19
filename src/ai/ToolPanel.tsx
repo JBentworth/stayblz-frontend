@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { auctionApi } from "../components/auction/api";
+import type { AuctionSale, SaleHip } from "../components/auction/types";
+import { raceWatch } from "../components/overview/raceWatch";
 import { aiApi } from "./api";
 import BarnCopilot from "./BarnCopilot";
 import RacePicker from "./RacePicker";
+import { CreateDraftInvoice, HipScoutActions, InvoiceLines, RaceBriefView, StallionMatchCards } from "./ResultActions";
 import { raceBriefingBody, raceContext, raceContextLine } from "./raceBrief";
 import {
   MISSING_WORKFLOW_COPY,
@@ -11,7 +16,6 @@ import {
   isMissingRoute,
   isUnconfigured,
   paymentRequired,
-  resultText,
   toolById,
   type AiResult,
   type AiUsage,
@@ -65,24 +69,19 @@ function ResultView({
   tool,
   result,
   onApply,
+  hip,
+  saleId,
+  note,
 }: {
   tool: ToolId;
   result: AiResult;
   onApply?: (result: AiResult) => void;
+  hip?: SaleHip | null;
+  saleId?: string;
+  note?: string;
 }) {
-  const [copied, setCopied] = useState("");
   const [applied, setApplied] = useState("");
   const draft = tool === "note-to-invoice" || tool === "listing";
-
-  async function copy() {
-    const text = resultText(result);
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied("Copied.");
-    } catch {
-      setCopied("Couldn't copy that draft.");
-    }
-  }
 
   return (
     <section className="ai-result gx-glass" aria-live="polite">
@@ -92,7 +91,8 @@ function ResultView({
         {draft ? <span className="ai-pill">Draft</span> : null}
       </div>
       {result.title ? <h3>{result.title}</h3> : null}
-      {result.summary ? <p className="ai-copy">{result.summary}</p> : null}
+      {tool === "stallion-match" ? <StallionMatchCards matches={result.matches} summary={result.summary} /> : result.summary ? <p className="ai-copy">{result.summary}</p> : null}
+      {tool === "race-briefing" ? <RaceBriefView result={result} /> : null}
       {result.sections.map((section) => (
         <div key={`${section.label}-${section.body.slice(0, 24)}`}>
           {section.label ? <p className="ai-micro">{section.label}</p> : null}
@@ -106,38 +106,128 @@ function ResultView({
           ))}
         </ul>
       ) : null}
-      {result.lines.length ? (
-        <ul className="ai-lines">
-          {result.lines.map((line) => (
-            <li key={`${line.description}-${line.price}`}>
-              <span>{line.description}</span>
-              <span className="ai-num">{[line.quantity && `× ${line.quantity}`, line.price && `$${line.price}`].filter(Boolean).join(" ")}</span>
-            </li>
-          ))}
-        </ul>
+      {result.lines.length ? <InvoiceLines lines={result.lines} /> : null}
+      {tool === "note-to-invoice" && result.lines.length ? <CreateDraftInvoice lines={result.lines} note={note ?? ""} /> : null}
+      {tool === "sale-hip" ? <HipScoutActions hip={hip ?? null} saleId={saleId ?? ""} note={[result.summary, ...result.bullets].filter(Boolean).join("\n")} /> : null}
+      {result.actions.length ? (
+        <div className="ai-result-actions">
+          {result.actions.map((action) =>
+            action.href ? (
+              <Link key={action.label} className="ai-quiet" to={action.href}>{action.label}</Link>
+            ) : (
+              <span key={action.label} className="ai-status">{action.label}</span>
+            ),
+          )}
+        </div>
       ) : null}
       {draft ? <p className="ai-status">Draft only. Review it before you save, send, or publish.</p> : null}
       {result.warnings.map((warning) => (
         <p key={warning} className="ai-status">{warning}</p>
       ))}
-      <div className="ai-result-actions">
-        <button type="button" className="ai-quiet" onClick={() => void copy()}>Copy</button>
-        {onApply && tool === "note-to-invoice" && result.lines.length ? (
-          <button
-            type="button"
-            className="ai-quiet"
-            onClick={() => {
-              onApply(result);
-              setApplied("Draft lines were added. Review them before you save or send.");
-            }}
-          >
-            Add draft lines
-          </button>
-        ) : null}
-      </div>
-      {copied ? <p className="ai-status" role="status">{copied}</p> : null}
+      {onApply && tool === "note-to-invoice" && result.lines.length ? (
+        <button
+          type="button"
+          className="ai-quiet"
+          onClick={() => {
+            onApply(result);
+            setApplied("Draft lines were added. Review them before you save or send.");
+          }}
+        >
+          Add draft lines
+        </button>
+      ) : null}
       {applied ? <p className="ai-status" role="status">{applied}</p> : null}
     </section>
+  );
+}
+
+function SaleHipPicker({ onPick }: { onPick: (sale: AuctionSale, hip: SaleHip) => void }) {
+  const [sales, setSales] = useState<AuctionSale[] | null>(null);
+  const [sale, setSale] = useState<AuctionSale | null>(null);
+  const [hips, setHips] = useState<SaleHip[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    auctionApi.sales(controller.signal).then((body) => {
+      if (!controller.signal.aborted) setSales(body.sales);
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setSales([]);
+        setError("Sale catalogs couldn't be loaded.");
+      }
+    });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!sale) return;
+    const controller = new AbortController();
+    setHips(null);
+    auctionApi.saleHips(sale.id, query, 0, controller.signal).then((body) => {
+      if (!controller.signal.aborted) setHips(body.hips);
+    }).catch(() => {
+      if (!controller.signal.aborted) setHips([]);
+    });
+    return () => controller.abort();
+  }, [sale, query]);
+
+  if (sales === null) return <p className="ai-status" role="status">Loading sale catalogs…</p>;
+  if (!sales.length) return <p className="ai-status">{error || "No sale catalogs are on file yet."}</p>;
+  if (!sale) {
+    return (
+      <div className="ai-guide" role="list" aria-label="Sale catalogs">
+        {sales.slice(0, 12).map((row) => (
+          <button key={row.id} type="button" className="ai-guide-card" onClick={() => setSale(row)}>
+            <strong>{row.name || "Sale"}</strong>
+            <span>{[row.house, row.breed].filter(Boolean).join(" · ")}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="ai-guide">
+      <button type="button" className="ai-quiet" onClick={() => { setSale(null); setHips(null); setQuery(""); }}>Choose another sale</button>
+      <label className="ai-field">
+        <span className="ai-micro">Find a hip</span>
+        <input value={query} maxLength={80} onChange={(event) => setQuery(event.target.value)} />
+      </label>
+      {hips === null ? <p className="ai-status" role="status">Loading hips…</p> : null}
+      {hips && !hips.length ? <p className="ai-status">No cataloged hips match that search.</p> : null}
+      {(hips ?? []).slice(0, 20).map((hip) => (
+        <button key={hip.id} type="button" className="ai-race" onClick={() => onPick(sale, hip)}>
+          <span>{hip.horse_name || `Hip ${hip.hip ?? ""}`}</span>
+          <span className="ai-micro">{[hip.hip != null ? `Hip ${hip.hip}` : "", hip.sire, hip.dam].filter(Boolean).join(" · ")}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MarePicker({ onPick }: { onPick: (mare: { id: string; name: string }) => void }) {
+  const [mares, setMares] = useState<{ id: string; name: string }[] | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    raceWatch(controller.signal).then((body) => {
+      if (controller.signal.aborted) return;
+      setMares((body.horses ?? []).map((horse) => ({ id: horse.key, name: horse.name })).filter((horse) => horse.name));
+    }).catch(() => {
+      if (!controller.signal.aborted) setMares([]);
+    });
+    return () => controller.abort();
+  }, []);
+  if (mares === null) return <p className="ai-status" role="status">Loading mares in your barn…</p>;
+  if (!mares.length) return <p className="ai-status">No mares are in your barn list yet. Add a horse in My Racing, then come back.</p>;
+  return (
+    <div className="ai-horse-pick" role="list" aria-label="Mares in your barn">
+      {mares.map((mare) => (
+        <button key={mare.id} type="button" className="ai-race" onClick={() => onPick(mare)}>
+          <span>{mare.name}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -173,9 +263,24 @@ export default function ToolPanel({
   const [pending, setPending] = useState("");
   const [result, setResult] = useState<AiResult | null>(null);
   const [picked, setPicked] = useState<Record<string, string> | null>(null);
+  const [scoutSale, setScoutSale] = useState(prefill.saleId ?? "");
+  const [scoutHip, setScoutHip] = useState<SaleHip | null>(() =>
+    prefill.hipId
+      ? {
+          id: prefill.hipId,
+          hip: prefill.hip,
+          horse_name: prefill.horse,
+          sire: prefill.sire,
+          dam: prefill.dam,
+          consignor: prefill.consignor,
+          sex: prefill.sex,
+          foaling_year: prefill.year ? Number(prefill.year) : null,
+        }
+      : null,
+  );
   const [attempt, setAttempt] = useState(0);
   const seededFields = FIELDS[tool].some((field) => Boolean(prefill[field.key]?.trim()));
-  const [editing, setEditing] = useState(!seededFields || tool === "note-to-invoice" || tool === "barn-copilot");
+  const [editing, setEditing] = useState(tool === "sale-hip" || tool === "stallion-match" ? false : !seededFields || tool === "note-to-invoice" || tool === "barn-copilot");
   const autoSale = tool === "sale-hip" && Boolean(prefill.source) && Boolean(prefill.hip?.trim() || prefill.horse?.trim());
   const autoStarted = useRef(false);
   const seeded = tool === "race-briefing" ? raceContext(prefill) : null;
@@ -326,6 +431,37 @@ export default function ToolPanel({
           <p className="ai-copy">{raceContextLine(context)}</p>
         ) : null}
         {tool === "race-briefing" && !context ? <RacePicker onPick={setPicked} /> : null}
+        {scoutHip ? (
+          <p className="ai-copy">{[scoutHip.horse_name || `Hip ${scoutHip.hip ?? ""}`, scoutHip.sire, scoutHip.dam].filter(Boolean).join(" · ")}</p>
+        ) : null}
+        {tool === "stallion-match" && values.mare?.trim() ? <p className="ai-copy">Mare · {values.mare}</p> : null}
+        {tool === "sale-hip" && !seededFields && !scoutHip ? (
+          <SaleHipPicker
+            onPick={(sale, hip) => {
+              setScoutSale(sale.id);
+              setScoutHip(hip);
+              setValues({
+                hip: hip.hip == null ? "" : String(hip.hip),
+                horse: hip.horse_name || "",
+                sire: hip.sire || "",
+                dam: hip.dam || "",
+                sale: sale.name || "",
+                consignor: hip.consignor || "",
+                year: hip.foaling_year == null ? "" : String(hip.foaling_year),
+                sex: hip.sex || "",
+              });
+              setEditing(false);
+            }}
+          />
+        ) : null}
+        {tool === "stallion-match" && !values.mare?.trim() && !prefill.mare ? (
+          <MarePicker
+            onPick={(mare) => {
+              setValues((current) => ({ ...current, mare: mare.name }));
+              setEditing(false);
+            }}
+          />
+        ) : null}
         {tool !== "race-briefing" && seededFields && !editing ? (
           <div className="ai-context">
             {FIELDS[tool].filter((field) => values[field.key]?.trim()).map((field) => (
@@ -333,12 +469,12 @@ export default function ToolPanel({
             ))}
           </div>
         ) : null}
-        {tool !== "race-briefing" && seededFields ? (
+        {tool !== "race-briefing" && (seededFields || tool === "sale-hip" || tool === "stallion-match") ? (
           <button type="button" className="ai-edit" onClick={() => setEditing((value) => !value)}>
             {editing ? "Hide details" : "Edit details"}
           </button>
         ) : null}
-        {tool === "race-briefing" || (seededFields && !editing) ? null : FIELDS[tool].map((field) => (
+        {tool === "race-briefing" || (seededFields && !editing) || ((tool === "sale-hip" || tool === "stallion-match") && !editing) ? null : FIELDS[tool].map((field) => (
           <label key={field.key} className="ai-field">
             <span className="ai-micro">{field.label}</span>
             {field.multiline ? (
@@ -365,7 +501,7 @@ export default function ToolPanel({
         {error ? <p className="ai-alert" role="alert">{error}</p> : null}
         {pending ? <p className="ai-status" role="status">{pending}</p> : null}
       </section>
-      {result ? <ResultView tool={tool} result={result} onApply={onApply} /> : null}
+      {result ? <ResultView tool={tool} result={result} onApply={onApply} hip={scoutHip} saleId={scoutSale || prefill.saleId || ""} note={values.note ?? ""} /> : null}
     </div>
   );
 }
@@ -379,7 +515,7 @@ export function prefillFor(tool: ToolId, params: URLSearchParams): Record<string
   }
   const kind = params.get("kind");
   if (kind === "listing" || kind === "syndicate") bag.kind = kind;
-  for (const key of ["stallionId", "horseId", "raceId", "source", "raceNumber", "mode", "distance", "raceClass", "surface", "runners"]) {
+  for (const key of ["stallionId", "horseId", "raceId", "source", "raceNumber", "mode", "distance", "raceClass", "surface", "runners", "hipId", "saleId"]) {
     const value = params.get(key);
     if (value) bag[key] = value;
   }

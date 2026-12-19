@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import ClaimAiButton from "./ClaimAiButton";
 import {
   STATUS_ACTIONS,
   STATUS_FILTERS,
@@ -189,7 +188,6 @@ export default function ScoutCard({
           )}
           <div className="cg-card-tools">
             {tag ? <span className="cg-chip cg-tag">{tag}</span> : null}
-            <ClaimAiButton entry={entry} />
           </div>
         </div>
         {identity ? gelding ? <p className="cg-gelding">{identity}</p> : <p className="cg-idline"><span className="cg-micro">{identity}</span></p> : null}

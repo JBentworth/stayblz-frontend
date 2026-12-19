@@ -161,6 +161,8 @@ export function SaleCatalogSheet({ page, example, onShare, links = true }: { pag
               sale: page.saleName,
               consignor: page.consignor,
               source: "sale-catalog",
+              hipId: page.id,
+              saleId: "",
             }}
           />
           <div className="sc-overflow">

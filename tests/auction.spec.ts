@@ -167,6 +167,9 @@ async function mockApp(page: Page, role: "member" | "admin" | "superadmin", mode
       if (mode !== "live") return route.fulfill({ status: 404, json: { error: "Not found" } });
       return route.fulfill({ json: { hips: pageNo > 1 ? [] : filtered, page: pageNo, pages: 1, more: false } });
     }
+    if (path === "/api/auction/hips/hip-tb/catalog-page.pdf") {
+      return route.fulfill({ status: 200, contentType: "application/pdf", body: Buffer.from("%PDF-1.1\n1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>endobj\n4 0 obj<< /Length 28 >>stream\nBT /F1 18 Tf 40 320 Td (Hip 12) Tj ET\nendstream\nendobj\n5 0 obj<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>endobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000234 00000 n \n0000000312 00000 n \ntrailer<< /Size 6 /Root 1 0 R >>\nstartxref\n385\n%%EOF\n") });
+    }
     if (path === "/api/auction/hips/hip-tb") return route.fulfill({ json: { hip: tbHip } });
     if (path === "/api/auction/hips/hip-qh") return route.fulfill({ json: { hip: qhHip } });
     if (path.startsWith("/api/auction/hips/")) return route.fulfill({ status: 404, json: { error: "Not found" } });
@@ -293,8 +296,9 @@ test("auctions keep Thoroughbred and Quarter Horse sales apart and search hips",
   const hip = page.getByRole("dialog");
   await expect(hip).toBeVisible();
   await expect(hip.getByRole("heading", { name: "Sample Star" })).toBeVisible();
-  await expect(hip.getByRole("link", { name: "Open Catalog Page (PDF)" })).toBeVisible();
+  await expect(hip.getByRole("link", { name: "Open original PDF" })).toBeVisible();
   await expect(hip.locator("iframe")).toHaveCount(0);
+  await expect(hip.locator(".lc-pdf-canvas canvas")).toBeVisible();
   await hip.getByRole("button", { name: "Close", exact: true }).click();
 });
 
