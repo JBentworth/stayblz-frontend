@@ -1,5 +1,9 @@
 # Rollback
 
+## Dashboard overview cleanup
+
+Added 2026-12-19 on top of main `7fadccc785b98ef1e7ed482905ce0dc17c14bc41`. `/dashboard` opens on a live stage with the next race and profile-matched action. Getting started sits under that stage. Section order follows the member's racing roles. Empty sections stay honest. Paid prices stay off the dashboard. There is no schema. To take it down, revert this pull request. Main before this update is `7fadccc785b98ef1e7ed482905ce0dc17c14bc41`.
+
 ## Claim Game board cleanup
 
 Added 2026-12-19 on top of main `934a63bc5b07a3cbe16acc57723fdd76cdbf2d80`. `/claim-game` opens on the Value Claimers standouts and board. The header says Stayblz, not Stayblz Pro. Search, price tier, value signals, track, and sort sit in one toolbar, and the other filters open from Filters. The target stallion field and the alert switches are gone. A report that is not published yet shows one note instead of empty dashes. There is no schema. To take it down, revert this pull request. Main before this update is `934a63bc5b07a3cbe16acc57723fdd76cdbf2d80`.
