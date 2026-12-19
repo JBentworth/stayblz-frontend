@@ -211,7 +211,52 @@
 .lc-table small { display: block; color: var(--gx-muted); }
 .lc-pdf, .lc-frame, .lc-catalog { width: 100%; }
 .lc-pdf, .lc-catalog { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 20px; }
-.lc-frame { height: 420px; border: 1px solid var(--gx-border-strong); border-radius: 16px; background: var(--gx-surface); }
+.lc-pdf-skel {
+  min-height: 220px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border);
+  background: linear-gradient(90deg, var(--gx-field, var(--gx-surface)), var(--gx-surface-strong, var(--gx-surface)), var(--gx-field, var(--gx-surface)));
+  color: var(--gx-muted);
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+}
+.lc-pdf-stage { display: grid; gap: 8px; min-width: 0; }
+.lc-pdf-pinch { overflow: auto; border: 1px solid var(--gx-border); border-radius: 16px; background: var(--gx-surface-solid, #fff); touch-action: pan-y; }
+.lc-pdf-canvas { min-width: 0; }
+.lc-pdf-canvas canvas { display: block; width: 100%; height: auto; }
+.lc-catalog-quiet {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--gx-muted);
+  font-size: 0.85rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+.lc-pdf-full {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  background: var(--gx-bg-solid, var(--gx-surface-solid, #fff));
+  color: var(--gx-text);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.lc-pdf-full-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--gx-border);
+  background: var(--gx-surface-solid, var(--gx-bg-solid, #fff));
+}
+.lc-pdf-full-head h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 1rem; }
+.lc-pdf-full-body { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
 .lc-catalog-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 0; }
 .lc-catalog-facts div { display: grid; gap: 2px; min-width: 0; }
 .lc-catalog-facts dt { margin: 0; color: var(--gx-muted); font-size: 0.68rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; }

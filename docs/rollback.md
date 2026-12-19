@@ -1,5 +1,9 @@
 # Rollback
 
+## Hip catalog page inside the hip popup
+
+Added 2026-12-19 on top of main `be537f5248408557ec3f0eb857279eacc4794e40`. Hip Detail draws `/api/auction/hips/:id/catalog-page.pdf` on a canvas, on phones and desktop. Pinch and Expand open the same page. A missing page says Catalog page not on file yet. Open original PDF stays as a quiet fallback. There is no schema. To take it down, revert this pull request. Main before this update is `be537f5248408557ec3f0eb857279eacc4794e40`.
+
 ## Opaque sheet headers and Entries & Results retry
 
 Added 2026-12-19 on top of main `889268f1a7e4694cf0752c231ba7b50087bbced9`. Hip, shortlist, Stayblz AI, and shared dialog headers stay opaque while the body scrolls, so text does not show through and taps do not land on hidden rows. Entries & Results waits up to 20 seconds for meetings, and Try again aborts the old request and starts a new one. There is no schema. To take it down, revert this pull request. Main before this update is `889268f1a7e4694cf0752c231ba7b50087bbced9`.
