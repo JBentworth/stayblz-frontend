@@ -112,8 +112,10 @@ export function parseGrowth(body: unknown): GrowthSnapshot {
   ];
   const seen = new Set<string>();
   const unique = items.filter((item) => {
-    if (seen.has(item.id)) return false;
+    const key = `${item.kind}|${item.horse.toLowerCase()}|${item.detail.toLowerCase()}|${item.href ?? ""}`;
+    if (seen.has(item.id) || seen.has(key)) return false;
     seen.add(item.id);
+    seen.add(key);
     return true;
   });
   const checklist = root.checklist && typeof root.checklist === "object" ? (root.checklist as Record<string, unknown>) : null;

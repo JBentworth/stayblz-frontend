@@ -144,7 +144,7 @@ export default function RaceDataPanel({
           </button>
         ))}
       <p className="vs-muted vs-credit">
-        Updates about every 30 minutes{data.syncedAt ? ` · last synced ${fmt(data.syncedAt, { dateStyle: "medium", timeStyle: "short" })}` : ""} · Data: FormFav
+        Updates about every 30 minutes{data.syncedAt ? ` · last synced ${fmt(data.syncedAt, { dateStyle: "medium", timeStyle: "short" })}` : ""} · Stayblz Racing Data
       </p>
     </section>
   );

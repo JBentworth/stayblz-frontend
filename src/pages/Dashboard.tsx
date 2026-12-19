@@ -34,6 +34,13 @@ import { fmtTime, zoneDateInput } from "../appTime";
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
 const codeName = (c: string) => (c === "harness" ? "Harness" : "Thoroughbred");
 
+function stakesLabel(value: string | null | undefined): string | null {
+  const text = (value ?? "").trim();
+  if (!text) return null;
+  if (/^s\.?\s*stakes$/i.test(text) || /^stakes$/i.test(text)) return "Stakes";
+  return text.replace(/\bS\.\s*Stakes\b/gi, "Stakes");
+}
+
 const Arrow = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M7 17 17 7M8 7h9v9" />
@@ -191,7 +198,7 @@ export default function Dashboard() {
   const raceName = (r: OverviewRace) => (
     <button type="button" className="ov-record-name" onClick={() => openRace(r)} disabled={r.raceNumber === null}>
       {r.raceName ?? `Race ${r.raceNumber ?? ""}`}
-      <span>{[r.raceNumber ? `Race ${r.raceNumber}` : null, r.raceClass, r.stakes && !/stake/i.test(r.raceClass ?? "") ? "Stakes" : null].filter(Boolean).join(" · ")}</span>
+      <span>{[r.raceNumber ? `Race ${r.raceNumber}` : null, stakesLabel(r.raceClass), r.stakes && !/stake/i.test(r.raceClass ?? "") ? "Stakes" : null].filter(Boolean).join(" · ")}</span>
       <RaceMoneyPills race={r} />
     </button>
   );
@@ -607,7 +614,7 @@ export default function Dashboard() {
             if (id === "my-racing")
               return (
           <div key={id} className="gd-legacy gx-glass">
-            <MyRacingPanel />
+            <MyRacingPanel number={number} />
           </div>
               );
             if (id === "racing-notes")

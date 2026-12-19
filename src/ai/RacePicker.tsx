@@ -73,7 +73,7 @@ export default function RacePicker({ onPick }: { onPick: (choice: RaceChoice) =>
               }
             >
               <span className="ai-micro">{meeting.date}</span>
-              <span>{meeting.track} · R{race.number}</span>
+              <span>{meeting.track} · Race {race.number}</span>
               {race.name ? <span>{race.name}</span> : null}
             </button>
           );

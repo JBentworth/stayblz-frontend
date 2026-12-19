@@ -37,6 +37,15 @@ import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
 import AiLaunch from "../ai/AiLaunch";
 
+function cleanRaceNote(note: string | null | undefined): string {
+  const text = (note ?? "").trim();
+  if (!text) return "";
+  if (/^[{[]/.test(text)) return "";
+  if (/(scraped|chart notes?|raw chart|equibase chart|formfav|ocr dump)/i.test(text)) return "";
+  if (text.length > 180 && /(https?:\/\/|pdf|chart)/i.test(text)) return "";
+  return text;
+}
+
 function papersStatus(horse: HorseDetail, count: number | null) {
   const confirmed = horse.breedConfirmed || horse.breedConfirmStatus === "confirmed";
   const breed = confirmed ? "Breed confirmed" : "Breed not confirmed";
@@ -425,7 +434,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                         <th scope="row">
                           {r.raceName || "—"}
                           {r.fromRaceData && <em className="cm-race-data-tag">Race data</em>}
-                          {r.notes && <small>{r.notes}</small>}
+                          {cleanRaceNote(r.notes) && <small>{cleanRaceNote(r.notes)}</small>}
                         </th>
                         <td>{r.track}</td>
                         <td>{r.distance || "—"}</td>
@@ -457,7 +466,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
           </SectionBoundary>
           {showPosts && <SectionBoundary label="Updates">
           <section className="cm-stack" aria-labelledby="cm-horse-posts">
-            <h2 id="cm-horse-posts" className="cm-section-title">Updates about {horse.name}</h2>
+            <h2 id="cm-horse-posts" className="cm-section-title">Updates</h2>
             {horse.mine && user && (
               <Composer
                 me={{ id: user.id, name: user.displayName }}

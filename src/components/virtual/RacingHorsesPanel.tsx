@@ -18,7 +18,7 @@ import "../stayblz-data/stayblz-data.css";
  */
 const PAGE_SIZE = 20;
 const CODES: { value: IndexCode; key: string; label: string }[] = [
-  { value: "gallops", key: "gallops", label: "Thoroughbreds" },
+  { value: "gallops", key: "gallops", label: "Gallops" },
   { value: "harness", key: "harness", label: "Harness" },
 ];
 const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
@@ -159,7 +159,7 @@ export default function RacingHorsesPanel({
       />
       <p className="vs-foot vs-muted">
         Tracked race horses show in {mode === "personal" ? "My" : "Team"} tracked horses with the other horses. Their details and race log update
-        from race data, and you get alerts when they're entered, scratched or have run. Data: FormFav.
+        from race data, and you get alerts when they're entered, scratched or have run. Stayblz Racing Data.
       </p>
       {open && (
         <HorseDialog

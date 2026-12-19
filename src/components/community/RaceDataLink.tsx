@@ -86,7 +86,7 @@ export default function RaceDataLink({ horse, onChange }: { horse: HorseDetail; 
     <section className="cm-card gx-glass cm-race-data" aria-labelledby="cm-race-data">
       <div className="cm-card-head">
         <h2 id="cm-race-data">Race data</h2>
-        {link && <small className="cm-muted">Data: FormFav</small>}
+        {link && <small className="cm-muted">Stayblz Racing Data</small>}
       </div>
       {!link ? (
         <>

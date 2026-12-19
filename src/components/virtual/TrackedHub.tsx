@@ -14,6 +14,7 @@ import HorseShareSheet from "../../share/HorseShareSheet";
 import AiLaunch from "../../ai/AiLaunch";
 import { previewFromHorse, type HorseSharePreview } from "../../share/horseLinks";
 import AddVirtualHorseDialog, { initials } from "./AddVirtualHorseDialog";
+import { horseBreedLabel } from "./breedLabel";
 import {
   SOURCE_LABELS,
   dayLabel,
@@ -136,7 +137,7 @@ function HorseFacts({ h }: { h: VirtualListHorse }) {
   if (h.source === "formfav") {
     return (
       <>
-        <p className="vs-hub-meta">{[h.formfav?.code === "harness" ? "Harness" : "Thoroughbred", h.race?.trainer ?? h.trainer].filter(Boolean).join(" · ")}</p>
+        <p className="vs-hub-meta">{[horseBreedLabel(h.breed, h.formfav?.code), h.race?.trainer ?? h.trainer].filter(Boolean).join(" · ")}</p>
         {h.race ? (
           <p className="vs-hub-stats">
             Last 30 days: {h.race.starts} start{h.race.starts === 1 ? "" : "s"} · {h.race.wins} win{h.race.wins === 1 ? "" : "s"} · {h.race.places} top 3

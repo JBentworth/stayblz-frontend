@@ -38,7 +38,7 @@ export default function StayblzData() {
           </h1>
           <p>
             Racing in the United States and Canada: meetings, race form, results and model predictions, every horse A–Z, and jockey
-            and trainer stats. Source: FormFav.
+            and trainer stats. Stayblz Racing Data.
           </p>
         </div>
         <nav className="cm-seg cm-hero-tabs" aria-label="Entries & Results sections">
