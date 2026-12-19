@@ -45,6 +45,7 @@ export default function AiDrawer() {
           </div>
           <button ref={closeRef} type="button" className="ai-quiet" onClick={ai.closeDrawer}>Close</button>
         </header>
+        <div className="ai-drawer-body">
         {ai.phase === "idle" || ai.phase === "loading" ? (
           <p className="ai-status" role="status">Opening Stayblz AI…</p>
         ) : ai.phase === "missing" || (ai.status && !ai.status.available && !ai.status.complimentary) ? (
@@ -83,6 +84,7 @@ export default function AiDrawer() {
             inDrawer
           />
         )}
+        </div>
       </aside>
     </>
   );

@@ -102,6 +102,7 @@ export function ShortlistWizard({
           <h2 id="sl-wizard-title">Sale-Day Shortlist</h2>
           <button type="button" className="btn btn-quiet sl-close" onClick={onClose}>Close</button>
         </header>
+        <div className="sl-dialog-body">
         <section>
           <p className="sl-kicker">Sale</p>
           <div className="sl-pills" role="radiogroup" aria-label="Sale">
@@ -185,6 +186,7 @@ export function ShortlistWizard({
             {busy ? "Creating…" : `Create workbook · ${charge}`}
           </button>
         )}
+        </div>
       </div>
     </div>
   );

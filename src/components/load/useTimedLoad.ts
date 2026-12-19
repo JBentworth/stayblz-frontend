@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../api";
 
 /** A data request gives up after this long so a slow or stuck API cannot leave a spinner up. */
 export const DATA_TIMEOUT_MS = 8_000;
+/** Meetings for the upcoming window can take longer than a small panel on a phone. */
+export const MEETINGS_TIMEOUT_MS = 20_000;
 
 const memory = new Map<string, unknown>();
 const storageKey = (key: string) => `stayblz.load.${key}`;
@@ -55,12 +57,15 @@ export function runTimed<T>(load: (signal: AbortSignal) => Promise<T>, ms = DATA
 /**
  * One data read for a screen. A timeout or a 503 keeps the last good answer
  * (this visit, and this browser tab) and reports an error the screen can retry.
+ * Retry aborts the previous request and starts a new one.
  */
-export function useTimedLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T>, deps: readonly unknown[]) {
+export function useTimedLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T>, deps: readonly unknown[], timeoutMs = DATA_TIMEOUT_MS) {
   const [data, setData] = useState<T | null>(() => (key ? readStored<T>(key) : null));
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(() => !!key && !readStored(key));
   const [attempt, setAttempt] = useState(0);
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   useEffect(() => {
     if (!key) {
@@ -69,29 +74,35 @@ export function useTimedLoad<T>(key: string, load: (signal: AbortSignal) => Prom
     }
     const held = readStored<T>(key);
     if (held) setData(held);
+    const controller = new AbortController();
     let live = true;
     setLoading(true);
     setError("");
-    runTimed((signal) => load(signal))
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    loadRef.current(controller.signal)
       .then((value) => {
-        if (!live) return;
+        if (!live || controller.signal.aborted) return;
         remember(key, value);
         setData(value);
         setError("");
       })
       .catch((reason) => {
         if (!live) return;
-        setError(reason instanceof Error && reason.message ? reason.message : loadError(reason, false));
+        if (controller.signal.aborted) setError(loadError(reason, true));
+        else setError(reason instanceof Error && reason.message ? reason.message : loadError(reason, false));
       })
       .finally(() => {
+        window.clearTimeout(timer);
         if (live) setLoading(false);
       });
     return () => {
       live = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
     // `load` is read from the latest render. `deps` is the caller's refresh list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, attempt, ...deps]);
+  }, [key, attempt, timeoutMs, ...deps]);
 
   return {
     data,

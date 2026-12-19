@@ -4,7 +4,7 @@ import { Empty, Icon, Skeletons } from "../community/ui";
 import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
 import { errorText } from "./detail";
 import LoadNotice from "../load/LoadNotice";
-import { useTimedLoad } from "../load/useTimedLoad";
+import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
 import { formFav, type IndexCode, type Meeting, type MeetingRace, type RaceWhere } from "./formfavApi";
 import { RaceDialog, StatsDialog } from "./formfavDialogs";
 import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
@@ -163,6 +163,7 @@ function MeetingsView({
     `meetings:${query}`,
     (signal) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal),
     [query],
+    MEETINGS_TIMEOUT_MS,
   );
   const data = meetings.data;
   const error = meetings.error;
