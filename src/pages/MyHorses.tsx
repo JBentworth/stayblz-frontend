@@ -116,6 +116,9 @@ export default function MyHorses() {
   return (
     <div className="cm cm-my">
       <AccountHeader title="My horses" intro="Your horse inventory: profiles, photos and race records, shared the way you choose." />
+      <p className="cm-related">
+        <Link to="/my-racing">Virtual Stayblz &amp; notes</Link>
+      </p>
 
       <section className="cm-summary gx-glass">
         <dl className="cm-summary-stats">

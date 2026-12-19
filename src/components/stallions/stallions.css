@@ -773,7 +773,7 @@
 }
 .st-tray {
   position: sticky;
-  bottom: calc(12px + var(--gx-tabbar-space, 0px) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(12px + var(--gx-tabbar-space, 0px));
   z-index: 5;
   justify-self: center;
   display: flex;

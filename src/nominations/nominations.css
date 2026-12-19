@@ -549,7 +549,7 @@
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--gx-tabbar-space, 82px));
   z-index: 30;
   padding: 16px;
   border-radius: 20px;
@@ -682,15 +682,15 @@
   }
   .nom:not(.nom-section) {
     /* The phone tab bar is fixed. This keeps the timeline and the last card above it. */
-    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 28px);
+    padding-bottom: calc(var(--gx-tabbar-space, 82px) + 28px);
   }
   .gx-main:has(.nom):not(:has(.cm-horse-page)) {
     /* Tab bar (86px) plus the home-indicator inset, then a gap so the last
        button and the footer finish above the bar. */
-    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 72px);
+    padding-bottom: calc(var(--gx-tabbar-space, 82px) + 72px);
   }
   .nom :is(.nom-card, .nom-btn, .nom-more) {
-    scroll-margin-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px);
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 24px);
   }
 }
 
@@ -1805,7 +1805,7 @@ h1.nom-stake-name { font-size: 1.7rem; }
 .nom-mail-ack[aria-pressed="true"] .nom-mail-switch { background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); }
 .nom-mail-ack[aria-pressed="true"] .nom-mail-switch i { transform: translateX(16px); }
 .nom-mail-horses { display: grid; gap: 8px; }
-.nom-mail-status { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 16px); }
+.nom-mail-status { padding-bottom: calc(var(--gx-tabbar-space, 82px) + 16px); }
 .nom-mail-now { display: flex; align-items: center; gap: 8px; font-size: 1.15rem; font-weight: 700; }
 .nom-mail-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .nom-mail-timeline li {
@@ -1823,12 +1823,12 @@ h1.nom-stake-name { font-size: 1.7rem; }
   .nom-mail-sheet { border-radius: 22px; }
 }
 @media (max-width: 900px) {
-  .nom-mail-back { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 12px); }
-  .nom-mail-status { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 16px); }
+  .nom-mail-back { padding-bottom: calc(var(--gx-tabbar-space, 82px) + 12px); }
+  .nom-mail-status { padding-bottom: calc(var(--gx-tabbar-space, 82px) + 16px); }
 }
 
 @media (max-width: 900px) {
-  .nom-payflow { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px); }
+  .nom-payflow { padding-bottom: calc(var(--gx-tabbar-space, 82px) + 24px); }
   .nom-payflow .nom-form-page { height: 132px; aspect-ratio: auto; }
   .nom-payflow .nom-field { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 8px; }
   .nom-payflow .nom-field span { margin: 0; }

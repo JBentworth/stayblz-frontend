@@ -161,6 +161,8 @@ html[data-theme="dark"] .gx-layer,
   --gx-gap: 14px;
   --gx-side-w: 268px;
   --gx-tabbar-space: 0px;
+  --gx-tabbar-bottom: 0px;
+  --gx-tabbar-h: 66px;
   position: relative;
   isolation: isolate;
   min-height: 100vh;
@@ -1145,7 +1147,7 @@ html[data-theme="dark"] .gx-layer,
   flex-direction: column;
   gap: 12px;
   min-height: 100%;
-  padding: 4px 4px calc(16px + env(safe-area-inset-bottom));
+  padding: max(12px, env(safe-area-inset-top, 0px)) 8px calc(16px + env(safe-area-inset-bottom, 0px));
   color: var(--gx-text);
 }
 .gx-drawer-account { margin: 0; padding: 8px 14px 8px 8px; border-radius: 16px; }
@@ -1160,6 +1162,15 @@ html[data-theme="dark"] .gx-layer,
   padding-top: 12px;
   border-top: 1px solid var(--gx-border);
 }
+.gx-customize-pill { grid-column: 1 / -1; }
+.gx-nav-sub {
+  min-height: 44px;
+  padding-left: 18px;
+  font-size: 0.82rem;
+}
+.gx-nav-sub .gx-nav-icon { width: 28px; height: 28px; }
+.is-collapsed .gx-sidebar .gx-nav-sub { display: none; }
+.gx-side-bottom { display: grid; gap: 4px; }
 .gx-pill {
   display: inline-flex;
   align-items: center;
@@ -1202,7 +1213,7 @@ html[data-theme="dark"] .gx-layer,
     justify-self: start;
     border-radius: 0 22px 22px 0;
     border-bottom: 1px solid var(--line);
-    padding: var(--safe-top, 0px) 0 var(--safe-bottom, 0px);
+    padding: 0;
     overflow-y: auto;
     transform: none !important;
     animation: none !important;
@@ -1237,15 +1248,19 @@ html[data-theme="dark"] .gx-layer,
     padding: 0;
     row-gap: 0;
   }
-  .gx-shell.has-tabbar { --gx-tabbar-space: calc(86px + env(safe-area-inset-bottom)); }
-  /* Paint the home-indicator strip in the app colour. The tab bar floats above it. */
+  .gx-shell.has-tabbar {
+    /* Sit the bar on the home-indicator inset. Extra margin on top of that inset left a tall empty band. */
+    --gx-tabbar-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    --gx-tabbar-space: calc(var(--gx-tabbar-h) + var(--gx-tabbar-bottom) + 8px);
+  }
+  /* Paint the strip under the bar in the app colour. */
   .gx-shell.has-tabbar::after {
     content: "";
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    height: calc(10px + env(safe-area-inset-bottom, 0px));
+    height: var(--gx-tabbar-bottom);
     background: var(--gx-bg);
     z-index: 44;
     pointer-events: none;
@@ -1315,7 +1330,7 @@ html[data-theme="dark"] .gx-layer,
   .gx-main {
     grid-column: 1;
     /* Extra room past the tab bar so the footer links clear it after the page is scrolled to the end. */
-    padding: 14px 12px calc(86px + env(safe-area-inset-bottom, 0px) + 24px);
+    padding: 14px 12px calc(var(--gx-tabbar-space) + 16px);
   }
   .gx-main.is-app {
     height: calc(100dvh - var(--gx-header-h) - 8px - env(safe-area-inset-top));
@@ -1348,7 +1363,7 @@ html[data-theme="dark"] .gx-layer,
     position: fixed;
     left: 10px;
     right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    bottom: var(--gx-tabbar-bottom);
     z-index: 45;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -1364,6 +1379,7 @@ html[data-theme="dark"] .gx-layer,
     justify-content: center;
     gap: 3px;
     min-width: 0;
+    min-height: 44px;
     padding: 0;
     border: 0;
     border-radius: 16px;
@@ -1410,7 +1426,7 @@ html[data-theme="dark"] .gx-layer,
   /* iOS left the page out of line after the keyboard closed: pin the bar and header to what's really on screen
      instead of the (offset) layout viewport, so they can't float in the middle of the page. */
   html.vv-drift .gx-tabbar {
-    top: calc(var(--vv-bottom, 100vh) - 66px - 10px - env(safe-area-inset-bottom));
+    top: calc(var(--vv-bottom, 100vh) - var(--gx-tabbar-h) - var(--gx-tabbar-bottom));
     bottom: auto;
   }
   html.vv-drift .gx-header { top: var(--vv-offset, 0px); }

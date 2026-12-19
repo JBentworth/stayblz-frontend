@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import HorsePortrait from "../components/HorsePortrait";
@@ -537,6 +537,7 @@ export default function Marketplace() {
             Marketplace<span>.</span>
           </h1>
           <p>Browse horses listed by Stayblz members, or list your own.</p>
+          <p className="mp-related"><Link to="/stallions">Stallions</Link></p>
         </div>
         <button type="button" className="mp-btn mp-btn-primary mp-add" onClick={() => setForm({ editing: null })}>
           <PlusIcon /> List a horse

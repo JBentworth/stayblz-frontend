@@ -3,7 +3,7 @@
   gap: 14px;
   min-width: 0;
   max-width: 880px;
-  padding-bottom: calc(24px + var(--gx-tabbar-space, 0px) + env(safe-area-inset-bottom));
+  padding-bottom: calc(24px + var(--gx-tabbar-space, 0px));
   animation: none;
 }
 .wh-loading { margin: 12px 0; font-weight: 700; }

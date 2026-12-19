@@ -1,14 +1,14 @@
 /* Care network, phase 1. One column, phone first. No prices. */
 .care-page { width: min(720px, 100%); margin: 0 auto; display: grid; gap: 16px; padding-bottom: 32px; min-width: 0; }
 @media (max-width: 900px) {
-  .care-page h3 { scroll-margin-bottom: calc(128px + env(safe-area-inset-bottom, 0px)); }
+  .care-page h3 { scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 42px); }
   /* Room under the form, plus a scroll margin taller than the tab bar, so the
      last field and the submit button can scroll fully above the nav. */
   .care-page {
-    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 24px);
+    padding-bottom: calc(var(--gx-tabbar-space, 82px) + 24px);
   }
   .care-page :is(input, textarea, button, .care-option, .care-seg, .cm-btn) {
-    scroll-margin-bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 42px);
   }
   /* The phone tab bar is fixed over the window. This profile is the scrollport
      in the gap above it, so a long filing form never runs underneath the bar. */
@@ -18,9 +18,9 @@
     left: 0;
     right: 0;
     top: calc(82px + env(safe-area-inset-top, 0px));
-    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--gx-tabbar-space, 82px) + 6px);
     overflow-y: auto;
-    padding: 4px 12px calc(86px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 12px calc(var(--gx-tabbar-space, 82px));
     background: var(--gx-bg, #f4f7f5);
     -webkit-overflow-scrolling: touch;
   }
