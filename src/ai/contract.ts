@@ -13,7 +13,7 @@ export const TOOLS = [
   },
   {
     id: "sale-hip",
-    label: "Sale Hip Analyzer",
+    label: "Sale Hip Scout",
     endpoint: "/api/ai/sale-hip",
     summary: "Read one catalog hip. The note stays a draft until you check the page, the vet, and the papers yourself.",
   },
@@ -21,7 +21,7 @@ export const TOOLS = [
     id: "stallion-match",
     label: "Stallion Match",
     endpoint: "/api/ai/stallion-match",
-    summary: "Compare a stallion with a mare you name. Mating notes are not a breeding recommendation.",
+    summary: "Pick a mare and compare ranked stallion matches. Mating notes are not a breeding recommendation.",
   },
   {
     id: "race-briefing",
@@ -75,7 +75,26 @@ export type AiStatus = {
   usage: AiUsage | null;
 };
 
-export type AiLine = { description: string; quantity: string; price: string };
+export type AiLine = { description: string; quantity: string; price: string; unitCents: number; lineCents: number };
+
+export type StallionMatch = {
+  stallionId: string;
+  name: string;
+  farm: string;
+  studFee: string;
+  fitScore: string;
+  reasoning: string[];
+};
+
+export type AiAction = { label: string; href: string; prompt: string };
+
+export type RaceBrief = {
+  keyContenders: string[];
+  paceScenario: string;
+  valueAngles: string[];
+  watchouts: string[];
+  pending: string;
+};
 
 export type AiResult = {
   title: string;
@@ -84,8 +103,18 @@ export type AiResult = {
   bullets: string[];
   lines: AiLine[];
   warnings: string[];
+  matches: StallionMatch[];
+  actions: AiAction[];
+  race: RaceBrief | null;
   usage: AiUsage | null;
 };
+
+export const HUB_TOOLS = ["note-to-invoice", "barn-copilot", "sale-hip", "stallion-match"] as const;
+export type HubToolId = (typeof HUB_TOOLS)[number];
+
+export function isHubTool(id: string | null | undefined): id is HubToolId {
+  return HUB_TOOLS.includes(id as HubToolId);
+}
 
 export function hasSuite(status: AiStatus | null): boolean {
   if (!status) return false;
@@ -167,8 +196,8 @@ export function overageLabel(cents: number | null, formatted: string): string {
 const FEATURE_LABELS: Record<string, string> = {
   "barn-copilot": "Barn Copilot",
   barn_copilot: "Barn Copilot",
-  "sale-hip": "Sale Hip Analyzer",
-  sale_hip: "Sale Hip Analyzer",
+  "sale-hip": "Sale Hip Scout",
+  sale_hip: "Sale Hip Scout",
   "stallion-match": "Stallion Match",
   stallion_match: "Stallion Match",
   "race-briefing": "Race Briefing",
@@ -217,7 +246,7 @@ export function parseStatus(value: unknown): AiStatus | null {
     configured: typeof body.configured === "boolean" ? body.configured : null,
     subscribed: body.subscribed === true || body.hasAccess === true,
     complimentary: body.complimentary === true,
-    hasConsent: body.hasConsent === true || body.consent === true,
+    hasConsent: Boolean(body.hasConsent ?? body.consented ?? body.consent),
     hasPaymentMethod: typeof body.hasPaymentMethod === "boolean" ? body.hasPaymentMethod : null,
     consentText: text(body.consentText),
     consentVersion: text(body.consentVersion),
@@ -261,11 +290,66 @@ function parseLine(value: unknown): AiLine | null {
   const description = text(row.description ?? row.label ?? row.name);
   if (!description) return null;
   const quantity = num(row.quantity);
-  const cents = num(row.unitCents ?? row.amountCents ?? row.priceCents);
+  const cents = num(row.unitCents ?? row.unitPriceCents ?? row.amountCents ?? row.priceCents) ?? 0;
+  const qty = quantity != null && quantity > 0 ? quantity : 1;
   return {
     description,
-    quantity: quantity != null && quantity > 0 ? String(quantity) : "1",
-    price: cents != null && cents >= 0 ? priceInput(cents) : "",
+    quantity: String(qty),
+    price: priceInput(Math.max(0, cents)),
+    unitCents: Math.max(0, Math.round(cents)),
+    lineCents: Math.max(0, Math.round(cents * qty)),
+  };
+}
+
+function parseMatch(value: unknown): StallionMatch | null {
+  const row = record(value);
+  if (!row) return null;
+  const nested = record(row.stallion);
+  const name = text(row.stallionName ?? row.name ?? nested?.name);
+  if (!name) return null;
+  const feeCents = num(row.studFeeCents ?? row.feeCents ?? nested?.fee);
+  const feeText = text(row.studFee ?? row.fee ?? row.feeLabel);
+  const score = num(row.fitScore ?? row.score ?? row.fit);
+  const reasoning = stringList(row.reasoning ?? row.reasons ?? row.why);
+  return {
+    stallionId: text(row.stallionId ?? row.id ?? nested?.id),
+    name,
+    farm: text(row.farm ?? row.farmName ?? nested?.farm),
+    studFee: feeText || (feeCents != null ? moneyFromCents(feeCents) : ""),
+    fitScore: score != null ? String(score) : text(row.fitScore ?? row.score),
+    reasoning,
+  };
+}
+
+function parseAction(value: unknown): AiAction | null {
+  if (typeof value === "string" && value.trim()) return { label: value.trim(), href: "", prompt: value.trim() };
+  const row = record(value);
+  if (!row) return null;
+  const label = text(row.label ?? row.title ?? row.text ?? row.action);
+  if (!label) return null;
+  const href = text(row.href ?? row.path ?? row.to);
+  return { label, href: href.startsWith("/") ? href : "", prompt: text(row.prompt ?? row.query) || label };
+}
+
+function raceList(value: unknown): string[] {
+  if (typeof value === "string" && value.trim()) return [value.trim()];
+  return stringList(value);
+}
+
+function parseRace(obj: Record<string, unknown>): RaceBrief | null {
+  const keyContenders = raceList(obj.keyContenders ?? obj.contenders);
+  const paceScenario = text(obj.paceScenario ?? obj.pace);
+  const valueAngles = raceList(obj.valueAngles);
+  const watchouts = raceList(obj.watchouts ?? obj.watchOuts);
+  const pending = text(obj.pending ?? obj.ppNote ?? obj.formNote);
+  const missing = obj.ppsOnFile === false || obj.pastPerformances === false || /not on file|no past performance|pps? (are )?not/i.test(pending);
+  if (!keyContenders.length && !paceScenario && !valueAngles.length && !watchouts.length && !pending && !missing) return null;
+  return {
+    keyContenders,
+    paceScenario,
+    valueAngles,
+    watchouts,
+    pending: pending || (missing ? "Past performances aren't on file for this race." : ""),
   };
 }
 
@@ -296,7 +380,7 @@ export function parseResult(value: unknown): AiResult | null {
     ["Risks", obj.risks],
     ["Risks", obj.riskFlags],
     ["Angles", obj.angles],
-    ["Suggested actions", obj.suggestedActions],
+    ["Sale history", obj.saleHistory ?? obj.salesHistory],
   ] as const) {
     const body = typeof value === "string" ? value.trim() : stringList(value).join("\n");
     if (body) sections.push({ label, body });
@@ -327,9 +411,26 @@ export function parseResult(value: unknown): AiResult | null {
   for (const line of [...stringList(obj.warnings), ...stringList(obj.notChecked)]) {
     if (!warnings.includes(line)) warnings.push(line);
   }
+  const matches: StallionMatch[] = [];
+  const rawMatches = obj.matches ?? root.matches;
+  if (Array.isArray(rawMatches)) {
+    for (const row of rawMatches) {
+      const match = parseMatch(row);
+      if (match) matches.push(match);
+    }
+  }
+  const actions: AiAction[] = [];
+  const rawActions = obj.suggestedActions ?? root.suggestedActions;
+  if (Array.isArray(rawActions)) {
+    for (const row of rawActions) {
+      const action = parseAction(row);
+      if (action) actions.push(action);
+    }
+  }
+  const race = parseRace(obj) ?? parseRace(root);
   const usage = parseUsage(root.usage ?? obj.usage);
-  if (!title && !summary && !sections.length && !bullets.length && !lines.length && !warnings.length) return null;
-  return { title, summary, sections, bullets, lines, warnings, usage };
+  if (!title && !summary && !sections.length && !bullets.length && !lines.length && !warnings.length && !matches.length && !actions.length && !race) return null;
+  return { title, summary, sections, bullets, lines, warnings, matches, actions, race, usage };
 }
 
 export function resultText(result: AiResult): string {
@@ -338,6 +439,7 @@ export function resultText(result: AiResult): string {
     result.summary,
     ...result.sections.map((section) => (section.label ? `${section.label}\n${section.body}` : section.body)),
     ...result.bullets,
+    ...result.matches.map((match) => [match.name, match.farm, match.studFee, match.fitScore, ...match.reasoning].filter(Boolean).join(" · ")),
     ...result.lines.map((line) => [line.description, line.quantity ? `qty ${line.quantity}` : "", line.price ? `$${line.price}` : ""].filter(Boolean).join(" · ")),
     ...result.warnings,
     "Not checked.",

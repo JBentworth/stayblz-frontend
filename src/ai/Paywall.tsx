@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { aiApi } from "./api";
-import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, TOOLS, isMissingRoute, paymentRequired, type AiStatus } from "./contract";
+import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, HUB_TOOLS, isMissingRoute, paymentRequired, toolById, type AiStatus } from "./contract";
 
 export default function Paywall({
   status,
@@ -42,15 +42,20 @@ export default function Paywall({
     <>
       <section className="ai-card gx-glass" aria-labelledby="ai-value-title">
         <p className="ai-micro">What you get</p>
-        <h2 id="ai-value-title">Six workflows, one plan</h2>
+        <h2 id="ai-value-title">Four barn tools, one plan</h2>
         <ul className="ai-points">
-          {TOOLS.map((tool) => (
-            <li key={tool.id}>
-              <strong>{tool.label}</strong>
-              <span>{tool.summary}</span>
-            </li>
-          ))}
+          {HUB_TOOLS.map((id) => {
+            const tool = toolById(id);
+            if (!tool) return null;
+            return (
+              <li key={tool.id}>
+                <strong>{tool.label}</strong>
+                <span>{tool.summary}</span>
+              </li>
+            );
+          })}
         </ul>
+        <p className="ai-copy">Race Briefing stays on the race page.</p>
       </section>
       <section className="ai-card gx-glass" aria-labelledby="ai-price-title">
         <p className="ai-micro">Stayblz AI</p>

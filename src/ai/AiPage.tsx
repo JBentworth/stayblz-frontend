@@ -2,14 +2,23 @@ import { useSearchParams } from "react-router-dom";
 import Paywall from "./Paywall";
 import ToolPanel, { prefillFor } from "./ToolPanel";
 import UsageMeter from "./UsageMeter";
+import StayblzAiIcon from "./StayblzAiIcon";
 import { useAi } from "./context";
-import { hasSuite, toolById, type ToolId } from "./contract";
+import { HUB_TOOLS, hasSuite, toolById, type ToolId } from "./contract";
 import "./ai.css";
+
+const HUB_COPY: Record<(typeof HUB_TOOLS)[number], string> = {
+  "note-to-invoice": "Turn a barn note into priced lines, then save a draft invoice.",
+  "barn-copilot": "Ask from horses, entries, and invoices Stayblz already has.",
+  "sale-hip": "Pick a cataloged hip and read the pedigree and sale history.",
+  "stallion-match": "Pick a mare and compare ranked stallion matches.",
+};
 
 export default function AiPage() {
   const ai = useAi();
   const [params, setParams] = useSearchParams();
-  const selected = toolById(params.get("tool"))?.id ?? "barn-copilot";
+  const requested = toolById(params.get("tool"))?.id ?? null;
+  const selected = requested;
   const status = ai.status;
   const entitled = hasSuite(status);
   const showPending = Boolean(status && !status.available && !status.complimentary);
@@ -26,10 +35,11 @@ export default function AiPage() {
       <header className="ai-head">
         <p className="ai-micro">Stayblz</p>
         <div className="ai-title-row">
+          <StayblzAiIcon size={34} />
           <h1>Stayblz AI</h1>
           {status?.complimentary ? <span className="ai-pill">Complimentary access</span> : null}
         </div>
-        {comingSoon ? null : <p className="ai-lede">Six workflows for the barn. You review every draft before it is saved or sent.</p>}
+        {comingSoon ? null : <p className="ai-lede">Four barn tools. You review every draft before it is saved. Race Briefing stays on the race page.</p>}
       </header>
       {ai.phase === "idle" || ai.phase === "loading" ? <p className="ai-status" role="status">Opening Stayblz AI…</p> : null}
       {comingSoon ? (
@@ -51,16 +61,33 @@ export default function AiPage() {
       {entitled && status ? (
         <>
           <UsageMeter status={status} usage={ai.usage} usageState={ai.usageState} />
-          <ToolPanel
-            key={selected}
-            tool={selected}
-            prefill={prefillFor(selected, params)}
-            configured={status.configured}
-            showTabs
-            onTool={choose}
-            onPayment={ai.goToBilling}
-            onUsage={ai.noteUsage}
-          />
+          {selected ? (
+            <>
+              <button type="button" className="ai-quiet" onClick={() => setParams({}, { replace: true })}>All Stayblz AI tools</button>
+              <ToolPanel
+                key={selected}
+                tool={selected}
+                prefill={prefillFor(selected, params)}
+                configured={status.configured}
+                onPayment={ai.goToBilling}
+                onUsage={ai.noteUsage}
+              />
+            </>
+          ) : (
+            <section className="ai-hub" aria-label="Stayblz AI tools">
+              {HUB_TOOLS.map((id) => {
+                const tool = toolById(id);
+                if (!tool) return null;
+                return (
+                  <button key={id} type="button" className="ai-guide-card" onClick={() => choose(id)}>
+                    <StayblzAiIcon size={28} />
+                    <strong>{tool.label}</strong>
+                    <span>{HUB_COPY[id]}</span>
+                  </button>
+                );
+              })}
+            </section>
+          )}
         </>
       ) : null}
     </div>

@@ -3,7 +3,7 @@
   gap: 14px;
   min-width: 0;
   max-width: 880px;
-  padding-bottom: 72px;
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
 }
 .ai-page *,
 .ai-drawer *,
@@ -386,6 +386,13 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
+.ai-hub { display: grid; gap: 10px; min-width: 0; }
+.ai-hub .ai-guide-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.ai-hub .ai-guide-card strong,
+.ai-hub .ai-guide-card span { grid-column: 2; }
+.ai-match { display: grid; gap: 8px; min-width: 0; padding: 14px; border-radius: 18px; }
+.ai-match h3 { margin: 0; }
+.ai-actions { display: grid; gap: 8px; min-width: 0; }
 .ai-guide { display: grid; gap: 8px; min-width: 0; }
 .ai-guide-card {
   display: grid;
