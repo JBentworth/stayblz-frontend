@@ -4,7 +4,7 @@ import { DetailShell, DetailState, useDetail } from "./detail";
 import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
-import { Bar, Facts, Table, clock, label, n, pct, rateCols, savedRacingNote, text, type StatsTarget } from "./formfavUi";
+import { Bar, Facts, Table, clock, label, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
@@ -120,7 +120,7 @@ export function RaceDialog({
           </header>
 
           {savedRacingNote(data) && (
-            <p className="cm-error" role="status">
+            <p className={`sd-saved gx-glass${savedRacingWarns(data) ? " is-warn" : ""}`} role="status">
               {savedRacingNote(data)}
             </p>
           )}
@@ -145,7 +145,7 @@ export function RaceDialog({
             (data.predictions && data.predictions.runners.length ? (
               <>
                 <p className="sd-muted">
-                  FormFav model
+                  Stayblz model
                   {data.predictions.confidence && ` · ${label(data.predictions.confidence)} confidence`}
                   {data.predictions.predictedAt && ` · predicted ${fmt(data.predictions.predictedAt, { dateStyle: "medium", timeStyle: "short" })}`}
                 </p>
@@ -166,7 +166,7 @@ export function RaceDialog({
                 />
               </>
             ) : (
-              <p className="sd-muted">No predictions for this race. FormFav predicts races with enough data, close to race day.</p>
+              <p className="sd-muted">No predictions for this race. Predictions appear close to race day when there is enough data.</p>
             ))}
 
           {view === "result" &&
@@ -246,12 +246,12 @@ export function PersonStatsView({
           </p>
         )}
         {savedRacingNote(data) && (
-          <p className="cm-error" role="status">
+          <p className={`sd-saved gx-glass${savedRacingWarns(data) ? " is-warn" : ""}`} role="status">
             {savedRacingNote(data)}
           </p>
         )}
-        {data?.noStats && <p className="sd-facts">FormFav has no career stats for this person. Counts below are from races Stayblz already saved.</p>}
-        {data?.countryConfirmed === false && <span className="sd-pill">FormFav doesn't confirm where this person rides</span>}
+        {data?.noStats && <p className="sd-facts">No career stats are on file for this person. Counts below are from races Stayblz already saved.</p>}
+        {data?.countryConfirmed === false && <span className="sd-pill">Where this person rides is not confirmed</span>}
         {career && (career.bestCondition || career.worstCondition) && (
           <p className="sd-facts">
             Best on {text(career.bestCondition)} · weakest on {text(career.worstCondition)}
@@ -291,7 +291,7 @@ export function PersonStatsView({
       )}
       {!data ? (
         s && error ? (
-          <p className="sd-muted">{error === "Not found." ? "FormFav has no career record under this name." : error}</p>
+          <p className="sd-muted">{error === "Not found." ? "No career record is on file under this name." : error}</p>
         ) : (
           <DetailState error={error} retry={retry} />
         )

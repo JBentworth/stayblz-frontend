@@ -29,6 +29,11 @@ export type StatsTarget =
   | { kind: "runner"; id: number; name: string }
   | { kind: "track"; slug: string; name: string; code: RaceCode; country: string };
 
+/** A saved snapshot is quiet. Warning copy is only for a stale or unanswered live feed. */
+export function savedRacingWarns(data: { saved?: boolean; stale?: boolean } | null | undefined) {
+  return Boolean(data?.stale);
+}
+
 /** Honest line for a copy Stayblz stored. A fresh copy does not claim that FormFav is down. */
 export function savedRacingNote(data: { saved?: boolean; stale?: boolean; savedAt?: string | null } | null | undefined) {
   if (!data?.saved && !data?.stale) return null;
@@ -39,12 +44,12 @@ export function savedRacingNote(data: { saved?: boolean; stale?: boolean; savedA
   }
   if (data.saved) {
     return label
-      ? `Showing saved racing data from ${label}. Live FormFav isn't available, so this may be behind.`
-      : "Showing saved racing data. Live FormFav isn't available, so this may be behind.";
+      ? `Showing saved racing data from ${label}. Live Stayblz Racing Data isn't available, so this may be behind.`
+      : "Showing saved racing data. Live Stayblz Racing Data isn't available, so this may be behind.";
   }
   return label
-    ? `Showing the last copy loaded at ${label}. Live FormFav didn't answer.`
-    : "Showing the last copy loaded on this server. Live FormFav didn't answer.";
+    ? `Showing the last copy loaded at ${label}. Live Stayblz Racing Data didn't answer.`
+    : "Showing the last copy loaded on this server. Live Stayblz Racing Data didn't answer.";
 }
 
 export const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0)}%`);
@@ -193,7 +198,7 @@ const olderDay = (iso: string) => dateLabel(iso.slice(0, 10), "short");
 /** One line about an older horse: where its record comes from, last race, pedigree. */
 export function olderHorseFacts(h: OlderHorse) {
   return [
-    h.source === "history" ? "Stayblz history" : "FormFav profile",
+    h.source === "history" ? "Stayblz history" : "Race profile",
     OLDER_CODE_LABEL[h.code],
     h.country ? regionName(h.country.slice(0, 2)) : null,
     h.lastDate ? `last raced ${olderDay(h.lastDate)}` : null,

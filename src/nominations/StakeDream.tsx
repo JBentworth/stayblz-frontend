@@ -209,7 +209,7 @@ export default function StakeDream({
       {shop || compact ? (
         <div className="nom-stake-id">
           <Title className="nom-stake-name">{race.name}</Title>
-          {race.year != null ? <span className="nom-year-pill">{race.year}</span> : null}
+          {race.year != null && !race.name.includes(String(race.year)) ? <span className="nom-year-pill">{race.year}</span> : null}
         </div>
       ) : (
         <>
@@ -221,13 +221,13 @@ export default function StakeDream({
           ) : null}
           <div className="nom-stake-id">
             <Title className="nom-stake-name">{race.name}</Title>
-            {race.year != null ? <span className="nom-year-pill">{race.year}</span> : null}
+            {race.year != null && !race.name.includes(String(race.year)) ? <span className="nom-year-pill">{race.year}</span> : null}
           </div>
         </>
       )}
-      {place || race.grade ? (
+      {(place && !onHero) || race.grade ? (
         <p className="nom-kicker">
-          {[place, race.grade].filter(Boolean).join(" · ")}
+          {[onHero ? "" : place, race.grade].filter(Boolean).join(" · ")}
         </p>
       ) : null}
       {shop || compact ? (

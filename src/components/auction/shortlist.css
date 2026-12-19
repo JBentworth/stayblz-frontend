@@ -151,6 +151,58 @@
   cursor: pointer;
 }
 .lc-star[aria-pressed="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gx-accent) 55%, transparent); background: var(--gx-accent-soft); }
+.lc-hips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.lc-hip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 16px;
+}
+.lc-hip-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lc-hip-main strong,
+.lc-hip-main span,
+.lc-hip-main small {
+  overflow-wrap: anywhere;
+}
+.lc-hip-num {
+  color: var(--gx-muted);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lc-hip-main small { color: var(--gx-muted); }
+.lc-hip-actions {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+.lc .sl-pills button.is-on {
+  background: color-mix(in srgb, var(--gx-surface-strong, #fff) 88%, transparent);
+  box-shadow: inset 0 0 0 1px var(--gx-border-strong);
+}
 .lc-table { font-variant-numeric: tabular-nums; }
 .lc-table small { display: block; color: var(--gx-muted); }
 .lc-pdf, .lc-frame { width: 100%; }

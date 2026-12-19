@@ -48,7 +48,7 @@ export default function FormFav({ view }: { view: View }) {
     formFav
       .status()
       .then((s) => live && setEnabled(s.enabled))
-      .catch((e) => live && setStatusError(errorText(e, "FormFav couldn't be reached.")));
+      .catch((e) => live && setStatusError(errorText(e, "Stayblz Racing Data couldn't be reached.")));
     return () => {
       live = false;
     };
@@ -78,7 +78,7 @@ export default function FormFav({ view }: { view: View }) {
     <div className="sd-ff">
       {!enabled && (
         <p className="cm-error" role="status">
-          Live FormFav isn't available. Saved racing data is shown when Stayblz has it.
+          Live Stayblz Racing Data isn't available. Saved racing data is shown when Stayblz has it.
         </p>
       )}
       {view === "meetings" ? (
@@ -89,10 +89,7 @@ export default function FormFav({ view }: { view: View }) {
         <PeopleView params={params} set={set} onStats={setStats} />
       )}
       <p className="sd-ff-credit">
-        Data:{" "}
-        <a href="https://formfav.com" target="_blank" rel="noopener noreferrer">
-          FormFav
-        </a>
+        Stayblz Racing Data
       </p>
       {stats && <StatsDialog target={stats} onClose={() => setStats(null)} />}
     </div>
@@ -257,13 +254,13 @@ function MeetingsView({
       {!data ? null : (
         <>
           {savedRacingNote(data) && (
-            <p className="cm-error" role="status">
+            <p className={`sd-saved gx-glass${data.stale ? " is-warn" : ""}`} role="status">
               {savedRacingNote(data)}
             </p>
           )}
           {data.partial && (
             <p className="cm-error" role="alert">
-              Some meetings couldn't be loaded from FormFav, so this list may be incomplete.{" "}
+              Some meetings couldn't be loaded, so this list may be incomplete.{" "}
               <button type="button" className="cm-link" onClick={meetings.retry}>
                 Try again
               </button>

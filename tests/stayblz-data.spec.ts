@@ -547,7 +547,7 @@ test("FormFav errors and a missing key show friendly messages", async ({ page })
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockFormFav(page, { enabled: false });
   await page.reload();
-  await expect(page.getByText("FormFav data isn't available right now")).toBeVisible();
+  await expect(page.getByText("Live Stayblz Racing Data isn't available")).toBeVisible();
 });
 
 test("FormFav tab fits a phone screen", async ({ page, browser, baseURL }) => {

@@ -171,8 +171,7 @@ test("a missing model key stays pending and does not invent a draft", async ({ p
   await install(page, "unconfigured");
   await page.goto("/ai");
   await expect(page.getByText("The Stayblz AI model key isn't configured yet. Nothing was generated.").first()).toBeVisible();
-  await page.getByRole("textbox", { name: "Ask", exact: true }).fill("Who is in barn 4?");
-  await page.getByRole("button", { name: "Run Stayblz AI" }).click();
+  await page.getByRole("button", { name: /Today's runners/ }).click();
   await expect(page.getByText("The Stayblz AI model key isn't configured yet. Nothing was generated.")).toHaveCount(2);
   await expect(page.getByText("Not checked")).toHaveCount(0);
 });
@@ -194,8 +193,7 @@ test("Ask Stayblz AI opens the copilot, and the hub fits light and dark", async 
   await expect(drawer).toBeVisible();
   await expect(drawer.getByText("Complimentary access")).toBeVisible();
   await expect(drawer).not.toContainText("$");
-  await drawer.getByRole("textbox", { name: "Ask", exact: true }).fill("Which horses shipped?");
-  await drawer.getByRole("button", { name: "Run Stayblz AI" }).click();
+  await drawer.getByRole("button", { name: /Today's runners/ }).click();
   await expect(drawer.getByText("Not checked")).toBeVisible();
   await expect(drawer.getByText("Barn note from the question you sent.")).toBeVisible();
   await drawer.getByRole("button", { name: "Close", exact: true }).click();

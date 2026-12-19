@@ -441,9 +441,10 @@ export const auctionApi = {
     }
   },
 
-  async saleHips(saleId: string, query: string, page: number, signal?: AbortSignal): Promise<HipsPageResult> {
+  async saleHips(saleId: string, query: string, page: number, signal?: AbortSignal, sex = ""): Promise<HipsPageResult> {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
+    if (sex.trim()) params.set("sex", sex.trim());
     params.set("page", String(hipsApiPage(page)));
     params.set("pageSize", "200");
     const qs = params.toString();

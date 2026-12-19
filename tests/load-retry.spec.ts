@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 
-test("slow panels offer retry, My account is 06, and the v0.38 note does not say Quarter Horse catalogs are on", async ({ page }) => {
+test("slow panels offer retry, My account matches the jump nav, and the v0.38 note does not say Quarter Horse catalogs are on", async ({ page }) => {
   test.setTimeout(60_000);
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
@@ -59,8 +59,14 @@ test("slow panels offer retry, My account is 06, and the v0.38 note does not say
   await expect(deadlines.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 12_000 });
   await expect(deadlines.getByText("This is taking too long to load.")).toBeVisible();
   const account = page.locator("#my-racing");
-  await expect(account.getByText("06 /")).toBeVisible();
-  await expect(page.locator("#stakes").locator(".gd-num")).toHaveText("05");
+  const accountJump = page.locator('.gd-jumps a[href="#my-racing"] .gd-jump-num');
+  await expect(accountJump).toBeVisible();
+  const accountNumber = (await accountJump.textContent())?.trim() ?? "";
+  expect(accountNumber).toMatch(/^\d{2}$/);
+  await expect(account.getByText(`${accountNumber} /`)).toBeVisible();
+  const stakesJump = page.locator('.gd-jumps a[href="#stakes"] .gd-jump-num');
+  await expect(stakesJump).toBeVisible();
+  await expect(page.locator("#stakes").locator(".gd-num")).toHaveText((await stakesJump.textContent())?.trim() ?? "");
   await expect(account.getByText("—")).toHaveCount(0);
   await expect(account.getByRole("button", { name: "Try again" })).toBeVisible();
 

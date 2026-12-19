@@ -8,6 +8,19 @@
 }
 .gd-growth-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
 .gd-growth-head h2 { font-size: 1.05rem; }
+.gd-growth-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  color: var(--gx-text-2);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
 .gd-growth-kicker {
   font-size: 0.64rem;
   font-weight: 750;

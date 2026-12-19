@@ -12,6 +12,7 @@ import AiLaunch from "../../ai/AiLaunch";
 import { previewFromHorse } from "../../share/horseLinks";
 import VirtualHorseDetail from "./VirtualHorseDetail";
 import { SOURCE_LABELS, dayLabel, useVirtualApis, type VirtualApi, type VirtualListHorse, type VirtualMode } from "./api";
+import { horseBreedLabel } from "./breedLabel";
 import "./virtual.css";
 
 /**
@@ -394,7 +395,7 @@ function RaceCardBody({ h }: { h: VirtualListHorse }) {
     <span className="vs-card-body">
       <span className="vs-badge is-formfav">{SOURCE_LABELS.formfav}</span>
       <strong>{h.name}</strong>
-      <small>{[h.formfav?.code === "harness" ? "Harness" : "Thoroughbred", h.race?.trainer ?? h.trainer].filter(Boolean).join(" · ")}</small>
+      <small>{[horseBreedLabel(h.breed, h.formfav?.code), h.race?.trainer ?? h.trainer].filter(Boolean).join(" · ")}</small>
       {h.race ? (
         <small className="vs-card-stats">
           Last 30 days: {h.race.starts} start{h.race.starts === 1 ? "" : "s"} · {h.race.wins} win{h.race.wins === 1 ? "" : "s"} · {h.race.places} top 3

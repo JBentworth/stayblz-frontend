@@ -160,9 +160,10 @@ async function mockApp(page: Page, role: "member" | "admin" | "superadmin", mode
     const hips = path.match(/^\/api\/auction\/sales\/([^/]+)\/hips$/);
     if (hips) {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
+      const sex = (url.searchParams.get("sex") ?? "").toLowerCase();
       const pageNo = Number(url.searchParams.get("page") ?? "1");
-      const rows = hips[1] === "sale-tb" ? [{ id: "hip-tb", hip: 12, horse_name: "Sample Star", sex: "colt", sire: "Sample Sire", dam: "Sample Dam", status: "sold", price: 180000, currency: "USD", buyer: "Sample Buyer" }] : [{ id: "hip-qh", hip: 3, horse_name: "", sex: "mare", sire: "Sample Dash", dam: "Sample Melody", status: "rna" }];
-      const filtered = rows.filter((row) => !q || `${row.horse_name} ${row.sire} ${row.hip}`.toLowerCase().includes(q));
+      const rows = hips[1] === "sale-tb" ? [{ id: "hip-tb", hip: 12, horse_name: "Sample Star", sex: "colt", sire: "Sample Sire", dam: "Sample Dam", status: "sold", price: 180000, currency: "USD", buyer: "Sample Buyer" }] : [{ id: "hip-qh", hip: 3, horse_name: "", sex: "mare", color: "Sorrel", foaling_year: 2024, sire: "Sample Dash", dam: "Sample Melody", status: "rna" }];
+      const filtered = rows.filter((row) => (!q || `${row.horse_name} ${row.sire} ${row.hip}`.toLowerCase().includes(q)) && (!sex || row.sex.toLowerCase() === sex));
       if (mode !== "live") return route.fulfill({ status: 404, json: { error: "Not found" } });
       return route.fulfill({ json: { hips: pageNo > 1 ? [] : filtered, page: pageNo, pages: 1, more: false } });
     }
@@ -276,7 +277,12 @@ test("auctions keep Thoroughbred and Quarter Horse sales apart and search hips",
   await expect(page.getByRole("link", { name: "Sample September Sale" })).toHaveCount(0);
   await page.getByRole("link", { name: "Sample Western Sale" }).click();
   await expect(page.getByRole("heading", { name: "Sample Western Sale", level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Unnamed" })).toBeVisible();
+  await expect(page.locator(".lc-hip-main strong")).toHaveText("2024 Sorrel mare");
+  const sexRequest = page.waitForRequest((request) => request.url().includes("/api/auction/sales/") && request.url().includes("/hips") && request.url().includes("sex=mare"));
+  await page.getByRole("button", { name: "mare", exact: true }).click();
+  await sexRequest;
+  await expect(page).toHaveURL(/sex=mare/);
+  await expect(page.locator(".lc-hip-main strong")).toHaveText("2024 Sorrel mare");
   await page.goto("/auctions/sale-tb");
   await page.getByLabel("Search hips").fill("nobody");
   await expect(page.getByText("No hips match that search.")).toBeVisible();

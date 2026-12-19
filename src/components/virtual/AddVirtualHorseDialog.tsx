@@ -151,7 +151,7 @@ function StayblzSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: Public
   );
 }
 
-const CODE_LABEL: Record<IndexCode, string> = { gallops: "Thoroughbred", harness: "Harness" };
+const CODE_LABEL: Record<IndexCode, string> = { gallops: "Gallops", harness: "Harness" };
 const COUNTRY_LABEL: Record<string, string> = { us: "United States", ca: "Canada" };
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
