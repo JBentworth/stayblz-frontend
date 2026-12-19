@@ -20,6 +20,7 @@ import {
   kpiText,
   latestReportAt,
   matchTracked,
+  mergeBoards,
   passesFilters,
   raceDates,
   pooledEntries,
@@ -112,6 +113,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [board, setBoard] = useState<ClaimBoard | null>(null);
   const [boardError, setBoardError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [tracks, setTracks] = useState<string[]>([]);
   const [watch, setWatch] = useState<WatchItem[] | null>(null);
   const [watchMissing, setWatchMissing] = useState(false);
@@ -124,11 +126,13 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [reports, setReports] = useState<ClaimReport[] | null>(null);
   const [reportId, setReportId] = useState("");
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [openGeldings, setOpenGeldings] = useState<Record<string, boolean>>({});
   const [overrides, setOverrides] = useState<Record<string, { status?: PipelineStatus; managerNotes?: string }>>({});
   const boardGen = useRef(0);
   const payRef = useRef(onPayment);
   payRef.current = onPayment;
+  const pageSize = 60;
 
   useEffect(() => {
     let gone = false;
@@ -146,9 +150,12 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setApplied({ ...filters, targetStallion: "" }), 280);
+    const timer = window.setTimeout(() => {
+      setApplied({ ...filters, targetStallion: "" });
+      setAppliedSearch(search);
+    }, 280);
     return () => window.clearTimeout(timer);
-  }, [filters]);
+  }, [filters, search]);
 
   useEffect(() => {
     if (!ready) return;
@@ -163,7 +170,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       setLoading(false);
       return;
     }
-    claimApi.board(applied, reportId).then((next) => {
+    claimApi.board(applied, reportId, { limit: pageSize, offset: 0, search: appliedSearch }).then((next) => {
       if (mine !== boardGen.current) return;
       setBoard(next);
       setBoardError("");
@@ -180,7 +187,24 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     }).finally(() => {
       if (mine === boardGen.current) setLoading(false);
     });
-  }, [applied, ready, reportId, reports]);
+  }, [applied, appliedSearch, ready, reportId, reports]);
+
+  async function loadMore() {
+    if (!board?.hasMore || loadingMore) return;
+    const mine = boardGen.current;
+    setLoadingMore(true);
+    try {
+      const next = await claimApi.board(applied, reportId, { limit: pageSize, offset: pooledEntries(board).length, search: appliedSearch });
+      if (mine !== boardGen.current || !next) return;
+      setBoard((current) => mergeBoards(current, next));
+      setTracks((prev) => [...new Set([...prev, ...next.tracks])].sort((a, b) => a.localeCompare(b)));
+    } catch (error) {
+      if (mine !== boardGen.current) return;
+      setBoardError(error instanceof Error ? error.message : "More claiming entries could not be loaded.");
+    } finally {
+      if (mine === boardGen.current) setLoadingMore(false);
+    }
+  }
 
   async function reloadWatch() {
     try {
@@ -381,7 +405,12 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
           </button>
         </div>
         {tab === "board" && reportReady ? (
-          <GlassList label="Report" value={reportId} options={reportOptions.filter((option) => option.value)} onChange={setReportId} />
+          <div className="cg-board-tools">
+            <GlassList label="Report" value={reportId} options={reportOptions.filter((option) => option.value)} onChange={setReportId} />
+            <button type="button" className="cg-quiet cg-filters-btn" aria-expanded={drawer} onClick={() => setDrawer((open) => !open)}>
+              Filters{secondaryCount ? <span className="cg-badge">{secondaryCount}</span> : null}
+            </button>
+          </div>
         ) : null}
       </div>
       {tab === "watchlist" ? (
@@ -434,6 +463,77 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
             </div>
           ) : (
             <>
+          {selectedReport && (kpis.racesScanned != null || kpis.horsesScanned != null) ? (
+            <p className="cg-meta">{kpiText(kpis.claimersScouted)} scouted · {kpiText(kpis.racesScanned)} / {kpiText(kpis.horsesScanned)} scanned{coverageLine(selectedReport) ? ` · ${coverageLine(selectedReport)}` : ""}</p>
+          ) : null}
+          {loading && !board ? <p className="cg-status" role="status">Loading claiming entries…</p> : null}
+          {boardError ? (
+            <div className="cg-empty gx-glass" role="alert">
+              <h2>The board didn't load</h2>
+              <p className="cg-copy">{boardError}</p>
+            </div>
+          ) : null}
+          {missingBoard && !unpublished ? (
+            <div className="cg-empty gx-glass">
+              <h2>Claiming board not published yet</h2>
+              <p className="cg-copy">The claiming board isn't on this server yet. Entries will group by price tier once Stayblz publishes them. No sample horses are shown.</p>
+            </div>
+          ) : null}
+          {noRows ? (
+            <div className="cg-empty gx-glass">
+              <h2>{empty.title}</h2>
+              <p className="cg-copy">{empty.body}</p>
+            </div>
+          ) : null}
+          {visible.length > 0 ? <p className="cg-meta cg-tally">{(board?.hasMore ? board.totalEntries : visible.length) === 1 ? "1 claiming entry" : `${(board?.hasMore ? board.totalEntries : visible.length).toLocaleString("en-US")} claiming entries`}</p> : null}
+          {standouts.length > 0 ? (
+            <section className="cg-tier gx-glass" aria-labelledby="cg-standouts-title">
+              <div className="cg-tier-head">
+                <h2 id="cg-standouts-title">Value Claimers Standouts</h2>
+                <span className="cg-count">{standouts.length}</span>
+              </div>
+              <p className="cg-meta">Marked standouts on this report, ahead of the full list.</p>
+              {standoutGroups(standouts).map((tier) => (
+                <div key={`standout-${tier.label}`}>
+                  <h3 className="cg-subhead">{tier.label}</h3>
+                  {renderRows(tier.entries, `standout-${tier.label}`)}
+                </div>
+              ))}
+            </section>
+          ) : null}
+          {(board ? boardGroups(board, visible, viewFilters.sort) : []).map((tier) => {
+            const ordered = tier.entries;
+            const split = splitBreeding(ordered);
+            const geldOpen = viewFilters.breeding === "gelding" || openGeldings[tier.label] === true;
+            return (
+              <section className="cg-tier gx-glass" key={tier.label}>
+                <div className="cg-tier-head">
+                  <h2>{tier.label}</h2>
+                  <span className="cg-count">{ordered.length}</span>
+                </div>
+                {split.prospects.length > 0 ? renderRows(split.prospects, tier.id) : null}
+                {split.geldings.length > 0 ? (
+                  <div className="cg-geld">
+                    <button
+                      type="button"
+                      className="cg-geld-btn"
+                      aria-expanded={geldOpen}
+                      onClick={() => setOpenGeldings((prev) => ({ ...prev, [tier.label]: !geldOpen }))}
+                    >
+                      <span>Geldings — no breeding future</span>
+                      <span className="cg-count">{split.geldings.length}</span>
+                    </button>
+                    {geldOpen ? renderRows(split.geldings, `${tier.id}-gelding`) : null}
+                  </div>
+                ) : null}
+              </section>
+            );
+          })}
+          {board?.hasMore ? (
+            <button type="button" className="cg-quiet cg-more" disabled={loadingMore} onClick={() => void loadMore()}>
+              {loadingMore ? "Loading more…" : "Load more"}
+            </button>
+          ) : null}
           {reportReady ? (
             <section className="cg-toolbar gx-glass" aria-label="Board filters">
               <label className="cg-field cg-search">
@@ -465,9 +565,6 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                 const next = SORTS.find((item) => item.id === sort);
                 if (next) setFilters((prev) => ({ ...prev, sort: next.id }));
               }} />
-              <button type="button" className="cg-quiet cg-filters-btn" aria-expanded={drawer} onClick={() => setDrawer((open) => !open)}>
-                Filters{secondaryCount ? <span className="cg-badge">{secondaryCount}</span> : null}
-              </button>
             </section>
           ) : null}
           {drawer && reportReady ? (
@@ -542,72 +639,6 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
               {saveError ? <p className="cg-alert" role="alert">{saveError}</p> : null}
             </section>
           ) : null}
-          {selectedReport && (kpis.racesScanned != null || kpis.horsesScanned != null) ? (
-            <p className="cg-meta">{kpiText(kpis.claimersScouted)} scouted · {kpiText(kpis.racesScanned)} / {kpiText(kpis.horsesScanned)} scanned{coverageLine(selectedReport) ? ` · ${coverageLine(selectedReport)}` : ""}</p>
-          ) : null}
-          {loading && !board ? <p className="cg-status" role="status">Loading claiming entries…</p> : null}
-          {boardError ? (
-            <div className="cg-empty gx-glass" role="alert">
-              <h2>The board didn't load</h2>
-              <p className="cg-copy">{boardError}</p>
-            </div>
-          ) : null}
-          {missingBoard && !unpublished ? (
-            <div className="cg-empty gx-glass">
-              <h2>Claiming board not published yet</h2>
-              <p className="cg-copy">The claiming board isn't on this server yet. Entries will group by price tier once Stayblz publishes them. No sample horses are shown.</p>
-            </div>
-          ) : null}
-          {noRows ? (
-            <div className="cg-empty gx-glass">
-              <h2>{empty.title}</h2>
-              <p className="cg-copy">{empty.body}</p>
-            </div>
-          ) : null}
-          {visible.length > 0 ? <p className="cg-meta cg-tally">{visible.length === 1 ? "1 claiming entry" : `${visible.length.toLocaleString("en-US")} claiming entries`}</p> : null}
-          {standouts.length > 0 ? (
-            <section className="cg-tier gx-glass" aria-labelledby="cg-standouts-title">
-              <div className="cg-tier-head">
-                <h2 id="cg-standouts-title">Value Claimers Standouts</h2>
-                <span className="cg-count">{standouts.length}</span>
-              </div>
-              <p className="cg-meta">Marked standouts on this report, ahead of the full list.</p>
-              {standoutGroups(standouts).map((tier) => (
-                <div key={`standout-${tier.label}`}>
-                  <h3 className="cg-subhead">{tier.label}</h3>
-                  {renderRows(tier.entries, `standout-${tier.label}`)}
-                </div>
-              ))}
-            </section>
-          ) : null}
-          {(board ? boardGroups(board, visible, viewFilters.sort) : []).map((tier) => {
-            const ordered = tier.entries;
-            const split = splitBreeding(ordered);
-            const geldOpen = viewFilters.breeding === "gelding" || openGeldings[tier.label] === true;
-            return (
-              <section className="cg-tier gx-glass" key={tier.label}>
-                <div className="cg-tier-head">
-                  <h2>{tier.label}</h2>
-                  <span className="cg-count">{ordered.length}</span>
-                </div>
-                {split.prospects.length > 0 ? renderRows(split.prospects, tier.id) : null}
-                {split.geldings.length > 0 ? (
-                  <div className="cg-geld">
-                    <button
-                      type="button"
-                      className="cg-geld-btn"
-                      aria-expanded={geldOpen}
-                      onClick={() => setOpenGeldings((prev) => ({ ...prev, [tier.label]: !geldOpen }))}
-                    >
-                      <span>Geldings — no breeding future</span>
-                      <span className="cg-count">{split.geldings.length}</span>
-                    </button>
-                    {geldOpen ? renderRows(split.geldings, `${tier.id}-gelding`) : null}
-                  </div>
-                ) : null}
-              </section>
-            );
-          })}
             </>
           )}
         </>

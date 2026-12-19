@@ -4,6 +4,7 @@ import { api, ApiError } from "../../api";
 import { TERMS_VERSION } from "../../content/legal";
 import { attributionFromSearch } from "../../share/links";
 import type { User } from "../../types";
+import { googleButtonWidth } from "./googleButton";
 import { loadAuthProviders, loadGoogleClientId, loadGoogleIdentity } from "./providers";
 import { deviceSignInLabel, platformPasskeyReady, signInWithPasskey } from "./webauthn";
 
@@ -43,6 +44,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
   const [passkeys, setPasskeys] = useState(false);
   const [support, setSupport] = useState<"pending" | "ready" | "none">("pending");
   const [ready, setReady] = useState(false);
+  const [googleProblem, setGoogleProblem] = useState("");
   const [pending, setPending] = useState<"" | "passkey">("");
   const [finish, setFinish] = useState<{ idToken: string; firstName: string; lastName: string; agree: boolean } | null>(null);
   const lock = useRef(false);
@@ -122,6 +124,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
     const slot = googleSlot.current;
     if (!google || !clientId || !slot || finish) return;
     let cancel = false;
+    setGoogleProblem("");
     loadGoogleIdentity()
       .then((gis) => {
         if (cancel || !googleSlot.current) return;
@@ -144,7 +147,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
             void completeGoogle(response.credential);
           },
         });
-        const width = Math.min(400, Math.max(240, Math.floor(googleSlot.current.clientWidth || 320)));
+        const width = googleButtonWidth(googleSlot.current.clientWidth);
         gis.accounts.id.renderButton(googleSlot.current, {
           type: "standard",
           theme: theme === "dark" ? "filled_black" : "outline",
@@ -154,6 +157,12 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
           logo_alignment: "left",
           width,
         });
+        window.setTimeout(() => {
+          if (cancel || !googleSlot.current) return;
+          if (!googleSlot.current.querySelector("iframe, [role='button']")) {
+            setGoogleProblem("Google sign-in couldn't draw its button. Use email and password, or try again.");
+          }
+        }, 1200);
       })
       .catch((reason) => {
         if (!cancel) onError(reason instanceof Error ? reason.message : "Google sign-in couldn't be loaded.");
@@ -199,6 +208,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
     <div className="au-alt">
       <p className="au-alt-kicker">Other ways</p>
       {google && !finish && <div className="au-google-slot" ref={googleSlot} />}
+      {googleProblem ? <p className="au-alt-note" role="alert">{googleProblem}</p> : null}
       {finish && (
         <form
           className="au-google-finish"

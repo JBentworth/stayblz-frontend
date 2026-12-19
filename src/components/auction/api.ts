@@ -1,6 +1,7 @@
 import { ApiError, api } from "../../api";
 import { exampleHip, exampleHipsForSale, exampleHistory, exampleMatches, exampleSales } from "./fixtures";
 import { historyForBreed, safeHttp, textOf } from "./format";
+import { hipsApiPage } from "./hipsPage";
 import type { AuctionSale, CatalogBreed, DamProduceRow, HipDetail, HipMatch, HipMedia, IngestInput, SaleHip, SaleRef, SalesHistoryRow } from "./types";
 
 /**
@@ -278,9 +279,10 @@ export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pa
       return hip;
     })
     .filter((hip): hip is SaleHip => !!hip);
-  const page = Math.max(1, num(bag?.page) ?? 1);
+  const rawPage = num(bag?.page);
+  const page = rawPage == null ? 0 : Math.max(0, rawPage);
   const pages = num(bag?.pages);
-  const more = bag?.more === true || (!!str(bag?.next) && str(bag?.next) !== null) || (pages != null && page < pages);
+  const more = bag?.more === true || (!!str(bag?.next) && str(bag?.next) !== null) || (pages != null && page + 1 < pages);
   return { hips, page, pages, more };
 }
 
@@ -442,7 +444,8 @@ export const auctionApi = {
   async saleHips(saleId: string, query: string, page: number, signal?: AbortSignal): Promise<HipsPageResult> {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
-    if (page > 1) params.set("page", String(page));
+    params.set("page", String(hipsApiPage(page)));
+    params.set("pageSize", "200");
     const qs = params.toString();
     try {
       const parsed = saleHipsFrom(await read(`/api/auction/sales/${encodeURIComponent(saleId)}/hips${qs ? `?${qs}` : ""}`, signal));

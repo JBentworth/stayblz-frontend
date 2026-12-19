@@ -1,5 +1,9 @@
 # Rollback
 
+## P0 QA fixes
+
+Added 2026-12-19 on top of main `fce7472e473335f337e08d8cce3cfbedb2376113`. Claim Game and dashboard section 03 ask for a slim board page and still read the current full board. Scout notes read the summary from the brief, the value object, or the entry. `/claim-game` shows standouts and horses before the filter panel. `/status` says Service degraded when the page is showing errors or severe delay. A sale catalog with no hip rows shows one note, and the hips request uses the API's first page. The Google button uses an integer width. There is no schema. To take it down, revert this pull request. Main before this update is `fce7472e473335f337e08d8cce3cfbedb2376113`.
+
 ## Dashboard overview cleanup
 
 Added 2026-12-19 on top of main `7fadccc785b98ef1e7ed482905ce0dc17c14bc41`. `/dashboard` opens on a live stage with the next race and profile-matched action. Getting started sits under that stage. Section order follows the member's racing roles. Empty sections stay honest. Paid prices stay off the dashboard. There is no schema. To take it down, revert this pull request. Main before this update is `7fadccc785b98ef1e7ed482905ce0dc17c14bc41`.

@@ -11,6 +11,7 @@ import { API_BASE } from "../api";
 import { netStatus } from "../netStatus";
 import { VERSION_TITLE } from "../version";
 import { useAuth } from "../auth";
+import { statusHeadline } from "../components/status/statusHeadline";
 import "./landing.css";
 import "./service-status.css";
 import { fmtTime } from "../appTime";
@@ -29,6 +30,7 @@ interface Check {
   /** The server's own timings, for the speed check. */
   side: ServerSide;
   at: number;
+  ok: boolean | null;
 }
 const NO_SIDE: ServerSide = { database: null, databaseMs: null, typicalMs: null, slowMs: null, busyMs: null, errorPercent: null };
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
@@ -44,7 +46,7 @@ async function checkStatus(): Promise<Check> {
     const res = await fetch(`${API_BASE}/api/status`, { cache: "no-store", credentials: "omit", signal: stop.signal });
     const ms = Math.round(performance.now() - started);
     const data = res.ok ? await res.json().catch(() => null) : null;
-    if (!data?.ok) return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: Date.now() };
+    if (!data?.ok) return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: Date.now(), ok: data?.ok === false ? false : null };
     netStatus.reachable();
     const database = ["ok", "slow", "down"].includes(data.database) ? data.database : null;
     // A handful of requests (a quiet hour, or the minute after a restart) says nothing about the server's speed.
@@ -66,9 +68,10 @@ async function checkStatus(): Promise<Check> {
         errorPercent: num(data.speed?.errorPercent),
       },
       at: Date.now(),
+      ok: true,
     };
   } catch {
-    return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: Date.now() };
+    return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: Date.now(), ok: null };
   } finally {
     window.clearTimeout(timer);
   }
@@ -102,7 +105,7 @@ export default function ServiceStatus() {
   const pageRef = usePublicMotion();
   const { user } = useAuth();
   const [online, setOnline] = useState(() => navigator.onLine !== false);
-  const [check, setCheck] = useState<Check>({ server: "checking", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: 0 });
+  const [check, setCheck] = useState<Check>({ server: "checking", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: 0, ok: null });
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(0);
@@ -133,21 +136,7 @@ export default function ServiceStatus() {
     };
   }, [run]);
 
-  const overall: { tone: "good" | "warn" | "bad" | "wait"; title: string; text: string } = !online
-    ? { tone: "bad", title: "You're offline", text: "Your device has no internet connection, so Stayblz can't load anything new." }
-    : check.server === "checking"
-      ? { tone: "wait", title: "Checking Stayblz…", text: "This takes a few seconds." }
-      : check.server === "down"
-        ? {
-            tone: "bad",
-            title: "Stayblz isn't answering",
-            text: "Your internet works, but our server didn't answer. It may be restarting or down for a short while. This page checks again every 30 seconds.",
-          }
-        : check.database === "down"
-          ? { tone: "bad", title: "Stayblz is having trouble", text: "The server is up but can't reach its database, so most pages won't load. Please try again soon." }
-          : check.server === "slow" || check.database === "slow"
-            ? { tone: "warn", title: "Stayblz is slow right now", text: "Everything answers, but slower than usual. Pages may take a few seconds." }
-            : { tone: "good", title: "Everything's working", text: "If something still isn't loading for you, try the steps under \"Still stuck?\"." };
+  const overall = statusHeadline({ online, server: check.server, database: check.database, ok: check.ok, side: check.side });
 
   const serverText =
     check.server === "checking"
