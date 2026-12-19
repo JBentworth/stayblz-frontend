@@ -263,6 +263,8 @@ export function LightCatalog({
                 year: open.foaling_year ? String(open.foaling_year) : "",
                 sex: textOf(open.sex),
                 source: "sale-catalog",
+                hipId: open.id,
+                saleId,
               }}
             />
             </div>

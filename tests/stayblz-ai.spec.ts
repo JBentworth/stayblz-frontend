@@ -63,7 +63,15 @@ async function install(page: Page, mode: "gate" | "pay" | "suite" | "missing" | 
         return route.fulfill({ json: { summary: "Hip 12 is a filly by the sire named on the page.", sections: [{ label: "Page", body: "Consignor was sent with the request." }] } });
       }
       if (path === "/api/ai/note-to-invoice") {
-        return route.fulfill({ json: { lines: [{ description: "Board", quantity: 1, unitCents: 9500 }] } });
+        return route.fulfill({ json: { lines: [{ description: "Board", quantity: 1, unitPriceCents: 9500 }] } });
+      }
+      if (path === "/api/ai/stallion-match") {
+        return route.fulfill({
+          json: {
+            summary: "One stallion fits this mare.",
+            matches: [{ stallionId: "stallion-1", stallionName: "Sample Sire", farm: "Sample Farm", studFeeCents: 500000, fitScore: 82, reasoning: ["Shared nick on the page"] }],
+          },
+        });
       }
       return route.fulfill({ json: { summary: "Barn note from the question you sent." } });
     }
@@ -104,16 +112,17 @@ test("the paywall shows $19/month, 100 runs, and $0.25, then records consent", a
   await expect(locked.locator(".ai-price")).toHaveText("$19/month");
   await expect(locked.getByText(/\$0\.25 a run/)).toBeVisible();
   await locked.getByRole("button", { name: "Close", exact: true }).click();
-  for (const name of ["Barn Copilot", "Sale Hip Analyzer", "Stallion Match", "Race Briefing", "Note-to-Invoice Draft", "Listing & Syndicate Writer"]) {
+  for (const name of ["Note-to-Invoice Draft", "Barn Copilot", "Sale Hip Scout", "Stallion Match"]) {
     await expect(page.getByText(name).first()).toBeVisible();
   }
+  await expect(page.getByText("Listing & Syndicate Writer")).toHaveCount(0);
   const start = page.getByRole("button", { name: "Start Stayblz AI" });
   await expect(start).toBeDisabled();
   await expect(page.locator(".ai-page .ai-go")).toHaveCount(1);
   await page.getByRole("checkbox", { name: /I agree to the Stayblz AI terms/ }).click();
   await start.click();
   await expect.poll(() => api.consentPosts).toEqual([{ accepted: true, consentVersion: "2026-12-18" }]);
-  await expect(page.getByRole("tab", { name: "Barn Copilot" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Barn Copilot/ })).toBeVisible();
   await expect(page.getByText("0 / 100 runs used this cycle")).toBeVisible();
 });
 
@@ -154,8 +163,9 @@ test("complimentary access skips the paywall and shows the usage meter", async (
   await expect(page.getByRole("button", { name: "Ask Stayblz AI" })).not.toContainText("$");
   await expect(page.getByText("Barn Copilot").first()).toBeVisible();
   await expect(page.getByText("4").first()).toBeVisible();
-  await page.getByRole("tab", { name: "Sale Hip Analyzer" }).click();
+  await page.getByRole("button", { name: /Sale Hip Scout/ }).click();
   await expect(page.getByText("Not checked")).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit details" }).click();
   await page.getByRole("textbox", { name: "Hip", exact: true }).fill("12");
   await page.getByRole("textbox", { name: "Horse", exact: true }).fill("Sample Filly");
   await page.getByRole("button", { name: "Run Stayblz AI" }).click();
@@ -170,10 +180,53 @@ test("complimentary access skips the paywall and shows the usage meter", async (
 test("a missing model key stays pending and does not invent a draft", async ({ page }) => {
   await install(page, "unconfigured");
   await page.goto("/ai");
+  await page.getByRole("button", { name: /Barn Copilot/ }).click();
   await expect(page.getByText("The Stayblz AI model key isn't configured yet. Nothing was generated.").first()).toBeVisible();
   await page.getByRole("button", { name: /Today's runners/ }).click();
   await expect(page.getByText("The Stayblz AI model key isn't configured yet. Nothing was generated.")).toHaveCount(2);
   await expect(page.getByText("Not checked")).toHaveCount(0);
+});
+
+test("a consented member is not left on the paywall", async ({ page }) => {
+  await install(page, "gate");
+  await page.route("**/api/ai/status", (route) => route.fulfill({ json: status({ subscribed: true, consented: true, hasConsent: undefined }) }));
+  await page.goto("/ai");
+  await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Note-to-Invoice/ })).toBeVisible();
+});
+
+test("note to invoice shows the line price and saves a draft without sending", async ({ page }) => {
+  const posts: { path: string; body: unknown }[] = [];
+  await install(page, "suite");
+  await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [{ id: "client-1", name: "Sample Client" }] } }));
+  await page.route("**/api/workspace/billing/invoices", (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: { invoices: [] } });
+    posts.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
+    return route.fulfill({ json: { invoice: { id: "inv-draft", status: "draft" } } });
+  });
+  await page.goto("/ai?tool=note-to-invoice");
+  await page.getByRole("textbox", { name: "Note" }).fill("Board for one day");
+  await page.getByRole("button", { name: "Run Stayblz AI" }).click();
+  await expect(page.getByText("$95.00").first()).toBeVisible();
+  await expect(page.getByText("Total")).toBeVisible();
+  await page.getByRole("button", { name: "Create Draft Invoice" }).click();
+  await expect(page.getByRole("link", { name: "Open draft invoice" })).toHaveAttribute("href", "/workspace/billing/invoices/inv-draft");
+  expect(posts).toHaveLength(1);
+  expect(JSON.stringify(posts[0].body)).not.toContain("send");
+});
+
+test("stallion match shows the ranked card and open stallion", async ({ page }) => {
+  await install(page, "suite");
+  await page.route("**/api/my-racing/race-watch", (route) => route.fulfill({ json: { horses: [{ key: "mare-1", name: "Sample Mare" }] } }));
+  await page.goto("/ai?tool=stallion-match");
+  await page.getByRole("button", { name: "Sample Mare" }).click();
+  await page.getByRole("button", { name: "Run Stayblz AI" }).click();
+  await expect(page.getByRole("heading", { name: "Sample Sire" })).toBeVisible();
+  await expect(page.getByText("Sample Farm")).toBeVisible();
+  await expect(page.getByText("Shared nick on the page")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Stallion" })).toHaveAttribute("href", "/stallions/stallion-1");
+  await expect(page.getByRole("button", { name: "Save Match" })).toBeVisible();
 });
 
 test("the server without Stayblz AI stays empty", async ({ page }) => {

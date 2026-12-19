@@ -15,8 +15,6 @@ import MiniCalendar from "./MiniCalendar";
 import { addDays, addMonths, dayStart, isUpcoming, longDay, meetingStarts, monthStart, sameDay, weekStart } from "./time";
 import { useNow } from "./useCall";
 import { fmt, zoneParts } from "../../appTime";
-import AiNotes from "./AiNotes";
-
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; meetings: Meeting[] };
 const startOf = (m: Meeting) => Date.parse(m.scheduledFor ?? m.createdAt);
 const endOf = (m: Meeting) => startOf(m) + m.durationMinutes * 60_000;
@@ -368,7 +366,6 @@ export default function PaddockHome() {
                 <p className="pd-small">Meetings you start or join (that aren't scheduled) show here, so you can open them again.</p>
               )}
             </section>
-            <AiNotes />
           </div>
         </div>
       )}

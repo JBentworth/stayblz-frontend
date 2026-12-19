@@ -121,7 +121,8 @@ async function saveShot(page: Page, file: string, locator?: string) {
 test("a horse card asks for claiming value and shows the parents beside the name", async ({ page }) => {
   const runs = await install(page, "on");
   await page.goto("/claim-game");
-  const ask = page.getByRole("button", { name: "Explain claiming value for Party in the Army" });
+  await expect(page.getByRole("button", { name: /Explain claiming value/ })).toHaveCount(0);
+  const ask = page.getByRole("link", { name: /Party in the Army/ });
   await expect(ask.first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Party in the Army \(Army Mule × Party Like Grandma, by Desert Party\)/ }).first()).toBeVisible();
   await expect(page.locator(".cg-page")).not.toContainText("$19");
@@ -135,56 +136,21 @@ test("a horse card asks for claiming value and shows the parents beside the name
   await saveShot(page, "claim-game-row-1440.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await saveShot(page, "claim-ai-board-390.png");
-  await ask.first().click();
-  await expect(page.getByRole("heading", { name: "Claiming value" })).toBeVisible();
-  await expect(page.locator(".ai-pill", { hasText: "Draft for review" })).toBeVisible();
-  await expect(page.locator(".ai-pill", { hasText: "Not checked" })).toBeVisible();
-  await expect(page.getByText("Own black type against the stored tag.")).toBeVisible();
-  await expect(page.getByText("Career earnings $305,231 (5.5x the $55,000 tag)")).toBeVisible();
-  await expect(page.getByText("Vet's list: Not checked").first()).toBeVisible();
-  await expect(page.getByText("saved Claim Game record")).toBeVisible();
-  await expect(page.locator(".ai-drawer")).not.toContainText("$19");
-  await expect(page.locator(".ai-drawer")).not.toContainText("secret barn note");
-  expect(runs).toHaveLength(1);
-  expect(runs[0].path).toBe("/api/ai/claim-value");
-  const body = runs[0].body as { horseName: string; horseId: string; raceDate: string; trackName: string; entryId?: string; claimEntryId?: string };
-  expect(body.horseName).toBe("Party in the Army");
-  expect(body.horseId).toBe("ff_party");
-  expect(body.raceDate).toBe("2026-12-20");
-  expect(body.trackName).toBe("Belmont Park");
-  expect(body.entryId).toBeUndefined();
-  expect(body.claimEntryId).toBeUndefined();
-  expect(JSON.stringify(body)).not.toContain("secret barn note");
-  expect(JSON.stringify(body)).not.toContain("305231");
-  await fits(page);
-  await saveShot(page, "claim-ai-draft-390.png", ".ai-drawer");
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await fits(page);
-  await saveShot(page, "claim-ai-draft-1440.png", ".ai-drawer");
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  expect(runs).toHaveLength(0);
   await page.getByRole("switch", { name: "Dark mode" }).click();
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await fits(page);
   }
-  await ask.first().click();
-  await expect(page.getByText("Own black type against the stored tag.")).toBeVisible();
-  await fits(page);
 });
 
 test("a horse without a race still uses the claiming-value request", async ({ page }) => {
   const runs = await install(page, "on");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/claim-game");
-  await page.getByRole("button", { name: "Explain claiming value for Only a Name" }).click();
-  await expect(page.getByText("Own black type against the stored tag.")).toBeVisible();
-  await expect(page.locator(".ai-pill", { hasText: "Draft for review" })).toBeVisible();
-  expect(runs.map((run) => run.path)).toEqual(["/api/ai/claim-value"]);
-  const body = runs[0].body as { horseName: string; sire?: string; notes?: string; form?: unknown };
-  expect(body.horseName).toBe("Only a Name");
-  expect(body.sire).toBeUndefined();
-  expect(body.notes).toBeUndefined();
-  expect(body.form).toBeUndefined();
+  await expect(page.getByText("Only a Name").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Explain claiming value/ })).toHaveCount(0);
+  expect(runs).toEqual([]);
   await fits(page);
 });
 
@@ -196,9 +162,7 @@ test("Stayblz AI stays off the board until it is on, and a locked open shows the
 
   const runs = await install(page, "locked");
   await page.goto("/claim-game");
-  await page.getByRole("button", { name: "Explain claiming value for Party in the Army" }).first().click();
-  await expect(page.getByRole("link", { name: "Unlock Stayblz AI" })).toBeVisible();
-  await expect(page.locator(".ai-drawer")).toContainText("$19/month");
+  await expect(page.getByRole("button", { name: /Explain claiming value/ })).toHaveCount(0);
   await expect(page.locator(".cg-page")).not.toContainText("$19");
   expect(runs).toHaveLength(0);
 });

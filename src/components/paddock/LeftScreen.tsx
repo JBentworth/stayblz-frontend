@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Brand from "../Brand";
 import { fmtTime } from "../../appTime";
-import AiNotes from "./AiNotes";
 import { meetingLink, PADDOCK_NAME } from "./brand";
 import type { CallView } from "./engine/call";
 import { CopyIcon } from "./icons";
@@ -98,7 +97,6 @@ export default function LeftScreen({ view, guest, onRejoin, onDone }: { view: Ca
             <CopyIcon /> {copied ? "Link copied" : "Copy the Paddock link for next time"}
           </button>
         )}
-        <AiNotes variant="row" ended />
         {guest && (
           <p className="pd-small">
             Want to open your own Paddock? <Link to="/signup">Create a free Stayblz account</Link>.
