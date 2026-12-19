@@ -228,6 +228,8 @@ export type ClaimTier = {
   entries: ClaimEntry[];
 };
 
+export type TierCount = { label: string; count: number };
+
 export type ClaimBoard = {
   tiers: ClaimTier[];
   totalEntries: number;
@@ -237,6 +239,17 @@ export type ClaimBoard = {
   valueTiers: ClaimTier[];
   /** Horses the report marked as standouts, in report order. Empty when none were sent. */
   standouts: ClaimEntry[];
+  /** True when a paginated board says another page is available. False on the current unpaginated board. */
+  hasMore: boolean;
+  /** Price-band counts from a paginated board. Empty when the board did not send them. */
+  tierCounts: TierCount[];
+};
+
+export type BoardPage = {
+  limit?: number;
+  offset?: number;
+  summaryOnly?: boolean;
+  search?: string;
 };
 
 export type ClaimStatus = {
@@ -370,6 +383,29 @@ export function briefVisible(brief: ScoutBrief | null): boolean {
       brief.status ||
       brief.managerNotes,
   );
+}
+
+function notesFromValue(source: Record<string, unknown>): ScoutBrief | null {
+  const nested = record(source.value);
+  const summaryNotes = pick(source, ["summaryNotes", "summary_notes"]) || (nested ? pick(nested, ["whyValue", "why_value", "summaryNotes", "summary_notes"]) : "");
+  const blackTypeNotes =
+    pick(source, ["blackTypeNotes", "black_type_notes"]) ||
+    (nested ? pick(nested, ["blackTypeNotes", "black_type_notes"]) : "") ||
+    [nested ? pick(record(nested.ownBlackType) ?? {}, ["text", "note", "line"]) : "", nested ? pick(record(nested.firstDam) ?? record(nested.first_dam) ?? {}, ["damBlackTypeText", "text", "note"]) : ""]
+      .filter(Boolean)
+      .join("\n");
+  const riskFlags = Array.isArray(nested?.riskFlags) ? nested.riskFlags : Array.isArray(nested?.risk_flags) ? nested.risk_flags : Array.isArray(source.riskFlags) ? source.riskFlags : [];
+  const riskNotes =
+    pick(source, ["riskNotes", "risk_notes"]) ||
+    (nested ? pick(nested, ["riskNotes", "risk_notes"]) : "") ||
+    riskFlags.map((item) => str(item)).filter(Boolean).join("\n");
+  if (!summaryNotes && !blackTypeNotes && !riskNotes) return null;
+  return {
+    ...EMPTY_BRIEF,
+    summaryNotes,
+    blackTypeNotes,
+    riskNotes,
+  };
 }
 
 function readBrief(value: unknown, idKeys: string[]): ScoutBrief | null {
@@ -669,7 +705,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
   const id = pick(flat, ["id", "entryId", "entry_id", "horseKey", "horse_key"]) || [horseName, pick(flat, ["track", "trackName"]), pick(flat, ["raceNumber", "race_number", "race"]), pick(flat, ["raceDate", "race_date", "date"])].filter(Boolean).join("|");
   const nested = readBrief(flat.scoutBrief ?? flat.scout_brief, ["id", "briefId", "brief_id", "scoutBriefId", "scout_brief_id"]);
   const brief = readBrief(flat, ["scoutBriefId", "scout_brief_id", "briefId", "brief_id"]);
-  const scoutBrief = mergeBrief(nested, brief);
+  const scoutBrief = mergeBrief(mergeBrief(nested, brief), notesFromValue(obj) ?? notesFromValue(flat));
   const price = claimingPrice(flat);
   const facts = factsForFlags;
   const valueEntryId = facts.valueEntryId;
@@ -761,11 +797,53 @@ function sameHorse(entryId: string, horseName: string, entry: ClaimEntry): boole
   return Boolean(horseName && entry.horseName && horseName.toLowerCase() === entry.horseName.toLowerCase());
 }
 
+function readTierCounts(value: unknown): TierCount[] {
+  if (!Array.isArray(value)) {
+    const obj = record(value);
+    if (!obj) return [];
+    return Object.entries(obj).flatMap(([label, count]) => {
+      const n = num(count);
+      return label && n != null ? [{ label, count: n }] : [];
+    });
+  }
+  return value.flatMap((item) => {
+    const row = record(item);
+    if (!row) return [];
+    const label = pick(row, ["label", "tier", "name"]);
+    const count = num(row.count ?? row.total ?? row.entries);
+    return label && count != null ? [{ label, count }] : [];
+  });
+}
+
+function tiersFromEntries(entries: ClaimEntry[]): ClaimTier[] {
+  return groupByDisplayTier(entries).map((tier) => ({
+    label: tier.label,
+    minPrice: PRICE_TIERS.find((item) => item.id === tier.id)?.min ?? null,
+    maxPrice: PRICE_TIERS.find((item) => item.id === tier.id)?.max ?? null,
+    entries: tier.entries,
+  }));
+}
+
 export function parseBoard(value: unknown): ClaimBoard | null {
   const obj = record(value);
   if (!obj) return null;
   const rawTiers = obj.tiers;
-  if (!Array.isArray(rawTiers) && typeof obj.totalEntries !== "number" && !str(obj.emptyReason ?? obj.empty_reason)) return null;
+  const rawEntries = obj.entries ?? obj.horses ?? obj.rows;
+  const rawStandouts = obj.standouts ?? obj.standoutsByTier ?? obj.standouts_by_tier;
+  if (
+    !Array.isArray(rawTiers) &&
+    !Array.isArray(obj.valueTiers) &&
+    !Array.isArray(obj.value_tiers) &&
+    !Array.isArray(rawEntries) &&
+    !Array.isArray(rawStandouts) &&
+    typeof obj.totalEntries !== "number" &&
+    typeof obj.count !== "number" &&
+    typeof obj.hasMore !== "boolean" &&
+    typeof obj.has_more !== "boolean" &&
+    !str(obj.emptyReason ?? obj.empty_reason)
+  ) {
+    return null;
+  }
   const tracks = new Set<string>();
   (Array.isArray(obj.tracks) ? obj.tracks : []).forEach((track) => {
     const name = str(track);
@@ -802,22 +880,76 @@ export function parseBoard(value: unknown): ClaimBoard | null {
       entries: merged,
     };
   });
-  const counted = tiers.reduce((sum, tier) => sum + tier.entries.length, 0);
-  const reported = num(obj.totalEntries ?? obj.total_entries);
-  const valueTiers = readPlainTiers(obj.valueTiers ?? obj.value_tiers, tracks);
+  let valueTiers = readPlainTiers(obj.valueTiers ?? obj.value_tiers, tracks);
+  const loose = (Array.isArray(rawEntries) ? rawEntries : []).map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null);
+  loose.forEach((entry) => {
+    if (entry.track) tracks.add(entry.track);
+  });
+  if (loose.length && !tiers.some((tier) => tier.entries.length) && !valueTiers.length) {
+    valueTiers = tiersFromEntries(loose);
+  } else if (loose.length) {
+    const seen = new Set((valueTiers.length ? valueTiers : tiers).flatMap((tier) => tier.entries.map((entry) => entry.id)));
+    const extra = loose.filter((entry) => !seen.has(entry.id));
+    if (extra.length) {
+      if (valueTiers.length) valueTiers = [...valueTiers, ...tiersFromEntries(extra)];
+      else tiers.push(...tiersFromEntries(extra));
+    }
+  }
+  const counted = (valueTiers.length ? valueTiers : tiers).reduce((sum, tier) => sum + tier.entries.length, 0);
+  const reported = num(obj.totalEntries ?? obj.total_entries ?? obj.count ?? obj.valueCount ?? obj.value_count);
   const listed = (valueTiers.length ? valueTiers : tiers).flatMap((tier) => tier.entries);
   const standouts = standoutEntries(obj, listed);
   standouts.forEach((standout) => {
     const match = listed.find((entry) => sameClaim(entry, standout));
     if (match) match.standout = true;
+    if (standout.track) tracks.add(standout.track);
   });
+  const tierCounts = readTierCounts(obj.tierCounts ?? obj.tier_counts);
+  const countedTotal = tierCounts.reduce((sum, tier) => sum + tier.count, 0);
   return {
     tiers,
-    totalEntries: reported ?? counted,
+    totalEntries: reported ?? (countedTotal || counted || standouts.length),
     emptyReason: str(obj.emptyReason ?? obj.empty_reason),
     tracks: [...tracks].sort((a, b) => a.localeCompare(b)),
     valueTiers,
     standouts,
+    hasMore: obj.hasMore === true || obj.has_more === true,
+    tierCounts,
+  };
+}
+
+export function mergeBoards(current: ClaimBoard | null, next: ClaimBoard): ClaimBoard {
+  if (!current) return next;
+  const mergeTiers = (left: ClaimTier[], right: ClaimTier[]) => {
+    const order: string[] = [];
+    const buckets = new Map<string, ClaimTier>();
+    [...left, ...right].forEach((tier) => {
+      const key = tier.label;
+      const existing = buckets.get(key);
+      if (!existing) {
+        order.push(key);
+        buckets.set(key, { ...tier, entries: [...tier.entries] });
+        return;
+      }
+      const seen = new Set(existing.entries.map((entry) => entry.id));
+      existing.entries.push(...tier.entries.filter((entry) => !seen.has(entry.id)));
+    });
+    return order.map((key) => buckets.get(key)!);
+  };
+  const standouts = [...current.standouts];
+  const seenStandouts = new Set(standouts.map((entry) => entry.id));
+  next.standouts.forEach((entry) => {
+    if (!seenStandouts.has(entry.id)) standouts.push(entry);
+  });
+  return {
+    tiers: mergeTiers(current.tiers, next.tiers),
+    valueTiers: mergeTiers(current.valueTiers, next.valueTiers),
+    totalEntries: next.totalEntries || current.totalEntries,
+    emptyReason: next.emptyReason || current.emptyReason,
+    tracks: [...new Set([...current.tracks, ...next.tracks])].sort((a, b) => a.localeCompare(b)),
+    standouts,
+    hasMore: next.hasMore,
+    tierCounts: next.tierCounts.length ? next.tierCounts : current.tierCounts,
   };
 }
 
@@ -1332,7 +1464,7 @@ export function parseProfile(value: unknown): ScoutingProfile | null {
   };
 }
 
-export function boardQuery(filters: Filters, reportId = ""): string {
+export function boardQuery(filters: Filters, reportId = "", page: BoardPage = {}): string {
   const params = new URLSearchParams();
   if (reportId) params.set("reportId", reportId);
   const tier = PRICE_TIERS.find((item) => item.id === filters.tier) ?? PRICE_TIERS[0];
@@ -1343,6 +1475,17 @@ export function boardQuery(filters: Filters, reportId = ""): string {
   if (filters.track.trim()) params.set("track", filters.track.trim());
   if (filters.targetStallion.trim()) params.set("targetStallion", filters.targetStallion.trim());
   if (filters.days != null) params.set("days", String(filters.days));
+  if (filters.status !== "all") params.set("status", filters.status);
+  if (filters.optionalOnly) params.set("optionalOnly", "1");
+  if (filters.breeding !== "all") params.set("breeding", filters.breeding);
+  if (filters.date) params.set("date", filters.date);
+  if (filters.sort && filters.sort !== "report") params.set("sort", filters.sort);
+  if (filters.valueSignals.length) params.set("valueSignals", filters.valueSignals.join(","));
+  if (filters.risks.length) params.set("risks", filters.risks.join(","));
+  if (page.search?.trim()) params.set("q", page.search.trim());
+  if (page.summaryOnly) params.set("summaryOnly", "1");
+  if (page.limit != null) params.set("limit", String(page.limit));
+  if (page.offset != null) params.set("offset", String(page.offset));
   return params.toString();
 }
 

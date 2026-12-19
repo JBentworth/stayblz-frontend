@@ -42,12 +42,16 @@ export function LightCatalog({
   saleId,
   hips,
   catalogUrl,
+  listedCount,
+  searching,
   onUpgrade,
   onPicksChange,
 }: {
   saleId: string;
   hips: SaleHip[];
   catalogUrl?: string | null;
+  listedCount?: number | null;
+  searching?: boolean;
   onUpgrade: () => void;
   onPicksChange?: (ids: string[]) => void;
 }) {
@@ -115,7 +119,17 @@ export function LightCatalog({
             <button type="button" className={sort === "price" ? "is-on" : undefined} onClick={() => setSort("price")}>Hammer Price</button>
           </div>
           {shown.length === 0 && onlyStars && <p className="auc-empty">Star a hip to keep it on your light shortlist for this sale.</p>}
-          {shown.length === 0 && !onlyStars && hips.length > 0 && <p className="auc-empty">Nothing in this page of the catalog matches that filter.</p>}
+          {shown.length === 0 && !onlyStars && hips.length > 0 && <p className="auc-empty">Nothing in this page of the catalog matches that filter. Clear the sex or status chip to see the hips on this page.</p>}
+          {shown.length === 0 && !onlyStars && hips.length === 0 && searching && (
+            <p className="auc-empty">No hip on this sale matches that search. Try the hip number, horse, sire, dam, or consignor. Sample horses are not shown.</p>
+          )}
+          {shown.length === 0 && !onlyStars && hips.length === 0 && !searching && (
+            <p className="auc-empty">
+              {listedCount && listedCount > 0
+                ? `This sale lists ${listedCount.toLocaleString("en-US")} horses. The hip rows are not on Stayblz yet, so this catalog stays empty until those hips are published.`
+                : "No hip rows are published for this sale yet. Sample horses are not shown."}
+            </p>
+          )}
           {shown.length > 0 && (
             <div className="auc-table-wrap">
               <table className="auc-table lc-table">

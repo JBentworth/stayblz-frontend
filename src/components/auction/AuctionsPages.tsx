@@ -577,12 +577,13 @@ export function SaleHips() {
         </p>
       )}
       {loading && <p role="status">Loading hips…</p>}
-      {!loading && !missing && hips.length === 0 && !error && q && <p className="auc-empty">No hips match that search.</p>}
-      {!missing && (
+      {!missing && !loading && (
         <LightCatalog
           saleId={sale?.id || saleId}
           hips={hips}
           catalogUrl={sale?.catalog_url}
+          listedCount={sale?.hip_count}
+          searching={Boolean(q)}
           onUpgrade={() => setUpgrade(true)}
           onPicksChange={setStarred}
         />

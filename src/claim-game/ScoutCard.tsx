@@ -38,24 +38,33 @@ function draftFrom(entry: ClaimEntry, watch: WatchItem | null): NoteDraft {
   };
 }
 
-function BriefNotes({ brief }: { brief: ScoutBrief }) {
-  const danny = isDanny(brief);
-  const summary = brief.summaryNotes;
-  const extra = [
-    ["Black type", brief.blackTypeNotes],
-    ["Sire book", brief.sireBookNotes],
-    ["Risk", brief.riskNotes],
-  ].filter(([, text]) => text && text !== summary);
+function scoutNoteParts(entry: ClaimEntry, brief: ScoutBrief | null): { label: string; text: string }[] {
+  const summary = brief?.summaryNotes || entry.whyValue;
+  const blackType = brief?.blackTypeNotes || [entry.ownBlackTypeText, entry.damBlackTypeText].filter(Boolean).join("\n");
+  const risks = brief?.riskNotes || riskChips(entry).map((chip) => chip.label).join("\n");
+  const parts = [
+    { label: brief && isDanny(brief) ? "Black type · sire book · risk" : "Scout brief", text: summary },
+    { label: "Black type", text: blackType && blackType !== summary ? blackType : "" },
+    { label: "Sire book", text: brief?.sireBookNotes && brief.sireBookNotes !== summary ? brief.sireBookNotes : "" },
+    { label: "Risk", text: risks && risks !== summary ? risks : "" },
+    { label: "Cross check", text: brief?.crossNotes ?? "" },
+    { label: "Re-entered", text: brief?.reEnteredNote ?? "" },
+  ];
+  return parts.filter((part) => part.text);
+}
+
+function BriefNotes({ entry, brief }: { entry: ClaimEntry; brief: ScoutBrief | null }) {
+  const parts = scoutNoteParts(entry, brief);
+  const danny = Boolean(brief && isDanny(brief));
   return (
     <>
-      {summary ? <p className="cg-note"><span className="cg-micro">{danny ? "Black type · sire book · risk" : "Scout brief"}</span>{summary}</p> : null}
-      {extra.map(([label, text]) => <p className="cg-note" key={label}><span className="cg-micro">{label}</span>{text}</p>)}
-      {brief.crossNotes ? <p className="cg-note"><span className="cg-micro">Cross check</span>{brief.crossNotes}</p> : null}
-      {brief.reEnteredNote ? <p className="cg-note"><span className="cg-micro">Re-entered</span>{brief.reEnteredNote}</p> : null}
-      {danny && !summary && !brief.crossNotes && !brief.reEnteredNote && extra.length === 0 ? (
+      {parts.map((part) => (
+        <p className="cg-note" key={part.label}><span className="cg-micro">{part.label}</span>{part.text}</p>
+      ))}
+      {danny && parts.length === 0 ? (
         <p className="cg-meta">Danny published this mark. Notes are not attached yet.</p>
       ) : null}
-      {brief.equibaseUrl ? (
+      {brief?.equibaseUrl ? (
         <a className="cg-quiet" href={brief.equibaseUrl} target="_blank" rel="noopener noreferrer">Equibase profile</a>
       ) : null}
     </>
@@ -94,7 +103,8 @@ export default function ScoutCard({
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
   const brief = entry.scoutBrief;
-  const visibleBrief = briefVisible(brief) ? brief : null;
+  const scoutNotes = scoutNoteParts(entry, brief);
+  const visibleBrief = briefVisible(brief) || scoutNotes.length > 0 ? brief : null;
   const salesChecked = open ? draft.salesChecked : watch ? watch.salesChecked : entry.salesChecked;
   const vetChecked = open ? draft.vetChecked : watch ? watch.vetChecked : entry.vetChecked;
   const unchecked = uncheckedLabel(salesChecked, vetChecked);
@@ -219,7 +229,7 @@ export default function ScoutCard({
           {watch ? <span className="cg-chip is-muted">{watch.postTimeAlert ? "Post-time alert on" : "Post-time alert off"}</span> : null}
           {unchecked ? <span className="cg-chip is-muted">{unchecked}</span> : null}
         </div>
-        {visibleBrief ? <BriefNotes brief={visibleBrief} /> : null}
+        {visibleBrief || scoutNotes.length ? <BriefNotes entry={entry} brief={brief} /> : null}
         {entry.managerNotes ? <p className="cg-note"><span className="cg-micro">Barn / manager</span>{entry.managerNotes}</p> : null}
         {showSavedNotes && (watch?.stallionCrossNote || watch?.notes) ? (
           <div>
@@ -265,6 +275,11 @@ export default function ScoutCard({
         ) : null}
         {open ? (
           <div className="cg-notes">
+            {scoutNotes.length ? (
+              <BriefNotes entry={entry} brief={brief} />
+            ) : (
+              <p className="cg-copy">No scout summary, black-type note, or risk note is published for this horse yet. Nothing is filled in for you.</p>
+            )}
             <label className="cg-field">
               <span className="cg-micro">Stallion cross</span>
               <textarea value={draft.stallionCrossNote} maxLength={2000} onChange={(event) => edit({ ...draft, stallionCrossNote: event.target.value })} />

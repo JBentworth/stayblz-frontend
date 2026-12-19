@@ -13,6 +13,7 @@ import {
   virtualAddBody,
   virtualHorseId,
   virtualStateQuery,
+  type BoardPage,
   type ClaimBoard,
   type ClaimEntry,
   type ClaimStatus,
@@ -71,8 +72,8 @@ export const claimApi = {
     }
   },
   patchBrief: (id: string, body: Record<string, unknown>) => api.patch<unknown>(`/api/claim-game/scout-briefs/${encodeURIComponent(id)}`, body),
-  board: async (filters: Filters, reportId = ""): Promise<ClaimBoard | null> => {
-    const query = boardQuery(filters, reportId);
+  board: async (filters: Filters, reportId = "", page: BoardPage = {}): Promise<ClaimBoard | null> => {
+    const query = boardQuery(filters, reportId, page);
     return parseBoard(await api.get<unknown>(query ? `/api/claim-game/board?${query}` : "/api/claim-game/board"));
   },
   profile: async (): Promise<ScoutingProfile | null> => parseProfile(await api.get<unknown>("/api/claim-game/profile")),

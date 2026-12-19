@@ -24,9 +24,10 @@ export default function ClaimStandouts() {
           setRows([]);
           return;
         }
-        const board = await claimApi.board(DEFAULT_FILTERS);
+        const board = await claimApi.board(DEFAULT_FILTERS, "", { summaryOnly: true, limit: 10, offset: 0 });
         if (!live) return;
-        setRows((board?.standouts ?? []).slice(0, 3));
+        const standouts = board?.standouts?.length ? board.standouts : (board ? board.valueTiers.flatMap((tier) => tier.entries).filter((entry) => entry.standout) : []);
+        setRows(standouts.slice(0, 3));
       })
       .catch(() => {
         if (!live) return;

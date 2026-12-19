@@ -556,6 +556,12 @@
   gap: 8px;
   min-width: 0;
 }
+.cg-board-tools {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.cg-more { justify-self: start; }
 .cg-toolbar {
   display: grid;
   gap: 8px;
@@ -584,7 +590,8 @@
   font-size: 0.75rem;
 }
 @media (min-width: 768px) {
-  .cg-board-bar { grid-template-columns: minmax(0, 1fr) minmax(180px, 240px); align-items: end; }
+  .cg-board-bar { grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); align-items: end; }
+  .cg-board-tools { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
   .cg-toolbar { grid-template-columns: minmax(160px, 1.4fr) repeat(3, minmax(120px, 1fr)) auto; align-items: end; }
   .cg-toolbar .cg-menu:has(.cg-signal-row) { grid-column: 1 / -1; }
   .cg-value-list { grid-template-columns: 1fr 1fr; }
