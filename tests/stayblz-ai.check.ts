@@ -13,6 +13,23 @@ test("the published plan is $19/month and $0.25", () => {
   assert.equal(status.usage, null);
 });
 
+test("consent reads hasConsent or consented", () => {
+  assert.equal(parseStatus({ hasConsent: true })?.hasConsent, true);
+  assert.equal(parseStatus({ consented: true })?.hasConsent, true);
+  assert.equal(parseStatus({ subscribed: true })?.hasConsent, false);
+});
+
+test("invoice lines read unitPriceCents and stallion matches stay structured", () => {
+  const invoice = parseResult({ lines: [{ description: "Board", quantity: 2, unitPriceCents: 9500 }] });
+  assert.equal(invoice?.lines[0]?.unitCents, 9500);
+  assert.equal(invoice?.lines[0]?.lineCents, 19000);
+  const matched = parseResult({
+    matches: [{ stallionId: "s1", stallionName: "Sample Sire", farm: "Sample Farm", studFee: "$5,000", fitScore: 82, reasoning: ["Same nick"] }],
+  });
+  assert.equal(matched?.matches[0]?.name, "Sample Sire");
+  assert.equal(matched?.matches[0]?.stallionId, "s1");
+});
+
 test("a result with no text is not invented", () => {
   assert.equal(parseResult({ ok: true }), null);
   const result = parseResult({ summary: "Only this sentence.", checked: true });

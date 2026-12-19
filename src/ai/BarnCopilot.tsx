@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { billingApi, money } from "../components/billing/billingApi";
 import { nominationsApi } from "../nominations/api";
 import { raceWatch, type WatchHorse } from "../components/overview/raceWatch";
@@ -218,6 +219,19 @@ export default function BarnCopilot({
               {section.body ? <p className="ai-copy">{section.body}</p> : null}
             </div>
           ))}
+          {result.actions.length ? (
+            <div className="ai-result-actions">
+              {result.actions.map((action) =>
+                action.href ? (
+                  <Link key={action.label} className="ai-quiet" to={action.href}>{action.label}</Link>
+                ) : (
+                  <button key={action.label} type="button" className="ai-quiet" disabled={busy} onClick={() => void run(action.prompt, context)}>
+                    {action.label}
+                  </button>
+                ),
+              )}
+            </div>
+          ) : null}
           <label className="ai-field">
             <span className="ai-micro">Follow up on this barn note</span>
             <textarea
