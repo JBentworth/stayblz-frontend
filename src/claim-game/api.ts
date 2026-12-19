@@ -4,6 +4,7 @@ import {
   boardQuery,
   matchTracked,
   parseBoard,
+  parseEntry,
   parseProfile,
   parseReports,
   parseStatus,
@@ -22,6 +23,7 @@ import {
   type TrackedHorse,
   type WatchItem,
 } from "./parse";
+import { parseWeeklyPicks, rankBoardPicks, type WeeklyPicks } from "./picks";
 
 export function paymentRequired(error: unknown): string | null {
   if (!(error instanceof ApiError) || error.status !== 402) return null;
@@ -75,6 +77,24 @@ export const claimApi = {
   board: async (filters: Filters, reportId = "", page: BoardPage = {}): Promise<ClaimBoard | null> => {
     const query = boardQuery(filters, reportId, page);
     return parseBoard(await api.get<unknown>(query ? `/api/claim-game/board?${query}` : "/api/claim-game/board"));
+  },
+  /** Weekly picks. A missing picks route falls back to the top ranked board horses. */
+  picks: async (limit = 20): Promise<WeeklyPicks | null> => {
+    try {
+      const parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?limit=${limit}`), parseEntry);
+      if (parsed) return { ...parsed, picks: parsed.picks.slice(0, limit) };
+    } catch (error) {
+      if (!isMissingRoute(error)) throw error;
+    }
+    const board = parseBoard(await api.get<unknown>("/api/claim-game/board?limit=60&offset=0"));
+    if (!board) return null;
+    return {
+      picks: rankBoardPicks(board, limit),
+      weekStart: "",
+      weekEnd: "",
+      updatedAt: "",
+      emptyReason: board.emptyReason,
+    };
   },
   profile: async (): Promise<ScoutingProfile | null> => parseProfile(await api.get<unknown>("/api/claim-game/profile")),
   saveProfile: async (filters: Filters): Promise<ScoutingProfile | null> => parseProfile(await api.put<unknown>("/api/claim-game/profile", profileBody(filters))),

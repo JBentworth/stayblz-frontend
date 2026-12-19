@@ -600,3 +600,165 @@
 @media (prefers-reduced-motion: reduce) {
   .cg-knob i::after { transition: none; }
 }
+
+.cg-picks { display: grid; gap: 14px; min-width: 0; }
+.cg-picks-head { display: grid; gap: 6px; min-width: 0; }
+.cg-picks-head h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.cg-picks-week {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  color: var(--gx-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.cg-updated { color: var(--gx-muted); }
+.cg-pick-list, .cg-target-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.cg-pick, .cg-target {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid var(--gx-border);
+}
+.cg-pick-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: start;
+}
+.cg-rank {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.cg-pick-id { min-width: 0; }
+.cg-pick-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--gx-text);
+  font-size: 1.15rem;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cg-pick-meta, .cg-pick-ped, .cg-pick-strip, .cg-why-copy, .cg-risk-line {
+  margin: 0;
+  color: var(--gx-text-2);
+  overflow-wrap: anywhere;
+}
+.cg-pick-strip { font-variant-numeric: tabular-nums; }
+.cg-claim-pill {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.cg-why { display: grid; gap: 8px; min-width: 0; }
+.cg-why-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cg-why-pills li {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-surface);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+.cg-why-copy { color: var(--gx-text); line-height: 1.5; }
+.cg-risk-line { color: var(--gx-muted); font-size: 0.86rem; }
+.cg-pick-actions, .cg-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cg-watch, .cg-quiet-link, .cg-status-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cg-watch.is-on, .cg-status-btn[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--gx-accent) 45%, var(--gx-border));
+  background: var(--gx-accent-soft);
+}
+.cg-target-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cg-status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+.cg-notes { display: grid; gap: 8px; }
+.cg-notes label { display: grid; gap: 6px; }
+.cg-notes textarea {
+  min-height: 88px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: inherit;
+}
+.cg-targets { display: grid; gap: 12px; }
+.cg-targets h3 { margin: 0; }
+@media (min-width: 768px) {
+  .cg-pick-top { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .cg-claim-pill { grid-column: auto; }
+  .cg-pick-list { grid-template-columns: 1fr 1fr; }
+}

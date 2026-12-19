@@ -163,6 +163,7 @@ async function install(page: Page) {
     if (path === "/api/claim-game/reports") {
       return route.fulfill({ json: { reports: [{ id: "shot-1", label: "Screenshot fixture", date: "2026-12-18", publishedAt: "2026-12-18T16:15:00Z", racesScanned: 4, horsesScanned: 5, claimersScouted: 5, coverage: "Local screenshot fixture. Not a published report." }] } });
     }
+    if (path === "/api/claim-game/picks") return route.fulfill({ status: 404, json: { error: "Not found" } });
     if (path === "/api/claim-game/board") return route.fulfill({ json: board });
     if (path === "/api/claim-game/profile") return route.fulfill({ json: { profile: {} } });
     if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { watchlist: [] } });
@@ -197,11 +198,12 @@ async function saveShot(page: Page, file: string) {
 test("value board screenshots at 390 and 1440", async ({ page }) => {
   await install(page);
   await page.goto("/claim-game");
+  await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Party in the Army" }).first()).toBeVisible();
   await expect(page.getByText("Own black type").first()).toBeVisible();
-  await expect(page.getByText(/Earnings \$305,231/).first()).toBeVisible();
+  await expect(page.getByText("At 3: 3rd Mike Lee S").first()).toBeVisible();
   await expect(page.getByText("Vet's list not checked").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /Geldings — no breeding future/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Geldings — no breeding future/ })).toHaveCount(0);
   const shots: { width: number; theme: "light" | "dark"; file: string }[] = [
     { width: 390, theme: "light", file: "claim-game-board-390-light.png" },
     { width: 768, theme: "light", file: "" },
@@ -315,6 +317,7 @@ test("a backend value row shows chips, standouts, geldings, and saves the value 
     if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } } });
     if (path === "/api/claim-game/status") return route.fulfill({ json: { available: true, hasAccess: true, hasConsent: true, hasPaymentMethod: true, complimentary: false } });
     if (path === "/api/claim-game/reports") return route.fulfill({ json: { reports: [] } });
+    if (path === "/api/claim-game/picks") return route.fulfill({ status: 404, json: { error: "Not found" } });
     if (path === "/api/claim-game/board") {
       return route.fulfill({ json: { tiers: [{ label: "$50,000 to $99,999", min: 50000, max: 99999, entries: [party, gelding] }], valueTiers: [{ label: "$50k+", min: 50000, max: null, entries: [party, gelding] }], totalEntries: 2, valueCount: 2 } });
     }
@@ -329,15 +332,15 @@ test("a backend value row shows chips, standouts, geldings, and saves the value 
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/claim-game");
-  await expect(page.getByRole("heading", { name: "Value Claimers Standouts" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Party in the Army" }).first()).toHaveAttribute("href", "/h/ff_party?promptFollow=1");
   await expect(page.getByText("Own black type").first()).toBeVisible();
   await expect(page.getByText("At 3: 3rd Mike Lee S (Sar,rB,7fD)").first()).toBeVisible();
-  await expect(page.getByText("Dam black type").first()).toBeVisible();
-  await expect(page.getByText(/Earnings \$305,231 5\.5× tag/).first()).toBeVisible();
+  await expect(page.getByText("Black-type dam").first()).toBeVisible();
+  await expect(page.getByText("Earned 5.5× tag").first()).toBeVisible();
   await expect(page.getByText("Vet's list not checked").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /Geldings — no breeding future/ })).toBeVisible();
-  await page.getByRole("button", { name: "Shortlist", exact: true }).first().click();
-  await expect.poll(() => patches[0]?.id).toBe("value-row-1");
+  await expect(page.getByRole("button", { name: /Geldings — no breeding future/ })).toHaveCount(0);
+  await page.getByRole("tab", { name: /My Targets/ }).click();
+  await expect(page.getByText("No targets yet.")).toBeVisible();
   await fits(page);
 });

@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game weekly picks
+
+Added 2026-12-19 on top of main `be537f5248408557ec3f0eb857279eacc4794e40`. `/claim-game` shows the top 20 value picks of the week and a My Targets list. It asks `GET /api/claim-game/picks?limit=20`, and if that route is missing it ranks the top 20 from `GET /api/claim-game/board`. The old search, filters, price tiers, and load more are off this page. There is no schema. To take it down, revert this pull request. Main before this update is `be537f5248408557ec3f0eb857279eacc4794e40`.
+
 ## Opaque sheet headers and Entries & Results retry
 
 Added 2026-12-19 on top of main `889268f1a7e4694cf0752c231ba7b50087bbced9`. Hip, shortlist, Stayblz AI, and shared dialog headers stay opaque while the body scrolls, so text does not show through and taps do not land on hidden rows. Entries & Results waits up to 20 seconds for meetings, and Try again aborts the old request and starts a new one. There is no schema. To take it down, revert this pull request. Main before this update is `889268f1a7e4694cf0752c231ba7b50087bbced9`.

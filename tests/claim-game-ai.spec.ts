@@ -123,7 +123,8 @@ test("a horse card asks for claiming value and shows the parents beside the name
   await page.goto("/claim-game");
   const ask = page.getByRole("button", { name: "Explain claiming value for Party in the Army" });
   await expect(ask.first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /Party in the Army \(Army Mule × Party Like Grandma, by Desert Party\)/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Party in the Army" }).first()).toBeVisible();
+  await expect(page.getByText("Army Mule × Party Like Grandma, by Desert Party").first()).toBeVisible();
   await expect(page.locator(".cg-page")).not.toContainText("$19");
   await expect(page.locator(".cg-page")).not.toContainText("$0.25");
   await expect(page.getByText("Barn / manager").first()).toBeVisible();
