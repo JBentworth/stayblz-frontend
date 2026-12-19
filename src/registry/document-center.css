@@ -188,6 +188,7 @@
   overflow: hidden;
   background: color-mix(in srgb, var(--gx-bg, #eef3f0) 88%, #fff);
   color: var(--gx-text);
+  padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom);
 }
 .pdf-preview-bar {

@@ -578,6 +578,7 @@ export function SaleHips() {
       {!missing && (!loading || hips.length > 0) && (
         <LightCatalog
           saleId={sale?.id || saleId}
+          saleName={title}
           hips={hips}
           catalogUrl={sale?.catalog_url}
           listedCount={sale?.hip_count}

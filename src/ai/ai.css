@@ -325,12 +325,39 @@
   border-right: 0;
 }
 .ai-drawer-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   justify-content: space-between;
+  gap: 8px 10px;
   position: sticky;
   top: 0;
   z-index: 1;
   padding-bottom: 8px;
   background: color-mix(in srgb, var(--gx-surface-strong) 88%, transparent);
+}
+.ai-drawer-title { min-width: 0; display: grid; gap: 4px; }
+.ai-drawer-title h2 { overflow-wrap: anywhere; }
+.ai-drawer-head .ai-quiet { flex: none; }
+.ai-context {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--gx-surface-strong) 72%, transparent);
+}
+.ai-context strong { overflow-wrap: anywhere; }
+.ai-edit {
+  min-height: 44px;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
 }
 .ai-drawer .ai-card,
 .ai-drawer .ai-result {

@@ -1,5 +1,9 @@
 # Rollback
 
+## Mobile modals, catalog PDFs, and Stayblz AI sheets
+
+Added 2026-12-19 on top of main `054f8ed55746065674e61c603e0aa5d0b153f4e1`. Hip detail and sale catalog PDFs show a facts card and Open Catalog Page (PDF) instead of a blank frame on a phone. Hip and Stayblz AI sheets keep one header below the status bar, with Close clear of the title. Sale Hip Analyzer shows the sale name, a compact hip card, and Edit details. Opening a hip starts that workflow. There is no schema. To take it down, revert this pull request. Main before this update is `054f8ed55746065674e61c603e0aa5d0b153f4e1`.
+
 ## Simplified side menu and custom bottom bar
 
 Added 2026-12-19 on top of main `feec19883fd130d041d438a3e1bcda2ccfa2f3d3`. The side menu is grouped into Racing, My barn & sales, Community, Account, and Admin. Virtual Stayblz, Stallions, Sale catalogs, Billing, Updates, and Help stay reachable. The phone bar keeps Menu in the fifth slot, and each account can pick the other four tabs. Those picks stay in this browser under the account id. The bar sits on the home-indicator inset. There is no schema. To take it down, revert this pull request. Main before this update is `feec19883fd130d041d438a3e1bcda2ccfa2f3d3`.
