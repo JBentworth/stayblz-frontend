@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import AiLaunch from "../../ai/AiLaunch";
 import { horseName, resultPhrase, textOf } from "./format";
+import { CatalogEntry } from "./CatalogEntry";
 import { pickFromHip, readLightPicks, writeLightPicks, type LightPick } from "./lightShortlist";
 import { ResultBadge } from "./parts";
 import type { SaleHip } from "./types";
@@ -151,7 +152,15 @@ export function LightCatalog({
                       <span>{pedigree(hip) || "Parentage not on file"}</span>
                       <small>{[textOf(hip.consignor) || "Consignor not on file", textOf(hip.session)].filter(Boolean).join(" · ")}</small>
                     </button>
-                    <button type="button" className="lc-star" aria-pressed={on} onClick={() => toggle(hip)}>{on ? "Starred" : "Star"}</button>
+                    <span className="lc-hip-actions">
+                      <CatalogEntry
+                        show={hip.catalog}
+                        horse={{ name: textOf(hip.horse_name) || "Hip", sire: textOf(hip.sire), dam: textOf(hip.dam), year: hip.foaling_year }}
+                        from={`/auctions/${saleId}`}
+                        label={`Hip ${textOf(hip.hip) || "—"}`}
+                      />
+                      <button type="button" className="lc-star" aria-pressed={on} onClick={() => toggle(hip)}>{on ? "Starred" : "Star"}</button>
+                    </span>
                   </li>
                 );
               })}

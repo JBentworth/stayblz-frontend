@@ -194,6 +194,11 @@
   text-transform: uppercase;
 }
 .lc-hip-main small { color: var(--gx-muted); }
+.lc-hip-actions {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
 .lc .sl-pills button.is-on {
   background: color-mix(in srgb, var(--gx-surface-strong, #fff) 88%, transparent);
   box-shadow: inset 0 0 0 1px var(--gx-border-strong);
