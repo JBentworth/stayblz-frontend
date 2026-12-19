@@ -1,5 +1,9 @@
 # Rollback
 
+## Google sign-in content security policy
+
+Added 2026-12-19 on top of main `fa80b8bd4dcc8a731a7bb7178e467b9e2acd9d9d`. The page policy allows Google Identity Services: `https://accounts.google.com/gsi/client` on scripts, `https://accounts.google.com/gsi/` on frames and connections, and `https://accounts.google.com/gsi/style` on styles. Cross-Origin-Opener-Policy is `same-origin-allow-popups` so the Google popup can answer. Profile photos stay inside Google's frame, so `img-src` is unchanged. There is no schema. To take it down, revert this pull request. Main before this update is `fa80b8bd4dcc8a731a7bb7178e467b9e2acd9d9d`.
+
 ## Sign-in reads the features flags
 
 Added 2026-12-19 on top of main `83c19c9fe23e493a87a2aea9fe2258b11e85be6e`. Log in and sign up read `googleSignIn` and `passkeys` from `GET /api/features`. They do not call `GET /api/auth/providers`. A passkey signs in with `POST /api/auth/passkeys/login/options` and `POST /api/auth/passkeys/login/verify`. Google uses `GET /api/auth/google/config` and `POST /api/auth/google` with the ID token. There is no schema in this app. To take it down, revert this pull request. Main before this update is `83c19c9fe23e493a87a2aea9fe2258b11e85be6e`.
