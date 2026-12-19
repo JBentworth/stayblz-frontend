@@ -1,5 +1,9 @@
 # Rollback
 
+## Sign-in reads the features flags
+
+Added 2026-12-19 on top of main `83c19c9fe23e493a87a2aea9fe2258b11e85be6e`. Log in and sign up read `googleSignIn` and `passkeys` from `GET /api/features`. They do not call `GET /api/auth/providers`. A passkey signs in with `POST /api/auth/passkeys/login/options` and `POST /api/auth/passkeys/login/verify`. Google uses `GET /api/auth/google/config` and `POST /api/auth/google` with the ID token. There is no schema in this app. To take it down, revert this pull request. Main before this update is `83c19c9fe23e493a87a2aea9fe2258b11e85be6e`.
+
 ## Stored racing copy without an outage warning
 
 Added 2026-12-18 on top of main `7897b9a00ec5c1b99fbfadfef4700bb862a047b9`. A saved racing answer that is not stale says when Stayblz stored it. A stale answer still says live FormFav is not available. There is no schema. To take it down, revert this pull request. Main before the branch is `7897b9a00ec5c1b99fbfadfef4700bb862a047b9`.

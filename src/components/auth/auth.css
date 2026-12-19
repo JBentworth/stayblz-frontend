@@ -236,7 +236,7 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-.au-google,
+.au-google-slot,
 .au-passkey,
 .au-alt-note {
   display: flex;
@@ -255,21 +255,27 @@
   font: 650 15px/1.3 "Archivo", system-ui, sans-serif;
   text-align: center;
 }
-.au-google,
 .au-passkey {
   cursor: pointer;
 }
-.au-google:hover:not(:disabled),
 .au-passkey:hover:not(:disabled) {
   border-color: var(--gx-text-2);
 }
-.au-google:disabled,
 .au-passkey:disabled {
   opacity: 0.6;
   cursor: default;
 }
-.au-google-mark {
-  flex: none;
+.au-google-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 4px;
+  overflow: hidden;
+}
+.au-google-finish {
+  display: grid;
+  gap: 12px;
 }
 .au-passkey svg {
   flex: none;

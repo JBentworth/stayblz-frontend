@@ -294,6 +294,8 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
             destination={destination}
             remember={remember}
             agreed={agreed}
+            firstName={signup.firstName}
+            lastName={signup.lastName}
             busy={held}
             search={locationSearch}
             onBusy={setAltBusy}

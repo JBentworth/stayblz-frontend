@@ -43,20 +43,50 @@ const passkeyScript = () => {
 };
 
 async function providers(page: Page, google: boolean, passkeys: boolean) {
-  await page.route("**/api/auth/providers", (route) => route.fulfill({ json: { google, passkeys } }));
+  await page.route("**/api/features", (route) => route.fulfill({ json: { googleSignIn: google, passkeys } }));
+  if (google) {
+    await page.route("**/api/auth/google/config", (route) =>
+      route.fulfill({ json: { enabled: true, clientId: "1234567890-stayblz.apps.googleusercontent.com" } }),
+    );
+  }
 }
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(passkeyScript);
+  await page.addInitScript(() => {
+    const google = {
+      accounts: {
+        id: {
+          initialize(config: { callback: (response: { credential?: string }) => void }) {
+            (window as unknown as { __gis?: typeof config }).__gis = config;
+          },
+          renderButton(parent: HTMLElement) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Continue with Google";
+            button.style.minHeight = "48px";
+            button.style.width = "100%";
+            button.onclick = () => (window as unknown as { __gis?: { callback: (response: { credential?: string }) => void } }).__gis?.callback({ credential: "test-id-token" });
+            parent.appendChild(button);
+          },
+        },
+      },
+    };
+    (window as unknown as { google: typeof google }).google = google;
+  });
   await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: { error: "Not signed in." } }));
 });
 
-test("a missing providers route leaves email sign-in and hides Google and passkeys", async ({ page }) => {
+test("a missing features flag leaves email sign-in and does not call /api/auth/providers", async ({ page }) => {
+  const paths: string[] = [];
+  page.on("request", (request) => paths.push(new URL(request.url()).pathname));
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Sign in with/ })).toHaveCount(0);
   await expect(page.getByRole("note")).toHaveCount(0);
+  expect(paths).toContain("/api/features");
+  expect(paths).not.toContain("/api/auth/providers");
 });
 
 test("Google and a passkey stay off when the API says so", async ({ page }) => {
@@ -67,42 +97,33 @@ test("Google and a passkey stay off when the API says so", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Sign in with/ })).toHaveCount(0);
 });
 
-test("Continue with Google keeps returnTo and only follows accounts.google.com", async ({ page }) => {
+test("Continue with Google posts the ID token and lands on returnTo", async ({ page }) => {
   await providers(page, true, false);
-  await page.addInitScript(() => {
-    const original = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key: string, value: string) {
-      if (key === "stayblz.auth.returnTo") window.name = value;
-      return original.call(this, key, value);
-    };
-  });
   let body: Record<string, unknown> | undefined;
-  await page.route("**/api/auth/google/start", async (route) => {
+  await page.route((url) => url.pathname === "/api/auth/google", async (route) => {
     body = route.request().postDataJSON();
-    await route.fulfill({ json: { url: "https://accounts.google.com/o/oauth2/v2/auth?client_id=stayblz" } });
+    await route.fulfill({ json: { user, created: false, googleLinked: true } });
   });
-  await page.route("https://accounts.google.com/**", (route) => route.fulfill({ contentType: "text/html", body: "google" }));
   await page.goto("/login?returnTo=/account");
   await page.getByRole("checkbox", { name: /Keep me signed in/ }).uncheck();
   await page.getByRole("button", { name: "Continue with Google" }).click();
-  await expect(page).toHaveURL(/https:\/\/accounts\.google\.com\//);
-  expect(body).toMatchObject({ remember: false, returnTo: "/account" });
-  expect(await page.evaluate(() => window.name)).toBe("/account");
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/account");
+  expect(body).toMatchObject({ idToken: "test-id-token", remember: false });
+  expect(body).not.toHaveProperty("url");
 });
 
-test("a Google address that is not Google is refused", async ({ page }) => {
-  await providers(page, true, false);
-  await page.route("**/api/auth/google/start", (route) => route.fulfill({ json: { url: "https://evil.example/phish" } }));
+test("a Google client id that is not Google's is ignored", async ({ page }) => {
+  await page.route("**/api/features", (route) => route.fulfill({ json: { googleSignIn: true, passkeys: false } }));
+  await page.route("**/api/auth/google/config", (route) => route.fulfill({ json: { enabled: true, clientId: "not-a-google-client" } }));
   await page.goto("/login");
-  await page.getByRole("button", { name: "Continue with Google" }).click();
-  await expect(page.getByRole("alert")).toContainText("Google sign-in didn't start");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
 });
 
 test("Google unconfigured after a click hides the button", async ({ page }) => {
   await providers(page, true, false);
-  await page.route("**/api/auth/google/start", (route) =>
-    route.fulfill({ status: 503, json: { code: "google_unconfigured", error: "Google sign-in is not available." } }),
+  await page.route((url) => url.pathname === "/api/auth/google", (route) =>
+    route.fulfill({ status: 404, json: { code: "route_not_found", error: "Route not found." } }),
   );
   await page.goto("/login");
   await page.getByRole("button", { name: "Continue with Google" }).click();
@@ -121,43 +142,45 @@ test("sign-up asks for the agreement before Google and then sends it", async ({ 
   await providers(page, true, true);
   let posts = 0;
   let body: Record<string, unknown> | undefined;
-  await page.route("**/api/auth/google/start", async (route) => {
+  await page.route((url) => url.pathname === "/api/auth/google", async (route) => {
     posts += 1;
     body = route.request().postDataJSON();
-    await route.fulfill({ json: { url: "https://accounts.google.com/o/oauth2/v2/auth?client_id=stayblz" } });
+    await route.fulfill({ json: { user, created: true, googleLinked: true } });
   });
-  await page.route("https://accounts.google.com/**", (route) => route.fulfill({ contentType: "text/html", body: "google" }));
   await page.goto("/signup?ref=barn1&returnTo=/account");
   await expect(page.getByRole("button", { name: /Sign in with/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Continue with Google" }).click();
   await expect(page.getByRole("alert")).toContainText("Terms of Use and Privacy Notice");
   expect(posts).toBe(0);
+  await page.getByLabel("First name", { exact: true }).fill("Ada");
+  await page.getByLabel("Last name", { exact: true }).fill("Lovelace");
   await page.getByRole("checkbox", { name: /I agree to the Terms of Use/ }).check();
   await page.getByRole("button", { name: "Continue with Google" }).click();
-  await expect(page).toHaveURL(/https:\/\/accounts\.google\.com\//);
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/account");
   expect(body).toMatchObject({
+    idToken: "test-id-token",
     acceptTerms: true,
     ageConfirmed: true,
     termsVersion: TERMS_VERSION,
     marketingOptIn: false,
+    firstName: "Ada",
+    lastName: "Lovelace",
     ref: "barn1",
-    returnTo: "/account",
     remember: true,
   });
 });
 
 test("a passkey signs in through the API and lands on returnTo", async ({ page }) => {
   await providers(page, true, true);
-  await page.route("**/api/auth/passkeys/options", (route) =>
+  await page.route("**/api/auth/passkeys/login/options", (route) =>
     route.fulfill({
       json: {
-        challengeId: "challenge-1",
         options: { challenge: "AQIDBAUGBwg", timeout: 60000, rpId: "stayblz-app.com", userVerification: "required", allowCredentials: [] },
       },
     }),
   );
   let verified: Record<string, unknown> | undefined;
-  await page.route("**/api/auth/passkeys/verify", async (route) => {
+  await page.route("**/api/auth/passkeys/login/verify", async (route) => {
     verified = route.request().postDataJSON();
     await route.fulfill({ json: { user } });
   });
@@ -165,7 +188,8 @@ test("a passkey signs in through the API and lands on returnTo", async ({ page }
   await expect(page.getByRole("button", { name: "Sign in with this device" })).toBeVisible();
   await page.getByRole("button", { name: "Sign in with this device" }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/account");
-  expect(verified).toMatchObject({ challengeId: "challenge-1", remember: true });
+  expect(verified).toMatchObject({ remember: true });
+  expect(verified).not.toHaveProperty("challengeId");
   expect(verified?.credential).toMatchObject({ id: "device-passkey", type: "public-key" });
 });
 
@@ -191,9 +215,9 @@ test("cancelling the device prompt stays on the form", async ({ page }) => {
       throw new DOMException("cancelled", "NotAllowedError");
     };
   });
-  await page.route("**/api/auth/passkeys/options", (route) =>
+  await page.route("**/api/auth/passkeys/login/options", (route) =>
     route.fulfill({
-      json: { challengeId: "challenge-1", options: { challenge: "AQIDBAUGBwg", rpId: "stayblz-app.com", userVerification: "required" } },
+      json: { options: { challenge: "AQIDBAUGBwg", rpId: "stayblz-app.com", userVerification: "required" } },
     }),
   );
   await page.goto("/login");
@@ -219,7 +243,7 @@ test("security can add and remove a passkey", async ({ page }) => {
   await page.route(pathIs("/api/auth/passkeys"), (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     return route.fulfill({
-      json: { passkeys: [{ id: "phone-1", label: "iPhone", createdAt: "2026-12-01T18:00:00.000Z", lastUsedAt: null }] },
+      json: { passkeys: [{ id: "phone-1", name: "iPhone", createdAt: "2026-12-01T18:00:00.000Z", lastUsedAt: null }] },
     });
   });
   await page.route(pathIs("/api/auth/passkeys/register/options"), (route) =>
@@ -239,9 +263,9 @@ test("security can add and remove a passkey", async ({ page }) => {
   );
   let savedLabel = "";
   await page.route(pathIs("/api/auth/passkeys/register/verify"), async (route) => {
-    savedLabel = route.request().postDataJSON().label;
+    savedLabel = route.request().postDataJSON().name;
     await route.fulfill({
-      json: { passkey: { id: "mac-1", label: savedLabel, createdAt: "2026-12-18T18:00:00.000Z", lastUsedAt: null } },
+      json: { passkey: { id: "mac-1", name: savedLabel, createdAt: "2026-12-18T18:00:00.000Z", lastUsedAt: null } },
     });
   });
   let removed = "";
