@@ -40,14 +40,14 @@
 .mx-thread-who .mx-av-md {
   width: 42px;
   height: 42px;
-  font-size: 15px;
+  font-size: 16px;
 }
 .mx-thread-title {
   min-width: 0;
   display: grid;
 }
 .mx-thread-name {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 750;
   letter-spacing: -0.01em;
   overflow: hidden;
@@ -55,7 +55,7 @@
   white-space: nowrap;
 }
 .mx-thread-sub {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--mx-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -88,7 +88,7 @@
   border: 0;
   background: transparent;
   color: var(--mx-muted);
-  font-size: 22px;
+  font-size: 23px;
   line-height: 1;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s var(--mx-ease);
@@ -152,11 +152,11 @@
   cursor: pointer;
 }
 .mx-pinbar-text small {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--mx-muted);
 }
 .mx-pinbar-text span {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -183,7 +183,7 @@
 }
 .mx-tsearch-count {
   flex: none;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--mx-muted);
 }
 .mx-tsearch-list {
@@ -209,11 +209,11 @@
   background: var(--mx-hover);
 }
 .mx-tsearch-meta {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--mx-muted);
 }
 .mx-tsearch-text {
-  font-size: 13.5px;
+  font-size: 14.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -255,7 +255,7 @@
   background: var(--mx-field);
   color: var(--mx-ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 650;
   cursor: pointer;
 }
@@ -265,13 +265,13 @@
   gap: 6px;
   padding: 26px 12px 14px;
   text-align: center;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mx-muted);
   animation: mx-rise 0.34s var(--mx-ease) both;
 }
 .mx-intro-name {
   margin-top: 4px;
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.015em;
   color: var(--mx-ink);
@@ -290,14 +290,14 @@
   background: var(--mx-field);
   border: 1px solid var(--mx-line);
   color: var(--mx-muted);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 .mx-time {
   margin: 12px 0 4px;
   text-align: center;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--mx-muted);
 }
@@ -305,7 +305,7 @@
   margin: 10px auto;
   max-width: 80%;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--mx-muted);
 }
 .mx-system.is-new {
@@ -373,7 +373,7 @@
 }
 .mx-name {
   margin: 0 12px 3px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--mx-muted);
 }
@@ -382,7 +382,7 @@
   align-items: center;
   gap: 5px;
   margin: 2px 10px 3px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--mx-muted);
 }
 .mx-quote {
@@ -395,7 +395,7 @@
   box-shadow: inset 0 0 0 1px var(--mx-line);
   color: var(--mx-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
@@ -456,7 +456,7 @@
   border-radius: var(--mx-radius);
   background: var(--mx-theirs);
   color: var(--mx-theirs-ink);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.42;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -483,7 +483,7 @@
 .mx-bubble.is-emoji {
   padding: 0 2px;
   background: transparent !important;
-  font-size: 40px;
+  font-size: 42px;
   line-height: 1.15;
 }
 .mx-bubble.is-media {
@@ -497,7 +497,7 @@
   background: transparent !important;
   box-shadow: inset 0 0 0 1px var(--mx-line-strong);
   color: var(--mx-muted) !important;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .mx-bubble.is-failed {
   opacity: 0.7;
@@ -514,7 +514,7 @@
 .mx-edited {
   display: block;
   margin-top: 1px;
-  font-size: 11px;
+  font-size: 12px;
   opacity: 0.7;
 }
 .mx-row.is-flash .mx-bubble {
@@ -530,7 +530,7 @@
   left: 50%;
   top: 50%;
   z-index: 4;
-  font-size: 40px;
+  font-size: 42px;
   pointer-events: none;
   animation: mx-burst 0.8s var(--mx-ease) forwards;
 }
@@ -555,7 +555,7 @@
   background: var(--mx-solid);
   color: var(--mx-ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
   box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.3);
   cursor: pointer;
@@ -580,7 +580,7 @@
 }
 .mx-react-count {
   margin-left: 3px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--mx-muted);
 }
@@ -618,7 +618,7 @@
   display: grid;
   place-items: center;
   height: 100%;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--mx-muted);
 }
 .mx-video {
@@ -671,7 +671,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 650;
 }
 .mx-spinner {
@@ -723,14 +723,14 @@
   display: grid;
 }
 .mx-file-name {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .mx-file-meta {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--mx-muted);
 }
 
@@ -792,7 +792,7 @@
 .mx-voice-time {
   flex: none;
   min-width: 34px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -806,7 +806,7 @@
   background: color-mix(in srgb, currentColor 16%, transparent);
   color: inherit;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -842,10 +842,10 @@
   display: grid;
 }
 .mx-call-text strong {
-  font-size: 14.5px;
+  font-size: 15.5px;
 }
 .mx-call-text small {
-  font-size: 12px;
+  font-size: 13px;
   opacity: 0.8;
 }
 .mx-bubble .mx-call-join {
@@ -855,7 +855,7 @@
   border-radius: 999px;
   background: var(--mx-solid);
   color: var(--mx-accent);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   text-decoration: none;
   transition: transform 0.15s var(--mx-ease);
@@ -963,7 +963,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  font-size: 25px;
+  font-size: 27px;
   cursor: pointer;
   animation: mx-pop 0.28s var(--mx-ease) both;
   transition: transform 0.14s var(--mx-ease), background-color 0.14s ease;
@@ -985,7 +985,7 @@
   align-items: center;
   gap: 5px;
   margin: 3px 20px 0 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--mx-muted);
 }
 .mx-upload {
@@ -1031,7 +1031,7 @@
 }
 .mx-when {
   margin: 3px 10px 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--mx-muted);
   animation: mx-rise 0.2s var(--mx-ease) both;
 }
@@ -1055,7 +1055,7 @@
   align-items: center;
   gap: 2px;
   margin: 4px 20px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--mx-muted);
 }
 .mx-seen-by .mx-av {
@@ -1105,7 +1105,7 @@
   background: var(--mx-solid);
   color: var(--mx-ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 750;
   box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.5);
   cursor: pointer;
@@ -1144,7 +1144,7 @@
   border-radius: 12px;
   background: color-mix(in srgb, var(--mx-danger) 12%, transparent);
   color: var(--mx-danger);
-  font-size: 13px;
+  font-size: 14px;
   animation: mx-rise 0.2s var(--mx-ease) both;
 }
 .mx-notice span {
@@ -1174,7 +1174,7 @@
   border-left: 3px solid var(--mx-accent);
   border-radius: 8px;
   background: var(--mx-field);
-  font-size: 12.5px;
+  font-size: 13.5px;
   animation: mx-rise 0.2s var(--mx-ease) both;
 }
 .mx-replying > svg {
@@ -1270,7 +1270,7 @@
   background: transparent;
   color: var(--mx-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.4;
   overflow-y: auto;
   outline: none;
@@ -1311,7 +1311,7 @@
   border-radius: 50%;
   background: transparent;
   color: var(--mx-icon);
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
   cursor: pointer;
   transition: transform 0.15s var(--mx-ease), background-color 0.15s ease;
@@ -1340,7 +1340,7 @@
 .mx-count {
   margin-top: 4px;
   text-align: right;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--mx-muted);
 }
 
@@ -1396,7 +1396,7 @@
 }
 .mx-rec-time {
   flex: none;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
@@ -1411,7 +1411,7 @@
   gap: 10px;
   padding: 14px 16px calc(14px + var(--safe-bottom, 0px));
   border-top: 1px solid var(--mx-line);
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.5;
   color: var(--mx-muted);
   background: color-mix(in srgb, var(--mx-card-strong) 50%, transparent);
@@ -1451,7 +1451,7 @@
   border: 1px solid var(--mx-line, var(--line));
   background: var(--mx-field, var(--surface-2));
   color: var(--mx-ink, var(--ink));
-  font-size: 14px;
+  font-size: 15px;
 }
 .mx-emoji-body {
   height: 240px;
@@ -1460,7 +1460,7 @@
 }
 .mx-emoji-label {
   margin: 8px 4px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1476,7 +1476,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  font-size: 22px;
+  font-size: 23px;
   line-height: 1;
   cursor: pointer;
   transition: transform 0.12s var(--mx-ease, ease-out), background-color 0.12s ease;
@@ -1498,7 +1498,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  font-size: 18px;
+  font-size: 19px;
   cursor: pointer;
   opacity: 0.55;
   transition: opacity 0.12s ease, background-color 0.12s ease;
@@ -1516,7 +1516,7 @@
     max-width: 80%;
   }
   .mx-compose-field textarea {
-    font-size: 16px; /* no iOS zoom */
+    font-size: 17px; /* no iOS zoom */
   }
   .mx-thread-head {
     padding-left: 4px;

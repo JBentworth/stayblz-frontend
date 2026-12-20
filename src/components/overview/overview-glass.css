@@ -951,6 +951,11 @@
 }
 .gd-spot-races span,
 .gd-focus-list small { color: var(--gx-muted); font-variant-numeric: tabular-nums; }
+.gd-focus-list button,
+.gd-focus-list small,
+.gd-entry-when { min-width: 0; max-width: 100%; }
+.gd-entry-when { overflow-wrap: anywhere; }
+.gd-entry-day.is-soon { color: var(--gx-accent); font-weight: 700; }
 .gd-spot-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .gd-spot-card { display: flex; flex-direction: column; gap: 8px; }
 .gd-spot-ai {
@@ -1021,6 +1026,7 @@
   text-decoration: none;
 }
 .gd-focus-list small { color: var(--gx-muted); font-variant-numeric: tabular-nums; }
+.gd-focus-list button { min-width: 0; }
 .gd-breed-peek { align-items: flex-start; }
 @media (max-width: 768px) {
   .gd-focus,

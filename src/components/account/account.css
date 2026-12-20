@@ -27,7 +27,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   margin: 18px 0 14px;
 }
 .acct-code input {
@@ -62,7 +62,7 @@
   padding: 3px 10px;
   border: 1px solid var(--gx-border-strong);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   background: var(--gx-accent-soft);
   color: var(--gx-accent);
@@ -86,7 +86,7 @@
   padding: 0;
 }
 .acct-views legend {
-  font-size: 12px;
+  font-size: 13px;
   margin-bottom: 8px;
 }
 .acct-views label {
@@ -127,7 +127,7 @@
   max-width: 100%;
   overflow-wrap: anywhere;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 13px;
+  font-size: 14px;
   padding: 8px 10px;
   background: var(--gx-field);
   border-radius: 8px;
@@ -147,7 +147,7 @@
   border: 1px solid var(--gx-border-strong);
   border-radius: 12px;
   background: var(--gx-accent-soft);
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .acct-view-banner a {
   color: var(--gx-accent);
@@ -161,7 +161,7 @@
   width: 100%;
   min-width: 640px;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .acct-table :is(th, td) {
   text-align: left;
@@ -170,7 +170,7 @@
   vertical-align: middle;
 }
 .acct-table th {
-  font-size: 11.5px;
+  font-size: 12.5px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -184,7 +184,7 @@
 }
 .acct-muted {
   opacity: 0.75;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .acct-sr {
   position: absolute;
@@ -226,7 +226,7 @@
 .acct-toggle small {
   display: block;
   opacity: 0.75;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .acct-form-grid {
   display: grid;
@@ -242,11 +242,11 @@
   border: 1px solid var(--gx-border-strong);
   border-radius: 12px;
   font: inherit;
-  font-size: 16px;
+  font-size: 17px;
   resize: vertical;
 }
 .acct-count {
-  font-size: 12px;
+  font-size: 13px;
   opacity: 0.7;
   text-align: right;
 }
@@ -275,7 +275,7 @@
 .pk-kicker {
   margin: 0 0 6px;
   color: var(--gx-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -318,7 +318,7 @@
 .pk-row small {
   display: block;
   color: var(--gx-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .pk-row button {
   flex: none;

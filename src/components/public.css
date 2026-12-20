@@ -14,7 +14,7 @@
 }
 .ld-public-footer-top > p {
   font:
-    30px/1.25 Archivo, system-ui, sans-serif;
+    32px/1.25 Archivo, system-ui, sans-serif;
   text-align: center;
 }
 .ld-public-footer-top em {
@@ -30,7 +30,7 @@
   grid-auto-flow: column;
   justify-items: start;
   gap: 9px 36px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .ld-public-footer-top nav > .ld-kicker {
   grid-row: 1;
@@ -53,7 +53,7 @@
   padding-top: 20px;
   border-top: 1px solid var(--ld-line);
   color: var(--ld-muted);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.06em;
 }
 .ld-header-account a[aria-current="page"] {
@@ -74,7 +74,7 @@
   }
   .ld-public-footer-top > p {
     grid-column: 1;
-    font-size: 26px;
+    font-size: 28px;
     text-align: left;
   }
   .ld-public-footer-top nav {
