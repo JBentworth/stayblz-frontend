@@ -6,6 +6,17 @@ import { pickFromHip, readLightPicks, writeLightPicks } from "../components/auct
 import type { SaleHip } from "../components/auction/types";
 import { useStableBilling } from "../components/billing/stable/stableBillingApi";
 import type { AiLine, AiResult, StallionMatch } from "./contract";
+import SaddleTowel from "../components/SaddleTowel";
+import {
+  hasBloodstock,
+  hasConnections,
+  hasHistory,
+  pedigreeLine,
+  RACE_BRIEF_DISCLOSURE,
+  type BloodstockFamily,
+  type BriefRunner,
+  type StructuredRaceBriefing,
+} from "./raceBriefing";
 
 function dollars(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -202,6 +213,7 @@ export function HipScoutActions({ hip, saleId, note }: { hip: SaleHip | null; sa
 }
 
 export function RaceBriefView({ result }: { result: AiResult }) {
+  if (result.briefing?.structured) return <StructuredBrief briefing={result.briefing} />;
   const race = result.race;
   if (!race) return null;
   const empty = !race.keyContenders.length && !race.paceScenario && !race.valueAngles.length && !race.watchouts.length;
@@ -218,6 +230,190 @@ export function RaceBriefView({ result }: { result: AiResult }) {
       ) : null}
       <RaceBlock label="Value angles" lines={race.valueAngles} />
       <RaceBlock label="Watchouts" lines={race.watchouts} />
+    </div>
+  );
+}
+
+export function RaceBriefDisclosure({ result }: { result: AiResult }) {
+  const line = result.briefing?.disclosure || RACE_BRIEF_DISCLOSURE;
+  return <p className="ai-brief-disclosure">{line}</p>;
+}
+
+function StructuredBrief({ briefing }: { briefing: StructuredRaceBriefing }) {
+  const overview = briefing.overview;
+  return (
+    <div className="ai-brief">
+      {briefing.trackRecord ? <TrackRecordStrip record={briefing.trackRecord} /> : null}
+      {overview.setup || overview.angle || overview.pace ? (
+        <section className="ai-brief-card gx-glass" aria-labelledby="ai-brief-overview">
+          <p className="ai-micro" id="ai-brief-overview">Race overview & pace setup</p>
+          {overview.setup ? <p className="ai-copy">{overview.setup}</p> : null}
+          {overview.angle ? (
+            <p className="ai-brief-angle">
+              <span className="ai-micro">Key angle</span>
+              {overview.angle}
+            </p>
+          ) : null}
+          {overview.pace ? (
+            <p className="ai-brief-angle">
+              <span className="ai-micro">Pace</span>
+              {overview.pace}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+      {briefing.projectedOrder.length ? (
+        <section className="ai-brief-block" aria-labelledby="ai-brief-order">
+          <p className="ai-micro" id="ai-brief-order">Projected finish order</p>
+          <ol className="ai-brief-order">
+            {briefing.projectedOrder.map((row) => (
+              <li key={`${row.place}-${row.horseName}-${row.program}`} className="ai-brief-card gx-glass">
+                <div className="ai-brief-horse">
+                  <span className="ai-brief-place ai-num">{row.place}</span>
+                  {row.program ? <SaddleTowel program={row.program} /> : null}
+                  <strong>{row.horseName || "Horse"}</strong>
+                  {row.role ? <span className="ai-pill">{row.role}</span> : null}
+                </div>
+                {row.why ? <p className="ai-copy">{row.why}</p> : null}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      {briefing.runners.length ? (
+        <section className="ai-brief-block" aria-labelledby="ai-brief-runners">
+          <p className="ai-micro" id="ai-brief-runners">Runner-by-runner brief & horse history</p>
+          <div className="ai-brief-runners">
+            {briefing.runners.map((runner) => (
+              <RunnerBriefCard key={`${runner.program}-${runner.horseName}`} runner={runner} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {briefing.betStructures.length ? (
+        <section className="ai-brief-block" aria-labelledby="ai-brief-bets">
+          <p className="ai-micro" id="ai-brief-bets">Suggested bet structures</p>
+          <div className="ai-brief-bets">
+            {briefing.betStructures.map((bet) => (
+              <article key={`${bet.kind}-${bet.ticket}`} className="ai-brief-card gx-glass">
+                <p className="ai-micro">{bet.kind}</p>
+                {bet.ticket ? <p className="ai-brief-ticket ai-num">{bet.ticket}</p> : null}
+                {bet.rationale ? <p className="ai-copy">{bet.rationale}</p> : null}
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function TrackRecordStrip({ record }: { record: NonNullable<StructuredRaceBriefing["trackRecord"]> }) {
+  return (
+    <aside className="ai-brief-record gx-glass" aria-label="AI track record">
+      <p className="ai-micro">AI track record</p>
+      <ul>
+        {record.topPickWinPct ? (
+          <li>
+            <span className="ai-micro">Top pick win</span>
+            <strong className="ai-num">{record.topPickWinPct}</strong>
+          </li>
+        ) : null}
+        {record.top3ItmPct ? (
+          <li>
+            <span className="ai-micro">Top 3 ITM</span>
+            <strong className="ai-num">{record.top3ItmPct}</strong>
+          </li>
+        ) : null}
+        <li>
+          <span className="ai-micro">Graded races</span>
+          <strong className="ai-num">{record.gradedRaces}</strong>
+        </li>
+      </ul>
+    </aside>
+  );
+}
+
+function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
+  const pedigree = pedigreeLine(runner);
+  const connections = [runner.jockey, runner.trainer].filter(Boolean).join(" · ");
+  const pills = [
+    runner.history.earnings ? `Earnings ${runner.history.earnings}` : "",
+    runner.history.record ? `Record ${runner.history.record}` : "",
+    runner.history.blackType,
+    runner.history.sales,
+    runner.history.classDrop,
+    runner.history.fitness,
+  ].filter(Boolean);
+  return (
+    <article className="ai-brief-card gx-glass">
+      <div className="ai-brief-horse">
+        {runner.program ? <SaddleTowel program={runner.program} /> : null}
+        <strong>{runner.horseName}</strong>
+      </div>
+      {pedigree ? <p className="ai-brief-ped">{pedigree}</p> : null}
+      {connections ? <p className="ai-status">{connections}</p> : null}
+      {runner.formRead ? <p className="ai-copy">{runner.formRead}</p> : null}
+      {hasConnections(runner.connections) ? <ConnectionsStrip connections={runner.connections} /> : null}
+      {hasHistory(runner.history) && pills.length ? (
+        <ul className="ai-brief-pills">
+          {pills.map((pill) => (
+            <li key={pill}>{pill}</li>
+          ))}
+        </ul>
+      ) : null}
+      {hasBloodstock(runner.bloodstock) ? <BloodstockBlock bloodstock={runner.bloodstock!} horseName={runner.horseName} /> : null}
+    </article>
+  );
+}
+
+function BloodstockBlock({ bloodstock, horseName }: { bloodstock: BloodstockFamily; horseName: string }) {
+  const rows = [
+    bloodstock.sireLine ? { label: "Sire & stud fee", value: bloodstock.sireLine } : null,
+    bloodstock.salesData ? { label: "Sales history", value: bloodstock.salesData } : null,
+    bloodstock.blackTypeFamily ? { label: "Black-type family", value: bloodstock.blackTypeFamily } : null,
+    bloodstock.highEarningFamily ? { label: "High-earning family", value: bloodstock.highEarningFamily } : null,
+    bloodstock.firstDamHistory ? { label: "1st dam race history & production", value: bloodstock.firstDamHistory } : null,
+    bloodstock.secondDamHistory ? { label: "2nd dam race history & production", value: bloodstock.secondDamHistory } : null,
+  ].filter((row): row is { label: string; value: string } => row !== null);
+  if (!rows.length) return null;
+  return (
+    <details className="ai-brief-family">
+      <summary>Breeding & Family</summary>
+      <dl aria-label={`Breeding and family for ${horseName}`}>
+        {rows.map((row) => (
+          <div key={row.label}>
+            <dt className="ai-micro">{row.label}</dt>
+            <dd>{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+function ConnectionsStrip({ connections }: { connections: BriefRunner["connections"] }) {
+  const stats = [
+    connections.trainerWinPct ? { label: "Trainer win", value: connections.trainerWinPct } : null,
+    connections.trainerItmPct ? { label: "Trainer ITM", value: connections.trainerItmPct } : null,
+    connections.jockeyWinPct ? { label: "Jockey win", value: connections.jockeyWinPct } : null,
+    connections.jockeyItmPct ? { label: "Jockey ITM", value: connections.jockeyItmPct } : null,
+  ].filter((row): row is { label: string; value: string } => row !== null);
+  return (
+    <div className="ai-brief-connect">
+      <p className="ai-micro">Connections</p>
+      {stats.length ? (
+        <ul className="ai-brief-stats">
+          {stats.map((stat) => (
+            <li key={stat.label}>
+              <span className="ai-micro">{stat.label}</span>
+              <strong className="ai-num">{stat.value}</strong>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {connections.comboNote ? <p className="ai-copy">{connections.comboNote}</p> : null}
+      {connections.notes ? <p className="ai-status">{connections.notes}</p> : null}
     </div>
   );
 }

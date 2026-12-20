@@ -8,7 +8,7 @@ import { loadMatchMares } from "./loadMatchMares";
 import type { MatchMare } from "./matchMares";
 import MissingChips from "./MissingChips";
 import RacePicker from "./RacePicker";
-import { CreateDraftInvoice, HipScoutActions, InvoiceLines, RaceBriefView, StallionMatchCards } from "./ResultActions";
+import { CreateDraftInvoice, HipScoutActions, InvoiceLines, RaceBriefDisclosure, RaceBriefView, StallionMatchCards } from "./ResultActions";
 import { readStallionMatchSession, writeStallionMatchSession } from "./sessionMatch";
 import { raceBriefingBody, raceContext, raceContextLine } from "./raceBrief";
 import {
@@ -87,6 +87,7 @@ function ResultView({
 }) {
   const [applied, setApplied] = useState("");
   const draft = tool === "note-to-invoice" || tool === "listing";
+  const structuredBrief = tool === "race-briefing" && Boolean(result.briefing?.structured);
 
   return (
     <section className="ai-result gx-glass" aria-live="polite">
@@ -96,15 +97,17 @@ function ResultView({
         {draft ? <span className="ai-pill">Draft</span> : null}
       </div>
       {result.title ? <h3>{result.title}</h3> : null}
-      {tool === "stallion-match" ? <StallionMatchCards matches={result.matches} summary={result.summary} /> : result.summary ? <p className="ai-copy">{result.summary}</p> : null}
+      {tool === "stallion-match" ? <StallionMatchCards matches={result.matches} summary={result.summary} /> : !structuredBrief && result.summary ? <p className="ai-copy">{result.summary}</p> : null}
       {tool === "race-briefing" ? <RaceBriefView result={result} /> : null}
-      {result.sections.map((section) => (
-        <div key={`${section.label}-${section.body.slice(0, 24)}`}>
-          {section.label ? <p className="ai-micro">{section.label}</p> : null}
-          {section.body ? <p className="ai-copy">{section.body}</p> : null}
-        </div>
-      ))}
-      {result.bullets.length ? (
+      {structuredBrief
+        ? null
+        : result.sections.map((section) => (
+            <div key={`${section.label}-${section.body.slice(0, 24)}`}>
+              {section.label ? <p className="ai-micro">{section.label}</p> : null}
+              {section.body ? <p className="ai-copy">{section.body}</p> : null}
+            </div>
+          ))}
+      {!structuredBrief && result.bullets.length ? (
         <ul className="ai-points">
           {result.bullets.map((bullet) => (
             <li key={bullet}>{bullet}</li>
@@ -140,6 +143,7 @@ function ResultView({
         </button>
       ) : null}
       {applied ? <p className="ai-status" role="status">{applied}</p> : null}
+      {tool === "race-briefing" ? <RaceBriefDisclosure result={result} /> : null}
     </section>
   );
 }

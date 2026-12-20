@@ -1,4 +1,5 @@
 import { humanizeAiLabel, humanizeAiLabels } from "./labels";
+import { parseStructuredBriefing, type StructuredRaceBriefing } from "./raceBriefing";
 
 /** Published Stayblz AI plan. A different amount from the API replaces this. */
 export const AI_PRICE = "$19/month";
@@ -108,6 +109,7 @@ export type AiResult = {
   matches: StallionMatch[];
   actions: AiAction[];
   race: RaceBrief | null;
+  briefing: StructuredRaceBriefing | null;
   usage: AiUsage | null;
 };
 
@@ -321,7 +323,22 @@ function parseAction(value: unknown): AiAction | null {
 
 function raceList(value: unknown): string[] {
   if (typeof value === "string" && value.trim()) return [value.trim()];
-  return stringList(value);
+  if (!Array.isArray(value)) return [];
+  const lines: string[] = [];
+  for (const row of value) {
+    const direct = text(row) || text(record(row)?.text);
+    if (direct) {
+      if (!lines.includes(direct)) lines.push(direct);
+      continue;
+    }
+    const item = record(row);
+    if (!item) continue;
+    const name = text(item.horseName ?? item.name ?? item.horse);
+    const note = text(item.note ?? item.reasoning ?? item.why ?? item.body);
+    const line = [name, note].filter(Boolean).join(" — ");
+    if (line && !lines.includes(line)) lines.push(line);
+  }
+  return lines;
 }
 
 function parseRace(obj: Record<string, unknown>): RaceBrief | null {
@@ -413,9 +430,10 @@ export function parseResult(value: unknown): AiResult | null {
     }
   }
   const race = parseRace(obj) ?? parseRace(root);
+  const briefing = parseStructuredBriefing(root);
   const usage = parseUsage(root.usage ?? obj.usage);
-  if (!title && !summary && !sections.length && !bullets.length && !lines.length && !warnings.length && !matches.length && !actions.length && !race) return null;
-  return { title, summary, sections, bullets, lines, warnings, matches, actions, race, usage };
+  if (!title && !summary && !sections.length && !bullets.length && !lines.length && !warnings.length && !matches.length && !actions.length && !race && !briefing?.structured) return null;
+  return { title, summary, sections, bullets, lines, warnings, matches, actions, race, briefing, usage };
 }
 
 export function resultText(result: AiResult): string {
