@@ -64,6 +64,8 @@
   border: 1px solid var(--gx-border-strong, var(--line));
   background: var(--gx-field, transparent);
   color: inherit;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .sm-chip[aria-pressed="true"] {
   background: var(--gx-surface-strong, #fff);

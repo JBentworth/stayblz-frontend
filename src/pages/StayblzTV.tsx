@@ -256,7 +256,7 @@ const I = {
   "aria-hidden": true,
 } as const;
 const SearchIcon = () => (<svg {...I}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>);
-const CloseIcon = () => (<svg {...I} width={14} height={14}><path d="M18 6 6 18M6 6l12 12" /></svg>);
+const CloseIcon = ({ size = 14 }: { size?: number }) => (<svg {...I} width={size} height={size}><path d="M18 6 6 18M6 6l12 12" /></svg>);
 const PlayIcon = () => (<svg {...I} fill="currentColor" stroke="none"><path d="M8 5.5v13l11-6.5z" /></svg>);
 const ReplayIcon = () => (<svg {...I}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>);
 const LiveIcon = () => (<svg {...I}><circle cx="12" cy="12" r="2" /><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2" /></svg>);
@@ -364,6 +364,7 @@ export default function StayblzTV() {
   const [params, setParams] = useSearchParams();
   const urlHorse = (params.get("horse") ?? "").slice(0, 60);
   const [horse, setHorse] = useState(urlHorse);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   /**
    * Search values this box wrote to the address that haven't come back yet. When one comes back it is the box's own
    * write, and the box may already hold newer letters typed meanwhile, so it is left alone. Any other change of
@@ -428,6 +429,30 @@ export default function StayblzTV() {
     const next = liveParams();
     for (const [k, v] of Object.entries(changes)) (v ? next.set(k, v) : next.delete(k));
     setParams(next, { replace: true });
+  }
+  /** Drop a pending search-box write so Close, Clear, or a new search cannot be overwritten. */
+  function cancelPendingSearch() {
+    window.clearTimeout(pendingWrite.current);
+    pendingWrite.current = undefined;
+  }
+  /** Run a TV horse search now: box, address, and Horse finder all follow this name. */
+  function runHorseSearch(name: string) {
+    cancelPendingSearch();
+    const next = name.trim().slice(0, 60);
+    sentHorse.current = [];
+    setHorse(next);
+    setParam({ horse: next });
+    if (next) {
+      window.setTimeout(() => document.getElementById("tvg-finder")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+    }
+  }
+  /** Close the Horse finder, clear the query, and put the caret back in the search box. */
+  function closeFinder() {
+    cancelPendingSearch();
+    sentHorse.current = [];
+    setHorse("");
+    setParam({ horse: "" });
+    window.setTimeout(() => searchInputRef.current?.focus(), 0);
   }
   const asked = parseTab(params.get("tab"));
   const somethingLive = status?.state === "live" || (status?.live?.length ?? 0) > 0;
@@ -593,22 +618,32 @@ export default function StayblzTV() {
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
-            setParam({ horse: horse.trim() });
-            document.getElementById("tvg-finder")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            runHorseSearch(horse);
           }}
         >
           <SearchIcon />
           <input
+            ref={searchInputRef}
             type="search"
             value={horse}
             maxLength={60}
             placeholder="Find a horse, track or sale"
             aria-label="Search for a horse in live races and replays"
-            onChange={(e) => setHorse(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setHorse(next);
+              // Emptying the box dismisses the Horse finder at once. Do not reset the box:
+              // the next letters may already be on their way in.
+              if (!next.trim() && (urlHorse || liveParams().get("horse"))) {
+                cancelPendingSearch();
+                sentHorse.current.push("");
+                setParam({ horse: "" });
+              }
+            }}
             enterKeyHint="search"
           />
           {horse && (
-            <button type="button" className="tvg-icon-btn" aria-label="Clear search" onClick={() => { setHorse(""); setParam({ horse: "" }); }}>
+            <button type="button" className="tvg-icon-btn" aria-label="Clear search" onClick={closeFinder}>
               <CloseIcon />
             </button>
           )}
@@ -816,7 +851,7 @@ export default function StayblzTV() {
                   return (
                     <li key={name} className={hit ? "is-hit" : undefined}>
                       <SaddleTowel program={i + 1} />
-                      <button type="button" onClick={() => { setHorse(name); setParam({ horse: name }); }}>
+                      <button type="button" onClick={() => runHorseSearch(name)}>
                         {name}
                       </button>
                     </li>
@@ -855,7 +890,7 @@ export default function StayblzTV() {
       {/* ---------- Horse finder ---------- */}
       {q && (
         <section id="tvg-finder" className="tvg-finder gx-glass" aria-labelledby="tvg-finder-title" aria-live="polite">
-          <header className="tvg-section-head">
+          <header className="tvg-section-head tvg-finder-head">
             <span className="tvg-num" aria-hidden="true"><SearchIcon /></span>
             <div>
               <h2 id="tvg-finder-title">Horse finder</h2>
@@ -869,8 +904,14 @@ export default function StayblzTV() {
                       : `Nothing in a live race or replay is named “${urlHorse}”.`}
               </p>
             </div>
+            <button type="button" className="tvg-finder-close gx-glass" aria-label="Close Horse finder" onClick={closeFinder}>
+              <CloseIcon size={16} />
+              <span>Close</span>
+            </button>
           </header>
-          {finder.length === 0 && !broadcastsLoading && ytMatches.length === 0 && <SearchMiss query={urlHorse} />}
+          {finder.length === 0 && !broadcastsLoading && ytMatches.length === 0 && (
+            <SearchMiss key={urlHorse} query={urlHorse} onHint={runHorseSearch} />
+          )}
           {finder.length > 0 && (
             <ul className="tvg-finder-list">
               {finder.map((h) => {
@@ -1123,7 +1164,7 @@ export default function StayblzTV() {
                   : "Past broadcasts from the tracks' channels will appear here."}
               </p>
               {youtube.videos.length > 0 && q && (
-                <button type="button" className="tvg-btn" onClick={() => { setHorse(""); setParam({ horse: "" }); }}>
+                <button type="button" className="tvg-btn" onClick={closeFinder}>
                   Clear search
                 </button>
               )}

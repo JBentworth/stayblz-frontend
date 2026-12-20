@@ -91,7 +91,7 @@ const BREEDS = [
 /**
  * Shown when a search matches nothing. Add is one tap, a breed chip is the second, Save is the third.
  */
-export default function SearchMiss({ query }: { query: string }) {
+export default function SearchMiss({ query, onHint }: { query: string; onHint?: (label: string) => void }) {
   const flags = useFeatures();
   const text = query.trim();
   const houses = flags.qhCatalogs ? [...THOROUGHBRED_HOUSES, ...QUARTER_HORSE_HOUSES] : THOROUGHBRED_HOUSES;
@@ -108,6 +108,15 @@ export default function SearchMiss({ query }: { query: string }) {
   const [toast, setToast] = useState("");
 
   useEffect(() => {
+    setAdding(false);
+    setBreed("");
+    setSire("");
+    setDam("");
+    setBusy(false);
+    setSavedId("");
+    setError("");
+    setAlerted(false);
+    setToast("");
     const controller = new AbortController();
     setHints([]);
     didYouMean(text, controller.signal).then((rows) => {
@@ -210,7 +219,11 @@ export default function SearchMiss({ query }: { query: string }) {
           <p>Did you mean</p>
           <div className="sm-chips">
             {hints.map((hint) => (
-              <Link key={hint.label} className="sm-chip" to={hint.to}>{hint.label}</Link>
+              onHint ? (
+                <button key={hint.label} type="button" className="sm-chip" onClick={() => onHint(hint.label)}>{hint.label}</button>
+              ) : (
+                <Link key={hint.label} className="sm-chip" to={hint.to}>{hint.label}</Link>
+              )
             ))}
           </div>
         </div>
