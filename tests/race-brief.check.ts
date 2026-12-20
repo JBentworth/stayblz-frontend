@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseResult } from "../src/ai/contract.ts";
-import { raceBriefingBody, raceContext } from "../src/ai/raceBrief.ts";
+import { briefingHasVisibleContent, parseResult } from "../src/ai/contract.ts";
+import { raceBriefingBody, raceContext, raceContextLine } from "../src/ai/raceBrief.ts";
 
 test("a race row with track, date, and race number is enough to brief", () => {
   const context = raceContext({
@@ -35,6 +35,35 @@ test("a named horse is sent, and a name longer than 80 characters is left off", 
   const longName = raceContext({ horse: "x".repeat(81), raceNumber: "1", track: "Remington Park", date: "2026-12-18" });
   assert.equal(longName?.horseName, "");
   assert.equal("horseName" in raceBriefingBody(longName!), false);
+});
+
+test("the briefing context line shows the race number once", () => {
+  const named = raceContext({
+    horse: "Got You Figured",
+    race: "Allowance",
+    raceNumber: "8",
+    track: "Los Alamitos",
+    date: "2026-12-20",
+  });
+  assert.equal(raceContextLine(named!), "Got You Figured · Allowance · Los Alamitos · Race 8 · 2026-12-20");
+
+  const numbered = raceContext({
+    horse: "Got You Figured",
+    race: "Race 8",
+    raceNumber: "8",
+    track: "Los Alamitos",
+    date: "2026-12-20",
+  });
+  assert.equal(raceContextLine(numbered!), "Got You Figured · Race 8 · Los Alamitos · 2026-12-20");
+
+  const unnamed = raceContext({
+    horse: "Got You Figured",
+    raceNumber: "8",
+    track: "Los Alamitos",
+    date: "2026-12-20",
+  });
+  assert.equal(raceContextLine(unnamed!), "Got You Figured · Race 8 · Los Alamitos · 2026-12-20");
+  assert.equal(raceContextLine(unnamed!).match(/Race 8/g)?.length, 1);
 });
 
 test("a missing track, date, or race number does not invent a race", () => {
@@ -112,6 +141,14 @@ test("a structured handicapping briefing keeps overview, order, runners, bets, a
   assert.equal(result?.briefing?.betStructures[0]?.kind, "Win / Place");
   assert.equal(result?.briefing?.disclosure, "House disclosure.");
   assert.equal(result?.briefing?.trackRecord?.gradedRaces, 12);
+});
+
+test("an empty briefing payload is not treated as a visible result", () => {
+  assert.equal(parseResult({}), null);
+  const titled = parseResult({ headline: "Los Alamitos, race 8" });
+  assert.equal(briefingHasVisibleContent(titled!), true);
+  const blank = parseResult({ usage: { used: 3, included: 100, remaining: 97, overage: 0 } });
+  assert.equal(blank, null);
 });
 
 test("a track record with no graded races stays off, and a missing disclosure uses the fallback", () => {

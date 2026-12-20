@@ -1,6 +1,9 @@
 import { api } from "../api";
 import { isMissingRoute, parseResult, parseStatus, parseUsage, toolById, type AiResult, type AiStatus, type AiUsage, type ToolId } from "./contract";
 
+/** Structured race briefings are model work and can run past the default 45 s request limit. */
+export const RACE_BRIEFING_TIMEOUT_MS = 90_000;
+
 export const aiApi = {
   status: async (): Promise<AiStatus | null> => parseStatus(await api.get<unknown>("/api/ai/status", { background: true })),
   usage: async (): Promise<AiUsage | null | "missing"> => {
@@ -16,6 +19,7 @@ export const aiApi = {
   run: async (tool: ToolId, body: Record<string, unknown>): Promise<AiResult | null> => {
     const endpoint = toolById(tool)?.endpoint;
     if (!endpoint) return null;
-    return parseResult(await api.post<unknown>(endpoint, body));
+    const timeoutMs = tool === "race-briefing" ? RACE_BRIEFING_TIMEOUT_MS : undefined;
+    return parseResult(await api.post<unknown>(endpoint, body, timeoutMs ? { timeoutMs } : undefined));
   },
 };

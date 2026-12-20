@@ -401,7 +401,7 @@ export default function TrackedHub({
                         label="AI Race Briefing"
                         prefill={{
                           horse: item.name,
-                          race: item.follow?.next?.raceName || (item.virtual?.race?.nextEntry?.raceNumber ? `Race ${item.virtual.race.nextEntry.raceNumber}` : ""),
+                          race: item.follow?.next?.raceName || "",
                           raceNumber: item.follow?.next ? String(item.follow.next.race) : item.virtual?.race?.nextEntry?.raceNumber != null ? String(item.virtual.race.nextEntry.raceNumber) : "",
                           track: item.follow?.next?.track || item.virtual?.race?.nextEntry?.track || "",
                           date: item.follow?.next?.date || item.virtual?.race?.nextEntry?.date || "",

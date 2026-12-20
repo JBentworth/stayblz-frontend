@@ -287,11 +287,42 @@ test("a structured briefing shows overview, order, runners, connections, bets, a
     await expect(dialog.getByText("Graded races")).toBeVisible();
     await expect(dialog.getByText("For entertainment and informational purposes only")).toBeVisible();
     await expect(dialog.getByText("Night Wire").locator("xpath=ancestor::article[1]")).not.toContainText("Trainer win");
+    await expect(dialog.locator("details, summary, select")).toHaveCount(0);
     await drawerFits(page);
     const drawer = await page.locator(".ai-drawer.is-brief").boundingBox();
     if (width >= 1280) expect(drawer?.width ?? 0).toBeGreaterThan(700);
     await page.getByRole("button", { name: "Close", exact: true }).click();
   }
+});
+
+test("a structured briefing stays readable in dark mode at each width", async ({ page }) => {
+  await install(page, true, structuredBrief, "dark");
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
+    await page.goto("/stayblz-data");
+    await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
+    await page.getByRole("button", { name: "AI Race Briefing" }).click();
+    const dialog = page.getByRole("dialog", { name: "Race Briefing" });
+    await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
+    await expect(dialog.getByText("Projected finish order")).toBeVisible();
+    await expect(dialog.getByText("Runner-by-runner brief & horse history")).toBeVisible();
+    await expect(dialog.getByText("Suggested bet structures")).toBeVisible();
+    await expect(dialog.getByText("AI track record")).toBeVisible();
+    await dialog.getByRole("button", { name: "Breeding & Family" }).click();
+    await expect(dialog.getByText("Stud fee $7,500")).toBeVisible();
+    await drawerFits(page);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+  }
+});
+
+test("an older summary briefing still renders", async ({ page }) => {
+  await install(page, true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/ai?tool=race-briefing&race=Maiden%20Claiming&raceNumber=1&track=Remington%20Park&date=2026-12-18");
+  await expect(page.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
+  await expect(page.getByText("Eight runners were on the card").first()).toBeVisible();
+  await expect(page.getByText("For entertainment and informational purposes only")).toBeVisible();
+  await drawerFits(page);
 });
 
 test("the race detail briefing button opens the same structured drawer", async ({ page }) => {
@@ -305,6 +336,131 @@ test("the race detail briefing button opens the same structured drawer", async (
   await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
   await expect(dialog.getByText("$6 Win 3")).toBeVisible();
   await drawerFits(page);
+});
+
+test("an unnamed race shows the race number once", async ({ page }) => {
+  await install(page, true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/ai?tool=race-briefing&horse=Got%20You%20Figured&race=Race%208&raceNumber=8&track=Los%20Alamitos&date=2026-12-20");
+  const line = page.locator(".ai-brief-context");
+  await expect(line).toHaveText("Got You Figured · Race 8 · Los Alamitos · 2026-12-20");
+  await expect(page.getByText("Race 8 · Los Alamitos · Race 8")).toHaveCount(0);
+});
+
+test("Virtual Stayblz opens a briefing whose header shows the race number once", async ({ page }) => {
+  const runs: { path: string; body: unknown }[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") {
+      return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } } });
+    }
+    if (path === "/api/ai/status") return route.fulfill({ json: aiStatus() });
+    if (path === "/api/ai/usage") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/my-racing/virtual") {
+      return route.fulfill({
+        json: {
+          horses: [
+            {
+              id: "horse-1",
+              source: "formfav",
+              name: "Got You Figured",
+              breed: "Thoroughbred",
+              sex: "gelding",
+              foaledYear: 2020,
+              color: "Bay",
+              sire: "Apollitical Jess",
+              dam: "Blingx",
+              trainer: "J. Gonzalez",
+              ownerName: "",
+              location: "",
+              notes: "",
+              addedBy: "member",
+              canRemove: true,
+              formfav: { name: "Got You Figured", code: "gallops" },
+              createdAt: "",
+              updatedAt: "",
+              counts: { workouts: 0, races: 0, sales: 0, notes: 0 },
+              lastEntry: null,
+              live: null,
+              race: {
+                starts: 38,
+                wins: 1,
+                places: 3,
+                nextEntry: { date: "2026-12-20", track: "Los Alamitos", slug: "los-alamitos", country: "us", code: "gallops", timezone: "America/Los_Angeles", raceNumber: 8, startTime: null },
+              },
+            },
+          ],
+          limit: 300,
+        },
+      });
+    }
+    if (path === "/api/my-racing/follows") return route.fulfill({ json: { follows: [] } });
+    if (path === "/api/ai/race-briefing" && method === "POST") {
+      runs.push({ path, body: route.request().postDataJSON() });
+      return route.fulfill({ json: structuredBrief });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/my-racing?tab=virtual");
+  const card = page.locator(".vs-hub-card").filter({ hasText: "Got You Figured" });
+  await expect(card.getByRole("button", { name: "AI Race Briefing" })).toBeVisible();
+  await card.getByRole("button", { name: "AI Race Briefing" }).click();
+  const dialog = page.getByRole("dialog", { name: "Race Briefing" });
+  await expect(dialog.locator(".ai-brief-context")).toHaveText("Got You Figured · Race 8 · Los Alamitos · 2026-12-20");
+  await expect(dialog.getByText("Race 8 · Los Alamitos · Race 8")).toHaveCount(0);
+  await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0].body).toMatchObject({ horseName: "Got You Figured", trackName: "Los Alamitos", raceNumber: 8, raceDate: "2026-12-20" });
+});
+
+test("a slow briefing keeps a waiting state, then Try again after a timeout sends one more request", async ({ page }) => {
+  let posts = 0;
+  let release: (() => void) | null = null;
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") {
+      return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } } });
+    }
+    if (path === "/api/ai/status") return route.fulfill({ json: aiStatus() });
+    if (path === "/api/ai/usage") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/ai/race-briefing" && method === "POST") {
+      posts += 1;
+      if (posts === 1) {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return route.fulfill({ status: 504, json: { error: "Stayblz is taking too long to answer. Please try again in a moment." } });
+      }
+      return route.fulfill({ json: structuredBrief });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/ai?tool=race-briefing&horse=Got%20You%20Figured&raceNumber=8&track=Los%20Alamitos&date=2026-12-20");
+  await expect(page.getByText("Writing the race briefing…")).toBeVisible();
+  await expect(page.getByText("Stayblz is reading this race. This can take a little while.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect.poll(() => posts).toBe(1);
+  release?.();
+  await expect(page.getByRole("alert")).toContainText("taking too long");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByText("Race overview & pace setup")).toHaveCount(0);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Race overview & pace setup")).toBeVisible();
+  expect(posts).toBe(2);
+});
+
+test("an empty briefing response is shown as a miss, not a blank card", async ({ page }) => {
+  await install(page, true, {});
+  await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
+  await expect(page.getByText("Stayblz AI returned no briefing. Nothing was added.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.locator(".ai-result")).toHaveCount(0);
 });
 
 test("a member who has not agreed does not get a briefing", async ({ page }) => {

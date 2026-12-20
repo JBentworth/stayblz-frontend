@@ -436,6 +436,14 @@ export function parseResult(value: unknown): AiResult | null {
   return { title, summary, sections, bullets, lines, warnings, matches, actions, race, briefing, usage };
 }
 
+/** A race briefing must show a draft, not an empty card with only the disclosure. */
+export function briefingHasVisibleContent(result: AiResult): boolean {
+  if (result.briefing?.structured) return true;
+  if (result.title || result.summary || result.sections.length || result.bullets.length || result.warnings.length) return true;
+  const race = result.race;
+  return Boolean(race && (race.pending || race.paceScenario || race.keyContenders.length || race.valueAngles.length || race.watchouts.length));
+}
+
 export function resultText(result: AiResult): string {
   const parts = [
     result.title,

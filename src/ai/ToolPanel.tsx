@@ -10,12 +10,13 @@ import MissingChips from "./MissingChips";
 import RacePicker from "./RacePicker";
 import { CreateDraftInvoice, HipScoutActions, InvoiceLines, RaceBriefDisclosure, RaceBriefView, StallionMatchCards } from "./ResultActions";
 import { readStallionMatchSession, writeStallionMatchSession } from "./sessionMatch";
-import { raceBriefingBody, raceContext, raceContextLine } from "./raceBrief";
+import { raceBriefingBody, raceContext, raceContextParts } from "./raceBrief";
 import {
   MISSING_WORKFLOW_COPY,
   TOOLS,
   UNCONFIGURED_COPY,
   cleanPrefill,
+  briefingHasVisibleContent,
   isMissingRoute,
   isUnconfigured,
   paymentRequired,
@@ -319,14 +320,14 @@ export default function ToolPanel({
     const promise = existing ?? aiApi.run("race-briefing", body);
     if (!existing) {
       briefPosts.set(briefKey, promise);
-      window.setTimeout(() => {
+      void promise.finally(() => {
         if (briefPosts.get(briefKey) === promise) briefPosts.delete(briefKey);
-      }, 1500);
+      });
     }
     promise
       .then((next) => {
         if (gone) return;
-        if (!next) setPending("Stayblz AI returned no briefing. Nothing was added.");
+        if (!next || !briefingHasVisibleContent(next)) setPending("Stayblz AI returned no briefing. Nothing was added.");
         else {
           setResult(next);
           usageRef.current(next.usage);
@@ -462,7 +463,14 @@ export default function ToolPanel({
           </div>
         ) : null}
         {tool === "race-briefing" && context ? (
-          <p className="ai-copy">{raceContextLine(context)}</p>
+          <p className="ai-copy ai-brief-context">
+            {raceContextParts(context).map((part, index) => (
+              <span key={`${part}-${index}`}>
+                {index ? " · " : ""}
+                <span className={part === context.raceDate ? "ai-brief-date" : undefined}>{part}</span>
+              </span>
+            ))}
+          </p>
         ) : null}
         {tool === "race-briefing" && !context ? <RacePicker onPick={setPicked} /> : null}
         {scoutHip ? (
@@ -543,8 +551,23 @@ export default function ToolPanel({
           </button>
         ) : null}
         {tool === "race-briefing" ? (
-          busy ? <p className="ai-status" role="status">Writing the race briefing…</p> : context && configured !== false && (error || pending) ? (
-            <button type="button" className="ai-quiet" onClick={() => setAttempt((value) => value + 1)}>Try again</button>
+          busy ? (
+            <div className="ai-brief-wait gx-glass" role="status" aria-live="polite">
+              <p className="ai-status">Writing the race briefing…</p>
+              <p className="ai-copy">Stayblz is reading this race. This can take a little while.</p>
+            </div>
+          ) : context && configured !== false && (error || pending) ? (
+            <button
+              type="button"
+              className="ai-quiet"
+              disabled={busy}
+              onClick={() => {
+                if (busy) return;
+                setAttempt((value) => value + 1);
+              }}
+            >
+              Try again
+            </button>
           ) : null
         ) : (
           <button type="button" className="ai-go" disabled={!ready || busy} onClick={() => void run()}>

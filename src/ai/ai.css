@@ -345,7 +345,7 @@
 }
 .ai-drawer-title { min-width: 0; display: grid; gap: 4px; justify-items: start; }
 .ai-drawer-title h2 { overflow-wrap: anywhere; }
-.ai-drawer-title .ai-pill { max-width: 100%; white-space: nowrap; }
+.ai-drawer-title .ai-pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .ai-drawer-head .ai-quiet { flex: none; }
 .ai-drawer-body {
   flex: 1;
@@ -538,10 +538,12 @@
 .ai-brief-pills li {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   min-height: 32px;
   font-size: 0.82rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .ai-brief-stats li strong,
 .ai-brief-record li strong {
@@ -565,6 +567,16 @@
   border-radius: 18px;
   border: 1px solid var(--gx-line, var(--gx-border));
 }
+.ai-brief-context { overflow-wrap: break-word; word-break: normal; }
+.ai-brief-date { white-space: nowrap; }
+.ai-brief-wait {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+}
 .ai-brief-family {
   display: grid;
   gap: 8px;
@@ -574,16 +586,23 @@
   border: 1px solid var(--gx-line, var(--gx-border));
   background: color-mix(in srgb, var(--gx-surface-2, var(--gx-field)) 80%, transparent);
 }
-.ai-brief-family summary {
+.ai-brief-family-toggle {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  width: 100%;
   min-height: 44px;
-  cursor: pointer;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--gx-ink, var(--gx-text));
+  font: inherit;
   font-weight: 750;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-size: 0.72rem;
+  text-align: left;
+  cursor: pointer;
 }
 .ai-brief-family dl {
   display: grid;

@@ -368,6 +368,7 @@ function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
 }
 
 function BloodstockBlock({ bloodstock, horseName }: { bloodstock: BloodstockFamily; horseName: string }) {
+  const [open, setOpen] = useState(false);
   const rows = [
     bloodstock.sireLine ? { label: "Sire & stud fee", value: bloodstock.sireLine } : null,
     bloodstock.salesData ? { label: "Sales history", value: bloodstock.salesData } : null,
@@ -378,17 +379,21 @@ function BloodstockBlock({ bloodstock, horseName }: { bloodstock: BloodstockFami
   ].filter((row): row is { label: string; value: string } => row !== null);
   if (!rows.length) return null;
   return (
-    <details className="ai-brief-family">
-      <summary>Breeding & Family</summary>
-      <dl aria-label={`Breeding and family for ${horseName}`}>
-        {rows.map((row) => (
-          <div key={row.label}>
-            <dt className="ai-micro">{row.label}</dt>
-            <dd>{row.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
+    <div className="ai-brief-family">
+      <button type="button" className="ai-brief-family-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        Breeding & Family
+      </button>
+      {open ? (
+        <dl aria-label={`Breeding and family for ${horseName}`}>
+          {rows.map((row) => (
+            <div key={row.label}>
+              <dt className="ai-micro">{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
   );
 }
 
