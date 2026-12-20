@@ -34,12 +34,16 @@ export default function PickCard({
   rank,
   watch,
   busy,
+  matchType = "",
+  missedRules = [],
   onWatch,
 }: {
   entry: ClaimEntry;
   rank: number;
   watch: WatchItem | null;
   busy: boolean;
+  matchType?: "" | "exact" | "closest";
+  missedRules?: string[];
   onWatch: (on: boolean) => void;
 }) {
   const href = profileHref(entry);
@@ -67,9 +71,13 @@ export default function PickCard({
     entry.trainer,
     entry.programNumber ? `Program ${entry.programNumber}` : "",
   ].filter(Boolean);
+  const closest = matchType === "closest";
+  const closestLabel = closest
+    ? `Closest match · ${missedRules[0] || entry.missedRules[0] || "near your rules"}`
+    : "";
 
   return (
-    <article className="cg-pick gx-glass">
+    <article className={`cg-pick gx-glass${closest ? " is-closest" : ""}`}>
       <div className="cg-pick-top">
         <span className="cg-rank">#{rank}</span>
         <div className="cg-pick-id">
@@ -78,6 +86,7 @@ export default function PickCard({
             {[sexLine(entry), ageLabel(entry)].filter(Boolean).join(" · ")}
           </p>
           {boardPedigree(entry) ? <p className="cg-pick-ped">{boardPedigree(entry)}</p> : null}
+          {closestLabel ? <p className="cg-closest-pill">{closestLabel}</p> : null}
         </div>
         {claimPill(entry) ? <span className="cg-claim-pill">{claimPill(entry)}</span> : null}
       </div>

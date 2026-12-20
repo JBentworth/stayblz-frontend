@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game My Scout Rules
+
+Added 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. Claim Game Top 20 Picks gains a collapsible frosted My Scout Rules bar: sex, black-type, max starts, max claiming tag, and max age, with presets, Apply rules, and Reset. Rules save to `localStorage` and to `GET` / `PUT /api/claim-game/preferences` when that route exists. `GET /api/claim-game/picks` receives the active rule query params. Exact matches stay first; closest-match backfill fills the board when rules are strict, with an adjustment hint and closest-match pills. Client-side filtering keeps the board useful before the preferences backend lands. There is no schema in this app. To take it down, revert this pull request. Main before this update is `18464935d0b84d77aec1b82d86d4e9b2cc780f89`.
+
 ## Sale catalog filters
 
 Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`, then merged with main `06fcf14c78b731fd724c17917c6a6ab00cd42225`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. Hip Detail Sale Photos, the zoomable catalog reader, the Overview column balance, and the Stayblz TV Horse finder Close button from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.

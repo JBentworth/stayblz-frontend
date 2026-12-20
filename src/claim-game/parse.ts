@@ -173,6 +173,8 @@ export type ClaimEntry = {
   /** The report's earnings multiple. A stated ratio is kept as sent. Null when the report did not state one. */
   earningsRatio: number | null;
   recordLine: string;
+  /** Career starts when the payload sent them, or when the record line names a start count. */
+  careerStarts: number | null;
   salePriceUsd: number | null;
   saleRatio: number | null;
   saleNote: string;
@@ -206,6 +208,10 @@ export type ClaimEntry = {
   whySummary: string;
   firstDamText: string;
   salesHistoryText: string;
+  /** Present when picks were filtered by scout rules. Blank means exact / unfiltered. */
+  matchType: "" | "exact" | "closest";
+  /** Why a closest-match pick missed the active scout rules. */
+  missedRules: string[];
 };
 
 export type ClaimReport = {
@@ -496,6 +502,14 @@ export function stayblzPath(value: unknown): string {
   }
 }
 
+function startsFromRecord(line: string): number | null {
+  const text = line.trim();
+  if (!text) return null;
+  const labeled = /^(\d+)\s*sts?\b/i.exec(text) || /\b(\d+)\s*starts?\b/i.exec(text);
+  if (labeled) return Number(labeled[1]);
+  return null;
+}
+
 function ageOf(value: unknown): number | null {
   const years = num(value);
   if (years == null || years < 1 || years > 40) return null;
@@ -582,6 +596,7 @@ type ValueFields = Pick<
   | "earningsUsd"
   | "earningsRatio"
   | "recordLine"
+  | "careerStarts"
   | "salePriceUsd"
   | "saleRatio"
   | "saleNote"
@@ -664,6 +679,9 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const riskFlags = Array.isArray(nested?.riskFlags) ? nested.riskFlags : Array.isArray(nested?.risk_flags) ? nested.risk_flags : [];
   const mainTrackFlag = riskFlags.some((item) => /main[\s-]*track/i.test(str(item)));
   const recordLine = (nested && typeof nested.record === "string" ? str(nested.record) : "") || pick(obj, ["recordLine", "record_line"]) || (typeof obj.record === "string" ? str(obj.record) : "") || (earningsRecord ? pick(earningsRecord, ["record"]) : "");
+  const careerStarts =
+    num(nested?.careerStarts ?? nested?.career_starts ?? nested?.starts ?? obj.careerStarts ?? obj.career_starts ?? obj.starts ?? earningsRecord?.starts ?? earningsRecord?.career_starts) ??
+    startsFromRecord(recordLine);
   const code = formfavCode((nested ? pick(nested, ["formfavCode", "formfav_code"]) : "") || (stay ? pick(stay, ["formfavCode", "formfav_code"]) : ""));
   return {
     sex: sexText,
@@ -682,6 +700,7 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
     earningsUsd,
     earningsRatio,
     recordLine,
+    careerStarts,
     salePriceUsd,
     saleRatio,
     saleNote: salePriceUsd == null ? pick(salesRecord ?? {}, ["salesPq", "sales_pq", "catalogSales", "catalog_sales"]) || pick(obj, ["saleNote", "sale_note", "salesPq", "sales_pq"]) : "",
@@ -774,6 +793,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     earningsUsd: facts.earningsUsd,
     earningsRatio: facts.earningsRatio,
     recordLine: facts.recordLine,
+    careerStarts: facts.careerStarts,
     salePriceUsd: facts.salePriceUsd,
     saleRatio: facts.saleRatio,
     saleNote: facts.saleNote,
@@ -792,8 +812,17 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     valueEntryId,
     standoutRank: facts.standoutRank,
     sortIndex: facts.sortIndex,
+    matchType: matchTypeOf(flat.matchType ?? flat.match_type ?? obj.matchType ?? obj.match_type),
+    missedRules: textList(flat.missedRules ?? flat.missed_rules ?? obj.missedRules ?? obj.missed_rules),
     ...raceExtras(flat, record(flat.value) ?? record(obj.value)),
   };
+}
+
+function matchTypeOf(value: unknown): "" | "exact" | "closest" {
+  const token = str(value).toLowerCase();
+  if (token === "exact") return "exact";
+  if (token === "closest" || token === "closest_match" || token === "near") return "closest";
+  return "";
 }
 
 function textList(value: unknown): string[] {
@@ -1684,6 +1713,7 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     earningsUsd: null,
     earningsRatio: null,
     recordLine: "",
+    careerStarts: null,
     salePriceUsd: null,
     saleRatio: null,
     saleNote: "",
@@ -1713,6 +1743,8 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     whySummary: "",
     firstDamText: "",
     salesHistoryText: "",
+    matchType: "",
+    missedRules: [],
   };
 }
 
