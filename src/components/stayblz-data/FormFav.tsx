@@ -369,25 +369,27 @@ function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: Meetin
   const surfaces = [...new Set(meeting.races.map((race) => textField(race, ["surface", "trackSurface", "track_surface"])).filter((value): value is string => !!value))];
   return (
     <div className="sd-card sd-ff-meeting gx-glass">
-      <div className={`sd-ff-meeting-head${expanded ? " is-open" : ""}`}>
-        <button
-          type="button"
-          className="sd-ff-meeting-toggle"
-          aria-expanded={expanded}
-          aria-controls={listId}
-          onClick={() => setExpanded((x) => !x)}
-        >
-          <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
-          <strong className="sd-title">{meeting.track ?? meeting.slug}</strong>
-          <span className="sd-facts">
-            {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
-            {code && ` · ${code}`}
-            {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
-          </span>
-          {meeting.abandoned && <span className="sd-pill is-off">Abandoned</span>}
-        </button>
-        <div className="sd-ff-head-side">
+      <div className={`sd-ff-meeting-head${expanded ? " is-open" : ""}${live ? " has-live" : ""}`}>
+        <div className="sd-ff-meeting-main">
+          <button
+            type="button"
+            className="sd-ff-meeting-toggle"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={() => setExpanded((x) => !x)}
+          >
+            <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
+            <strong className="sd-title">{meeting.track ?? meeting.slug}</strong>
+            <span className="sd-facts">
+              {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
+              {code && ` · ${code}`}
+              {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
+            </span>
+            {meeting.abandoned && <span className="sd-pill is-off">Abandoned</span>}
+          </button>
           {live ? <LiveTvPill broadcast={live} className="sd-ff-live" /> : null}
+        </div>
+        <div className="sd-ff-head-side">
           {first && <span className="sd-time sd-num">{first}</span>}
           <button
             type="button"
@@ -407,40 +409,44 @@ function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: Meetin
         <ul className="sd-ff-races" id={listId}>
           {meeting.races.map((r) => (
             <li key={r.number} className="sd-ff-race">
-              <button type="button" className="sd-ff-race-open" onClick={() => onRace(r)} disabled={r.number === null}>
-                <span className="sd-ff-rno">R{r.number}</span>
-                <span className="sd-ff-rmain">
-                  <span className="sd-ff-rname">{r.name ?? `Race ${r.number}`}</span>
-                  <small className="sd-num">
-                    {[clock(r.startTime), usDistance(r.distance), textField(r, ["surface", "trackSurface", "track_surface"]), r.raceClass]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </small>
+              <div className="sd-ff-race-card">
+                <button type="button" className="sd-ff-race-open" onClick={() => onRace(r)} disabled={r.number === null}>
+                  <span className="sd-ff-rno">R{r.number}</span>
+                  <span className="sd-ff-rmain">
+                    <span className="sd-ff-rname">{r.name ?? `Race ${r.number}`}</span>
+                    <small className="sd-num">
+                      {[clock(r.startTime), usDistance(r.distance), textField(r, ["surface", "trackSurface", "track_surface"]), r.raceClass]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  </span>
+                  {r.abandoned && <span className="sd-pill is-off">Abandoned</span>}
+                  <span className="sd-ff-go" aria-hidden="true">
+                    <Icon.Right />
+                  </span>
+                </button>
+                <div className="sd-ff-race-foot">
                   <RaceMoneyPills race={r} />
-                </span>
-                {r.abandoned && <span className="sd-pill is-off">Abandoned</span>}
-                <span className="sd-ff-go" aria-hidden="true">
-                  <Icon.Right />
-                </span>
-              </button>
-              {meeting.track && r.number != null && r.number >= 1 ? (
-                <AiLaunch
-                  chip
-                  tool="race-briefing"
-                  label="AI Race Briefing"
-                  prefill={{
-                    race: r.name ?? "",
-                    raceNumber: String(r.number),
-                    track: meeting.track,
-                    date: meeting.date,
-                    distance: r.distance ?? "",
-                    raceClass: r.raceClass ?? "",
-                    surface: textField(r, ["surface", "trackSurface", "track_surface"]) ?? "",
-                    runners: r.runners != null ? String(r.runners) : "",
-                    source: "entries-results",
-                  }}
-                />
-              ) : null}
+                  {meeting.track && r.number != null && r.number >= 1 ? (
+                    <AiLaunch
+                      briefing
+                      tool="race-briefing"
+                      label="AI Race Briefing"
+                      prefill={{
+                        race: r.name ?? "",
+                        raceNumber: String(r.number),
+                        track: meeting.track,
+                        date: meeting.date,
+                        distance: r.distance ?? "",
+                        raceClass: r.raceClass ?? "",
+                        surface: textField(r, ["surface", "trackSurface", "track_surface"]) ?? "",
+                        runners: r.runners != null ? String(r.runners) : "",
+                        source: "entries-results",
+                      }}
+                    />
+                  ) : null}
+                </div>
+              </div>
             </li>
           ))}
         </ul>

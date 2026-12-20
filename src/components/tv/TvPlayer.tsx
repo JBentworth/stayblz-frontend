@@ -163,6 +163,7 @@ export default function TvPlayer({ channel, onOffAir }: { channel?: string; onOf
         autoPlay
         muted
         playsInline
+        x-webkit-airplay="allow"
         aria-label="Live race telecast"
         onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
       />

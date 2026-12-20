@@ -1,4 +1,11 @@
-/* Live on Stayblz TV: frosted slate pills. Tokens come from the glass shell. */
+/* Live on Stayblz TV: frosted pastel teal-blue pills. Tokens come from the glass shell. */
+
+.live-tv-pill,
+.live-tv-nav {
+  --live-tv-ink: color-mix(in srgb, var(--gx-accent) 42%, var(--gx-accent-2));
+  --live-tv-fill: color-mix(in srgb, var(--live-tv-ink) 16%, transparent);
+  --live-tv-line: color-mix(in srgb, var(--live-tv-ink) 34%, var(--gx-border));
+}
 
 .live-tv-pill {
   display: inline-flex;
@@ -6,13 +13,14 @@
   justify-content: center;
   gap: 5px;
   flex: none;
+  flex-shrink: 0;
   min-height: 44px;
   min-width: 44px;
   padding: 6px 10px 6px 8px;
   border-radius: 999px;
-  border: 1px solid var(--gx-line, var(--gx-border));
-  background: color-mix(in srgb, var(--gx-surface-2, var(--gx-surface-strong, #fff)) 82%, transparent);
-  color: var(--gx-text);
+  border: 1px solid var(--live-tv-line);
+  background: var(--live-tv-fill);
+  color: var(--live-tv-ink);
   box-shadow: inset 0 1px 0 var(--gx-highlight, transparent);
   font-size: 0.62rem;
   font-weight: 750;
@@ -25,14 +33,14 @@
   -webkit-backdrop-filter: blur(12px);
 }
 .live-tv-pill:hover {
-  background: var(--gx-hover, color-mix(in srgb, var(--gx-text) 6%, transparent));
-  color: var(--gx-text);
+  background: color-mix(in srgb, var(--live-tv-ink) 24%, transparent);
+  color: var(--live-tv-ink);
 }
 .live-tv-pill:focus-visible {
   outline: 2px solid var(--gx-accent);
   outline-offset: 2px;
 }
-.live-tv-pill svg { flex: none; color: var(--gx-text-2, var(--gx-muted)); }
+.live-tv-pill svg { flex: none; color: var(--live-tv-ink); }
 .live-tv-label { font-variant-numeric: tabular-nums; }
 
 .live-tv-dot {
@@ -40,12 +48,12 @@
   height: 6px;
   border-radius: 50%;
   flex: none;
-  background: var(--gx-text);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--gx-text) 45%, transparent);
+  background: var(--live-tv-ink);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--live-tv-ink) 45%, transparent);
   animation: live-tv-pulse 1.8s ease-out infinite;
 }
 @keyframes live-tv-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gx-text) 40%, transparent); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--live-tv-ink) 40%, transparent); }
   100% { box-shadow: 0 0 0 7px transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -57,17 +65,20 @@
   align-items: center;
   gap: 5px;
   flex: none;
+  flex-shrink: 0;
   margin-left: auto;
   padding: 3px 7px;
   border-radius: 999px;
-  border: 1px solid var(--gx-line, var(--gx-border));
-  background: color-mix(in srgb, var(--gx-surface-2, transparent) 82%, transparent);
-  color: var(--gx-text);
+  border: 1px solid var(--live-tv-line);
+  background: var(--live-tv-fill);
+  color: var(--live-tv-ink);
   font-size: 0.58rem;
   font-weight: 750;
   letter-spacing: 0.12em;
   line-height: 1.2;
   text-transform: uppercase;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 .live-tv-nav.is-collapsed {
   position: absolute;
