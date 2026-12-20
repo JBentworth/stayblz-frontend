@@ -77,6 +77,17 @@ test("a structured handicapping briefing keeps overview, order, runners, bets, a
         formRead: "Won last time at this class.",
         history: { earningsUsd: 42000, record: "4-1-1-0", blackType: "Stakes placed", sales: "Sold $18,000 as a yearling" },
         connections: { trainerWinPct: 18, trainerItmPct: 0.41, jockeyWinPct: "22%", comboNote: "Hits at 27% together." },
+        bloodstock: {
+          sireName: "Khozan",
+          sireStudFee: 7500,
+          damName: "April Rain",
+          broodmareSire: "Ghostzapper",
+          salesData: "Sold $18,000 as a yearling",
+          blackTypeFamily: "Dam is stakes placed",
+          highEarningFamily: null,
+          firstDamHistory: "April Rain won twice and produced one winner.",
+          secondDamHistory: "",
+        },
       },
       { horseName: "Night Wire", sire: "Into Mischief", dam: "Quiet Night" },
     ],
@@ -94,6 +105,10 @@ test("a structured handicapping briefing keeps overview, order, runners, bets, a
   assert.equal(result?.briefing?.runners[0]?.connections.trainerItmPct, "41%");
   assert.equal(result?.briefing?.runners[0]?.connections.jockeyItmPct, "");
   assert.equal(result?.briefing?.runners[1]?.history.earnings, "");
+  assert.equal(result?.briefing?.runners[0]?.bloodstock?.sireLine, "Khozan · Stud fee $7,500 · Dam April Rain · Broodmare sire Ghostzapper");
+  assert.equal(result?.briefing?.runners[0]?.bloodstock?.highEarningFamily, "");
+  assert.equal(result?.briefing?.runners[0]?.bloodstock?.secondDamHistory, "");
+  assert.equal(result?.briefing?.runners[1]?.bloodstock, null);
   assert.equal(result?.briefing?.betStructures[0]?.kind, "Win / Place");
   assert.equal(result?.briefing?.disclosure, "House disclosure.");
   assert.equal(result?.briefing?.trackRecord?.gradedRaces, 12);

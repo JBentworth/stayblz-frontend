@@ -37,6 +37,15 @@ export type HorseHistory = {
   fitness: string;
 };
 
+export type BloodstockFamily = {
+  sireLine: string;
+  salesData: string;
+  blackTypeFamily: string;
+  highEarningFamily: string;
+  firstDamHistory: string;
+  secondDamHistory: string;
+};
+
 export type BriefRunner = {
   program: string;
   horseName: string;
@@ -48,6 +57,7 @@ export type BriefRunner = {
   formRead: string;
   history: HorseHistory;
   connections: ConnectionStats;
+  bloodstock: BloodstockFamily | null;
 };
 
 export type BetStructure = {
@@ -223,6 +233,38 @@ function parseHistory(row: Record<string, unknown>): HorseHistory {
   };
 }
 
+function factText(value: unknown): string {
+  if (value == null || value === "") return "";
+  if (typeof value === "number" && Number.isFinite(value)) return money(value) || String(value);
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) return value.map(factText).filter(Boolean).join("; ");
+  const row = record(value);
+  if (!row) return "";
+  const preferred = firstText(row.note, row.summary, row.text, row.history, row.production, row.record, row.label, row.body);
+  if (preferred) return preferred;
+  return Object.values(row).map(factText).filter(Boolean).join(" · ");
+}
+
+function parseBloodstock(row: Record<string, unknown>): BloodstockFamily | null {
+  const nested = record(row.bloodstock) ?? record(row.bloodstockFamily) ?? record(row.breedingFamily);
+  if (!nested) return null;
+  const sireName = firstText(nested.sireName, nested.sire, nested.sire_name);
+  const fee = money(nested.sireStudFee ?? nested.sire_stud_fee ?? nested.studFee ?? nested.stud_fee) || firstText(nested.sireStudFee, nested.studFee);
+  const damName = firstText(nested.damName, nested.dam, nested.dam_name);
+  const broodmareSire = firstText(nested.broodmareSire, nested.broodmare_sire, nested.damSire, nested.damsire);
+  const bloodstock: BloodstockFamily = {
+    sireLine: [sireName, fee ? `Stud fee ${fee}` : "", damName ? `Dam ${damName}` : "", broodmareSire ? `Broodmare sire ${broodmareSire}` : ""]
+      .filter(Boolean)
+      .join(" · "),
+    salesData: factText(nested.salesData ?? nested.sales_data ?? nested.sales ?? nested.salesHistory),
+    blackTypeFamily: factText(nested.blackTypeFamily ?? nested.black_type_family ?? nested.blackType),
+    highEarningFamily: factText(nested.highEarningFamily ?? nested.high_earning_family ?? nested.highEarners),
+    firstDamHistory: factText(nested.firstDamHistory ?? nested.first_dam_history ?? nested.firstDam),
+    secondDamHistory: factText(nested.secondDamHistory ?? nested.second_dam_history ?? nested.secondDam),
+  };
+  return hasBloodstock(bloodstock) ? bloodstock : null;
+}
+
 function parseRunner(value: unknown): BriefRunner | null {
   const row = record(value);
   if (!row) return null;
@@ -240,6 +282,7 @@ function parseRunner(value: unknown): BriefRunner | null {
     formRead: firstText(row.formRead, row.form, row.brief, row.note, row.read, row.analysis, row.summary),
     history: parseHistory(row),
     connections,
+    bloodstock: parseBloodstock(row),
   };
 }
 
@@ -289,6 +332,18 @@ function parseTrackRecord(value: unknown): ModelTrackRecord | null {
 
 export function hasHistory(history: HorseHistory): boolean {
   return Boolean(history.earnings || history.record || history.blackType || history.sales || history.classDrop || history.fitness);
+}
+
+export function hasBloodstock(bloodstock: BloodstockFamily | null | undefined): boolean {
+  if (!bloodstock) return false;
+  return Boolean(
+    bloodstock.sireLine ||
+      bloodstock.salesData ||
+      bloodstock.blackTypeFamily ||
+      bloodstock.highEarningFamily ||
+      bloodstock.firstDamHistory ||
+      bloodstock.secondDamHistory,
+  );
 }
 
 export function hasConnections(connections: ConnectionStats): boolean {

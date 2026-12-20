@@ -8,10 +8,12 @@ import { useStableBilling } from "../components/billing/stable/stableBillingApi"
 import type { AiLine, AiResult, StallionMatch } from "./contract";
 import SaddleTowel from "../components/SaddleTowel";
 import {
+  hasBloodstock,
   hasConnections,
   hasHistory,
   pedigreeLine,
   RACE_BRIEF_DISCLOSURE,
+  type BloodstockFamily,
   type BriefRunner,
   type StructuredRaceBriefing,
 } from "./raceBriefing";
@@ -360,7 +362,33 @@ function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
           ))}
         </ul>
       ) : null}
+      {hasBloodstock(runner.bloodstock) ? <BloodstockBlock bloodstock={runner.bloodstock!} horseName={runner.horseName} /> : null}
     </article>
+  );
+}
+
+function BloodstockBlock({ bloodstock, horseName }: { bloodstock: BloodstockFamily; horseName: string }) {
+  const rows = [
+    bloodstock.sireLine ? { label: "Sire & stud fee", value: bloodstock.sireLine } : null,
+    bloodstock.salesData ? { label: "Sales history", value: bloodstock.salesData } : null,
+    bloodstock.blackTypeFamily ? { label: "Black-type family", value: bloodstock.blackTypeFamily } : null,
+    bloodstock.highEarningFamily ? { label: "High-earning family", value: bloodstock.highEarningFamily } : null,
+    bloodstock.firstDamHistory ? { label: "1st dam race history & production", value: bloodstock.firstDamHistory } : null,
+    bloodstock.secondDamHistory ? { label: "2nd dam race history & production", value: bloodstock.secondDamHistory } : null,
+  ].filter((row): row is { label: string; value: string } => row !== null);
+  if (!rows.length) return null;
+  return (
+    <details className="ai-brief-family">
+      <summary>Breeding & Family</summary>
+      <dl aria-label={`Breeding and family for ${horseName}`}>
+        {rows.map((row) => (
+          <div key={row.label}>
+            <dt className="ai-micro">{row.label}</dt>
+            <dd>{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 

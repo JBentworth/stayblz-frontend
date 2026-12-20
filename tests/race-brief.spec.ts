@@ -67,6 +67,15 @@ const structuredBrief = {
       formRead: "Won last time at this class.",
       history: { earnings: "$42,000", record: "4-1-1-0", blackType: "Stakes placed", sales: "Sold $18,000 as a yearling", fitness: "Works sharp" },
       connections: { trainerWinPct: 18, trainerItmPct: 41, jockeyWinPct: 22, jockeyItmPct: 49, comboNote: "Hits at 27% together." },
+      bloodstock: {
+        sireName: "Khozan",
+        sireStudFee: "$7,500",
+        damName: "April Rain",
+        broodmareSire: "Ghostzapper",
+        salesData: "Sold $18,000 as a yearling",
+        blackTypeFamily: "Dam is stakes placed",
+        firstDamHistory: "April Rain won twice and produced one winner.",
+      },
     },
     {
       program: "1",
@@ -253,7 +262,13 @@ test("a structured briefing shows overview, order, runners, connections, bets, a
     await expect(dialog.getByText("18%")).toBeVisible();
     await expect(dialog.getByText("Jockey ITM")).toBeVisible();
     await expect(dialog.getByText("Earnings $42,000")).toBeVisible();
+    const family = dialog.getByText("Papered Mare").locator("xpath=ancestor::article[1]").getByText("Breeding & Family");
+    await family.click();
+    await expect(dialog.getByText("Stud fee $7,500")).toBeVisible();
+    await expect(dialog.getByText("Dam is stakes placed")).toBeVisible();
+    await expect(dialog.getByText("April Rain won twice and produced one winner.")).toBeVisible();
     await expect(dialog.getByText("Night Wire").first()).toBeVisible();
+    await expect(dialog.getByText("Night Wire").locator("xpath=ancestor::article[1]")).not.toContainText("Breeding & Family");
     await expect(dialog.getByText("Suggested bet structures")).toBeVisible();
     await expect(dialog.getByText("$6 Win 3")).toBeVisible();
     await expect(dialog.getByText("AI track record")).toBeVisible();
