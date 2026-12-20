@@ -211,7 +211,7 @@ for (const width of [320, 375]) {
     // The glass redesign keeps a small page margin on phones (no longer edge to edge).
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(box.width).toBeGreaterThanOrEqual(width - 32);
+    expect(box.width).toBeGreaterThanOrEqual(width - 32 - 68);
     // The video area under the Live strip stays 16:9.
     const video = (await page.locator(".tvg-player").boundingBox())!;
     expect(Math.abs(video.height - (video.width * 9) / 16)).toBeLessThan(2);
@@ -382,7 +382,7 @@ for (const width of [320, 375]) {
     expect(Math.abs(video.height - (video.width * 9) / 16)).toBeLessThan(2);
     const back = (await page.locator(".tvg-back-live").boundingBox())!;
     expect(back.height).toBeGreaterThanOrEqual(44);
-    expect(back.x + back.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(back.x + back.width).toBeLessThanOrEqual(width);
   });
 }
 

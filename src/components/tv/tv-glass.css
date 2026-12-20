@@ -652,7 +652,7 @@
 }
 .tvg-finder-broadcasts p { flex: 1 1 16rem; min-width: 0; font-size: 0.84rem; line-height: 1.45; color: var(--gx-text-2); overflow-wrap: anywhere; }
 .tvg-finder-broadcasts strong { color: var(--gx-text); font-weight: 750; }
-.tvg-finder-broadcasts .tvg-btn { flex: none; }
+.tvg-finder-broadcasts .tvg-btn { flex: none; max-width: 100%; }
 
 .tvg-pos {
   display: inline-grid;
@@ -1254,6 +1254,45 @@
   }
 }
 @media (max-width: 900px) {
+  .tvg {
+    padding-right: 68px;
+  }
+  .tvg-tabs-wrap {
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .tvg-tabs-wrap.has-more::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    bottom: 1px;
+    width: 36px;
+    border-radius: 0 18px 18px 0;
+    pointer-events: none;
+    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--gx-surface-solid, #fff) 92%, transparent));
+  }
+  .tvg-tabs-wrap.has-more::before {
+    content: "›";
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 1px solid var(--gx-border-strong);
+    background: color-mix(in srgb, var(--gx-surface-solid, #fff) 88%, transparent);
+    color: var(--gx-text);
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
   .tvg-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -1261,7 +1300,7 @@
     overscroll-behavior-x: contain;
     scroll-padding-inline: 12px;
     scroll-margin-bottom: calc(var(--gx-tabbar-space, 86px) + 16px);
-    padding-inline-end: 16px;
+    padding-inline-end: 28px;
     -webkit-overflow-scrolling: touch;
   }
   .tvg-tabs button {
@@ -1275,8 +1314,8 @@
   }
   /* Narrow the finder so the compact Ask button sits beside it, not on its actions. */
   .tvg-finder {
-    width: calc(100% - 56px);
-    max-width: calc(100% - 56px);
+    width: 100%;
+    max-width: 100%;
     padding-bottom: calc(28px + 56px);
   }
   .tvg-finder .sm-miss,
@@ -1376,6 +1415,10 @@
 }
 
 /* Phone turned sideways: the live video fits the screen height instead of running off it. */
+@media (max-width: 430px) {
+  .tvg-screen-bar { flex-wrap: wrap; }
+  .tvg-bar-title { flex: 1 1 6rem; }
+}
 @media (max-width: 480px) {
   .tvg-seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tvg-seg button { flex: 0 0 auto; }

@@ -333,6 +333,13 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
       }
       if (width === 390) {
         const tabs = page.locator(".tvg-tabs");
+        await expect(page.getByRole("tab", { name: "Live" })).toBeVisible();
+        expect(await tabs.evaluate((node) => node.scrollLeft), "tab row starts at Live").toBeLessThanOrEqual(1);
+        const liveTab = (await page.getByRole("tab", { name: "Live" }).boundingBox())!;
+        const replaysTab = (await page.getByRole("tab", { name: "Replays" }).boundingBox())!;
+        expect(liveTab.x, "Live starts fully visible").toBeGreaterThanOrEqual(0);
+        expect(replaysTab.x + replaysTab.width, "Replays is fully visible on load").toBeLessThanOrEqual(width + 0.5);
+        await expect(page.locator(".tvg-tabs-wrap.has-more")).toHaveCount(1);
         await tabs.evaluate((node) => {
           node.scrollIntoView({ block: "center" });
           node.scrollLeft = node.scrollWidth;
@@ -343,6 +350,38 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
         expect(showsBox.x + showsBox.width, "Shows stays fully on screen at 390px").toBeLessThanOrEqual(width + 0.5);
         expect(showsBox.y + showsBox.height, "Shows stays above the bottom bar at 390px").toBeLessThanOrEqual(tabbar.y + 0.5);
         expect(showsBox.height).toBeGreaterThanOrEqual(44);
+        await tabs.evaluate((node) => {
+          node.scrollLeft = 0;
+        });
+      }
+      if (width === 390 || width === 768) {
+        const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
+        if (await ask.count()) {
+          const askBox = (await ask.boundingBox())!;
+          const targets = [
+            page.locator(".tvg-tabs"),
+            page.getByRole("tab", { name: "Sales" }),
+            page.getByRole("region", { name: "Live now" }),
+            page.locator(".tvg-soon-card"),
+            page.getByRole("region", { name: "Replays" }),
+            page.locator(".tvg-toolbar"),
+          ];
+          for (const target of targets) {
+            if (!(await target.count())) continue;
+            await target.first().evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
+            const box = (await target.first().boundingBox())!;
+            const askNow = (await ask.boundingBox())!;
+            const visibleRight = Math.min(box.x + box.width, width);
+            expect(visibleRight, `${await target.first().evaluate((node) => node.className || node.tagName)} ends before Ask at ${width}px`).toBeLessThanOrEqual(askNow.x - 2);
+          }
+          expect(askBox.height).toBeGreaterThanOrEqual(44);
+        }
+      }
+      if (width === 768) {
+        await page.locator(".gx-footer").scrollIntoViewIfNeeded();
+        const footer = (await page.locator(".gx-footer").boundingBox())!;
+        const tabbar = (await page.locator(".gx-tabbar").boundingBox())!;
+        expect(footer.y + footer.height, "768 footer clears the bottom bar").toBeLessThanOrEqual(tabbar.y + 1);
       }
       const posters = page.getByRole("region", { name: "Live now" }).locator(".tvg-brand-poster");
       await expect(posters.first()).toContainText("STAYBLZ.");

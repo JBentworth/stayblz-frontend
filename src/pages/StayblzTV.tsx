@@ -473,14 +473,31 @@ export default function StayblzTV() {
     localStorage.setItem(TAB_KEY, next);
     setParam({ tab: next });
   }
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [tabsMore, setTabsMore] = useState(false);
+  const syncTabsHint = useCallback(() => {
+    const row = tabsRef.current;
+    if (!row) return;
+    setTabsMore(row.scrollWidth - row.clientWidth - row.scrollLeft > 8);
+  }, []);
   useEffect(() => {
-    if (window.innerWidth > 700) return;
-    const selected = document.querySelector<HTMLElement>(".tvg-tabs button[aria-selected='true']");
-    const row = selected?.parentElement;
-    if (!selected || !row) return;
-    const left = selected.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2;
-    row.scrollTo({ left: Math.max(0, left) });
-  }, [tab]);
+    const row = tabsRef.current;
+    if (!row) return;
+    if (window.innerWidth <= 900) {
+      if (tab === "live") row.scrollTo({ left: 0 });
+      else {
+        const selected = row.querySelector<HTMLElement>("button[aria-selected='true']");
+        selected?.scrollIntoView({ inline: "nearest", block: "nearest" });
+      }
+    }
+    syncTabsHint();
+    row.addEventListener("scroll", syncTabsHint, { passive: true });
+    window.addEventListener("resize", syncTabsHint);
+    return () => {
+      row.removeEventListener("scroll", syncTabsHint);
+      window.removeEventListener("resize", syncTabsHint);
+    };
+  }, [tab, syncTabsHint]);
 
   const q = normalize(urlHorse);
   const tracks = useMemo(() => [...new Set(replays.map((r) => r.track))].sort(), [replays]);
@@ -906,12 +923,14 @@ export default function StayblzTV() {
         {showTodayCard && current ? <TodayCard track={current.track || current.name} /> : null}
       </div>
 
-      <div className="tvg-tabs gx-glass" role="tablist" aria-label="What to watch">
-        {TV_TABS.map((id) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => chooseTab(id)}>
-            {id === "live" ? "Live" : id === "replays" ? "Replays" : id === "workouts" ? "Workouts" : id === "sales" ? "Sales" : "Shows"}
-          </button>
-        ))}
+      <div className={`tvg-tabs-wrap${tabsMore ? " has-more" : ""}`}>
+        <div ref={tabsRef} className="tvg-tabs gx-glass" role="tablist" aria-label="What to watch">
+          {TV_TABS.map((id) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => chooseTab(id)}>
+              {id === "live" ? "Live" : id === "replays" ? "Replays" : id === "workouts" ? "Workouts" : id === "sales" ? "Sales" : "Shows"}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* ---------- Horse finder ---------- */}
