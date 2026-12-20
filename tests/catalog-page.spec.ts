@@ -13,31 +13,35 @@ const user = { id: ME, username: "demo", displayName: "Demo Owner", role: "membe
 
 const savedPage = {
   exists: true,
-  generatedAt: "2026-12-20T15:00:00.000Z",
-  officialPdfUrl: "https://www.keeneland.com/sales/catalog-colt.pdf",
-  horse: {
-    name: "Practical Joke",
-    foalingYear: 2014,
-    color: "Bay",
-    sex: "Horse",
-    stateBred: "Kentucky",
-    breeder: "Whisper Hill",
-    owner: "Demo Owner",
+  catalogPage: {
+    id: "page-practical-joke",
+    horseKey: HORSE,
+    horseName: "Practical Joke",
+    officialPdfUrl: "https://www.keeneland.com/sales/catalog-colt.pdf",
+    generatedAt: "2026-12-20T15:00:00.000Z",
+    catalogData: {
+      horseName: "Practical Joke",
+      foalingYear: 2014,
+      color: "Bay",
+      sex: "Horse",
+      country: "Kentucky",
+      breeder: "Whisper Hill",
+      pedigree: {
+        sire: "Into Mischief",
+        dam: "Halo Humor",
+        sireSire: "Harlan's Holiday",
+        sireDam: "Leslie's Lady",
+        damSire: "Distorted Humor",
+        broodmareSire: "Distorted Humor",
+        generations: { ss: "Harlan's Holiday", sd: "Leslie's Lady", ds: "Distorted Humor" },
+      },
+      raceRecord: { starts: 12, wins: 5, places: 2, shows: 1, earnings: 1488358 },
+      sireSummary: "Into Mischief is the sire of this horse. Stayblz lists the race record on file.",
+      siblings: [{ name: "Practical Joke", foalingYear: 2014, sex: "Horse", sire: "Into Mischief" }],
+      produce: [],
+      sales: [{ sale: "Keeneland September", hip: "88", date: "2015-09-15", price: 135000, buyer: "Klaravich Stables", rna: false }],
+    },
   },
-  pedigree: {
-    sire: "Into Mischief",
-    dam: "Halo Humor",
-    sireSire: "Harlan's Holiday",
-    sireDam: "Leslie's Lady",
-    damSire: "Distorted Humor",
-  },
-  raceRecord: { starts: 12, wins: 5, places: 2, shows: 1, earningsUsd: 1488358 },
-  sireSummary: "Into Mischief is the sire of this horse. Stayblz lists the race record on file.",
-  firstDam: {
-    name: "Halo Humor",
-    produce: [{ name: "Practical Joke", year: 2014, sex: "Horse", sire: "Into Mischief", record: "12 starts, 5 wins" }],
-  },
-  sales: [{ sale: "Keeneland September", hip: "88", saleDate: "2015-09-15", priceUsd: 135000, buyer: "Klaravich Stables", rna: false }],
 };
 
 function horse() {
@@ -68,9 +72,10 @@ function horse() {
   };
 }
 
-async function install(page: Page, catalog: "missing" | "saved") {
+async function install(page: Page, catalog: "missing" | "saved", options: { flag?: unknown; theme?: "light" | "dark" } = {}) {
   const posts: unknown[] = [];
-  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  const theme = options.theme ?? "light";
+  await page.addInitScript((nextTheme) => localStorage.setItem("stayblz.theme", nextTheme), theme);
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -78,7 +83,11 @@ async function install(page: Page, catalog: "missing" | "saved") {
     if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") {
       return route.fulfill({ json: { user, passSeconds: 3600 } });
     }
-    if (path === "/api/features") return route.fulfill({ json: { catalogLookup: false, catalogAnyHorse: false, nominationsCalendar: false, workoutVideos: false } });
+    if (path === "/api/features") {
+      return route.fulfill({
+        json: { catalogLookup: false, catalogAnyHorse: options.flag === undefined ? "on" : options.flag, nominationsCalendar: false, workoutVideos: false },
+      });
+    }
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
@@ -90,7 +99,7 @@ async function install(page: Page, catalog: "missing" | "saved") {
     if (path === `/api/horses/${HORSE}/catalog-page` || path === `/api/horses/${RACING}/catalog-page` || path === `/api/horses/${SHARE}/catalog-page`) {
       if (method === "GET") {
         if (catalog === "saved") return route.fulfill({ json: savedPage });
-        return route.fulfill({ json: { exists: false } });
+        return route.fulfill({ json: { exists: false, officialPdfUrl: "https://www.keeneland.com/sales/catalog-colt.pdf" } });
       }
       posts.push(route.request().postDataJSON() ?? {});
       return route.fulfill({ json: savedPage });
@@ -218,4 +227,16 @@ test("empty catalog sections stay honest and racing plus shared horse pages keep
 
   await page.goto(`/h/${SHARE}`);
   await expect(page.getByRole("button", { name: "Catalog Page" })).toBeVisible();
+});
+
+test("the catalog page button stays hidden unless catalogAnyHorse is on", async ({ page }) => {
+  await install(page, "saved", { flag: false });
+  await page.goto(`/community/horses/${HORSE}`);
+  await expect(page.getByRole("heading", { name: "Practical Joke" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Catalog Page/ })).toHaveCount(0);
+
+  await install(page, "saved", { flag: "true" });
+  await page.goto(`/community/horses/${HORSE}`);
+  await expect(page.getByRole("heading", { name: "Practical Joke" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Catalog Page/ })).toHaveCount(0);
 });

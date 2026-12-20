@@ -185,18 +185,18 @@ function parsePedigree(source: Record<string, unknown>): CatalogPedigree {
   return {
     sire: pick(ped.sire, source.sire, source.sireName),
     dam: pick(ped.dam, source.dam, source.damName),
-    ss: pick(ped.ss, ped.sireSire, ped.grandsire, source.sireSire, nested(sireNode, "sire")),
-    sd: pick(ped.sd, ped.sireDam, source.sireDam, nested(sireNode, "dam")),
-    ds: pick(ped.ds, ped.damSire, ped.broodmareSire, source.damSire, nested(damNode, "sire")),
-    dd: pick(ped.dd, ped.damDam, source.damDam, nested(damNode, "dam")),
-    sss: pick(ped.sss, ped.sireSireSire, nested(sireNode, "sire", "sire"), nested(rec(ped.ss), "sire")),
-    ssd: pick(ped.ssd, ped.sireSireDam, nested(sireNode, "sire", "dam"), nested(rec(ped.ss), "dam")),
-    sds: pick(ped.sds, ped.sireDamSire, nested(sireNode, "dam", "sire"), nested(rec(ped.sd), "sire")),
-    sdd: pick(ped.sdd, ped.sireDamDam, nested(sireNode, "dam", "dam"), nested(rec(ped.sd), "dam")),
-    dss: pick(ped.dss, ped.damSireSire, nested(damNode, "sire", "sire"), nested(rec(ped.ds), "sire")),
-    dsd: pick(ped.dsd, ped.damSireDam, nested(damNode, "sire", "dam"), nested(rec(ped.ds), "dam")),
-    dds: pick(ped.dds, ped.damDamSire, nested(damNode, "dam", "sire"), nested(rec(ped.dd), "sire")),
-    ddd: pick(ped.ddd, ped.damDamDam, nested(damNode, "dam", "dam"), nested(rec(ped.dd), "dam")),
+    ss: pick(ped.ss, ped.sireSire, ped.grandsire, source.sireSire, nested(sireNode, "sire"), nested(rec(ped.generations), "ss")),
+    sd: pick(ped.sd, ped.sireDam, source.sireDam, nested(sireNode, "dam"), nested(rec(ped.generations), "sd")),
+    ds: pick(ped.ds, ped.damSire, ped.broodmareSire, source.damSire, nested(damNode, "sire"), nested(rec(ped.generations), "ds")),
+    dd: pick(ped.dd, ped.damDam, source.damDam, nested(damNode, "dam"), nested(rec(ped.generations), "dd")),
+    sss: pick(ped.sss, ped.sireSireSire, nested(sireNode, "sire", "sire"), nested(rec(ped.ss), "sire"), nested(rec(ped.generations), "sss")),
+    ssd: pick(ped.ssd, ped.sireSireDam, nested(sireNode, "sire", "dam"), nested(rec(ped.ss), "dam"), nested(rec(ped.generations), "ssd")),
+    sds: pick(ped.sds, ped.sireDamSire, nested(sireNode, "dam", "sire"), nested(rec(ped.sd), "sire"), nested(rec(ped.generations), "sds")),
+    sdd: pick(ped.sdd, ped.sireDamDam, nested(sireNode, "dam", "dam"), nested(rec(ped.sd), "dam"), nested(rec(ped.generations), "sdd")),
+    dss: pick(ped.dss, ped.damSireSire, nested(damNode, "sire", "sire"), nested(rec(ped.ds), "sire"), nested(rec(ped.generations), "dss")),
+    dsd: pick(ped.dsd, ped.damSireDam, nested(damNode, "sire", "dam"), nested(rec(ped.ds), "dam"), nested(rec(ped.generations), "dsd")),
+    dds: pick(ped.dds, ped.damDamSire, nested(damNode, "dam", "sire"), nested(rec(ped.dd), "sire"), nested(rec(ped.generations), "dds")),
+    ddd: pick(ped.ddd, ped.damDamDam, nested(damNode, "dam", "dam"), nested(rec(ped.dd), "dam"), nested(rec(ped.generations), "ddd")),
   };
 }
 
@@ -217,9 +217,11 @@ function parseRaceRecord(source: Record<string, unknown>): CatalogRaceRecord | n
 }
 
 function parseSireSummary(source: Record<string, unknown>): string {
-  const raw = source.sireSummary ?? source.sireNote ?? source.sireParagraph;
+  const family = rec(source.catalogFamily);
+  const stallion = rec(source.stallion);
+  const raw = source.sireSummary ?? source.sireNote ?? source.sireParagraph ?? family?.sireSummary;
   if (typeof raw === "string") return raw.trim();
-  const row = rec(raw) ?? rec(source.sire);
+  const row = rec(raw) ?? stallion ?? rec(source.sire);
   if (!row) return "";
   return firstText(row.summary, row.text, row.note, row.paragraph, row.record);
 }
@@ -250,17 +252,22 @@ function produceRow(value: unknown): CatalogProduce | null {
 
 function parseProduce(source: Record<string, unknown>): { firstDamName: string; produce: CatalogProduce[] } {
   const dam = rec(source.firstDam) ?? rec(source.damProduce) ?? rec(source.firstDamProduce) ?? rec(source.produce);
-  const list = Array.isArray(source.produce)
+  const family = rec(source.catalogFamily);
+  const list = Array.isArray(source.produce) && source.produce.length
     ? source.produce
-    : Array.isArray(source.siblings)
+    : Array.isArray(source.siblings) && source.siblings.length
       ? source.siblings
-      : Array.isArray(dam?.produce)
-        ? dam!.produce
-        : Array.isArray(dam?.foals)
-          ? dam!.foals
-          : Array.isArray(dam?.siblings)
-            ? dam!.siblings
-            : [];
+      : Array.isArray(family?.damProduce)
+        ? family!.damProduce
+        : Array.isArray(dam?.produce)
+          ? dam!.produce
+          : Array.isArray(dam?.foals)
+            ? dam!.foals
+            : Array.isArray(dam?.siblings)
+              ? dam!.siblings
+              : Array.isArray(source.produce)
+                ? source.produce
+                : [];
   return {
     firstDamName: firstText(dam?.name, dam?.dam, source.dam, rec(source.pedigree)?.dam, source.firstDamName),
     produce: list.map(produceRow).filter((row): row is CatalogProduce => !!row),
@@ -308,7 +315,17 @@ function parseSales(source: Record<string, unknown>): CatalogSale[] {
 function pageSource(body: unknown): Record<string, unknown> | null {
   const root = rec(body);
   if (!root) return null;
-  return rec(root.page) ?? rec(root.catalogPage) ?? rec(root.catalog) ?? rec(root.data) ?? root;
+  const page = rec(root.page) ?? rec(root.catalogPage) ?? rec(root.catalog) ?? rec(root.data) ?? root;
+  const data = rec(page.catalogData) ?? rec(page.catalog_data);
+  if (!data) return page;
+  return {
+    ...data,
+    horseId: firstText(data.horseId, page.horseKey, page.horseId, root.horseId),
+    horseName: firstText(data.horseName, page.horseName, data.name),
+    name: firstText(data.name, data.horseName, page.horseName),
+    officialPdfUrl: data.officialPdfUrl ?? page.officialPdfUrl ?? root.officialPdfUrl,
+    generatedAt: firstText(data.generatedAt, page.generatedAt, page.updatedAt),
+  };
 }
 
 function looksLikePage(source: Record<string, unknown>): boolean {

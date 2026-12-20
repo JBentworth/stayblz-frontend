@@ -212,10 +212,34 @@ test("the race briefing page lists published races when nothing was opened from 
 
 test("entries and results opens the brief from the race already on the row", async ({ page }) => {
   const runs = await install(page, true);
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/stayblz-data");
+    await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
+    const brief = page.locator(".sd-ff-race-card").getByRole("button", { name: "AI Race Briefing" });
+    await expect(brief).toBeVisible();
+    await expect(brief).toContainText("AI Briefing");
+    const box = await page.evaluate(() => {
+      const doc = document.documentElement;
+      const button = document.querySelector(".sd-ff-race .ai-launch.is-brief");
+      const card = button?.closest(".sd-ff-race-card");
+      const rect = button?.getBoundingClientRect();
+      const cardRect = card?.getBoundingClientRect();
+      return {
+        overflow: doc.scrollWidth - doc.clientWidth,
+        height: rect?.height ?? 0,
+        inside: !!(rect && cardRect && rect.left >= cardRect.left - 0.5 && rect.right <= cardRect.right + 0.5 && rect.top >= cardRect.top - 0.5 && rect.bottom <= cardRect.bottom + 0.5),
+      };
+    });
+    expect(box.overflow).toBeLessThanOrEqual(1);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.inside).toBeTruthy();
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/stayblz-data");
-  await page.getByRole("button", { name: "United States Remington Park" }).click();
+  await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
   await page.getByRole("button", { name: "AI Race Briefing" }).click();
+  await expect(page.getByRole("dialog", { name: "Race Briefing" })).toBeVisible();
   const dialog = page.getByRole("dialog", { name: "Race Briefing" });
   await expect(dialog.locator("input, textarea")).toHaveCount(0);
   await expect(dialog.getByText("Maiden Claiming · Remington Park · Race 1 · 2026-12-18")).toBeVisible();
@@ -229,18 +253,6 @@ test("entries and results opens the brief from the race already on the row", asy
     mode: "pre_race",
     form: { raceName: "Maiden Claiming", distance: "6f", raceClass: "Maiden Claiming", runners: 8, surface: "Dirt" },
   });
-  const box = await page.evaluate(() => {
-    const doc = document.documentElement;
-    const chip = document.querySelector(".ai-launch.is-chip");
-    const rect = chip?.getBoundingClientRect();
-    return {
-      overflow: doc.scrollWidth - doc.clientWidth,
-      chip: rect ? { width: rect.width, height: rect.height } : null,
-    };
-  });
-  expect(box.overflow).toBeLessThanOrEqual(1);
-  expect(box.chip?.width).toBeGreaterThanOrEqual(44);
-  expect(box.chip?.height).toBeGreaterThanOrEqual(44);
 });
 
 test("a structured briefing shows overview, order, runners, connections, bets, and disclosure", async ({ page }) => {
@@ -248,7 +260,7 @@ test("a structured briefing shows overview, order, runners, connections, bets, a
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
     await page.goto("/stayblz-data");
-    await page.getByRole("button", { name: "United States Remington Park" }).click();
+    await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
     await page.getByRole("button", { name: "AI Race Briefing" }).click();
     const dialog = page.getByRole("dialog", { name: "Race Briefing" });
     await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
@@ -286,7 +298,7 @@ test("the race detail briefing button opens the same structured drawer", async (
   await install(page, true, structuredBrief, "dark");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/stayblz-data");
-  await page.getByRole("button", { name: "United States Remington Park" }).click();
+  await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
   await page.getByRole("button", { name: /Maiden Claiming/ }).click();
   await page.getByRole("dialog", { name: "Remington Park race 1" }).getByRole("button", { name: "AI Race Briefing" }).click();
   const dialog = page.getByRole("dialog", { name: "Race Briefing" });

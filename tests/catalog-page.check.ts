@@ -51,6 +51,49 @@ test("a saved catalog page keeps only names and records that are on file", () =>
   assert.equal(pedigreeHasNames(page!.pedigree), true);
 });
 
+test("a backend catalogPage row reads catalogData, generations, and siblings", () => {
+  const page = parseHorseCatalogPage(HORSE, {
+    exists: true,
+    catalogPage: {
+      id: "page-1",
+      horseKey: HORSE,
+      horseName: "Catalog Page Star",
+      officialPdfUrl: "https://www.keeneland.com/hips/12.pdf",
+      generatedAt: "2026-12-20T03:00:00.000Z",
+      catalogData: {
+        horseName: "Catalog Page Star",
+        foalingYear: 2022,
+        color: "bay",
+        sex: "filly",
+        breeder: "Real Breeder",
+        pedigree: {
+          sire: "Real Sire",
+          dam: "Real Dam",
+          broodmareSire: "Real Damsire",
+          sireSire: "Grandsire",
+          sireDam: "Sire Dam",
+          generations: { sss: "Great Grandsire", ddd: "Third Dam" },
+        },
+        raceRecord: null,
+        siblings: [{ name: "Catalog Page Sib", foalingYear: 2020, sex: "colt", sire: "Other Sire" }],
+        produce: [],
+        sales: [{ sale: "Keeneland September 2022", hip: "12", date: "2022-09-12", consignor: "Lane Farm" }],
+      },
+    },
+  });
+  assert.equal(page?.name, "Catalog Page Star");
+  assert.equal(page?.pedigree.sire.name, "Real Sire");
+  assert.equal(page?.pedigree.ss.name, "Grandsire");
+  assert.equal(page?.pedigree.sss.name, "Great Grandsire");
+  assert.equal(page?.pedigree.ds.name, "Real Damsire");
+  assert.equal(page?.pedigree.ddd.name, "Third Dam");
+  assert.equal(page?.firstDamName, "Real Dam");
+  assert.equal(page?.produce[0]?.name, "Catalog Page Sib");
+  assert.equal(page?.sales[0]?.hip, "12");
+  assert.equal(page?.officialPdfUrl, "https://www.keeneland.com/hips/12.pdf");
+  assert.equal(page?.raceRecord, null);
+});
+
 test("unknown pedigree cells stay blank and a javascript URL is dropped", () => {
   const page = parseHorseCatalogPage(HORSE, {
     name: "Quiet Filly",

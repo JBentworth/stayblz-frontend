@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { Icon } from "../community/ui";
+import { formfavShareId } from "../../share/horseLinks";
 import { dateLabel, ordinal } from "../racing/format";
 import { DetailShell, DetailState, useDetail } from "./detail";
 import { formFav, type HorseRow, type HorseStart, type IndexCode, type ListMeta, type ListPage, type PersonRow, type RaceWhere } from "./formfavApi";
@@ -218,6 +220,30 @@ function HorseCard({ horse, onOpen }: { horse: HorseRow; onOpen: () => void }) {
 export const whereOf = (s: HorseStart): RaceWhere | null =>
   s.raceNumber === null ? null : { date: s.date, code: s.code, tz: s.timezone, track: s.slug, race: s.raceNumber, country: s.country };
 
+export type HorseCardFacts = {
+  sire?: string | null;
+  dam?: string | null;
+  jockey?: string | null;
+  trainer?: string | null;
+  form?: string | null;
+};
+
+function horsePageHref(name: string, code: IndexCode, trainer?: string | null) {
+  return `/h/${formfavShareId({
+    code,
+    name,
+    breed: code === "harness" ? "Harness" : "Thoroughbred",
+    trainer: trainer ?? "",
+  })}`;
+}
+
+function pedigreeLine(card?: HorseCardFacts | null) {
+  const sire = card?.sire?.trim() || "";
+  const dam = card?.dam?.trim() || "";
+  if (sire && dam) return `${sire} × ${dam}`;
+  return sire || dam || "";
+}
+
 /** One race-data horse: its US/Canada starts and entries in the window, and FormFav career stats. */
 export function HorseDialog({
   name,
@@ -225,6 +251,7 @@ export function HorseDialog({
   onClose,
   onRace,
   extra,
+  card,
 }: {
   name: string;
   code: IndexCode;
@@ -232,11 +259,37 @@ export function HorseDialog({
   onRace: (where: RaceWhere) => void;
   /** Actions shown under the heading (e.g. Track in Virtual Stayblz). */
   extra?: ReactNode;
+  /** Facts already on the race card, used when the horse index has no row yet. */
+  card?: HorseCardFacts | null;
 }) {
-  const { data: horse, error, retry } = useDetail(() => formFav.horse(name, code));
+  const trimmed = name.trim();
+  const { data: horse, error, retry } = useDetail(() => formFav.horse(trimmed, code));
+  const pageLink = (
+    <p className="sd-facts">
+      <Link className="cm-link" to={horsePageHref(horse?.name ?? trimmed, horse?.code ?? code, horse?.trainer ?? card?.trainer)}>
+        Open horse page
+      </Link>
+    </p>
+  );
+  const cardLine = pedigreeLine(card);
+  const cardPeople = [card?.jockey && `Jockey ${card.jockey}`, card?.trainer && `Trainer ${card.trainer}`].filter(Boolean).join(" · ");
   return (
-    <DetailShell label={horse?.name ?? name} onClose={onClose}>
-      {!horse ? (
+    <DetailShell label={horse?.name ?? trimmed} onClose={onClose}>
+      {!horse && card && error ? (
+        <>
+          <header className="sd-detail-head">
+            <span className="sd-track">{codeLabel(code)}</span>
+            <h2>{trimmed}</h2>
+            {cardLine ? <p className="sd-facts">{cardLine}</p> : null}
+            {cardPeople ? <p className="sd-facts">{cardPeople}</p> : null}
+            {card.form ? <p className="sd-facts">Form {card.form}</p> : null}
+            {pageLink}
+            {extra}
+          </header>
+          <h3>Career</h3>
+          <Career name={trimmed} code={code} />
+        </>
+      ) : !horse ? (
         <DetailState error={error} retry={retry} />
       ) : (
         <>
@@ -258,9 +311,19 @@ export function HorseDialog({
                 {horse.archive.places} top 3
               </p>
             )}
-            {(horse.jockey || horse.trainer) && (
-              <p className="sd-facts">{[horse.jockey && `Jockey ${horse.jockey}`, horse.trainer && `Trainer ${horse.trainer}`].filter(Boolean).join(" · ")}</p>
+            {cardLine ? <p className="sd-facts">{cardLine}</p> : null}
+            {(horse.jockey || horse.trainer || card?.jockey || card?.trainer) && (
+              <p className="sd-facts">
+                {[
+                  (horse.jockey || card?.jockey) && `Jockey ${horse.jockey || card?.jockey}`,
+                  (horse.trainer || card?.trainer) && `Trainer ${horse.trainer || card?.trainer}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
             )}
+            {card?.form ? <p className="sd-facts">Form {card.form}</p> : null}
+            {pageLink}
             {extra}
           </header>
           <h3>Starts and entries</h3>

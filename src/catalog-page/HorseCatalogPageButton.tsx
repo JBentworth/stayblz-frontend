@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useFeatures } from "../features/flags";
 import { loadHorseCatalogPage, saveHorseCatalogPage } from "./api";
 import HorseCatalogPageModal from "./HorseCatalogPageModal";
 import type { HorseCatalogPage } from "./model";
@@ -16,6 +17,8 @@ export default function HorseCatalogPageButton({
   signInTo?: string;
   className?: string;
 }) {
+  const flags = useFeatures();
+  const catalogOn = flags.catalogAnyHorse;
   const [exists, setExists] = useState(false);
   const [page, setPage] = useState<HorseCatalogPage | null>(null);
   const [open, setOpen] = useState(false);
@@ -23,7 +26,7 @@ export default function HorseCatalogPageButton({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!signedIn || !horseId) return;
+    if (!catalogOn || !signedIn || !horseId) return;
     const controller = new AbortController();
     setExists(false);
     setPage(null);
@@ -38,7 +41,9 @@ export default function HorseCatalogPageButton({
         if (!controller.signal.aborted) setExists(false);
       });
     return () => controller.abort();
-  }, [horseId, signedIn]);
+  }, [catalogOn, horseId, signedIn]);
+
+  if (!catalogOn) return null;
 
   async function openPage() {
     if (busy) return;

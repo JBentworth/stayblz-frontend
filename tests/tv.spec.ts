@@ -967,3 +967,152 @@ for (const width of [320, 375]) {
     expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
   });
 }
+
+/* ---------- Cast to TV and Live now thumbnails ---------- */
+
+const JPEG = Buffer.from(
+  "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==",
+  "base64",
+);
+
+test("cast: YouTube live opens a frosted popover with Open in YouTube to Cast", async ({ page }) => {
+  await mockTv(page, { status: LIVE_TRACKS, playback: trackPlayback, youtube: YT });
+  await stubYouTube(page);
+  await page.goto("/tv");
+  const bar = page.locator(".tvg-screen-bar");
+  const cast = bar.getByRole("button", { name: "Cast to TV" });
+  await expect(cast).toBeVisible();
+  await expect(bar.getByRole("group", { name: "Volume" })).toBeVisible();
+  await cast.click();
+  const pop = page.getByRole("dialog", { name: "Cast to TV" });
+  await expect(pop).toBeVisible();
+  await expect(pop.getByRole("link", { name: "Open in YouTube to Cast" })).toHaveAttribute("href", "https://www.youtube.com/watch?v=LIVEvideo01");
+  await expect(pop).toContainText("Chrome or Edge");
+  await expect(pop).toContainText("AirPlay or Screen Mirroring");
+  const close = pop.getByRole("button", { name: "Close cast options" });
+  expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await close.click();
+  await expect(pop).toHaveCount(0);
+  await cast.click();
+  await expect(pop).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pop).toHaveCount(0);
+  await cast.click();
+  await expect(pop).toBeVisible();
+  await page.locator(".tvg-hero").click();
+  await expect(pop).toHaveCount(0);
+});
+
+test("cast: a YouTube replay uses the same popover and watch link", async ({ page }) => {
+  await mockTv(page, { youtube: YT });
+  await stubYouTube(page);
+  await page.goto("/tv?yt=all&watch=cJA4RJ5teuw");
+  await page.locator(".tvg-screen-bar").getByRole("button", { name: "Cast to TV" }).click();
+  await expect(page.getByRole("dialog", { name: "Cast to TV" }).getByRole("link", { name: "Open in YouTube to Cast" })).toHaveAttribute(
+    "href",
+    "https://www.youtube.com/watch?v=cJA4RJ5teuw",
+  );
+});
+
+test("cast: HLS AirPlay picker runs when the browser offers it", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __airplay?: number }).__airplay = 0;
+    Object.defineProperty(HTMLMediaElement.prototype, "webkitShowPlaybackTargetPicker", {
+      configurable: true,
+      value: () => {
+        (window as unknown as { __airplay?: number }).__airplay = ((window as unknown as { __airplay?: number }).__airplay ?? 0) + 1;
+      },
+    });
+  });
+  await mockTv(page, {
+    status: { state: "live", title: "Featured card", startsAt: null, featured: true },
+    playback: { status: 200, json: { url: "https://stream.test/live.m3u8", title: "Featured card" } },
+  });
+  await page.route("https://stream.test/**", (route) => route.fulfill({ status: 200, body: "" }));
+  await page.goto("/tv");
+  await expect(page.locator("video.tv-video")).toBeVisible();
+  await page.getByRole("button", { name: "Cast to TV" }).click();
+  expect(await page.evaluate(() => (window as unknown as { __airplay?: number }).__airplay)).toBe(1);
+  await expect(page.getByRole("dialog", { name: "Cast to TV" })).toHaveCount(0);
+});
+
+test("cast: HLS without AirPlay or Remote Playback opens the helpful popover", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, "remote", { configurable: true, get: () => undefined });
+  });
+  await mockTv(page, {
+    status: { state: "live", title: "Featured card", startsAt: null, featured: true },
+    playback: { status: 200, json: { url: "https://stream.test/live.m3u8", title: "Featured card" } },
+  });
+  await page.route("https://stream.test/**", (route) => route.fulfill({ status: 200, body: "" }));
+  await page.goto("/tv");
+  await page.getByRole("button", { name: "Cast to TV" }).click();
+  const pop = page.getByRole("dialog", { name: "Cast to TV" });
+  await expect(pop).toBeVisible();
+  await expect(pop.getByRole("link", { name: "Open in YouTube to Cast" })).toHaveCount(0);
+  await expect(pop).toContainText("Cast to send this Stayblz tab");
+});
+
+test("live now: YouTube thumbnail covers the card, with hq and poster fallbacks", async ({ page }) => {
+  await mockTv(page, { status: LIVE_TRACKS, playback: trackPlayback, youtube: YT });
+  await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
+  await page.route("https://i.ytimg.com/**", (route) => {
+    const url = route.request().url();
+    if (url.includes("/LIVEvideo01/maxresdefault.jpg")) return route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG });
+    if (url.includes("/DMlive00001/maxresdefault.jpg")) return route.fulfill({ status: 404, body: "" });
+    if (url.includes("/DMlive00001/hqdefault.jpg")) return route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG });
+    return route.fulfill({ status: 404, body: "" });
+  });
+  await page.goto("/tv");
+  const liveNow = page.getByRole("region", { name: "Live now" });
+  const alamitos = liveNow.getByRole("button", { name: "Watch live: Los Alamitos" });
+  await expect(alamitos.locator(".tvg-live-thumb")).toHaveAttribute("src", "https://i.ytimg.com/vi/LIVEvideo01/maxresdefault.jpg");
+  await expect(alamitos.locator(".tvg-brand-poster")).toHaveCount(0);
+  const delMar = liveNow.getByRole("button", { name: "Watch live: Del Mar" });
+  await expect(delMar.locator(".tvg-live-thumb")).toHaveAttribute("src", "https://i.ytimg.com/vi/DMlive00001/hqdefault.jpg");
+});
+
+test("live now: missing thumbnails fall back to the branded poster", async ({ page }) => {
+  await mockTv(page, { status: { ...LIVE_TRACKS, live: [{ ...(LIVE_TRACKS.live as { channelId: string }[])[0], videoId: undefined }] }, playback: trackPlayback, youtube: YT });
+  await stubYouTube(page);
+  await page.goto("/tv");
+  await expect(page.getByRole("region", { name: "Live now" }).locator(".tvg-brand-poster")).toContainText("Los Alamitos");
+});
+
+test("live now: a single live track card stays compact on a wide screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockTv(page, { status: { ...LIVE_TRACKS, live: [(LIVE_TRACKS.live as unknown[])[0]] }, playback: trackPlayback, youtube: YT });
+  await stubYouTube(page);
+  await page.goto("/tv");
+  const liveNow = page.getByRole("region", { name: "Live now" });
+  await expect(liveNow).toContainText("1 track is racing live on YouTube");
+  await expect(liveNow.locator(".tvg-card")).toHaveCount(1);
+  await expect(liveNow.locator(".tvg-live-solo-note")).toContainText("Los Alamitos");
+  const section = (await liveNow.boundingBox())!;
+  const card = (await liveNow.locator(".tvg-card").boundingBox())!;
+  expect(card.width).toBeLessThanOrEqual(760);
+  expect(card.width).toBeLessThan(section.width * 0.85);
+  await noOverflow(page);
+});
+
+for (const width of [390, 768, 1280, 1440]) {
+  test(`cast and live now ${width}px: 44px cast target, no overflow, light and dark`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await mockTv(page, { status: LIVE_TRACKS, playback: trackPlayback, youtube: YT });
+    await stubYouTube(page);
+    for (const theme of ["light", "dark"] as const) {
+      await page.addInitScript((value) => localStorage.setItem("stayblz.theme", value), theme);
+      await page.goto("/tv");
+      const cast = page.locator(".tvg-screen-bar").getByRole("button", { name: "Cast to TV" });
+      await expect(cast).toBeVisible();
+      const box = (await cast.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      await noOverflow(page);
+      await cast.click();
+      await expect(page.getByRole("dialog", { name: "Cast to TV" })).toBeVisible();
+      await noOverflow(page);
+      await page.keyboard.press("Escape");
+    }
+  });
+}

@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAiOptional } from "./context";
 import { aiHref, cleanPrefill, type AiResult, type ToolId } from "./contract";
@@ -9,6 +10,7 @@ export default function AiLaunch({
   prefill,
   signedIn = true,
   chip = false,
+  briefing = false,
   onApply,
 }: {
   tool: ToolId;
@@ -17,25 +19,47 @@ export default function AiLaunch({
   signedIn?: boolean;
   /** Icon-only control. The visible label is the accessible name. */
   chip?: boolean;
+  /** Compact labeled pill for a race row. */
+  briefing?: boolean;
   onApply?: (result: AiResult) => void;
 }) {
   const ai = useAiOptional();
   const destination = aiHref(tool, prefill);
-  const mark = <StayblzAiIcon size={chip ? 34 : 28} />;
-  const className = chip ? "ai-launch is-chip" : "ai-launch";
+  const mark = <StayblzAiIcon size={chip ? 34 : briefing ? 22 : 28} />;
+  const className = chip ? "ai-launch is-chip" : briefing ? "ai-launch is-brief" : "ai-launch";
+  const visible = briefing ? "AI Briefing" : label;
+  const stop = (event: MouseEvent) => {
+    event.stopPropagation();
+  };
   if (ai && ai.live !== true) return null;
   if (!ai || !signedIn) {
     return (
-      <Link className={className} to={signedIn ? destination : "/login"} state={signedIn ? undefined : { destination }} aria-label={chip ? label : undefined}>
+      <Link
+        className={className}
+        to={signedIn ? destination : "/login"}
+        state={signedIn ? undefined : { destination }}
+        aria-label={chip || briefing ? label : undefined}
+        onClick={stop}
+        onPointerDown={stop}
+      >
         {mark}
-        {chip ? null : label}
+        {chip ? null : visible}
       </Link>
     );
   }
   return (
-    <button type="button" className={className} aria-label={chip ? label : undefined} onClick={() => ai.openTool(tool, cleanPrefill(prefill), onApply)}>
+    <button
+      type="button"
+      className={className}
+      aria-label={chip || briefing ? label : undefined}
+      onPointerDown={stop}
+      onClick={(event) => {
+        stop(event);
+        ai.openTool(tool, cleanPrefill(prefill), onApply);
+      }}
+    >
       {mark}
-      {chip ? null : label}
+      {chip ? null : visible}
     </button>
   );
 }

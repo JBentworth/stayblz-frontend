@@ -89,6 +89,17 @@ function meetings() {
         races: [
           { number: 1, name: "Maiden Claiming", distance: "6f", raceClass: "MAIDEN CLAIMING", abandoned: false, startTime: soon, timezone: "America/Los_Angeles", runners: 2, purse: 18000, claimingPrice: 16000 },
           { number: 2, name: "Allowance", distance: "1m", raceClass: "ALLOWANCE", abandoned: false, startTime: later, timezone: "America/Los_Angeles", runners: 2, purse: 24000 },
+          ...[3, 4, 5, 6, 7, 8].map((number) => ({
+            number,
+            name: `Race ${number}`,
+            distance: "6f",
+            raceClass: "ALLOWANCE",
+            abandoned: false,
+            startTime: later,
+            timezone: "America/Los_Angeles",
+            runners: 2,
+            purse: 20000,
+          })),
         ],
       },
       {
@@ -208,6 +219,30 @@ test("Entries track cards show Live TV in the header without toggling the card",
   await expect(cardPanel.locator(".tvg-today-race")).toContainText("Allowance");
 });
 
+test("Today's card runner opens a horse profile, even when the horse index misses", async ({ page }) => {
+  await mockApp(page);
+  await page.route("**/api/stayblz-data/formfav/horse**", (route) =>
+    route.fulfill({ status: 404, json: { error: "Not found." } }),
+  );
+  await page.route("**/api/stayblz-data/formfav/search**", (route) =>
+    route.fulfill({ json: { results: [] } }),
+  );
+  await page.goto("/tv?track=Los%20Alamitos");
+  const card = page.locator(".tvg-today");
+  await expect(card.getByRole("link", { name: "Entries & Results" })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Race detail" })).toBeVisible();
+  await card.getByRole("button", { name: "First Runner" }).click();
+  const dialog = page.getByRole("dialog", { name: "First Runner" });
+  await expect(dialog.getByRole("heading", { name: "First Runner", level: 2 })).toBeVisible();
+  await expect(dialog).toContainText("Sire One × Dam One");
+  await expect(dialog).toContainText("Jockey A. Rider");
+  await expect(dialog).toContainText("Trainer B. Trainer");
+  await expect(dialog).toContainText("Form 1-2-3");
+  await expect(dialog.getByRole("link", { name: "Open horse page" })).toHaveAttribute("href", /\/h\/ff_/);
+  await expect(dialog.getByText("Not found.")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
 test("Today's card stays off when the live track has no meeting", async ({ page }) => {
   await mockApp(page);
   await page.route("**/api/stayblz-data/formfav/meetings**", (route) =>
@@ -227,10 +262,34 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
       await expect(page.getByRole("link", { name: "Live on Stayblz TV: Woodbine" }).first()).toBeVisible();
       await noOverflow(page);
       await page.goto("/stayblz-data");
-      await expect(page.locator(".sd-ff-meeting").filter({ hasText: "Los Alamitos" }).getByRole("link", { name: /Live on Stayblz TV/ })).toBeVisible();
+      const liveCard = page.locator(".sd-ff-meeting").filter({ hasText: "Los Alamitos" });
+      const livePill = liveCard.getByRole("link", { name: /Live on Stayblz TV/ });
+      const postTime = liveCard.locator(".sd-ff-head-side .sd-time");
+      await expect(livePill).toBeVisible();
+      await expect(postTime).toBeVisible();
+      const pillBox = (await livePill.boundingBox())!;
+      const timeBox = (await postTime.boundingBox())!;
+      const separated =
+        pillBox.x + pillBox.width <= timeBox.x + 0.5 ||
+        timeBox.x + timeBox.width <= pillBox.x + 0.5 ||
+        pillBox.y + pillBox.height <= timeBox.y + 0.5 ||
+        timeBox.y + timeBox.height <= pillBox.y + 0.5;
+      expect(separated, `Live TV pill overlaps post time at ${width}px ${theme}`).toBeTruthy();
       await noOverflow(page);
       await page.goto("/tv?track=Los%20Alamitos");
       await expect(page.locator(".tvg-today")).toBeVisible();
+      await expect(page.getByRole("tab", { name: "R8" })).toBeVisible();
+      const playerBox = (await page.locator(".tvg-screen").boundingBox())!;
+      const todayBox = (await page.locator(".tvg-today").boundingBox())!;
+      const sideBox = (await page.locator(".tvg-side").boundingBox())!;
+      const r8 = (await page.getByRole("tab", { name: "R8" }).boundingBox())!;
+      expect(todayBox.y, `Today's card sits under the player at ${width}px`).toBeGreaterThanOrEqual(playerBox.y + playerBox.height - 1);
+      expect(r8.x + r8.width, `R8 stays inside Today's card at ${width}px`).toBeLessThanOrEqual(todayBox.x + todayBox.width + 0.5);
+      if (width >= 1280) {
+        expect(todayBox.x).toBeLessThan(sideBox.x);
+        expect(Math.abs(todayBox.x - playerBox.x)).toBeLessThan(2);
+        expect(sideBox.y).toBeLessThan(playerBox.y + playerBox.height);
+      }
       await noOverflow(page);
       const taps = await page.locator(".live-tv-pill, .tvg-today-races button, .tvg-today-actions .tvg-btn").evaluateAll((nodes) =>
         nodes.map((node) => node.getBoundingClientRect().height),

@@ -1,0 +1,377 @@
+/**
+ * Public race-data horse history and career figures.
+ * GET /api/public/racing-horses/history?code=&name=
+ * Missing routes and network failures stay empty so /h/ff_… still renders.
+ */
+const money = (cents: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(cents / 100);
+
+export type StatsWindow = "30-day" | "career" | "none";
+
+export type HorsePhoto = {
+  url: string;
+  credit: string;
+  sourceUrl: string;
+  verifiedMatch: boolean;
+};
+
+export type HorseCareerStats = {
+  starts: number | null;
+  wins: number | null;
+  places: number | null;
+  earnings: string | null;
+};
+
+export type HorseRaceVideo = {
+  youtubeId: string;
+  embedUrl: string;
+  thumbnailUrl: string;
+  title: string;
+  videoKind: "race_replay" | "race_clip";
+  label: string;
+  badge: string;
+  startSeconds: number | null;
+  endSeconds: number | null;
+};
+
+export type HorseHistoryEntry = {
+  status: "Entered" | "Scratched";
+  date: string;
+  track: string;
+  raceNumber: number | null;
+  distance: string;
+  surface: string;
+  post: string;
+};
+
+export type HorseHistoryRace = {
+  id: string;
+  date: string;
+  track: string;
+  raceNumber: number | null;
+  finish: number | null;
+  field: number | null;
+  distance: string;
+  surface: string;
+  raceClass: string;
+  jockey: string;
+  trainer: string;
+  purse: string;
+  claimingPrice: string;
+  video: HorseRaceVideo | null;
+};
+
+export type HorseHistory = {
+  statsWindow: StatsWindow | null;
+  careerStats: HorseCareerStats | null;
+  photo: HorsePhoto | null;
+  upcoming: HorseHistoryEntry | null;
+  races: HorseHistoryRace[];
+  videoCoverageNote: string;
+};
+
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+function rec(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function num(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+
+function pick(row: Record<string, unknown>, keys: string[]): unknown {
+  for (const key of keys) {
+    if (row[key] != null && row[key] !== "") return row[key];
+  }
+  return undefined;
+}
+
+function httpsUrl(value: unknown): string {
+  const raw = text(value);
+  if (!raw) return "";
+  if (raw.startsWith("/api/")) return raw;
+  try {
+    const url = new URL(raw, "https://stayblz-app.com");
+    if (url.protocol === "https:" || url.protocol === "http:") return url.href;
+  } catch {
+    /* Ignore a bad photo or source link. */
+  }
+  return "";
+}
+
+export function parseStatsWindow(value: unknown): StatsWindow | null {
+  const raw = text(value).toLowerCase();
+  if (raw === "30-day" || raw === "30_day" || raw === "window") return "30-day";
+  if (raw === "career") return "career";
+  if (raw === "none") return "none";
+  return null;
+}
+
+export function parseHorsePhoto(value: unknown): HorsePhoto | null {
+  if (typeof value === "string") {
+    const url = httpsUrl(value);
+    return url ? { url, credit: "", sourceUrl: "", verifiedMatch: true } : null;
+  }
+  const row = rec(value);
+  if (!row) return null;
+  const url = httpsUrl(pick(row, ["url", "photoUrl", "src", "href"]));
+  if (!url) return null;
+  const verified = row.verifiedMatch ?? row.verified_match;
+  if (verified === false) return null;
+  return {
+    url,
+    credit: text(pick(row, ["credit", "attribution", "photographer"])),
+    sourceUrl: httpsUrl(pick(row, ["sourceUrl", "source_url", "creditUrl", "credit_url"])),
+    verifiedMatch: verified !== false,
+  };
+}
+
+export function earningsLabel(input: { earningsCents?: unknown; earnings?: unknown; earningsUsd?: unknown }): string | null {
+  const cents = num(input.earningsCents);
+  if (cents != null) return money(cents);
+  const dollars = num(input.earningsUsd ?? input.earnings);
+  if (dollars != null) return money(Math.round(dollars * 100));
+  const label = text(input.earnings);
+  return label || null;
+}
+
+export function parseCareerStats(value: unknown): HorseCareerStats | null {
+  const row = rec(value);
+  if (!row) return null;
+  const starts = num(pick(row, ["starts", "careerStarts", "career_starts"]));
+  const wins = num(pick(row, ["wins", "careerWins", "career_wins"]));
+  const places = num(pick(row, ["places", "top3", "careerPlaces"]));
+  const earnings = earningsLabel({
+    earningsCents: pick(row, ["earningsCents", "earnings_cents"]),
+    earnings: pick(row, ["earnings", "earningsUsd", "earnings_usd"]),
+    earningsUsd: pick(row, ["earningsUsd", "earnings_usd"]),
+  });
+  if (starts == null && wins == null && places == null && !earnings) return null;
+  return { starts, wins, places, earnings };
+}
+
+function youtubeIdFrom(value: unknown): string {
+  const raw = text(value);
+  if (VIDEO_ID.test(raw)) return raw;
+  const match = raw.match(/(?:embed\/|v=|youtu\.be\/|vi\/)([A-Za-z0-9_-]{11})/);
+  return match?.[1] ?? "";
+}
+
+function clipDuration(start: number | null, end: number | null): string {
+  if (start == null || end == null || end <= start) return "";
+  const sec = Math.round(end - start);
+  const m = Math.floor(sec / 60);
+  const s = String(sec % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+function videoKindOf(kind: string, label: string): "race_replay" | "race_clip" {
+  const raw = kind.toLowerCase();
+  if (raw === "race_clip" || raw.includes("clip")) return "race_clip";
+  if (raw === "race_replay" || raw.includes("replay")) return "race_replay";
+  return label.toLowerCase().includes("clip") ? "race_clip" : "race_replay";
+}
+
+function videoBadge(kind: "race_replay" | "race_clip", raceNumber: number | null, start: number | null, end: number | null): string {
+  if (kind !== "race_clip") return "Race replay";
+  const duration = clipDuration(start, end);
+  if (duration) return `Race clip · ${duration}`;
+  if (raceNumber != null) return `Race ${raceNumber} clip`;
+  return "Race clip";
+}
+
+/** Keep clip start/end already baked into embedUrl, and always play through youtube-nocookie. */
+function nocookieEmbed(youtubeId: string, embedUrl: string): string {
+  const fallback = `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&playsinline=1&rel=0`;
+  if (!embedUrl) return fallback;
+  try {
+    const url = new URL(embedUrl, "https://www.youtube-nocookie.com");
+    if (!/(^|\.)youtube(-nocookie)?\.com$/.test(url.hostname) && url.hostname !== "youtu.be") return fallback;
+    url.protocol = "https:";
+    url.hostname = "www.youtube-nocookie.com";
+    if (!url.pathname.includes("/embed/")) url.pathname = `/embed/${youtubeId}`;
+    url.searchParams.set("autoplay", "1");
+    url.searchParams.set("playsinline", "1");
+    url.searchParams.set("rel", "0");
+    return url.toString();
+  } catch {
+    return fallback;
+  }
+}
+
+function secondsFromEmbed(embedUrl: string, key: "start" | "end"): number | null {
+  try {
+    const url = new URL(embedUrl, "https://www.youtube-nocookie.com");
+    return num(url.searchParams.get(key));
+  } catch {
+    return null;
+  }
+}
+
+export function parseRaceVideo(value: unknown, raceNumber: number | null = null): HorseRaceVideo | null {
+  const row = rec(value);
+  if (!row) return null;
+  const rawEmbed = text(pick(row, ["embedUrl", "embed_url", "url"]));
+  const youtubeId = youtubeIdFrom(pick(row, ["youtubeId", "youtube_id", "videoId", "id"])) || youtubeIdFrom(rawEmbed);
+  if (!youtubeId) return null;
+  const thumbnail = httpsUrl(pick(row, ["thumbnailUrl", "thumbnail_url", "posterUrl", "poster"])) || `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`;
+  const kind = videoKindOf(text(pick(row, ["videoKind", "video_kind", "kind"])), text(pick(row, ["label"])));
+  const startSeconds = num(pick(row, ["startSeconds", "start_seconds", "start"])) ?? secondsFromEmbed(rawEmbed, "start");
+  const endSeconds = num(pick(row, ["endSeconds", "end_seconds", "end"])) ?? secondsFromEmbed(rawEmbed, "end");
+  const label = text(pick(row, ["label", "title"]));
+  return {
+    youtubeId,
+    embedUrl: nocookieEmbed(youtubeId, rawEmbed),
+    thumbnailUrl: thumbnail,
+    title: text(pick(row, ["title"])) || label || (kind === "race_clip" ? "Race clip" : "Race replay"),
+    videoKind: kind,
+    label,
+    badge: videoBadge(kind, raceNumber, startSeconds, endSeconds),
+    startSeconds,
+    endSeconds,
+  };
+}
+
+function moneyField(row: Record<string, unknown>, keys: string[], centKeys: string[] = []): string {
+  const cents = num(pick(row, centKeys));
+  if (cents != null && cents > 0) return money(cents);
+  const amount = num(pick(row, keys));
+  if (amount != null && amount > 0) return money(Math.round(amount * 100));
+  const label = text(pick(row, keys));
+  return label && label !== "0" ? label : "";
+}
+
+function postLabel(row: Record<string, unknown>): string {
+  const raw = text(pick(row, ["post", "postTime", "post_time", "startTime", "start_time", "postTimeUtc", "post_time_utc"]));
+  return raw;
+}
+
+function entryStatus(row: Record<string, unknown>): "Entered" | "Scratched" {
+  if (row.scratched === true || row.scratch === true) return "Scratched";
+  const status = text(pick(row, ["status", "entryStatus", "entry_status"])).toLowerCase();
+  if (status.includes("scratch")) return "Scratched";
+  return "Entered";
+}
+
+export function parseHistoryEntry(value: unknown): HorseHistoryEntry | null {
+  const row = rec(value);
+  if (!row) return null;
+  const track = text(pick(row, ["track", "trackName", "track_name"]));
+  const raceNumber = num(pick(row, ["raceNumber", "race_number", "race"]));
+  const date = text(pick(row, ["date", "raceDate", "race_date"]));
+  if (!track && raceNumber == null && !date) return null;
+  return {
+    status: entryStatus(row),
+    date,
+    track,
+    raceNumber,
+    distance: text(pick(row, ["distance", "distanceLabel", "distance_label"])),
+    surface: text(pick(row, ["surface"])),
+    post: postLabel(row),
+  };
+}
+
+export function parseHistoryRace(value: unknown, index: number): HorseHistoryRace | null {
+  const row = rec(value);
+  if (!row) return null;
+  const date = text(pick(row, ["date", "raceDate", "race_date"]));
+  const track = text(pick(row, ["track", "trackName", "track_name"]));
+  const raceNumber = num(pick(row, ["raceNumber", "race_number", "race"]));
+  if (!date && !track && raceNumber == null) return null;
+  return {
+    id: text(pick(row, ["id", "raceId", "race_id"])) || `${date}-${track}-${raceNumber ?? index}`,
+    date,
+    track,
+    raceNumber,
+    finish: num(pick(row, ["finish", "position", "finishPosition", "finish_position", "place"])),
+    field: num(pick(row, ["field", "fieldSize", "field_size", "runners"])),
+    distance: text(pick(row, ["distance", "distanceLabel", "distance_label"])),
+    surface: text(pick(row, ["surface"])),
+    raceClass: text(pick(row, ["class", "raceClass", "race_class", "raceName", "race_name"])),
+    jockey: text(pick(row, ["jockey", "jockeyName", "jockey_name"])),
+    trainer: text(pick(row, ["trainer", "trainerName", "trainer_name"])),
+    purse: moneyField(row, ["purse", "purseAmount", "purseUsd", "purse_usd"], ["purseCents", "purse_cents"]),
+    claimingPrice: moneyField(row, ["claimingPrice", "claiming_price", "claim"], ["claimingPriceCents", "claiming_price_cents"]),
+    video: parseRaceVideo(row.video ?? row.replay, raceNumber),
+  };
+}
+
+function list(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+export function parseHorseHistory(body: unknown): HorseHistory | null {
+  const root = rec(body);
+  if (!root) return null;
+  const horse = rec(root.horse) ?? root;
+  const races = list(root.races ?? root.pastRaces ?? root.past_races ?? root.history ?? root.starts ?? horse.races)
+    .map((row, index) => parseHistoryRace(row, index))
+    .filter((row): row is HorseHistoryRace => !!row);
+  const upcoming =
+    parseHistoryEntry(root.upcoming ?? root.nextEntry ?? root.next_entry ?? root.today ?? root.entry ?? horse.upcoming ?? horse.nextEntry) ||
+    list(root.entries ?? horse.entries).map(parseHistoryEntry).find((row) => !!row) ||
+    null;
+  return {
+    statsWindow: parseStatsWindow(root.statsWindow ?? horse.statsWindow),
+    careerStats: parseCareerStats(root.careerStats ?? root.career_stats ?? horse.careerStats),
+    photo: parseHorsePhoto(root.photo ?? horse.photo),
+    upcoming,
+    races,
+    videoCoverageNote: text(root.videoCoverageNote ?? root.video_coverage_note ?? horse.videoCoverageNote),
+  };
+}
+
+function emptyCount(value: number | null): boolean {
+  return value == null || value === 0;
+}
+
+function emptyEarnings(value: string | null): boolean {
+  if (!value) return true;
+  return /^\$?0(?:\.0+)?$/.test(value.replace(/,/g, ""));
+}
+
+/** Header Starts / Wins / Earnings: career figures when the window is empty, otherwise an em dash instead of a fake 0. */
+export function resolveHeaderStats(
+  horse: {
+    starts: number | null;
+    wins: number | null;
+    earnings: string | null;
+    statsWindow: StatsWindow | null;
+    careerStats: HorseCareerStats | null;
+  },
+  history: HorseHistory | null,
+): { starts: string; wins: string; earnings: string } {
+  const window = history?.statsWindow ?? horse.statsWindow;
+  const career = history?.careerStats ?? horse.careerStats;
+  const preferCareer = window === "none" || emptyCount(horse.starts) || emptyCount(horse.wins) || emptyEarnings(horse.earnings);
+  const starts = preferCareer && career?.starts != null ? career.starts : horse.starts;
+  const wins = preferCareer && career?.wins != null ? career.wins : horse.wins;
+  const earnings = preferCareer && career?.earnings ? career.earnings : horse.earnings;
+  const unknown = (value: number | null, fallback: number | null | undefined) => {
+    if (value == null) return "—";
+    if (window === "none" && fallback == null) return "—";
+    if (value === 0 && fallback == null && window !== "career" && window !== "30-day") return "—";
+    return value.toLocaleString("en-US");
+  };
+  return {
+    starts: unknown(starts, career?.starts),
+    wins: unknown(wins, career?.wins),
+    earnings: !earnings || (emptyEarnings(earnings) && window === "none" && !career?.earnings) || (emptyEarnings(earnings) && window == null && !career?.earnings)
+      ? "—"
+      : earnings,
+  };
+}
+
+export function finishField(race: HorseHistoryRace): string {
+  if (race.finish == null && race.field == null) return "";
+  if (race.finish != null && race.field != null) return `${race.finish} / ${race.field}`;
+  if (race.finish != null) return String(race.finish);
+  return `Field ${race.field}`;
+}
