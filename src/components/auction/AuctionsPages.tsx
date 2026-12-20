@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
 import { zoneDateInput } from "../../appTime";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useAuth } from "../../auth";
-import { useWorkspace } from "../../workspace";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { LightCatalog } from "./LightCatalog";
-import { ShortlistWizard } from "./ShortlistWizard";
-import { dollars, shortlistApi, type WorkbookSummary } from "./shortlistApi";
-import "./shortlist.css";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
 import LoadNotice from "../load/LoadNotice";
 import { MEETINGS_TIMEOUT_MS, runTimed, useTimedLoad } from "../load/useTimedLoad";
@@ -78,190 +73,6 @@ function tabFor(value: string | null, available: Set<string>): CatalogBreed | "u
   if (available.has("thoroughbred")) return "thoroughbred";
   if (available.has("quarter_horse")) return "quarter_horse";
   return "unrecorded";
-}
-
-const PREVIEW_TABS = [
-  {
-    id: "shortlist",
-    label: "Shortlist",
-    heads: ["Hip", "Horse", "Sire", "Dam"],
-    rows: [
-      ["12", "Example Star", "Example Sire", "Example Dam"],
-      ["18", "Example Moon", "Example Sire", "Example Moon Dam"],
-      ["41", "Example Jet", "Example Dash", "Example Melody"],
-    ],
-  },
-  {
-    id: "session",
-    label: "By Session",
-    heads: ["Session", "Hip", "Horse", "Sire"],
-    rows: [
-      ["Book 1", "12", "Example Star", "Example Sire"],
-      ["Book 1", "18", "Example Moon", "Example Sire"],
-      ["Book 2", "41", "Example Jet", "Example Dash"],
-    ],
-  },
-  {
-    id: "notes",
-    label: "Ring Notes",
-    heads: ["Hip", "Horse", "Note"],
-    rows: [
-      ["12", "Example Star", "Watch the walk. Your cap goes here."],
-      ["18", "Example Moon", "Full sister on the page. Note stays yours."],
-      ["41", "Example Jet", "Book 2. No price is filled in."],
-    ],
-  },
-] as const;
-
-function ShortlistDemo({ signedIn, onBuild, loginTo }: { signedIn: boolean; onBuild: () => void; loginTo: string }) {
-  const [tab, setTab] = useState<(typeof PREVIEW_TABS)[number]["id"]>("shortlist");
-  const current = PREVIEW_TABS.find((item) => item.id === tab) ?? PREVIEW_TABS[0];
-  return (
-    <section className="sl-demo gx-glass" aria-labelledby="sl-demo-title">
-      <p className="sl-kicker">Sale-Day Shortlist · $49</p>
-      <h2 id="sl-demo-title">A workbook for the sales ring</h2>
-      <p>Pick a sale and your criteria. Stayblz writes a multi-tab .xlsx: shortlisted hips, session order, sire and dam from the catalog, and a notes column for your bids.</p>
-      <p className="sl-demo-badge">Example preview</p>
-      <div className="sl-tabs" role="tablist" aria-label="Workbook preview">
-        {PREVIEW_TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={tab === item.id ? "is-on" : undefined}
-            onClick={() => setTab(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      <div className="sl-preview" role="tabpanel">
-        <table key={current.id}>
-          <thead>
-            <tr>{current.heads.map((head) => <th key={head}>{head}</th>)}</tr>
-          </thead>
-          <tbody>
-            {current.rows.map((row, rowIndex) => (
-              <tr key={`${current.id}-${rowIndex}`}>
-                {row.map((cell, index) => <td key={`${current.id}-${rowIndex}-${index}`}>{cell}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {signedIn ? (
-        <button type="button" className="btn btn-primary" onClick={onBuild}>Build Sale-Day Shortlist · $49</button>
-      ) : (
-        <Link className="btn btn-primary" to="/login" state={{ destination: loginTo }}>Build Sale-Day Shortlist · $49</Link>
-      )}
-    </section>
-  );
-}
-
-function ShortlistLaunch({
-  sales,
-  saleId,
-  demo = false,
-  hideCta = false,
-  starredHipIds = [],
-  sexes = [],
-  opened = false,
-  onOpened,
-}: {
-  sales: { id: string; name: string }[];
-  saleId?: string;
-  demo?: boolean;
-  hideCta?: boolean;
-  starredHipIds?: string[];
-  sexes?: string[];
-  opened?: boolean;
-  onOpened?: (open: boolean) => void;
-}) {
-  const { user } = useAuth();
-  const { active } = useWorkspace();
-  const navigate = useNavigate();
-  const [books, setBooks] = useState<WorkbookSummary[] | null>(null);
-  const [booksError, setBooksError] = useState(false);
-  const [booksTry, setBooksTry] = useState(0);
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (opened) setOpen(true);
-  }, [opened]);
-  function closeWizard() {
-    setOpen(false);
-    onOpened?.(false);
-  }
-  const [note, setNote] = useState("");
-  const here = saleId ? `/auctions/${encodeURIComponent(saleId)}` : "/auctions";
-  const choices = sales.filter((sale) => sale.id);
-  useEffect(() => {
-    if (!user) {
-      setBooks([]);
-      setBooksError(false);
-      return;
-    }
-    const controller = new AbortController();
-    setBooks(null);
-    setBooksError(false);
-    shortlistApi.list(saleId, active?.id, controller.signal).then((body) => {
-      if (!controller.signal.aborted) setBooks(body.workbooks ?? []);
-    }).catch((error: unknown) => {
-      if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) return;
-      if (!controller.signal.aborted) {
-        setBooks(null);
-        setBooksError(true);
-      }
-    });
-    return () => controller.abort();
-  }, [user, saleId, active?.id, booksTry]);
-  return (
-    <section className="sl-launch" aria-label="Sale-Day Shortlist">
-      {!hideCta && (demo ? (
-        <ShortlistDemo signedIn={!!user} onBuild={() => setOpen(true)} loginTo={here} />
-      ) : user ? (
-        <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>Build Sale-Day Shortlist · $49</button>
-      ) : (
-        <Link className="btn btn-primary" to="/login" state={{ destination: here }}>Build Sale-Day Shortlist · $49</Link>
-      ))}
-      <div>
-        <p className="sl-kicker">My Workbooks</p>
-        {booksError && (
-          <div className="auc-books-error gx-glass" role="alert">
-            <p>Sale workbooks could not be loaded.</p>
-            <button type="button" className="btn btn-quiet" onClick={() => setBooksTry((n) => n + 1)}>Retry</button>
-          </div>
-        )}
-        {books && books.length === 0 && !booksError && <p className="auc-empty">No sale workbooks yet.</p>}
-        <ul className="sl-books">
-          {(books ?? []).map((book) => (
-            <li key={book.id}>
-              <Link className="sl-book gx-glass" to={`/auctions/workbooks/${encodeURIComponent(book.id)}`}>
-                <strong>{book.title}</strong>
-                <span>{book.buyerProfileLabel} · {book.kpis.totalPicks} picks · Hammer {dollars(book.kpis.totalHammerSpentCents)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-      {note && <p role="status">{note}</p>}
-      {open && (
-        <ShortlistWizard
-          sales={choices.length ? choices : saleId ? [{ id: saleId, name: "This sale" }] : []}
-          saleId={saleId}
-          returnPath={here}
-          stableId={active?.id}
-          starredHipIds={starredHipIds}
-          sexes={sexes}
-          onClose={closeWizard}
-          onCreated={(id, catalogNote) => {
-            setNote(catalogNote);
-            navigate(`/auctions/workbooks/${encodeURIComponent(id)}`);
-          }}
-        />
-      )}
-    </section>
-  );
 }
 
 function HouseContact({ sale }: { sale: AuctionSale }) {
@@ -380,7 +191,6 @@ export function AuctionsBrowse() {
           </span>
         </Link>
       )}
-      <ShortlistLaunch demo sales={sales.filter(shownSale).map((sale) => ({ id: sale.id, name: textOf(sale.name) || "Untitled sale" }))} />
       {example && (
         <ExampleNote>
           Example sales. These two sales are sample data so the page can be reviewed before auction records are loaded.
@@ -464,8 +274,6 @@ export function SaleHips() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
-  const [upgrade, setUpgrade] = useState(false);
-  const [starred, setStarred] = useState<string[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -568,18 +376,6 @@ export function SaleHips() {
               return copy;
             }, { replace: true });
           }}
-          onUpgrade={() => setUpgrade(true)}
-          onPicksChange={setStarred}
-        />
-      )}
-      {!missing && (
-        <ShortlistLaunch
-          hideCta
-          sales={sale ? [{ id: sale.id, name: textOf(sale.name) || title }] : []}
-          saleId={sale?.id || saleId}
-          starredHipIds={starred}
-          opened={upgrade}
-          onOpened={setUpgrade}
         />
       )}
       {sale && <HouseContact sale={sale} />}

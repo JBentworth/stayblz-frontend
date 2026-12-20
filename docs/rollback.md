@@ -2,7 +2,11 @@
 
 ## AI Race Briefing handicapping view
 
-Added 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. The race-row sparkle and the Race Detail AI Race Briefing button still open the same Stayblz AI drawer. When the briefing response includes `raceOverview`, `projectedOrder`, `runners`, or `betStructures`, the drawer shows that structured card. Trainer and jockey win/ITM badges appear only when those stats are on file. Each runner card shows Breeding & Family from `runner.bloodstock` only when those fields are populated. An AI track-record strip appears only when `modelTrackRecord.gradedRaces` is greater than 0. Older `summary` / `sections` answers still render. The disclosure footer uses `response.disclosure`, or the entertainment-only fallback. There is no schema. To take it down, revert this pull request. Main before this update is `18464935d0b84d77aec1b82d86d4e9b2cc780f89`.
+Added 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`, then merged with main `eb700da8ee267419ced6261fc032917f621956db`. The race-row sparkle and the Race Detail AI Race Briefing button still open the same Stayblz AI drawer. When the briefing response includes `raceOverview`, `projectedOrder`, `runners`, or `betStructures`, the drawer shows that structured card. Trainer and jockey win/ITM badges appear only when those stats are on file. Each runner card shows Breeding & Family from `runner.bloodstock` only when those fields are populated. An AI track-record strip appears only when `modelTrackRecord.gradedRaces` is greater than 0. Older `summary` / `sections` answers still render. The disclosure footer uses `response.disclosure`, or the entertainment-only fallback. The Sale-Day Shortlist removal from main stays in place. There is no schema. To take it down, revert this pull request. Main before this update is `eb700da8ee267419ced6261fc032917f621956db`.
+
+## Remove Sale-Day Shortlist from Auctions & Catalogs
+
+Removed 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. `/auctions` no longer shows the $49 Sale-Day Shortlist card, example preview table, Build button, or My Workbooks. A sale page no longer offers Build Full Shortlist. Sale catalogs, the Upcoming / Live / Past sale list, catalog hips, starring, full-sale filters, sort, and hip detail stay. Old workbook URLs return to `/auctions`. There is no schema. To take it down, revert this pull request. Main before this update is `18464935d0b84d77aec1b82d86d4e9b2cc780f89`.
 
 ## Sale catalog filters
 
