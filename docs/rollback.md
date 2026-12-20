@@ -2,7 +2,11 @@
 
 ## Hip Detail analysis and catalog hero
 
-Added 2026-12-20 on top of main `563561bcea7cebef7691d7b04c6aff3070aa5e39`, then brought up to main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. Hip Detail opens on a hero card with the hip, horse, pedigree, Star, Analyze Hip with AI, and Original PDF. Analyze posts `POST /api/ai/hip-analysis` with the hip facts and the catalog page text already read by pdf.js. If that route is missing, Stayblz AI falls back to `POST /api/ai/barn-copilot` with a prompt for the five bloodstock sections. The draft stays on Hip Detail. Sale Photos, the zoomable catalog page, and the full-sale catalog filters from main stay below. There is no schema. To take it down, revert this pull request. Main before this update is `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. The branch started from `563561bcea7cebef7691d7b04c6aff3070aa5e39`.
+Added 2026-12-20 on top of main `563561bcea7cebef7691d7b04c6aff3070aa5e39`, then brought up to main `eb700da8ee267419ced6261fc032917f621956db`. Hip Detail opens on a hero card with the hip, horse, pedigree, Star, Analyze Hip with AI, and Original PDF. Analyze posts `POST /api/ai/hip-analysis` with the hip facts and the catalog page text already read by pdf.js. If that route is missing, Stayblz AI falls back to `POST /api/ai/barn-copilot` with a prompt for the five bloodstock sections. The draft stays on Hip Detail. Sale Photos, the zoomable catalog page, and the full-sale catalog filters from main stay below. The Sale-Day Shortlist workbook stays off Auctions & Catalogs. There is no schema. To take it down, revert this pull request. Main before this update is `eb700da8ee267419ced6261fc032917f621956db`. The branch started from `563561bcea7cebef7691d7b04c6aff3070aa5e39`.
+
+## Remove Sale-Day Shortlist from Auctions & Catalogs
+
+Removed 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. `/auctions` no longer shows the $49 Sale-Day Shortlist card, example preview table, Build button, or My Workbooks. A sale page no longer offers Build Full Shortlist. Sale catalogs, the Upcoming / Live / Past sale list, catalog hips, starring, full-sale filters, sort, and hip detail stay. Old workbook URLs return to `/auctions`. There is no schema. To take it down, revert this pull request. Main before this update is `18464935d0b84d77aec1b82d86d4e9b2cc780f89`.
 
 ## Sale catalog filters
 
