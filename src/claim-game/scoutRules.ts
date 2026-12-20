@@ -100,21 +100,21 @@ export const SCOUT_PRESETS: { id: string; label: string; rules: Partial<ScoutRul
 const ALL_SEXES: SexRule[] = ["horse_colt", "mare_filly", "gelding"];
 
 /** API labels for each local sex bucket. These are filter names, not credentials. */
-const SEX_API_TOKEN: Record<SexRule, "colt_horse" | "filly_mare" | "gelding"> = {
+const SEX_API_LABEL: Record<SexRule, "colt_horse" | "filly_mare" | "gelding"> = {
   horse_colt: "colt_horse",
   mare_filly: "filly_mare",
   gelding: "gelding",
 };
 
-function sexRuleFromToken(item: unknown): SexRule | null {
-  const token = String(item).trim().toLowerCase().replace(/[\s-]+/g, "_");
-  if (token === "horse_colt" || token === "colt_horse" || token === "horse" || token === "colt" || token === "c" || token === "h") {
+function sexRuleFromLabel(item: unknown): SexRule | null {
+  const label = String(item).trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (label === "horse_colt" || label === "colt_horse" || label === "horse" || label === "colt" || label === "c" || label === "h") {
     return "horse_colt";
   }
-  if (token === "mare_filly" || token === "filly_mare" || token === "mare" || token === "filly" || token === "f" || token === "m" || token === "fm") {
+  if (label === "mare_filly" || label === "filly_mare" || label === "mare" || label === "filly" || label === "f" || label === "m" || label === "fm") {
     return "mare_filly";
   }
-  if (token === "gelding" || token === "g") return "gelding";
+  if (label === "gelding" || label === "g") return "gelding";
   return null;
 }
 
@@ -123,8 +123,8 @@ function selectedSexes(sexes: SexRule[]): SexRule[] {
   return ALL_SEXES.filter((sex) => chosen.includes(sex));
 }
 
-function sexApiTokens(sexes: SexRule[]): Array<"colt_horse" | "filly_mare" | "gelding"> {
-  return selectedSexes(sexes).map((sex) => SEX_API_TOKEN[sex]);
+function sexApiLabels(sexes: SexRule[]): Array<"colt_horse" | "filly_mare" | "gelding"> {
+  return selectedSexes(sexes).map((sex) => SEX_API_LABEL[sex]);
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -170,7 +170,7 @@ export function normalizeScoutRules(value: unknown): ScoutRules {
   const sexesRaw = nested.sexes ?? nested.sex ?? nested.allowedSexes ?? nested.allowed_sexes;
   let sexes: SexRule[] = ALL_SEXES.slice();
   if (Array.isArray(sexesRaw)) {
-    const mapped = sexesRaw.map(sexRuleFromToken).filter((item): item is SexRule => item != null);
+    const mapped = sexesRaw.map(sexRuleFromLabel).filter((item): item is SexRule => item != null);
     if (mapped.length) sexes = ALL_SEXES.filter((sex) => mapped.includes(sex));
   } else if (typeof nested.includeGeldings === "boolean" || typeof nested.include_geldings === "boolean") {
     const include = nested.includeGeldings === true || nested.include_geldings === true;
@@ -220,7 +220,7 @@ export function rulesSummaryChips(rules: ScoutRules): string[] {
 export function rulesBody(rules: ScoutRules): Record<string, unknown> {
   const sexes = selectedSexes(rules.sexes);
   return {
-    allowedSexes: sexApiTokens(sexes),
+    allowedSexes: sexApiLabels(sexes),
     sexes,
     blackType: rules.blackType,
     maxStarts: rules.maxStarts,
@@ -234,7 +234,7 @@ export function rulesQuery(rules: ScoutRules, limit = 20): string {
   const params = new URLSearchParams();
   params.set("limit", String(limit));
   if (!scoutRulesActive(rules)) return params.toString();
-  if (rules.sexes.length && rules.sexes.length < ALL_SEXES.length) params.set("allowedSexes", sexApiTokens(rules.sexes).join(","));
+  if (rules.sexes.length && rules.sexes.length < ALL_SEXES.length) params.set("allowedSexes", sexApiLabels(rules.sexes).join(","));
   if (rules.blackType !== "any") params.set("blackType", rules.blackType);
   if (rules.maxStarts != null) params.set("maxStarts", String(rules.maxStarts));
   if (rules.maxClaimTag != null) params.set("maxClaimPrice", String(rules.maxClaimTag));
@@ -259,11 +259,9 @@ export function writeStoredScoutRules(rules: ScoutRules): void {
       SCOUT_RULES_STORAGE_KEY,
       JSON.stringify({
         sexes,
-        allowedSexes: sexApiTokens(sexes),
         blackType: rules.blackType,
         maxStarts: rules.maxStarts,
         maxClaimTag: rules.maxClaimTag,
-        maxClaimPrice: rules.maxClaimTag,
         maxAge: rules.maxAge,
       }),
     );
