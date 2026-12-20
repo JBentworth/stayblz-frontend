@@ -907,7 +907,7 @@
 .gd-stage-lead { margin-top: 8px; max-width: 46ch; color: var(--gx-text-2); }
 .gd-stage-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
   align-items: start;
   min-width: 0;
@@ -956,7 +956,6 @@
 .gd-entry-when { min-width: 0; max-width: 100%; }
 .gd-entry-when { overflow-wrap: anywhere; }
 .gd-entry-day.is-soon { color: var(--gx-accent); font-weight: 700; }
-.gd-spot-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .gd-spot-card { display: flex; flex-direction: column; gap: 8px; }
 .gd-spot-ai {
   flex-direction: row;
