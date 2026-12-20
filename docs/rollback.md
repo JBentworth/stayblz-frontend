@@ -1,5 +1,9 @@
 # Rollback
 
+## Live on Stayblz TV indicators and Today's card
+
+Added 2026-12-20 on top of main `eb700da8ee267419ced6261fc032917f621956db`. Overview, Entries & Results, and the Stayblz TV nav item show a live pill only when `GET /api/tv/status` reports that track on air. The pill opens `/tv` on that broadcast. While a track is live, `/tv` shows today's Entries & Results card when that meeting is on file. Sale catalog filters and the Auctions shortlist removal from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `eb700da8ee267419ced6261fc032917f621956db`.
+
 ## Remove Sale-Day Shortlist from Auctions & Catalogs
 
 Removed 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. `/auctions` no longer shows the $49 Sale-Day Shortlist card, example preview table, Build button, or My Workbooks. A sale page no longer offers Build Full Shortlist. Sale catalogs, the Upcoming / Live / Past sale list, catalog hips, starring, full-sale filters, sort, and hip detail stay. Old workbook URLs return to `/auctions`. There is no schema. To take it down, revert this pull request. Main before this update is `18464935d0b84d77aec1b82d86d4e9b2cc780f89`.

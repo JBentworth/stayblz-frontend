@@ -1,0 +1,235 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import AiLaunch from "../../ai/AiLaunch";
+import { todayISO } from "../racing/format";
+import { formFav, type IndexCode, type Meeting, type RaceDetail, type RaceWhere } from "../stayblz-data/formfavApi";
+import { RaceDialog } from "../stayblz-data/formfavDialogs";
+import { HorseDialog } from "../stayblz-data/FormFavLists";
+import { RaceMoneyPills } from "../stayblz-data/RaceMoneyPills";
+import { clock } from "../stayblz-data/formfavUi";
+import { usDistance } from "../stayblz-data/usDistance";
+import { morningLineLabel, readRunnerCard } from "../stayblz-data/runnerSheet";
+import { defaultRaceNumber, tracksMatch } from "../../tv/liveBroadcasts";
+import SaddleTowel from "../SaddleTowel";
+import "../stayblz-data/stayblz-data.css";
+import "./today-card.css";
+
+const CODES = ["gallops", "harness", "greyhounds"] as const;
+const ZONES = ["America/New_York", "America/Los_Angeles"] as const;
+const COUNTRIES = ["us", "ca"] as const;
+
+function meetingMatches(meeting: Meeting, track: string) {
+  return tracksMatch(track, meeting.track) || tracksMatch(track, (meeting.slug ?? "").replace(/-/g, " "));
+}
+
+function raceWhere(meeting: Meeting, race: number): RaceWhere | null {
+  if (!meeting.slug) return null;
+  return {
+    date: meeting.date,
+    code: meeting.raceCode,
+    tz: meeting.timezone,
+    track: meeting.slug,
+    race,
+    country: meeting.country ?? "us",
+  };
+}
+
+function pedigree(sire: string | null, dam: string | null) {
+  if (sire && dam) return `${sire} × ${dam}`;
+  return sire || dam || "";
+}
+
+/** Today's Entries & Results card for the live track. Hidden when that track has no meeting on file. */
+export default function TodayCard({ track, title }: { track: string; title?: string | null }) {
+  const day = todayISO();
+  const [meeting, setMeeting] = useState<Meeting | null>(null);
+  const [raceNo, setRaceNo] = useState<number | null>(null);
+  const [detail, setDetail] = useState<RaceDetail | null>(null);
+  const [detailError, setDetailError] = useState(false);
+  const [openRace, setOpenRace] = useState(false);
+  const [horse, setHorse] = useState<{ name: string; code: IndexCode } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setMeeting(null);
+    setRaceNo(null);
+    setDetail(null);
+    formFav
+      .meetings({ from: day, to: day, codes: [...CODES], zones: [...ZONES], countries: [...COUNTRIES] }, controller.signal)
+      .then((body) => {
+        if (controller.signal.aborted) return;
+        const hits = (body.meetings ?? []).filter((row) => row.date === day && meetingMatches(row, track) && row.races.length > 0);
+        const picked = hits.sort((a, b) => b.races.length - a.races.length)[0] ?? null;
+        setMeeting(picked);
+        setRaceNo(picked ? defaultRaceNumber(picked.races) : null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setMeeting(null);
+      });
+    return () => controller.abort();
+  }, [day, track]);
+
+  const selected = meeting?.races.find((race) => race.number === raceNo) ?? null;
+  const where = meeting && raceNo != null ? raceWhere(meeting, raceNo) : null;
+  const horseCode: IndexCode | null = meeting?.raceCode === "gallops" || meeting?.raceCode === "harness" ? meeting.raceCode : null;
+
+  useEffect(() => {
+    if (!where) {
+      setDetail(null);
+      return;
+    }
+    let live = true;
+    setDetail(null);
+    setDetailError(false);
+    formFav
+      .race(where)
+      .then((body) => {
+        if (live) setDetail(body);
+      })
+      .catch(() => {
+        if (live) setDetailError(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [where?.date, where?.track, where?.race, where?.code, where?.country, where?.tz]);
+
+  const runners = detail?.form?.runners ?? [];
+  const heading = selected?.name || detail?.form?.raceName || (raceNo != null ? `Race ${raceNo}` : "Today's card");
+  const post = clock(selected?.startTime ?? detail?.form?.startTime ?? null);
+  const distance = usDistance(selected?.distance ?? detail?.form?.distance ?? null);
+  const conditions = [selected?.raceClass || detail?.form?.raceClass, detail?.form?.condition].filter(Boolean);
+  const entriesHref = `/stayblz-data?from=${encodeURIComponent(day)}&to=${encodeURIComponent(day)}`;
+
+  const raceButtons = useMemo(() => (meeting?.races ?? []).filter((race) => race.number != null), [meeting]);
+
+  if (!meeting || !selected || raceNo == null) return null;
+
+  return (
+    <section className="tvg-today gx-glass" aria-labelledby="tvg-today-title">
+      <header className="tvg-today-head">
+        <p className="tvg-label">Today's card</p>
+        <h2 id="tvg-today-title">{meeting.track ?? track}</h2>
+        {title ? <p className="tvg-today-live">{title}</p> : null}
+      </header>
+
+      <div className="tvg-today-races" role="tablist" aria-label="Races on today's card">
+        {raceButtons.map((race) => (
+          <button
+            key={race.number}
+            type="button"
+            role="tab"
+            aria-selected={race.number === raceNo}
+            className={race.number === raceNo ? "is-on" : undefined}
+            onClick={() => setRaceNo(race.number)}
+          >
+            R{race.number}
+          </button>
+        ))}
+      </div>
+
+      <div className="tvg-today-race">
+        <strong>{heading}</strong>
+        <p className="tvg-today-meta sd-num">
+          {[post, distance, ...conditions].filter(Boolean).join(" · ")}
+        </p>
+        <RaceMoneyPills race={detail?.form ?? selected} />
+      </div>
+
+      <ol className="tvg-today-runners">
+        {runners.length
+          ? runners.map((runner, index) => {
+              const card = readRunnerCard(runner);
+              const name = card.name || runner.name;
+              const line = pedigree(card.sire || runner.sire, card.dam || runner.dam);
+              const connections = [card.jockey || runner.jockey, card.trainer || runner.trainer].filter(Boolean).join(" · ");
+              const ml = morningLineLabel(card.odds);
+              const form = card.form || runner.form;
+              return (
+                <li key={`${card.number ?? runner.number ?? index}-${name ?? "runner"}`} className={runner.scratched ? "is-out" : undefined}>
+                  <SaddleTowel program={card.number ?? runner.number} />
+                  <div className="tvg-today-horse">
+                    {name && horseCode ? (
+                      <button type="button" className="tvg-today-name" onClick={() => setHorse({ name, code: horseCode })}>
+                        {name}
+                      </button>
+                    ) : (
+                      <strong>{name ?? "—"}</strong>
+                    )}
+                    {line ? <small>{line}</small> : null}
+                    {connections ? <small>{connections}</small> : null}
+                    <small className="sd-num">{[ml !== "—" ? `ML ${ml}` : "", form ? `Form ${form}` : ""].filter(Boolean).join(" · ")}</small>
+                    {card.badges.filter((badge) => badge.label).length ? (
+                      <span className="tvg-today-tags">
+                        {card.badges
+                          .filter((badge) => badge.label)
+                          .map((badge) => (
+                            <span key={badge.label!} className="sd-pill">
+                              {badge.label}
+                            </span>
+                          ))}
+                      </span>
+                    ) : null}
+                    {runner.scratched ? <span className="sd-pill is-off">Scratched</span> : null}
+                  </div>
+                </li>
+              );
+            })
+          : (
+            <li className="tvg-today-empty">
+              {detailError ? "This race card is not available right now." : "Loading runners…"}
+            </li>
+          )}
+      </ol>
+
+      <div className="tvg-today-actions">
+        {where ? (
+          <button type="button" className="tvg-btn" onClick={() => setOpenRace(true)}>
+            Race detail
+          </button>
+        ) : null}
+        {meeting.track && raceNo >= 1 ? (
+          <AiLaunch
+            tool="race-briefing"
+            label="AI Race Briefing"
+            prefill={{
+              race: selected.name ?? "",
+              raceNumber: String(raceNo),
+              track: meeting.track,
+              date: meeting.date,
+              distance: selected.distance ?? "",
+              raceClass: selected.raceClass ?? "",
+              source: "stayblz-tv",
+            }}
+          />
+        ) : null}
+        <Link className="tvg-btn" to={entriesHref}>
+          Entries & Results
+        </Link>
+      </div>
+
+      {openRace && where ? (
+        <RaceDialog
+          where={where}
+          onClose={() => setOpenRace(false)}
+          onStats={() => setOpenRace(false)}
+          onHorse={(next) => {
+            setOpenRace(false);
+            setHorse(next);
+          }}
+        />
+      ) : null}
+      {horse ? (
+        <HorseDialog
+          name={horse.name}
+          code={horse.code}
+          onClose={() => setHorse(null)}
+          onRace={() => {
+            setHorse(null);
+            setOpenRace(true);
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}
