@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parseHorseCatalogLookup, parseHorseCatalogPage, pedigreeHasNames } from "../src/catalog-page/model.ts";
 
@@ -92,6 +93,20 @@ test("a backend catalogPage row reads catalogData, generations, and siblings", (
   assert.equal(page?.sales[0]?.hip, "12");
   assert.equal(page?.officialPdfUrl, "https://www.keeneland.com/hips/12.pdf");
   assert.equal(page?.raceRecord, null);
+  assert.equal(page?.built?.bracket.find((row) => row.role === "sire")?.name, "Real Sire");
+  assert.equal(page?.built?.sales[0]?.hip, "12");
+  assert.equal(page?.built?.sections.some((section) => /not on file yet/i.test(section.text)), false);
+  assert.equal(page?.built?.sections.some((section) => section.id === "dam-2"), false);
+});
+
+test("a printed-book built page keeps the book sections and bold spans", () => {
+  const panther = JSON.parse(readFileSync(new URL("./fixtures/panther-built.json", import.meta.url), "utf8"));
+  const page = parseHorseCatalogPage(HORSE, { exists: true, catalogPage: { horseName: "Panther Island", catalogData: panther } });
+  assert.equal(page?.name, "Panther Island");
+  assert.equal(page?.built?.title, "Panther Island");
+  assert.equal(page?.built?.sales[0]?.hip, "98");
+  assert.equal(page?.built?.sections.map((section) => section.id).join(","), "sire,dam-1,dam-2,dam-3,dam-4,footer");
+  assert.equal(page?.built?.sections[0]?.lines?.[0]?.spans?.[0]?.bold, true);
 });
 
 test("unknown pedigree cells stay blank and a javascript URL is dropped", () => {

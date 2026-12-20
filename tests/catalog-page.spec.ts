@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 
 const ART = "/opt/cursor/artifacts";
@@ -11,50 +12,34 @@ const SHARE =
 
 const user = { id: ME, username: "demo", displayName: "Demo Owner", role: "member" };
 
-const savedPage = {
-  exists: true,
-  catalogPage: {
-    id: "page-practical-joke",
-    horseKey: HORSE,
-    horseName: "Practical Joke",
-    officialPdfUrl: "https://www.keeneland.com/sales/catalog-colt.pdf",
-    generatedAt: "2026-12-20T15:00:00.000Z",
-    catalogData: {
-      horseName: "Practical Joke",
-      foalingYear: 2014,
-      color: "Bay",
-      sex: "Horse",
-      country: "Kentucky",
-      breeder: "Whisper Hill",
-      pedigree: {
-        sire: "Into Mischief",
-        dam: "Halo Humor",
-        sireSire: "Harlan's Holiday",
-        sireDam: "Leslie's Lady",
-        damSire: "Distorted Humor",
-        broodmareSire: "Distorted Humor",
-        generations: { ss: "Harlan's Holiday", sd: "Leslie's Lady", ds: "Distorted Humor" },
-      },
-      raceRecord: { starts: 12, wins: 5, places: 2, shows: 1, earnings: 1488358 },
-      sireSummary: "Into Mischief is the sire of this horse. Stayblz lists the race record on file.",
-      siblings: [{ name: "Practical Joke", foalingYear: 2014, sex: "Horse", sire: "Into Mischief" }],
-      produce: [],
-      sales: [{ sale: "Keeneland September", hip: "88", date: "2015-09-15", price: 135000, buyer: "Klaravich Stables", rna: false }],
+const panther = JSON.parse(readFileSync("tests/fixtures/panther-built.json", "utf8"));
+const anonymity = JSON.parse(readFileSync("tests/fixtures/anonymity-built.json", "utf8"));
+
+function savedPage(built: typeof panther, officialPdfUrl: string) {
+  return {
+    exists: true,
+    catalogPage: {
+      id: `page-${built.title}`,
+      horseKey: HORSE,
+      horseName: built.title,
+      officialPdfUrl,
+      generatedAt: "2026-12-20T15:00:00.000Z",
+      catalogData: built,
     },
-  },
-};
+  };
+}
 
 function horse() {
   return {
     id: HORSE,
     ownerId: ME,
-    name: "Practical Joke",
+    name: "Panther Island",
     breed: "Thoroughbred",
     sex: "horse",
     foaledYear: 2014,
     color: "Bay",
-    sire: "Into Mischief",
-    dam: "Halo Humor",
+    sire: "Speightstown",
+    dam: "Holiday Blues",
     status: "retired",
     trainer: "",
     location: "Kentucky",
@@ -98,11 +83,11 @@ async function install(page: Page, catalog: "missing" | "saved", options: { flag
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
     if (path === `/api/horses/${HORSE}/catalog-page` || path === `/api/horses/${RACING}/catalog-page` || path === `/api/horses/${SHARE}/catalog-page`) {
       if (method === "GET") {
-        if (catalog === "saved") return route.fulfill({ json: savedPage });
+        if (catalog === "saved") return route.fulfill({ json: savedPage(panther, "https://www.keeneland.com/sales/catalog-colt.pdf") });
         return route.fulfill({ json: { exists: false, officialPdfUrl: "https://www.keeneland.com/sales/catalog-colt.pdf" } });
       }
       posts.push(route.request().postDataJSON() ?? {});
-      return route.fulfill({ json: savedPage });
+      return route.fulfill({ json: savedPage(panther, "https://www.keeneland.com/sales/catalog-colt.pdf") });
     }
     if (path === `/api/public/racing/horses/${RACING}`) {
       return route.fulfill({
@@ -157,17 +142,26 @@ test("a horse profile generates, opens, refreshes, and prints a saved catalog pa
   await mkdir(ART, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/community/horses/${HORSE}`);
-  await expect(page.getByRole("heading", { name: "Practical Joke" })).toBeVisible();
-  await page.screenshot({ path: `${ART}/catalog-page-profile-1280.png`, fullPage: true, animations: "disabled" });
+  await expect(page.getByRole("heading", { name: "Panther Island" })).toBeVisible();
   await page.getByRole("button", { name: "Catalog Page" }).click();
   const dialog = page.getByRole("dialog", { name: /catalog page/i });
-  await expect(dialog.getByRole("heading", { name: "Practical Joke" })).toBeVisible();
-  await expect(dialog.getByRole("table", { name: "Four-generation pedigree" }).getByText("Into Mischief", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Harlan's Holiday")).toBeVisible();
-  await expect(dialog.getByRole("columnheader", { name: "Starts" })).toBeVisible();
-  await expect(dialog.getByText("$1,488,358")).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "1st Dam — Halo Humor" })).toBeVisible();
-  await expect(dialog.getByText("Keeneland September")).toBeVisible();
+  const sheet = dialog.locator(".sc-built");
+  await expect(sheet.getByRole("heading", { name: "Panther Island" })).toBeVisible();
+  await expect(sheet.getByText("Hip No.")).toBeVisible();
+  await expect(sheet.locator(".sc-hipno strong")).toHaveText("98");
+  await expect(sheet.getByText("Consigned by Eaton Sales, Agent")).toBeVisible();
+  await expect(sheet.getByRole("group", { name: "Three-generation pedigree" }).getByText("Speightstown")).toBeVisible();
+  await expect(sheet.locator("strong", { hasText: "SPEIGHTSTOWN" }).first()).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: /^1st dam/ })).toBeVisible();
+  await expect(sheet.getByText("HOLIDAY BLUES, by Ghostzapper")).toBeVisible();
+  await expect(sheet.getByText("SHARMOON (IRE)")).toBeVisible();
+  await expect(sheet.getByText("Breeders' Cup nominated.")).toBeVisible();
+  await expect(sheet.getByText("KTDF.")).toBeVisible();
+  await expect(dialog.getByRole("columnheader", { name: "Starts" })).toHaveCount(0);
+  await expect(dialog.getByText("not on file yet")).toHaveCount(0);
+  await expect(dialog.getByRole("heading", { name: "Sales history" })).toBeHidden();
+  await expect(dialog.getByText("Stayblz Sales Catalog")).toHaveCount(0);
+  await expect(dialog.getByText(/Generated /)).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Open Official Sale PDF" })).toHaveAttribute("href", "https://www.keeneland.com/sales/catalog-colt.pdf");
   await expect(dialog.getByText("No results")).toHaveCount(0);
   expect(posts).toEqual([{}]);
@@ -181,8 +175,8 @@ test("a horse profile generates, opens, refreshes, and prints a saved catalog pa
   expect(posts[1]).toEqual({ refresh: true });
 
   await page.emulateMedia({ media: "print" });
-  await expect(page.locator(".hcp-sheet")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Practical Joke" })).toBeVisible();
+  await expect(page.locator(".sc-built")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Panther Island" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Print / Save PDF" })).toBeHidden();
   await page.emulateMedia({ media: "screen" });
 });
@@ -194,7 +188,7 @@ test("a catalog page already on file opens from the saved GET", async ({ page })
   const button = page.getByRole("button", { name: "Catalog Page, on file" });
   await expect(button).toBeVisible();
   await button.click();
-  await expect(page.getByRole("dialog", { name: /catalog page/i }).getByRole("table", { name: "Four-generation pedigree" }).getByText("Into Mischief", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /catalog page/i }).locator(".sc-built").getByText("Speightstown").first()).toBeVisible();
   expect(posts).toEqual([]);
   await noOverflow(page, 390);
   await page.screenshot({ path: `${ART}/catalog-page-on-file-390.png`, animations: "disabled" });
@@ -207,18 +201,17 @@ test("empty catalog sections stay honest and racing plus shared horse pages keep
     return route.fulfill({
       json: {
         exists: true,
-        horse: { name: "Practical Joke" },
-        pedigree: { sire: "Into Mischief" },
+        horse: { name: "Panther Island" },
+        pedigree: { sire: "Speightstown" },
       },
     });
   });
   await page.goto(`/community/horses/${HORSE}`);
   await page.getByRole("button", { name: "Catalog Page" }).click();
   const dialog = page.getByRole("dialog", { name: /catalog page/i });
-  await expect(dialog.getByText("Race record and earnings are not on file yet.")).toBeVisible();
-  await expect(dialog.getByText("Sire summary is not on file yet.")).toBeVisible();
-  await expect(dialog.getByText("1st dam produce is not on file yet.")).toBeVisible();
-  await expect(dialog.getByText("Auction and sales history is not on file yet.")).toBeVisible();
+  await expect(dialog.locator(".sc-built").getByText("Speightstown")).toBeVisible();
+  await expect(dialog.getByText("not on file yet")).toHaveCount(0);
+  await expect(dialog.getByRole("columnheader", { name: "Starts" })).toHaveCount(0);
   await expect(dialog.getByText("No results")).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Open Official Sale PDF" })).toHaveCount(0);
 
@@ -232,11 +225,27 @@ test("empty catalog sections stay honest and racing plus shared horse pages keep
 test("the catalog page button stays hidden unless catalogAnyHorse is on", async ({ page }) => {
   await install(page, "saved", { flag: false });
   await page.goto(`/community/horses/${HORSE}`);
-  await expect(page.getByRole("heading", { name: "Practical Joke" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Panther Island" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Catalog Page/ })).toHaveCount(0);
 
   await install(page, "saved", { flag: "true" });
   await page.goto(`/community/horses/${HORSE}`);
-  await expect(page.getByRole("heading", { name: "Practical Joke" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Panther Island" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Catalog Page/ })).toHaveCount(0);
+});
+
+test("an Anonymity catalog page keeps the book race record and produce record", async ({ page }) => {
+  await install(page, "saved");
+  await page.route(`**/api/horses/${HORSE}/catalog-page`, async (route) => {
+    return route.fulfill({ json: savedPage(anonymity, "") });
+  });
+  await page.goto(`/community/horses/${HORSE}`);
+  await page.getByRole("button", { name: "Catalog Page, on file" }).click();
+  const sheet = page.getByRole("dialog", { name: /catalog page/i }).locator(".sc-built");
+  await expect(sheet.getByRole("heading", { name: "Anonymity" })).toBeVisible();
+  await expect(sheet.getByText("HANSEN (c. by Tapit)")).toBeVisible();
+  await expect(sheet.getByText("at 4, unraced;")).toBeVisible();
+  await expect(sheet.getByText("2024 bred to Olympiad.")).toBeVisible();
+  await expect(sheet.getByText("2021 Notoriety, g. by Quality Road.")).toBeVisible();
+  await expect(sheet.getByText("not on file yet")).toHaveCount(0);
 });

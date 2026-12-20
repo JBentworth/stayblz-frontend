@@ -1,8 +1,9 @@
 import { useState } from "react";
 import Modal from "../components/Modal";
 import DialogHead from "../components/ui/DialogHead";
+import { StayblzCatalogSheet } from "../components/auction/StayblzCatalogView";
+import "../components/auction/saleCatalog.css";
 import { saveHorseCatalogPage } from "./api";
-import HorseCatalogPageSheet from "./HorseCatalogPageSheet";
 import type { HorseCatalogPage } from "./model";
 import "./catalog-page.css";
 
@@ -52,7 +53,7 @@ export default function HorseCatalogPageModal({
       </div>
       {error ? <p className="hcp-error" role="alert">{error}</p> : null}
       <div className="hcp-stage">
-        <HorseCatalogPageSheet page={page} />
+        {page.built ? <StayblzCatalogSheet built={page.built} links={false} /> : null}
       </div>
     </Modal>
   );

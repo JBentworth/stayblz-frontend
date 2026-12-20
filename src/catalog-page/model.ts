@@ -1,5 +1,7 @@
 /** Saved Thoroughbred sales-catalog pedigree page from GET/POST /api/horses/:id/catalog-page. */
 
+import type { StayblzBuiltPage } from "../components/auction/saleCatalog";
+
 export type CatalogAncestor = {
   name: string;
   year: string;
@@ -70,6 +72,8 @@ export type HorseCatalogPage = {
   firstDamName: string;
   produce: CatalogProduce[];
   sales: CatalogSale[];
+  /** Printed-book page for StayblzCatalogSheet. Null only when the payload has no horse facts. */
+  built: StayblzBuiltPage | null;
 };
 
 export type HorseCatalogLookup = {
@@ -337,8 +341,104 @@ function looksLikePage(source: Record<string, unknown>): boolean {
     source.firstDam ||
     source.sales ||
     source.salesHistory ||
-    source.generatedAt
+    source.generatedAt ||
+    asBuiltPage(source.built) ||
+    asBuiltPage(source)
   );
+}
+
+function asBuiltPage(value: unknown): StayblzBuiltPage | undefined {
+  const bag = rec(value);
+  if (!bag) return undefined;
+  if (bag.status === "blocked" && firstText(bag.title)) return bag as unknown as StayblzBuiltPage;
+  if ((bag.identity !== "exact" && bag.identity !== "suggested") || !firstText(bag.title)) return undefined;
+  if (!Array.isArray(bag.sections) || !Array.isArray(bag.sales)) return undefined;
+  return bag as unknown as StayblzBuiltPage;
+}
+
+function familyText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  const row = rec(value);
+  if (!row) return "";
+  return firstText(row.text, row.summary, row.paragraph, row.note, row.record);
+}
+
+function bookSection(id: string, label: string, text: string, kind: "lead" | "entry" | "footer" = "lead"): StayblzBuiltPage["sections"][number] | null {
+  const line = text.trim();
+  if (!line) return null;
+  return {
+    id,
+    label,
+    text: line,
+    lines: [{ text: line, caps: false, kind, spans: [{ text: line, bold: false }] }],
+    source: { sourceUrl: "", fetchedAt: "", from: "Stayblz" },
+  };
+}
+
+function saleBits(source: Record<string, unknown>): StayblzBuiltPage["sales"] {
+  const list = Array.isArray(source.sales) ? source.sales : [];
+  return list.flatMap((item) => {
+    const row = rec(item);
+    if (!row) return [];
+    const sale = firstText(row.sale, row.saleName, row.auction, row.house);
+    const hip = firstText(row.hip, row.hipNumber, row.hipNo);
+    const consignor = firstText(row.consignor, row.consignorName);
+    if (!sale && !hip && !consignor) return [];
+    return [{
+      sale,
+      hip,
+      date: firstText(row.date, row.saleDate, row.soldAt),
+      price: firstText(row.price, row.priceLabel, row.result),
+      buyer: firstText(row.buyer, row.buyerName, row.purchaser),
+      consignor,
+      inFoalTo: firstText(row.inFoalTo, row.coveringSire),
+      sourceUrl: safeHttp(row.sourceUrl ?? row.officialPdfUrl ?? row.source_pdf_url),
+      fetchedAt: firstText(row.fetchedAt),
+    }];
+  });
+}
+
+/** Use a printed-book page when the payload has one. Otherwise keep only names and text already on file. */
+export function builtPageFromCatalog(source: Record<string, unknown>, page: Omit<HorseCatalogPage, "built">): StayblzBuiltPage {
+  const existing = asBuiltPage(source.built) ?? asBuiltPage(source.catalogBuilt) ?? asBuiltPage(source);
+  if (existing) return existing;
+  const family = rec(source.catalogFamily);
+  const roles = ["sire", "dam", "ss", "sd", "ds", "dd", "sss", "ssd", "sds", "sdd", "dss", "dsd", "dds", "ddd"] as const;
+  const bracket = roles.flatMap((role) => {
+    const horse = page.pedigree[role];
+    return horse.name ? [{ role, name: horse.name, year: horse.year || undefined }] : [];
+  });
+  const sections = [
+    bookSection("sire", "Sire", familyText(source.sireSummary) || familyText(family?.sireSummary) || page.sireSummary),
+    bookSection("race", "Race record", typeof source.raceRecord === "string" ? source.raceRecord : familyText(source.raceRecordText)),
+    bookSection("dam-1", "1st dam", familyText(family?.damProduce) || familyText(source.firstDamText)),
+    bookSection("produce", "Produce record", familyText(source.produceRecord)),
+    bookSection("footer", "Eligibility", familyText(source.footer) || familyText(source.eligibility), "footer"),
+  ].filter((section): section is StayblzBuiltPage["sections"][number] => !!section);
+  const printed = Array.isArray(source.printed) ? source.printed.map((line) => firstText(line)).filter(Boolean) : undefined;
+  return {
+    identity: "exact",
+    note: "",
+    title: page.name || "Catalog page",
+    header: {
+      name: page.name,
+      sex: page.sex,
+      color: page.color,
+      foaled: page.foalingYear,
+      state: page.bred,
+      printed,
+      bookTitle: firstText(source.bookTitle) || undefined,
+      registration: firstText(source.registration) || undefined,
+      breed: firstText(source.breed).toLowerCase().includes("quarter") ? "QH" : firstText(source.breed) ? "TB" : undefined,
+      sire: page.pedigree.sire.name,
+      dam: page.pedigree.dam.name,
+      source: { sourceUrl: page.officialPdfUrl, fetchedAt: page.generatedAt, from: "Stayblz" },
+    },
+    bracket,
+    sections,
+    sectionSources: [],
+    sales: saleBits(source),
+  };
 }
 
 export function parseHorseCatalogPage(horseId: string, body: unknown): HorseCatalogPage | null {
@@ -348,17 +448,18 @@ export function parseHorseCatalogPage(horseId: string, body: unknown): HorseCata
   const produce = parseProduce(source);
   const pedigree = parsePedigree(source);
   if (!produce.firstDamName) produce.firstDamName = pedigree.dam.name;
-  return {
+  const builtHint = asBuiltPage(source.built) ?? asBuiltPage(source);
+  const page = {
     horseId: firstText(source.horseId, horse.id, horseId),
-    name: firstText(horse.name, source.horseName, source.name),
-    foalingYear: firstText(horse.foalingYear, horse.foaledYear, horse.year, horse.foaled, source.foalingYear, source.foaledYear),
-    color: firstText(horse.color, horse.colour, source.color),
-    sex: firstText(horse.sex, horse.sexLabel, source.sex),
+    name: firstText(horse.name, source.horseName, source.name, builtHint?.header.name, builtHint?.title),
+    foalingYear: firstText(horse.foalingYear, horse.foaledYear, horse.year, horse.foaled, source.foalingYear, source.foaledYear, builtHint?.header.foaled),
+    color: firstText(horse.color, horse.colour, source.color, builtHint?.header.color),
+    sex: firstText(horse.sex, horse.sexLabel, source.sex, builtHint?.header.sex),
     bred: firstText(horse.bred, horse.stateBred, horse.foalingState, horse.countryBred, horse.country, source.bred, source.stateBred, source.country),
     breeder: firstText(horse.breeder, source.breeder),
     owner: firstText(horse.owner, horse.ownerName, rec(horse.owner)?.name, source.owner),
     generatedAt: firstText(source.generatedAt, source.generated_at, source.savedAt, source.updatedAt, source.asOf),
-    officialPdfUrl: safeHttp(source.officialPdfUrl ?? source.officialCatalogUrl ?? source.pdfUrl ?? horse.officialPdfUrl),
+    officialPdfUrl: safeHttp(source.officialPdfUrl ?? source.officialCatalogUrl ?? source.pdfUrl ?? horse.officialPdfUrl ?? builtHint?.officialCatalogUrl ?? builtHint?.header.source.sourceUrl),
     pedigree,
     raceRecord: parseRaceRecord(source),
     sireSummary: parseSireSummary(source),
@@ -366,6 +467,7 @@ export function parseHorseCatalogPage(horseId: string, body: unknown): HorseCata
     produce: produce.produce,
     sales: parseSales(source),
   };
+  return { ...page, built: builtPageFromCatalog(source, page) };
 }
 
 export function parseHorseCatalogLookup(horseId: string, body: unknown): HorseCatalogLookup {
