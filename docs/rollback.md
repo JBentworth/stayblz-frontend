@@ -1,5 +1,9 @@
 # Rollback
 
+## Overview column balance and Getting started
+
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. Overview places Getting started first, as a full-width card, until the member dismisses it. On desktop the live stage cards sit in two even columns, so Stakes ahead, Claim Game, and the other Overview cards fill the space under Next stakes race. Phones and tablets keep one stacked column. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
+
 ## Sale catalog pagination and slightly larger text
 
 Added 2026-12-20 on top of main `e6a45b245f5e365c7d737bf1cd038383ce8653fb`. A sale catalog paginates hips at 10, 20, 50, or 1,000 per page, defaulting to 20 and remembering that choice. App text is slightly larger. The phone catalog sheet keeps its fitted type so the sold line stays above the tools bar. The hips API still caps `pageSize` at 200, so a 1,000-hip page is loaded in 200-row requests. There is no schema. To take it down, revert this pull request. Main before this update is `e6a45b245f5e365c7d737bf1cd038383ce8653fb`.
