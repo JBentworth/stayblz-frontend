@@ -5,7 +5,7 @@ import Brand from "../Brand";
 import CatalogLanding from "./CatalogLanding";
 import HorseChooser from "./HorseChooser";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import { catalogCompanyFromUrl, loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -317,6 +317,8 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }
   const fallbackSire = pedigreeNamed ? "" : (built.header.sire || "").trim() || sire.trim() || (profile.sire || "").trim();
   const fallbackDam = pedigreeNamed ? "" : (built.header.dam || "").trim() || dam.trim() || (profile.dam || "").trim();
   const printed = (built.header.printed ?? []).map((line) => line.trim()).filter(Boolean);
+  const provenance = readProvenance(built);
+  const sourceUrl = provenance.url || sale?.sourceUrl || built.header.source.sourceUrl;
   const idLine = printed.length
     ? printed.join(" · ")
     : [[built.header.color, built.header.sex].filter(Boolean).join(" "), built.header.foaled ? `foaled ${built.header.foaled}` : ""].filter(Boolean).join(" · ");
@@ -418,11 +420,11 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }
             );
           })}
           <ProvenanceLine
-            company={readProvenance(built).company}
-            sale={readProvenance(built).sale || sale?.sale}
-            hip={readProvenance(built).hip || hip}
+            company={provenance.company || catalogCompanyFromUrl(sourceUrl)}
+            sale={provenance.sale || sale?.sale}
+            hip={provenance.hip || hip}
             sourceDate={sheetCatalogDate(built)}
-            url={links ? readProvenance(built).url || sale?.sourceUrl || built.header.source.sourceUrl : ""}
+            url={links ? sourceUrl : ""}
           />
           <section id="catalog-sources" className="sc-sources">
             <h2>Sources</h2>

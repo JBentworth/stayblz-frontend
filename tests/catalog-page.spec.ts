@@ -125,6 +125,27 @@ async function noOverflow(page: Page, width: number) {
   expect(extra, `${width}px overflow`).toBeLessThanOrEqual(1);
 }
 
+async function expectPedigreeFits(dialog: ReturnType<Page["getByRole"]>) {
+  const ped = dialog.locator(".sc-ped");
+  const fit = await ped.evaluate((el) => ({
+    extra: el.scrollWidth - el.clientWidth,
+    names: [...el.querySelectorAll(".sc-ped-name, .sc-subject span, .sc-subject strong")].map((node) => {
+      const box = node.getBoundingClientRect();
+      return { text: node.textContent || "", left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+    }),
+  }));
+  expect(fit.extra, "pedigree sideways overflow").toBeLessThanOrEqual(1);
+  for (let i = 0; i < fit.names.length; i += 1) {
+    for (let j = i + 1; j < fit.names.length; j += 1) {
+      const a = fit.names[i];
+      const b = fit.names[j];
+      const overlap = a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      expect(overlap, `${a.text} overlaps ${b.text}`).toBe(false);
+    }
+  }
+  await expect(dialog.locator(".sc-subject span").filter({ hasText: "Dark Bay/Br. Colt." })).toBeVisible();
+}
+
 test("a horse profile generates, opens, refreshes, and prints a saved catalog page", async ({ page }) => {
   test.setTimeout(120_000);
   const posts = await install(page, "missing");
@@ -157,6 +178,10 @@ test("a horse profile generates, opens, refreshes, and prints a saved catalog pa
   await expect(sheet.getByText("SHARMOON (IRE)")).toBeVisible();
   await expect(sheet.getByText("Breeders' Cup nominated.")).toBeVisible();
   await expect(sheet.getByText("KTDF.")).toBeVisible();
+  await expect(sheet.getByText("Fasig-Tipton · Kentucky October Yearlings · Hip 98 · Oct 26, 2020")).toBeVisible();
+  await expect(sheet.locator(".sc-section-prov").first()).toBeHidden();
+  await expect(sheet.locator("sup").first()).toBeHidden();
+  await expect(sheet.getByRole("heading", { name: "Sources" })).toBeHidden();
   await expect(dialog.getByRole("columnheader", { name: "Starts" })).toHaveCount(0);
   await expect(dialog.getByText("not on file yet")).toHaveCount(0);
   await expect(dialog.getByRole("heading", { name: "Sales history" })).toBeHidden();
@@ -169,6 +194,8 @@ test("a horse profile generates, opens, refreshes, and prints a saved catalog pa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${ART}/catalog-page-sheet-390.png`, animations: "disabled" });
   await noOverflow(page, 390);
+  await expect(dialog.getByText("Swipe sideways for the rest of the pedigree")).toBeHidden();
+  await expectPedigreeFits(dialog);
 
   await dialog.getByRole("button", { name: "Refresh data" }).click();
   await expect.poll(() => posts.length).toBe(2);
@@ -247,5 +274,8 @@ test("an Anonymity catalog page keeps the book race record and produce record", 
   await expect(sheet.getByText("at 4, unraced;")).toBeVisible();
   await expect(sheet.getByText("2024 bred to Olympiad.")).toBeVisible();
   await expect(sheet.getByText("2021 Notoriety, g. by Quality Road.")).toBeVisible();
+  await expect(sheet.getByText("Fasig-Tipton Digital · December Digital Sale 2026 · Hip 659 · Dec 9, 2026")).toBeVisible();
+  await expect(sheet.locator(".sc-section-prov").first()).toBeHidden();
+  await expect(sheet.locator("sup").first()).toBeHidden();
   await expect(sheet.getByText("not on file yet")).toHaveCount(0);
 });

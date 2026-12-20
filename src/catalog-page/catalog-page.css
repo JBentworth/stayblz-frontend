@@ -97,12 +97,64 @@
   padding: 16px;
   background: color-mix(in srgb, var(--gx-bg, #eef2f9) 70%, #fff);
 }
-/* The printed book page is the paper. Sales history, sources, and the reading key stay off this sheet. */
+/* The printed book page is the paper. Sales history, sources, source marks, and the reading key stay off this sheet. */
 .hcp-stage .sc-built-sales,
 .hcp-stage .sc-sources,
-.hcp-stage .sc-provenance,
-.hcp-stage .sc-key {
+.hcp-stage .sc-key,
+.hcp-stage .sc-section-prov,
+.hcp-stage .sc-built sup,
+.hcp-stage .sc-ped-cue,
+.hcp-stage .sc-provenance a {
   display: none;
+}
+.hcp-stage .sc-provenance {
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .modal-overlay:has(.hcp-modal) {
+    padding: 6px;
+  }
+  .modal.hcp-modal {
+    max-width: 100%;
+  }
+  .hcp-stage {
+    padding: 6px;
+  }
+  .hcp-stage .sc-built .sc-paper {
+    padding: 8px 6px 10px;
+  }
+  .hcp-stage .sc-built .sc-ped-scroll {
+    overflow: visible;
+    background: none;
+    margin: 6px 0 10px;
+    padding-bottom: 0;
+  }
+  .hcp-stage .sc-built .sc-ped {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 8px;
+    line-height: 1.15;
+    grid-template-columns: 5.7rem 7px minmax(0, 1.08fr) 7px minmax(0, 1fr) 7px minmax(0, 1.18fr);
+    grid-template-rows: repeat(8, minmax(17px, auto));
+  }
+  .hcp-stage .sc-built .sc-cell,
+  .hcp-stage .sc-built .sc-subject {
+    overflow: hidden;
+  }
+  .hcp-stage .sc-built .sc-subject {
+    padding-right: 3px;
+    line-height: 1.15;
+  }
+  .hcp-stage .sc-built .sc-subject span,
+  .hcp-stage .sc-built .sc-ped-name {
+    white-space: nowrap;
+  }
+  .hcp-stage .sc-built .sc-ped-line {
+    height: auto;
+    min-height: 1.15em;
+  }
 }
 
 @media print {
