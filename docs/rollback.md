@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse popup contrast, repeated facts, and empty horse-page states
+
+Added 2026-12-20 on top of `c6f375d4a38f4cc6a670cedc247a8e5e862203cb`. The light horse popup is opaque, pedigree and connections are shown once, and the horse page hides empty stat boxes and the unsaved claiming-value chip. Race and distance phrases stay together on a phone. The signed-out horse-page footer wrap is unchanged from main. There is no schema. To take it down, revert this update. The previous popup commit is `c6f375d4a38f4cc6a670cedc247a8e5e862203cb`.
+
 ## Horse popup breed, pedigree, and race-status cleanup
 
 Added 2026-12-20 on top of `6ad5ced1ba5bb8cb63a3c7be40cae96e317e77a3`. The race-data horse popup and `/h/ff_…` read breed from the race, show the same pedigree and US distance, and keep a finished race out of upcoming entries. Sale, sex, and empty-state wording is user-facing. A catalog page link appears only when search finds that horse. There is no schema. To take it down, revert this update. The previous popup commit is `6ad5ced1ba5bb8cb63a3c7be40cae96e317e77a3`.

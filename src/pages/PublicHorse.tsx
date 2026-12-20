@@ -246,6 +246,7 @@ function HorseCard({
   const facts = [breed, displaySex(horse.sex), horse.age, horse.color].filter(Boolean).join(" · ");
   const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
   const stats = resolveHeaderStats(horse, history, claimCareer);
+  const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");
   const logCount = history ? pastRaces(history).length : horse.logCount;
   const photo = history?.photo ?? horse.photo ?? (horse.photoUrl ? { url: horse.photoUrl, credit: "", sourceUrl: "", verifiedMatch: true } : null);
   return (
@@ -261,11 +262,13 @@ function HorseCard({
           <HorseCatalogLink name={horse.name} className="ph-quiet" />
         </div>
       </div>
-      <dl className="ph-stats">
-        <div><dt>Starts</dt><dd>{stats.starts}</dd></div>
-        <div><dt>Wins</dt><dd>{stats.wins}</dd></div>
-        <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div>
-      </dl>
+      {statsKnown ? (
+        <dl className="ph-stats">
+          {stats.starts !== "Not on file" ? <div><dt>Starts</dt><dd>{stats.starts}</dd></div> : null}
+          {stats.wins !== "Not on file" ? <div><dt>Wins</dt><dd>{stats.wins}</dd></div> : null}
+          {stats.earnings !== "Not on file" ? <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div> : null}
+        </dl>
+      ) : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
       <ClaimValuePanel id={horse.id} />
       {signedIn && horse.code && <RaceFollow horse={horse} />}

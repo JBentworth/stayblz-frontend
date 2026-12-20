@@ -3,7 +3,7 @@
   max-width: min(760px, calc(100vw - 16px));
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
-  background: color-mix(in srgb, var(--gx-surface-strong, var(--gx-surface-solid, #fff)) 82%, transparent);
+  background: var(--gx-surface-solid, #fff);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
 }
@@ -139,6 +139,7 @@
 }
 .hp-race p { margin: 0; overflow-wrap: anywhere; }
 .hp-race-when { font-weight: 750; }
+.hp-nowrap { white-space: nowrap; }
 .hp-open {
   display: inline-flex;
   align-items: center;

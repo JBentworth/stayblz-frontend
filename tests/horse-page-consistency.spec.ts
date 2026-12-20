@@ -91,8 +91,9 @@ test("Jo Lee header and race log agree when the only stored race is still an ent
   await mockHorse(page, "jo");
   await page.goto(`/h/${JO_LEE}`);
   await expect(page.getByRole("heading", { name: "Jo Lee" })).toBeVisible();
-  const stats = page.locator(".ph-stats");
-  await expect(stats.locator("dd").nth(0)).toHaveText("Not on file");
+  await expect(page.locator(".ph-stats")).toHaveCount(0);
+  await expect(page.getByText("claiming value", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Nothing is filled in.")).toHaveCount(0);
   await expect(page.getByText("Sire Valiant Hero")).toBeVisible();
   await expect(page.getByText("Dam Cr Sugar N Spice")).toBeVisible();
   await expect(page.getByText("Quarter Horse")).toBeVisible();
@@ -103,7 +104,7 @@ test("Jo Lee header and race log agree when the only stored race is still an ent
   await expect(page.getByText("No races in the log yet.")).toHaveCount(0);
   await expect(page.getByText("Entered", { exact: true })).toBeVisible();
   await expect(page.getByText("Los Alamitos")).toBeVisible();
-  await expect(page.getByText("No past races on file yet.")).toBeVisible();
+  await expect(page.getByText("No past races on file yet.")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await saveShot(page, "horse-page-jo-lee-390.png");
   await page.setViewportSize({ width: 1280, height: 900 });

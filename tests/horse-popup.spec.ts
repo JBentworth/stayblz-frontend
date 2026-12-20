@@ -110,7 +110,10 @@ test("the horse popup shows career, pedigree, and a matching race log", async ({
   await page.getByRole("button", { name: /Superman Shaq/ }).click();
   const dialog = page.getByRole("dialog", { name: "Superman Shaq" });
   await expect(dialog.getByRole("heading", { name: "Superman Shaq", level: 2 })).toBeVisible();
-  await expect(dialog.getByText("Shackleford × Drumette (Henny Hughes)")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Pedigree" })).toBeVisible();
+  await expect(dialog.getByText("Shackleford", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Drumette", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Shackleford × Drumette (Henny Hughes)")).toHaveCount(0);
   await expect(dialog.locator(".hp-stats dd").nth(0)).toHaveText("17");
   await expect(dialog.locator(".hp-stats dd").nth(1)).toHaveText("3");
   await expect(dialog.locator(".hp-stats dd").nth(3)).toHaveText("$73,635");

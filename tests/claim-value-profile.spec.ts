@@ -115,7 +115,8 @@ test("a horse with no saved claiming value stays pending", async ({ page }) => {
   await page.goto(`/h/${ID}`);
   await expect(page.getByRole("heading", { name: "Guns Loaded" })).toBeVisible();
   await expect(page.getByText("Claiming value hasn't been saved for Guns Loaded yet.")).toBeVisible();
-  await expect(page.getByText("Nothing is filled in.")).toBeVisible();
+  await expect(page.getByText("Nothing is filled in.")).toHaveCount(0);
+  await expect(page.getByText("claiming value", { exact: true })).toHaveCount(0);
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("$180,000")).toHaveCount(0);
 });

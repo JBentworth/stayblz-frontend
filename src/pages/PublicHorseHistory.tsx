@@ -157,9 +157,10 @@ export default function PublicHorseHistory({
           }}
         />
       ) : null}
-      {!loading && races.length === 0 ? (
+      {!loading && races.length === 0 && !upcoming && !entered[0] && !cardOpen ? (
         <p className="ph-quiet-note">No past races on file yet.</p>
-      ) : (
+      ) : null}
+      {races.length ? (
         <ol className="ph-races">
           {races.map((race) => (
             <RaceRow
@@ -170,7 +171,7 @@ export default function PublicHorseHistory({
             />
           ))}
         </ol>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -189,7 +190,14 @@ function UpcomingEntry({ entry }: { entry: NonNullable<HorseHistory["upcoming"]>
   return (
     <article className="ph-entry-now">
       <span className={`ph-pill${entry.status === "Scratched" ? " is-scratch" : ""}`}>{entry.status}</span>
-      <p>{bits.join(" · ")}</p>
+      <p>
+        {bits.map((bit, index) => (
+          <span key={bit}>
+            {index ? " · " : ""}
+            <span className={/^Race |^Distance /.test(bit) ? "ph-nowrap" : undefined}>{bit}</span>
+          </span>
+        ))}
+      </p>
     </article>
   );
 }

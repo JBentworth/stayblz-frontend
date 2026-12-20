@@ -34,12 +34,6 @@ function known(value: string | null | undefined): string {
   return (value ?? "").trim();
 }
 
-function pedigreeLine(sire: string, dam: string, damSire: string): string {
-  const parents = [sire, dam].filter(Boolean).join(" × ");
-  if (parents && damSire) return `${parents} (${damSire})`;
-  return parents || (damSire ? `Dam sire ${damSire}` : "");
-}
-
 function distanceLabel(value: string | null | undefined): string {
   const raw = known(value);
   if (!raw) return "";
@@ -160,15 +154,13 @@ export default function HorseProfileBody({
     sire,
   });
   const pageHref = horseSharePath(code, horse?.name ?? name, trainer, { breed, sire, dam, damSire });
-  const line = pedigreeLine(sire, dam, damSire);
   const windowStarts = horse?.history ?? [];
   const sex = displaySex(known(share?.sex) || known(claim?.sex) || known(facts.sex));
-  const identity = [sex, known(share?.age) || known(claim?.age) || known(facts.age), known(share?.color), breed]
+  const identity = [sex, known(share?.age) || known(claim?.age) || known(facts.age), known(share?.color)]
     .filter(Boolean)
     .join(" · ");
   const cardRaceOpen = Boolean(facts.raceNumber) && !raceHasResult(history, facts.raceDate, facts.track, facts.raceNumber);
   const nextEntryOpen = Boolean(horse?.nextEntry) && !raceHasResult(history, horse?.nextEntry?.date, horse?.nextEntry?.track ?? horse?.nextEntry?.slug, horse?.nextEntry?.raceNumber ?? null);
-  const peopleLine = [jockey && `Jockey ${jockey}`, trainer && `Trainer ${trainer}`].filter(Boolean).join(" · ");
   const statsKnown = [stats.starts, stats.wins, stats.places, stats.earnings].some((value) => value !== "Not on file");
   const pedigreeKnown = Boolean(sire || dam || damSire);
   const connectionsKnown = Boolean(owner || breeder || trainer || jockey);
@@ -179,9 +171,7 @@ export default function HorseProfileBody({
       <header className="hp-head">
         <p className="hp-kicker">{breed ? `${breed} · Race data` : "Race data"}</p>
         <h2>{horse?.name ?? name}</h2>
-        {line ? <p className="hp-facts">{line}</p> : null}
         {identity ? <p className="hp-facts">{identity}</p> : null}
-        {peopleLine ? <p className="hp-facts">{peopleLine}</p> : null}
         {form ? <p className="hp-facts">Form {form}</p> : null}
         {morning && morning !== "—" ? <p className="hp-facts">Morning line {morning}</p> : null}
         {horse ? (
@@ -430,16 +420,21 @@ function EntryRow({
             country: facts.country || "us",
           }
         : null;
-  const when = [entry.date ? shortDay(entry.date) : "", entry.track, entry.raceNumber != null ? `Race ${entry.raceNumber}` : ""].filter(Boolean).join(" · ");
-  const meta = [entry.status, postLabel(entry.post || facts.post), distanceLabel(entry.distance || facts.distance), entry.surface].filter(Boolean).join(" · ");
-  const people = [entry.jockey || facts.jockey ? `Jockey ${entry.jockey || facts.jockey}` : "", entry.trainer || facts.trainer ? `Trainer ${entry.trainer || facts.trainer}` : ""]
-    .filter(Boolean)
-    .join(" · ");
+  const raceLabel = entry.raceNumber != null ? `Race ${entry.raceNumber}` : "";
+  const distance = distanceLabel(entry.distance || facts.distance);
+  const meta = [entry.status, postLabel(entry.post || facts.post), entry.surface].filter(Boolean);
   return (
     <li className="hp-race">
-      <p className="hp-race-when">{when}</p>
-      {meta ? <p>{meta}</p> : null}
-      {people ? <p>{people}</p> : null}
+      <p className="hp-race-when">
+        {[entry.date ? shortDay(entry.date) : "", entry.track].filter(Boolean).join(" · ")}
+        {raceLabel ? <> · <span className="hp-nowrap">{raceLabel}</span></> : null}
+      </p>
+      {meta.length || distance ? (
+        <p>
+          {meta.join(" · ")}
+          {distance ? <>{meta.length ? " · " : ""}<span className="hp-nowrap">{distance}</span></> : null}
+        </p>
+      ) : null}
       {raceWhere ? (
         <button type="button" className="hp-quiet" onClick={() => onRace(raceWhere)}>
           Open race

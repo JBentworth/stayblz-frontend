@@ -182,11 +182,8 @@ test("a missing history route still renders the horse with honest empty stats", 
   await mockHorse(page, "missing");
   await page.goto(`/h/${ID}`);
   await expect(page.getByRole("heading", { name: "Guns Loaded" })).toBeVisible();
-  const stats = page.locator(".ph-stats");
-  await expect(stats.locator("dd").nth(0)).toHaveText("Not on file");
-  await expect(stats.locator("dd").nth(1)).toHaveText("Not on file");
-  await expect(stats.locator("dd").nth(2)).toHaveText("Not on file");
+  await expect(page.locator(".ph-stats")).toHaveCount(0);
   await expect(page.getByText("No past races on file yet.")).toBeVisible();
-  await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("0 / 0")).toHaveCount(0);
+  await expect(page.getByText("No results")).toHaveCount(0);
 });
