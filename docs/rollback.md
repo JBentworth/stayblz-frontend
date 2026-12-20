@@ -1,5 +1,9 @@
 # Rollback
 
+## Live on Stayblz TV indicators and Today's card
+
+Added 2026-12-20 on top of main `06fcf14c78b731fd724c17917c6a6ab00cd42225`. Overview, Entries & Results, and the Stayblz TV nav item show a live pill only when `GET /api/tv/status` reports that track on air. The pill opens `/tv` on that broadcast. While a track is live, `/tv` shows today's Entries & Results card when that meeting is on file. There is no schema. To take it down, revert this pull request. Main before this update is `06fcf14c78b731fd724c17917c6a6ab00cd42225`.
+
 ## Stayblz TV Horse finder Close
 
 Added 2026-12-20 on top of main `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`. The Stayblz TV Horse finder has a 44px frosted Close button. Close and the search-bar × clear the query and dismiss the finder. A new search or a Did you mean pill replaces the previous Not found yet panel. On a phone, Ask Stayblz AI is compact on `/tv` and the finder leaves room beside it. There is no schema. To take it down, revert this pull request. Main before this update is `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`.
