@@ -297,7 +297,7 @@ test("auctions keep Thoroughbred and Quarter Horse sales apart and search hips",
   const hip = page.getByRole("dialog");
   await expect(hip).toBeVisible();
   await expect(hip.getByRole("heading", { name: "Sample Star" })).toBeVisible();
-  await expect(hip.getByRole("link", { name: "Open original PDF" })).toBeVisible();
+  await expect(hip.getByRole("link", { name: "Original PDF" })).toBeVisible();
   await expect(hip.locator("iframe")).toHaveCount(0);
   await expect(hip.locator(".lc-pdf-canvas canvas")).toBeVisible();
   await hip.getByRole("button", { name: "Close", exact: true }).click();
