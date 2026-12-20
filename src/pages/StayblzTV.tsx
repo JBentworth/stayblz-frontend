@@ -4,6 +4,7 @@ import { api, ApiError } from "../api";
 import TvPlayer from "../components/tv/TvPlayer";
 import TvPassOffer from "../components/billing/TvPassOffer";
 import VolumeControl, { withPlayerApi } from "../components/tv/VolumeControl";
+import CastControl from "../components/tv/CastControl";
 import { TV_NAME } from "../components/tv/brand";
 import {
   normalize,
@@ -15,7 +16,10 @@ import {
   BREEDS,
   broadcastDate,
   isVideoId,
+  channelLiveUrl,
   replayEmbedUrl,
+  thumbnailMaxUrl,
+  thumbnailUrl,
   useYouTubeReplays,
   videoLength,
   viewCount,
@@ -593,6 +597,15 @@ export default function StayblzTV() {
     lastLiveKey.current = liveKey;
   }, [liveKey, reloadYouTube]);
   const watching = isVideoId(watchId) ? youtube.videos.find((v) => v.id === watchId) ?? null : null;
+  const castYoutubeHref = watching
+    ? watchUrl(watching.id)
+    : preview
+      ? watchUrl(preview.videoId)
+      : current?.videoId && isVideoId(current.videoId)
+        ? watchUrl(current.videoId)
+        : current && current.id !== FEATURED
+          ? channelLiveUrl(current.id)
+          : "";
   const screenRef = useRef<HTMLElement>(null);
   /** Pushes a history entry, so the browser's Back button also returns to live. */
   function watch(id: string) {
@@ -683,7 +696,12 @@ export default function StayblzTV() {
                 <span className="tvg-bar-title">
                 {watching ? `${watching.heading} · ${broadcastDate(watching)}` : preview ? `${preview.channelName} · ${fmtDay(preview.endedAt)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
               </span>
-              {(watching || (current && !passNeeded)) && <VolumeControl key={watching?.id ?? current?.id} screen={screenRef} />}
+              {(watching || (current && !passNeeded)) && (
+                <>
+                  <VolumeControl key={watching?.id ?? current?.id} screen={screenRef} />
+                  <CastControl key={`cast-${watching?.id ?? current?.id ?? "live"}`} screen={screenRef} youtubeHref={castYoutubeHref} />
+                </>
+              )}
               {watching && (
                 <button type="button" className="tvg-btn tvg-btn-primary tvg-back-live" onClick={() => watch("")}>
                   {live ? <LiveIcon /> : <CloseIcon />} {backLabel}
@@ -1003,13 +1021,9 @@ export default function StayblzTV() {
               const eyebrow = place && !heading.toLowerCase().startsWith(trackName) && !trackName.startsWith(headPlace) ? place : "";
               return (
                 <li key={x.id}>
-                  <article className={`tvg-card${on ? " is-playing" : ""}`}>
+                  <article className={`tvg-card${on ? " is-playing" : ""}${tracksLive.length === 1 ? " is-solo" : ""}`}>
                     <button type="button" className="tvg-thumb" onClick={() => playLive(x.id)} aria-label={`Watch live: ${x.name}`} aria-current={on || undefined}>
-                      <span className="tvg-brand-poster">
-                        {eyebrow ? <small>{eyebrow}</small> : null}
-                        <strong>{heading}</strong>
-                        <b>STAYBLZ.</b>
-                      </span>
+                      <LiveThumb videoId={x.videoId} eyebrow={eyebrow} heading={heading} />
                       <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
                       <span className="tvg-thumb-top" aria-hidden="true">
                         <span className="tvg-chip">{heading}</span>
@@ -1022,11 +1036,14 @@ export default function StayblzTV() {
                       </div>
                       <p className="tvg-meta">
                         {[
-                          different(x.track, x.name),
+                          different(x.track, x.name) || different(x.name, heading),
                           x.startedAt ? startTime(x.startedAt) : "",
                           x.viewers !== null ? watchers(x.viewers) : "",
                         ].filter(Boolean).join(" · ")}
                       </p>
+                      {tracksLive.length === 1 && (
+                        <p className="tvg-live-solo-note">Streaming live from {x.name}'s YouTube channel. Free for every member.</p>
+                      )}
                       <AlertBell kind="track" targetId={x.id} label={x.name}>Alert me</AlertBell>
                     </div>
                   </article>
@@ -1261,6 +1278,31 @@ export default function StayblzTV() {
 
       {open && <ReplayDialog replay={open} query={q} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: string; heading: string }) {
+  const id = videoId && isVideoId(videoId) ? videoId : "";
+  const [quality, setQuality] = useState<"max" | "hq" | "poster">(id ? "max" : "poster");
+  useEffect(() => {
+    setQuality(id ? "max" : "poster");
+  }, [id]);
+  if (!id || quality === "poster") {
+    return (
+      <span className="tvg-brand-poster">
+        {eyebrow ? <small>{eyebrow}</small> : null}
+        <strong>{heading}</strong>
+        <b>STAYBLZ.</b>
+      </span>
+    );
+  }
+  return (
+    <img
+      className="tvg-live-thumb"
+      src={quality === "max" ? thumbnailMaxUrl(id) : thumbnailUrl(id)}
+      alt=""
+      onError={() => setQuality((current) => (current === "max" ? "hq" : "poster"))}
+    />
   );
 }
 
