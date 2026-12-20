@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import AiLaunch from "../../ai/AiLaunch";
 import { resultPhrase, textOf } from "./format";
@@ -67,8 +66,6 @@ export function LightCatalog({
   searching,
   sex,
   onSex,
-  onUpgrade,
-  onPicksChange,
 }: {
   saleId: string;
   saleName?: string;
@@ -80,8 +77,6 @@ export function LightCatalog({
   searching?: boolean;
   sex: string;
   onSex: (sex: string) => void;
-  onUpgrade: () => void;
-  onPicksChange?: (ids: string[]) => void;
 }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -99,18 +94,16 @@ export function LightCatalog({
   useEffect(() => {
     const next = readLightPicks(saleId, userId);
     setPicks(next);
-    onPicksChange?.(next.map((row) => row.id));
     setOnlyStars(false);
     setSession("");
     setStatus("");
     setSexChoices([]);
-  }, [saleId, userId, onPicksChange]);
+  }, [saleId, userId]);
 
   function toggle(hip: SaleHip) {
     const next = picks.some((row) => row.id === hip.id) ? picks.filter((row) => row.id !== hip.id) : [...picks, pickFromHip(hip)];
     setPicks(next);
     writeLightPicks(saleId, userId, next);
-    onPicksChange?.(next.map((row) => row.id));
   }
 
   useEffect(() => {
@@ -254,26 +247,6 @@ export function LightCatalog({
             />
           )}
         </div>
-        <aside className="lc-upgrade gx-glass">
-          <p className="sl-kicker">Free on this page</p>
-          <ul>
-            <li>Look up hip, horse, sire, dam, and consignor</li>
-            <li>Star hips into a light shortlist for this sale</li>
-            <li>Open the catalog page when the sale published one</li>
-          </ul>
-          <p className="sl-kicker">Full workbook · $49</p>
-          <ul>
-            <li>Multi-tab .xlsx you can print or take to the ring</li>
-            <li>Session and hip order for the barns</li>
-            <li>Max bid and hammer columns</li>
-            <li>Pedigree from the catalog. A performance line is filled in only when the catalog printed one.</li>
-          </ul>
-          {user ? (
-            <button type="button" className="btn btn-primary" onClick={onUpgrade}>Build Full Shortlist ($49)</button>
-          ) : (
-            <Link className="btn btn-primary" to="/login" state={{ destination: `/auctions/${encodeURIComponent(saleId)}` }}>Build Full Shortlist ($49)</Link>
-          )}
-        </aside>
       </div>
       {open && (
         <div className="sl-backdrop" onMouseDown={() => setOpen(null)}>
