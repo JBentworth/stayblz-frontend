@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { textFromLoadedPage } from "./catalogPageExtract";
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.5;
@@ -30,16 +31,21 @@ export function CatalogPdfCanvas({
   label,
   zoom,
   fitWidth,
+  onText,
 }: {
   bytes: Uint8Array;
   label: string;
   zoom: number;
   fitWidth: number;
+  onText?: (text: string) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const onTextRef = useRef(onText);
+  onTextRef.current = onText;
   const pageRef = useRef<{
     page: {
       getViewport: (opts: { scale: number }) => { width: number; height: number };
+      getTextContent: () => Promise<{ items?: unknown[] }>;
       render: (opts: { canvas: HTMLCanvasElement; viewport: { width: number; height: number } }) => {
         cancel: () => void;
         promise: Promise<unknown>;
@@ -73,6 +79,9 @@ export function CatalogPdfCanvas({
         width: unscaled.width,
         height: unscaled.height,
       };
+      void textFromLoadedPage(page).then((text) => {
+        if (!cancel && text) onTextRef.current?.(text);
+      });
       setReady((value) => value + 1);
     })().catch(() => {
       if (!cancel) setFailed(true);
@@ -173,10 +182,12 @@ export function CatalogPdfReader({
   bytes,
   label,
   onExpand,
+  onText,
 }: {
   bytes: Uint8Array;
   label: string;
   onExpand?: () => void;
+  onText?: (text: string) => void;
 }) {
   const readerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -251,7 +262,7 @@ export function CatalogPdfReader({
         ref={viewportRef}
       >
         <div className="lc-pdf-sizer" style={{ width: `${Math.round(Math.max(fitWidth, 1) * zoom)}px` }}>
-          {fitWidth > 0 ? <CatalogPdfCanvas bytes={bytes} label={label} zoom={zoom} fitWidth={fitWidth} /> : null}
+          {fitWidth > 0 ? <CatalogPdfCanvas bytes={bytes} label={label} zoom={zoom} fitWidth={fitWidth} onText={onText} /> : null}
         </div>
       </div>
     </div>
