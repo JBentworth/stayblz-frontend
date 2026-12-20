@@ -63,6 +63,7 @@
   padding: 12px 14px 14px;
   border-radius: 18px;
   min-width: 0;
+  width: 100%;
 }
 .gd-start-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .gd-start-lead { flex: 1; min-width: 0; display: grid; gap: 6px; }
