@@ -453,7 +453,7 @@ function ConsiderationList({ items }: { items: Consideration[] }) {
 function BloodstockBlock({ bloodstock, horseName }: { bloodstock: BloodstockFamily; horseName: string }) {
   const [open, setOpen] = useState(false);
   const rows = [
-    bloodstock.sireLine && !/^not on file\.?$/i.test(bloodstock.sireLine) ? { label: "Sire & stud fee", value: bloodstock.sireLine } : null,
+    bloodstock.sireLine && !/^not on file\.?$/i.test(bloodstock.sireLine) ? { label: bloodstock.studFee ? "Sire & stud fee" : "Sire", value: bloodstock.sireLine } : null,
     bloodstock.salesData && !/^not on file\.?$/i.test(bloodstock.salesData) ? { label: "Sales history", value: bloodstock.salesData } : null,
     bloodstock.blackTypeFamily && !/^not on file\.?$/i.test(bloodstock.blackTypeFamily) ? { label: "Black-type family", value: bloodstock.blackTypeFamily } : null,
     bloodstock.highEarningFamily && !/^not on file\.?$/i.test(bloodstock.highEarningFamily) ? { label: "High-earning family", value: bloodstock.highEarningFamily } : null,

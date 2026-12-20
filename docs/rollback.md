@@ -1,5 +1,9 @@
 # Rollback
 
+## AI Race Briefing readable copy and dates
+
+Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. Briefing sentences no longer say "on file". Dates show as Dec 1, 2026. Last starts are a readable line. A Breeding and family section that only repeats the runner card is left off. The sire row is labeled SIRE when no stud fee is stored. Records still print as text, each runner fact still shows once, and a stored-fact fallback is still shown as a briefing. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
+
 ## AI Race Briefing runner facts shown once
 
 Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. A runner card shows each stored fact once. A run-on finish string is displayed with middle dots. Ask Stayblz AI stays off `/ai` while Race Briefing is open, so it does not cover the card. Breeding & Family still opens to the stored family lines. Records still print as text, and a stored-fact fallback is still shown as a briefing. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.

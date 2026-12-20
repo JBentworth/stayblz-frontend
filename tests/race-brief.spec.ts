@@ -175,7 +175,7 @@ test("a race already on the page briefs itself, with no fields to fill in", asyn
   await expect(page.getByRole("heading", { name: "Race Briefing" })).toBeVisible();
   await expect(work.locator("input, textarea")).toHaveCount(0);
   await expect(work.getByRole("button", { name: "Run Stayblz AI" })).toHaveCount(0);
-  await expect(page.getByText("Maiden Claiming · Remington Park · Race 1 · 2026-12-18")).toBeVisible();
+  await expect(page.getByText("Maiden Claiming · Remington Park · Race 1 · Dec 18, 2026")).toBeVisible();
   await expect(page.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
   await expect(page.getByText("Not checked").first()).toBeVisible();
   await expect(page.getByText("no horse was named")).toBeVisible();
@@ -242,7 +242,7 @@ test("entries and results opens the brief from the race already on the row", asy
   await expect(page.getByRole("dialog", { name: "Race Briefing" })).toBeVisible();
   const dialog = page.getByRole("dialog", { name: "Race Briefing" });
   await expect(dialog.locator("input, textarea")).toHaveCount(0);
-  await expect(dialog.getByText("Maiden Claiming · Remington Park · Race 1 · 2026-12-18")).toBeVisible();
+  await expect(dialog.getByText("Maiden Claiming · Remington Park · Race 1 · Dec 18, 2026")).toBeVisible();
   await expect(dialog.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
   await expect(dialog).not.toContainText("$");
   await expect.poll(() => runs.length).toBe(1);
@@ -343,7 +343,7 @@ test("an unnamed race shows the race number once", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ai?tool=race-briefing&horse=Got%20You%20Figured&race=Race%208&raceNumber=8&track=Los%20Alamitos&date=2026-12-20");
   const line = page.locator(".ai-brief-context");
-  await expect(line).toHaveText("Got You Figured · Race 8 · Los Alamitos · 2026-12-20");
+  await expect(line).toHaveText("Got You Figured · Race 8 · Los Alamitos · Dec 20, 2026");
   await expect(page.getByText("Race 8 · Los Alamitos · Race 8")).toHaveCount(0);
 });
 
@@ -409,7 +409,7 @@ test("Virtual Stayblz opens a briefing whose header shows the race number once",
   await expect(card.getByRole("button", { name: "AI Race Briefing" })).toBeVisible();
   await card.getByRole("button", { name: "AI Race Briefing" }).click();
   const dialog = page.getByRole("dialog", { name: "Race Briefing" });
-  await expect(dialog.locator(".ai-brief-context")).toHaveText("Got You Figured · Race 8 · Los Alamitos · 2026-12-20");
+  await expect(dialog.locator(".ai-brief-context")).toHaveText("Got You Figured · Race 8 · Los Alamitos · Dec 20, 2026");
   await expect(dialog.getByText("Race 8 · Los Alamitos · Race 8")).toHaveCount(0);
   await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
   await expect.poll(() => runs.length).toBe(1);
@@ -513,19 +513,22 @@ test("stored runner facts, new sections, and a stored-fact fallback render at ea
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
     await page.goto("/ai?tool=race-briefing&horse=Jo%20Lee&raceNumber=6&track=Los%20Alamitos&date=2026-12-19");
-    await expect(page.locator(".ai-brief-context")).toHaveText("Jo Lee · Race 6 · Los Alamitos · 2026-12-19");
+    await expect(page.locator(".ai-brief-context")).toHaveText("Jo Lee · Race 6 · Los Alamitos · Dec 19, 2026");
     await expect(page.getByText("This briefing uses the stored race facts.")).toBeVisible();
     await expect(page.getByText("Post Sat, Dec 19, 8:05 PM PST")).toBeVisible();
     await expect(page.getByText("Pace setup", { exact: true })).toBeVisible();
-    await expect(page.getByText("Two on-pace runners are on file.")).toBeVisible();
+    await expect(page.getByText("Two on-pace runners.")).toBeVisible();
+    await expect(page.getByText("Won last start.")).toBeVisible();
+    await expect(page.getByText("on file")).toHaveCount(0);
     await expect(page.getByText("Horse history", { exact: true })).toBeVisible();
+    await expect(page.getByText("Dec 1, 2026 Los Alamitos race 1 finished 1st")).toBeVisible();
     await expect(page.getByText("Trainer and jockey", { exact: true })).toBeVisible();
-    await expect(page.getByText("Breeding and family", { exact: true })).toBeVisible();
+    await expect(page.getByText("Breeding and family", { exact: true })).toHaveCount(0);
     const card = page.locator("article.ai-brief-card").filter({ hasText: "Jo Lee" }).filter({ hasText: "Record 18-4-3-2" });
     await expect(card.getByText("Record 18-4-3-2")).toBeVisible();
     await expect(card.getByText("Recent form 7331X. Last Start Winner.")).toBeVisible();
     await expect(card.getByText("Form 7331X", { exact: true })).toHaveCount(0);
-    await expect(card.getByText("Last starts 2026-12-01 Los Alamitos race 1 finish 1 320m")).toBeVisible();
+    await expect(card.getByText("Last starts Dec 1, 2026, Los Alamitos race 1, finished 1st, 320m")).toBeVisible();
     await expect(card.getByText("Last 20 2 · 6 · 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X")).toBeVisible();
     await expect(card.getByText("Weight 57")).toBeVisible();
     await expect(card.getByText("On-pace presser", { exact: true })).toBeVisible();
@@ -544,6 +547,8 @@ test("stored runner facts, new sections, and a stored-fact fallback render at ea
     await expect(family).toHaveAttribute("aria-expanded", "true");
     await expect(card.getByText("Sold as a yearling")).toBeVisible();
     await expect(card.getByText("Cr Sugar N Spice produced one winner.")).toBeVisible();
+    await expect(card.locator(".ai-brief-family dt").filter({ hasText: /^Sire$/ })).toBeVisible();
+    await expect(card.getByText("Sire & stud fee")).toHaveCount(0);
     await expect(card.getByText("Stud fee Not on file")).toHaveCount(0);
     if (width === 390) {
       await card.getByText("Jockey ITM").scrollIntoViewIfNeeded();

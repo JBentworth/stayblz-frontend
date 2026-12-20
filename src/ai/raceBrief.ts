@@ -1,5 +1,7 @@
 /** Race Briefing context taken from the page. Blank fields are left off. */
 
+import { fmtDay } from "../appTime";
+
 export type RaceContext = {
   horseName: string;
   trackName: string;
@@ -72,8 +74,12 @@ export function raceContextParts(context: RaceContext): string[] {
   const raceLabel = isBareRaceNumber(context.raceName, context.raceNumber) ? numbered : context.raceName.trim();
   const parts = [context.horseName, raceLabel, context.trackName];
   if (raceLabel !== numbered) parts.push(numbered);
-  parts.push(context.raceDate);
+  parts.push(fmtDay(context.raceDate) || context.raceDate);
   return parts.filter(Boolean);
+}
+
+export function raceContextDate(context: RaceContext): string {
+  return fmtDay(context.raceDate) || context.raceDate;
 }
 
 export function raceContextLine(context: RaceContext): string {

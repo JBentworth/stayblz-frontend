@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { briefingHasVisibleContent, parseResult } from "../src/ai/contract.ts";
 import { raceBriefingBody, raceContext, raceContextLine } from "../src/ai/raceBrief.ts";
-import { formatFinishSequence, recordText } from "../src/ai/raceBriefing.ts";
+import { briefCopy, formatFinishSequence, recordText } from "../src/ai/raceBriefing.ts";
 
 test("a race row with track, date, and race number is enough to brief", () => {
   const context = raceContext({
@@ -46,7 +46,7 @@ test("the briefing context line shows the race number once", () => {
     track: "Los Alamitos",
     date: "2026-12-20",
   });
-  assert.equal(raceContextLine(named!), "Got You Figured · Allowance · Los Alamitos · Race 8 · 2026-12-20");
+  assert.equal(raceContextLine(named!), "Got You Figured · Allowance · Los Alamitos · Race 8 · Dec 20, 2026");
 
   const numbered = raceContext({
     horse: "Got You Figured",
@@ -55,7 +55,7 @@ test("the briefing context line shows the race number once", () => {
     track: "Los Alamitos",
     date: "2026-12-20",
   });
-  assert.equal(raceContextLine(numbered!), "Got You Figured · Race 8 · Los Alamitos · 2026-12-20");
+  assert.equal(raceContextLine(numbered!), "Got You Figured · Race 8 · Los Alamitos · Dec 20, 2026");
 
   const unnamed = raceContext({
     horse: "Got You Figured",
@@ -63,7 +63,7 @@ test("the briefing context line shows the race number once", () => {
     track: "Los Alamitos",
     date: "2026-12-20",
   });
-  assert.equal(raceContextLine(unnamed!), "Got You Figured · Race 8 · Los Alamitos · 2026-12-20");
+  assert.equal(raceContextLine(unnamed!), "Got You Figured · Race 8 · Los Alamitos · Dec 20, 2026");
   assert.equal(raceContextLine(unnamed!).match(/Race 8/g)?.length, 1);
 });
 
@@ -158,7 +158,8 @@ test("stored runner facts, object records, and new sections stay readable", () =
   const result = parseResult({
     headline: "Los Alamitos, race 6",
     raceOverview: "Allowance at 320m.",
-    paceScenario: "Two on-pace runners.",
+    paceScenario: "Two on-pace runners are on file.",
+    projectedOrder: [{ rank: 1, horseName: "Jo Lee", why: "Won last start on file." }],
     postTimeLocal: "Sat, Dec 19, 8:05 PM PST",
     fallback: true,
     sections: [
@@ -171,6 +172,8 @@ test("stored runner facts, object records, and new sections stay readable", () =
       {
         horseName: "Jo Lee",
         programNumber: "1",
+        sire: "Valiant Hero",
+        dam: "Cr Sugar N Spice",
         form: "7331X",
         last20: "2639X17245X2X31417331X",
         weight: 57,
@@ -190,7 +193,13 @@ test("stored runner facts, object records, and new sections stay readable", () =
   });
   assert.equal(result?.briefing?.runners[0]?.history.record, "18-4-3-2");
   assert.equal(result?.briefing?.runners[0]?.history.record.includes("[object Object]"), false);
-  assert.match(result?.briefing?.runners[0]?.history.lastStarts ?? "", /Los Alamitos/);
+  assert.equal(briefCopy("Won last start on file."), "Won last start.");
+  assert.equal(briefCopy("Two on-pace runners are on file."), "Two on-pace runners.");
+  assert.equal(result?.briefing?.runners[0]?.history.lastStarts, "Dec 1, 2026, Los Alamitos race 1, finished 1st");
+  assert.equal(result?.briefing?.extraSections.find((section) => section.label === "Pace setup")?.body ?? result?.briefing?.overview.pace, "Two on-pace runners.");
+  assert.equal(result?.briefing?.projectedOrder[0]?.why, "Won last start.");
+  assert.match(result?.briefing?.extraSections.find((section) => section.label === "Horse history")?.body ?? "", /Dec 1, 2026/);
+  assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Breeding and family"), false);
   assert.equal(formatFinishSequence("2639X17245X2X31417331X"), "2 · 6 · 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X");
   assert.equal(result?.briefing?.runners[0]?.form, "7 · 3 · 3 · 1 · X");
   assert.equal(result?.briefing?.runners[0]?.last20, "2 · 6 · 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X");
@@ -200,7 +209,6 @@ test("stored runner facts, object records, and new sections stay readable", () =
   assert.equal(result?.briefing?.fallback, true);
   assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Horse history"), true);
   assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Trainer and jockey"), true);
-  assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Breeding and family"), true);
 });
 
 test("a track record with no graded races stays off, and a missing disclosure uses the fallback", () => {

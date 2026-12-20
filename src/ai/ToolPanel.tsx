@@ -10,7 +10,7 @@ import MissingChips from "./MissingChips";
 import RacePicker from "./RacePicker";
 import { CreateDraftInvoice, HipScoutActions, InvoiceLines, RaceBriefDisclosure, RaceBriefView, StallionMatchCards } from "./ResultActions";
 import { readStallionMatchSession, writeStallionMatchSession } from "./sessionMatch";
-import { raceBriefingBody, raceContext, raceContextParts } from "./raceBrief";
+import { raceBriefingBody, raceContext, raceContextDate, raceContextParts } from "./raceBrief";
 import {
   MISSING_WORKFLOW_COPY,
   TOOLS,
@@ -467,7 +467,7 @@ export default function ToolPanel({
             {raceContextParts(context).map((part, index) => (
               <span key={`${part}-${index}`}>
                 {index ? " · " : ""}
-                <span className={part === context.raceDate ? "ai-brief-date" : undefined}>{part}</span>
+                <span className={part === raceContextDate(context) ? "ai-brief-date" : undefined}>{part}</span>
               </span>
             ))}
           </p>
