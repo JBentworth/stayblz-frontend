@@ -7,10 +7,12 @@ import {
   careerStartsOf,
   loosenRule,
   normalizeScoutRules,
+  rulesBody,
   rulesQuery,
   rulesSummaryChips,
   scoutRulesActive,
   type ScoutRules,
+  type SexRule,
 } from "../src/claim-game/scoutRules.ts";
 
 function entry(partial: Record<string, unknown>) {
@@ -68,9 +70,128 @@ test("preferences payloads and query params normalize cleanly", () => {
   assert.equal(rules.maxStarts, 10);
   assert.equal(rules.maxClaimTag, 25000);
   assert.equal(rules.maxAge, 6);
-  assert.match(rulesQuery(rules, 20), /sexes=horse_colt%2Cmare_filly/);
+  assert.match(rulesQuery(rules, 20), /allowedSexes=colt_horse%2Cfilly_mare/);
   assert.match(rulesQuery(rules, 20), /blackType=own_or_dam/);
   assert.match(rulesQuery(rules, 20), /maxStarts=10/);
+  assert.match(rulesQuery(rules, 20), /maxClaimPrice=25000/);
   assert.equal(scoutRulesActive(DEFAULT_SCOUT_RULES), false);
   assert.equal(rulesQuery(DEFAULT_SCOUT_RULES, 20), "limit=20");
+});
+
+const BACKEND_SEXES = ["colt_horse", "filly_mare", "gelding"] as const;
+
+/** Mimic PUT /api/claim-game/preferences: only backend field names and tokens are stored. */
+function saveLikeBackend(body: Record<string, unknown>) {
+  const allowedRaw = body.allowedSexes ?? body.allowed_sexes;
+  let allowedSexes = [...BACKEND_SEXES];
+  if (allowedRaw !== undefined) {
+    assert.equal(Array.isArray(allowedRaw), true);
+    const next = [...new Set((allowedRaw as unknown[]).filter((item) => BACKEND_SEXES.includes(item as (typeof BACKEND_SEXES)[number])))];
+    assert.ok(next.length);
+    allowedSexes = BACKEND_SEXES.filter((sex) => next.includes(sex));
+  }
+  return {
+    rules: {
+      allowedSexes,
+      blackType: body.blackType ?? "any",
+      maxStarts: body.maxStarts ?? null,
+      maxAge: body.maxAge ?? null,
+      minClaimPrice: null,
+      maxClaimPrice: body.maxClaimPrice ?? body.max_claim_price ?? null,
+      minPicks: 10,
+    },
+    defaults: {
+      allowedSexes: [...BACKEND_SEXES],
+      blackType: "any",
+      maxStarts: null,
+      maxAge: null,
+      minClaimPrice: null,
+      maxClaimPrice: null,
+      minPicks: 10,
+    },
+    saved: true,
+  };
+}
+
+function rulesWithSexes(sexes: SexRule[], extra: Partial<ScoutRules> = {}): ScoutRules {
+  return { ...DEFAULT_SCOUT_RULES, sexes: sexes.slice(), ...extra };
+}
+
+const SEX_CASES: { name: string; sexes: SexRule[]; backend: string[]; chips: string[] }[] = [
+  { name: "all three", sexes: ["horse_colt", "mare_filly", "gelding"], backend: ["colt_horse", "filly_mare", "gelding"], chips: [] },
+  { name: "no geldings", sexes: ["horse_colt", "mare_filly"], backend: ["colt_horse", "filly_mare"], chips: ["No geldings"] },
+  { name: "geldings only", sexes: ["gelding"], backend: ["gelding"], chips: ["Geldings"] },
+  { name: "horses and colts only", sexes: ["horse_colt"], backend: ["colt_horse"], chips: ["Horses & Colts"] },
+  { name: "mares and fillies only", sexes: ["mare_filly"], backend: ["filly_mare"], chips: ["Mares & Fillies"] },
+];
+
+for (const row of SEX_CASES) {
+  test(`sex round trip through save body and server response: ${row.name}`, () => {
+    const local = rulesWithSexes(row.sexes);
+    const body = rulesBody(local);
+    assert.deepEqual(body.allowedSexes, row.backend);
+    assert.deepEqual(body.sexes, row.sexes);
+    const saved = saveLikeBackend(body);
+    assert.deepEqual(saved.rules.allowedSexes, row.backend);
+    const fromServer = normalizeScoutRules(saved);
+    assert.deepEqual(fromServer.sexes, row.sexes);
+    assert.deepEqual(rulesSummaryChips(fromServer), row.chips);
+    const fromGet = normalizeScoutRules({ rules: saved.rules, defaults: saved.defaults });
+    assert.deepEqual(fromGet.sexes, row.sexes);
+    if (row.sexes.length < 3) {
+      assert.match(rulesQuery(local, 20), new RegExp(`allowedSexes=${row.backend.join("%2C")}`));
+    } else {
+      assert.equal(rulesQuery(local, 20), "limit=20");
+    }
+  });
+}
+
+test("backend sex tokens and spaced labels map onto local sex buckets", () => {
+  assert.deepEqual(normalizeScoutRules({ rules: { allowedSexes: ["colt_horse", "filly_mare", "gelding"] } }).sexes, [
+    "horse_colt",
+    "mare_filly",
+    "gelding",
+  ]);
+  assert.deepEqual(normalizeScoutRules({ allowed_sexes: ["colt horse", "filly mare"] }).sexes, ["horse_colt", "mare_filly"]);
+  assert.deepEqual(normalizeScoutRules({ sexes: ["horse_colt", "mare_filly"] }).sexes, ["horse_colt", "mare_filly"]);
+});
+
+test("max claiming tag round trips as maxClaimPrice", () => {
+  const local = rulesWithSexes(["horse_colt", "mare_filly", "gelding"], { maxClaimTag: 25000 });
+  const body = rulesBody(local);
+  assert.equal(body.maxClaimPrice, 25000);
+  assert.equal(body.maxClaimTag, 25000);
+  const saved = saveLikeBackend(body);
+  assert.equal(saved.rules.maxClaimPrice, 25000);
+  const fromServer = normalizeScoutRules(saved);
+  assert.equal(fromServer.maxClaimTag, 25000);
+  assert.deepEqual(rulesSummaryChips(fromServer), ["≤ $25k"]);
+  assert.match(rulesQuery(local, 20), /maxClaimPrice=25000/);
+  assert.equal(normalizeScoutRules({ max_claim_price: 15000 }).maxClaimTag, 15000);
+  assert.equal(normalizeScoutRules({ maxClaimTag: 50000 }).maxClaimTag, 50000);
+});
+
+test("blackType, maxStarts, and maxAge round trip through the backend rules shape", () => {
+  const local = rulesWithSexes(["horse_colt", "mare_filly"], { blackType: "own_only", maxStarts: 10, maxAge: 6, maxClaimTag: 50000 });
+  const saved = saveLikeBackend(rulesBody(local));
+  assert.equal(saved.rules.blackType, "own_only");
+  assert.equal(saved.rules.maxStarts, 10);
+  assert.equal(saved.rules.maxAge, 6);
+  assert.equal(saved.rules.maxClaimPrice, 50000);
+  const fromServer = normalizeScoutRules({ rules: saved.rules });
+  assert.deepEqual(fromServer, {
+    sexes: ["horse_colt", "mare_filly"],
+    blackType: "own_only",
+    maxStarts: 10,
+    maxClaimTag: 50000,
+    maxAge: 6,
+  });
+  assert.deepEqual(rulesSummaryChips(fromServer), ["No geldings", "Own black-type", "≤ 10 starts", "≤ $50k", "≤ 6yo"]);
+  const query = rulesQuery(local, 20);
+  assert.match(query, /allowedSexes=colt_horse%2Cfilly_mare/);
+  assert.match(query, /blackType=own_only/);
+  assert.match(query, /maxStarts=10/);
+  assert.match(query, /maxClaimPrice=50000/);
+  assert.match(query, /maxAge=6/);
+  assert.equal(normalizeScoutRules({ blackType: "own_or_dam" }).blackType, "own_or_dam");
 });

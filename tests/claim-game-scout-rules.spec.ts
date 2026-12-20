@@ -39,14 +39,51 @@ const board = {
   totalEntries: picks.length,
 };
 
+const BACKEND_SEXES = ["colt_horse", "filly_mare", "gelding"] as const;
+
+const DEFAULT_BACKEND_RULES = {
+  allowedSexes: [...BACKEND_SEXES],
+  blackType: "any",
+  maxStarts: null as number | null,
+  maxAge: null as number | null,
+  minClaimPrice: null as number | null,
+  maxClaimPrice: null as number | null,
+  minPicks: 10,
+};
+
+/** Store only the fields and sex tokens the live preferences route reads. */
+function saveLikeBackend(body: Record<string, unknown> | null) {
+  const allowedRaw = body?.allowedSexes ?? body?.allowed_sexes;
+  let allowedSexes = [...DEFAULT_BACKEND_RULES.allowedSexes];
+  if (allowedRaw !== undefined) {
+    if (!Array.isArray(allowedRaw)) return null;
+    const next = [...new Set(allowedRaw.filter((item) => BACKEND_SEXES.includes(item as (typeof BACKEND_SEXES)[number])))];
+    if (!next.length) return null;
+    allowedSexes = BACKEND_SEXES.filter((sex) => next.includes(sex));
+  }
+  const blackType = typeof body?.blackType === "string" ? body.blackType : DEFAULT_BACKEND_RULES.blackType;
+  return {
+    allowedSexes,
+    blackType,
+    maxStarts: typeof body?.maxStarts === "number" ? body.maxStarts : null,
+    maxAge: typeof body?.maxAge === "number" ? body.maxAge : null,
+    minClaimPrice: null,
+    maxClaimPrice: typeof body?.maxClaimPrice === "number" ? body.maxClaimPrice : null,
+    minPicks: 10,
+  };
+}
+
 async function install(page: Page) {
   const preferencePuts: unknown[] = [];
+  const pickQueries: string[] = [];
+  let savedRules = { ...DEFAULT_BACKEND_RULES, allowedSexes: [...DEFAULT_BACKEND_RULES.allowedSexes] };
   await page.addInitScript(() => {
     localStorage.setItem("stayblz.theme", "light");
     localStorage.removeItem("stayblz.claimGame.scoutRules");
   });
   await page.route("**/api/**", (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const url = new URL(route.request().url());
+    const path = url.pathname;
     const method = route.request().method();
     if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
     if (path === "/api/ai/status") {
@@ -68,19 +105,26 @@ async function install(page: Page) {
     }
     if (path === "/api/claim-game/preferences") {
       if (method === "PUT") {
-        preferencePuts.push(route.request().postDataJSON());
-        return route.fulfill({ json: { preferences: route.request().postDataJSON() } });
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+        preferencePuts.push(body);
+        const next = saveLikeBackend(body);
+        if (!next) return route.fulfill({ status: 400, json: { error: "Check the scout rule values and try again.", code: "rules_invalid" } });
+        savedRules = next;
+        return route.fulfill({ json: { rules: savedRules, defaults: DEFAULT_BACKEND_RULES, saved: true } });
       }
+      return route.fulfill({ json: { rules: savedRules, defaults: DEFAULT_BACKEND_RULES } });
+    }
+    if (path === "/api/claim-game/picks") {
+      pickQueries.push(url.search);
       return route.fulfill({ status: 404, json: { error: "Not found" } });
     }
-    if (path === "/api/claim-game/picks") return route.fulfill({ status: 404, json: { error: "Not found" } });
     if (path === "/api/claim-game/board") return route.fulfill({ json: board });
     if (path === "/api/claim-game/profile") return route.fulfill({ json: { profile: {} } });
     if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { watchlist: [] } });
     if (path === "/api/my-racing/virtual") return route.fulfill({ json: { horses: [] } });
     return route.fulfill({ json: {} });
   });
-  return { preferencePuts };
+  return { preferencePuts, pickQueries };
 }
 
 async function fits(page: Page) {
@@ -136,9 +180,12 @@ test("scout rules bar expands, applies breeding preset, and shows closest matche
   await page.getByRole("button", { name: "Apply rules" }).click();
 
   await expect.poll(() => api.preferencePuts.length).toBeGreaterThan(0);
+  const saved = api.preferencePuts.at(-1) as { allowedSexes?: string[]; sexes?: string[]; maxClaimPrice?: number | null };
+  expect(saved.allowedSexes).toEqual(["colt_horse", "filly_mare"]);
   await expect(page.getByText("Quick Presets")).toHaveCount(0);
   await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
   await expect(page.locator(".cg-scout-chips")).toContainText("Own black-type");
+  await expect(page.locator(".cg-scout-chips li")).toHaveText(["No geldings", "Own black-type", "≤ 10 starts"]);
   await expect(page.locator(".cg-scout-hint")).toContainText(/exact match/);
   await expect(page.getByRole("button", { name: "Adjust rules" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Loosen / })).toBeVisible();
@@ -162,4 +209,64 @@ test("scout rules bar expands, applies breeding preset, and shows closest matche
   await saveShot(page, "claim-game-scout-rules-active-390-dark.png");
   await page.setViewportSize({ width: 1440, height: 900 });
   await saveShot(page, "claim-game-scout-rules-active-1440-dark.png");
+});
+
+test("saved Horses & Colts plus Mares & Fillies survive reload against the backend rules shape", async ({ page }) => {
+  test.setTimeout(60_000);
+  const api = await install(page);
+  await page.goto("/claim-game");
+  await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
+  await expect(page.getByText("All horses · tap to customize")).toBeVisible();
+
+  await page.getByRole("button", { name: "Scout Rules" }).click();
+  await page.getByRole("button", { name: "Geldings", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Horses & Colts" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Mares & Fillies" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Geldings", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Apply rules" }).click();
+
+  await expect.poll(() => api.preferencePuts.length).toBeGreaterThan(0);
+  const saved = api.preferencePuts.at(-1) as { allowedSexes?: string[] };
+  expect(saved.allowedSexes).toEqual(["colt_horse", "filly_mare"]);
+  await expect(page.locator(".cg-scout-chips li")).toHaveText(["No geldings"]);
+  await expect.poll(() => api.pickQueries.some((query) => query.includes("allowedSexes=colt_horse"))).toBe(true);
+
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await fits(page);
+    await saveShot(page, `claim-game-scout-rules-horses-mares-applied-${width}.png`);
+  }
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
+  await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
+  await expect(page.getByText("All horses · tap to customize")).toHaveCount(0);
+  await page.getByRole("button", { name: "Scout Rules" }).click();
+  await expect(page.getByRole("button", { name: "Horses & Colts" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Mares & Fillies" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Geldings", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Scout Rules" }).click();
+
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await fits(page);
+    await saveShot(page, `claim-game-scout-rules-horses-mares-reload-${width}.png`);
+  }
+
+  await page.getByRole("button", { name: "Scout Rules" }).click();
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByText("All horses · tap to customize")).toBeVisible();
+  await page.getByRole("button", { name: "Scout Rules" }).click();
+  await page.getByRole("button", { name: "Breeding Prospects (No Geldings)" }).click();
+  await page.getByRole("button", { name: "Apply rules" }).click();
+  await expect(page.locator(".cg-scout-chips li")).toHaveText(["No geldings"]);
+  await expect.poll(() => (api.preferencePuts.at(-1) as { allowedSexes?: string[] }).allowedSexes).toEqual(["colt_horse", "filly_mare"]);
+
+  await page.reload();
+  await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await fits(page);
+    await saveShot(page, `claim-game-scout-rules-no-geldings-preset-${width}.png`);
+  }
 });

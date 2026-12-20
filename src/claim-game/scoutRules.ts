@@ -99,6 +99,34 @@ export const SCOUT_PRESETS: { id: string; label: string; rules: Partial<ScoutRul
 
 const ALL_SEXES: SexRule[] = ["horse_colt", "mare_filly", "gelding"];
 
+/** Tokens the Claim Game preferences API stores for each local sex bucket. */
+const BACKEND_SEX: Record<SexRule, "colt_horse" | "filly_mare" | "gelding"> = {
+  horse_colt: "colt_horse",
+  mare_filly: "filly_mare",
+  gelding: "gelding",
+};
+
+function sexRuleFromToken(item: unknown): SexRule | null {
+  const token = String(item).trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (token === "horse_colt" || token === "colt_horse" || token === "horse" || token === "colt" || token === "c" || token === "h") {
+    return "horse_colt";
+  }
+  if (token === "mare_filly" || token === "filly_mare" || token === "mare" || token === "filly" || token === "f" || token === "m" || token === "fm") {
+    return "mare_filly";
+  }
+  if (token === "gelding" || token === "g") return "gelding";
+  return null;
+}
+
+function selectedSexes(sexes: SexRule[]): SexRule[] {
+  const chosen = sexes.length ? sexes : ALL_SEXES;
+  return ALL_SEXES.filter((sex) => chosen.includes(sex));
+}
+
+function backendSexes(sexes: SexRule[]): Array<"colt_horse" | "filly_mare" | "gelding"> {
+  return selectedSexes(sexes).map((sex) => BACKEND_SEX[sex]);
+}
+
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
@@ -142,16 +170,8 @@ export function normalizeScoutRules(value: unknown): ScoutRules {
   const sexesRaw = nested.sexes ?? nested.sex ?? nested.allowedSexes ?? nested.allowed_sexes;
   let sexes: SexRule[] = ALL_SEXES.slice();
   if (Array.isArray(sexesRaw)) {
-    const mapped = sexesRaw
-      .map((item) => {
-        const token = String(item).toLowerCase().replace(/[\s-]+/g, "_");
-        if (token === "horse_colt" || token === "horse" || token === "colt" || token === "c" || token === "h") return "horse_colt" as const;
-        if (token === "mare_filly" || token === "mare" || token === "filly" || token === "f" || token === "m" || token === "fm") return "mare_filly" as const;
-        if (token === "gelding" || token === "g") return "gelding" as const;
-        return null;
-      })
-      .filter((item): item is SexRule => item != null);
-    if (mapped.length) sexes = [...new Set(mapped)];
+    const mapped = sexesRaw.map(sexRuleFromToken).filter((item): item is SexRule => item != null);
+    if (mapped.length) sexes = ALL_SEXES.filter((sex) => mapped.includes(sex));
   } else if (typeof nested.includeGeldings === "boolean" || typeof nested.include_geldings === "boolean") {
     const include = nested.includeGeldings === true || nested.include_geldings === true;
     sexes = include ? ALL_SEXES.slice() : ["horse_colt", "mare_filly"];
@@ -198,10 +218,13 @@ export function rulesSummaryChips(rules: ScoutRules): string[] {
 }
 
 export function rulesBody(rules: ScoutRules): Record<string, unknown> {
+  const sexes = selectedSexes(rules.sexes);
   return {
-    sexes: rules.sexes,
+    allowedSexes: backendSexes(sexes),
+    sexes,
     blackType: rules.blackType,
     maxStarts: rules.maxStarts,
+    maxClaimPrice: rules.maxClaimTag,
     maxClaimTag: rules.maxClaimTag,
     maxAge: rules.maxAge,
   };
@@ -211,10 +234,10 @@ export function rulesQuery(rules: ScoutRules, limit = 20): string {
   const params = new URLSearchParams();
   params.set("limit", String(limit));
   if (!scoutRulesActive(rules)) return params.toString();
-  if (rules.sexes.length && rules.sexes.length < ALL_SEXES.length) params.set("sexes", rules.sexes.join(","));
+  if (rules.sexes.length && rules.sexes.length < ALL_SEXES.length) params.set("allowedSexes", backendSexes(rules.sexes).join(","));
   if (rules.blackType !== "any") params.set("blackType", rules.blackType);
   if (rules.maxStarts != null) params.set("maxStarts", String(rules.maxStarts));
-  if (rules.maxClaimTag != null) params.set("maxClaimTag", String(rules.maxClaimTag));
+  if (rules.maxClaimTag != null) params.set("maxClaimPrice", String(rules.maxClaimTag));
   if (rules.maxAge != null) params.set("maxAge", String(rules.maxAge));
   return params.toString();
 }
@@ -231,7 +254,19 @@ export function readStoredScoutRules(): ScoutRules {
 
 export function writeStoredScoutRules(rules: ScoutRules): void {
   try {
-    localStorage.setItem(SCOUT_RULES_STORAGE_KEY, JSON.stringify(rulesBody(rules)));
+    const sexes = selectedSexes(rules.sexes);
+    localStorage.setItem(
+      SCOUT_RULES_STORAGE_KEY,
+      JSON.stringify({
+        sexes,
+        allowedSexes: backendSexes(sexes),
+        blackType: rules.blackType,
+        maxStarts: rules.maxStarts,
+        maxClaimTag: rules.maxClaimTag,
+        maxClaimPrice: rules.maxClaimTag,
+        maxAge: rules.maxAge,
+      }),
+    );
   } catch {
     /* Private mode can block storage. The in-memory rules still apply. */
   }
