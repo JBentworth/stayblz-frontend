@@ -1,5 +1,9 @@
 # Rollback
 
+## Hip catalog reader and Sale Photos
+
+Added 2026-12-20 on top of main `44c4779`. Hip Detail draws the catalog page full-bleed on a phone, with zoom, pinch, and a fullscreen reader. Sale Photos appear above the catalog page only when the hip has photo or walking-video URLs. There is no schema. To take it down, revert this pull request. Main before this update is `44c4779`.
+
 ## Claim Game Top 20 watch, alert, and status
 
 Added 2026-12-19 on top of main `97a982032a7a6b861c79a4ac0e2ae12bc9138425`. Watching a pick can be undone, My Targets has Remove, the alert switch reads `alertBeforePost` from the watchlist, and Targeting / Claimed / Passed PATCH the pick's value-row UUID. Dam black type is labeled as the dam's record. Claim Game Profile links omit `promptFollow=1`. On a phone, Ask Stayblz AI is a compact button and Claim Game leaves room above it. There is no schema. To take it down, revert this pull request. Main before this update is `97a982032a7a6b861c79a4ac0e2ae12bc9138425`.
