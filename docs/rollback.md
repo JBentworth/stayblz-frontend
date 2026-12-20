@@ -1,5 +1,9 @@
 # Rollback
 
+## Virtual Stayblz entered-next horse dossier
+
+Added 2026-12-20 on top of main `1a6657259875db75c176055a19b278f9666c9da0`. Opening a tracked horse from `/my-racing?tab=virtual&horse=<id>` shows an Entered next card when that horse has an upcoming race entry. The card reads the same `GET /api/stayblz-data/formfav/race` payload as Entries & Results: race facts, the horse's entry, career snapshot, model rank and angle tags when they are on file, and the full field. Full Race Card opens the existing race dialog. AI Race Briefing uses the same race briefing flow. A horse with no upcoming entry keeps the current detail view. Missing odds, surface, earnings, and sales stay "Not on file" or off the card. There is no schema. To take it down, revert this pull request. Main before this update is `1a6657259875db75c176055a19b278f9666c9da0`.
+
 ## Live on Stayblz TV indicators and Today's card
 
 Added 2026-12-20 on top of main `eb700da8ee267419ced6261fc032917f621956db`. Overview, Entries & Results, and the Stayblz TV nav item show a live pill only when `GET /api/tv/status` reports that track on air. The pill opens `/tv` on that broadcast. While a track is live, `/tv` shows today's Entries & Results card when that meeting is on file. Sale catalog filters and the Auctions shortlist removal from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `eb700da8ee267419ced6261fc032917f621956db`.

@@ -10,6 +10,7 @@ import { STATUS_LABELS, horseImageUrl, money, ordinal, racingSexLabel, type Hors
 import { EarlierStarts, StartsTable, StatTiles, WorkoutTable } from "../../pages/racing/ProfilePages";
 import EntryDialog from "./EntryDialog";
 import AddToVirtualButton from "./AddToVirtualButton";
+import EnteredNextCard from "./EnteredNextCard";
 import type { StatsTarget } from "../stayblz-data/formfavUi";
 import type { IndexCode, RaceWhere } from "../stayblz-data/formfavApi";
 import { usDistance } from "../stayblz-data/usDistance";
@@ -271,6 +272,26 @@ export default function VirtualHorseDetail({
       )}
       {notice && <p className="vs-ok" role="status">{notice}</p>}
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
+
+      {raceData?.horse?.nextEntry ? (
+        <EnteredNextCard
+          horseName={horse.name}
+          formfavName={horse.formfav?.name ?? raceData.name}
+          next={raceData.horse.nextEntry}
+          raceHorse={raceData.horse}
+          history={raceData.horse.history}
+          fallback={{
+            sire: horse.sire,
+            dam: horse.dam,
+            sex: horse.sex,
+            foaledYear: horse.foaledYear,
+            trainer: horse.trainer,
+            jockey: raceData.horse.jockey,
+          }}
+          onRace={setRace}
+          onHorse={setRunner}
+        />
+      ) : null}
 
       <nav className="vs-sections" aria-label={`${horse.name} sections`}>
         {SECTIONS.map((s) => {
