@@ -1,9 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import AiLaunch from "../../ai/AiLaunch";
 import { resultPhrase, textOf } from "./format";
 import { CatalogEntry } from "./CatalogEntry";
+import {
+  CATALOG_PAGE_SIZES,
+  catalogPageCount,
+  catalogPageSlice,
+  catalogShowingLabel,
+  clampCatalogPage,
+  readCatalogPageSize,
+  writeCatalogPageSize,
+  type CatalogPageSize,
+} from "./hipsPage";
 import { pickFromHip, readLightPicks, writeLightPicks, type LightPick } from "./lightShortlist";
 import { ResultBadge } from "./parts";
 import { CatalogPdfCard } from "./CatalogPdfCard";
@@ -52,6 +62,8 @@ export function LightCatalog({
   hips,
   catalogUrl,
   listedCount,
+  catalogComplete = true,
+  resetKey = "",
   searching,
   sex,
   onSex,
@@ -63,6 +75,8 @@ export function LightCatalog({
   hips: SaleHip[];
   catalogUrl?: string | null;
   listedCount?: number | null;
+  catalogComplete?: boolean;
+  resetKey?: string;
   searching?: boolean;
   sex: string;
   onSex: (sex: string) => void;
@@ -71,6 +85,7 @@ export function LightCatalog({
 }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const catalogRef = useRef<HTMLElement>(null);
   const [picks, setPicks] = useState<LightPick[]>([]);
   const [onlyStars, setOnlyStars] = useState(false);
   const [session, setSession] = useState("");
@@ -78,6 +93,8 @@ export function LightCatalog({
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState<SortKey>("hip");
   const [open, setOpen] = useState<SaleHip | null>(null);
+  const [pageSize, setPageSize] = useState<CatalogPageSize>(() => readCatalogPageSize());
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     const next = readLightPicks(saleId, userId);
@@ -121,9 +138,35 @@ export function LightCatalog({
       return textOf(a.hip).localeCompare(textOf(b.hip), undefined, { numeric: true });
     });
   const pdf = catalogUrl && /\.pdf($|\?)/i.test(catalogUrl) ? catalogUrl : "";
+  const clientFilter = onlyStars || Boolean(session || status);
+  const filteredTotal = shown.length;
+  const listTotal = clientFilter || searching || catalogComplete
+    ? filteredTotal
+    : Math.max(filteredTotal, listedCount ?? 0);
+  const showingTotal = clientFilter || searching || catalogComplete ? filteredTotal : Math.max(filteredTotal, listTotal);
+  const pageCount = catalogPageCount(Math.max(shown.length, showingTotal), pageSize);
+  const currentPage = clampCatalogPage(page, pageCount);
+  const pageRows = catalogPageSlice(shown, currentPage, pageSize);
+  const nextBlocked = currentPage * pageSize >= shown.length && !catalogComplete;
+
+  useEffect(() => {
+    setPage(1);
+  }, [sex, session, status, onlyStars, sort, pageSize, resetKey]);
+
+  function goToPage(next: number) {
+    const target = clampCatalogPage(next, pageCount);
+    setPage(target);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    catalogRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
+
+  function choosePageSize(next: CatalogPageSize) {
+    setPageSize(next);
+    writeCatalogPageSize(next);
+  }
 
   return (
-    <section className="lc" aria-label="Sale catalog">
+    <section className="lc" aria-label="Sale catalog" ref={catalogRef}>
       <div className="lc-layout">
         <div className="lc-main">
           <p className="sl-kicker">Cataloged horses</p>
@@ -146,7 +189,14 @@ export function LightCatalog({
             <button type="button" className={sort === "price" ? "is-on" : undefined} onClick={() => setSort("price")}>Hammer Price</button>
           </div>
           {shown.length === 0 && onlyStars && <p className="auc-empty">Star a hip to keep it on your light shortlist for this sale.</p>}
-          {shown.length === 0 && !onlyStars && hips.length > 0 && <p className="auc-empty">Nothing in this page of the catalog matches that filter. Clear the sex or status chip to see the hips on this page.</p>}
+          {shown.length > 0 && (
+            <CatalogPagerBar
+              showing={catalogShowingLabel(currentPage, pageSize, showingTotal || filteredTotal)}
+              pageSize={pageSize}
+              onPageSize={choosePageSize}
+            />
+          )}
+          {shown.length === 0 && !onlyStars && hips.length > 0 && <p className="auc-empty">Nothing in this catalog matches that filter. Clear the sex or status chip to see the hips.</p>}
           {shown.length === 0 && !onlyStars && hips.length === 0 && searching && (
             <p className="auc-empty">No hips match that search.</p>
           )}
@@ -157,9 +207,9 @@ export function LightCatalog({
                 : "No hip rows are published for this sale yet. Sample horses are not shown."}
             </p>
           )}
-          {shown.length > 0 && (
+          {pageRows.length > 0 && (
             <ul className="lc-hips">
-              {shown.map((hip) => {
+              {pageRows.map((hip) => {
                 const named = textOf(hip.horse_name);
                 const facts = [hip.foaling_year ? String(hip.foaling_year) : "", textOf(hip.sex), textOf(hip.color)].filter(Boolean).join(" · ");
                 const on = starred.has(hip.id);
@@ -185,6 +235,13 @@ export function LightCatalog({
                 );
               })}
             </ul>
+          )}
+          {shown.length > 0 && (
+            <nav className="lc-pager" aria-label="Catalog pages">
+              <button type="button" className="lc-pager-btn" disabled={currentPage <= 1} onClick={() => goToPage(currentPage - 1)}>Previous</button>
+              <p className="lc-pager-status">Page {currentPage.toLocaleString("en-US")} of {pageCount.toLocaleString("en-US")}</p>
+              <button type="button" className="lc-pager-btn" disabled={currentPage >= pageCount || nextBlocked} onClick={() => goToPage(currentPage + 1)}>{nextBlocked ? "Loading…" : "Next"}</button>
+            </nav>
           )}
           {!hips.length && pdf && (
             <CatalogPdfCard
@@ -272,5 +329,74 @@ export function LightCatalog({
         </div>
       )}
     </section>
+  );
+}
+
+function CatalogPagerBar({
+  showing,
+  pageSize,
+  onPageSize,
+}: {
+  showing: string;
+  pageSize: CatalogPageSize;
+  onPageSize: (size: CatalogPageSize) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const listId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="lc-pager-bar">
+      <p className="lc-showing" role="status">{showing}</p>
+      <div className={`lc-page-size${open ? " is-open" : ""}`} ref={root}>
+        <span className="lc-page-size-label" id={`${listId}-label`}>Per page</span>
+        <button
+          type="button"
+          className="lc-page-size-btn"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-labelledby={`${listId}-label ${listId}-value`}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span id={`${listId}-value`}>{pageSize.toLocaleString("en-US")}</span>
+        </button>
+        {open && (
+          <ul id={listId} className="lc-page-size-menu gx-glass" role="listbox" aria-label="Hips per page">
+            {CATALOG_PAGE_SIZES.map((size) => (
+              <li key={size}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={size === pageSize}
+                  onClick={() => {
+                    onPageSize(size);
+                    setOpen(false);
+                  }}
+                >
+                  {size.toLocaleString("en-US")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }

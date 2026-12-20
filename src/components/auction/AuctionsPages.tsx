@@ -9,7 +9,7 @@ import { dollars, shortlistApi, type WorkbookSummary } from "./shortlistApi";
 import "./shortlist.css";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
 import LoadNotice from "../load/LoadNotice";
-import { runTimed, useTimedLoad } from "../load/useTimedLoad";
+import { MEETINGS_TIMEOUT_MS, runTimed, useTimedLoad } from "../load/useTimedLoad";
 import { auctionApi } from "./api";
 import { exampleSales } from "./fixtures";
 import { catalogBreed, consignedLabel, saleSpan, textOf, uniqueSales } from "./format";
@@ -457,11 +457,11 @@ export function SaleHips() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const sex = params.get("sex") ?? "";
-  const page = Math.max(1, Number(params.get("page")) || 1);
   const [draft, setDraft] = useState(q);
   const [sale, setSale] = useState<AuctionSale | null>(null);
   const [hips, setHips] = useState<SaleHip[]>([]);
-  const [more, setMore] = useState(false);
+  const [catalogTotal, setCatalogTotal] = useState<number | null>(null);
+  const [catalogComplete, setCatalogComplete] = useState(false);
   const [example, setExample] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -487,43 +487,48 @@ export function SaleHips() {
   }, [draft, q, setParams]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    if (page <= 1) setLoading(true);
+    let live = true;
+    setLoading(true);
     setError("");
-    runTimed((signal) => Promise.all([auctionApi.sales(signal), auctionApi.sale(saleId, signal), auctionApi.saleHips(saleId, q, page, signal, sex)]), 8_000)
+    setHips([]);
+    setCatalogTotal(null);
+    setCatalogComplete(false);
+    runTimed(
+      (signal) =>
+        Promise.all([
+          auctionApi.sales(signal),
+          auctionApi.sale(saleId, signal),
+          auctionApi.saleHipCatalog(saleId, q, signal, sex, (chunk, meta) => {
+            if (!live || signal.aborted) return;
+            setHips(chunk);
+            setCatalogTotal(meta.total);
+            setCatalogComplete(meta.done);
+            if (chunk.length) setLoading(false);
+          }),
+        ]),
+      MEETINGS_TIMEOUT_MS,
+    )
       .then(([sales, single, list]) => {
-        if (controller.signal.aborted) return;
+        if (!live) return;
         const sample = list.example || sales.example ? exampleSales.find((item) => item.id === saleId) ?? null : null;
         const found = single ?? sales.sales.find((item) => item.id === saleId) ?? sample;
         setSale(found);
-        setHips((current) => {
-          if (page <= 1) return list.hips;
-          const seen = new Set(current.map((hip) => hip.id));
-          return [...current, ...list.hips.filter((hip) => !seen.has(hip.id))];
-        });
-        setMore(list.more);
+        setHips(list.hips);
+        setCatalogTotal(list.total);
+        setCatalogComplete(true);
         setExample(list.example || sales.example);
         setError(found ? "" : list.error);
         setLoading(false);
       })
       .catch((reason) => {
-        if (controller.signal.aborted) return;
+        if (!live) return;
         setError(reason instanceof Error ? reason.message : "Hips could not be loaded.");
         setLoading(false);
       });
-    return () => controller.abort();
-  }, [saleId, q, sex, page, attempt]);
-
-  function go(nextPage: number) {
-    const copy = new URLSearchParams(params);
-    if (nextPage > 1) copy.set("page", String(nextPage));
-    else copy.delete("page");
-    setParams(copy);
-  }
-
-  useEffect(() => {
-    setHips([]);
-  }, [saleId, q, sex]);
+    return () => {
+      live = false;
+    };
+  }, [saleId, q, sex, attempt]);
 
   const title = textOf(sale?.name) || "Sale";
   const missing = !loading && !error && !sale && hips.length === 0;
@@ -581,7 +586,9 @@ export function SaleHips() {
           saleName={title}
           hips={hips}
           catalogUrl={sale?.catalog_url}
-          listedCount={sale?.hip_count}
+          listedCount={q || sex ? catalogTotal : (catalogTotal ?? sale?.hip_count)}
+          catalogComplete={catalogComplete}
+          resetKey={`${saleId}|${q}|${sex}`}
           searching={Boolean(q || sex)}
           sex={sex}
           onSex={(next) => {
@@ -596,13 +603,6 @@ export function SaleHips() {
           onUpgrade={() => setUpgrade(true)}
           onPicksChange={setStarred}
         />
-      )}
-      {more && (
-        <div className="auc-pager">
-          <button type="button" className="btn btn-quiet" disabled={loading} onClick={() => go(page + 1)}>
-            {loading ? "Loading…" : "Load more hips"}
-          </button>
-        </div>
       )}
       {!missing && (
         <ShortlistLaunch

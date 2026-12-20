@@ -16,10 +16,10 @@
 }
 .team-card h3 {
   margin-top: 24px;
-  font-size: 16px;
+  font-size: 17px;
 }
 .team-card p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ws-muted);
   line-height: 1.8;
   margin: 12px 0;
@@ -28,7 +28,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   margin: 14px 0;
   min-width: 0;
 }
@@ -41,7 +41,7 @@
   border: 1px solid var(--ws-line);
   padding: 10px;
   font:
-    16px "Archivo",
+    17px "Archivo",
     sans-serif;
   border-radius: 3px;
 }
@@ -59,7 +59,7 @@
   flex-wrap: wrap;
   padding: 16px 0;
   border-bottom: 1px solid var(--ws-line);
-  font-size: 13px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 .team-list li > div {
@@ -90,7 +90,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ws-muted);
   padding: 8px 12px;
 }
@@ -100,7 +100,7 @@
   color: var(--ws-ink);
   border: 1px solid var(--ws-line);
   padding: 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .ws-collapsed .ws-sidebar .ws-stable-select {
   display: none;
@@ -110,7 +110,7 @@
 }
 .horse-editor h2 {
   font:
-    26px Archivo, system-ui, sans-serif;
+    28px Archivo, system-ui, sans-serif;
 }
 /* Spacing comes from the grid gap, not label margins (grid items' margins don't collapse, which doubled them). */
 .horse-editor-fields {
@@ -123,7 +123,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   margin: 0;
   min-width: 0;
 }
@@ -141,7 +141,7 @@
   border: 1px solid var(--gx-border-strong, var(--ws-line, #d9d9cc));
   border-radius: 10px;
   font:
-    16px "Archivo",
+    17px "Archivo",
     sans-serif;
 }
 .horse-editor-actions {
@@ -164,7 +164,7 @@
 }
 .horse-editor-client legend {
   padding: 0 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 .hec-choice {
@@ -177,7 +177,7 @@
   align-items: center;
   gap: 8px;
   margin: 2px 0;
-  font-size: 14px;
+  font-size: 15px;
   cursor: pointer;
 }
 .horse-editor .hec-option input {
@@ -191,13 +191,13 @@
 .hec-note,
 .hec-hint {
   margin: 12px 0;
-  font-size: 13px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 .hec-hint {
   margin-top: 0;
   color: var(--gx-muted, var(--ws-muted));
-  font-size: 12px;
+  font-size: 13px;
 }
 .hec-note .ws-button {
   margin-left: 6px;
@@ -210,7 +210,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   margin: 10px 0;
 }
 .message-new label > input[type="checkbox"] {
@@ -234,14 +234,14 @@
   border: 1px solid var(--ws-line);
   padding: 10px;
   font:
-    16px/1.5 "Archivo",
+    17px/1.5 "Archivo",
     sans-serif;
 }
 .message-send button {
   min-height: 44px;
 }
 .message-notice {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ws-muted);
   padding: 8px 16px;
 }

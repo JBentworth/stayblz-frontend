@@ -60,7 +60,7 @@
 }
 .fd-chart-wrap { overflow-x: auto; max-width: 100%; }
 .fd-chart { height: 168px; display: block; max-width: none; }
-.fd-chart text { fill: var(--gx-muted); font-size: 12px; font-family: inherit; }
+.fd-chart text { fill: var(--gx-muted); font-size: 13px; font-family: inherit; }
 .fd-chart .is-in, .fd-legend .is-in { fill: var(--gx-accent); background: var(--gx-accent); }
 .fd-chart .is-out, .fd-legend .is-out { fill: #c4a574; background: #c4a574; }
 .fd-chart .is-net, .fd-legend .is-net { fill: #7f8fad; background: #7f8fad; }

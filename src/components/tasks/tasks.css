@@ -88,7 +88,7 @@
 .tk-face {
   --tk-hue: 160;
   flex: none; display: inline-grid; place-items: center; border-radius: 50%; font-weight: 600; line-height: 1;
-  width: 22px; height: 22px; font-size: 9px; letter-spacing: 0.02em;
+  width: 22px; height: 22px; font-size: 10px; letter-spacing: 0.02em;
   color: hsl(var(--tk-hue) 45% 28%); background: hsl(var(--tk-hue) 55% 89%); box-shadow: 0 0 0 2px var(--tk-card, #fff);
 }
 :root[data-theme="dark"] .tk-face { color: hsl(var(--tk-hue) 60% 86%); background: hsl(var(--tk-hue) 30% 26%); }
@@ -230,7 +230,7 @@
 .tk-card:hover .tk-move, .tk-move:focus-within { opacity: 1; }
 .tk-move:hover { background: var(--tk-hover); color: var(--tk-text); }
 .tk-move:focus-within { outline: 2px solid var(--tk-accent); }
-.tk-move select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.tk-move select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 17px; }
 @media (hover: none) {
   .tk-move { opacity: 1; width: 34px; height: 34px; top: 3px; right: 3px; }
   .tk-card-title { padding-right: 30px; }

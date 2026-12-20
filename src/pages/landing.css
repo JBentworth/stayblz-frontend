@@ -19,7 +19,7 @@
   background: var(--ld-bg);
   color: var(--ld-paper);
   font:
-    14px/1.5 "Archivo",
+    15px/1.5 "Archivo",
     system-ui,
     sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -107,7 +107,7 @@
   left: 25px;
   top: -5px;
   color: #5fe3a9;
-  font-size: 16px;
+  font-size: 17px;
   opacity: 0;
   pointer-events: none;
 }
@@ -168,10 +168,10 @@
   border: 1px solid #536348;
   border-radius: 3px;
   padding: 9px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .ld-password-help {
-  font-size: 10px;
+  font-size: 11px;
   color: #c9d1bb;
   margin: -5px 0 15px !important;
   line-height: 1.6;
@@ -180,7 +180,7 @@
   padding: 12px;
   border: 1px solid #8aab71;
   color: #d7e8c1;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   margin-bottom: 18px !important;
 }
@@ -192,7 +192,7 @@
   margin-top: 14px;
 }
 .landing .ld-auth-link {
-  font-size: 11px;
+  font-size: 12px;
   color: #e0c794;
   padding: 5px 0;
   text-decoration: underline;
@@ -203,7 +203,7 @@
 }
 .ld-verification > p {
   color: #d5dfc6;
-  font-size: 13px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 /* The Stayblz logo is the plain ink crest (2026-11-17): white on the dark public bars, no gold. */
@@ -219,7 +219,7 @@
 }
 .ld-brand strong {
   display: block;
-  font-size: 27px;
+  font-size: 29px;
   line-height: 1.05;
   letter-spacing: 1.2px;
   font-weight: 750;
@@ -230,7 +230,7 @@
 .ld-brand small {
   display: block;
   color: var(--ld-muted);
-  font-size: 8px;
+  font-size: 9px;
   letter-spacing: 2px;
   margin-top: 7px;
 }
@@ -244,7 +244,7 @@
   overflow-wrap: anywhere;
 }
 .ld-text-button {
-  font-size: 12px !important;
+  font-size: 13px !important;
   padding: 10px 0;
   white-space: nowrap;
 }
@@ -258,7 +258,7 @@
   border: 1px solid transparent;
   border-radius: 3px;
   font-weight: 600;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   transition:
     background 0.2s,
@@ -334,7 +334,7 @@
   display: flex;
   justify-content: space-between;
   gap: 15px;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 1.6px;
   color: #fff6df;
 }
@@ -368,7 +368,7 @@
 .landing .ld-kicker {
   display: block;
   color: var(--ld-gold);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 1.5px;
   line-height: 1.6;
   font-weight: 500;
@@ -385,7 +385,7 @@
   font-weight: 400;
 }
 .ld-hero-copy > p {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.8;
   color: #dce1d3;
 }
@@ -393,21 +393,21 @@
   display: inline-flex;
   align-items: center;
   gap: 30px;
-  font-size: 12px;
+  font-size: 13px;
   border-bottom: 1px solid #c5a46880;
   padding-bottom: 10px;
   margin-top: 25px;
 }
 .ld-hero-link span {
   color: var(--ld-gold);
-  font-size: 18px;
+  font-size: 19px;
   animation: ld-arrow-down 2.4s ease-in-out infinite;
 }
 .ld-photo-credit {
   position: absolute;
   bottom: 12px;
   right: 16px;
-  font-size: 8px;
+  font-size: 9px;
   color: #e5e8d4bb;
 }
 /* Blur that is strongest on the left (behind the card) and clear on the far right. */
@@ -454,7 +454,7 @@
   place-items: center;
   border-radius: 50%;
   color: var(--ld-muted);
-  font-size: 20px;
+  font-size: 21px;
   line-height: 1;
   transition:
     color 0.2s,
@@ -530,7 +530,7 @@
 .ld-auth-tabs button {
   padding: 17px 8px 15px;
   color: var(--ld-muted);
-  font-size: 12px;
+  font-size: 13px;
   border-bottom: 2px solid transparent;
   transition:
     color 0.2s,
@@ -554,7 +554,7 @@
   margin-top: 8px;
 }
 .ld-auth-description {
-  font-size: 11px;
+  font-size: 12px;
   color: #bac4b1;
   margin: 10px 0 22px !important;
 }
@@ -562,7 +562,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  font-size: 11px;
+  font-size: 12px;
   color: #dce2d4;
   margin-bottom: 15px;
 }
@@ -575,7 +575,7 @@
   border-radius: 3px;
   background: #13251d;
   color: var(--ld-paper);
-  font-size: 13px;
+  font-size: 14px;
   box-shadow: none;
   transition:
     border-color 0.2s,
@@ -613,7 +613,7 @@
 .ld-password-text-toggle button {
   width: 60px;
   height: 100%;
-  font-size: 12px;
+  font-size: 13px;
 }
 .landing .ld-submit {
   width: 100%;
@@ -624,13 +624,13 @@
 .ld-auth-switch {
   margin-top: 17px !important;
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   color: #bdc6af;
 }
 .ld-auth-switch button {
   color: #e0c794;
   padding: 2px 0 2px 4px;
-  font-size: 11px;
+  font-size: 12px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -641,14 +641,14 @@
   align-items: center;
   padding: 13px 20px;
   border-top: 1px solid var(--ld-line);
-  font-size: 10px;
+  font-size: 11px;
   color: #b6c0a9;
   flex-shrink: 0;
 }
 .ld-auth-error,
 .ld-auth-intent,
 .ld-registration-note {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   margin: 0 0 15px !important;
   padding: 10px;
@@ -682,7 +682,7 @@
   place-items: center;
   color: var(--ld-gold);
   font:
-    30px Archivo, system-ui, sans-serif;
+    32px Archivo, system-ui, sans-serif;
   flex-shrink: 0;
 }
 .ld-welcome h2 {
@@ -693,7 +693,7 @@
 }
 .ld-welcome p {
   color: #c1cbb4;
-  font-size: 13px;
+  font-size: 14px;
 }
 .ld-overview-strip {
   display: grid;
@@ -707,14 +707,14 @@
   padding-right: 18px;
 }
 .ld-overview-strip strong {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 1px;
   font-weight: 500;
 }
 .ld-overview-strip small {
   display: block;
   margin-top: 4px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ld-muted);
 }
 .ld-overview-strip a {
@@ -723,7 +723,7 @@
   padding: 12px 22px;
   border-left: 1px solid var(--ld-line);
   font:
-    18px Archivo, system-ui, sans-serif;
+    19px Archivo, system-ui, sans-serif;
   transition:
     color 0.2s,
     background 0.2s;
@@ -735,7 +735,7 @@
 .ld-overview-strip a > span {
   color: #a3ae91;
   font:
-    9px "Archivo",
+    10px "Archivo",
     sans-serif;
 }
 .ld-data-status {
@@ -747,7 +747,7 @@
 }
 .ld-data-status > p {
   flex: 1;
-  font-size: 11px;
+  font-size: 12px;
   color: #b7c3ac;
 }
 .ld-data-status > p[role="alert"] {
@@ -767,7 +767,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ld-gold);
   padding: 8px;
 }
@@ -799,7 +799,7 @@
 .ld-section-title h2 > span {
   color: var(--ld-gold);
   font:
-    10px "Archivo",
+    11px "Archivo",
     sans-serif;
 }
 .ld-section-title h2 > span:empty {
@@ -834,7 +834,7 @@
 .ld-tabs button {
   position: relative;
   padding: 18px 0;
-  font-size: 12px;
+  font-size: 13px;
   color: #66725e;
   transition: color 0.2s;
 }
@@ -864,7 +864,7 @@
   border-radius: 3px;
   color: #3c5035;
   padding: 8px 24px 8px 10px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .ld-panel-scroll {
   min-height: 0;
@@ -880,7 +880,7 @@
   border-collapse: separate;
   border-spacing: 0;
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
   table-layout: fixed;
 }
 .landing .ld-table :where(th, td) {
@@ -891,7 +891,7 @@
   top: 0;
   z-index: 1;
   padding: 12px 16px;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.4px;
   color: #5d6c51;
   font-weight: 500;
@@ -920,11 +920,11 @@
 .ld-table td small {
   display: block;
   color: #647459;
-  font-size: 10px;
+  font-size: 11px;
   margin-top: 4px;
 }
 .landing .ld-table-name {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   padding: 0;
   color: #254a33;
@@ -945,7 +945,7 @@
 .ld-surface {
   display: inline-block;
   padding: 4px 8px;
-  font-size: 10px;
+  font-size: 11px;
   border-radius: 2px;
   background: #e1e4d4;
 }
@@ -1009,11 +1009,11 @@
   flex-shrink: 0;
 }
 .ld-table-foot > span {
-  font-size: 10px;
+  font-size: 11px;
   color: #647254;
 }
 .ld-table-foot button {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 3px 0;
 }
@@ -1037,7 +1037,7 @@
   opacity: 0.5;
 }
 .ld-empty p {
-  font-size: 13px;
+  font-size: 14px;
 }
 .ld-is-loading .ld-brand-symbol {
   animation: ld-pulse 1.5s ease-in-out infinite;
@@ -1065,7 +1065,7 @@
 .ld-metric-grid strong {
   display: block;
   font:
-    40px Archivo, system-ui, sans-serif;
+    42px Archivo, system-ui, sans-serif;
   color: #dcc18c;
   animation: ld-copy-in 0.5s ease-out;
 }
@@ -1073,7 +1073,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12px;
   color: #c4cdb6;
 }
 .ld-overview-links {
@@ -1086,13 +1086,13 @@
   justify-content: space-between;
   padding: 11px 0;
   border-bottom: 1px solid #405138;
-  font-size: 12px;
+  font-size: 13px;
 }
 .ld-overview-links button:hover {
   color: #dcc18c;
 }
 .ld-overview-panel > small {
-  font-size: 9px;
+  font-size: 10px;
   color: #aab79d;
   padding-top: 16px;
 }
@@ -1149,11 +1149,11 @@
 }
 .ld-feature-horse-copy h3 {
   font:
-    28px/1.2 Archivo, system-ui, sans-serif;
+    30px/1.2 Archivo, system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
 .ld-feature-horse-copy > p {
-  font-size: 12px;
+  font-size: 13px;
   color: #bac5ad;
   margin: 8px 0;
 }
@@ -1177,11 +1177,11 @@
 .ld-horse-stats strong {
   display: block;
   font:
-    29px Archivo, system-ui, sans-serif;
+    31px Archivo, system-ui, sans-serif;
   color: #e0c794;
 }
 .ld-horse-stats small {
-  font-size: 8px;
+  font-size: 9px;
   letter-spacing: 1px;
   color: #b1bfa1;
 }
@@ -1192,11 +1192,11 @@
   padding: 14px 0 0;
   border-top: 1px solid #45563a;
   color: #e0c794;
-  font-size: 12px;
+  font-size: 13px;
 }
 .ld-rank {
   font:
-    24px Archivo, system-ui, sans-serif;
+    26px Archivo, system-ui, sans-serif;
   color: #7b8a6b;
 }
 .ld-rank-first {
@@ -1237,11 +1237,11 @@
 }
 .ld-date-block strong {
   font:
-    30px/1.1 Archivo, system-ui, sans-serif;
+    32px/1.1 Archivo, system-ui, sans-serif;
 }
 .ld-date-block small {
   display: block;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 1px;
   color: #637252;
   margin-top: 4px;
@@ -1253,12 +1253,12 @@
   overflow-wrap: anywhere;
 }
 .ld-diary-row > span:nth-child(2) strong {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .ld-diary-row > span:nth-child(2) small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: #5b704c;
   margin-top: 6px;
 }
@@ -1271,12 +1271,12 @@
 }
 .ld-news-record h3 {
   font:
-    25px/1.2 Archivo, system-ui, sans-serif;
+    27px/1.2 Archivo, system-ui, sans-serif;
   margin: 10px 0;
   overflow-wrap: anywhere;
 }
 .ld-news-record > p {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   color: #516446;
 }
@@ -1286,11 +1286,11 @@
   justify-content: space-between;
   width: 100%;
   padding: 16px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   color: #35552c;
 }
 .ld-note-toggle span {
-  font-size: 18px;
+  font-size: 19px;
   line-height: 1;
 }
 .ld-note-expanded {
@@ -1299,7 +1299,7 @@
 }
 .ld-note-expanded p {
   color: #3c5632;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.8;
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -1315,11 +1315,11 @@
 }
 .ld-footer-brand {
   font-weight: 700;
-  font-size: 16px;
+  font-size: 17px;
   letter-spacing: 1px;
 }
 .ld-footer-brand span {
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 400;
   margin-left: 10px;
   color: #c8b17c;
@@ -1331,7 +1331,7 @@
   color: #c3cbb4;
 }
 .ld-footer small {
-  font-size: 10px;
+  font-size: 11px;
   color: #b3bea4;
 }
 .ld-await-reveal {
@@ -1407,13 +1407,13 @@
     --ld-card-w: 310px;
   }
   .ld-hero h1 {
-    font-size: 53px;
+    font-size: 56px;
   }
   .ld-hero-index {
     display: none;
   }
   .ld-hero-copy > p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .ld-overview-strip {
     grid-template-columns: repeat(4, 1fr);
@@ -1451,7 +1451,7 @@
     --ld-card-w: 290px;
   }
   .ld-hero h1 {
-    font-size: 43px;
+    font-size: 46px;
   }
   .ld-hero-copy {
     bottom: 50px;
@@ -1460,7 +1460,7 @@
     padding: 24px 20px;
   }
   .ld-auth h2 {
-    font-size: 26px;
+    font-size: 28px;
   }
   .ld-desk-grid,
   .ld-leaders-grid {
@@ -1509,7 +1509,7 @@
 }
 @media (max-width: 640px) {
   .ld-field select {
-    font-size: 16px;
+    font-size: 17px;
     min-height: 46px;
   }
   .landing {
@@ -1530,10 +1530,10 @@
     height: 38px;
   }
   .ld-brand strong {
-    font-size: 22px;
+    font-size: 23px;
   }
   .ld-brand small {
-    font-size: 6px;
+    font-size: 7px;
     letter-spacing: 1.4px;
     margin-top: 5px;
   }
@@ -1545,16 +1545,16 @@
     white-space: nowrap;
   }
   .ld-text-button {
-    font-size: 11px !important;
+    font-size: 12px !important;
   }
   .landing .ld-header-account .ld-button {
     min-height: 39px;
     padding: 9px 12px;
-    font-size: 10px;
+    font-size: 11px;
     gap: 13px;
   }
   .ld-account-name {
-    font-size: 10px;
+    font-size: 11px;
     max-width: 90px;
   }
   .ld-header-continue {
@@ -1590,7 +1590,7 @@
   }
   .ld-hero-top {
     top: 22px;
-    font-size: 8px;
+    font-size: 9px;
   }
   .ld-hero-copy {
     bottom: 43px;
@@ -1601,21 +1601,21 @@
     margin: 14px 0 18px;
   }
   .ld-hero-copy > p {
-    font-size: 12px;
+    font-size: 13px;
     max-width: 310px;
   }
   .ld-hero-link {
-    font-size: 12px;
+    font-size: 13px;
     margin-top: 22px;
   }
   .ld-auth-body {
     padding: 25px;
   }
   .ld-auth h2 {
-    font-size: 29px;
+    font-size: 31px;
   }
   .ld-field input {
-    font-size: 16px;
+    font-size: 17px;
     height: 46px;
   }
   .ld-password button {
@@ -1625,31 +1625,31 @@
     padding: 17px 0;
   }
   .ld-overview-strip a {
-    font-size: 13px;
+    font-size: 14px;
     padding: 9px;
     display: block;
   }
   .ld-overview-strip a > span {
     display: block;
     margin-top: 5px;
-    font-size: 8px;
+    font-size: 9px;
   }
   .ld-data-status {
     min-height: 66px;
     gap: 8px;
   }
   .ld-data-status > p {
-    font-size: 10px;
+    font-size: 11px;
   }
   .ld-refresh {
-    font-size: 10px !important;
+    font-size: 11px !important;
     flex-shrink: 0;
   }
   .ld-section-title {
     height: 44px;
   }
   .ld-section-title h2 {
-    font-size: 25px;
+    font-size: 27px;
     gap: 10px;
   }
   .ld-table-toolbar {
@@ -1661,11 +1661,11 @@
     gap: 16px;
   }
   .ld-tabs button {
-    font-size: 11px;
+    font-size: 12px;
   }
   .ld-track-filter select {
     max-width: 116px;
-    font-size: 10px;
+    font-size: 11px;
     padding-left: 7px;
     padding-right: 15px;
   }
@@ -1676,10 +1676,10 @@
     padding: 12px 16px;
   }
   .ld-table-foot > span {
-    font-size: 10px;
+    font-size: 11px;
   }
   .ld-table-foot button {
-    font-size: 11px;
+    font-size: 12px;
   }
   .ld-table-foot button span {
     margin-left: 9px;
@@ -1700,14 +1700,14 @@
     grid-template-columns: repeat(2, 1fr);
   }
   .ld-metric-grid strong {
-    font-size: 32px;
+    font-size: 34px;
   }
   .ld-overview-links {
     gap: 13px;
     padding-top: 14px;
   }
   .ld-overview-links button {
-    font-size: 10px;
+    font-size: 11px;
     padding: 9px 0;
   }
   .ld-overview-panel > small {
@@ -1720,16 +1720,16 @@
     padding: 20px;
   }
   .ld-feature-horse-copy h3 {
-    font-size: 25px;
+    font-size: 27px;
   }
   .ld-horse-stats strong {
-    font-size: 29px;
+    font-size: 31px;
   }
   .ld-news-record {
     padding: 20px;
   }
   .ld-news-record h3 {
-    font-size: 25px;
+    font-size: 27px;
   }
   .landing .ld-diary-row {
     padding: 18px 16px;
@@ -1739,10 +1739,10 @@
     padding-right: 14px;
   }
   .ld-diary-row > span:nth-child(2) strong {
-    font-size: 12px;
+    font-size: 13px;
   }
   .ld-diary-row > span:nth-child(2) small {
-    font-size: 10px;
+    font-size: 11px;
   }
   .ld-footer {
     flex-wrap: wrap;
@@ -1750,13 +1750,13 @@
     padding: 23px 0;
   }
   .ld-footer-brand {
-    font-size: 14px;
+    font-size: 15px;
   }
   .ld-footer-brand span {
-    font-size: 6px;
+    font-size: 7px;
   }
   .ld-footer small {
-    font-size: 8px;
+    font-size: 9px;
   }
 }
 @media (max-width: 360px) {
@@ -1768,7 +1768,7 @@
     gap: 12px;
   }
   .ld-tabs button {
-    font-size: 10px;
+    font-size: 11px;
   }
   .ld-track-filter select {
     max-width: 95px;
@@ -1784,10 +1784,10 @@
     height: 34px;
   }
   .ld-brand strong {
-    font-size: 19px;
+    font-size: 20px;
   }
   .ld-brand small {
-    font-size: 5.5px;
+    font-size: 6.5px;
     letter-spacing: 1.1px;
   }
   .ld-header-account {
@@ -1803,7 +1803,7 @@
   }
   .landing .ld-header-account .ld-header-continue {
     max-width: 105px;
-    font-size: 9px;
+    font-size: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1827,7 +1827,7 @@
   padding: 1px 6px;
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
   font-weight: 700;
   letter-spacing: 0.04em;

@@ -39,7 +39,7 @@
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(237, 236, 225, 0.18);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -75,7 +75,7 @@
 }
 .tv-screen p {
   max-width: 460px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.6;
   color: #c7cdbf;
 }
@@ -109,7 +109,7 @@
   padding: 24px;
   text-align: center;
   background: rgba(0, 0, 0, 0.55);
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .tv-player[data-phase="buffering"] .tv-overlay {
   background: transparent;
@@ -148,7 +148,7 @@
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -179,7 +179,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ws-muted);
 }
 
@@ -196,7 +196,7 @@
     margin-bottom: 16px;
   }
   .tv-page .ov-heading h1 {
-    font-size: 36px;
+    font-size: 38px;
   }
   /* The screen runs edge to edge: these margins cancel .ws-main's side padding (18px, 12px ≤380px). */
   .tv-screen {
@@ -216,16 +216,16 @@
     padding: 56px 18px 28px;
   }
   .tv-screen h2 {
-    font-size: 22px;
+    font-size: 23px;
   }
   .tv-screen p,
   .tv-overlay {
-    font-size: 13px;
+    font-size: 14px;
   }
   .tv-status {
     top: 10px;
     left: 10px;
-    font-size: 10px;
+    font-size: 11px;
     padding: 4px 9px;
   }
   .tv-unmute {
@@ -233,14 +233,14 @@
     right: 8px;
     min-height: 40px;
     padding: 6px 14px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .tv-overlay {
     padding: 16px;
     gap: 8px;
   }
   .tv-now {
-    font-size: 19px;
+    font-size: 20px;
   }
   .tv-next {
     flex-direction: column;

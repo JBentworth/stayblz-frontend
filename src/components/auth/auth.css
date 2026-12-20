@@ -16,7 +16,7 @@
   padding-top: env(safe-area-inset-top, 0px);
   background: var(--gx-bg);
   color: var(--gx-text);
-  font: 15px/1.55 "Archivo", system-ui, sans-serif;
+  font: 16px/1.55 "Archivo", system-ui, sans-serif;
 }
 .au-page *,
 .au-page *::before,
@@ -76,7 +76,7 @@
 }
 .au-brand-name {
   font-weight: 800;
-  font-size: 15px;
+  font-size: 16px;
   letter-spacing: 0.22em;
 }
 .au-top-actions {
@@ -150,7 +150,7 @@
 }
 .au-visual-copy small {
   font-family: var(--gx-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.18em;
   opacity: 0.78;
 }
@@ -213,7 +213,7 @@
 .au-head p {
   margin: 0;
   color: var(--gx-muted);
-  font-size: 14.5px;
+  font-size: 15.5px;
 }
 .au-form {
   display: grid;
@@ -231,7 +231,7 @@
 .au-or {
   margin: 0;
   color: var(--gx-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -283,7 +283,7 @@
 }
 .au-alt-note {
   color: var(--gx-muted);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 550;
   letter-spacing: 0;
   text-transform: none;
@@ -313,7 +313,7 @@
 .au-card .ld-field > label,
 .au-solo .ld-field > label {
   color: var(--gx-text-2);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 .au-page :is(.au-field, .ld-field) :is(input, select),
@@ -325,7 +325,7 @@
   border-radius: 12px;
   background: var(--gx-field-strong);
   color: var(--gx-text);
-  font: 15px/1.2 "Archivo", system-ui, sans-serif;
+  font: 16px/1.2 "Archivo", system-ui, sans-serif;
   transition: border-color 140ms var(--gx-ease), box-shadow 140ms var(--gx-ease);
   -webkit-appearance: none;
   appearance: none;
@@ -399,7 +399,7 @@
   padding: 0;
   list-style: none;
   color: var(--gx-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .au-rules li {
   transition: color 160ms var(--gx-ease);
@@ -415,7 +415,7 @@
   align-items: center;
   min-height: 44px;
   color: var(--gx-text);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   cursor: pointer;
 }
@@ -446,7 +446,7 @@ html[data-theme="dark"] .au-check input:checked {
 .au-check small {
   display: block;
   color: var(--gx-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .au-inline,
 .au-link {
@@ -467,7 +467,7 @@ html[data-theme="dark"] .au-check input:checked {
   text-underline-offset: 2px;
 }
 .au-forgot.au-link {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* ---------- Buttons ---------- */
@@ -547,7 +547,7 @@ html[data-theme="dark"] .au-check input:checked {
   margin: 16px 0 0;
   padding: 10px 12px;
   border-radius: 12px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.5;
 }
 .au-msg.is-error {
@@ -571,12 +571,12 @@ html[data-theme="dark"] .au-check input:checked {
   border-radius: 10px;
   background: var(--gx-field);
   color: var(--gx-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .au-switch {
   margin: 22px 0 0;
   color: var(--gx-muted);
-  font-size: 14px;
+  font-size: 15px;
   text-align: center;
 }
 .au-switch a {
@@ -589,7 +589,7 @@ html[data-theme="dark"] .au-check input:checked {
 .au-small {
   margin: 12px 0 0;
   color: var(--gx-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
 }
 
@@ -639,7 +639,7 @@ html[data-theme="dark"] .au-check input:checked {
 .au-inbox-text {
   margin: 0 0 6px;
   color: var(--gx-text-2);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -679,7 +679,7 @@ html[data-theme="dark"] .au-check input:checked {
 .au-solo .au-lede {
   margin: 0;
   color: var(--gx-text-2);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.6;
 }
 .au-emblem {
@@ -722,7 +722,7 @@ html[data-theme="dark"] .au-check input:checked {
   margin-bottom: 10px;
   color: var(--gx-accent);
   font-family: var(--gx-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -730,7 +730,7 @@ html[data-theme="dark"] .au-check input:checked {
 .au-section-title {
   margin: 8px 0 -2px;
   color: var(--gx-text);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 750;
 }
 .au-optional {
@@ -743,13 +743,13 @@ html[data-theme="dark"] .au-check input:checked {
   display: grid;
   gap: 6px;
   color: var(--gx-text-2);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 .au-page .roles-hint {
   margin: 6px 0 0;
   color: var(--gx-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .au-page .roles-more {
   margin-top: 10px;
@@ -760,7 +760,7 @@ html[data-theme="dark"] .au-check input:checked {
 .au-page .roles-more summary {
   padding: 12px 14px;
   color: var(--gx-text);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 650;
   cursor: pointer;
 }
@@ -782,7 +782,7 @@ html[data-theme="dark"] .au-check input:checked {
 .au-page .roles-group-label {
   flex-basis: 100%;
   color: var(--gx-muted);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -793,7 +793,7 @@ html[data-theme="dark"] .au-check input:checked {
   gap: 6px;
   min-height: 32px;
   color: var(--gx-text);
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .au-page .roles-check input {
   accent-color: var(--gx-accent);
@@ -801,7 +801,7 @@ html[data-theme="dark"] .au-check input:checked {
 .au-page .roles-count {
   margin: 10px 0 0;
   color: var(--gx-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .au-page .roles-sr {
   position: absolute;
@@ -849,13 +849,13 @@ html[data-theme="dark"] .au-check input:checked {
 }
 .wl-card strong {
   display: block;
-  font-size: 15px;
+  font-size: 16px;
 }
 .wl-card small {
   display: block;
   margin-top: 2px;
   color: var(--gx-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 .wl-card-icon {
   display: grid;
@@ -865,7 +865,7 @@ html[data-theme="dark"] .au-check input:checked {
   border-radius: 14px;
   background: var(--gx-accent-soft);
   color: var(--gx-accent);
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 800;
 }
 .wl-card.is-done .wl-card-icon {
@@ -884,7 +884,7 @@ html[data-theme="dark"] .au-check input:checked {
   margin: 0 auto;
   padding: 14px var(--au-gutter) calc(18px + env(safe-area-inset-bottom, 0px));
   color: var(--gx-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .au-foot nav {
   display: flex;
@@ -922,7 +922,7 @@ html[data-theme="dark"] .au-check input:checked {
   }
   .au-top-actions .ig-chip {
     padding: 0 11px;
-    font-size: 12.5px;
+    font-size: 13.5px;
   }
   .au-main {
     align-items: start;

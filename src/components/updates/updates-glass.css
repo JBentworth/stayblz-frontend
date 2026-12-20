@@ -60,7 +60,7 @@
 }
 .up-glass .up-hero .eyebrow {
   font-family: var(--gx-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -89,7 +89,7 @@
   border-radius: 999px;
   background: var(--gx-accent-soft);
   color: var(--gx-accent);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 .up-glass .up-hero-new > span {
@@ -232,7 +232,7 @@
 /* ---------- Feed ---------- */
 .up-glass .up-section-label {
   font-family: var(--gx-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
   color: var(--gx-muted);
@@ -307,7 +307,7 @@
   margin-left: auto;
   color: var(--up-k);
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .up-glass .up-more {
   color: var(--gx-muted);
@@ -315,7 +315,7 @@
 .up-glass .up-meta {
   gap: 6px 10px;
   color: var(--gx-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .up-glass .up-kind {
   display: inline-flex;
@@ -326,7 +326,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--up-k) 15%, transparent);
   color: var(--up-k);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 800;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -338,7 +338,7 @@
   background: transparent;
   color: var(--gx-text-2);
   font-family: var(--gx-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 .up-glass .up-members {
   padding: 2px 8px;
@@ -353,7 +353,7 @@
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
   color: #fff;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   vertical-align: middle;
 }
@@ -363,7 +363,7 @@
   border: 1px solid var(--gx-border-strong);
   color: var(--gx-text-2);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   vertical-align: middle;
 }
 .up-glass .up-items li {
@@ -373,7 +373,7 @@
   border-radius: 999px;
   border: 0;
   font-family: var(--gx-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
 }
@@ -386,7 +386,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--gx-text-2);
 }
 .up-glass .up-react-counts > span {
@@ -518,7 +518,7 @@
 }
 .up-glass .up-crumbs {
   color: var(--gx-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 .up-glass .up-crumbs a {
   color: var(--gx-text-2);
@@ -667,7 +667,7 @@
   opacity: 0.85;
 }
 .up-glass .up-react-emoji {
-  font-size: 18px;
+  font-size: 19px;
   line-height: 1;
 }
 .up-glass .up-react-count {
@@ -676,13 +676,13 @@
   border-radius: 999px;
   background: var(--gx-hover);
   font-family: var(--gx-mono);
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
 }
 .up-glass .up-react-note {
   margin: 10px 0 0;
   color: var(--gx-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 .up-glass .up-react-note a {
   color: var(--gx-accent);
@@ -727,7 +727,7 @@
   display: block;
   margin-bottom: 10px;
   font-family: var(--gx-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -741,7 +741,7 @@
 }
 .up-glass .up-outline li.is-sub a {
   padding-left: 24px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .up-glass .up-outline a {
   display: block;
@@ -749,7 +749,7 @@
   padding: 6px 10px 6px 14px;
   border-left: 2px solid transparent;
   color: var(--gx-text-2);
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.4;
   text-decoration: none;
 }

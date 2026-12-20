@@ -47,7 +47,7 @@
 }
 .svc-verdict h2 {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 23px;
 }
 .svc-verdict p {
   margin: 0;
@@ -100,7 +100,7 @@
   min-width: 0;
 }
 .svc-rows dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--gx-muted);
   margin-bottom: 4px;
 }
@@ -125,7 +125,7 @@
   justify-content: space-between;
   gap: 10px;
   margin-top: 14px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--gx-muted);
 }
 .svc-foot .btn,
@@ -189,7 +189,7 @@
 }
 .svc-version {
   margin: 16px 0 0;
-  font: 12px var(--gx-mono, monospace);
+  font: 13px var(--gx-mono, monospace);
   color: var(--gx-muted);
   overflow-wrap: anywhere;
 }
@@ -258,7 +258,7 @@
 .spd-row dt small {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.4;
   color: var(--gx-muted);
@@ -276,7 +276,7 @@
 .spd-chip {
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   background: var(--gx-field-strong);
   color: var(--gx-muted);
@@ -286,7 +286,7 @@
 .spd-row dd.is-bad .spd-chip { background: color-mix(in srgb, var(--gx-danger) 16%, transparent); color: var(--gx-danger); }
 .spd-note {
   margin: 10px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--gx-muted);
 }

@@ -741,7 +741,7 @@
   border-radius: 999px;
   background: var(--gx-accent-3);
   color: #1b1405;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -755,7 +755,7 @@
 }
 .mkm-featured-note {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--gx-muted);
 }
 .mkm-feature-actions {

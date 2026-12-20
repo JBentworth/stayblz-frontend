@@ -1,7 +1,7 @@
 import { ApiError, api } from "../../api";
 import { exampleHip, exampleHipsForSale, exampleHistory, exampleMatches, exampleSales } from "./fixtures";
 import { historyForBreed, safeHttp, textOf } from "./format";
-import { hipsApiPage } from "./hipsPage";
+import { HIPS_BACKEND_PAGE_CAP, hipsApiPage, hipsApiPageForIndex } from "./hipsPage";
 import type { AuctionSale, CatalogBreed, DamProduceRow, HipDetail, HipMatch, HipMedia, IngestInput, SaleHip, SaleRef, SalesHistoryRow } from "./types";
 
 /**
@@ -9,7 +9,8 @@ import type { AuctionSale, CatalogBreed, DamProduceRow, HipDetail, HipMatch, Hip
  * Horses: GET /api/horses/:id/sales-history
  * Stallions: GET /api/stallions/:id/sales-history
  * Catalog: GET /api/auction/hips/:id
- * Browse: GET /api/auction/sales and GET /api/auction/sales/:id/hips?q=&page=
+ * Browse: GET /api/auction/sales and GET /api/auction/sales/:id/hips?q=&page=&pageSize=
+ * The hips route caps pageSize at 200. A 1,000-hip catalog page is several of those requests.
  * Superadmin: GET /api/admin/auction/matches?status=pending
  *             POST /api/admin/auction/matches/:id/confirm|reject
  *             POST /api/admin/auction/ingest
@@ -248,7 +249,7 @@ export function salesFrom(body: unknown): AuctionSale[] {
     .filter((sale): sale is AuctionSale => !!sale);
 }
 
-export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pages: number | null; more: boolean } {
+export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pages: number | null; more: boolean; total: number | null; pageSize: number | null } {
   const bag = record(body);
   const hips = listFrom(body, ["hips", "results", "rows"])
     .map((item) => {
@@ -283,7 +284,9 @@ export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pa
   const page = rawPage == null ? 0 : Math.max(0, rawPage);
   const pages = num(bag?.pages);
   const more = bag?.more === true || (!!str(bag?.next) && str(bag?.next) !== null) || (pages != null && page + 1 < pages);
-  return { hips, page, pages, more };
+  const total = num(bag?.total ?? bag?.count ?? bag?.hip_count ?? bag?.hipCount);
+  const pageSize = num(bag?.pageSize ?? bag?.page_size ?? bag?.limit);
+  return { hips, page, pages, more, total, pageSize };
 }
 
 function candidateHref(bag: Record<string, unknown>): string | null {
@@ -363,6 +366,15 @@ export interface HipsPageResult {
   page: number;
   pages: number | null;
   more: boolean;
+  total: number | null;
+  pageSize: number | null;
+  example: boolean;
+  error: string;
+}
+
+export interface HipsCatalogResult {
+  hips: SaleHip[];
+  total: number | null;
   example: boolean;
   error: string;
 }
@@ -441,29 +453,65 @@ export const auctionApi = {
     }
   },
 
-  async saleHips(saleId: string, query: string, page: number, signal?: AbortSignal, sex = ""): Promise<HipsPageResult> {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (sex.trim()) params.set("sex", sex.trim());
-    params.set("page", String(hipsApiPage(page)));
-    params.set("pageSize", "200");
-    const qs = params.toString();
-    try {
-      const parsed = saleHipsFrom(await read(`/api/auction/sales/${encodeURIComponent(saleId)}/hips${qs ? `?${qs}` : ""}`, signal));
-      if (parsed.hips.length || !auctionExamplesEnabled()) return { ...parsed, example: false, error: "" };
-      return exampleHipsPage(saleId, query, page);
-    } catch (error) {
-      if (signal?.aborted) throw error;
-      if (auctionExamplesEnabled() && auctionMissing(error)) return exampleHipsPage(saleId, query, page);
-      return {
-        hips: [],
-        page,
-        pages: null,
-        more: false,
-        example: false,
-        error: error instanceof Error ? error.message : "Hips could not be loaded.",
-      };
+  async saleHips(saleId: string, query: string, page: number, signal?: AbortSignal, sex = "", pageSize = HIPS_BACKEND_PAGE_CAP): Promise<HipsPageResult> {
+    return saleHipsByApiPage(saleId, query, hipsApiPage(page), signal, sex, pageSize);
+  },
+
+  /**
+   * Loads every hip that matches search and sex. The live hips route refuses
+   * pageSize above 200, so this walks 200-row pages. Search totals from the
+   * API are the whole sale, so a filtered catalog keeps going until `more` is false.
+   */
+  async saleHipCatalog(
+    saleId: string,
+    query: string,
+    signal?: AbortSignal,
+    sex = "",
+    onChunk?: (hips: SaleHip[], meta: { total: number | null; done: boolean }) => void,
+  ): Promise<HipsCatalogResult> {
+    const first = await saleHipsByApiPage(saleId, query, 0, signal, sex, HIPS_BACKEND_PAGE_CAP);
+    if (first.error && !first.hips.length) return { hips: [], total: first.total, example: first.example, error: first.error };
+    const hips = [...first.hips];
+    const seen = new Set(hips.map((hip) => hip.id));
+    const filtered = Boolean(query.trim() || sex.trim());
+    const reportedTotal = filtered ? null : first.total;
+    onChunk?.(hips, { total: reportedTotal ?? (first.more ? null : hips.length), done: !first.more });
+    if (!first.more) return { hips, total: reportedTotal ?? hips.length, example: first.example, error: "" };
+
+    const knownPages = reportedTotal != null ? Math.ceil(reportedTotal / HIPS_BACKEND_PAGE_CAP) : null;
+    if (knownPages && knownPages > 1) {
+      const rest = await Promise.all(
+        Array.from({ length: knownPages - 1 }, (_, offset) =>
+          saleHipsByApiPage(saleId, query, hipsApiPageForIndex(offset + 1), signal, sex, HIPS_BACKEND_PAGE_CAP),
+        ),
+      );
+      for (const page of rest) {
+        if (page.error && !page.hips.length) return { hips, total: reportedTotal, example: first.example || page.example, error: page.error };
+        for (const hip of page.hips) {
+          if (seen.has(hip.id)) continue;
+          seen.add(hip.id);
+          hips.push(hip);
+        }
+      }
+      onChunk?.(hips, { total: reportedTotal ?? hips.length, done: true });
+      return { hips, total: reportedTotal ?? hips.length, example: first.example, error: "" };
     }
+
+    let index = 1;
+    let more = true;
+    while (more && index < 100) {
+      const page = await saleHipsByApiPage(saleId, query, hipsApiPageForIndex(index), signal, sex, HIPS_BACKEND_PAGE_CAP);
+      if (page.error && !page.hips.length) return { hips, total: hips.length, example: first.example || page.example, error: page.error };
+      for (const hip of page.hips) {
+        if (seen.has(hip.id)) continue;
+        seen.add(hip.id);
+        hips.push(hip);
+      }
+      more = page.more && page.hips.length > 0;
+      index += 1;
+      onChunk?.(hips, { total: more ? null : hips.length, done: !more });
+    }
+    return { hips, total: hips.length, example: first.example, error: "" };
   },
 
   async matches(signal?: AbortSignal): Promise<MatchResult> {
@@ -496,10 +544,50 @@ function substituteHip(id: string, missing: boolean, error: string): HipResult {
   return { hip: null, missing, error, example: false };
 }
 
+function clampHipsPageSize(pageSize: number): number {
+  if (!Number.isFinite(pageSize)) return HIPS_BACKEND_PAGE_CAP;
+  return Math.min(HIPS_BACKEND_PAGE_CAP, Math.max(1, Math.floor(pageSize)));
+}
+
+async function saleHipsByApiPage(
+  saleId: string,
+  query: string,
+  apiPage: number,
+  signal: AbortSignal | undefined,
+  sex: string,
+  pageSize: number,
+): Promise<HipsPageResult> {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  if (sex.trim()) params.set("sex", sex.trim());
+  params.set("page", String(apiPage));
+  params.set("pageSize", String(clampHipsPageSize(pageSize)));
+  const qs = params.toString();
+  try {
+    const parsed = saleHipsFrom(await read(`/api/auction/sales/${encodeURIComponent(saleId)}/hips${qs ? `?${qs}` : ""}`, signal));
+    if (parsed.hips.length || !auctionExamplesEnabled()) return { ...parsed, example: false, error: "" };
+    return exampleHipsPage(saleId, query, apiPage);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (auctionExamplesEnabled() && auctionMissing(error)) return exampleHipsPage(saleId, query, apiPage);
+    return {
+      hips: [],
+      page: apiPage,
+      pages: null,
+      more: false,
+      total: null,
+      pageSize: clampHipsPageSize(pageSize),
+      example: false,
+      error: error instanceof Error ? error.message : "Hips could not be loaded.",
+    };
+  }
+}
+
 function exampleHipsPage(saleId: string, query: string, page: number): HipsPageResult {
   const known = exampleSales.some((sale) => sale.id === saleId);
-  if (!known) return { hips: [], page, pages: null, more: false, example: false, error: "", };
-  return { hips: exampleHipsForSale(saleId, query), page: 1, pages: 1, more: false, example: true, error: "" };
+  if (!known) return { hips: [], page, pages: null, more: false, total: 0, pageSize: HIPS_BACKEND_PAGE_CAP, example: false, error: "" };
+  const hips = exampleHipsForSale(saleId, query);
+  return { hips, page: 1, pages: 1, more: false, total: hips.length, pageSize: hips.length || HIPS_BACKEND_PAGE_CAP, example: true, error: "" };
 }
 
 export type { CatalogBreed };
