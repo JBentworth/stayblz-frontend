@@ -7,6 +7,14 @@ export type WeeklyPicks = {
   weekEnd: string;
   updatedAt: string;
   emptyReason: string;
+  rulesSummary: string[];
+  exactCount: number | null;
+  closestCount: number | null;
+  mostRestrictiveRule: string;
+  mostRestrictiveLabel: string;
+  hint: string;
+  /** Unfiltered candidate pool when the API sends one for client backfill. */
+  pool: ClaimEntry[];
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -38,6 +46,11 @@ export function rankBoardPicks(board: ClaimBoard, limit = 20): ClaimEntry[] {
   return ranked;
 }
 
+function textList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => text(item)).filter(Boolean);
+}
+
 export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => ClaimEntry | null): WeeklyPicks | null {
   const obj = record(value);
   const list = Array.isArray(value)
@@ -47,12 +60,30 @@ export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => C
       : null;
   if (!Array.isArray(list)) return null;
   const picks = list.map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null).slice(0, 20);
+  const poolRaw = obj ? obj.pool ?? obj.candidates ?? obj.boardPicks ?? obj.board_picks : null;
+  const pool = Array.isArray(poolRaw)
+    ? poolRaw.map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null)
+    : [];
+  const rules = obj ? record(obj.rules) ?? record(obj.rulesMeta) ?? record(obj.rules_meta) ?? obj : null;
   return {
     picks,
     weekStart: obj ? text(obj.weekStart ?? obj.week_start ?? obj.from) : "",
     weekEnd: obj ? text(obj.weekEnd ?? obj.week_end ?? obj.to) : "",
     updatedAt: obj ? text(obj.updatedAt ?? obj.updated_at ?? obj.publishedAt ?? obj.published_at) : "",
     emptyReason: obj ? text(obj.emptyReason ?? obj.empty_reason) : "",
+    rulesSummary: textList(obj?.rulesSummary ?? obj?.rules_summary ?? rules?.rulesSummary ?? rules?.summary),
+    exactCount: (() => {
+      const n = obj?.exactCount ?? obj?.exact_count ?? rules?.exactCount ?? rules?.exact_count;
+      return typeof n === "number" && Number.isFinite(n) ? n : null;
+    })(),
+    closestCount: (() => {
+      const n = obj?.closestCount ?? obj?.closest_count ?? rules?.closestCount ?? rules?.closest_count;
+      return typeof n === "number" && Number.isFinite(n) ? n : null;
+    })(),
+    mostRestrictiveRule: obj ? text(obj.mostRestrictiveRule ?? obj.most_restrictive_rule ?? rules?.mostRestrictiveRule) : "",
+    mostRestrictiveLabel: obj ? text(obj.mostRestrictiveLabel ?? obj.most_restrictive_label ?? rules?.mostRestrictiveLabel) : "",
+    hint: obj ? text(obj.hint ?? obj.adjustmentHint ?? obj.adjustment_hint ?? rules?.hint) : "",
+    pool,
   };
 }
 

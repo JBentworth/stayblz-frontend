@@ -55,4 +55,71 @@ test("the race briefing response shows the briefing, angles, and what was not ch
   assert.equal(result?.summary, "Maiden Claiming is the race on the card.");
   assert.deepEqual(result?.bullets, ["Eight runners were on the card"]);
   assert.deepEqual(result?.warnings, ["no horse was named"]);
+  assert.equal(result?.briefing, null);
+});
+
+test("a structured handicapping briefing keeps overview, order, runners, bets, and disclosure", () => {
+  const result = parseResult({
+    headline: "Remington Park, race 1",
+    raceOverview: { setup: "Maiden claiming sprint on dirt.", keyAngle: "Speed up front.", pace: "Lone speed inside." },
+    projectedOrder: [
+      { place: 1, program: "3", horseName: "Papered Mare", role: "Top Pick", why: "Best last race." },
+      { place: 2, programNumber: 1, horseName: "Night Wire", role: "Primary Threat", why: "Presses the pace." },
+    ],
+    runners: [
+      {
+        program: "3",
+        horseName: "Papered Mare",
+        sire: "Khozan",
+        dam: "April Rain",
+        jockey: "A Rider",
+        trainer: "B Trainer",
+        formRead: "Won last time at this class.",
+        history: { earningsUsd: 42000, record: "4-1-1-0", blackType: "Stakes placed", sales: "Sold $18,000 as a yearling" },
+        connections: { trainerWinPct: 18, trainerItmPct: 0.41, jockeyWinPct: "22%", comboNote: "Hits at 27% together." },
+        bloodstock: {
+          sireName: "Khozan",
+          sireStudFee: 7500,
+          damName: "April Rain",
+          broodmareSire: "Ghostzapper",
+          salesData: "Sold $18,000 as a yearling",
+          blackTypeFamily: "Dam is stakes placed",
+          highEarningFamily: null,
+          firstDamHistory: "April Rain won twice and produced one winner.",
+          secondDamHistory: "",
+        },
+      },
+      { horseName: "Night Wire", sire: "Into Mischief", dam: "Quiet Night" },
+    ],
+    betStructures: [
+      { kind: "win", ticket: "$6 Win 3", rationale: "Top pick on the lead." },
+      { kind: "exacta", ticket: "3-1", rationale: "Speed exacta." },
+    ],
+    disclosure: "House disclosure.",
+    modelTrackRecord: { gradedRaces: 12, topPickWinPct: 25, top3ItmPct: 58 },
+  });
+  assert.equal(result?.briefing?.structured, true);
+  assert.equal(result?.briefing?.overview.setup, "Maiden claiming sprint on dirt.");
+  assert.equal(result?.briefing?.projectedOrder[0]?.role, "Top Pick");
+  assert.equal(result?.briefing?.runners[0]?.connections.trainerWinPct, "18%");
+  assert.equal(result?.briefing?.runners[0]?.connections.trainerItmPct, "41%");
+  assert.equal(result?.briefing?.runners[0]?.connections.jockeyItmPct, "");
+  assert.equal(result?.briefing?.runners[1]?.history.earnings, "");
+  assert.equal(result?.briefing?.runners[0]?.bloodstock?.sireLine, "Khozan · Stud fee $7,500 · Dam April Rain · Broodmare sire Ghostzapper");
+  assert.equal(result?.briefing?.runners[0]?.bloodstock?.highEarningFamily, "");
+  assert.equal(result?.briefing?.runners[0]?.bloodstock?.secondDamHistory, "");
+  assert.equal(result?.briefing?.runners[1]?.bloodstock, null);
+  assert.equal(result?.briefing?.betStructures[0]?.kind, "Win / Place");
+  assert.equal(result?.briefing?.disclosure, "House disclosure.");
+  assert.equal(result?.briefing?.trackRecord?.gradedRaces, 12);
+});
+
+test("a track record with no graded races stays off, and a missing disclosure uses the fallback", () => {
+  const result = parseResult({
+    raceOverview: "Short sprint.",
+    modelTrackRecord: { gradedRaces: 0, topPickWinPct: 40 },
+  });
+  assert.equal(result?.briefing?.structured, true);
+  assert.equal(result?.briefing?.trackRecord, null);
+  assert.match(result?.briefing?.disclosure ?? "", /entertainment and informational purposes only/);
 });
