@@ -475,10 +475,12 @@ export default function StayblzTV() {
   }
   const tabsRef = useRef<HTMLDivElement>(null);
   const [tabsMore, setTabsMore] = useState(false);
+  const [tabsLess, setTabsLess] = useState(false);
   const syncTabsHint = useCallback(() => {
     const row = tabsRef.current;
     if (!row) return;
     setTabsMore(row.scrollWidth - row.clientWidth - row.scrollLeft > 8);
+    setTabsLess(row.scrollLeft > 8);
   }, []);
   useEffect(() => {
     const row = tabsRef.current;
@@ -923,7 +925,7 @@ export default function StayblzTV() {
         {showTodayCard && current ? <TodayCard track={current.track || current.name} /> : null}
       </div>
 
-      <div className={`tvg-tabs-wrap${tabsMore ? " has-more" : ""}`}>
+      <div className={`tvg-tabs-wrap${tabsMore ? " has-more" : ""}${tabsLess ? " has-less" : ""}`}>
         <div ref={tabsRef} className="tvg-tabs gx-glass" role="tablist" aria-label="What to watch">
           {TV_TABS.map((id) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => chooseTab(id)}>

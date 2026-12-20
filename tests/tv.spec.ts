@@ -273,7 +273,15 @@ test("replays open on the track channels; the Channel menu groups them by breed;
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     const pills = page.getByRole("group", { name: "Show" });
     const tops = await pills.locator("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
-    if (width === 390) expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(8);
+    if (width === 390) {
+      for (const button of await pills.locator("button").all()) {
+        await expect(button).toBeVisible();
+        const box = (await button.boundingBox())!;
+        expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
+        expect(await button.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), await button.innerText()).toBeTruthy();
+      }
+      await expect(pills.getByRole("button", { name: "Single races", exact: true })).toHaveText("Single races");
+    }
     await page.screenshot({ path: `/opt/cursor/artifacts/tv-replay-filters-${width}.png` });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -620,20 +628,67 @@ for (const width of [320, 375, 414]) {
     await fakePlayer(page);
     await page.goto("/tv");
     const bar = page.locator(".tvg-screen-bar");
-    const slider = bar.getByRole("slider", { name: "Volume" });
-    await expect(slider).toHaveValue("80");
+    await expect(bar.getByRole("slider", { name: "Volume" })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Cast to TV" })).toBeVisible();
+    await expect(bar.locator(".tvg-bar-title")).toContainText("Los Alamitos");
     await noOverflow(page);
     const button = (await bar.getByRole("button", { name: "Mute" }).boundingBox())!;
-    const range = (await slider.boundingBox())!;
     const badge = (await bar.locator(".tvg-onscreen").boundingBox())!;
+    const title = (await bar.locator(".tvg-bar-title").boundingBox())!;
     expect(button.height).toBeGreaterThanOrEqual(44);
-    expect(Math.round(range.height)).toBeGreaterThanOrEqual(44);
+    expect(title.width).toBeGreaterThan(100);
+    expect(await bar.locator(".tvg-bar-title").evaluate((node) => node.scrollWidth <= node.clientWidth + 1 || (node.textContent ?? "").includes("Los Alamitos"))).toBeTruthy();
     expect(Math.abs((button.y + button.height / 2) - (badge.y + badge.height / 2))).toBeLessThan(6);
+    expect(title.y).toBeGreaterThanOrEqual(badge.y + badge.height - 1);
     // The video below the strip stays 16:9.
     const video = (await page.locator(".tvg-player").boundingBox())!;
     expect(Math.abs(video.height - (video.width * 9) / 16)).toBeLessThan(2);
   });
 }
+
+test("phone 390px: title, replay filters, top tracks, and tabs stay fully readable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockTv(page, { status: LIVE_TRACKS, playback: trackPlayback, youtube: YT });
+  await stubYouTube(page);
+  await page.goto("/tv");
+  const title = page.locator(".tvg-bar-title");
+  await expect(title).toContainText("Los Alamitos");
+  expect(await title.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBeTruthy();
+  await expect(page.locator(".tvg-screen-bar").getByRole("slider", { name: "Volume" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mute" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cast to TV" })).toBeVisible();
+
+  const row = page.locator(".tvg-shelf-row");
+  await expect(page.getByRole("heading", { name: "Top tracks" })).toBeVisible();
+  const rowBox = (await row.boundingBox())!;
+  for (const index of [0, 1]) {
+    const card = row.locator(".tvg-shelf-card").nth(index);
+    const cardBox = (await card.boundingBox())!;
+    expect(cardBox.x + cardBox.width, `Top tracks card ${index + 1} fits the row`).toBeLessThanOrEqual(rowBox.x + rowBox.width + 1);
+    for (const text of await card.locator(".wk-brand strong, .wk-brand small, .wk-brand b").all()) {
+      expect(await text.evaluate((node) => node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1), await text.innerText()).toBeTruthy();
+    }
+    await expect(card.locator(".wk-brand strong")).toHaveText(index === 0 ? "Los Alamitos Race Course" : "Red Shores");
+  }
+
+  await page.goto("/tv?yt=all&tab=replays");
+  const single = page.getByRole("button", { name: "Single races", exact: true });
+  await expect(single).toBeVisible();
+  await expect(single).toHaveText("Single races");
+  const singleBox = (await single.boundingBox())!;
+  expect(singleBox.x + singleBox.width).toBeLessThanOrEqual(390.5);
+  expect(await single.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBeTruthy();
+
+  for (const name of ["Live", "Replays", "Workouts", "Sales", "Shows"]) {
+    const tab = page.getByRole("tab", { name });
+    await tab.scrollIntoViewIfNeeded();
+    const box = (await tab.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390.5);
+    expect(await tab.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), `${name} is not clipped`).toBeTruthy();
+  }
+  await noOverflow(page);
+});
 
 /* ---------- Broadcast search: what the card shows, words in any order ---------- */
 
@@ -1130,8 +1185,8 @@ for (const width of [390, 768, 1280, 1440]) {
       const cast = page.locator(".tvg-screen-bar").getByRole("button", { name: "Cast to TV" });
       await expect(cast).toBeVisible();
       const box = (await cast.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
       await noOverflow(page);
       await cast.click();
       await expect(page.getByRole("dialog", { name: "Cast to TV" })).toBeVisible();

@@ -335,24 +335,25 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
         const tabs = page.locator(".tvg-tabs");
         await expect(page.getByRole("tab", { name: "Live" })).toBeVisible();
         expect(await tabs.evaluate((node) => node.scrollLeft), "tab row starts at Live").toBeLessThanOrEqual(1);
-        const liveTab = (await page.getByRole("tab", { name: "Live" }).boundingBox())!;
-        const replaysTab = (await page.getByRole("tab", { name: "Replays" }).boundingBox())!;
-        expect(liveTab.x, "Live starts fully visible").toBeGreaterThanOrEqual(0);
-        expect(replaysTab.x + replaysTab.width, "Replays is fully visible on load").toBeLessThanOrEqual(width + 0.5);
-        await expect(page.locator(".tvg-tabs-wrap.has-more")).toHaveCount(1);
-        await tabs.evaluate((node) => {
-          node.scrollIntoView({ block: "center" });
-          node.scrollLeft = node.scrollWidth;
-        });
+        const title = page.locator(".tvg-bar-title");
+        await expect(title).toContainText("Los Alamitos");
+        expect(await title.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), "player title stays fully readable at 390px").toBeTruthy();
+        const titleBox = (await title.boundingBox())!;
+        expect(titleBox.width, "player title is wider than a couple of letters").toBeGreaterThan(120);
+        for (const name of ["Live", "Replays", "Workouts", "Sales", "Shows"] as const) {
+          const tab = page.getByRole("tab", { name });
+          await tab.scrollIntoViewIfNeeded();
+          const box = (await tab.boundingBox())!;
+          expect(box.x, `${name} starts fully visible at 390px`).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width, `${name} stays fully on screen at 390px`).toBeLessThanOrEqual(width + 0.5);
+          expect(await tab.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), `${name} is not clipped mid-letter`).toBeTruthy();
+          expect(box.height).toBeGreaterThanOrEqual(44);
+        }
+        await page.locator(".tvg-tabs-wrap").evaluate((node) => node.scrollIntoView({ block: "center" }));
         const shows = page.getByRole("tab", { name: "Shows" });
         const showsBox = (await shows.boundingBox())!;
         const tabbar = (await page.locator(".gx-tabbar").boundingBox())!;
-        expect(showsBox.x + showsBox.width, "Shows stays fully on screen at 390px").toBeLessThanOrEqual(width + 0.5);
         expect(showsBox.y + showsBox.height, "Shows stays above the bottom bar at 390px").toBeLessThanOrEqual(tabbar.y + 0.5);
-        expect(showsBox.height).toBeGreaterThanOrEqual(44);
-        await tabs.evaluate((node) => {
-          node.scrollLeft = 0;
-        });
       }
       if (width === 390 || width === 768) {
         const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
