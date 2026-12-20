@@ -53,7 +53,7 @@ export default function HorseCatalogPageModal({
       </div>
       {error ? <p className="hcp-error" role="alert">{error}</p> : null}
       <div className="hcp-stage">
-        {page.built ? <StayblzCatalogSheet built={page.built} links={false} /> : null}
+        {page.built ? <StayblzCatalogSheet built={page.built} links={false} bookLine /> : null}
       </div>
     </Modal>
   );

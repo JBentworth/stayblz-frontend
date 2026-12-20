@@ -134,10 +134,10 @@
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    font-size: 8px;
-    line-height: 1.15;
-    grid-template-columns: 5.7rem 7px minmax(0, 1.08fr) 7px minmax(0, 1fr) 7px minmax(0, 1.18fr);
-    grid-template-rows: repeat(8, minmax(17px, auto));
+    font-size: 11px;
+    line-height: 1.2;
+    grid-template-columns: 7.1rem 8px minmax(0, 1.05fr) 8px minmax(0, 1fr) 8px minmax(0, 1.12fr);
+    grid-template-rows: repeat(8, minmax(22px, auto));
   }
   .hcp-stage .sc-built .sc-cell,
   .hcp-stage .sc-built .sc-subject {
@@ -145,15 +145,34 @@
   }
   .hcp-stage .sc-built .sc-subject {
     padding-right: 3px;
-    line-height: 1.15;
+    line-height: 1.2;
   }
   .hcp-stage .sc-built .sc-subject span,
-  .hcp-stage .sc-built .sc-ped-name {
+  .hcp-stage .sc-built .sc-subject strong {
     white-space: nowrap;
   }
-  .hcp-stage .sc-built .sc-ped-line {
+  .hcp-stage .sc-built .sc-ped-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+  }
+  .hcp-stage .sc-built .sc-ped-line,
+  .hcp-stage .sc-built .sc-ped-horse {
     height: auto;
-    min-height: 1.15em;
+    min-height: 1.2em;
+    overflow: visible;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 900px) {
+  .hcp-stage .sc-built .sc-cell {
+    overflow: hidden;
+  }
+  .hcp-stage .sc-built .sc-ped-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 }
 

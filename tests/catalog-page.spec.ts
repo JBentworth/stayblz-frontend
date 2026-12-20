@@ -144,6 +144,12 @@ async function expectPedigreeFits(dialog: ReturnType<Page["getByRole"]>) {
     }
   }
   await expect(dialog.locator(".sc-subject span").filter({ hasText: "Dark Bay/Br. Colt." })).toBeVisible();
+  const size = await ped.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(size, "pedigree font size").toBeGreaterThanOrEqual(11);
+  const deputy = dialog.locator(".sc-ped").getByText("Deputy Cures Blues");
+  const deputyBox = await deputy.boundingBox();
+  const cellBox = await deputy.locator("xpath=ancestor::*[contains(@class,'sc-cell')]").boundingBox();
+  expect(deputyBox && cellBox && deputyBox.x >= cellBox.x - 1 && deputyBox.x + deputyBox.width <= cellBox.x + cellBox.width + 1).toBe(true);
 }
 
 test("a horse profile generates, opens, refreshes, and prints a saved catalog page", async ({ page }) => {
@@ -178,7 +184,7 @@ test("a horse profile generates, opens, refreshes, and prints a saved catalog pa
   await expect(sheet.getByText("SHARMOON (IRE)")).toBeVisible();
   await expect(sheet.getByText("Breeders' Cup nominated.")).toBeVisible();
   await expect(sheet.getByText("KTDF.")).toBeVisible();
-  await expect(sheet.getByText("Fasig-Tipton · Kentucky October Yearlings · Hip 98 · Oct 26, 2020")).toBeVisible();
+  await expect(sheet.getByText("Fasig-Tipton - Kentucky October Yearlings - Hip 98 - Oct 26, 2020")).toBeVisible();
   await expect(sheet.locator(".sc-section-prov").first()).toBeHidden();
   await expect(sheet.locator("sup").first()).toBeHidden();
   await expect(sheet.getByRole("heading", { name: "Sources" })).toBeHidden();
@@ -274,7 +280,7 @@ test("an Anonymity catalog page keeps the book race record and produce record", 
   await expect(sheet.getByText("at 4, unraced;")).toBeVisible();
   await expect(sheet.getByText("2024 bred to Olympiad.")).toBeVisible();
   await expect(sheet.getByText("2021 Notoriety, g. by Quality Road.")).toBeVisible();
-  await expect(sheet.getByText("Fasig-Tipton Digital · December Digital Sale 2026 · Hip 659 · Dec 9, 2026")).toBeVisible();
+  await expect(sheet.getByText("Fasig-Tipton Digital - December Digital Sale 2026 - Hip 659 - Dec 9, 2026")).toBeVisible();
   await expect(sheet.locator(".sc-section-prov").first()).toBeHidden();
   await expect(sheet.locator("sup").first()).toBeHidden();
   await expect(sheet.getByText("not on file yet")).toHaveCount(0);

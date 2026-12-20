@@ -236,7 +236,7 @@ function saleBit(value: string | undefined): string {
   return text;
 }
 
-export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string; links?: boolean }) {
+export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, bookLine = false }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string; links?: boolean; bookLine?: boolean }) {
   const found = built.identity === "exact";
   const status = built.status === "blocked" || built.status === "emphasis-unknown" ? built.status : built.emphasisKnown === false ? "emphasis-unknown" : "ok";
   const plain = status === "emphasis-unknown";
@@ -425,6 +425,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }
             hip={provenance.hip || hip}
             sourceDate={sheetCatalogDate(built)}
             url={links ? sourceUrl : ""}
+            separator={bookLine ? " - " : " · "}
           />
           <section id="catalog-sources" className="sc-sources">
             <h2>Sources</h2>
