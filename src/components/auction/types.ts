@@ -128,6 +128,7 @@ export interface SaleHip {
   catalog?: boolean;
   foaling_year?: number | null;
   media?: HipMedia[];
+  catalog_page_number?: string | number | null;
 }
 
 export interface HipMatch {

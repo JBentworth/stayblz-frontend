@@ -1,8 +1,22 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
-import AiLaunch from "../../ai/AiLaunch";
-import { resultPhrase, textOf } from "./format";
+import { useAiOptional } from "../../ai/context";
+import {
+  MISSING_WORKFLOW_COPY,
+  UNCONFIGURED_COPY,
+  hasSuite,
+  isMissingRoute,
+  isUnconfigured,
+  paymentRequired,
+} from "../../ai/contract";
+import { extractCatalogPageText } from "./catalogPageExtract";
+import { HipAnalysisPanel } from "./HipAnalysisPanel";
+import { HipHero } from "./HipHero";
+import { type HipAnalysisResult } from "./hipAnalysis";
+import { runHipAnalysis } from "./hipAnalysisApi";
+import { textOf } from "./format";
 import { CatalogEntry } from "./CatalogEntry";
 import { CatalogFilterChips, CatalogFilterSheet, CatalogToolbar } from "./CatalogFilterBar";
 import {
@@ -27,12 +41,11 @@ import {
   type CatalogPageSize,
 } from "./hipsPage";
 import { pickFromHip, readLightPicks, writeLightPicks, type LightPick } from "./lightShortlist";
-import { ResultBadge } from "./parts";
-import { CatalogPdfCard } from "./CatalogPdfCard";
+import { CatalogPdfCard, type CatalogPageReady } from "./CatalogPdfCard";
 import { SalePhotos } from "./SalePhotos";
 import { auctionApi } from "./api";
 import { mergeSaleMedia } from "./saleMedia";
-import type { HipMedia, SaleHip } from "./types";
+import type { HipDetail, HipMedia, SaleHip } from "./types";
 import "./shortlist.css";
 
 function hipTitle(hip: SaleHip): string {
@@ -89,6 +102,8 @@ export function LightCatalog({
   onQueryChange?: (query: string) => void;
 }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const ai = useAiOptional();
   const userId = user?.id ?? null;
   const catalogRef = useRef<HTMLElement>(null);
   const [picks, setPicks] = useState<LightPick[]>([]);
@@ -98,8 +113,31 @@ export function LightCatalog({
   const [sort, setSort] = useState<CatalogSort>("hip");
   const [open, setOpen] = useState<SaleHip | null>(null);
   const [openMedia, setOpenMedia] = useState<HipMedia[]>([]);
+  const [openDetail, setOpenDetail] = useState<HipDetail | null>(null);
+  const [catalogPage, setCatalogPage] = useState<CatalogPageReady>({ text: "", pageNumber: "", bytes: null });
+  const [analysisOpen, setAnalysisOpen] = useState(false);
+  const [analysisBusy, setAnalysisBusy] = useState(false);
+  const [analysisError, setAnalysisError] = useState("");
+  const [analysisPending, setAnalysisPending] = useState("");
+  const [analysisLocked, setAnalysisLocked] = useState(false);
+  const [analysis, setAnalysis] = useState<HipAnalysisResult | null>(null);
   const [pageSize, setPageSize] = useState<CatalogPageSize>(() => readCatalogPageSize());
   const [page, setPage] = useState(1);
+  const catalogPageRef = useRef(catalogPage);
+  catalogPageRef.current = catalogPage;
+  const openIdRef = useRef(open?.id ?? "");
+  openIdRef.current = open?.id ?? "";
+
+  const onCatalogReady = useCallback((info: CatalogPageReady) => {
+    setCatalogPage((current) => {
+      const sameBytes = Boolean(info.bytes && current.bytes && info.bytes === current.bytes);
+      return {
+        text: info.text || (sameBytes ? current.text : info.bytes ? "" : current.text),
+        pageNumber: info.pageNumber || (sameBytes || !info.bytes ? current.pageNumber : ""),
+        bytes: info.bytes ?? (info.text ? current.bytes : null),
+      };
+    });
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -118,14 +156,32 @@ export function LightCatalog({
   useEffect(() => {
     if (!open) {
       setOpenMedia([]);
+      setOpenDetail(null);
+      setCatalogPage({ text: "", pageNumber: "", bytes: null });
+      setAnalysisOpen(false);
+      setAnalysisBusy(false);
+      setAnalysisError("");
+      setAnalysisPending("");
+      setAnalysisLocked(false);
+      setAnalysis(null);
       return;
     }
     setOpenMedia(open.media ?? []);
+    setOpenDetail(null);
+    setCatalogPage({ text: "", pageNumber: textOf(open.catalog_page_number), bytes: null });
+    setAnalysisOpen(false);
+    setAnalysisBusy(false);
+    setAnalysisError("");
+    setAnalysisPending("");
+    setAnalysisLocked(false);
+    setAnalysis(null);
     const controller = new AbortController();
     auctionApi
       .hip(open.id, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setOpenMedia(mergeSaleMedia(open.media, result.hip?.media));
+        if (controller.signal.aborted) return;
+        setOpenDetail(result.hip);
+        setOpenMedia(mergeSaleMedia(open.media, result.hip?.media));
       })
       .catch(() => {
         /* Keep any photos already on the hip row. */
@@ -206,6 +262,73 @@ export function LightCatalog({
   function choosePageSize(next: CatalogPageSize) {
     setPageSize(next);
     writeCatalogPageSize(next);
+  }
+
+  const coveringSire = (open ? coveringSireOf(open) : "") || textOf(openDetail?.in_foal_to);
+  const originalPdf = textOf(open?.catalog_url) || textOf(openDetail?.source_url);
+  const showAnalyze = Boolean(user) && ai?.live === true;
+
+  async function analyzeOpenHip() {
+    if (!open || analysisBusy) return;
+    setAnalysisOpen(true);
+    setAnalysisError("");
+    setAnalysisPending("");
+    setAnalysis(null);
+    if (!user) {
+      setAnalysisLocked(true);
+      return;
+    }
+    if (!hasSuite(ai?.status ?? null)) {
+      setAnalysisLocked(true);
+      return;
+    }
+    setAnalysisLocked(false);
+    if (ai?.status?.configured === false) {
+      setAnalysisPending(UNCONFIGURED_COPY);
+      return;
+    }
+    setAnalysisBusy(true);
+    const hipId = open.id;
+    try {
+      let pageText = catalogPageRef.current.text;
+      if (!pageText && catalogPageRef.current.bytes) {
+        pageText = await extractCatalogPageText(catalogPageRef.current.bytes);
+        if (pageText && openIdRef.current === hipId) setCatalogPage((current) => ({ ...current, text: pageText }));
+      }
+      if (openIdRef.current !== hipId) return;
+      const next = await runHipAnalysis({
+        saleId,
+        hipId: open.id,
+        hipNumber: textOf(open.hip),
+        horseName: textOf(open.horse_name) || hipTitle(open),
+        sire: textOf(open.sire) || textOf(openDetail?.sire),
+        dam: textOf(open.dam) || textOf(openDetail?.dam),
+        damsire: textOf(open.damsire) || textOf(openDetail?.damsire),
+        consignor: textOf(open.consignor) || textOf(openDetail?.consignor),
+        year: open.foaling_year ? String(open.foaling_year) : "",
+        sex: textOf(open.sex) || textOf(openDetail?.sex),
+        color: textOf(open.color) || textOf(openDetail?.color),
+        coveringSire,
+        catalogPageUrl: originalPdf || `/api/auction/hips/${encodeURIComponent(open.id)}/catalog-page.pdf`,
+        catalogPageNumber: catalogPageRef.current.pageNumber || textOf(open.catalog_page_number),
+        catalogPageText: pageText,
+        saleName: textOf(saleName),
+      });
+      if (openIdRef.current !== hipId) return;
+      if (!next) setAnalysisPending("Stayblz AI returned no hip analysis. Nothing was added.");
+      else {
+        setAnalysis(next);
+        ai?.noteUsage(next.usage);
+      }
+    } catch (reason) {
+      if (openIdRef.current !== hipId) return;
+      if (paymentRequired(reason)) ai?.goToBilling();
+      else if (isUnconfigured(reason)) setAnalysisPending(UNCONFIGURED_COPY);
+      else if (isMissingRoute(reason)) setAnalysisPending(MISSING_WORKFLOW_COPY);
+      else setAnalysisError(reason instanceof Error ? reason.message : "Stayblz AI could not run.");
+    } finally {
+      if (openIdRef.current === hipId) setAnalysisBusy(false);
+    }
   }
 
   function openFilters() {
@@ -317,53 +440,46 @@ export function LightCatalog({
         >
           <div className="sl-dialog gx-glass" role="dialog" aria-modal="true" aria-labelledby="lc-hip-title" onMouseDown={(event) => event.stopPropagation()}>
             <header className="sl-dialog-head lc-hip-head">
-              <div>
-                <p className="sl-kicker">Hip {textOf(open.hip) || "—"}</p>
-                <h2 id="lc-hip-title">{hipTitle(open)}</h2>
-                <p>{[textOf(open.sex), textOf(open.color), open.foaling_year ? String(open.foaling_year) : ""].filter(Boolean).join(" · ") || "Age and sex are not on file."}</p>
-              </div>
+              <p className="sl-kicker">Hip Detail</p>
               <button type="button" className="sl-close" onClick={() => setOpen(null)}>Close</button>
             </header>
             <div className="sl-dialog-body">
-            {textOf(open.status) ? <ResultBadge status={open.status} price={open.price} currency={open.currency} buyer={open.buyer} /> : <p>{resultPhrase(open.status) || "No sale result is on file."}</p>}
-            <SalePhotos media={openMedia} />
-            <CatalogPdfCard
-                hipId={open.id}
-                originalUrl={open.catalog_url || ""}
-                facts={[
-                  { label: "Hip", value: textOf(open.hip) },
-                  { label: "Horse", value: hipTitle(open) },
-                  { label: "Sire", value: textOf(open.sire) },
-                  { label: "Dam", value: textOf(open.dam) },
-                  { label: "Broodmare sire", value: textOf(open.damsire) },
-                  { label: "Covering sire", value: coveringSireOf(open) },
-                  { label: "Consignor", value: textOf(open.consignor) },
-                  { label: "Year", value: open.foaling_year ? String(open.foaling_year) : "" },
-                  { label: "Sex", value: textOf(open.sex) },
-                  { label: "Color", value: textOf(open.color) },
-                  { label: "Session", value: textOf(open.session) },
-                  { label: "Sale result", value: resultPhrase(open.status, open.price, open.currency, open.buyer) },
-                  { label: "Pedigree", value: pedigree(open) },
-                ]}
+              <HipHero
+                hip={open}
+                horseName={hipTitle(open)}
+                coveringSire={coveringSire}
+                starred={starred.has(open.id)}
+                analyzing={analysisBusy}
+                showAnalyze={showAnalyze || !user}
+                originalUrl={originalPdf}
+                onStar={() => toggle(open)}
+                onAnalyze={() => {
+                  if (!user) {
+                    navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
+                    return;
+                  }
+                  void analyzeOpenHip();
+                }}
               />
-            <button type="button" className="lc-star" aria-pressed={starred.has(open.id)} onClick={() => toggle(open)}>{starred.has(open.id) ? "Starred" : "Star"}</button>
-            <AiLaunch
-              tool="sale-hip"
-              label="Analyze Hip with AI"
-              prefill={{
-                hip: textOf(open.hip),
-                horse: textOf(open.horse_name) || hipTitle(open),
-                sire: textOf(open.sire),
-                dam: textOf(open.dam),
-                sale: textOf(saleName),
-                consignor: textOf(open.consignor),
-                year: open.foaling_year ? String(open.foaling_year) : "",
-                sex: textOf(open.sex),
-                source: "sale-catalog",
-                hipId: open.id,
-                saleId,
-              }}
-            />
+              {analysisOpen ? (
+                <HipAnalysisPanel
+                  busy={analysisBusy}
+                  error={analysisError}
+                  pending={analysisPending}
+                  locked={analysisLocked}
+                  result={analysis}
+                  onRetry={() => void analyzeOpenHip()}
+                />
+              ) : null}
+              <SalePhotos media={openMedia} />
+              <CatalogPdfCard
+                hipId={open.id}
+                originalUrl={originalPdf}
+                facts={[]}
+                hideFacts
+                hideOriginal
+                onCatalogReady={onCatalogReady}
+              />
             </div>
           </div>
         </div>,
