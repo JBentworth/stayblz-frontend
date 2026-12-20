@@ -379,9 +379,10 @@ export const formFav = {
       `${base}/meetings?${qs({ from: q.from, to: q.to, race_codes: q.codes.join(","), timezones: q.zones.join(","), countries: q.countries.join(",") })}`,
       { signal },
     ),
-  race: (w: RaceWhere) =>
+  race: (w: RaceWhere, signal?: AbortSignal) =>
     api.get<RaceDetail>(
       `${base}/race?${qs({ date: w.date, track: w.track, race: w.race, race_code: w.code, country: w.country, timezone: w.tz })}`,
+      { signal },
     ),
   searchRunners: (q: string, code: RaceCode, signal?: AbortSignal) =>
     api.get<SearchResults<RunnerHit>>(`${base}/search?${qs({ kind: "runner", q, race_code: code })}`, { signal }),
