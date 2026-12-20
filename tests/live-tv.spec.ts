@@ -219,6 +219,30 @@ test("Entries track cards show Live TV in the header without toggling the card",
   await expect(cardPanel.locator(".tvg-today-race")).toContainText("Allowance");
 });
 
+test("Today's card runner opens a horse profile, even when the horse index misses", async ({ page }) => {
+  await mockApp(page);
+  await page.route("**/api/stayblz-data/formfav/horse**", (route) =>
+    route.fulfill({ status: 404, json: { error: "Not found." } }),
+  );
+  await page.route("**/api/stayblz-data/formfav/search**", (route) =>
+    route.fulfill({ json: { results: [] } }),
+  );
+  await page.goto("/tv?track=Los%20Alamitos");
+  const card = page.locator(".tvg-today");
+  await expect(card.getByRole("link", { name: "Entries & Results" })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Race detail" })).toBeVisible();
+  await card.getByRole("button", { name: "First Runner" }).click();
+  const dialog = page.getByRole("dialog", { name: "First Runner" });
+  await expect(dialog.getByRole("heading", { name: "First Runner", level: 2 })).toBeVisible();
+  await expect(dialog).toContainText("Sire One × Dam One");
+  await expect(dialog).toContainText("Jockey A. Rider");
+  await expect(dialog).toContainText("Trainer B. Trainer");
+  await expect(dialog).toContainText("Form 1-2-3");
+  await expect(dialog.getByRole("link", { name: "Open horse page" })).toHaveAttribute("href", /\/h\/ff_/);
+  await expect(dialog.getByText("Not found.")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
 test("Today's card stays off when the live track has no meeting", async ({ page }) => {
   await mockApp(page);
   await page.route("**/api/stayblz-data/formfav/meetings**", (route) =>

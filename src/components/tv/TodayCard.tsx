@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import AiLaunch from "../../ai/AiLaunch";
 import { todayISO } from "../racing/format";
 import { formFav, type IndexCode, type Meeting, type RaceDetail, type RaceWhere } from "../stayblz-data/formfavApi";
 import { RaceDialog } from "../stayblz-data/formfavDialogs";
-import { HorseDialog } from "../stayblz-data/FormFavLists";
+import { HorseDialog, type HorseCardFacts } from "../stayblz-data/FormFavLists";
 import { RaceMoneyPills } from "../stayblz-data/RaceMoneyPills";
 import { clock } from "../stayblz-data/formfavUi";
 import { usDistance } from "../stayblz-data/usDistance";
@@ -47,7 +46,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
   const [detail, setDetail] = useState<RaceDetail | null>(null);
   const [detailError, setDetailError] = useState(false);
   const [openRace, setOpenRace] = useState(false);
-  const [horse, setHorse] = useState<{ name: string; code: IndexCode } | null>(null);
+  const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: HorseCardFacts } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -99,9 +98,23 @@ export default function TodayCard({ track, title }: { track: string; title?: str
   const post = clock(selected?.startTime ?? detail?.form?.startTime ?? null);
   const distance = usDistance(selected?.distance ?? detail?.form?.distance ?? null);
   const conditions = [selected?.raceClass || detail?.form?.raceClass, detail?.form?.condition].filter(Boolean);
-  const entriesHref = `/stayblz-data?from=${encodeURIComponent(day)}&to=${encodeURIComponent(day)}`;
-
   const raceButtons = useMemo(() => (meeting?.races ?? []).filter((race) => race.number != null), [meeting]);
+  const openHorse = (name: string, facts?: HorseCardFacts) => {
+    if (!horseCode || !name.trim()) return;
+    setHorse({ name: name.trim(), code: horseCode, card: facts });
+  };
+  const factsFor = (runnerName: string): HorseCardFacts | undefined => {
+    const raw = runners.find((runner) => (readRunnerCard(runner).name || runner.name || "").trim() === runnerName.trim());
+    if (!raw) return undefined;
+    const card = readRunnerCard(raw);
+    return {
+      sire: card.sire || raw.sire,
+      dam: card.dam || raw.dam,
+      jockey: card.jockey || raw.jockey,
+      trainer: card.trainer || raw.trainer,
+      form: card.form || raw.form,
+    };
+  };
 
   if (!meeting || !selected || raceNo == null) return null;
 
@@ -150,7 +163,19 @@ export default function TodayCard({ track, title }: { track: string; title?: str
                   <SaddleTowel program={card.number ?? runner.number} />
                   <div className="tvg-today-horse">
                     {name && horseCode ? (
-                      <button type="button" className="tvg-today-name" onClick={() => setHorse({ name, code: horseCode })}>
+                      <button
+                        type="button"
+                        className="tvg-today-name"
+                        onClick={() =>
+                          openHorse(name, {
+                            sire: card.sire || runner.sire,
+                            dam: card.dam || runner.dam,
+                            jockey: card.jockey || runner.jockey,
+                            trainer: card.trainer || runner.trainer,
+                            form: card.form || runner.form,
+                          })
+                        }
+                      >
                         {name}
                       </button>
                     ) : (
@@ -203,9 +228,6 @@ export default function TodayCard({ track, title }: { track: string; title?: str
             }}
           />
         ) : null}
-        <Link className="tvg-btn" to={entriesHref}>
-          Entries & Results
-        </Link>
       </div>
 
       {openRace && where ? (
@@ -215,7 +237,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
           onStats={() => setOpenRace(false)}
           onHorse={(next) => {
             setOpenRace(false);
-            setHorse(next);
+            openHorse(next.name, factsFor(next.name));
           }}
         />
       ) : null}
@@ -223,6 +245,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
         <HorseDialog
           name={horse.name}
           code={horse.code}
+          card={horse.card}
           onClose={() => setHorse(null)}
           onRace={() => {
             setHorse(null);
