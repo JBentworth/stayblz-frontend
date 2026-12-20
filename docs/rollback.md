@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse popup race-history wrap
+
+Added 2026-12-20 on top of `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`. Race-history titles keep the race number with the word Race, and a trainer name stays together when it fits. Jockey names stay as stored. There is no schema. To take it down, revert this update. The previous popup commit is `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`.
+
 ## Horse popup contrast, repeated facts, and empty horse-page states
 
 Added 2026-12-20 on top of `c6f375d4a38f4cc6a670cedc247a8e5e862203cb`. The light horse popup is opaque, pedigree and connections are shown once, and the horse page hides empty stat boxes and the unsaved claiming-value chip. Race and distance phrases stay together on a phone. The signed-out horse-page footer wrap is unchanged from main. There is no schema. To take it down, revert this update. The previous popup commit is `c6f375d4a38f4cc6a670cedc247a8e5e862203cb`.

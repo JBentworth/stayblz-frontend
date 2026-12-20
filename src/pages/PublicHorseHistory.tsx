@@ -213,7 +213,7 @@ function RaceRow({
 }) {
   const finish = finishField(race);
   const trip = [displayDistance(race.distance), surfaceLabel(race.surface)].filter(Boolean).join(" ");
-  const people = [race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean).join(" · ");
+  const people = [race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean);
   const money = [race.purse && `Purse ${race.purse}`, race.claimingPrice && `Claim ${race.claimingPrice}`].filter(Boolean).join(" · ");
   return (
     <li className="ph-race">
@@ -221,14 +221,23 @@ function RaceRow({
         <p className="ph-race-when">
           <span className="ph-num">{race.date ? dayLabel(race.date) : "Date not on file"}</span>
           {race.track ? <span>{race.track}</span> : null}
-          {race.raceNumber != null ? <span className="ph-num">Race {race.raceNumber}</span> : null}
+          {race.raceNumber != null ? <span className="ph-num ph-nowrap">Race {race.raceNumber}</span> : null}
         </p>
         <p className="ph-race-meta">
           {finish ? <span className="ph-num">{finish}</span> : null}
           {trip ? <span>{trip}</span> : null}
           {race.raceClass ? <span>{race.raceClass}</span> : null}
         </p>
-        {people ? <p className="ph-race-people">{people}</p> : null}
+        {people.length ? (
+          <p className="ph-race-people">
+            {people.map((bit, index) => (
+              <span key={bit}>
+                {index ? " · " : ""}
+                <span className="ph-nowrap">{bit}</span>
+              </span>
+            ))}
+          </p>
+        ) : null}
         {money ? <p className="ph-race-money ph-num">{money}</p> : null}
       </div>
       {race.video ? (

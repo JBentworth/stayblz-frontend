@@ -317,13 +317,16 @@ export default function HorseProfileBody({
             {past.map((race) => (
               <li className="hp-race" key={race.id}>
                 <p className="hp-race-when">
-                  {[race.date ? shortDay(race.date) : "", race.track, race.raceNumber != null ? `Race ${race.raceNumber}` : ""]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {[race.date ? shortDay(race.date) : "", race.track].filter(Boolean).join(" · ")}
+                  {race.raceNumber != null ? <> · <span className="hp-nowrap">Race {race.raceNumber}</span></> : null}
                 </p>
                 <p>{[finishLabel(race), distanceLabel(race.distance), race.surface, race.raceClass].filter(Boolean).join(" · ")}</p>
-                {[race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean).length ? (
-                  <p>{[race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean).join(" · ")}</p>
+                {race.jockey || race.trainer ? (
+                  <p>
+                    {race.jockey ? <span className="hp-nowrap">Jockey {race.jockey}</span> : null}
+                    {race.jockey && race.trainer ? " · " : null}
+                    {race.trainer ? <span className="hp-nowrap">Trainer {race.trainer}</span> : null}
+                  </p>
                 ) : null}
                 {race.video ? (
                   playing === race.id ? (
