@@ -31,10 +31,27 @@ export type ConnectionStats = {
 export type HorseHistory = {
   earnings: string;
   record: string;
+  lastStarts: string;
   blackType: string;
   sales: string;
   classDrop: string;
   fitness: string;
+};
+
+export type Consideration = {
+  name: string;
+  applied: boolean;
+  note: string;
+};
+
+export type BadgeDetail = {
+  label: string;
+  detail: string;
+};
+
+export type BriefSection = {
+  label: string;
+  body: string;
 };
 
 export type BloodstockFamily = {
@@ -54,10 +71,17 @@ export type BriefRunner = {
   damSire: string;
   jockey: string;
   trainer: string;
+  form: string;
+  last20: string;
+  weight: string;
+  runningStyle: string;
+  morningLine: string;
   formRead: string;
   history: HorseHistory;
   connections: ConnectionStats;
   bloodstock: BloodstockFamily | null;
+  considerations: Consideration[];
+  badgeDetails: BadgeDetail[];
 };
 
 export type BetStructure = {
@@ -80,6 +104,10 @@ export type StructuredRaceBriefing = {
   betStructures: BetStructure[];
   disclosure: string;
   trackRecord: ModelTrackRecord | null;
+  postTimeLocal: string;
+  extraSections: BriefSection[];
+  fallback: boolean;
+  fallbackNote: string;
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -102,6 +130,37 @@ function firstText(...values: unknown[]): string {
 
 function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+function num(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+
+/** Career records stay text. Objects and start lists never become [object Object]. */
+export function recordText(value: unknown): string {
+  if (value == null || value === "") return "";
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === "[object Object]") return "";
+    return trimmed;
+  }
+  if (Array.isArray(value)) return "";
+  const row = record(value);
+  if (!row) return "";
+  const labeled = firstText(row.record, row.recordLine, row.recordText, row.record_text, row.text, row.label, row.value);
+  if (labeled) return labeled;
+  const starts = num(row.starts ?? row.totalStarts ?? row.startsCount);
+  const wins = num(row.wins);
+  const seconds = num(row.seconds ?? row.places);
+  const thirds = num(row.thirds ?? row.shows);
+  if (starts == null || wins == null) return "";
+  const parts = [starts, wins];
+  if (seconds != null) parts.push(seconds);
+  if (thirds != null) parts.push(thirds);
+  return parts.join("-");
 }
 
 function money(value: unknown): string {
@@ -215,22 +274,105 @@ function salesText(value: unknown): string {
   return firstText(row.note, row.summary, row.text, row.history) || salesText(row.sales ?? row.items);
 }
 
+function factValue(facts: unknown, pattern: RegExp): string {
+  for (const item of list(facts)) {
+    const row = record(item);
+    if (!row) continue;
+    const label = firstText(row.label, row.name);
+    if (!pattern.test(label)) continue;
+    const value = recordText(row.value) || firstText(row.value, row.text, row.note);
+    if (value) return value;
+  }
+  return "";
+}
+
+function lastStartsText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  return list(value)
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      const row = record(item);
+      if (!row) return "";
+      const finish = firstText(row.finish, row.finishPosition, row.position);
+      return [
+        firstText(row.raceDate, row.date),
+        firstText(row.trackName, row.track),
+        row.raceNumber != null ? `race ${row.raceNumber}` : "",
+        finish ? `finish ${finish}` : "",
+        firstText(row.distance),
+      ]
+        .filter(Boolean)
+        .join(" ");
+    })
+    .filter(Boolean)
+    .join("; ");
+}
+
 function parseHistory(row: Record<string, unknown>): HorseHistory {
   const nested = record(row.history) ?? record(row.horseHistory) ?? record(row.claimHistory) ?? {};
+  const stats = record(row.stats) ?? record(row.cardFacts) ?? {};
+  const overall = record(stats.overall) ?? record(row.overall) ?? {};
   const recordLine =
-    firstText(nested.record, nested.recordLine, row.record, row.recordLine) ||
-    [nested.starts ?? row.starts, nested.wins ?? row.wins, nested.places ?? row.places, nested.shows ?? row.shows]
-      .map((part) => (part == null || part === "" ? "" : String(part)))
-      .filter(Boolean)
-      .join("-");
+    recordText(nested.record) ||
+    recordText(nested.recordLine) ||
+    recordText(row.record) ||
+    recordText(row.recordLine) ||
+    factValue(nested.facts, /record/i) ||
+    recordText(overall) ||
+    recordText({
+      starts: nested.startsCount ?? row.startsCount ?? overall.starts,
+      wins: nested.wins ?? row.wins ?? overall.wins,
+      seconds: nested.seconds ?? row.seconds ?? nested.places ?? row.places ?? overall.places,
+      thirds: nested.thirds ?? row.thirds ?? nested.shows ?? row.shows,
+    });
   return {
-    earnings: money(nested.earnings ?? nested.earningsUsd ?? nested.earningsLabel ?? row.earnings ?? row.earningsUsd ?? row.earningsLabel),
+    earnings: money(nested.earnings ?? nested.earningsUsd ?? nested.earningsLabel ?? row.earnings ?? row.earningsUsd ?? row.earningsLabel) || factValue(nested.facts, /earnings/i),
     record: recordLine,
-    blackType: firstText(nested.blackType, nested.stakes, nested.blackTypeNotes, nested.stakesNotes, row.blackType, row.stakes, row.blackTypeNotes),
+    lastStarts: lastStartsText(nested.starts ?? nested.lastStarts ?? row.lastStarts) || factValue(nested.facts, /last start|prior race/i),
+    blackType: firstText(nested.blackType, nested.stakes, nested.blackTypeNotes, nested.stakesNotes, row.blackType, row.stakes, row.blackTypeNotes) || factValue(nested.facts, /black type/i),
     sales: salesText(nested.sales ?? nested.salesHistory ?? nested.auction ?? nested.auctionHistory ?? row.sales ?? row.salesHistory ?? row.auctionHistory),
     classDrop: firstText(nested.classDrop, nested.class, row.classDrop, row.classNote),
     fitness: firstText(nested.fitness, nested.fitnessNote, row.fitness, row.fitnessNote),
   };
+}
+
+function styleLabel(value: unknown): string {
+  const raw = firstText(value);
+  if (!raw) return "";
+  const mapped: Record<string, string> = { L: "Early speed", P: "On-pace presser", M: "Midfield", B: "Closer" };
+  return mapped[raw.toUpperCase()] ?? raw;
+}
+
+function morningLineText(value: unknown): string {
+  const raw = firstText(value);
+  if (!raw) return "";
+  return /^\d{1,3}-\d{1,2}$/.test(raw) ? raw.replace("-", "/") : raw;
+}
+
+function parseConsiderations(value: unknown): Consideration[] {
+  return list(value)
+    .map((item) => {
+      const row = record(item);
+      if (!row) return null;
+      const name = firstText(row.name, row.label, row.title);
+      const note = firstText(row.note, row.text, row.body, row.detail);
+      if (!name && !note) return null;
+      return { name: name || "Consideration", applied: row.applied !== false, note };
+    })
+    .filter((row): row is Consideration => row !== null);
+}
+
+function parseBadges(value: unknown): BadgeDetail[] {
+  return list(value)
+    .map((item) => {
+      if (typeof item === "string" && item.trim()) return { label: item.trim(), detail: "" };
+      const row = record(item);
+      if (!row) return null;
+      const label = firstText(row.label, row.name, row.title);
+      if (!label) return null;
+      return { label, detail: firstText(row.detail, row.note, row.text) };
+    })
+    .filter((row): row is BadgeDetail => row !== null);
 }
 
 function factText(value: unknown): string {
@@ -271,6 +413,8 @@ function parseRunner(value: unknown): BriefRunner | null {
   const horseName = firstText(row.horseName, row.horse, row.name);
   if (!horseName) return null;
   const connections = parseConnections(row);
+  const form = firstText(row.form);
+  const brief = firstText(row.brief, row.formRead, row.note, row.read, row.analysis, row.summary);
   return {
     program: firstText(row.program, row.programNumber, row.postPosition, row.pp, row.number),
     horseName,
@@ -279,10 +423,17 @@ function parseRunner(value: unknown): BriefRunner | null {
     damSire: firstText(row.damSire, row.damsire, row.broodmareSire),
     jockey: connections.jockey,
     trainer: connections.trainer,
-    formRead: firstText(row.formRead, row.form, row.brief, row.note, row.read, row.analysis, row.summary),
+    form,
+    last20: firstText(row.last20, row.last20Starts, row.last_20),
+    weight: firstText(row.weight, row.weightLbs, row.weight_lbs),
+    runningStyle: styleLabel(row.runningStyle ?? row.running_style ?? record(row.speedMap)?.runningStyle),
+    morningLine: morningLineText(row.morningLine ?? row.mlOdds ?? row.ml_odds ?? row.morning_line),
+    formRead: brief && brief !== form ? brief : brief || "",
     history: parseHistory(row),
     connections,
     bloodstock: parseBloodstock(row),
+    considerations: parseConsiderations(row.considerations),
+    badgeDetails: parseBadges(row.badgeDetails ?? row.badges ?? row.decorators),
   };
 }
 
@@ -331,7 +482,40 @@ function parseTrackRecord(value: unknown): ModelTrackRecord | null {
 }
 
 export function hasHistory(history: HorseHistory): boolean {
-  return Boolean(history.earnings || history.record || history.blackType || history.sales || history.classDrop || history.fitness);
+  return Boolean(history.earnings || history.record || history.lastStarts || history.blackType || history.sales || history.classDrop || history.fitness);
+}
+
+const SHOWN_SECTION = /^(race overview|projected order|runners|bet structures|disclosure|model track record)$/i;
+
+function sectionBody(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  return list(value).map((item) => firstText(item) || factText(item)).filter(Boolean).join("\n");
+}
+
+function parseExtraSections(obj: Record<string, unknown>, overview: RaceOverview): BriefSection[] {
+  const sections: BriefSection[] = [];
+  const push = (label: string, body: string) => {
+    if (!label || !body) return;
+    if (sections.some((row) => row.label.toLowerCase() === label.toLowerCase())) return;
+    sections.push({ label, body });
+  };
+  for (const item of list(obj.sections ?? obj.blocks)) {
+    const row = record(item);
+    if (!row) continue;
+    const label = firstText(row.label, row.heading, row.title);
+    const body = sectionBody(row.body ?? row.text ?? row.content);
+    if (!label || !body || SHOWN_SECTION.test(label)) continue;
+    push(label, body);
+  }
+  const pace = firstText(obj.paceScenario, obj.paceSetup, obj.pace);
+  if (pace && !overview.pace && !overview.setup.includes(pace)) push("Pace setup", pace);
+  return sections.filter((section) => !overview.setup.includes(section.body));
+}
+
+function fallbackNote(root: Record<string, unknown>, obj: Record<string, unknown>): string {
+  const flagged = obj.fallback === true || obj.storedFactFallback === true || obj.usedFallback === true || root.fallback === true || /stored.?fact/i.test(firstText(obj.source, obj.mode, root.source));
+  if (!flagged && !firstText(obj.fallbackNote, obj.fallbackReason, root.fallbackNote)) return "";
+  return firstText(obj.fallbackNote, obj.fallbackReason, root.fallbackNote) || "This briefing uses the stored race facts.";
 }
 
 export function hasBloodstock(bloodstock: BloodstockFamily | null | undefined): boolean {
@@ -374,7 +558,11 @@ export function parseStructuredBriefing(value: unknown): StructuredRaceBriefing 
   const betStructures = parseBets(obj.betStructures ?? obj.bet_structures ?? obj.suggestedBets ?? obj.bets);
   const disclosure = firstText(obj.disclosure, root.disclosure) || RACE_BRIEF_DISCLOSURE;
   const trackRecord = parseTrackRecord(obj.modelTrackRecord ?? obj.model_track_record ?? obj.trackRecord ?? root.modelTrackRecord);
-  const structured = Boolean(overview.setup || overview.angle || overview.pace || projectedOrder.length || runners.length || betStructures.length);
+  const storedRace = record(obj.storedRace) ?? record(root.storedRace);
+  const postTimeLocal = firstText(obj.postTimeLocal, root.postTimeLocal, storedRace?.postTimeLocal);
+  const extraSections = parseExtraSections(obj, overview);
+  const note = fallbackNote(root, obj);
+  const structured = Boolean(overview.setup || overview.angle || overview.pace || projectedOrder.length || runners.length || betStructures.length || extraSections.length || postTimeLocal);
   if (!structured && !trackRecord && disclosure === RACE_BRIEF_DISCLOSURE && !firstText(obj.disclosure, root.disclosure)) return null;
-  return { structured, overview, projectedOrder, runners, betStructures, disclosure, trackRecord };
+  return { structured, overview, projectedOrder, runners, betStructures, disclosure, trackRecord, postTimeLocal, extraSections, fallback: Boolean(note), fallbackNote: note };
 }

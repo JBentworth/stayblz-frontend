@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { briefingHasVisibleContent, parseResult } from "../src/ai/contract.ts";
 import { raceBriefingBody, raceContext, raceContextLine } from "../src/ai/raceBrief.ts";
+import { recordText } from "../src/ai/raceBriefing.ts";
 
 test("a race row with track, date, and race number is enough to brief", () => {
   const context = raceContext({
@@ -149,6 +150,56 @@ test("an empty briefing payload is not treated as a visible result", () => {
   assert.equal(briefingHasVisibleContent(titled!), true);
   const blank = parseResult({ usage: { used: 3, included: 100, remaining: 97, overage: 0 } });
   assert.equal(blank, null);
+});
+
+test("stored runner facts, object records, and new sections stay readable", () => {
+  assert.equal(recordText({ starts: 18, wins: 4, seconds: 3, thirds: 2 }), "18-4-3-2");
+  assert.equal(recordText([{ raceDate: "2026-12-01", finish: 1 }]), "");
+  const result = parseResult({
+    headline: "Los Alamitos, race 6",
+    raceOverview: "Allowance at 320m.",
+    paceScenario: "Two on-pace runners.",
+    postTimeLocal: "Sat, Dec 19, 8:05 PM PST",
+    fallback: true,
+    sections: [
+      { label: "Pace setup", body: "Two on-pace runners." },
+      { label: "Horse history", body: "Jo Lee: Form 7331X. 2026-12-01 Los Alamitos finish 1" },
+      { label: "Trainer and jockey", body: "Jo Lee: trainer Elena Andrade" },
+      { label: "Breeding and family", body: "Jo Lee: Valiant Hero x Cr Sugar N Spice" },
+    ],
+    runners: [
+      {
+        horseName: "Jo Lee",
+        programNumber: "1",
+        form: "7331X",
+        last20: "2639X17245X2X31417331X",
+        weight: 57,
+        runningStyle: "P",
+        morningLine: "5-2",
+        jockey: "Oscar Andrade Jr",
+        trainer: "Elena Andrade",
+        brief: "Recent form 7331X. Last Start Winner.",
+        history: {
+          record: { starts: 18, wins: 4, seconds: 3, thirds: 2 },
+          starts: [{ raceDate: "2026-12-01", trackName: "Los Alamitos", raceNumber: 1, finish: 1 }],
+        },
+        badgeDetails: [{ label: "Last Start Winner", detail: "Won last start" }],
+        considerations: [{ name: "Recent form", applied: true, note: "recent form 7331X" }],
+      },
+    ],
+  });
+  assert.equal(result?.briefing?.runners[0]?.history.record, "18-4-3-2");
+  assert.equal(result?.briefing?.runners[0]?.history.record.includes("[object Object]"), false);
+  assert.match(result?.briefing?.runners[0]?.history.lastStarts ?? "", /Los Alamitos/);
+  assert.equal(result?.briefing?.runners[0]?.form, "7331X");
+  assert.equal(result?.briefing?.runners[0]?.last20, "2639X17245X2X31417331X");
+  assert.equal(result?.briefing?.runners[0]?.runningStyle, "On-pace presser");
+  assert.equal(result?.briefing?.runners[0]?.morningLine, "5/2");
+  assert.equal(result?.briefing?.postTimeLocal, "Sat, Dec 19, 8:05 PM PST");
+  assert.equal(result?.briefing?.fallback, true);
+  assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Horse history"), true);
+  assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Trainer and jockey"), true);
+  assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Breeding and family"), true);
 });
 
 test("a track record with no graded races stays off, and a missing disclosure uses the fallback", () => {

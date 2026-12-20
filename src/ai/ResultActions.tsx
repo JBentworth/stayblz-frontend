@@ -10,11 +10,11 @@ import SaddleTowel from "../components/SaddleTowel";
 import {
   hasBloodstock,
   hasConnections,
-  hasHistory,
   pedigreeLine,
   RACE_BRIEF_DISCLOSURE,
   type BloodstockFamily,
   type BriefRunner,
+  type Consideration,
   type StructuredRaceBriefing,
 } from "./raceBriefing";
 
@@ -241,10 +241,14 @@ export function RaceBriefDisclosure({ result }: { result: AiResult }) {
 
 function StructuredBrief({ briefing }: { briefing: StructuredRaceBriefing }) {
   const overview = briefing.overview;
+  const paceSection = briefing.extraSections.find((section) => /^pace setup$/i.test(section.label));
+  const otherSections = briefing.extraSections.filter((section) => !/^pace setup$/i.test(section.label));
   return (
     <div className="ai-brief">
+      {briefing.fallbackNote ? <p className="ai-status" role="status">{briefing.fallbackNote}</p> : null}
+      {briefing.postTimeLocal ? <p className="ai-status">Post {briefing.postTimeLocal}</p> : null}
       {briefing.trackRecord ? <TrackRecordStrip record={briefing.trackRecord} /> : null}
-      {overview.setup || overview.angle || overview.pace ? (
+      {overview.setup || overview.angle || overview.pace || paceSection ? (
         <section className="ai-brief-card gx-glass" aria-labelledby="ai-brief-overview">
           <p className="ai-micro" id="ai-brief-overview">Race overview & pace setup</p>
           {overview.setup ? <p className="ai-copy">{overview.setup}</p> : null}
@@ -254,10 +258,10 @@ function StructuredBrief({ briefing }: { briefing: StructuredRaceBriefing }) {
               {overview.angle}
             </p>
           ) : null}
-          {overview.pace ? (
+          {overview.pace || paceSection ? (
             <p className="ai-brief-angle">
-              <span className="ai-micro">Pace</span>
-              {overview.pace}
+              <span className="ai-micro">Pace setup</span>
+              {overview.pace || paceSection?.body}
             </p>
           ) : null}
         </section>
@@ -304,6 +308,12 @@ function StructuredBrief({ briefing }: { briefing: StructuredRaceBriefing }) {
           </div>
         </section>
       ) : null}
+      {otherSections.map((section) => (
+        <section key={section.label} className="ai-brief-card gx-glass">
+          <p className="ai-micro">{section.label}</p>
+          <p className="ai-copy ai-keep-lines">{section.body}</p>
+        </section>
+      ))}
     </div>
   );
 }
@@ -334,17 +344,36 @@ function TrackRecordStrip({ record }: { record: NonNullable<StructuredRaceBriefi
   );
 }
 
+function uniqueFacts(values: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const value of values) {
+    const line = value.trim();
+    if (!line || seen.has(line.toLowerCase())) continue;
+    seen.add(line.toLowerCase());
+    out.push(line);
+  }
+  return out;
+}
+
 function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
   const pedigree = pedigreeLine(runner);
   const connections = [runner.jockey, runner.trainer].filter(Boolean).join(" · ");
-  const pills = [
-    runner.history.earnings ? `Earnings ${runner.history.earnings}` : "",
+  const pills = uniqueFacts([
     runner.history.record ? `Record ${runner.history.record}` : "",
+    runner.form && !runner.formRead.includes(runner.form) ? `Form ${runner.form}` : "",
+    runner.history.lastStarts ? `Last starts ${runner.history.lastStarts}` : "",
+    runner.last20 && !runner.formRead.includes(runner.last20) ? `Last 20 ${runner.last20}` : "",
+    runner.weight ? `Weight ${runner.weight}` : "",
+    runner.runningStyle ? runner.runningStyle : "",
+    runner.morningLine ? `Morning line ${runner.morningLine}` : "",
+    runner.history.earnings ? `Earnings ${runner.history.earnings}` : "",
     runner.history.blackType,
     runner.history.sales,
     runner.history.classDrop,
     runner.history.fitness,
-  ].filter(Boolean);
+  ]);
+  const considerations = runner.considerations.filter((item) => item.applied && item.note);
   return (
     <article className="ai-brief-card gx-glass">
       <div className="ai-brief-horse">
@@ -354,16 +383,40 @@ function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
       {pedigree ? <p className="ai-brief-ped">{pedigree}</p> : null}
       {connections ? <p className="ai-status">{connections}</p> : null}
       {runner.formRead ? <p className="ai-copy">{runner.formRead}</p> : null}
-      {hasConnections(runner.connections) ? <ConnectionsStrip connections={runner.connections} /> : null}
-      {hasHistory(runner.history) && pills.length ? (
+      {pills.length ? (
         <ul className="ai-brief-pills">
           {pills.map((pill) => (
             <li key={pill}>{pill}</li>
           ))}
         </ul>
       ) : null}
+      {runner.badgeDetails.length ? (
+        <ul className="ai-brief-pills">
+          {runner.badgeDetails.map((badge) => (
+            <li key={badge.label}>{badge.detail ? `${badge.label}: ${badge.detail}` : badge.label}</li>
+          ))}
+        </ul>
+      ) : null}
+      {considerations.length ? <ConsiderationList items={considerations} /> : null}
+      {hasConnections(runner.connections) ? <ConnectionsStrip connections={runner.connections} /> : null}
       {hasBloodstock(runner.bloodstock) ? <BloodstockBlock bloodstock={runner.bloodstock!} horseName={runner.horseName} /> : null}
     </article>
+  );
+}
+
+function ConsiderationList({ items }: { items: Consideration[] }) {
+  return (
+    <div className="ai-brief-consider">
+      <p className="ai-micro">Considerations</p>
+      <ul>
+        {items.map((item) => (
+          <li key={item.name}>
+            <span className="ai-micro">{item.name}</span>
+            <p className="ai-copy">{item.note}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -619,6 +619,26 @@
   color: var(--gx-text);
   overflow-wrap: anywhere;
 }
+.ai-brief-consider {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ai-brief-consider ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ai-brief-consider li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+}
 .ai-brief-disclosure {
   margin: 4px 0 0;
   color: var(--gx-muted);

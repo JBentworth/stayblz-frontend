@@ -1,5 +1,9 @@
 # Rollback
 
+## AI Race Briefing stored facts and fallback
+
+Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The briefing panel now shows stored runner facts, considerations, and the Pace setup, Horse history, Trainer and jockey, and Breeding and family sections when the payload has them. Records print as text. A stored-fact fallback is shown as a briefing. The header still shows the race number once. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
+
 ## AI Race Briefing header, waiting, and retry
 
 Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The Race Briefing context line shows the race number once, including when Virtual Stayblz or another entry point sends `Race 8` as the race name. While the briefing is running, the panel says it is writing the briefing. A timeout or empty answer keeps the failure on screen and offers Try again without starting a second request while one is still in flight. Breeding & Family uses a glass button instead of a native disclosure. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.

@@ -463,6 +463,102 @@ test("an empty briefing response is shown as a miss, not a blank card", async ({
   await expect(page.locator(".ai-result")).toHaveCount(0);
 });
 
+const storedFactBrief = {
+  headline: "Los Alamitos, race 6",
+  summary: "Stored facts for this allowance.",
+  raceOverview: "Los Alamitos race 6 allowance at 320m.",
+  paceScenario: "Two on-pace runners are on file.",
+  postTimeLocal: "Sat, Dec 19, 8:05 PM PST",
+  fallback: true,
+  fallbackNote: "This briefing uses the stored race facts.",
+  projectedOrder: [{ rank: 1, programNumber: "1", horseName: "Jo Lee", role: "Top Pick", why: "Won last start on file." }],
+  runners: [
+    {
+      programNumber: "1",
+      horseName: "Jo Lee",
+      sire: "Valiant Hero",
+      dam: "Cr Sugar N Spice",
+      jockey: "Oscar Andrade Jr",
+      trainer: "Elena Andrade",
+      form: "7331X",
+      last20: "2639X17245X2X31417331X",
+      weight: 57,
+      runningStyle: "P",
+      morningLine: "5-2",
+      brief: "Recent form 7331X. Last Start Winner.",
+      history: {
+        record: { starts: 18, wins: 4, seconds: 3, thirds: 2 },
+        starts: [{ raceDate: "2026-12-01", trackName: "Los Alamitos", raceNumber: 1, finish: 1, distance: "320m" }],
+      },
+      connections: { trainerWinPct: 18, trainerItmPct: 41, jockeyWinPct: 22, jockeyItmPct: 49 },
+      badgeDetails: [{ label: "Last Start Winner", detail: "Won last start" }],
+      considerations: [
+        { name: "Recent form", applied: true, note: "recent form 7331X" },
+        { name: "Pace", applied: true, note: "on-pace presser runner" },
+      ],
+      bloodstock: { sireName: "Valiant Hero", damName: "Cr Sugar N Spice", salesData: "Not on file", blackTypeFamily: "Not on file", firstDamHistory: "Not on file", secondDamHistory: "Not on file", highEarningFamily: "Not on file", sireStudFee: "Not on file" },
+    },
+  ],
+  sections: [
+    { label: "Pace setup", body: "Two on-pace runners are on file." },
+    { label: "Horse history", body: "Jo Lee: Form 7331X. 2026-12-01 Los Alamitos race 1 finish 1" },
+    { label: "Trainer and jockey", body: "Jo Lee: trainer Elena Andrade. jockey Oscar Andrade Jr." },
+    { label: "Breeding and family", body: "Jo Lee: Valiant Hero x Cr Sugar N Spice" },
+  ],
+  betStructures: [{ type: "Win / Place Key", ticket: "1 Jo Lee", rationale: "Top stored contender." }],
+};
+
+test("stored runner facts, new sections, and a stored-fact fallback render at each width", async ({ page }) => {
+  await install(page, true, storedFactBrief);
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
+    await page.goto("/ai?tool=race-briefing&horse=Jo%20Lee&raceNumber=6&track=Los%20Alamitos&date=2026-12-19");
+    await expect(page.locator(".ai-brief-context")).toHaveText("Jo Lee · Race 6 · Los Alamitos · 2026-12-19");
+    await expect(page.getByText("This briefing uses the stored race facts.")).toBeVisible();
+    await expect(page.getByText("Post Sat, Dec 19, 8:05 PM PST")).toBeVisible();
+    await expect(page.getByText("Pace setup", { exact: true })).toBeVisible();
+    await expect(page.getByText("Two on-pace runners are on file.")).toBeVisible();
+    await expect(page.getByText("Horse history", { exact: true })).toBeVisible();
+    await expect(page.getByText("Trainer and jockey", { exact: true })).toBeVisible();
+    await expect(page.getByText("Breeding and family", { exact: true })).toBeVisible();
+    const card = page.locator("article.ai-brief-card").filter({ hasText: "Jo Lee" }).filter({ hasText: "Record 18-4-3-2" });
+    await expect(card.getByText("Record 18-4-3-2")).toBeVisible();
+    await expect(card.getByText("Recent form 7331X. Last Start Winner.")).toBeVisible();
+    await expect(card.getByText("Form 7331X", { exact: true })).toHaveCount(0);
+    await expect(card.getByText("Last starts 2026-12-01 Los Alamitos race 1 finish 1 320m")).toBeVisible();
+    await expect(card.getByText("Last 20 2639X17245X2X31417331X")).toBeVisible();
+    await expect(card.getByText("Weight 57")).toBeVisible();
+    await expect(card.getByText("On-pace presser", { exact: true })).toBeVisible();
+    await expect(card.getByText("Morning line 5/2")).toBeVisible();
+    await expect(card.getByText("Oscar Andrade Jr · Elena Andrade")).toBeVisible();
+    await expect(card.getByText("Last Start Winner: Won last start")).toBeVisible();
+    await expect(card.getByText("Considerations")).toBeVisible();
+    await expect(page.getByText("[object Object]")).toHaveCount(0);
+    await drawerFits(page);
+  }
+});
+
+test("a stored-fact fallback in an error body is shown as a briefing", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") {
+      return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } } });
+    }
+    if (path === "/api/ai/status") return route.fulfill({ json: aiStatus() });
+    if (path === "/api/ai/usage") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/ai/race-briefing" && method === "POST") {
+      return route.fulfill({ status: 503, json: { error: "Stayblz AI couldn't finish that. Try again.", ...storedFactBrief } });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/ai?tool=race-briefing&raceNumber=6&track=Los%20Alamitos&date=2026-12-19");
+  await expect(page.getByText("This briefing uses the stored race facts.")).toBeVisible();
+  await expect(page.getByText("Record 18-4-3-2")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("a member who has not agreed does not get a briefing", async ({ page }) => {
   const runs = await install(page, false);
   await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
