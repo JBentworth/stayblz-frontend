@@ -2,7 +2,11 @@
 
 ## AI Race Briefing handicapping view
 
-Added 2026-12-20 on top of main `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`. The race-row sparkle and the Race Detail AI Race Briefing button still open the same Stayblz AI drawer. When the briefing response includes `raceOverview`, `projectedOrder`, `runners`, or `betStructures`, the drawer shows that structured card. Trainer and jockey win/ITM badges appear only when those stats are on file. An AI track-record strip appears only when `modelTrackRecord.gradedRaces` is greater than 0. Older `summary` / `sections` answers still render. The disclosure footer uses `response.disclosure`, or the entertainment-only fallback. There is no schema. To take it down, revert this pull request. Main before this update is `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`.
+Added 2026-12-20 on top of main `06fcf14c78b731fd724c17917c6a6ab00cd42225`. The race-row sparkle and the Race Detail AI Race Briefing button still open the same Stayblz AI drawer. When the briefing response includes `raceOverview`, `projectedOrder`, `runners`, or `betStructures`, the drawer shows that structured card. Trainer and jockey win/ITM badges appear only when those stats are on file. An AI track-record strip appears only when `modelTrackRecord.gradedRaces` is greater than 0. Older `summary` / `sections` answers still render. The disclosure footer uses `response.disclosure`, or the entertainment-only fallback. There is no schema. To take it down, revert this pull request. Main before this update is `06fcf14c78b731fd724c17917c6a6ab00cd42225`.
+
+## Stayblz TV Horse finder Close
+
+Added 2026-12-20 on top of main `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`. The Stayblz TV Horse finder has a 44px frosted Close button. Close and the search-bar × clear the query and dismiss the finder. A new search or a Did you mean pill replaces the previous Not found yet panel. On a phone, Ask Stayblz AI is compact on `/tv` and the finder leaves room beside it. There is no schema. To take it down, revert this pull request. Main before this update is `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`.
 
 ## Overview column balance and Getting started
 
