@@ -17,6 +17,7 @@
  */
 import { horseImageUrl, money, racingSexLabel } from "../components/community/api";
 import { SHARE_ORIGIN, type ShareNetwork } from "./links";
+import { earningsLabel, parseCareerStats, parseHorsePhoto, parseStatsWindow, type HorseCareerStats, type HorsePhoto, type StatsWindow } from "./horseHistory";
 
 const SAFE_TOKEN = /^[A-Za-z0-9._~-]{1,120}$/;
 export const HORSE_SHARE_ID = /^[A-Za-z0-9_-]{1,480}$/;
@@ -32,6 +33,7 @@ export type HorseSharePreview = {
   dam: string;
   trainer: string;
   photoUrl: string | null;
+  photo: HorsePhoto | null;
   initials: string;
   raceData: boolean;
   starts: number | null;
@@ -39,6 +41,8 @@ export type HorseSharePreview = {
   places: number | null;
   earnings: string | null;
   logCount: number | null;
+  statsWindow: StatsWindow | null;
+  careerStats: HorseCareerStats | null;
   /** Where a signed-in member should land. /h/… stays on this preview. */
   profilePath: string;
   /** formfav code, when this is a race-data horse. */
@@ -192,6 +196,7 @@ function blank(partial: Partial<HorseSharePreview> & { id: string; name: string 
     dam: "",
     trainer: "",
     photoUrl: null,
+    photo: null,
     initials: horseInitials(partial.name),
     raceData: false,
     starts: null,
@@ -199,6 +204,8 @@ function blank(partial: Partial<HorseSharePreview> & { id: string; name: string 
     places: null,
     earnings: null,
     logCount: null,
+    statsWindow: null,
+    careerStats: null,
     profilePath: `/h/${partial.id}?promptFollow=1`,
     code: null,
     ...partial,
@@ -266,12 +273,15 @@ export function previewFromHorse(input: HorseShareInput): HorseSharePreview {
     dam: input.dam?.trim() || "",
     trainer: input.trainer?.trim() || "",
     photoUrl: photo,
+    photo: photo ? { url: photo, credit: "", sourceUrl: "", verifiedMatch: true } : null,
     initials: horseInitials(name),
     starts: input.starts ?? null,
     wins: input.wins ?? null,
     places: input.places ?? null,
     earnings: earnings === "Hidden" ? null : earnings,
     logCount: input.logCount ?? null,
+    statsWindow: null,
+    careerStats: null,
   };
 
   if (input.communityHorseId) {
@@ -344,7 +354,7 @@ export function parseHorseSharePayload(id: string, body: unknown): HorseSharePre
   const code = horse.code === "harness" || horse.formfavCode === "harness" ? "harness" : raceData ? "gallops" : null;
   const profile = text(horse.profilePath || horse.href);
   const earningsCents = num(stats.earningsCents ?? horse.earningsCents);
-  const photo = text(horse.photoUrl) || (text(horse.coverImageId) ? horseImageUrl(text(horse.coverImageId)) : "");
+  const photo = parseHorsePhoto(horse.photo ?? root.photo) || parseHorsePhoto({ url: text(horse.photoUrl) || (text(horse.coverImageId) ? horseImageUrl(text(horse.coverImageId)) : "") });
   const years = num(horse.foaledYear);
   const sexRaw = text(horse.sex);
   const age = text(horse.age) || ageLabel(years);
@@ -354,6 +364,7 @@ export function parseHorseSharePayload(id: string, body: unknown): HorseSharePre
     : raceData
       ? `/h/${id}?promptFollow=1`
       : `/community/horses/${text(horse.id) || id}?promptFollow=1`;
+  const careerStats = parseCareerStats(horse.careerStats ?? root.careerStats ?? stats.careerStats);
   return {
     id: text(horse.id) || id,
     name,
@@ -364,14 +375,21 @@ export function parseHorseSharePayload(id: string, body: unknown): HorseSharePre
     sire: text(horse.sire),
     dam: text(horse.dam),
     trainer: text(horse.trainer),
-    photoUrl: photo || null,
+    photoUrl: photo?.url ?? null,
+    photo,
     initials: horseInitials(name),
     raceData,
     starts: num(stats.starts ?? horse.starts),
     wins: num(stats.wins ?? horse.wins),
     places: num(stats.places ?? horse.places),
-    earnings: earningsCents == null ? text(horse.earnings) || null : money(earningsCents, true),
+    earnings: earningsLabel({
+      earningsCents,
+      earnings: horse.earnings ?? stats.earnings,
+      earningsUsd: horse.earningsUsd ?? stats.earningsUsd,
+    }),
     logCount: num(stats.logCount ?? stats.races ?? horse.logCount),
+    statsWindow: parseStatsWindow(horse.statsWindow ?? stats.statsWindow ?? root.statsWindow),
+    careerStats,
     profilePath: fallback.includes("promptFollow") ? fallback : `${fallback}${fallback.includes("?") ? "&" : "?"}promptFollow=1`,
     code,
   };

@@ -1,5 +1,9 @@
 # Rollback
 
+## Public horse past races, career stats, and verified photos
+
+Added 2026-12-20 on top of main `1a6657259875db75c176055a19b278f9666c9da0`. `/h/ff_…` reads `GET /api/public/racing-horses/history?code=&name=` for past races, race replays, and race clips. Header Starts, Wins, and Earnings use career figures when the share window is empty, and show an em dash instead of `0 / 0`. A verified `photo` replaces the monogram, with a small credit mark. A missing history route still leaves the page usable. There is no schema. To take it down, revert this pull request. Main before this update is `1a6657259875db75c176055a19b278f9666c9da0`.
+
 ## Live on Stayblz TV indicators and Today's card
 
 Added 2026-12-20 on top of main `eb700da8ee267419ced6261fc032917f621956db`. Overview, Entries & Results, and the Stayblz TV nav item show a live pill only when `GET /api/tv/status` reports that track on air. The pill opens `/tv` on that broadcast. While a track is live, `/tv` shows today's Entries & Results card when that meeting is on file. Sale catalog filters and the Auctions shortlist removal from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `eb700da8ee267419ced6261fc032917f621956db`.
