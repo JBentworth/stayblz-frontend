@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parseHorseHistory, parseRaceVideo, resolveHeaderStats } from "../src/share/horseHistory.ts";
+
+test("history parser keeps race clips, career stats, and verified photos", () => {
+  const history = parseHorseHistory({
+    statsWindow: "none",
+    careerStats: { starts: 18, wins: 4, earningsUsd: 180000 },
+    photo: {
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/example.jpg/960px-example.jpg",
+      credit: "Jane Photographer",
+      sourceUrl: "https://commons.wikimedia.org/wiki/File:Example.jpg",
+      verifiedMatch: true,
+    },
+    videoCoverageNote: "Clips cover stored US races from October 2026.",
+    upcoming: { status: "entered", track: "Delta Downs", raceNumber: 2, distance: "6 f", postTime: "4:15 PM" },
+    races: [
+      {
+        date: "2026-12-12",
+        track: "Fair Grounds",
+        raceNumber: 7,
+        finish: 1,
+        fieldSize: 8,
+        distance: "1 mile",
+        surface: "dirt",
+        raceClass: "Allowance",
+        jockey: "A Rider",
+        trainer: "B Trainer",
+        purse: 50000,
+        video: {
+          youtubeId: "abcdefghijk",
+          embedUrl: "https://www.youtube.com/embed/abcdefghijk?start=12&end=96",
+          thumbnailUrl: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+          title: "Fair Grounds Race 7",
+          videoKind: "race_clip",
+          label: "Race clip",
+          startSeconds: 12,
+          endSeconds: 96,
+        },
+      },
+      {
+        date: "2026-11-02",
+        track: "Churchill Downs",
+        raceNumber: 4,
+        finish: 3,
+        fieldSize: 9,
+        video: null,
+      },
+    ],
+  });
+  assert.ok(history);
+  assert.equal(history?.careerStats?.starts, 18);
+  assert.equal(history?.photo?.credit, "Jane Photographer");
+  assert.equal(history?.upcoming?.status, "Entered");
+  assert.equal(history?.races[0]?.video?.badge, "Race clip · 1:24");
+  assert.match(history?.races[0]?.video?.embedUrl ?? "", /youtube-nocookie\.com\/embed\/abcdefghijk/);
+  assert.match(history?.races[0]?.video?.embedUrl ?? "", /start=12/);
+  assert.match(history?.races[0]?.video?.embedUrl ?? "", /end=96/);
+  assert.equal(history?.races[1]?.video, null);
+});
+
+test("race_replay stays labeled Race replay and never a full-day broadcast", () => {
+  const video = parseRaceVideo({
+    youtubeId: "abcdefghijk",
+    videoKind: "race_replay",
+    label: "Race replay",
+  }, 7);
+  assert.equal(video?.badge, "Race replay");
+  assert.equal(video?.videoKind, "race_replay");
+});
+
+test("header stats prefer career figures and hide empty zeros", () => {
+  const blank = resolveHeaderStats(
+    { starts: 0, wins: 0, earnings: null, statsWindow: "none", careerStats: null },
+    null,
+  );
+  assert.deepEqual(blank, { starts: "—", wins: "—", earnings: "—" });
+
+  const career = resolveHeaderStats(
+    { starts: 0, wins: 0, earnings: null, statsWindow: "none", careerStats: null },
+    parseHorseHistory({ careerStats: { starts: 18, wins: 4, earningsCents: 18000000 } }),
+  );
+  assert.equal(career.starts, "18");
+  assert.equal(career.wins, "4");
+  assert.equal(career.earnings, "$180,000");
+});

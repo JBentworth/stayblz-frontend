@@ -18,6 +18,8 @@ import {
 } from "../share/horseLinks";
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
+import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
+import { parseHorseHistory, resolveHeaderStats, type HorseHistory } from "../share/horseHistory";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -35,6 +37,8 @@ export default function PublicHorse() {
   const seed = HORSE_SHARE_ID.test(id) ? previewFromShareId(id) : null;
   const [horse, setHorse] = useState<HorseSharePreview | null>(seed && seed.name ? seed : null);
   const [phase, setPhase] = useState<"loading" | "ready" | "missing">(seed?.name ? "ready" : "loading");
+  const [history, setHistory] = useState<HorseHistory | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(id.startsWith("ff_"));
 
   useEffect(() => {
     if (!HORSE_SHARE_ID.test(id)) {
@@ -85,6 +89,37 @@ export default function PublicHorse() {
     return () => controller.abort();
   }, [id]);
 
+  useEffect(() => {
+    if (!id.startsWith("ff_") || !horse?.name) {
+      setHistory(null);
+      setHistoryLoading(false);
+      return;
+    }
+    const code = horse.code || previewFromShareId(id)?.code;
+    if (!code) {
+      setHistory(null);
+      setHistoryLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setHistory(null);
+    setHistoryLoading(true);
+    const params = new URLSearchParams({ code, name: horse.name });
+    api
+      .get<unknown>(`/api/public/racing-horses/history?${params.toString()}`, { signal: controller.signal })
+      .then((body) => {
+        if (controller.signal.aborted) return;
+        setHistory(parseHorseHistory(body));
+        setHistoryLoading(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setHistory(null);
+        setHistoryLoading(false);
+      });
+    return () => controller.abort();
+  }, [horse?.code, horse?.name, id]);
+
   const destination = horseReturn(id, location.search, horse);
   if (user && horse && isHorseProfilePath(horse.profilePath)) {
     const next = allowedDestination(horse.profilePath) ? horse.profilePath : `/community/horses/${id}?promptFollow=1`;
@@ -100,7 +135,12 @@ export default function PublicHorse() {
           <p>The link may be old, or the horse isn't public. You can still join Stayblz and follow horses from the racing pages.</p>
         </section>
       )}
-      {phase === "ready" && horse && <HorseCard horse={horse} signedIn={!!user} />}
+      {phase === "ready" && horse && (
+        <>
+          <HorseCard horse={horse} history={history} signedIn={!!user} />
+          {id.startsWith("ff_") ? <PublicHorseHistory history={history} loading={historyLoading} /> : null}
+        </>
+      )}
       {!user && phase !== "loading" && <Join destination={destination} search={location.search} name={horse?.name} />}
     </div>
   );
@@ -109,16 +149,15 @@ export default function PublicHorse() {
   return <GuestShell>{body}</GuestShell>;
 }
 
-function HorseCard({ horse, signedIn }: { horse: HorseSharePreview; signedIn: boolean }) {
+function HorseCard({ horse, history, signedIn }: { horse: HorseSharePreview; history: HorseHistory | null; signedIn: boolean }) {
   const facts = [horse.breed, horse.sex, horse.age, horse.color].filter(Boolean).join(" · ");
   const parents = [horse.sire && `Sire ${horse.sire}`, horse.dam && `Dam ${horse.dam}`].filter(Boolean).join(" · ");
-  const stat = (value: number | null) => (value == null ? "—" : value.toLocaleString("en-US"));
+  const stats = resolveHeaderStats(horse, history);
+  const photo = history?.photo ?? horse.photo ?? (horse.photoUrl ? { url: horse.photoUrl, credit: "", sourceUrl: "", verifiedMatch: true } : null);
   return (
     <article className="ph-card gx-glass" aria-label={horse.name}>
       <div className="ph-hero">
-        <span className="ph-photo" aria-hidden="true">
-          {horse.photoUrl ? <img src={horse.photoUrl} alt="" /> : horse.initials}
-        </span>
+        <HorseHeaderPhoto name={horse.name} initials={horse.initials} photo={photo} />
         <div className="ph-id">
           <span className={`ph-kicker${horse.raceData ? " is-race" : ""}`}>{horse.raceData ? "Race data" : "Horse"}</span>
           <h1>{horse.name}</h1>
@@ -128,9 +167,9 @@ function HorseCard({ horse, signedIn }: { horse: HorseSharePreview; signedIn: bo
         </div>
       </div>
       <dl className="ph-stats">
-        <div><dt>Starts</dt><dd>{stat(horse.starts)}</dd></div>
-        <div><dt>Wins</dt><dd>{stat(horse.wins)}</dd></div>
-        <div><dt>Earnings</dt><dd>{horse.earnings || "—"}</dd></div>
+        <div><dt>Starts</dt><dd>{stats.starts}</dd></div>
+        <div><dt>Wins</dt><dd>{stats.wins}</dd></div>
+        <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div>
       </dl>
       {horse.logCount != null && (
         <p className="ph-log">{horse.logCount === 0 ? "No races in the log yet." : `${horse.logCount} ${horse.logCount === 1 ? "race" : "races"} in the log`}</p>
