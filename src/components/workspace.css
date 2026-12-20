@@ -60,13 +60,13 @@
   height: 46px;
 }
 .ws-brand > span {
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: 0.17em;
 }
 .ws-brand small {
   display: block;
-  font-size: 8px;
+  font-size: 9px;
   letter-spacing: 0.23em;
   color: #e1e8d8;
   margin-top: 2px;
@@ -90,7 +90,7 @@
   background: transparent;
   border: 0;
   color: #fff;
-  font-size: 14px;
+  font-size: 15px;
   outline-offset: 5px;
 }
 .ws-search input::placeholder {
@@ -100,7 +100,7 @@
   background: none;
   color: #e4d6ae;
   border: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 .ws-header-actions {
   display: flex;
@@ -132,7 +132,7 @@
   gap: 10px;
   text-decoration: none;
   max-width: 210px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .ws-account > span {
   border: 1px solid #b6c4aa;
@@ -151,7 +151,7 @@
 .ws-account small {
   display: block;
   color: #c4d0be;
-  font-size: 10px;
+  font-size: 11px;
   margin-top: 2px;
 }
 .ws-sidebar {
@@ -174,7 +174,7 @@
 }
 .ws-nav-group {
   padding: 17px 12px 8px;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.15em;
   text-transform: uppercase;
   color: var(--ws-muted);
@@ -186,7 +186,7 @@
   min-height: 42px;
   padding: 10px 12px;
   margin: 3px 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   border-radius: 3px;
@@ -235,7 +235,7 @@
   color: var(--ws-muted);
   border: 1px solid transparent;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 14px;
   transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
 }
 .ws-logout:hover:not(:disabled) {
@@ -343,7 +343,7 @@
   padding: 24px 0;
   margin-top: 38px;
   color: var(--ws-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .ws-footer a {
   white-space: nowrap;
@@ -379,7 +379,7 @@
   background: var(--ws-paper);
   color: var(--ws-green);
   border-radius: 2px;
-  font-size: 12px;
+  font-size: 13px;
   text-decoration: none;
   gap: 8px;
 }
@@ -394,7 +394,7 @@
   background: var(--ws-soft);
   padding: 10px;
   margin-bottom: 20px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .ws-skip {
   position: fixed;
@@ -428,7 +428,7 @@
 }
 .ws-dialog h2 {
   font-family: Archivo, system-ui, sans-serif;
-  font-size: 30px;
+  font-size: 32px;
   line-height: 1.2;
   margin: 20px 0;
 }
@@ -506,7 +506,7 @@
   margin: 4px 0 10px;
 }
 .ws-drawer .ws-nav-item {
-  font-size: 14px;
+  font-size: 15px;
   min-height: 44px;
 }
 .workspace :focus-visible {
@@ -542,7 +542,7 @@
     --ws-sidebar: 72px;
   }
   .ws-nav-item {
-    font-size: 11px;
+    font-size: 12px;
     gap: 8px;
   }
   .ws-main {
@@ -551,7 +551,7 @@
 }
 @media (max-width: 800px) {
   .ws-search input {
-    font-size: 16px;
+    font-size: 17px;
   }
   .workspace,
   .ws-collapsed {
@@ -571,14 +571,14 @@
     width: auto;
   }
   .ws-brand > span {
-    font-size: 17px;
+    font-size: 18px;
   }
   .ws-brand svg {
     width: 32px;
     height: 36px;
   }
   .ws-brand small {
-    font-size: 7px;
+    font-size: 8px;
   }
   .ws-search {
     order: 3;
@@ -619,7 +619,7 @@
     padding: 24px 18px 0;
   }
   .ws-footer {
-    font-size: 9px;
+    font-size: 10px;
     flex-wrap: wrap;
   }
   .workspace .modal {
@@ -635,10 +635,10 @@
     gap: 5px;
   }
   .ws-brand > span {
-    font-size: 14px;
+    font-size: 15px;
   }
   .ws-brand small {
-    font-size: 6px;
+    font-size: 7px;
   }
   .ws-brand {
     gap: 5px;
@@ -699,7 +699,7 @@
   padding: 1px 6px;
   border: 1px solid #e6d49b66;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -713,6 +713,6 @@
   }
   .ws-version {
     margin-top: 2px;
-    font-size: 9px;
+    font-size: 10px;
   }
 }

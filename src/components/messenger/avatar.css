@@ -24,11 +24,11 @@
 .mx-av-face:has(> .avatar-photo, img) {
   background-image: none;
 }
-.mx-av-xs { width: 16px; height: 16px; font-size: 7px; letter-spacing: 0; }
-.mx-av-sm { width: 28px; height: 28px; font-size: 11px; }
-.mx-av-md { width: 52px; height: 52px; font-size: 17px; }
-.mx-av-lg { width: 60px; height: 60px; font-size: 20px; }
-.mx-av-xl { width: 84px; height: 84px; font-size: 28px; }
+.mx-av-xs { width: 16px; height: 16px; font-size: 8px; letter-spacing: 0; }
+.mx-av-sm { width: 28px; height: 28px; font-size: 12px; }
+.mx-av-md { width: 52px; height: 52px; font-size: 18px; }
+.mx-av-lg { width: 60px; height: 60px; font-size: 21px; }
+.mx-av-xl { width: 84px; height: 84px; font-size: 30px; }
 .mx-av.is-pair {
   background: transparent;
 }

@@ -106,7 +106,7 @@ body {
   --sb-muted: #64748b;
   --sb-line: rgba(15, 23, 42, 0.1);
   font:
-    14px/1.5 Archivo,
+    15px/1.5 Archivo,
     system-ui,
     sans-serif;
   text-align: center;
@@ -153,7 +153,7 @@ html[data-theme="dark"] .sb-startup {
 }
 .sb-startup-name {
   display: block;
-  font-size: 34px;
+  font-size: 36px;
   line-height: 1.2;
   letter-spacing: 0.14em;
   font-weight: 800;
@@ -165,7 +165,7 @@ html[data-theme="dark"] .sb-startup {
   display: block;
   margin-top: 8px;
   color: var(--sb-muted);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.26em;
 }
@@ -188,7 +188,7 @@ html[data-theme="dark"] .sb-startup {
 }
 .sb-startup-message {
   color: var(--sb-muted);
-  font-size: 12px;
+  font-size: 13px;
   margin: 0;
 }
 .sb-startup-note {
@@ -197,7 +197,7 @@ html[data-theme="dark"] .sb-startup {
   border: 1px solid var(--sb-line);
   border-radius: 12px;
   color: inherit;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
 }
 @keyframes sb-track {

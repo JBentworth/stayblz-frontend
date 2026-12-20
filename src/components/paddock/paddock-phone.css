@@ -76,7 +76,7 @@
   }
   .pd-toast-text {
     min-height: 0;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.35;
   }
   .pd-toast-actions {
@@ -167,7 +167,7 @@
     flex: 1 0 100%;
   }
   .pd-ready h2 {
-    font-size: 15px;
+    font-size: 16px;
   }
   .pd-ready-hint,
   .pd-ready-note,
@@ -210,17 +210,17 @@
   }
   .pd-mini-view .pd-face {
     width: 52px;
-    font-size: 18px;
+    font-size: 19px;
   }
   .pd-mini-caption {
     padding: 16px 10px 6px;
   }
   .pd-mini-caption strong {
-    font-size: 12.5px;
+    font-size: 13.5px;
   }
   .pd-mini-caption small {
     overflow: hidden;
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
   }
   .pd-mini:is(.is-br, .is-bl) {
@@ -381,11 +381,11 @@
   }
   .pd-green-join > .pd-kicker {
     margin: 0;
-    font-size: 10.5px;
+    font-size: 11.5px;
     line-height: 1;
   }
   .pd-green-title {
-    font-size: 21px;
+    font-size: 22px;
   }
 }
 /* Sideways: picture on the left, "Go in" on the right straight under the name, both on screen. */

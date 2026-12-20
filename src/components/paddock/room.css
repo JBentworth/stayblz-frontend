@@ -53,7 +53,7 @@
 }
 .pd-top-title strong {
   overflow: hidden;
-  font-size: 15.5px;
+  font-size: 16.5px;
   font-weight: 800;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
@@ -61,7 +61,7 @@
 }
 .pd-top-title small {
   color: var(--gx-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .pd-top-right {
@@ -111,7 +111,7 @@
   background: var(--gx-surface-strong);
   color: var(--gx-text);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   transition: background-color var(--pd-fast) ease, transform var(--pd-fast) var(--pd-ease);
@@ -143,7 +143,7 @@
   background: color-mix(in srgb, var(--gx-warn) 14%, var(--gx-surface-strong));
   color: var(--gx-text);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   text-align: center;
 }
@@ -368,7 +368,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   align-items: center;
   gap: 8px;
   color: var(--pd-on-tile-2);
-  font-size: 13px;
+  font-size: 14px;
 }
 .pd-presenting {
   position: absolute;
@@ -401,7 +401,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   padding: 12px;
   background: rgba(5, 8, 13, 0.55);
   color: #fff;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 650;
   text-align: center;
 }
@@ -432,7 +432,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   border-radius: 999px;
   background: #fbbf24;
   color: #1c1917;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6);
   animation: pd-wave 0.9s var(--pd-ease) both;
@@ -455,7 +455,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   border-radius: 999px;
   background: rgba(5, 8, 13, 0.6);
   color: #fff;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
@@ -478,7 +478,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-plate-name {
   overflow: hidden;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -488,7 +488,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   padding: 1px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.16);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -511,7 +511,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-tile.is-strip .pd-plate-name,
 .pd-tile.is-float .pd-plate-name {
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 .pd-mic-badge {
   position: absolute;
@@ -608,7 +608,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-ready h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 800;
 }
 .pd-ready > .pd-btn {
@@ -619,7 +619,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   gap: 8px;
   margin: 0;
   color: var(--gx-text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.45;
 }
 .pd-ready-note svg {
@@ -628,7 +628,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-ready-me {
   color: var(--gx-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 @media (max-width: 560px) {
   .pd-ready {
@@ -654,7 +654,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   gap: 10px;
   min-width: 0;
   color: var(--gx-text);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -764,7 +764,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 .pd-dock-label {
   display: none;
   color: var(--gx-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 .pd-dock-side .pd-dock-label {
@@ -780,7 +780,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   border-radius: 999px;
   background: var(--gx-accent);
   color: var(--gx-accent-ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 19px;
   text-align: center;
@@ -818,7 +818,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   background: #e5484d;
   color: #fff;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 10px 22px -12px rgba(229, 72, 77, 0.9);
@@ -900,7 +900,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  font-size: 24px;
+  font-size: 26px;
   cursor: pointer;
   transition: transform var(--pd-fast) var(--pd-ease), background-color var(--pd-fast) ease;
 }
@@ -969,7 +969,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-panel-head h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.01em;
 }
@@ -994,7 +994,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   background: transparent;
   color: var(--gx-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   transition: background-color var(--pd-fast) ease, color var(--pd-fast) ease;
@@ -1010,7 +1010,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   border-radius: 999px;
   background: var(--gx-accent-soft);
   color: var(--gx-accent);
-  font-size: 11px;
+  font-size: 12px;
 }
 .pd-tab-dot {
   width: 8px;
@@ -1040,7 +1040,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   gap: 8px;
   margin: 0;
   color: var(--gx-text-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1054,7 +1054,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-section h3 .pd-link {
   margin-left: auto;
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -1102,7 +1102,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   background: transparent;
   color: var(--gx-text);
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
 }
 .pd-search input:focus {
   outline: none;
@@ -1127,14 +1127,14 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-person-name strong {
   overflow: hidden;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .pd-person-name small {
   color: var(--gx-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .pd-person-icons {
   display: flex;
@@ -1163,7 +1163,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   align-items: center;
   gap: 10px;
   min-height: 36px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 650;
 }
 .pd-hands li span {
@@ -1211,7 +1211,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   border-radius: 12px;
   background: var(--gx-field);
   color: var(--gx-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.45;
 }
 .pd-chat-list {
@@ -1228,7 +1228,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 .pd-chat-empty {
   margin: auto;
   color: var(--gx-muted);
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .pd-msg {
   display: grid;
@@ -1245,11 +1245,11 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   gap: 8px;
 }
 .pd-msg-head strong {
-  font-size: 13px;
+  font-size: 14px;
 }
 .pd-msg-head time {
   color: var(--gx-muted);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 .pd-msg-body {
   justify-self: start;
@@ -1258,7 +1258,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   border-radius: 4px 16px 16px 16px;
   background: var(--gx-field-strong);
   border: 1px solid var(--gx-border);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1272,7 +1272,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-msg-status {
   color: var(--gx-muted);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 .pd-msg-status.is-failed {
   color: var(--gx-danger);
@@ -1280,7 +1280,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 .pd-chat-off {
   margin: 0;
   color: var(--gx-muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
   text-align: center;
 }
 .pd-compose {
@@ -1309,7 +1309,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   background: transparent;
   color: var(--gx-text);
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   resize: none;
 }
 .pd-compose textarea:focus {
@@ -1345,7 +1345,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   margin: 0;
   padding-left: 18px;
   color: var(--gx-text-2);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -1396,7 +1396,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.45;
   text-align: left;
   overflow-wrap: anywhere;
@@ -1471,7 +1471,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   animation: pd-float-up 3.2s cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
 }
 .pd-floater-emoji {
-  font-size: 40px;
+  font-size: 42px;
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.3));
 }
 .pd-floater-name {
@@ -1482,7 +1482,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   background: var(--gx-surface-strong);
   border: 1px solid var(--gx-border);
   color: var(--gx-text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1573,11 +1573,11 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-mini-view .pd-face {
   width: 64px;
-  font-size: 22px;
+  font-size: 23px;
 }
 .pd-mini-alone {
   color: var(--pd-on-tile-2);
-  font-size: 13px;
+  font-size: 14px;
 }
 .pd-mini-caption {
   position: absolute;
@@ -1592,7 +1592,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
 }
 .pd-mini-caption strong {
   overflow: hidden;
-  font-size: 13.5px;
+  font-size: 14.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1601,7 +1601,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   align-items: center;
   gap: 6px;
   color: rgba(255, 255, 255, 0.82);
-  font-size: 12px;
+  font-size: 13px;
 }
 .pd-mini-unread {
   position: absolute;
@@ -1614,7 +1614,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   border-radius: 999px;
   background: var(--gx-accent);
   color: var(--gx-accent-ink);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   animation: pd-pop 260ms var(--pd-ease) both;
 }
@@ -1626,7 +1626,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   padding: 10px 12px;
   border-bottom: 1px solid var(--gx-border);
   background: color-mix(in srgb, #f59e0b 10%, transparent);
-  font-size: 13px;
+  font-size: 14px;
   animation: pd-rise 220ms var(--pd-ease) both;
 }
 .pd-mini-knock span {
@@ -1669,7 +1669,7 @@ html:not([data-theme="dark"]) .pd-tile.is-speaking::after {
   gap: 12px;
   padding: 12px 14px;
   cursor: default;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .pd-pip-body {
   margin: 0;

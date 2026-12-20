@@ -99,7 +99,7 @@
   min-height: 48px;
   width: 100%;
   padding: 0 12px;
-  font-size: 16px;
+  font-size: 17px;
   border-radius: 14px;
   border: 1px solid var(--gx-border);
   background: color-mix(in srgb, var(--gx-field) 82%, transparent);
@@ -352,7 +352,7 @@
   max-width: 100%;
   overflow: hidden;
   font-family: var(--gx-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.35;
 }
 .jc-address-text .is-head {

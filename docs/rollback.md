@@ -1,5 +1,13 @@
 # Rollback
 
+## Stayblz TV Horse finder Close
+
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. The Stayblz TV Horse finder has a 44px frosted Close button. Close and the search-bar × clear the query and dismiss the finder. A new search or a Did you mean pill replaces the previous Not found yet panel. On a phone, Ask Stayblz AI is compact on `/tv` and the finder leaves room beside it. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
+
+## Sale catalog pagination and slightly larger text
+
+Added 2026-12-20 on top of main `e6a45b245f5e365c7d737bf1cd038383ce8653fb`. A sale catalog paginates hips at 10, 20, 50, or 1,000 per page, defaulting to 20 and remembering that choice. App text is slightly larger. The phone catalog sheet keeps its fitted type so the sold line stays above the tools bar. The hips API still caps `pageSize` at 200, so a 1,000-hip page is loaded in 200-row requests. There is no schema. To take it down, revert this pull request. Main before this update is `e6a45b245f5e365c7d737bf1cd038383ce8653fb`.
+
 ## Claim Game Top 20 watch, alert, and status
 
 Added 2026-12-19 on top of main `97a982032a7a6b861c79a4ac0e2ae12bc9138425`. Watching a pick can be undone, My Targets has Remove, the alert switch reads `alertBeforePost` from the watchlist, and Targeting / Claimed / Passed PATCH the pick's value-row UUID. Dam black type is labeled as the dam's record. Claim Game Profile links omit `promptFollow=1`. On a phone, Ask Stayblz AI is a compact button and Claim Game leaves room above it. There is no schema. To take it down, revert this pull request. Main before this update is `97a982032a7a6b861c79a4ac0e2ae12bc9138425`.

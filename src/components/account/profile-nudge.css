@@ -16,7 +16,7 @@
   border-radius: 12px;
   background: var(--gx-accent-soft);
   color: var(--gx-accent);
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
 }
 .pn p {
@@ -26,11 +26,11 @@
 }
 .pn strong {
   color: var(--gx-text);
-  font-size: 15px;
+  font-size: 16px;
 }
 .pn p span {
   color: var(--gx-muted);
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .pn-actions {
   display: flex;

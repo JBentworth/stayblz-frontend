@@ -194,17 +194,17 @@ function appearanceFor(node: HTMLElement | null, theme: Theme): Appearance {
       colorDanger: danger,
       fontFamily: '"Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
       // 16px: smaller text makes phones zoom in when a field is tapped.
-      fontSizeBase: "16px",
+      fontSizeBase: "17px",
       borderRadius: "10px",
       gridRowSpacing: "10px",
       gridColumnSpacing: "10px",
     },
     rules: {
-      ".Label": { color: token("--gx-text-2", HEX), fontSize: "13px", fontWeight: "600" },
+      ".Label": { color: token("--gx-text-2", HEX), fontSize: "14px", fontWeight: "600" },
       ".Input": { backgroundColor: token("--gx-field-strong", COLOR), border: `1px solid ${border}`, boxShadow: "none", fontWeight: "500" },
       ".Input:focus": { border: `1px solid ${accent}`, boxShadow: `0 0 0 1px ${accent}` },
       ".Input--invalid": { border: `1px solid ${danger}`, boxShadow: "none" },
-      ".Error": { color: danger, fontSize: "13px", fontWeight: "600" },
+      ".Error": { color: danger, fontSize: "14px", fontWeight: "600" },
     },
   };
 }
