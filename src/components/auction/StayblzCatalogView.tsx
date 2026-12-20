@@ -236,7 +236,15 @@ function saleBit(value: string | undefined): string {
   return text;
 }
 
-export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, bookLine = false }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string; links?: boolean; bookLine?: boolean }) {
+function sheetBarn(built: StayblzBuiltPage): string {
+  const bag = built as StayblzBuiltPage & { barn?: string; header: StayblzBuiltPage["header"] & { barn?: string } };
+  const sale = built.sales[0] as (StayblzBuiltPage["sales"][number] & { barn?: string }) | undefined;
+  const raw = (bag.barn || bag.header.barn || sale?.barn || "").replace(/\s+/g, " ").trim();
+  if (!raw) return "";
+  return /^barn\b/i.test(raw) ? raw : `Barn ${raw}`;
+}
+
+export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, bookLine = false, bookSheet = false }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string; links?: boolean; bookLine?: boolean; bookSheet?: boolean }) {
   const found = built.identity === "exact";
   const status = built.status === "blocked" || built.status === "emphasis-unknown" ? built.status : built.emphasisKnown === false ? "emphasis-unknown" : "ok";
   const plain = status === "emphasis-unknown";
@@ -317,39 +325,53 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
   const fallbackSire = pedigreeNamed ? "" : (built.header.sire || "").trim() || sire.trim() || (profile.sire || "").trim();
   const fallbackDam = pedigreeNamed ? "" : (built.header.dam || "").trim() || dam.trim() || (profile.dam || "").trim();
   const printed = (built.header.printed ?? []).map((line) => line.trim()).filter(Boolean);
+  const bookTitle = (built.header.bookTitle || "").trim();
+  const unnamedYearling = bookSheet && !!bookTitle && bookTitle !== (built.header.name || built.title).trim();
+  const sheetTitle = unnamedYearling ? bookTitle : (built.title || built.header.name);
+  const barn = bookSheet ? sheetBarn(built) : "";
   const provenance = readProvenance(built);
   const sourceUrl = provenance.url || sale?.sourceUrl || built.header.source.sourceUrl;
   const idLine = printed.length
     ? printed.join(" · ")
     : [[built.header.color, built.header.sex].filter(Boolean).join(" "), built.header.foaled ? `foaled ${built.header.foaled}` : ""].filter(Boolean).join(" · ");
   return (
-    <article className="sc-built" data-status={status}>
+    <article className={`sc-built${bookSheet ? " is-book" : ""}`} data-status={status}>
       <div className="sc-frame gx-glass">
         <div className="sc-paper">
-          <header className={`sc-id${built.header.breed === "QH" ? " is-qh" : ""}`}>
-            <p className="sc-sheet-mark">
-              <Brand />
-              <span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span>
-            </p>
-            {hip && built.header.breed === "QH" ? (
+          <header className={`sc-id${built.header.breed === "QH" ? " is-qh" : ""}${bookSheet ? " is-book" : ""}`}>
+            {bookSheet ? null : (
+              <p className="sc-sheet-mark">
+                <Brand />
+                <span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span>
+              </p>
+            )}
+            {bookSheet ? (
+              hip ? (
+                <p className="sc-hipno sc-hip-left">
+                  <span>Hip No.</span>
+                  <strong>{hip}</strong>
+                </p>
+              ) : <p className="sc-hipno sc-hip-left" />
+            ) : hip && built.header.breed === "QH" ? (
               <p className="sc-hipno sc-hip-left">
                 <span>Hip No.</span>
                 <strong>{hip}</strong>
               </p>
             ) : <p className="sc-barn" />}
-            {hip ? (
+            {bookSheet ? null : hip ? (
               <p className="sc-hipno">
                 <span>Hip No.</span>
                 <strong>{hip}</strong>
               </p>
             ) : null}
             <p className="sc-consignor">{sale?.consignor ? `Consigned by ${sale.consignor.replace(/^Consigned by\s+/i, "")}` : ""}</p>
+            {bookSheet ? <p className="sc-barn">{barn}</p> : null}
             <div className="sc-title">
-              <h1>{built.title}</h1>
-              {built.header.bookTitle ? <p className="sc-title-book">{built.header.bookTitle}</p> : null}
+              <h1>{bookSheet ? sheetTitle : built.title}</h1>
+              {!bookSheet && built.header.bookTitle ? <p className="sc-title-book">{built.header.bookTitle}</p> : null}
             </div>
           </header>
-          {sheetNote ? <p className="sc-sheet-note" data-note="true">{sheetNote}</p> : null}
+          {!bookSheet && sheetNote ? <p className="sc-sheet-note" data-note="true">{sheetNote}</p> : null}
           {plain && links ? <OfficialActions built={built} /> : null}
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
           {idLine && !(pedigreeNamed && printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
@@ -362,7 +384,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
                 <p className="sc-ped-cue">Swipe sideways for the rest of the pedigree</p>
                 <div className="sc-ped" role="group" aria-label="Three-generation pedigree">
                   <div className="sc-subject">
-                    <strong>{built.header.name || built.title}</strong>
+                    {unnamedYearling ? null : <strong>{built.header.name || built.title}</strong>}
                     {built.header.registration ? <span className="sc-reg">{built.header.registration}</span> : null}
                     {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
                   </div>

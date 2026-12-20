@@ -110,6 +110,30 @@
 .hcp-stage .sc-provenance {
   display: block;
 }
+.hcp-stage .sc-id.is-book {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "hip consignor barn"
+    "title title title";
+  align-items: start;
+}
+.hcp-stage .sc-id.is-book .sc-hip-left {
+  display: block;
+  grid-area: hip;
+  justify-self: start;
+  text-align: left;
+}
+.hcp-stage .sc-id.is-book .sc-consignor {
+  align-self: center;
+  padding-top: 0.7em;
+}
+.hcp-stage .sc-id.is-book .sc-barn {
+  grid-area: barn;
+  justify-self: end;
+  text-align: right;
+  align-self: center;
+  font-weight: 700;
+}
 
 @media (max-width: 767px) {
   .modal-overlay:has(.hcp-modal) {

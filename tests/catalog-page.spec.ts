@@ -173,10 +173,17 @@ test("a horse profile generates, opens, refreshes, and prints a saved catalog pa
   await page.getByRole("button", { name: "Catalog Page" }).click();
   const dialog = page.getByRole("dialog", { name: /catalog page/i });
   const sheet = dialog.locator(".sc-built");
-  await expect(sheet.getByRole("heading", { name: "Panther Island" })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Dark Bay or Brown Colt" })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Panther Island" })).toHaveCount(0);
   await expect(sheet.getByText("Hip No.")).toBeVisible();
   await expect(sheet.locator(".sc-hipno strong")).toHaveText("98");
   await expect(sheet.getByText("Consigned by Eaton Sales, Agent")).toBeVisible();
+  await expect(sheet.getByText("Sold as an unnamed yearling")).toHaveCount(0);
+  await expect(sheet.locator(".sc-sheet-mark")).toHaveCount(0);
+  await expect(sheet.getByText("Barn 7")).toHaveCount(0);
+  await expect(sheet.locator(".sc-subject strong")).toHaveCount(0);
+  await expect(sheet.locator(".sc-subject")).toContainText("Dark Bay/Br. Colt.");
+  await expect(sheet.locator(".sc-subject")).toContainText("March 13, 2019");
   await expect(sheet.getByRole("group", { name: "Three-generation pedigree" }).getByText("Speightstown")).toBeVisible();
   await expect(sheet.locator("strong", { hasText: "SPEIGHTSTOWN" }).first()).toBeVisible();
   await expect(sheet.getByRole("heading", { name: /^1st dam/ })).toBeVisible();
@@ -209,7 +216,7 @@ test("a horse profile generates, opens, refreshes, and prints a saved catalog pa
 
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".sc-built")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Panther Island" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dark Bay or Brown Colt" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Print / Save PDF" })).toBeHidden();
   await page.emulateMedia({ media: "screen" });
 });
