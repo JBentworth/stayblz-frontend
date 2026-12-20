@@ -123,11 +123,17 @@ function sectionLines(section: StayblzBuiltPage["sections"][number], built: Stay
   return [{ text: section.text, caps: false, kind: "lead" }];
 }
 
-function Brace({ row, col }: { row: string; col: number }) {
+function Brace({ row, col, curly = false }: { row: string; col: number; curly?: boolean }) {
   return (
     <div className="sc-brace" style={{ gridRow: row, gridColumn: col }} aria-hidden="true">
       <svg viewBox="0 0 20 100" preserveAspectRatio="none">
-        <path d="M0 50 H10 M10 25 V75 M10 25 H20 M10 75 H20" fill="none" stroke="currentColor" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
+        <path
+          d={curly ? "M16 4 C16 28 6 28 6 50 C6 72 16 72 16 96" : "M0 50 H10 M10 25 V75 M10 25 H20 M10 75 H20"}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
     </div>
   );
@@ -409,19 +415,19 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
                     )}
                     {bookSheet ? <span className="sc-ped-leader" aria-hidden="true" /> : null}
                   </div>
-                  <Brace row="1 / span 8" col={2} />
+                  <Brace row="1 / span 8" col={2} curly={bookSheet} />
                   <Cell name={horse(built, "sire")} row="1 / span 4" col={3} href={profile.sire} leaders={bookSheet} />
                   <Cell name={horse(built, "dam")} year={horseYear(built, "dam")} row="5 / span 4" col={3} href={profile.dam} leaders={bookSheet} />
-                  <Brace row="1 / span 4" col={4} />
-                  <Brace row="5 / span 4" col={4} />
+                  <Brace row="1 / span 4" col={4} curly={bookSheet} />
+                  <Brace row="5 / span 4" col={4} curly={bookSheet} />
                   <Cell name={horse(built, "ss")} row="1 / span 2" col={5} leaders={bookSheet} />
                   <Cell name={horse(built, "sd")} row="3 / span 2" col={5} leaders={bookSheet} />
                   <Cell name={horse(built, "ds")} row="5 / span 2" col={5} leaders={bookSheet} />
                   <Cell name={horse(built, "dd")} row="7 / span 2" col={5} leaders={bookSheet} />
-                  <Brace row="1 / span 2" col={6} />
-                  <Brace row="3 / span 2" col={6} />
-                  <Brace row="5 / span 2" col={6} />
-                  <Brace row="7 / span 2" col={6} />
+                  <Brace row="1 / span 2" col={6} curly={bookSheet} />
+                  <Brace row="3 / span 2" col={6} curly={bookSheet} />
+                  <Brace row="5 / span 2" col={6} curly={bookSheet} />
+                  <Brace row="7 / span 2" col={6} curly={bookSheet} />
                   <Cell name={horse(built, "sss")} row="1 / span 1" col={7} />
                   <Cell name={horse(built, "ssd")} row="2 / span 1" col={7} />
                   <Cell name={horse(built, "sds")} row="3 / span 1" col={7} />
