@@ -508,6 +508,7 @@
 .tvg-live-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .tvg-live-text strong { font-size: 0.86rem; font-weight: 700; }
 .tvg-live-text small { font-size: 0.74rem; color: var(--gx-muted); white-space: normal; overflow: visible; text-overflow: unset; overflow-wrap: break-word; }
+.tvg-nowrap { white-space: nowrap; }
 .tvg-live-viewers { flex: none; font-family: var(--gx-mono); font-size: 0.7rem; color: var(--gx-muted); }
 .tvg-latest-note { font-size: 0.8rem; color: var(--gx-muted); }
 .tvg-runners { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 260px; }

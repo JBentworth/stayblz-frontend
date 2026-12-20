@@ -96,6 +96,28 @@ function different(value: string | null | undefined, other: string | null | unde
   return text;
 }
 
+/** Keep a track name or race label together when a Live now line wraps. */
+function keepPlaceTogether(text: string, place?: string | null) {
+  const value = text.trim();
+  if (!value) return value;
+  const name = (place ?? "").trim();
+  const race = value.match(/^(.*?)(\bRace\s+#?\d+\b)(.*)$/i);
+  const body = race ? (
+    <>
+      {race[1]}
+      <span className="tvg-nowrap">{race[2]}</span>
+      {race[3]}
+    </>
+  ) : value;
+  if (!name || !value.endsWith(name)) return body;
+  return (
+    <>
+      {value.slice(0, value.length - name.length)}
+      <span className="tvg-nowrap">{name}</span>
+    </>
+  );
+}
+
 /** How often the page re-checks what's on, so it switches to live (or back) without a reload. */
 const REFRESH_MS = 60_000;
 /** Broadcast cards shown at first, and added per "Show more". */
@@ -889,7 +911,7 @@ export default function StayblzTV() {
                       <span className="tvg-dot" aria-hidden="true" />
                       <span className="tvg-live-text">
                         <strong>{x.name}</strong>
-                        <small>{different(x.track, x.name) || different(x.title, x.name)}</small>
+                        <small>{keepPlaceTogether(different(x.track, x.name) || different(x.title, x.name), x.track || x.name)}</small>
                       </span>
                       {x.viewers !== null && <small className="tvg-live-viewers">{watchers(x.viewers)}</small>}
                     </button>

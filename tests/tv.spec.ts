@@ -475,6 +475,14 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
     const delMarRow = page.getByRole("list", { name: "Tracks live now" }).getByRole("button", { name: /Del Mar/ });
     await expect(delMarRow).toContainText("Sunday, November 22 at Del Mar");
     expect(await delMarRow.locator("small").first().evaluate((node) => node.scrollWidth <= node.clientWidth + 1), `Del Mar title stays fully visible at ${width}px`).toBeTruthy();
+    const place = delMarRow.locator(".tvg-nowrap");
+    await expect(place).toHaveText("Del Mar");
+    expect(await place.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()];
+      return rects.length === 1 || rects.every((rect) => Math.abs(rect.top - rects[0].top) < 2);
+    }), `Del Mar stays together at ${width}px`).toBeTruthy();
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(liveNow.locator(".tvg-brand-poster").first()).toContainText("Los Alamitos");
