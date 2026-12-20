@@ -2,7 +2,11 @@
 
 ## Sale catalog filters
 
-Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`, then merged with main `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. Hip Detail Sale Photos, the zoomable catalog reader, and the Overview column balance from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`, then merged with main `06fcf14c78b731fd724c17917c6a6ab00cd42225`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. Hip Detail Sale Photos, the zoomable catalog reader, the Overview column balance, and the Stayblz TV Horse finder Close button from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
+
+## Stayblz TV Horse finder Close
+
+Added 2026-12-20 on top of main `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`. The Stayblz TV Horse finder has a 44px frosted Close button. Close and the search-bar × clear the query and dismiss the finder. A new search or a Did you mean pill replaces the previous Not found yet panel. On a phone, Ask Stayblz AI is compact on `/tv` and the finder leaves room beside it. There is no schema. To take it down, revert this pull request. Main before this update is `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`.
 
 ## Overview column balance and Getting started
 
