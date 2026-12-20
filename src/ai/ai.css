@@ -309,7 +309,7 @@
 .ai-scrim {
   position: fixed;
   inset: 0;
-  z-index: 94;
+  z-index: 120;
   border: 0;
   padding: 0;
   background: color-mix(in srgb, #0b1324 32%, transparent);
@@ -317,7 +317,7 @@
 }
 .ai-drawer {
   position: fixed;
-  z-index: 95;
+  z-index: 121;
   top: 0;
   right: 0;
   width: min(440px, 100%);
@@ -452,7 +452,171 @@
   max-width: calc(100% - 16px);
 }
 
+.ai-brief,
+.ai-brief-block,
+.ai-brief-runners,
+.ai-brief-bets,
+.ai-brief-order {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.ai-brief-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ai-brief-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+}
+.ai-brief-horse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ai-brief-horse strong,
+.ai-brief-ped,
+.ai-brief-ticket,
+.ai-brief-angle {
+  overflow-wrap: anywhere;
+}
+.ai-brief-place {
+  min-width: 2.2rem;
+  color: var(--gx-muted);
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+.ai-brief-ped { margin: 0; color: var(--gx-text-2); }
+.ai-brief-ticket {
+  margin: 0;
+  color: var(--gx-ink, var(--gx-text));
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.ai-brief-angle {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  color: var(--gx-text);
+}
+.ai-brief-pills,
+.ai-brief-record ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ai-brief-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ai-brief-pills li,
+.ai-brief-stats li,
+.ai-brief-record li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-surface-strong) 78%, transparent);
+  color: var(--gx-ink, var(--gx-text));
+}
+.ai-brief-pills li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 0.82rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.ai-brief-stats li strong,
+.ai-brief-record li strong {
+  font-size: 1.05rem;
+  letter-spacing: -0.03em;
+}
+.ai-brief-connect {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-surface-2, var(--gx-field)) 80%, transparent);
+}
+.ai-brief-record {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+}
+.ai-brief-family {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 10px 10px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-surface-2, var(--gx-field)) 80%, transparent);
+}
+.ai-brief-family summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--gx-ink, var(--gx-text));
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+}
+.ai-brief-family dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.ai-brief-family dl > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ai-brief-family dd {
+  margin: 0;
+  color: var(--gx-text);
+  overflow-wrap: anywhere;
+}
+.ai-brief-disclosure {
+  margin: 4px 0 0;
+  color: var(--gx-muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ai-page:has(.ai-brief) { max-width: 1080px; }
+
 @media (min-width: 768px) {
   .ai-go { width: auto; justify-self: start; padding-inline: 22px; }
   .ai-drawer { border-left: 1px solid var(--gx-border); }
+  .ai-drawer.is-brief { width: min(720px, 100%); }
+  .ai-brief-bets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ai-brief-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .ai-drawer.is-brief { width: min(880px, calc(100vw - 48px)); }
+  .ai-brief-runners { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

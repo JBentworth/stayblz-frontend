@@ -43,9 +43,61 @@ const meeting = {
   ],
 };
 
-async function install(page: Page, entitled: boolean) {
+const structuredBrief = {
+  headline: "Remington Park, race 1",
+  raceOverview: {
+    setup: "Maiden claiming sprint on dirt with eight runners.",
+    keyAngle: "Lone speed inside.",
+    pace: "The 3 should control the pace.",
+  },
+  projectedOrder: [
+    { place: 1, program: "3", horseName: "Papered Mare", role: "Top Pick", why: "Best last race at this class." },
+    { place: 2, program: "1", horseName: "Night Wire", role: "Primary Threat", why: "Presses the pace from the inside." },
+    { place: 3, program: "5", horseName: "Dusty Halo", role: "Closer", why: "Needs a pace collapse." },
+    { place: 4, program: "2", horseName: "Cold Snap", role: "Live longshot", why: "Fits if the top three duel." },
+  ],
+  runners: [
+    {
+      program: "3",
+      horseName: "Papered Mare",
+      sire: "Khozan",
+      dam: "April Rain",
+      jockey: "A Rider",
+      trainer: "B Trainer",
+      formRead: "Won last time at this class.",
+      history: { earnings: "$42,000", record: "4-1-1-0", blackType: "Stakes placed", sales: "Sold $18,000 as a yearling", fitness: "Works sharp" },
+      connections: { trainerWinPct: 18, trainerItmPct: 41, jockeyWinPct: 22, jockeyItmPct: 49, comboNote: "Hits at 27% together." },
+      bloodstock: {
+        sireName: "Khozan",
+        sireStudFee: "$7,500",
+        damName: "April Rain",
+        broodmareSire: "Ghostzapper",
+        salesData: "Sold $18,000 as a yearling",
+        blackTypeFamily: "Dam is stakes placed",
+        firstDamHistory: "April Rain won twice and produced one winner.",
+      },
+    },
+    {
+      program: "1",
+      horseName: "Night Wire",
+      sire: "Into Mischief",
+      dam: "Quiet Night",
+      jockey: "C Rider",
+      trainer: "D Trainer",
+      formRead: "Lacked room last time.",
+    },
+  ],
+  betStructures: [
+    { kind: "Win / Place", ticket: "$6 Win 3", rationale: "Top pick on the lead." },
+    { kind: "Exacta", ticket: "3-1", rationale: "Speed exacta." },
+    { kind: "Trifecta / Exotics", ticket: "3-1-5", rationale: "Use the closer underneath." },
+  ],
+  modelTrackRecord: { gradedRaces: 12, topPickWinPct: 25, top3ItmPct: 58 },
+};
+
+async function install(page: Page, entitled: boolean, briefing: Record<string, unknown> | null = null, theme: "light" | "dark" = "light") {
   const runs: { path: string; body: unknown }[] = [];
-  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.addInitScript((nextTheme) => localStorage.setItem("stayblz.theme", nextTheme), theme);
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
@@ -62,10 +114,31 @@ async function install(page: Page, entitled: boolean) {
     if (path === "/api/stayblz-data/formfav/meetings") {
       return route.fulfill({ json: { from: "2026-12-18", to: "2026-12-18", partial: false, meetings: [meeting] } });
     }
+    if (path === "/api/stayblz-data/formfav/race") {
+      return route.fulfill({
+        json: {
+          form: {
+            date: "2026-12-18",
+            track: "Remington Park",
+            raceNumber: 1,
+            raceName: "Maiden Claiming",
+            distance: "6f",
+            raceClass: "Maiden Claiming",
+            surface: "Dirt",
+            numberOfRunners: 8,
+            startTime: "2026-12-18T19:00:00Z",
+            timezone: "America/Chicago",
+            runners: [],
+          },
+          predictions: null,
+          results: null,
+        },
+      });
+    }
     if (path === "/api/ai/race-briefing" && method === "POST") {
       runs.push({ path, body: route.request().postDataJSON() });
       return route.fulfill({
-        json: {
+        json: briefing ?? {
           headline: "Remington Park, race 1",
           briefing: "Maiden Claiming is the race on the card.",
           angles: ["Eight runners were on the card"],
@@ -141,7 +214,7 @@ test("entries and results opens the brief from the race already on the row", asy
   const runs = await install(page, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/stayblz-data");
-  await page.getByRole("button", { name: /Remington Park/ }).click();
+  await page.getByRole("button", { name: "United States Remington Park" }).click();
   await page.getByRole("button", { name: "AI Race Briefing" }).click();
   const dialog = page.getByRole("dialog", { name: "Race Briefing" });
   await expect(dialog.locator("input, textarea")).toHaveCount(0);
@@ -168,6 +241,58 @@ test("entries and results opens the brief from the race already on the row", asy
   expect(box.overflow).toBeLessThanOrEqual(1);
   expect(box.chip?.width).toBeGreaterThanOrEqual(44);
   expect(box.chip?.height).toBeGreaterThanOrEqual(44);
+});
+
+test("a structured briefing shows overview, order, runners, connections, bets, and disclosure", async ({ page }) => {
+  await install(page, true, structuredBrief);
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
+    await page.goto("/stayblz-data");
+    await page.getByRole("button", { name: "United States Remington Park" }).click();
+    await page.getByRole("button", { name: "AI Race Briefing" }).click();
+    const dialog = page.getByRole("dialog", { name: "Race Briefing" });
+    await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
+    await expect(dialog.getByText("Lone speed inside.")).toBeVisible();
+    await expect(dialog.getByText("Projected finish order")).toBeVisible();
+    await expect(dialog.getByText("Top Pick", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Primary Threat", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Papered Mare").first()).toBeVisible();
+    await expect(dialog.getByText("Khozan × April Rain")).toBeVisible();
+    await expect(dialog.getByText("Trainer win")).toBeVisible();
+    await expect(dialog.getByText("18%")).toBeVisible();
+    await expect(dialog.getByText("Jockey ITM")).toBeVisible();
+    await expect(dialog.getByText("Earnings $42,000")).toBeVisible();
+    const family = dialog.getByText("Papered Mare").locator("xpath=ancestor::article[1]").getByText("Breeding & Family");
+    await family.click();
+    await expect(dialog.getByText("Stud fee $7,500")).toBeVisible();
+    await expect(dialog.getByText("Dam is stakes placed")).toBeVisible();
+    await expect(dialog.getByText("April Rain won twice and produced one winner.")).toBeVisible();
+    await expect(dialog.getByText("Night Wire").first()).toBeVisible();
+    await expect(dialog.getByText("Night Wire").locator("xpath=ancestor::article[1]")).not.toContainText("Breeding & Family");
+    await expect(dialog.getByText("Suggested bet structures")).toBeVisible();
+    await expect(dialog.getByText("$6 Win 3")).toBeVisible();
+    await expect(dialog.getByText("AI track record")).toBeVisible();
+    await expect(dialog.getByText("Graded races")).toBeVisible();
+    await expect(dialog.getByText("For entertainment and informational purposes only")).toBeVisible();
+    await expect(dialog.getByText("Night Wire").locator("xpath=ancestor::article[1]")).not.toContainText("Trainer win");
+    await drawerFits(page);
+    const drawer = await page.locator(".ai-drawer.is-brief").boundingBox();
+    if (width >= 1280) expect(drawer?.width ?? 0).toBeGreaterThan(700);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+  }
+});
+
+test("the race detail briefing button opens the same structured drawer", async ({ page }) => {
+  await install(page, true, structuredBrief, "dark");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/stayblz-data");
+  await page.getByRole("button", { name: "United States Remington Park" }).click();
+  await page.getByRole("button", { name: /Maiden Claiming/ }).click();
+  await page.getByRole("dialog", { name: "Remington Park race 1" }).getByRole("button", { name: "AI Race Briefing" }).click();
+  const dialog = page.getByRole("dialog", { name: "Race Briefing" });
+  await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
+  await expect(dialog.getByText("$6 Win 3")).toBeVisible();
+  await drawerFits(page);
 });
 
 test("a member who has not agreed does not get a briefing", async ({ page }) => {
