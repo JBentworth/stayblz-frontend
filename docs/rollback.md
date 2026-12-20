@@ -2,7 +2,11 @@
 
 ## Sale catalog filters
 
-Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`, then merged with main `563561bcea7cebef7691d7b04c6aff3070aa5e39`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. Hip Detail Sale Photos and the zoomable catalog reader from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
+
+## Hip catalog reader and Sale Photos
+
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. Hip Detail draws the catalog page full-bleed on a phone, with zoom, pinch, and a fullscreen reader. Sale Photos appear above the catalog page only when the hip has photo or walking-video URLs. Sale catalog pagination and the slightly larger app text from that main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
 
 ## Sale catalog pagination and slightly larger text
 

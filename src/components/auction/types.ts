@@ -127,6 +127,7 @@ export interface SaleHip {
   /** True only when this hip has a Stayblz catalog page. */
   catalog?: boolean;
   foaling_year?: number | null;
+  media?: HipMedia[];
 }
 
 export interface HipMatch {
