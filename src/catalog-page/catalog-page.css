@@ -134,6 +134,40 @@
   align-self: center;
   font-weight: 700;
 }
+.hcp-stage .sc-built.is-book .sc-ped-leader {
+  display: none;
+}
+@media (min-width: 768px) {
+  .hcp-stage .sc-built.is-book .sc-subject,
+  .hcp-stage .sc-built.is-book .sc-cell {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    overflow: visible;
+  }
+  .hcp-stage .sc-built.is-book .sc-book-ped {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: calc(100% - 0.75em);
+  }
+  .hcp-stage .sc-built.is-book .sc-book-ped > span,
+  .hcp-stage .sc-built.is-book .sc-book-ped > strong {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .hcp-stage .sc-built.is-book .sc-ped-leader {
+    display: block;
+    flex: 1 1 0.7em;
+    min-width: 0.45em;
+    height: 0;
+    margin: 0.72em 0 0 0.28em;
+    border-bottom: 1px dotted #111;
+    align-self: flex-start;
+  }
+}
 
 @media (max-width: 767px) {
   .modal-overlay:has(.hcp-modal) {

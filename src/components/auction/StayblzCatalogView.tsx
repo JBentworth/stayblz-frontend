@@ -29,12 +29,22 @@ function horseYear(built: StayblzBuiltPage, role: string): string {
   return built.bracket.find((row) => row.role === role)?.year ?? "";
 }
 
-function Cell({ name, year, row, col, href }: { name: string; year?: string; row: string; col: number; href?: string }) {
+function Cell({ name, year, row, col, href, leaders = false }: { name: string; year?: string; row: string; col: number; href?: string; leaders?: boolean }) {
   const body = name ? (
-    <>
-      <span>{name}</span>
-      {year ? <span className="sc-cell-year">({year})</span> : null}
-    </>
+    leaders ? (
+      <>
+        <span className="sc-book-ped">
+          <span>{name}</span>
+          {year ? <span className="sc-cell-year">({year})</span> : null}
+        </span>
+        <span className="sc-ped-leader" aria-hidden="true" />
+      </>
+    ) : (
+      <>
+        <span>{name}</span>
+        {year ? <span className="sc-cell-year">({year})</span> : null}
+      </>
+    )
   ) : null;
   return (
     <div className="sc-cell" style={{ gridRow: row, gridColumn: col }}>
@@ -384,19 +394,30 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
                 <p className="sc-ped-cue">Swipe sideways for the rest of the pedigree</p>
                 <div className="sc-ped" role="group" aria-label="Three-generation pedigree">
                   <div className="sc-subject">
-                    {unnamedYearling ? null : <strong>{built.header.name || built.title}</strong>}
-                    {built.header.registration ? <span className="sc-reg">{built.header.registration}</span> : null}
-                    {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
+                    {bookSheet ? (
+                      <span className="sc-book-ped">
+                        {unnamedYearling ? null : <strong>{built.header.name || built.title}</strong>}
+                        {built.header.registration ? <span className="sc-reg">{built.header.registration}</span> : null}
+                        {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
+                      </span>
+                    ) : (
+                      <>
+                        {unnamedYearling ? null : <strong>{built.header.name || built.title}</strong>}
+                        {built.header.registration ? <span className="sc-reg">{built.header.registration}</span> : null}
+                        {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
+                      </>
+                    )}
+                    {bookSheet ? <span className="sc-ped-leader" aria-hidden="true" /> : null}
                   </div>
                   <Brace row="1 / span 8" col={2} />
-                  <Cell name={horse(built, "sire")} row="1 / span 4" col={3} href={profile.sire} />
-                  <Cell name={horse(built, "dam")} year={horseYear(built, "dam")} row="5 / span 4" col={3} href={profile.dam} />
+                  <Cell name={horse(built, "sire")} row="1 / span 4" col={3} href={profile.sire} leaders={bookSheet} />
+                  <Cell name={horse(built, "dam")} year={horseYear(built, "dam")} row="5 / span 4" col={3} href={profile.dam} leaders={bookSheet} />
                   <Brace row="1 / span 4" col={4} />
                   <Brace row="5 / span 4" col={4} />
-                  <Cell name={horse(built, "ss")} row="1 / span 2" col={5} />
-                  <Cell name={horse(built, "sd")} row="3 / span 2" col={5} />
-                  <Cell name={horse(built, "ds")} row="5 / span 2" col={5} />
-                  <Cell name={horse(built, "dd")} row="7 / span 2" col={5} />
+                  <Cell name={horse(built, "ss")} row="1 / span 2" col={5} leaders={bookSheet} />
+                  <Cell name={horse(built, "sd")} row="3 / span 2" col={5} leaders={bookSheet} />
+                  <Cell name={horse(built, "ds")} row="5 / span 2" col={5} leaders={bookSheet} />
+                  <Cell name={horse(built, "dd")} row="7 / span 2" col={5} leaders={bookSheet} />
                   <Brace row="1 / span 2" col={6} />
                   <Brace row="3 / span 2" col={6} />
                   <Brace row="5 / span 2" col={6} />

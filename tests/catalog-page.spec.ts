@@ -129,7 +129,7 @@ async function expectPedigreeFits(dialog: ReturnType<Page["getByRole"]>) {
   const ped = dialog.locator(".sc-ped");
   const fit = await ped.evaluate((el) => ({
     extra: el.scrollWidth - el.clientWidth,
-    names: [...el.querySelectorAll(".sc-ped-name, .sc-subject span, .sc-subject strong")].map((node) => {
+    names: [...el.querySelectorAll(".sc-ped-name, .sc-subject .sc-book-ped > span, .sc-subject .sc-book-ped > strong, .sc-cell .sc-book-ped > span")].map((node) => {
       const box = node.getBoundingClientRect();
       return { text: node.textContent || "", left: box.left, right: box.right, top: box.top, bottom: box.bottom };
     }),
@@ -143,7 +143,9 @@ async function expectPedigreeFits(dialog: ReturnType<Page["getByRole"]>) {
       expect(overlap, `${a.text} overlaps ${b.text}`).toBe(false);
     }
   }
-  await expect(dialog.locator(".sc-subject span").filter({ hasText: "Dark Bay/Br. Colt." })).toBeVisible();
+  await expect(dialog.locator(".sc-subject").getByText("Dark Bay/Br. Colt.")).toBeVisible();
+  await expect(dialog.locator(".sc-ped").getByText("Speightstown", { exact: true })).toBeVisible();
+  await expect(dialog.locator(".sc-ped").getByText("Deputy Cures Blues", { exact: true })).toBeVisible();
   const size = await ped.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(size, "pedigree font size").toBeGreaterThanOrEqual(11);
   const deputy = dialog.locator(".sc-ped").getByText("Deputy Cures Blues");
