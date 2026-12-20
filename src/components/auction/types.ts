@@ -115,6 +115,7 @@ export interface SaleHip {
   sire?: string | null;
   dam?: string | null;
   damsire?: string | null;
+  covering_sire?: string | null;
   consignor?: string | null;
   barn?: string | null;
   session?: string | null;

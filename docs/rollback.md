@@ -1,5 +1,9 @@
 # Rollback
 
+## Sale catalog filters
+
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
+
 ## Sale catalog pagination and slightly larger text
 
 Added 2026-12-20 on top of main `e6a45b245f5e365c7d737bf1cd038383ce8653fb`. A sale catalog paginates hips at 10, 20, 50, or 1,000 per page, defaulting to 20 and remembering that choice. App text is slightly larger. The phone catalog sheet keeps its fitted type so the sold line stays above the tools bar. The hips API still caps `pageSize` at 200, so a 1,000-hip page is loaded in 200-row requests. There is no schema. To take it down, revert this pull request. Main before this update is `e6a45b245f5e365c7d737bf1cd038383ce8653fb`.

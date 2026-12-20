@@ -451,13 +451,11 @@ export function AuctionsBrowse() {
   );
 }
 
-/** One sale's hips, with a search that is sent to the auction service. */
+/** One sale's hips. The full catalog is cached, then search and filters run in the browser. */
 export function SaleHips() {
   const { saleId = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
-  const sex = params.get("sex") ?? "";
-  const [draft, setDraft] = useState(q);
   const [sale, setSale] = useState<AuctionSale | null>(null);
   const [hips, setHips] = useState<SaleHip[]>([]);
   const [catalogTotal, setCatalogTotal] = useState<number | null>(null);
@@ -468,23 +466,6 @@ export function SaleHips() {
   const [attempt, setAttempt] = useState(0);
   const [upgrade, setUpgrade] = useState(false);
   const [starred, setStarred] = useState<string[]>([]);
-
-  useEffect(() => setDraft(q), [q]);
-
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      const next = draft.trim();
-      if (next === q) return;
-      setParams((current) => {
-        const copy = new URLSearchParams(current);
-        if (next) copy.set("q", next);
-        else copy.delete("q");
-        copy.delete("page");
-        return copy;
-      }, { replace: true });
-    }, 300);
-    return () => window.clearTimeout(handle);
-  }, [draft, q, setParams]);
 
   useEffect(() => {
     let live = true;
@@ -498,7 +479,7 @@ export function SaleHips() {
         Promise.all([
           auctionApi.sales(signal),
           auctionApi.sale(saleId, signal),
-          auctionApi.saleHipCatalog(saleId, q, signal, sex, (chunk, meta) => {
+          auctionApi.saleHipIndex(saleId, signal, (chunk, meta) => {
             if (!live || signal.aborted) return;
             setHips(chunk);
             setCatalogTotal(meta.total);
@@ -528,7 +509,7 @@ export function SaleHips() {
     return () => {
       live = false;
     };
-  }, [saleId, q, sex, attempt]);
+  }, [saleId, attempt]);
 
   const title = textOf(sale?.name) || "Sale";
   const missing = !loading && !error && !sale && hips.length === 0;
@@ -561,18 +542,6 @@ export function SaleHips() {
         <ExampleNote>Example hips for this sample sale. Search filters these rows in the browser.</ExampleNote>
       )}
       {missing && <p>That sale isn't in the Stayblz auction list.</p>}
-      {!missing && (
-        <form className="auc-search" role="search" onSubmit={(event) => event.preventDefault()}>
-          <label htmlFor="auc-hip-search">Search hips</label>
-          <input
-            id="auc-hip-search"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Hip, sire, dam, or consignor"
-            autoComplete="off"
-          />
-        </form>
-      )}
       {error && (
         <p className="form-error" role="alert">
           {error}{" "}
@@ -586,17 +555,16 @@ export function SaleHips() {
           saleName={title}
           hips={hips}
           catalogUrl={sale?.catalog_url}
-          listedCount={q || sex ? catalogTotal : (catalogTotal ?? sale?.hip_count)}
+          listedCount={catalogTotal ?? sale?.hip_count}
           catalogComplete={catalogComplete}
-          resetKey={`${saleId}|${q}|${sex}`}
-          searching={Boolean(q || sex)}
-          sex={sex}
-          onSex={(next) => {
+          initialQuery={q}
+          onQueryChange={(next) => {
             setParams((current) => {
               const copy = new URLSearchParams(current);
-              if (next) copy.set("sex", next);
-              else copy.delete("sex");
+              if (next.trim()) copy.set("q", next.trim());
+              else copy.delete("q");
               copy.delete("page");
+              copy.delete("sex");
               return copy;
             }, { replace: true });
           }}
