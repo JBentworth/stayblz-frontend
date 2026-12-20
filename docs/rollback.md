@@ -2,7 +2,11 @@
 
 ## Public horse past races, career stats, and verified photos
 
-Added 2026-12-20 on top of main `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`. `/h/ff_…` reads `GET /api/public/racing-horses/history?code=&name=` for past races, race replays, and race clips. Header Starts, Wins, and Earnings use career figures when the share window is empty, and show an em dash instead of `0 / 0`. A verified `photo` replaces the monogram, with a small credit mark. A missing history route still leaves the page usable. AI Race Briefing and Claim Game My Scout Rules from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`.
+Added 2026-12-20 on top of main `91cfa4247c041920f971ea42d8c8e28dc34278b6`. `/h/ff_…` reads `GET /api/public/racing-horses/history?code=&name=` for past races, race replays, and race clips. Header Starts, Wins, and Earnings use career figures when the share window is empty, and show an em dash instead of `0 / 0`. A verified `photo` replaces the monogram, with a small credit mark. A missing history route still leaves the page usable. Hip Detail analysis, AI Race Briefing, and Claim Game My Scout Rules from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `91cfa4247c041920f971ea42d8c8e28dc34278b6`.
+
+## Hip Detail analysis and catalog hero
+
+Added 2026-12-20 on top of main `563561bcea7cebef7691d7b04c6aff3070aa5e39`, then brought up to main `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`. Hip Detail opens on a hero card with the hip, horse, pedigree, Star, Analyze Hip with AI, and Original PDF. Analyze posts `POST /api/ai/hip-analysis` with the hip facts and the catalog page text already read by pdf.js. If that route is missing, Stayblz AI falls back to `POST /api/ai/barn-copilot` with a prompt for the five bloodstock sections. The draft stays on Hip Detail. Sale Photos, the zoomable catalog page, and the full-sale catalog filters from main stay below. The Sale-Day Shortlist workbook stays off Auctions & Catalogs. Live Stayblz TV pills, Claim Game My Scout Rules, and the AI Race Briefing view from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`. The branch started from `563561bcea7cebef7691d7b04c6aff3070aa5e39`.
 
 ## AI Race Briefing handicapping view
 
