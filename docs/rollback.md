@@ -2,7 +2,12 @@
 
 ## Horse catalog pedigree page
 
-Added 2026-12-20 on top of main `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`, then merged with main `91cfa4247c041920f971ea42d8c8e28dc34278b6`. Horse profiles show a frosted Catalog Page button. `GET /api/horses/:horseId/catalog-page` reports whether a saved sales-catalog pedigree page is on file. If it is not, tapping the button calls `POST /api/horses/:horseId/catalog-page` and attaches the generated page. The sheet prints as a classic black-ink catalog pedigree. Refresh posts `{ refresh: true }`. Hip Detail Analyze from main stays in place. There is no schema in this app. To take it down, revert this pull request. Main before this update is `91cfa4247c041920f971ea42d8c8e28dc34278b6`.
+Added 2026-12-20 on top of main `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`, then merged with main `8229b614ebf2a37a282685c360609737289944bb`. Horse profiles show a frosted Catalog Page button. `GET /api/horses/:horseId/catalog-page` reports whether a saved sales-catalog pedigree page is on file. If it is not, tapping the button calls `POST /api/horses/:horseId/catalog-page` and attaches the generated page. The sheet prints as a classic black-ink catalog pedigree. Refresh posts `{ refresh: true }`. Hip Detail Analyze and the Virtual Stayblz entered-next dossier from main stay in place. There is no schema in this app. To take it down, revert this pull request. Main before this update is `8229b614ebf2a37a282685c360609737289944bb`.
+
+## Virtual Stayblz entered-next horse dossier
+
+Added 2026-12-20 on top of main `1a6657259875db75c176055a19b278f9666c9da0`, then merged with main `91cfa4247c041920f971ea42d8c8e28dc34278b6`. Opening a tracked horse from `/my-racing?tab=virtual&horse=<id>` shows an Entered next card when that horse has an upcoming race entry. The card reads the same `GET /api/stayblz-data/formfav/race` payload as Entries & Results: race facts, the horse's entry, career snapshot, model rank and angle tags when they are on file, and the full field. Full Race Card opens the existing race dialog. AI Race Briefing uses the same race briefing flow. A horse with no upcoming entry keeps the current detail view. Missing odds, surface, earnings, and sales stay "Not on file" or off the card. Hip Detail analysis, Claim Game My Scout Rules, and the AI Race Briefing handicapping view from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `91cfa4247c041920f971ea42d8c8e28dc34278b6`.
+
 
 ## Hip Detail analysis and catalog hero
 
