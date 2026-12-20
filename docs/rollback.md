@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game My Scout Rules
+
+Added 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`, then merged with main `1a6657259875db75c176055a19b278f9666c9da0`. Claim Game Top 20 Picks gains a collapsible frosted My Scout Rules bar: sex, black-type, max starts, max claiming tag, and max age, with presets, Apply rules, and Reset. Rules save to `localStorage` and to `GET` / `PUT /api/claim-game/preferences` when that route exists. `GET /api/claim-game/picks` receives the active rule query params. Exact matches stay first; closest-match backfill fills the board when rules are strict, with an adjustment hint and closest-match pills. Client-side filtering keeps the board useful before the preferences backend lands. Live Stayblz TV pills, Today's card, the Sale-Day Shortlist removal, and sale catalog filters from main stay in place. There is no schema in this app. To take it down, revert this pull request. Main before this update is `1a6657259875db75c176055a19b278f9666c9da0`.
+
 ## Live on Stayblz TV indicators and Today's card
 
 Added 2026-12-20 on top of main `eb700da8ee267419ced6261fc032917f621956db`. Overview, Entries & Results, and the Stayblz TV nav item show a live pill only when `GET /api/tv/status` reports that track on air. The pill opens `/tv` on that broadcast. While a track is live, `/tv` shows today's Entries & Results card when that meeting is on file. Sale catalog filters and the Auctions shortlist removal from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `eb700da8ee267419ced6261fc032917f621956db`.

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import PickCard from "./PickCard";
+import ScoutRulesBar from "./ScoutRulesBar";
 import {
   attachWatchPicks,
   publishedLabel,
@@ -14,6 +15,18 @@ import {
   type WatchItem,
 } from "./parse";
 import { weekLabel, type WeeklyPicks } from "./picks";
+import {
+  DEFAULT_SCOUT_RULES,
+  applyScoutRules,
+  enrichPicksFromApi,
+  loosenRule,
+  readStoredScoutRules,
+  scoutRulesActive,
+  writeStoredScoutRules,
+  type RankedPick,
+  type ScoutBoard,
+  type ScoutRules,
+} from "./scoutRules";
 
 const TARGET_STATUSES: { status: PipelineStatus; label: string }[] = [
   { status: "watching", label: "Watching" },
@@ -34,22 +47,61 @@ function countdown(entry: ClaimEntry): string {
   return `${Math.floor(hours / 24)}d to post`;
 }
 
+function blankBoard(picks: ClaimEntry[]): ScoutBoard {
+  return {
+    picks: picks.map((entry) => ({ ...entry, matchType: "exact" as const, missedRules: [] })),
+    exactCount: picks.length,
+    closestCount: 0,
+    rulesSummary: [],
+    mostRestrictiveRule: null,
+    mostRestrictiveLabel: "",
+    hint: "",
+  };
+}
+
+function boardFromWeekly(weekly: WeeklyPicks, rules: ScoutRules): ScoutBoard {
+  const pool = weekly.pool.length ? weekly.pool : weekly.picks;
+  if (!scoutRulesActive(rules)) return blankBoard(weekly.picks.slice(0, 20));
+  // Prefer a larger candidate pool for closest-match backfill when the server did not mark matches.
+  const hasServerMatch = weekly.picks.some((pick) => pick.matchType === "exact" || pick.matchType === "closest");
+  if (!hasServerMatch && pool.length) return applyScoutRules(pool, rules, 20);
+  return enrichPicksFromApi(
+    weekly.picks,
+    rules,
+    {
+      rulesSummary: weekly.rulesSummary,
+      exactCount: weekly.exactCount,
+      closestCount: weekly.closestCount,
+      mostRestrictiveRule: weekly.mostRestrictiveRule,
+      mostRestrictiveLabel: weekly.mostRestrictiveLabel,
+      hint: weekly.hint,
+    },
+    pool,
+    20,
+  );
+}
+
 export default function Board({ onPayment }: { onPayment: (href: string) => void }) {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "targets" || params.get("tab") === "watchlist" ? "targets" : "picks";
   const [picks, setPicks] = useState<WeeklyPicks | null>(null);
+  const [board, setBoard] = useState<ScoutBoard>(blankBoard([]));
+  const [rules, setRules] = useState<ScoutRules>(() => readStoredScoutRules());
+  const [draft, setDraft] = useState<ScoutRules>(() => readStoredScoutRules());
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [watch, setWatch] = useState<WatchItem[] | null>(null);
   const [watchMissing, setWatchMissing] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
+  const [rulesBusy, setRulesBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [openNotes, setOpenNotes] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   function withPicks(list: WatchItem[] | null): WatchItem[] | null {
     if (!list) return list;
-    return attachWatchPicks(list, picks?.picks ?? []);
+    return attachWatchPicks(list, board.picks);
   }
 
   async function reloadWatch() {
@@ -64,34 +116,57 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     }
   }
 
+  async function loadPicks(nextRules: ScoutRules) {
+    setLoading(true);
+    setError("");
+    try {
+      const weekly = await claimApi.picks(20, nextRules);
+      if (!weekly) {
+        setPicks(null);
+        setBoard(blankBoard([]));
+        return;
+      }
+      setPicks(weekly);
+      setBoard(boardFromWeekly(weekly, nextRules));
+    } catch (reason: unknown) {
+      const href = paymentRequired(reason);
+      if (href) {
+        onPayment(href);
+        return;
+      }
+      setError(reason instanceof Error ? reason.message : "This week's picks could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
     let gone = false;
-    setLoading(true);
-    claimApi
-      .picks(20)
-      .then((next) => {
-        if (!gone) setPicks(next);
-      })
-      .catch((reason: unknown) => {
-        const href = paymentRequired(reason);
-        if (href) {
-          onPayment(href);
-          return;
+    (async () => {
+      let next = readStoredScoutRules();
+      try {
+        const remote = await claimApi.preferences();
+        if (remote) {
+          next = remote;
+          writeStoredScoutRules(remote);
         }
-        if (!gone) setError(reason instanceof Error ? reason.message : "This week's picks could not be loaded.");
-      })
-      .finally(() => {
-        if (!gone) setLoading(false);
-      });
-    void reloadWatch();
+      } catch {
+        /* Keep local rules when preferences are unavailable. */
+      }
+      if (gone) return;
+      setRules(next);
+      setDraft(next);
+      await loadPicks(next);
+      await reloadWatch();
+    })();
     return () => {
       gone = true;
     };
   }, [onPayment]);
 
   useEffect(() => {
-    setWatch((current) => (current ? attachWatchPicks(current, picks?.picks ?? []) : current));
-  }, [picks]);
+    setWatch((current) => (current ? attachWatchPicks(current, board.picks) : current));
+  }, [board.picks]);
 
   function setTab(next: "picks" | "targets") {
     const copy = new URLSearchParams(params);
@@ -107,7 +182,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       const index = next.findIndex((item) => item.id === saved.id);
       if (index >= 0) next[index] = saved;
       else next.push(saved);
-      return attachWatchPicks(next, picks?.picks ?? []);
+      return attachWatchPicks(next, board.picks);
     });
   }
 
@@ -201,7 +276,31 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     }
   }
 
-  const rows = picks?.picks ?? [];
+  async function commitRules(next: ScoutRules) {
+    setRulesBusy(true);
+    setActionError("");
+    writeStoredScoutRules(next);
+    setRules(next);
+    setDraft(next);
+    try {
+      const saved = await claimApi.savePreferences(next);
+      if (saved) {
+        writeStoredScoutRules(saved);
+        setRules(saved);
+        setDraft(saved);
+        await loadPicks(saved);
+        return;
+      }
+      await loadPicks(next);
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "Scout rules were saved on this device only.");
+      await loadPicks(next);
+    } finally {
+      setRulesBusy(false);
+    }
+  }
+
+  const rows: RankedPick[] = board.picks;
   const updated = picks?.updatedAt ? publishedLabel(picks.updatedAt) : "";
   const range = weekLabel(picks);
 
@@ -224,6 +323,33 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
           {watch && watch.length > 0 ? <span className="cg-tab-count">{watch.length}</span> : null}
         </button>
       </div>
+
+      {tab === "picks" ? (
+        <ScoutRulesBar
+          rules={rules}
+          draft={draft}
+          onDraft={setDraft}
+          open={rulesOpen}
+          onOpen={setRulesOpen}
+          busy={rulesBusy || loading}
+          hint={tab === "picks" ? board.hint : ""}
+          mostRestrictiveId={board.mostRestrictiveRule}
+          mostRestrictiveLabel={board.mostRestrictiveLabel}
+          onApply={() => void commitRules(draft)}
+          onReset={() => {
+            const blank = { ...DEFAULT_SCOUT_RULES, sexes: DEFAULT_SCOUT_RULES.sexes.slice() };
+            setDraft(blank);
+            void commitRules(blank);
+          }}
+          onLoosen={() => {
+            if (!board.mostRestrictiveRule) return;
+            const next = loosenRule(rules, board.mostRestrictiveRule);
+            setDraft(next);
+            void commitRules(next);
+          }}
+        />
+      ) : null}
+
       {actionError ? <p className="cg-alert" role="alert">{actionError}</p> : null}
       {tab === "targets" ? (
         <section className="cg-targets" aria-labelledby="cg-targets-title">
@@ -322,6 +448,8 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                 rank={entry.standoutRank ?? index + 1}
                 watch={watchFor(entry, watch ?? [])}
                 busy={busy === entry.id}
+                matchType={entry.matchType}
+                missedRules={entry.missedRules}
                 onWatch={(on) => void onWatch(entry, on)}
               />
             </li>
