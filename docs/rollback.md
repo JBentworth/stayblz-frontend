@@ -2,7 +2,7 @@
 
 ## Sale catalog pagination and slightly larger text
 
-Added 2026-12-20 on top of main `44c4779ba5510e773deaece67cca5017af9a8243`. A sale catalog paginates hips at 10, 20, 50, or 1,000 per page, defaulting to 20 and remembering that choice. App text is slightly larger. The phone catalog sheet keeps its fitted type so the sold line stays above the tools bar. The hips API still caps `pageSize` at 200, so a 1,000-hip page is loaded in 200-row requests. There is no schema. To take it down, revert this pull request. Main before this update is `44c4779ba5510e773deaece67cca5017af9a8243`.
+Added 2026-12-20 on top of main `e6a45b245f5e365c7d737bf1cd038383ce8653fb`. A sale catalog paginates hips at 10, 20, 50, or 1,000 per page, defaulting to 20 and remembering that choice. App text is slightly larger. The phone catalog sheet keeps its fitted type so the sold line stays above the tools bar. The hips API still caps `pageSize` at 200, so a 1,000-hip page is loaded in 200-row requests. There is no schema. To take it down, revert this pull request. Main before this update is `e6a45b245f5e365c7d737bf1cd038383ce8653fb`.
 
 ## Claim Game Top 20 watch, alert, and status
 

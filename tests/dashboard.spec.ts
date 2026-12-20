@@ -954,6 +954,89 @@ async function asRole(page: import("@playwright/test").Page, racingRole: string,
   );
 }
 
+const utahDay = (offset = 0) => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const [year, month, day] = today.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + offset, 12)).toISOString().slice(0, 10);
+};
+
+test("Your entries show the race date and post time from race-watch", async ({ page }) => {
+  await asRole(page, "trainer");
+  const today = utahDay(0);
+  const tomorrow = utahDay(1);
+  const later = utahDay(3);
+  const post = new Date(`${today}T18:35:00`).toISOString();
+  await page.route("**/api/my-racing/race-watch", (route) =>
+    route.fulfill({
+      json: {
+        building: false,
+        updatedAt: new Date().toISOString(),
+        horses: [
+          {
+            key: "race:gallops|fall classic",
+            name: "Fall Classic",
+            linked: true,
+            raceData: { name: "Fall Classic", code: "gallops" },
+            coverImageId: null,
+            lists: [{ kind: "owned", id: "owned-fall", role: "lead" }],
+            race: {
+              starts: 1, wins: 0, places: 0, trainer: null, jockey: null, lastStart: null, recent: [],
+              nextEntry: { date: today, track: "Evangeline Downs", slug: "evangeline-downs", country: "us", code: "gallops", timezone: "America/Chicago", raceNumber: 11, startTime: post },
+            },
+          },
+          {
+            key: "race:gallops|royal companion",
+            name: "Royal Companion",
+            linked: true,
+            raceData: { name: "Royal Companion", code: "gallops" },
+            coverImageId: null,
+            lists: [{ kind: "owned", id: "owned-royal", role: "lead" }],
+            race: {
+              starts: 1, wins: 0, places: 0, trainer: null, jockey: null, lastStart: null, recent: [],
+              nextEntry: { date: tomorrow, track: "Gulfstream Park", slug: "gulfstream-park", country: "us", code: "gallops", timezone: "America/New_York", raceNumber: 5, startTime: null },
+            },
+          },
+          {
+            key: "race:gallops|later horse",
+            name: "Later Horse",
+            linked: true,
+            raceData: { name: "Later Horse", code: "gallops" },
+            coverImageId: null,
+            lists: [{ kind: "personal", id: "v-later", source: "formfav" }],
+            race: {
+              starts: 1, wins: 0, places: 0, trainer: null, jockey: null, lastStart: null, recent: [],
+              nextEntry: { race_date: later, track: "Aqueduct", slug: "aqueduct", country: "us", code: "gallops", timezone: "America/New_York", race_number: 2, start_time: `${later}T20:00:00.000Z` },
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/dashboard");
+  const entries = page.locator(".gd-stage .gd-spot-card").filter({ hasText: "Your entries" });
+  await expect(entries.getByRole("button", { name: /Fall Classic/ })).toContainText("Evangeline Downs · Race 11 · Today");
+  await expect(entries.getByRole("button", { name: /Fall Classic/ })).toContainText("6:35 PM");
+  await expect(entries.getByRole("button", { name: /Fall Classic/ })).toContainText(/M[SD]T/);
+  await expect(entries.getByRole("button", { name: /Royal Companion/ })).toContainText("Gulfstream Park · Race 5 · Tomorrow");
+  await expect(entries.getByRole("button", { name: /Royal Companion/ })).not.toContainText(/AM|PM/);
+  await expect(entries.getByRole("button", { name: /Later Horse/ })).toContainText("Aqueduct · Race 2");
+  await expect(entries.getByRole("button", { name: /Later Horse/ })).toContainText(/[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}/);
+  await expect(entries.getByRole("button", { name: /Later Horse/ })).toContainText(/1:00 PM M[SD]T|2:00 PM M[SD]T/);
+  await entries.getByRole("button", { name: /Fall Classic/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await entries.scrollIntoViewIfNeeded();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `Your entries overflow at ${width}px`).toBeLessThanOrEqual(1);
+    const taps = await entries.locator("button").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+    expect(taps.every((height) => Math.round(height) >= 44), `Your entries taps at ${width}px`).toBeTruthy();
+    await page.screenshot({ path: `/opt/cursor/artifacts/overview-your-entries-${width}.png` });
+    await entries.screenshot({ path: `/opt/cursor/artifacts/overview-your-entries-card-${width}.png` });
+  }
+});
+
 test("dashboard order follows the racing role and stays free of prices", async ({ page }) => {
   await asRole(page, "trainer");
   await page.setViewportSize({ width: 390, height: 844 });
