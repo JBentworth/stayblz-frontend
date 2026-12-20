@@ -103,6 +103,10 @@
   gap: 8px;
   min-width: 0;
 }
+.hp-section[hidden],
+.hp-body [hidden] {
+  display: none;
+}
 .hp-section h3 {
   margin: 0;
   font-size: 0.74rem;

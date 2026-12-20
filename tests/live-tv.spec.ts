@@ -240,7 +240,8 @@ test("Today's card runner opens a horse profile, even when the horse index misse
   await expect(dialog).toContainText("Form 1-2-3");
   await expect(dialog.getByText("Pedigree: Not on file")).toHaveCount(0);
   await expect(dialog.getByText("Jockey Not on file")).toHaveCount(0);
-  await expect(dialog.getByText("Career figures: Not on file")).toBeVisible();
+  await expect(dialog.getByText("Career figures: Not on file")).toHaveCount(0);
+  await expect(dialog.getByText("No past races on file yet.")).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Pedigree" })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Race history" })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Open horse page" })).toHaveAttribute("href", /\/h\/ff_/);

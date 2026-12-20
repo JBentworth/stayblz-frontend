@@ -19,8 +19,10 @@ import {
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
-import { logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
+import { logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
+import { displaySex, resolveBreed } from "../share/horseDisplay";
+import HorseCatalogLink from "../share/HorseCatalogLink";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -42,7 +44,7 @@ export default function PublicHorse() {
   const [historyLoading, setHistoryLoading] = useState(id.startsWith("ff_"));
   const [claimCareer, setClaimCareer] = useState<ClaimCareerRecord | null>(null);
   const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "" });
-  const [cardPedigree, setCardPedigree] = useState({ sire: "", dam: "", damSire: "" });
+  const [cardPedigree, setCardPedigree] = useState({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null as number | null, jockey: "", trainer: "", post: "" });
 
   useEffect(() => {
     if (!HORSE_SHARE_ID.test(id)) {
@@ -55,7 +57,12 @@ export default function PublicHorse() {
     const apply = (body: unknown) => {
       const parsed = parseHorseSharePayload(id, body);
       if (!parsed) return false;
-      setHorse(parsed);
+      setHorse({
+        ...parsed,
+        sire: parsed.sire || local?.sire || "",
+        dam: parsed.dam || local?.dam || "",
+        breed: parsed.breed || local?.breed || "",
+      });
       setPhase("ready");
       return true;
     };
@@ -152,12 +159,8 @@ export default function PublicHorse() {
   }, [id]);
 
   useEffect(() => {
-    if (!user || !id.startsWith("ff_") || !horse?.name || !horse.code) {
-      setCardPedigree({ sire: "", dam: "", damSire: "" });
-      return;
-    }
-    if (horse.sire || horse.dam || claimPedigree.sire || claimPedigree.dam) {
-      setCardPedigree({ sire: "", dam: "", damSire: "" });
+    if (!id.startsWith("ff_") || !horse?.name || !horse.code) {
+      setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "" });
       return;
     }
     const controller = new AbortController();
@@ -168,13 +171,21 @@ export default function PublicHorse() {
           sire: facts?.sire?.trim() || "",
           dam: facts?.dam?.trim() || "",
           damSire: facts?.damSire?.trim() || "",
+          distance: facts?.distance?.trim() || "",
+          raceClass: facts?.raceClass?.trim() || "",
+          track: facts?.track?.trim() || "",
+          raceDate: facts?.raceDate?.trim() || "",
+          raceNumber: facts?.raceNumber ?? null,
+          jockey: facts?.jockey?.trim() || "",
+          trainer: facts?.trainer?.trim() || "",
+          post: facts?.post?.trim() || "",
         });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setCardPedigree({ sire: "", dam: "", damSire: "" });
+        if (!controller.signal.aborted) setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "" });
       });
     return () => controller.abort();
-  }, [claimPedigree.dam, claimPedigree.sire, history, horse?.code, horse?.dam, horse?.name, horse?.sire, id, user]);
+  }, [history, horse?.code, horse?.name, id]);
 
   const destination = horseReturn(id, location.search, horse);
   if (user && horse && isHorseProfilePath(horse.profilePath)) {
@@ -194,7 +205,7 @@ export default function PublicHorse() {
       {phase === "ready" && horse && (
         <>
           <HorseCard horse={horse} history={history} claimCareer={claimCareer} claimPedigree={claimPedigree} cardPedigree={cardPedigree} signedIn={!!user} />
-          {id.startsWith("ff_") ? <PublicHorseHistory history={history} loading={historyLoading} /> : null}
+          {id.startsWith("ff_") ? <PublicHorseHistory history={history} loading={historyLoading} card={cardPedigree} /> : null}
         </>
       )}
       {!user && phase !== "loading" && <Join destination={destination} search={location.search} name={horse?.name} />}
@@ -217,13 +228,22 @@ function HorseCard({
   history: HorseHistory | null;
   claimCareer: ClaimCareerRecord | null;
   claimPedigree: { sire: string; dam: string; damSire: string };
-  cardPedigree: { sire: string; dam: string; damSire: string };
+  cardPedigree: { sire: string; dam: string; damSire: string; distance: string; raceClass: string; track: string; raceDate: string; raceNumber: number | null; jockey: string; trainer: string; post: string };
   signedIn: boolean;
 }) {
-  const facts = [horse.breed, horse.sex, horse.age, horse.color].filter(Boolean).join(" · ");
   const sire = horse.sire || claimPedigree.sire || cardPedigree.sire;
   const dam = horse.dam || claimPedigree.dam || cardPedigree.dam;
   const damSire = claimPedigree.damSire || cardPedigree.damSire;
+  const race = enteredRaces(history)[0] ?? pastRaces(history)[0];
+  const breed = resolveBreed({
+    code: horse.code,
+    storedBreed: horse.breed,
+    distance: cardPedigree.distance || race?.distance,
+    raceClass: cardPedigree.raceClass || race?.raceClass,
+    track: cardPedigree.track || race?.track,
+    sire,
+  });
+  const facts = [breed, displaySex(horse.sex), horse.age, horse.color].filter(Boolean).join(" · ");
   const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
   const stats = resolveHeaderStats(horse, history, claimCareer);
   const logCount = history ? pastRaces(history).length : horse.logCount;
@@ -238,6 +258,7 @@ function HorseCard({
           {facts && <p>{facts}</p>}
           {horse.trainer && <p>Trainer {horse.trainer}</p>}
           {parents && <p>{parents}</p>}
+          <HorseCatalogLink name={horse.name} className="ph-quiet" />
         </div>
       </div>
       <dl className="ph-stats">
@@ -245,7 +266,7 @@ function HorseCard({
         <div><dt>Wins</dt><dd>{stats.wins}</dd></div>
         <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div>
       </dl>
-      {logCount != null && <p className="ph-log">{logLabel(logCount)}</p>}
+      {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
       <ClaimValuePanel id={horse.id} />
       {signedIn && horse.code && <RaceFollow horse={horse} />}
     </article>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseClaimCareerRecord, parseHorseHistory, parseRaceVideo, pastRaces, resolveHeaderStats } from "../src/share/horseHistory.ts";
+import { enteredRaces, parseClaimCareerRecord, parseHorseHistory, parseRaceVideo, pastRaces, resolveHeaderStats } from "../src/share/horseHistory.ts";
+import { displayDistance, displaySex, formatSales, resolveBreed } from "../src/share/horseDisplay.ts";
 
 test("history parser keeps race clips, career stats, and verified photos", () => {
   const history = parseHorseHistory({
@@ -106,4 +107,24 @@ test("entered races stay out of the past-race log, and claim career beats a shor
   assert.equal(stats.wins, "3");
   assert.equal(stats.earnings, "$73,635");
   assert.equal(stats.logCount, 2);
+});
+
+test("a finished race is not also an entry, and labels stay user-facing", () => {
+  const history = parseHorseHistory({
+    races: [
+      { date: "2026-12-19", track: "Los Alamitos", raceNumber: 2, status: "entered", finishPosition: 1, fieldSize: 5 },
+      { date: "2026-12-19", track: "Los Alamitos", raceNumber: 2, status: "finished", finishPosition: 1, fieldSize: 5 },
+    ],
+  });
+  assert.equal(pastRaces(history).length, 1);
+  assert.equal(enteredRaces(history).length, 0);
+  assert.equal(history?.upcoming, null);
+  assert.equal(resolveBreed({ code: "gallops", storedBreed: "", distance: "320m", track: "Los Alamitos" }), "Quarter Horse");
+  assert.equal(resolveBreed({ code: "gallops", storedBreed: "Thoroughbred", distance: "905m" }), "Thoroughbred");
+  assert.equal(resolveBreed({ code: "gallops", storedBreed: "Thoroughbred", distance: "320m" }), "Quarter Horse");
+  assert.equal(resolveBreed({ code: "gallops", storedBreed: "Thoroughbred", distance: "" }), "");
+  assert.equal(resolveBreed({ code: "gallops", storedBreed: "", distance: "" }), "");
+  assert.equal(displayDistance("320m"), "350y");
+  assert.equal(displaySex("Sex: GELDING — NO BREEDING FUTURE."), "Gelding");
+  assert.equal(formatSales("OBSAPR'20 $550K · $550,000"), "OBS April 2020 · $550,000");
 });

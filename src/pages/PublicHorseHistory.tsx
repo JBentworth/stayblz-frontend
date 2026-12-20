@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { fmtDay, fmtTime } from "../appTime";
-import { enteredRaces, finishField, pastRaces, type HorseHistory, type HorseHistoryRace, type HorsePhoto } from "../share/horseHistory";
+import { enteredRaces, finishField, openUpcoming, pastRaces, raceHasResult, type HorseHistory, type HorseHistoryRace, type HorsePhoto } from "../share/horseHistory";
+import { displayDistance } from "../share/horseDisplay";
 
 export function HorseHeaderPhoto({
   name,
@@ -105,23 +106,24 @@ function PhotoCredit({ photo }: { photo: HorsePhoto }) {
 export default function PublicHorseHistory({
   history,
   loading,
+  card,
 }: {
   history: HorseHistory | null;
   loading: boolean;
+  card?: { distance: string; track: string; raceDate: string; raceNumber: number | null; jockey: string; trainer: string; post: string } | null;
 }) {
   const titleId = useId();
   const [playing, setPlaying] = useState<string | null>(null);
   const races = pastRaces(history);
   const entered = enteredRaces(history);
-  const note = history?.videoCoverageNote ?? "";
-  const upcoming = history?.upcoming;
+  const upcoming = openUpcoming(history);
+  const cardOpen = Boolean(card?.raceNumber) && !raceHasResult(history, card?.raceDate, card?.track, card?.raceNumber ?? null);
 
   return (
     <section className="ph-card gx-glass ph-history" aria-labelledby={titleId}>
       <header className="ph-history-head">
         <p className="ph-kicker">Race record</p>
         <h2 id={titleId}>Past races & replays</h2>
-        {note ? <p className="ph-quiet-note">{note}</p> : null}
       </header>
       {loading ? <p className="ph-quiet-note" role="status">Checking stored races…</p> : null}
       {upcoming ? <UpcomingEntry entry={upcoming} /> : null}
@@ -140,8 +142,23 @@ export default function PublicHorseHistory({
           }}
         />
       ) : null}
+      {!upcoming && !entered[0] && cardOpen && card ? (
+        <UpcomingEntry
+          entry={{
+            status: "Entered",
+            date: card.raceDate,
+            track: card.track,
+            raceNumber: card.raceNumber,
+            distance: card.distance,
+            surface: "",
+            post: card.post,
+            jockey: card.jockey,
+            trainer: card.trainer,
+          }}
+        />
+      ) : null}
       {!loading && races.length === 0 ? (
-        <p className="ph-quiet-note">No past races on file yet</p>
+        <p className="ph-quiet-note">No past races on file yet.</p>
       ) : (
         <ol className="ph-races">
           {races.map((race) => (
@@ -163,7 +180,7 @@ function UpcomingEntry({ entry }: { entry: NonNullable<HorseHistory["upcoming"]>
     entry.date ? dayLabel(entry.date) : "",
     entry.track,
     entry.raceNumber != null ? `Race ${entry.raceNumber}` : "",
-    entry.distance ? `Distance ${entry.distance}` : "",
+    entry.distance ? `Distance ${displayDistance(entry.distance)}` : "",
     surfaceLabel(entry.surface),
     postLabel(entry.post),
     entry.jockey ? `Jockey ${entry.jockey}` : "",
@@ -187,7 +204,7 @@ function RaceRow({
   onToggle: () => void;
 }) {
   const finish = finishField(race);
-  const trip = [race.distance, surfaceLabel(race.surface)].filter(Boolean).join(" ");
+  const trip = [displayDistance(race.distance), surfaceLabel(race.surface)].filter(Boolean).join(" ");
   const people = [race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean).join(" · ");
   const money = [race.purse && `Purse ${race.purse}`, race.claimingPrice && `Claim ${race.claimingPrice}`].filter(Boolean).join(" · ");
   return (
@@ -229,7 +246,7 @@ function RaceRow({
           )}
         </div>
       ) : (
-        <p className="ph-quiet-note">No individual race replay on file yet</p>
+        <p className="ph-quiet-note">No replay available</p>
       )}
     </li>
   );

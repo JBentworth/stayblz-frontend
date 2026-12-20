@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { parseClaimValue, type ClaimValueView } from "./model";
+import { displaySex } from "../share/horseDisplay";
 
 type Phase = { kind: "loading" } | { kind: "pending"; message: string; notes: string[] } | { kind: "ready"; value: ClaimValueView };
 
@@ -79,8 +80,9 @@ function ValueBody({ value }: { value: ClaimValueView }) {
       {value.reportGenerated ? <p className="ph-quiet-note">{value.reportGenerated}</p> : null}
       {title ? <p className="ph-ped">{title}</p> : null}
       {value.pedigree && value.pedigree !== title && !title.includes(value.pedigree) ? <p className="ph-ped">{value.pedigree}</p> : null}
-      <p className={value.gelding ? "ph-gelding" : "ph-sex"}>{value.breedingFutureLabel}</p>
-      {value.sexLine && value.sexLine !== value.breedingFutureLabel ? <p className="ph-sex">{value.sexLine}</p> : null}
+      {displaySex(value.sexLine || value.breedingFutureLabel) ? (
+        <p className={value.gelding ? "ph-gelding" : "ph-sex"}>{displaySex(value.sexLine || value.breedingFutureLabel)}</p>
+      ) : null}
       {value.age ? <p className="ph-sex"><span className="ph-kicker">Age</span> <span className="ph-num">{value.age}</span></p> : <p className="ph-quiet-note">Age not checked</p>}
       {value.entries.map((entry) => (
         <article className="ph-entry" key={entry.id}>

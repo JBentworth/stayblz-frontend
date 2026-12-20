@@ -6,10 +6,12 @@ import { api } from "../api";
 import { formFav, type HorseDetail, type IndexCode, type RaceWhere } from "../components/stayblz-data/formfavApi";
 import { factsFromRace, factsNeedRaceCard, mergeFacts, type HorseCardFacts } from "./horseCardFacts";
 import { formfavShareId } from "./horseLinks";
+import { displaySex, formatSales } from "./horseDisplay";
 import {
   enteredRaces,
   parseClaimCareerFromBody,
   parseHorseHistory,
+  pastRaces,
   type ClaimCareerRecord,
   type HorseHistory,
 } from "./horseHistory";
@@ -87,7 +89,7 @@ function parseShare(body: unknown): HorseProfileShare | null {
     dam: text(horse.dam),
     damSire: text(horse.damSire ?? horse.dam_sire),
     trainer: text(horse.trainer),
-    sex: text(horse.sexLabel ?? horse.sex),
+    sex: displaySex(text(horse.sexLabel ?? horse.sex)),
     age: text(horse.age),
     color: text(horse.color),
     breed: text(horse.breed),
@@ -99,7 +101,7 @@ function salesLine(value: unknown): string {
   if (!row) return text(value);
   const note = [text(row.salesPq), text(row.catalogSales)].filter(Boolean).join(" · ");
   const price = money(row.maxSalePriceUsd);
-  return [note, price].filter(Boolean).join(" · ");
+  return formatSales([note, price].filter(Boolean).join(" · "));
 }
 
 function parseClaim(body: unknown): HorseClaimFacts | null {
@@ -113,7 +115,7 @@ function parseClaim(body: unknown): HorseClaimFacts | null {
     sire: text(root.sire),
     dam: text(root.dam),
     damSire: text(root.damSire ?? root.dam_sire),
-    sex: text(root.sexLine ?? root.sex),
+    sex: displaySex(text(root.sexLine ?? root.sex)),
     age: typeof root.age === "number" ? `${root.age}yo` : text(root.age),
     sales: salesLine(entry?.salesHistory) || salesLine(root.salesHistory),
     claimingPrice: money(entry?.claimingPrice ?? root.claimingPrice),
@@ -169,12 +171,20 @@ async function loadWorkouts(name: string, signal?: AbortSignal): Promise<HorseWo
   return found;
 }
 
-export function horseSharePath(code: "gallops" | "harness", name: string, trainer?: string | null): string {
+export function horseSharePath(
+  code: "gallops" | "harness",
+  name: string,
+  trainer?: string | null,
+  extra?: { breed?: string | null; sire?: string | null; dam?: string | null; damSire?: string | null },
+): string {
   return `/h/${formfavShareId({
     code,
     name,
-    breed: code === "harness" ? "Harness" : "Thoroughbred",
+    breed: extra?.breed || (code === "harness" ? "Harness" : ""),
     trainer: trainer ?? "",
+    sire: extra?.sire ?? "",
+    dam: extra?.dam ?? "",
+    damSire: extra?.damSire ?? "",
   })}`;
 }
 
@@ -198,6 +208,28 @@ function whereFromHorse(horse: HorseDetail | null, history: HorseHistory | null,
       country: "us",
     };
   }
+  const past = pastRaces(history)[0];
+  if (past?.track && past.raceNumber != null && past.date) {
+    return {
+      date: past.date,
+      code,
+      tz: "America/Los_Angeles",
+      track: past.track.toLowerCase().replace(/\s+/g, "-"),
+      race: past.raceNumber,
+      country: "us",
+    };
+  }
+  const last = horse?.lastStart;
+  if (last?.slug && last.raceNumber != null && last.date) {
+    return {
+      date: last.date,
+      code,
+      tz: last.timezone || "America/Los_Angeles",
+      track: last.slug,
+      race: last.raceNumber,
+      country: last.country || "us",
+    };
+  }
   return null;
 }
 
@@ -210,7 +242,7 @@ export async function loadRaceCardFacts(
   signal?: AbortSignal,
 ): Promise<HorseCardFacts | null> {
   if (!factsNeedRaceCard(card) && card?.post) return card ?? null;
-  const where =
+  let where =
     card?.slug && card.raceDate && card.raceNumber != null
       ? {
           date: card.raceDate,
@@ -221,6 +253,14 @@ export async function loadRaceCardFacts(
           country: card.country || "us",
         }
       : whereFromHorse(horse, history, code);
+  if (!where) {
+    try {
+      const detail = horse ?? (await formFav.horse(name, code));
+      where = whereFromHorse(detail, history, code);
+    } catch {
+      where = null;
+    }
+  }
   if (!where) return card ?? null;
   try {
     const detail = await formFav.race(where, signal);
@@ -240,7 +280,7 @@ export async function loadHorsePublicProfile(
   const shareId = formfavShareId({
     code,
     name,
-    breed: code === "harness" ? "Harness" : "Thoroughbred",
+    breed: code === "harness" ? "Harness" : "",
     trainer: trainer ?? "",
   });
   const [historyBody, shareBody, claimBody, workouts] = await Promise.all([

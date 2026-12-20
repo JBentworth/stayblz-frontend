@@ -116,10 +116,13 @@ test("the horse popup shows career, pedigree, and a matching race log", async ({
   await expect(dialog.locator(".hp-stats dd").nth(3)).toHaveText("$73,635");
   await expect(dialog.getByText("2 races in the log")).toBeVisible();
   await expect(dialog.getByText("17 sts: 3-1-2")).toBeVisible();
-  await expect(dialog.getByText("OBSAPR'20 $550K")).toBeVisible();
+  await expect(dialog.getByText("OBS April 2020 · $550,000")).toBeVisible();
+  await expect(dialog.getByText("Gelding")).toBeVisible();
+  await expect(dialog.getByText("GELDING — NO BREEDING FUTURE")).toHaveCount(0);
   await expect(dialog.getByText("Pedigree catalog pages are not released.")).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Open horse page" })).toHaveAttribute("href", /\/h\/ff_/);
-  await expect(dialog.getByRole("link", { name: "View pedigree" })).toHaveAttribute("href", /\/h\/ff_/);
+  await expect(dialog.getByRole("link", { name: "View pedigree" })).toHaveCount(0);
+  await expect(dialog.getByText("FormFav career")).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const phone = await dialog.evaluate((node) => node.scrollHeight > 0 && node.textContent?.includes("Superman Shaq"));

@@ -298,9 +298,9 @@ function raceStatus(row: Record<string, unknown>, finish: number | null): HorseR
   if (row.scratched === true || row.scratch === true) return "scratched";
   const status = text(pick(row, ["status", "raceStatus", "race_status"])).toLowerCase();
   if (status.includes("scratch")) return "scratched";
+  if (finish != null) return "finished";
   if (status.includes("enter") || status === "pending") return "entered";
   if (status.includes("finish") || status === "final" || status === "result") return "finished";
-  if (finish != null) return "finished";
   return "";
 }
 
@@ -347,21 +347,24 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
     list(root.entries ?? horse.entries).map(parseHistoryEntry).find((row) => !!row) ||
     null;
   const entered = races.find((race) => race.status === "entered") ?? null;
-  const upcoming =
+  const finished = new Set(races.filter((race) => race.status !== "entered").map(raceIdentity));
+  const openEntered = entered && !finished.has(raceIdentity(entered)) ? entered : null;
+  const upcomingCandidate =
     upcomingFromField ||
-    (entered
+    (openEntered
       ? {
           status: "Entered" as const,
-          date: entered.date,
-          track: entered.track,
-          raceNumber: entered.raceNumber,
-          distance: entered.distance,
-          surface: entered.surface,
+          date: openEntered.date,
+          track: openEntered.track,
+          raceNumber: openEntered.raceNumber,
+          distance: openEntered.distance,
+          surface: openEntered.surface,
           post: "",
-          jockey: entered.jockey,
-          trainer: entered.trainer,
+          jockey: openEntered.jockey,
+          trainer: openEntered.trainer,
         }
       : null);
+  const upcoming = upcomingCandidate && !finished.has(raceIdentity(upcomingCandidate)) ? upcomingCandidate : null;
   return {
     statsWindow: parseStatsWindow(root.statsWindow ?? horse.statsWindow),
     careerStats: parseCareerStats(root.careerStats ?? root.career_stats ?? horse.careerStats),
@@ -372,17 +375,48 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
   };
 }
 
+function raceIdentity(race: { date: string; track: string; raceNumber: number | null }): string {
+  return `${race.date.slice(0, 10)}|${race.track.trim().replace(/\s+/g, " ").toLowerCase()}|${race.raceNumber ?? ""}`;
+}
+
 export function pastRaces(history: HorseHistory | null): HorseHistoryRace[] {
-  return (history?.races ?? []).filter((race) => race.status !== "entered");
+  const seen = new Set<string>();
+  const rows: HorseHistoryRace[] = [];
+  for (const race of history?.races ?? []) {
+    if (race.status === "entered") continue;
+    const key = raceIdentity(race);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push(race);
+  }
+  return rows;
 }
 
 export function enteredRaces(history: HorseHistory | null): HorseHistoryRace[] {
-  return (history?.races ?? []).filter((race) => race.status === "entered");
+  const finished = new Set(pastRaces(history).map(raceIdentity));
+  return (history?.races ?? []).filter((race) => race.status === "entered" && !finished.has(raceIdentity(race)));
+}
+
+export function openUpcoming(history: HorseHistory | null): HorseHistory["upcoming"] {
+  const upcoming = history?.upcoming ?? null;
+  if (!upcoming) return null;
+  const finished = new Set(pastRaces(history).map(raceIdentity));
+  if (finished.has(raceIdentity(upcoming))) return null;
+  return upcoming;
+}
+
+export function raceHasResult(
+  history: HorseHistory | null,
+  date: string | null | undefined,
+  track: string | null | undefined,
+  raceNumber: number | null | undefined,
+): boolean {
+  const key = `${(date ?? "").slice(0, 10)}|${(track ?? "").trim().replace(/\s+/g, " ").toLowerCase()}|${raceNumber ?? ""}`;
+  return pastRaces(history).some((race) => raceIdentity(race) === key);
 }
 
 export function logLabel(count: number | null): string {
-  if (count == null) return "";
-  if (count === 0) return "No past races in the Stayblz log yet.";
+  if (count == null || count === 0) return "";
   return `${count} ${count === 1 ? "race" : "races"} in the log`;
 }
 

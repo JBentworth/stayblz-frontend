@@ -130,8 +130,8 @@ test("a race-data horse shows career stats, a verified photo, and race clips", a
   await expect(page.getByText("Race clip · 1:24")).toBeVisible();
   await expect(page.getByText("Race replay", { exact: true })).toBeVisible();
   await expect(page.getByText("Full race-day broadcast")).toHaveCount(0);
-  await expect(page.getByText("No individual race replay on file yet")).toBeVisible();
-  await expect(page.getByText("Clips cover stored US races from October 2026.")).toBeVisible();
+  await expect(page.getByText("No replay available")).toBeVisible();
+  await expect(page.getByText("Clips cover stored US races from October 2026.")).toHaveCount(0);
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("Claiming value", { exact: true })).toBeVisible();
 
@@ -186,7 +186,7 @@ test("a missing history route still renders the horse with honest empty stats", 
   await expect(stats.locator("dd").nth(0)).toHaveText("Not on file");
   await expect(stats.locator("dd").nth(1)).toHaveText("Not on file");
   await expect(stats.locator("dd").nth(2)).toHaveText("Not on file");
-  await expect(page.getByText("No past races on file yet")).toBeVisible();
+  await expect(page.getByText("No past races on file yet.")).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("0 / 0")).toHaveCount(0);
 });

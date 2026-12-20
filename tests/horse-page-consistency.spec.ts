@@ -44,6 +44,21 @@ async function mockHorse(page: Page, kind: "jo" | "shaq") {
         },
       });
     }
+    if (url.pathname === "/api/stayblz-data/formfav/race" && kind === "jo") {
+      return route.fulfill({
+        json: {
+          form: {
+            date: "2026-12-19",
+            track: "Los Alamitos",
+            raceNumber: 6,
+            distance: "320m",
+            raceClass: "ALLOWANCE",
+            startTime: "2026-12-19T21:05:00Z",
+            runners: [{ name: "Jo Lee", sire: "Valiant Hero", dam: "Cr Sugar N Spice", jockey: "Oscar Andrade Jr", trainer: "Elena Andrade" }],
+          },
+        },
+      });
+    }
     if (url.pathname.endsWith("/claim-value")) {
       if (kind === "jo") return route.fulfill({ json: { stored: false, horseName: "Jo Lee", entries: [], notChecked: ["claiming value"] } });
       return route.fulfill({
@@ -78,11 +93,17 @@ test("Jo Lee header and race log agree when the only stored race is still an ent
   await expect(page.getByRole("heading", { name: "Jo Lee" })).toBeVisible();
   const stats = page.locator(".ph-stats");
   await expect(stats.locator("dd").nth(0)).toHaveText("Not on file");
-  await expect(page.getByText("No past races in the Stayblz log yet.")).toBeVisible();
+  await expect(page.getByText("Sire Valiant Hero")).toBeVisible();
+  await expect(page.getByText("Dam Cr Sugar N Spice")).toBeVisible();
+  await expect(page.getByText("Quarter Horse")).toBeVisible();
+  await expect(page.getByText("Thoroughbred")).toHaveCount(0);
+  await expect(page.getByText("Distance 350y")).toBeVisible();
+  await expect(page.getByText("320m")).toHaveCount(0);
+  await expect(page.getByText("No past races in the Stayblz log yet.")).toHaveCount(0);
   await expect(page.getByText("No races in the log yet.")).toHaveCount(0);
   await expect(page.getByText("Entered", { exact: true })).toBeVisible();
   await expect(page.getByText("Los Alamitos")).toBeVisible();
-  await expect(page.getByText("No past races on file yet")).toBeVisible();
+  await expect(page.getByText("No past races on file yet.")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await saveShot(page, "horse-page-jo-lee-390.png");
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -101,6 +122,8 @@ test("Superman Shaq career matches Claim Game and the log matches listed races",
   await expect(page.getByText("1 race in the log")).toHaveCount(0);
   await expect(page.getByText("17 sts: 3-1-2")).toBeVisible();
   await expect(page.getByText("Sire Shackleford")).toBeVisible();
+  await expect(page.getByText("Gelding").first()).toBeVisible();
+  await expect(page.getByText("GELDING — NO BREEDING FUTURE")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await saveShot(page, "horse-page-superman-shaq-390.png");
   await page.setViewportSize({ width: 1280, height: 900 });

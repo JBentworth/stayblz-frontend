@@ -15,6 +15,8 @@ export type HorseCardFacts = {
   morningLine?: string | null;
   post?: string | null;
   distance?: string | null;
+  raceClass?: string | null;
+  condition?: string | null;
   track?: string | null;
   raceDate?: string | null;
   raceNumber?: number | null;
@@ -28,7 +30,7 @@ function fold(value: string) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-export function factsFromRunner(raw: unknown, race?: { startTime?: string | null; distance?: string | null; track?: string | null }, where?: RaceWhere | null): HorseCardFacts {
+export function factsFromRunner(raw: unknown, race?: { date?: string | null; startTime?: string | null; distance?: string | null; track?: string | null; raceClass?: string | null; condition?: string | null; raceNumber?: number | null }, where?: RaceWhere | null): HorseCardFacts {
   const card = readRunnerCard(raw);
   const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
@@ -45,9 +47,11 @@ export function factsFromRunner(raw: unknown, race?: { startTime?: string | null
     morningLine: card.odds,
     post: race?.startTime ?? null,
     distance: race?.distance ?? null,
+    raceClass: race?.raceClass ?? null,
+    condition: race?.condition ?? null,
     track: race?.track ?? where?.track ?? null,
-    raceDate: where?.date ?? null,
-    raceNumber: where?.race ?? null,
+    raceDate: race?.date || where?.date || null,
+    raceNumber: race?.raceNumber ?? where?.race ?? null,
     slug: where?.track ?? null,
     country: where?.country ?? null,
     timezone: where?.tz ?? null,

@@ -66,7 +66,8 @@ test("a public horse shows saved claiming value and keeps follow account creatio
   await page.goto(`/h/${ID}?promptFollow=1`);
   await expect(page.getByRole("heading", { name: "Guns Loaded" })).toBeVisible();
   await expect(page.getByText("Guns Loaded (Gun Runner × Loaded Smile (Distorted Humor))")).toBeVisible();
-  await expect(page.getByText("GELDING — NO BREEDING FUTURE").first()).toBeVisible();
+  await expect(page.getByText("Gelding").first()).toBeVisible();
+  await expect(page.getByText("GELDING — NO BREEDING FUTURE")).toHaveCount(0);
   await expect(page.getByText("At 4: 3rd a listed stakes")).toBeVisible();
   await expect(page.getByText("Career earnings $180,000 (7.2x the $25,000 tag)")).toBeVisible();
   await expect(page.getByText("Sale price $90,000 (3.6x the $25,000 tag)")).toBeVisible();

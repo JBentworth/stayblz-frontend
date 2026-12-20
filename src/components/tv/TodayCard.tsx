@@ -122,7 +122,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
       post: detail?.form?.startTime ?? selected?.startTime ?? null,
       distance: detail?.form?.distance ?? selected?.distance ?? null,
       track: meeting?.track ?? null,
-      raceDate: meeting?.date ?? null,
+      raceDate: detail?.form?.date || meeting?.date || null,
       raceNumber: raceNo,
       slug: meeting?.slug ?? null,
       country: meeting?.country ?? null,

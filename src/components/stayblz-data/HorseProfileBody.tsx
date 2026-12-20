@@ -5,19 +5,22 @@ import {
   enteredRaces,
   finishField,
   logLabel,
+  openUpcoming,
   pastRaces,
+  raceHasResult,
   resolveHeaderStats,
   type HorseHistoryEntry,
   type HorseHistoryRace,
 } from "../../share/horseHistory";
 import { horseSharePath, loadHorsePublicProfile, loadRaceCardFacts, type HorsePublicProfile } from "../../share/horseProfile";
 import { mergeFacts } from "../../share/horseCardFacts";
+import { displayDistance, displaySex, formatSales, resolveBreed } from "../../share/horseDisplay";
 import type { HorseDetail, HorseStart, IndexCode, RaceWhere } from "./formfavApi";
 import { Career } from "./CareerLookup";
 import { Table, clock } from "./formfavUi";
 import { morningLineLabel } from "./runnerSheet";
-import { usDistance } from "./usDistance";
 import type { HorseCardFacts } from "../../share/horseCardFacts";
+import HorseCatalogLink from "../../share/HorseCatalogLink";
 import "./horse-profile.css";
 
 export type { HorseCardFacts };
@@ -40,7 +43,7 @@ function pedigreeLine(sire: string, dam: string, damSire: string): string {
 function distanceLabel(value: string | null | undefined): string {
   const raw = known(value);
   if (!raw) return "";
-  return `Distance ${usDistance(raw) || raw}`;
+  return `Distance ${displayDistance(raw) || raw}`;
 }
 
 function postLabel(value: string | null | undefined): string {
@@ -121,7 +124,7 @@ export default function HorseProfileBody({
   const share = profile?.share;
   const claim = profile?.claim;
   const history = profile?.history ?? null;
-  const facts = mergeFacts(card, raceFacts);
+  const facts = { ...mergeFacts(card, raceFacts), raceDate: raceFacts?.raceDate || card?.raceDate || null };
   const sire = known(facts.sire) || known(share?.sire) || known(claim?.sire);
   const dam = known(facts.dam) || known(share?.dam) || known(claim?.dam);
   const damSire = known(facts.damSire) || known(share?.damSire) || known(claim?.damSire);
@@ -144,14 +147,27 @@ export default function HorseProfileBody({
     claim?.career ?? null,
   );
   const past = pastRaces(history);
-  const upcoming = history?.upcoming;
+  const upcoming = openUpcoming(history);
   const entered = enteredRaces(history);
-  const pageHref = horseSharePath(code, horse?.name ?? name, trainer);
+  const raceDistance = known(facts.distance) || known(upcoming?.distance) || known(entered[0]?.distance) || known(past[0]?.distance);
+  const breed = resolveBreed({
+    code,
+    storedBreed: known(share?.breed),
+    distance: raceDistance,
+    raceClass: known(facts.raceClass) || known(entered[0] ? history?.races.find((race) => race.id === entered[0].id)?.raceClass : "") || known(past[0]?.raceClass),
+    conditions: known(facts.condition),
+    track: known(facts.track) || known(upcoming?.track) || known(past[0]?.track),
+    sire,
+  });
+  const pageHref = horseSharePath(code, horse?.name ?? name, trainer, { breed, sire, dam, damSire });
   const line = pedigreeLine(sire, dam, damSire);
   const windowStarts = horse?.history ?? [];
-  const identity = [known(share?.sex) || known(claim?.sex) || known(facts.sex), known(share?.age) || known(claim?.age) || known(facts.age), known(share?.color), known(share?.breed)]
+  const sex = displaySex(known(share?.sex) || known(claim?.sex) || known(facts.sex));
+  const identity = [sex, known(share?.age) || known(claim?.age) || known(facts.age), known(share?.color), breed]
     .filter(Boolean)
     .join(" · ");
+  const cardRaceOpen = Boolean(facts.raceNumber) && !raceHasResult(history, facts.raceDate, facts.track, facts.raceNumber);
+  const nextEntryOpen = Boolean(horse?.nextEntry) && !raceHasResult(history, horse?.nextEntry?.date, horse?.nextEntry?.track ?? horse?.nextEntry?.slug, horse?.nextEntry?.raceNumber ?? null);
   const peopleLine = [jockey && `Jockey ${jockey}`, trainer && `Trainer ${trainer}`].filter(Boolean).join(" · ");
   const statsKnown = [stats.starts, stats.wins, stats.places, stats.earnings].some((value) => value !== "Not on file");
   const pedigreeKnown = Boolean(sire || dam || damSire);
@@ -161,7 +177,7 @@ export default function HorseProfileBody({
   return (
     <div className="hp-body">
       <header className="hp-head">
-        <p className="hp-kicker">{code === "harness" ? "Harness" : "Thoroughbred"} · Race data</p>
+        <p className="hp-kicker">{breed ? `${breed} · Race data` : "Race data"}</p>
         <h2>{horse?.name ?? name}</h2>
         {line ? <p className="hp-facts">{line}</p> : null}
         {identity ? <p className="hp-facts">{identity}</p> : null}
@@ -184,11 +200,7 @@ export default function HorseProfileBody({
           <Link className="hp-open" to={pageHref}>
             Open horse page
           </Link>
-          {pedigreeKnown ? (
-            <Link className="hp-quiet" to={pageHref}>
-              View pedigree
-            </Link>
-          ) : null}
+          <HorseCatalogLink name={horse?.name ?? name} className="hp-quiet" />
           {extra}
         </div>
       </header>
@@ -200,10 +212,8 @@ export default function HorseProfileBody({
           {stats.places !== "Not on file" ? <div><dt>Top 3</dt><dd>{stats.places}</dd></div> : null}
           {stats.earnings !== "Not on file" ? <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div> : null}
         </dl>
-      ) : (
-        <p className="hp-note">Career figures: Not on file</p>
-      )}
-      {history ? <p className="hp-note">{logLabel(past.length)}</p> : loading ? <p className="hp-note">Checking stored races…</p> : null}
+      ) : null}
+      {logLabel(past.length) ? <p className="hp-note">{logLabel(past.length)}</p> : loading && !history ? <p className="hp-note">Checking stored races…</p> : null}
 
       {pedigreeKnown ? (
         <section className="hp-section" aria-labelledby="hp-pedigree">
@@ -226,8 +236,7 @@ export default function HorseProfileBody({
             items={[
               ["Claiming value", known(claim?.claimingPrice)],
               ["Claim record", known(claim?.record)],
-              ["Sale history", known(claim?.sales)],
-              ["Sex", known(claim?.sex)],
+              ["Sale history", formatSales(known(claim?.sales))],
             ]}
           />
         </section>
@@ -235,10 +244,10 @@ export default function HorseProfileBody({
 
       <section className="hp-section" aria-labelledby="hp-upcoming">
         <h3 id="hp-upcoming">Upcoming entries</h3>
-        {upcoming || entered.length || horse?.nextEntry || facts.raceNumber ? (
+        {upcoming || entered.length || nextEntryOpen || cardRaceOpen ? (
           <ul className="hp-races">
             {upcoming ? <EntryRow entry={upcoming} facts={facts} onRace={onRace} code={code} /> : null}
-            {!upcoming && horse?.nextEntry ? (
+            {!upcoming && nextEntryOpen && horse?.nextEntry ? (
               <EntryRow
                 entry={{
                   status: "Entered",
@@ -264,13 +273,13 @@ export default function HorseProfileBody({
                 }}
               />
             ) : null}
-            {!upcoming && !horse?.nextEntry && facts.raceNumber ? (
+            {!upcoming && !nextEntryOpen && cardRaceOpen ? (
               <EntryRow
                 entry={{
                   status: "Entered",
                   date: facts.raceDate ?? "",
                   track: facts.track ?? "",
-                  raceNumber: facts.raceNumber,
+                  raceNumber: facts.raceNumber ?? null,
                   distance: facts.distance ?? "",
                   surface: "",
                   post: facts.post ?? "",
@@ -311,9 +320,8 @@ export default function HorseProfileBody({
 
       <section className="hp-section" aria-labelledby="hp-history">
         <h3 id="hp-history">Race history</h3>
-        {history?.videoCoverageNote ? <p className="hp-note">{history.videoCoverageNote}</p> : null}
         {loading && !history ? <p className="hp-note" role="status">Checking stored races…</p> : null}
-        {!loading && past.length === 0 ? <p className="hp-note">No past races on file</p> : null}
+        {!loading && past.length === 0 ? <p className="hp-note">No past races on file yet.</p> : null}
         {past.length ? (
           <ol className="hp-races">
             {past.map((race) => (
@@ -346,7 +354,9 @@ export default function HorseProfileBody({
                       <span>{race.video.badge}</span>
                     </button>
                   )
-                ) : null}
+                ) : (
+                  <p className="hp-note">No replay available</p>
+                )}
               </li>
             ))}
           </ol>
@@ -377,11 +387,20 @@ export default function HorseProfileBody({
         </section>
       ) : null}
 
-      <section className="hp-section" aria-labelledby="hp-career">
-        <h3 id="hp-career">FormFav career</h3>
-        <Career name={horse?.name ?? name} code={horse?.code ?? code} />
-      </section>
+      <CareerRecord name={horse?.name ?? name} code={horse?.code ?? code} />
     </div>
+  );
+}
+
+function CareerRecord({ name, code }: { name: string; code: IndexCode }) {
+  const [found, setFound] = useState(false);
+  return (
+    <>
+      <div hidden={!found} className={found ? "hp-section" : undefined}>
+        {found ? <h3 id="hp-career">Career record</h3> : null}
+        <Career name={name} code={code} hideEmpty onFound={setFound} />
+      </div>
+    </>
   );
 }
 
