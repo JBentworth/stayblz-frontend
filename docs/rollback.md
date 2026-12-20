@@ -2,7 +2,7 @@
 
 ## Stayblz TV Cast to TV and Live now thumbnails
 
-Added 2026-12-20 on top of main `1a6657259875db75c176055a19b278f9666c9da0`. The Stayblz TV player strip has a Cast to TV button beside the volume slider. A direct HLS stream uses AirPlay or Remote Playback when the browser offers them. A YouTube live stream or replay opens a frosted popover with Open in YouTube to Cast. Live now cards show the YouTube thumbnail when a video id is present, and a single live track card stays compact on a wide screen. There is no schema. To take it down, revert this pull request. Main before this update is `1a6657259875db75c176055a19b278f9666c9da0`.
+Added 2026-12-20 on top of main `1a6657259875db75c176055a19b278f9666c9da0`. The Stayblz TV player strip has a Cast to TV button beside the volume slider. A direct HLS stream uses AirPlay or Remote Playback when the browser offers them. A YouTube live stream or replay opens a frosted popover with Open in YouTube to Cast. Live now cards show the YouTube thumbnail when a video id is present, and a single live track card stays compact on a wide screen. Live TV pills use a frosted teal-blue tint, and on Entries track cards the pill sits under the track name so it stays clear of the post time. Expanded race rows keep Purse, Claim, and AI Briefing inside one card. On `/tv`, Today's card sits under the player. There is no schema. To take it down, revert this pull request. Main before this update is `1a6657259875db75c176055a19b278f9666c9da0`.
 
 ## Live on Stayblz TV indicators and Today's card
 

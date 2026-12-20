@@ -1,7 +1,7 @@
-/* Today's card beside a live Stayblz TV track broadcast. */
+/* Today's card under a live Stayblz TV track broadcast. */
 
 .tvg-stage { min-width: 0; max-width: 100%; }
-.tvg-side-col {
+.tvg-main-col {
   display: flex;
   flex-direction: column;
   gap: var(--gx-gap, 14px);
@@ -9,7 +9,12 @@
   max-width: 100%;
 }
 .tvg-stage.has-card {
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  align-items: start;
+}
+.tvg-stage.has-card .tvg-side {
+  position: sticky;
+  top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + 12px);
 }
 .tvg-today {
   display: flex;
@@ -35,14 +40,12 @@
 }
 .tvg-today-races {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
   max-width: 100%;
   flex: none;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: visible;
   padding-bottom: 2px;
-  -webkit-overflow-scrolling: touch;
 }
 .tvg-today-races button {
   flex: none;
@@ -67,15 +70,18 @@
 .tvg-today-race strong { overflow-wrap: anywhere; }
 .tvg-today-meta { margin: 0; color: var(--gx-text-2); font-size: 0.8rem; }
 .tvg-today-runners {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
   min-height: 0;
-  max-height: 280px;
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
+}
+@media (min-width: 768px) {
+  .tvg-today-runners { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .tvg-today-runners li {
   display: grid;
@@ -119,9 +125,7 @@
 
 @media (max-width: 1100px) {
   .tvg-stage.has-card { grid-template-columns: minmax(0, 1fr); }
-  .tvg-side-col { display: contents; }
-  .tvg-screen { order: 1; }
-  .tvg-today { order: 2; }
-  .tvg-today-runners { max-height: 360px; }
-  .tvg-side { order: 3; }
+  .tvg-stage.has-card .tvg-side { position: static; }
+  .tvg-main-col { order: 1; }
+  .tvg-side { order: 2; }
 }

@@ -672,6 +672,7 @@ export default function StayblzTV() {
 
       {/* ---------- Stage: player + side panel ---------- */}
       <div className={`tvg-stage${live && !watching && current && current.id !== FEATURED ? " has-card" : ""}`}>
+        <div className="tvg-main-col">
         <section
           ref={screenRef}
           className={`tvg-screen${watching || preview ? " is-replay has-bar" : live ? " is-live has-bar" : " is-billboard"}`}
@@ -808,8 +809,11 @@ export default function StayblzTV() {
             </div>
           )}
         </section>
+        {live && !watching && current && current.id !== FEATURED ? (
+          <TodayCard track={current.track || current.name} title={current.title} />
+        ) : null}
+        </div>
 
-        <div className="tvg-side-col">
         <aside className={`tvg-side gx-glass${watching || preview || live || upcoming ? "" : " is-quiet"}`} aria-label={watching || preview ? "Now playing" : "On air"}>
           {watching ? (
             <WatchingPanel
@@ -902,10 +906,6 @@ export default function StayblzTV() {
           </>
           )}
         </aside>
-        {live && !watching && current && current.id !== FEATURED ? (
-          <TodayCard track={current.track || current.name} title={current.title} />
-        ) : null}
-        </div>
       </div>
 
       <div className="tvg-tabs gx-glass" role="tablist" aria-label="What to watch">
