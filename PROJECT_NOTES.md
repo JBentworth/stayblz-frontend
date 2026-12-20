@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-20: Stayblz TV Horse finder has a 44px frosted Close button. Close and the search-bar × clear the query, dismiss the finder, and return focus to the search box. A new search or a Did you mean pill replaces the previous Not found yet panel. On a phone, Ask Stayblz AI is compact on `/tv` and the finder leaves room beside it.
 - 2026-12-20: Overview keeps Getting started first, full width, until the member dismisses it. The live stage then uses two even desktop columns so cards fill the space under Next stakes race. Phones and tablets stay one stacked column.
 - 2026-12-20: Hip Detail catalog pages fill the phone width, with zoom, pinch, and a fullscreen reader. Sale Photos appear above the catalog page only when the hip payload has photo or walking-video URLs.
 - 2026-12-20: A sale catalog paginates hips at 10, 20, 50, or 1,000 per page. The default is 20, and the choice stays in `localStorage`. Search, sex, session, status, shortlist, and page size return to page 1. The live list is `GET /api/auction/sales/:id/hips`. That route caps `pageSize` at 200 and treats page 0 and page 1 as the first page. `/api/auctions/:id/hips` is not the catalog list. Text across the app is slightly larger: `html` is 106.25%, body is 16px, and fixed px sizes moved up about 1px.
