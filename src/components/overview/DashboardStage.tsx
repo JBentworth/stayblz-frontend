@@ -7,11 +7,12 @@ import type { OverviewRace } from "../stayblz-data/formfavApi";
 import { clock } from "../stayblz-data/formfavUi";
 import { dateLabel } from "../racing/format";
 import { useFeatures } from "../../features/flags";
-import { useRaceWatch, type WatchHorse } from "./raceWatch";
+import { shiftIso, useRaceWatch, type WatchHorse } from "./raceWatch";
 import { personasFor, personaLabel, overviewLead } from "./dashboardProfile";
 import ClaimStandouts from "./ClaimStandouts";
 import WorkoutPeek from "./WorkoutPeek";
 import type { User } from "../../types";
+import { zoneDateInput } from "../../appTime";
 
 const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
 const when = (race: OverviewRace) => [shortDay(race.date), clock(race.startTime)].filter(Boolean).join(" · ");
@@ -22,6 +23,58 @@ function raceKey(race: OverviewRace) {
 
 function entered(horses: WatchHorse[]) {
   return horses.filter((horse) => horse.race?.nextEntry).slice(0, 3);
+}
+
+/** Read a real API string; empty and missing values stay empty. */
+function entryText(row: Record<string, unknown> | null | undefined, keys: string[]) {
+  if (!row) return "";
+  for (const key of keys) {
+    const value = row[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+function entryNumber(row: Record<string, unknown> | null | undefined, keys: string[]) {
+  if (!row) return null;
+  for (const key of keys) {
+    const value = row[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (typeof value === "string" && /^\d+$/.test(value.trim())) return Number(value.trim());
+  }
+  return null;
+}
+
+/** Today / Tomorrow in Utah, otherwise the same short weekday date as the Overview race cards. */
+function entryDay(iso: string) {
+  const day = iso.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return "";
+  const today = zoneDateInput();
+  if (day === today) return "Today";
+  if (day === shiftIso(today, 1)) return "Tomorrow";
+  return shortDay(day);
+}
+
+type NextEntry = NonNullable<NonNullable<WatchHorse["race"]>["nextEntry"]>;
+
+function entryMeta(next: NextEntry | null) {
+  const row = next && typeof next === "object" ? (next as Record<string, unknown>) : null;
+  const date = entryText(row, ["date", "raceDate", "race_date"]);
+  const start = entryText(row, ["startTime", "start_time"]);
+  const track = entryText(row, ["track"]);
+  const raceNumber = typeof next?.raceNumber === "number" ? next.raceNumber : entryNumber(row, ["raceNumber", "race_number"]);
+  const day = date ? entryDay(date) : "";
+  // A date-only value is not a post time.
+  const time = start && !/^\d{4}-\d{2}-\d{2}$/.test(start) ? clock(start) : null;
+  return {
+    date: date.slice(0, 10),
+    startTime: start || null,
+    raceNumber,
+    day,
+    time,
+    soon: day === "Today" || day === "Tomorrow",
+    line: [track, raceNumber != null ? `Race ${raceNumber}` : ""].filter(Boolean),
+  };
 }
 
 export default function DashboardStage({
@@ -116,35 +169,47 @@ export default function DashboardStage({
               <p className="gd-kicker">Your entries</p>
               {entries.length ? (
                 <ul className="gd-focus-list">
-                  {entries.map((horse) => (
-                    <li key={horse.key}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = horse.race?.nextEntry;
-                          if (!next || next.raceNumber == null) return;
-                          onRace({
-                            date: next.date,
-                            code: next.code,
-                            timezone: next.timezone,
-                            track: next.track,
-                            slug: next.slug,
-                            country: next.country,
-                            raceNumber: next.raceNumber,
-                            raceName: horse.name,
-                            raceClass: null,
-                            distance: null,
-                            startTime: next.startTime,
-                            runners: 0,
-                            stakes: false,
-                          });
-                        }}
-                      >
-                        <strong>{horse.name}</strong>
-                        <small>{[horse.race?.nextEntry?.track, horse.race?.nextEntry?.raceNumber ? `Race ${horse.race.nextEntry.raceNumber}` : ""].filter(Boolean).join(" · ")}</small>
-                      </button>
-                    </li>
-                  ))}
+                  {entries.map((horse) => {
+                    const next = horse.race?.nextEntry ?? null;
+                    const meta = entryMeta(next);
+                    return (
+                      <li key={horse.key}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!next || meta.raceNumber == null || !meta.date) return;
+                            onRace({
+                              date: meta.date,
+                              code: next.code,
+                              timezone: next.timezone,
+                              track: next.track,
+                              slug: next.slug,
+                              country: next.country,
+                              raceNumber: meta.raceNumber,
+                              raceName: horse.name,
+                              raceClass: null,
+                              distance: null,
+                              startTime: meta.startTime,
+                              runners: 0,
+                              stakes: false,
+                            });
+                          }}
+                        >
+                          <strong>{horse.name}</strong>
+                          <small className="gd-entry-when">
+                            {meta.line.join(" · ")}
+                            {meta.day ? (
+                              <>
+                                {meta.line.length ? " · " : ""}
+                                <span className={meta.soon ? "gd-entry-day is-soon" : "gd-entry-day"}>{meta.day}</span>
+                              </>
+                            ) : null}
+                            {meta.time ? ` · ${meta.time}` : ""}
+                          </small>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className="gd-spot-empty">{watch.loading ? "Checking entries…" : "No horses are entered yet. Today's race cards are still live below."}</p>
