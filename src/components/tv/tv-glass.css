@@ -190,6 +190,13 @@
 }
 .tvg-search input::placeholder { color: var(--gx-muted); }
 .tvg-search input::-webkit-search-cancel-button { display: none; }
+.tvg-search .tvg-icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+}
 
 /* ---------- Stage ---------- */
 .tvg-stage {
@@ -479,6 +486,29 @@
 
 /* ---------- Horse finder ---------- */
 .tvg-finder { border-color: color-mix(in srgb, var(--gx-accent) 30%, var(--gx-border)); }
+.tvg-finder-head { align-items: flex-start; }
+.tvg-finder-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tvg-finder-close:hover { background: var(--gx-hover); }
+.tvg-finder-close:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 2px;
+}
 .tvg-finder-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; }
 .tvg-horse {
   display: flex;
@@ -1068,6 +1098,36 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     overscroll-behavior-x: contain;
+  }
+}
+@media (max-width: 880px) {
+  /* Room so Ask Stayblz AI never covers Horse finder actions or Did you mean pills. */
+  .tvg {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Narrow the finder so the compact Ask button sits beside it, not on its actions. */
+  .tvg-finder {
+    width: calc(100% - 56px);
+    max-width: calc(100% - 56px);
+    padding-bottom: calc(28px + 56px);
+  }
+  .tvg-finder .sm-miss,
+  .tvg-finder .sm-mean,
+  .tvg-finder .sm-primary,
+  .tvg-finder .sm-secondary,
+  .tvg-finder-broadcasts .tvg-btn {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 72px);
+  }
+  /* Compact Ask on /tv phones: icon only, sitting above the tab bar. */
+  .gx-shell:has(.tvg) .ai-ask {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
   }
 }
 @media (max-width: 640px) {

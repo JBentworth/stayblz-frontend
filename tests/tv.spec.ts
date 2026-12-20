@@ -800,6 +800,31 @@ test("horse finder: Not found yet only when no horse and no broadcast matches", 
   await expect(replaysRegion(page).getByText("No broadcasts match.")).toBeVisible();
 });
 
+test("horse finder: Close dismisses the panel and returns to the search box", async ({ page }) => {
+  await openSearch(page, "Zzyzx Nowhere");
+  const finder = finderRegion(page);
+  await expect(finder).toBeVisible();
+  await finder.getByRole("button", { name: "Close Horse finder" }).click();
+  await expect(finderRegion(page)).toHaveCount(0);
+  await expect(page).not.toHaveURL(/horse=/);
+  await expect(searchBox(page)).toHaveValue("");
+  await expect(searchBox(page)).toBeFocused();
+});
+
+test("horse finder: a Did you mean pill runs that search on TV", async ({ page }) => {
+  await mockTv(page, { youtube: SEARCH_YT });
+  await stubYouTube(page);
+  await page.route("**/api/search/catalog**", (route) =>
+    route.fulfill({ json: { suggestions: ["Lorna B"] } }),
+  );
+  await page.goto("/tv?tab=replays&horse=Lousinana");
+  await expect(page.getByRole("region", { name: "Not found yet" })).toBeVisible();
+  await page.getByRole("button", { name: "Lorna B" }).click();
+  await expect(page).toHaveURL(/horse=Lorna\+B/);
+  await expect(searchBox(page)).toHaveValue("Lorna B");
+  await expect(finderRegion(page)).toContainText("Lorna B");
+});
+
 /* ---------- Typing in the search box: no lost letters; Clear and Back/Forward still drive the box ---------- */
 
 // About as many broadcasts as production loads (22 channels × 15), so each address update takes real work.
