@@ -2,7 +2,11 @@
 
 ## Hip Detail analysis and catalog hero
 
-Added 2026-12-20 on top of main `563561bcea7cebef7691d7b04c6aff3070aa5e39`, then brought up to main `06fcf14c78b731fd724c17917c6a6ab00cd42225`. Hip Detail opens on a hero card with the hip, horse, pedigree, Star, Analyze Hip with AI, and Original PDF. Analyze posts `POST /api/ai/hip-analysis` with the hip facts and the catalog page text already read by pdf.js. If that route is missing, Stayblz AI falls back to `POST /api/ai/barn-copilot` with a prompt for the five bloodstock sections. The draft stays on Hip Detail. Sale Photos and the zoomable catalog page stay below. There is no schema. To take it down, revert this pull request. Main before this update is `06fcf14c78b731fd724c17917c6a6ab00cd42225`. The branch started from `563561bcea7cebef7691d7b04c6aff3070aa5e39`.
+Added 2026-12-20 on top of main `563561bcea7cebef7691d7b04c6aff3070aa5e39`, then brought up to main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. Hip Detail opens on a hero card with the hip, horse, pedigree, Star, Analyze Hip with AI, and Original PDF. Analyze posts `POST /api/ai/hip-analysis` with the hip facts and the catalog page text already read by pdf.js. If that route is missing, Stayblz AI falls back to `POST /api/ai/barn-copilot` with a prompt for the five bloodstock sections. The draft stays on Hip Detail. Sale Photos, the zoomable catalog page, and the full-sale catalog filters from main stay below. There is no schema. To take it down, revert this pull request. Main before this update is `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. The branch started from `563561bcea7cebef7691d7b04c6aff3070aa5e39`.
+
+## Sale catalog filters
+
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`, then merged with main `06fcf14c78b731fd724c17917c6a6ab00cd42225`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. Hip Detail Sale Photos, the zoomable catalog reader, the Overview column balance, and the Stayblz TV Horse finder Close button from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
 
 ## Stayblz TV Horse finder Close
 

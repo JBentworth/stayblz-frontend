@@ -10,8 +10,10 @@ import type { AuctionSale, CatalogBreed, DamProduceRow, HipDetail, HipMatch, Hip
  * Horses: GET /api/horses/:id/sales-history
  * Stallions: GET /api/stallions/:id/sales-history
  * Catalog: GET /api/auction/hips/:id
- * Browse: GET /api/auction/sales and GET /api/auction/sales/:id/hips?q=&page=&pageSize=
+ * Browse: GET /api/auction/sales and GET /api/auction/sales/:id/hips?q=&sex=&page=&pageSize=
  * The hips route caps pageSize at 200. A 1,000-hip catalog page is several of those requests.
+ * Dedicated sire, dam, consignor, session, and status queries are not on that route, so the
+ * sale page loads the unfiltered catalog in 200-hip batches and filters in the browser.
  * Superadmin: GET /api/admin/auction/matches?status=pending
  *             POST /api/admin/auction/matches/:id/confirm|reject
  *             POST /api/admin/auction/ingest
@@ -266,7 +268,8 @@ export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pa
         color: str(row.color),
         sire: str(row.sire),
         dam: str(row.dam),
-        damsire: str(row.damsire ?? row.damSire),
+        damsire: str(row.damsire ?? row.damSire ?? row.dam_sire),
+        covering_sire: str(row.coveringSire ?? row.covering_sire ?? row.inFoalTo ?? row.in_foal_to),
         consignor: str(row.consignor),
         barn: str(row.barn),
         session: str(row.session ?? row.sessionLabel),
@@ -278,7 +281,6 @@ export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pa
         catalog: row.catalog === true,
         foaling_year: num(row.foaling_year ?? row.foalingYear),
         media: saleMediaFrom(row),
-        covering_sire: str(row.coveringSire ?? row.covering_sire ?? row.inFoalTo ?? row.in_foal_to),
         catalog_page_number: str(row.catalogPageNumber ?? row.catalog_page_number ?? row.pageNumber ?? row.page_number) ?? num(row.catalogPageNumber ?? row.pageNumber),
       };
       return hip;
@@ -518,6 +520,39 @@ export const auctionApi = {
     return { hips, total: hips.length, example: first.example, error: "" };
   },
 
+  /**
+   * Full unfiltered hip index for one sale. Cached in memory so Filters can
+   * count every sire, dam, and consignor without asking the hips route again.
+   */
+  async saleHipIndex(
+    saleId: string,
+    signal?: AbortSignal,
+    onChunk?: (hips: SaleHip[], meta: { total: number | null; done: boolean }) => void,
+  ): Promise<HipsCatalogResult> {
+    const cached = hipIndexCache.get(saleId);
+    if (cached && !cached.error) {
+      onChunk?.(cached.hips, { total: cached.total, done: true });
+      return cached;
+    }
+    const pending = hipIndexInflight.get(saleId);
+    if (pending) {
+      const result = await pending;
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      onChunk?.(result.hips, { total: result.total, done: !result.error });
+      return result;
+    }
+    const load = auctionApi.saleHipCatalog(saleId, "", signal, "", onChunk).then((result) => {
+      if (!result.error) hipIndexCache.set(saleId, result);
+      hipIndexInflight.delete(saleId);
+      return result;
+    }).catch((error) => {
+      hipIndexInflight.delete(saleId);
+      throw error;
+    });
+    hipIndexInflight.set(saleId, load);
+    return load;
+  },
+
   async matches(signal?: AbortSignal): Promise<MatchResult> {
     try {
       const matches = matchesFrom(await read("/api/admin/auction/matches?status=pending", signal));
@@ -547,6 +582,9 @@ function substituteHip(id: string, missing: boolean, error: string): HipResult {
   if (sample && auctionExamplesEnabled()) return { hip: sample, missing: false, error: "", example: true };
   return { hip: null, missing, error, example: false };
 }
+
+const hipIndexCache = new Map<string, HipsCatalogResult>();
+const hipIndexInflight = new Map<string, Promise<HipsCatalogResult>>();
 
 function clampHipsPageSize(pageSize: number): number {
   if (!Number.isFinite(pageSize)) return HIPS_BACKEND_PAGE_CAP;

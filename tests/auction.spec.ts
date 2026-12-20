@@ -281,10 +281,10 @@ test("auctions keep Thoroughbred and Quarter Horse sales apart and search hips",
   await page.getByRole("link", { name: "Sample Western Sale" }).click();
   await expect(page.getByRole("heading", { name: "Sample Western Sale", level: 1 })).toBeVisible();
   await expect(page.locator(".lc-hip-main strong")).toHaveText("2024 Sorrel mare");
-  const sexRequest = page.waitForRequest((request) => request.url().includes("/api/auction/sales/") && request.url().includes("/hips") && request.url().includes("sex=mare"));
-  await page.getByRole("button", { name: "mare", exact: true }).click();
-  await sexRequest;
-  await expect(page).toHaveURL(/sex=mare/);
+  await page.getByRole("button", { name: "Filters" }).click();
+  await page.getByRole("dialog", { name: "Filter catalog" }).getByRole("button", { name: "Mare", exact: true }).click();
+  await page.getByRole("button", { name: "Show 1 hip" }).click();
+  await expect(page.getByRole("button", { name: "Sex: Mare ×" })).toBeVisible();
   await expect(page.locator(".lc-hip-main strong")).toHaveText("2024 Sorrel mare");
   await page.goto("/auctions/sale-tb");
   await page.getByLabel("Search hips").fill("nobody");

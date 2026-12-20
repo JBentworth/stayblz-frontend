@@ -18,6 +18,18 @@ import { type HipAnalysisResult } from "./hipAnalysis";
 import { runHipAnalysis } from "./hipAnalysisApi";
 import { textOf } from "./format";
 import { CatalogEntry } from "./CatalogEntry";
+import { CatalogFilterChips, CatalogFilterSheet, CatalogToolbar } from "./CatalogFilterBar";
+import {
+  EMPTY_CATALOG_FILTERS,
+  activeFilterCount,
+  catalogFacets,
+  clearCatalogFilters,
+  coveringSireOf,
+  filterCatalogHips,
+  sortCatalogHips,
+  type CatalogFilterState,
+  type CatalogSort,
+} from "./catalogFilters";
 import {
   CATALOG_PAGE_SIZES,
   catalogPageCount,
@@ -35,8 +47,6 @@ import { auctionApi } from "./api";
 import { mergeSaleMedia } from "./saleMedia";
 import type { HipDetail, HipMedia, SaleHip } from "./types";
 import "./shortlist.css";
-
-type SortKey = "hip" | "sire" | "price";
 
 function hipTitle(hip: SaleHip): string {
   const named = textOf(hip.horse_name);
@@ -79,10 +89,8 @@ export function LightCatalog({
   catalogUrl,
   listedCount,
   catalogComplete = true,
-  resetKey = "",
-  searching,
-  sex,
-  onSex,
+  initialQuery = "",
+  onQueryChange,
   onUpgrade,
   onPicksChange,
 }: {
@@ -92,10 +100,8 @@ export function LightCatalog({
   catalogUrl?: string | null;
   listedCount?: number | null;
   catalogComplete?: boolean;
-  resetKey?: string;
-  searching?: boolean;
-  sex: string;
-  onSex: (sex: string) => void;
+  initialQuery?: string;
+  onQueryChange?: (query: string) => void;
   onUpgrade: () => void;
   onPicksChange?: (ids: string[]) => void;
 }) {
@@ -106,10 +112,9 @@ export function LightCatalog({
   const catalogRef = useRef<HTMLElement>(null);
   const [picks, setPicks] = useState<LightPick[]>([]);
   const [onlyStars, setOnlyStars] = useState(false);
-  const [session, setSession] = useState("");
-  const [sexChoices, setSexChoices] = useState<string[]>([]);
-  const [status, setStatus] = useState("");
-  const [sort, setSort] = useState<SortKey>("hip");
+  const [filters, setFilters] = useState<CatalogFilterState>(() => ({ ...EMPTY_CATALOG_FILTERS, q: initialQuery }));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sort, setSort] = useState<CatalogSort>("hip");
   const [open, setOpen] = useState<SaleHip | null>(null);
   const [openMedia, setOpenMedia] = useState<HipMedia[]>([]);
   const [openDetail, setOpenDetail] = useState<HipDetail | null>(null);
@@ -193,10 +198,13 @@ export function LightCatalog({
     setPicks(next);
     onPicksChange?.(next.map((row) => row.id));
     setOnlyStars(false);
-    setSession("");
-    setStatus("");
-    setSexChoices([]);
+    setFilters({ ...EMPTY_CATALOG_FILTERS, q: initialQuery });
+    setFiltersOpen(false);
   }, [saleId, userId, onPicksChange]);
+
+  useEffect(() => {
+    setFilters((current) => (current.q === initialQuery ? current : { ...current, q: initialQuery }));
+  }, [initialQuery]);
 
   function toggle(hip: SaleHip) {
     const next = picks.some((row) => row.id === hip.id) ? picks.filter((row) => row.id !== hip.id) : [...picks, pickFromHip(hip)];
@@ -205,37 +213,37 @@ export function LightCatalog({
     onPicksChange?.(next.map((row) => row.id));
   }
 
-  useEffect(() => {
-    if (sex) return;
-    const next = hips.map((hip) => textOf(hip.sex)).filter(Boolean);
-    if (!next.length) return;
-    setSexChoices((current) => [...new Set([...current, ...next])]);
-  }, [hips, sex]);
-  const sexes = sexChoices;
-  const sessions = useMemo(() => [...new Set(hips.map((hip) => textOf(hip.session)).filter(Boolean))], [hips]);
-  const statuses = useMemo(() => [...new Set(hips.map((hip) => textOf(hip.status)).filter(Boolean))], [hips]);
   const starred = new Set(picks.map((row) => row.id));
   const live = new Map(hips.map((hip) => [hip.id, hip]));
   const source = (onlyStars ? picks.map(asPickView) : hips).map((hip) => {
     const fresh = live.get(hip.id);
-    return fresh ? { ...hip, sex: fresh.sex, color: fresh.color || hip.color, foaling_year: fresh.foaling_year ?? hip.foaling_year, media: fresh.media ?? hip.media } : hip;
+    return fresh
+      ? {
+          ...hip,
+          sex: fresh.sex,
+          color: fresh.color || hip.color,
+          foaling_year: fresh.foaling_year ?? hip.foaling_year,
+          sire: fresh.sire || hip.sire,
+          dam: fresh.dam || hip.dam,
+          damsire: fresh.damsire || hip.damsire,
+          covering_sire: fresh.covering_sire || hip.covering_sire,
+          consignor: fresh.consignor || hip.consignor,
+          session: fresh.session || hip.session,
+          status: fresh.status || hip.status,
+          price: fresh.price ?? hip.price,
+          media: fresh.media ?? hip.media,
+        }
+      : hip;
   });
-  const shown = [...source]
-    .filter((hip) => !sex || textOf(hip.sex).toLowerCase() === sex.toLowerCase())
-    .filter((hip) => !session || textOf(hip.session).toLowerCase() === session.toLowerCase())
-    .filter((hip) => !status || textOf(hip.status).toLowerCase() === status.toLowerCase())
-    .sort((a, b) => {
-      if (sort === "sire") return textOf(a.sire).localeCompare(textOf(b.sire));
-      if (sort === "price") return (b.price ?? -1) - (a.price ?? -1);
-      return textOf(a.hip).localeCompare(textOf(b.hip), undefined, { numeric: true });
-    });
+  const facets = useMemo(() => catalogFacets(hips), [hips]);
+  const matched = filterCatalogHips(hips, filters);
+  const shown = sortCatalogHips(filterCatalogHips(source, filters), sort);
   const pdf = catalogUrl && /\.pdf($|\?)/i.test(catalogUrl) ? catalogUrl : "";
-  const clientFilter = onlyStars || Boolean(session || status);
+  const filterCount = activeFilterCount(filters);
+  const searching = Boolean(filters.q.trim() || filterCount || onlyStars);
   const filteredTotal = shown.length;
-  const listTotal = clientFilter || searching || catalogComplete
-    ? filteredTotal
-    : Math.max(filteredTotal, listedCount ?? 0);
-  const showingTotal = clientFilter || searching || catalogComplete ? filteredTotal : Math.max(filteredTotal, listTotal);
+  const listTotal = searching || catalogComplete ? filteredTotal : Math.max(filteredTotal, listedCount ?? 0);
+  const showingTotal = searching || catalogComplete ? filteredTotal : Math.max(filteredTotal, listTotal);
   const pageCount = catalogPageCount(Math.max(shown.length, showingTotal), pageSize);
   const currentPage = clampCatalogPage(page, pageCount);
   const pageRows = catalogPageSlice(shown, currentPage, pageSize);
@@ -243,7 +251,12 @@ export function LightCatalog({
 
   useEffect(() => {
     setPage(1);
-  }, [sex, session, status, onlyStars, sort, pageSize, resetKey]);
+  }, [filters, onlyStars, sort, pageSize, saleId]);
+
+  function applyFilters(next: CatalogFilterState) {
+    setFilters(next);
+    if (next.q !== filters.q) onQueryChange?.(next.q);
+  }
 
   function goToPage(next: number) {
     const target = clampCatalogPage(next, pageCount);
@@ -257,7 +270,7 @@ export function LightCatalog({
     writeCatalogPageSize(next);
   }
 
-  const coveringSire = textOf(open?.covering_sire) || textOf(openDetail?.in_foal_to);
+  const coveringSire = (open ? coveringSireOf(open) : "") || textOf(openDetail?.in_foal_to);
   const originalPdf = textOf(open?.catalog_url) || textOf(openDetail?.source_url);
   const showAnalyze = Boolean(user) && ai?.live === true;
 
@@ -324,29 +337,31 @@ export function LightCatalog({
     }
   }
 
+  function openFilters() {
+    setFiltersOpen(true);
+  }
+
   return (
     <section className="lc" aria-label="Sale catalog" ref={catalogRef}>
       <div className="lc-layout">
         <div className="lc-main">
           <p className="sl-kicker">Cataloged horses</p>
-          <div className="sl-pills" aria-label="Catalog filters">
-            <button type="button" className={!onlyStars && !sex && !session && !status ? "is-on" : undefined} onClick={() => { setOnlyStars(false); onSex(""); setSession(""); setStatus(""); }}>All hips</button>
-            <button type="button" className={onlyStars ? "is-on" : undefined} onClick={() => setOnlyStars((value) => !value)}>Light Shortlist ({picks.length})</button>
-            {sexes.map((item) => (
-              <button key={item} type="button" className={sex === item ? "is-on" : undefined} onClick={() => onSex(sex === item ? "" : item)}>{item}</button>
-            ))}
-            {sessions.map((item) => (
-              <button key={item} type="button" className={session === item ? "is-on" : undefined} onClick={() => setSession(session === item ? "" : item)}>{item}</button>
-            ))}
-            {statuses.map((item) => (
-              <button key={item} type="button" className={status === item ? "is-on" : undefined} onClick={() => setStatus(status === item ? "" : item)}>{item}</button>
-            ))}
-          </div>
-          <div className="sl-pills" aria-label="Sort">
-            <button type="button" className={sort === "hip" ? "is-on" : undefined} onClick={() => setSort("hip")}>Hip #</button>
-            <button type="button" className={sort === "sire" ? "is-on" : undefined} onClick={() => setSort("sire")}>Sire</button>
-            <button type="button" className={sort === "price" ? "is-on" : undefined} onClick={() => setSort("price")}>Hammer Price</button>
-          </div>
+          <CatalogToolbar
+            query={filters.q}
+            onQuery={(value) => applyFilters({ ...filters, q: value })}
+            filterCount={filterCount}
+            onOpenFilters={openFilters}
+            shortlistOn={onlyStars}
+            shortlistCount={picks.length}
+            onShortlist={() => setOnlyStars((value) => !value)}
+            sort={sort}
+            onSort={setSort}
+          />
+          <CatalogFilterChips
+            filters={filters}
+            onChange={applyFilters}
+            onClear={() => applyFilters(clearCatalogFilters(filters))}
+          />
           {shown.length === 0 && onlyStars && <p className="auc-empty">Star a hip to keep it on your light shortlist for this sale.</p>}
           {shown.length > 0 && (
             <CatalogPagerBar
@@ -355,7 +370,7 @@ export function LightCatalog({
               onPageSize={choosePageSize}
             />
           )}
-          {shown.length === 0 && !onlyStars && hips.length > 0 && <p className="auc-empty">Nothing in this catalog matches that filter. Clear the sex or status chip to see the hips.</p>}
+          {shown.length === 0 && !onlyStars && hips.length > 0 && <p className="auc-empty">Nothing in this catalog matches that filter. Clear a filter chip to see the hips.</p>}
           {shown.length === 0 && !onlyStars && hips.length === 0 && searching && (
             <p className="auc-empty">No hips match that search.</p>
           )}
@@ -434,6 +449,15 @@ export function LightCatalog({
           )}
         </aside>
       </div>
+      <CatalogFilterSheet
+        open={filtersOpen}
+        facets={facets}
+        filters={filters}
+        matchCount={matched.length}
+        loading={!catalogComplete}
+        onChange={applyFilters}
+        onClose={() => setFiltersOpen(false)}
+      />
       {open && createPortal(
         <div
           className="sl-backdrop lc-hip-sheet gx-layer"
