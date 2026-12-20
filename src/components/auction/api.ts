@@ -1,6 +1,7 @@
 import { ApiError, api } from "../../api";
 import { exampleHip, exampleHipsForSale, exampleHistory, exampleMatches, exampleSales } from "./fixtures";
 import { historyForBreed, safeHttp, textOf } from "./format";
+import { mergeSaleMedia, saleMediaFrom } from "./saleMedia";
 import { HIPS_BACKEND_PAGE_CAP, hipsApiPage, hipsApiPageForIndex } from "./hipsPage";
 import type { AuctionSale, CatalogBreed, DamProduceRow, HipDetail, HipMatch, HipMedia, IngestInput, SaleHip, SaleRef, SalesHistoryRow } from "./types";
 
@@ -165,7 +166,7 @@ export function hipFrom(body: unknown): HipDetail | null {
       : inner.status
         ? { status: str(inner.status), price: num(inner.price), buyer: str(inner.buyer), currency: str(inner.currency) }
         : null,
-    media: mediaOf(inner.media),
+    media: mergeSaleMedia(mediaOf(inner.media), saleMediaFrom(inner)),
     source_url: safeHttp(inner.source_url ?? inner.sourceUrl),
     horse_id: str(inner.horse_id ?? inner.horseId),
     catalog_page_id: str(inner.catalog_page_id ?? inner.catalogPageId),
@@ -276,6 +277,7 @@ export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pa
         buyer: str(row.buyer ?? record(row.result)?.buyer),
         catalog: row.catalog === true,
         foaling_year: num(row.foaling_year ?? row.foalingYear),
+        media: saleMediaFrom(row),
       };
       return hip;
     })

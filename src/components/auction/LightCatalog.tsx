@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
 import AiLaunch from "../../ai/AiLaunch";
@@ -17,7 +18,10 @@ import {
 import { pickFromHip, readLightPicks, writeLightPicks, type LightPick } from "./lightShortlist";
 import { ResultBadge } from "./parts";
 import { CatalogPdfCard } from "./CatalogPdfCard";
-import type { SaleHip } from "./types";
+import { SalePhotos } from "./SalePhotos";
+import { auctionApi } from "./api";
+import { mergeSaleMedia } from "./saleMedia";
+import type { HipMedia, SaleHip } from "./types";
 import "./shortlist.css";
 
 type SortKey = "hip" | "sire" | "price";
@@ -93,8 +97,41 @@ export function LightCatalog({
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState<SortKey>("hip");
   const [open, setOpen] = useState<SaleHip | null>(null);
+  const [openMedia, setOpenMedia] = useState<HipMedia[]>([]);
   const [pageSize, setPageSize] = useState<CatalogPageSize>(() => readCatalogPageSize());
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector(".lc-pdf-full, .lc-photo-full")) setOpen(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      setOpenMedia([]);
+      return;
+    }
+    setOpenMedia(open.media ?? []);
+    const controller = new AbortController();
+    auctionApi
+      .hip(open.id, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setOpenMedia(mergeSaleMedia(open.media, result.hip?.media));
+      })
+      .catch(() => {
+        /* Keep any photos already on the hip row. */
+      });
+    return () => controller.abort();
+  }, [open]);
 
   useEffect(() => {
     const next = readLightPicks(saleId, userId);
@@ -126,7 +163,7 @@ export function LightCatalog({
   const live = new Map(hips.map((hip) => [hip.id, hip]));
   const source = (onlyStars ? picks.map(asPickView) : hips).map((hip) => {
     const fresh = live.get(hip.id);
-    return fresh ? { ...hip, sex: fresh.sex, color: fresh.color || hip.color, foaling_year: fresh.foaling_year ?? hip.foaling_year } : hip;
+    return fresh ? { ...hip, sex: fresh.sex, color: fresh.color || hip.color, foaling_year: fresh.foaling_year ?? hip.foaling_year, media: fresh.media ?? hip.media } : hip;
   });
   const shown = [...source]
     .filter((hip) => !sex || textOf(hip.sex).toLowerCase() === sex.toLowerCase())
@@ -275,8 +312,12 @@ export function LightCatalog({
           )}
         </aside>
       </div>
-      {open && (
-        <div className="sl-backdrop" onMouseDown={() => setOpen(null)}>
+      {open && createPortal(
+        <div
+          className="sl-backdrop lc-hip-sheet gx-layer"
+          data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"}
+          onMouseDown={() => setOpen(null)}
+        >
           <div className="sl-dialog gx-glass" role="dialog" aria-modal="true" aria-labelledby="lc-hip-title" onMouseDown={(event) => event.stopPropagation()}>
             <header className="sl-dialog-head lc-hip-head">
               <div>
@@ -288,6 +329,7 @@ export function LightCatalog({
             </header>
             <div className="sl-dialog-body">
             {textOf(open.status) ? <ResultBadge status={open.status} price={open.price} currency={open.currency} buyer={open.buyer} /> : <p>{resultPhrase(open.status) || "No sale result is on file."}</p>}
+            <SalePhotos media={openMedia} />
             <CatalogPdfCard
                 hipId={open.id}
                 originalUrl={open.catalog_url || ""}
@@ -326,7 +368,8 @@ export function LightCatalog({
             />
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </section>
   );

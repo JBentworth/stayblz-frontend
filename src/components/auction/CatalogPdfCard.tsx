@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, apiRaw } from "../../api";
-import { CatalogPdfCanvas, CatalogPdfFullscreen, CatalogPdfPinch } from "./CatalogPdfViewer";
+import { CatalogPdfFullscreen, CatalogPdfReader } from "./CatalogPdfViewer";
 
 export type CatalogFact = { label: string; value: string };
 
@@ -63,12 +63,7 @@ export function CatalogPdfCard({
       {hipId && error ? <p className="lc-house">{error}</p> : null}
       {bytes ? (
         <div className="lc-pdf-stage">
-          <CatalogPdfPinch>
-            <CatalogPdfCanvas bytes={bytes} label={kicker} />
-          </CatalogPdfPinch>
-          <button type="button" className="lc-star" onClick={() => setExpanded(true)}>
-            Expand catalog page
-          </button>
+          <CatalogPdfReader bytes={bytes} label={kicker} onExpand={() => setExpanded(true)} />
         </div>
       ) : null}
       {shown.length ? (
