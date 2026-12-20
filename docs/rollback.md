@@ -2,7 +2,11 @@
 
 ## Stayblz TV Horse finder Close
 
-Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. The Stayblz TV Horse finder has a 44px frosted Close button. Close and the search-bar × clear the query and dismiss the finder. A new search or a Did you mean pill replaces the previous Not found yet panel. On a phone, Ask Stayblz AI is compact on `/tv` and the finder leaves room beside it. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
+Added 2026-12-20 on top of main `563561bcea7cebef7691d7b04c6aff3070aa5e39`. The Stayblz TV Horse finder has a 44px frosted Close button. Close and the search-bar × clear the query and dismiss the finder. A new search or a Did you mean pill replaces the previous Not found yet panel. On a phone, Ask Stayblz AI is compact on `/tv` and the finder leaves room beside it. There is no schema. To take it down, revert this pull request. Main before this update is `563561bcea7cebef7691d7b04c6aff3070aa5e39`.
+
+## Hip catalog reader and Sale Photos
+
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. Hip Detail draws the catalog page full-bleed on a phone, with zoom, pinch, and a fullscreen reader. Sale Photos appear above the catalog page only when the hip has photo or walking-video URLs. Sale catalog pagination and the slightly larger app text from that main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
 
 ## Sale catalog pagination and slightly larger text
 
