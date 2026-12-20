@@ -12,6 +12,8 @@ import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { RaceMoneyPills } from "./RaceMoneyPills";
 import AiLaunch from "../../ai/AiLaunch";
 import { usDistance } from "./usDistance";
+import LiveTvPill from "../tv/LiveTvPill";
+import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
 import {
   CODES,
   COUNTRIES,
@@ -359,36 +361,48 @@ function textField(raw: MeetingRace, keys: string[]): string | null {
 
 function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: MeetingRace) => void }) {
   const [expanded, setExpanded] = useState(false);
+  const liveTv = useLiveBroadcasts();
+  const live = liveTv.forTrack(meeting.track ?? meeting.slug);
   const first = clock(meeting.races.find((r) => r.startTime)?.startTime ?? null);
   const listId = `ff-${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
   const code = CODES.find((c) => c.value === meeting.raceCode)?.label;
   const surfaces = [...new Set(meeting.races.map((race) => textField(race, ["surface", "trackSurface", "track_surface"])).filter((value): value is string => !!value))];
   return (
     <div className="sd-card sd-ff-meeting gx-glass">
-      <button
-        type="button"
-        className="sd-ff-meeting-head"
-        aria-expanded={expanded}
-        aria-controls={listId}
-        onClick={() => setExpanded((x) => !x)}
-      >
-        <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
-        <span className="sd-ff-head-row">
+      <div className={`sd-ff-meeting-head${expanded ? " is-open" : ""}`}>
+        <button
+          type="button"
+          className="sd-ff-meeting-toggle"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded((x) => !x)}
+        >
+          <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
           <strong className="sd-title">{meeting.track ?? meeting.slug}</strong>
-          <span className="sd-ff-head-side">
-            {first && <span className="sd-time sd-num">{first}</span>}
+          <span className="sd-facts">
+            {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
+            {code && ` · ${code}`}
+            {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
+          </span>
+          {meeting.abandoned && <span className="sd-pill is-off">Abandoned</span>}
+        </button>
+        <div className="sd-ff-head-side">
+          {live ? <LiveTvPill broadcast={live} className="sd-ff-live" /> : null}
+          {first && <span className="sd-time sd-num">{first}</span>}
+          <button
+            type="button"
+            className="sd-ff-chevron-btn"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            aria-label={expanded ? `Hide ${meeting.track ?? meeting.slug} races` : `Show ${meeting.track ?? meeting.slug} races`}
+            onClick={() => setExpanded((x) => !x)}
+          >
             <span className="sd-ff-chevron" aria-hidden="true">
               <Icon.Right />
             </span>
-          </span>
-        </span>
-        <span className="sd-facts">
-          {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
-          {code && ` · ${code}`}
-          {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
-        </span>
-        {meeting.abandoned && <span className="sd-pill is-off">Abandoned</span>}
-      </button>
+          </button>
+        </div>
+      </div>
       {expanded && (
         <ul className="sd-ff-races" id={listId}>
           {meeting.races.map((r) => (

@@ -34,6 +34,8 @@ import { CHAT_NAME, TEAM_CHAT_NAME } from "./messenger/brand";
 import { PADDOCK_NAME } from "./paddock/brand";
 import { useActiveCall } from "./paddock/engine/store";
 import { VERSION_LABEL, VERSION_TITLE } from "../version";
+import { LiveTvNavMark } from "./tv/LiveTvPill";
+import { useLiveBroadcasts } from "../tv/useLiveBroadcasts";
 import "./updates/updates.css";
 import BottomBarCustomizer from "./BottomBarCustomizer";
 import {
@@ -419,6 +421,7 @@ function LayoutFrame() {
   const navigate = useNavigate();
   const location = useLocation();
   const path = location.pathname;
+  const liveTv = useLiveBroadcasts();
   const [open, setOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
@@ -634,9 +637,11 @@ function LayoutFrame() {
               to={item.to}
               aria-current={active ? "page" : undefined}
               aria-label={
-                navBadge[item.to]
-                  ? `${item.label} (${navBadge[item.to]} unread)`
-                  : item.label
+                item.to === "/tv" && liveTv.anyLive
+                  ? `${item.label} (live)`
+                  : navBadge[item.to]
+                    ? `${item.label} (${navBadge[item.to]} unread)`
+                    : item.label
               }
               title={collapsed ? item.label : undefined}
               className={`${itemClass({ isActive: active })}${"sub" in item && item.sub ? " gx-nav-sub" : ""}`}
@@ -648,6 +653,7 @@ function LayoutFrame() {
                 <span className="gx-soon" aria-hidden="true">Soon</span>
               ) : null}
               {"pro" in item && item.pro ? <span className="cg-nav-pro" aria-hidden="true">PRO</span> : null}
+              {item.to === "/tv" && liveTv.anyLive ? <LiveTvNavMark collapsed={collapsed} /> : null}
               {item.to === "/updates" ? badge(unreadCount) : badge(navBadge[item.to])}
             </Link>
             {extras.map((extra) => {
