@@ -2,7 +2,11 @@
 
 ## Live on Stayblz TV indicators and Today's card
 
-Added 2026-12-20 on top of main `06fcf14c78b731fd724c17917c6a6ab00cd42225`. Overview, Entries & Results, and the Stayblz TV nav item show a live pill only when `GET /api/tv/status` reports that track on air. The pill opens `/tv` on that broadcast. While a track is live, `/tv` shows today's Entries & Results card when that meeting is on file. There is no schema. To take it down, revert this pull request. Main before this update is `06fcf14c78b731fd724c17917c6a6ab00cd42225`.
+Added 2026-12-20 on top of main `06fcf14c78b731fd724c17917c6a6ab00cd42225`, then merged with main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. Overview, Entries & Results, and the Stayblz TV nav item show a live pill only when `GET /api/tv/status` reports that track on air. The pill opens `/tv` on that broadcast. While a track is live, `/tv` shows today's Entries & Results card when that meeting is on file. Sale catalog filters from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `06fcf14c78b731fd724c17917c6a6ab00cd42225`.
+
+## Sale catalog filters
+
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`, then merged with main `06fcf14c78b731fd724c17917c6a6ab00cd42225`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. Hip Detail Sale Photos, the zoomable catalog reader, the Overview column balance, and the Stayblz TV Horse finder Close button from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
 
 ## Stayblz TV Horse finder Close
 
