@@ -448,3 +448,193 @@ test("an unknown-emphasis catalog stays plain and points at the official page", 
   await noOverflow(page);
   await page.screenshot({ path: "/opt/cursor/artifacts/catalog-v3-unknown-390.png", animations: "disabled" });
 });
+
+const SALE = "sale-filter-1";
+
+type CatalogHip = {
+  id: string;
+  hip: string;
+  horse_name: string;
+  sex: string;
+  sire: string;
+  dam: string;
+  damsire: string;
+  coveringSire: string;
+  consignor: string;
+  session: string;
+  foaling_year: number;
+  status: string | null;
+  price: number | null;
+};
+
+function catalogHips(): CatalogHip[] {
+  return Array.from({ length: 45 }, (_, index) => {
+    const hip = index + 1;
+    const pharoah = hip === 3 || hip === 22 || hip === 41;
+    const fawaarek = hip === 4 || hip === 30;
+    return {
+      id: `hip-${hip}`,
+      hip: String(hip),
+      horse_name: `Catalog Horse ${hip}`,
+      sex: hip === 22 || hip === 4 ? "mare" : hip % 3 === 0 ? "filly" : hip % 3 === 1 ? "colt" : "gelding",
+      sire: pharoah ? "American Pharoah" : hip % 2 === 0 ? "Into Mischief" : "Gun Runner",
+      dam: fawaarek ? "Fawaarek" : `Dam ${hip}`,
+      damsire: hip % 5 === 0 ? "Tapit" : "Medaglia d'Oro",
+      coveringSire: hip === 4 || hip === 22 ? "Constitution" : "",
+      consignor: hip % 2 === 0 ? "Taylor Made Sales Agency" : "Lane's End",
+      session: hip <= 24 ? "Session 1" : "Session 2",
+      foaling_year: hip <= 20 ? 2024 : 2023,
+      status: hip === 3 ? "sold" : hip === 22 ? "rna" : hip === 41 ? "out" : null,
+      price: hip === 3 ? 450000 : null,
+    };
+  });
+}
+
+async function mockSaleCatalog(page: Page) {
+  const hips = catalogHips();
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem("stayblz.auction.hipsPageSize", "20");
+  });
+  await page.route("**/api/**", (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true } });
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
+    if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
+    if (path === "/api/auction/sales") {
+      return route.fulfill({
+        json: { sales: [{ id: SALE, name: "Filter Catalog Sale", house: "Keeneland", breed: "thoroughbred", year: 2026, start_date: "2026-09-12", hip_count: hips.length }] },
+      });
+    }
+    if (path === `/api/auction/sales/${SALE}`) {
+      return route.fulfill({
+        json: { sale: { id: SALE, name: "Filter Catalog Sale", house: "Keeneland", breed: "thoroughbred", year: 2026, start_date: "2026-09-12", hip_count: hips.length } },
+      });
+    }
+    if (path === `/api/auction/sales/${SALE}/hips`) {
+      const pageNo = Number(url.searchParams.get("page") ?? "0");
+      const size = Math.min(200, Number(url.searchParams.get("pageSize") ?? "200") || 200);
+      if (size > 200) return route.fulfill({ status: 400, json: { error: "pageSize too large" } });
+      const index = pageNo <= 1 ? 0 : pageNo - 1;
+      const start = index * size;
+      const slice = hips.slice(start, start + size);
+      return route.fulfill({ json: { hips: slice, page: pageNo, pageSize: size, total: hips.length, more: start + size < hips.length } });
+    }
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+}
+
+async function openSaleCatalog(page: Page, width: number) {
+  await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
+  await page.goto(`/auctions/${SALE}`);
+  await expect(page.getByRole("heading", { name: "Filter Catalog Sale", level: 1 })).toBeVisible();
+  await expect(page.getByText("Showing 1–20 of 45")).toBeVisible();
+}
+
+async function openFilters(page: Page) {
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await expect(page.getByRole("dialog", { name: "Filter catalog" })).toBeVisible();
+}
+
+test("sire and dam filters count every hip in the sale, not just the current page", async ({ page }) => {
+  await mockSaleCatalog(page);
+  await openSaleCatalog(page, 1280);
+  await expect(page.locator(".lc-hip")).toHaveCount(20);
+  await expect(page.getByText("Catalog Horse 41")).toHaveCount(0);
+
+  await openFilters(page);
+  const sheet = page.getByRole("dialog", { name: "Filter catalog" });
+  await expect(sheet.getByRole("button", { name: "American Pharoah (3)" })).toBeVisible();
+  await sheet.getByRole("button", { name: "American Pharoah (3)" }).click();
+  await expect(sheet.getByRole("button", { name: "Show 3 hips" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Show 3 hips" }).click();
+  await expect(page.getByText("Showing 1–3 of 3")).toBeVisible();
+  await expect(page.getByText("Catalog Horse 3")).toBeVisible();
+  await expect(page.getByText("Catalog Horse 22")).toBeVisible();
+  await expect(page.getByText("Catalog Horse 41")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Filters · 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sire: American Pharoah ×" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sire: American Pharoah ×" }).click();
+  await expect(page.getByText("Showing 1–20 of 45")).toBeVisible();
+
+  await openFilters(page);
+  await page.getByRole("dialog", { name: "Filter catalog" }).getByPlaceholder("Search dam").fill("Fawaarek");
+  await page.getByRole("dialog", { name: "Filter catalog" }).getByRole("button", { name: "Fawaarek (2)" }).click();
+  await page.getByRole("button", { name: "Show 2 hips" }).click();
+  await expect(page.getByText("Showing 1–2 of 2")).toBeVisible();
+  await expect(page.getByText("Catalog Horse 4")).toBeVisible();
+  await expect(page.getByText("Catalog Horse 30")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Dam: Fawaarek ×" })).toBeVisible();
+  await noOverflow(page);
+});
+
+test("combined catalog filters, chips, and Clear all reset to page 1", async ({ page }) => {
+  await mockSaleCatalog(page);
+  await openSaleCatalog(page, 768);
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByText("Page 2 of 3")).toBeVisible();
+
+  await openFilters(page);
+  const sheet = page.getByRole("dialog", { name: "Filter catalog" });
+  await sheet.getByRole("button", { name: "American Pharoah (3)" }).click();
+  await sheet.getByRole("button", { name: "Mare", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: "Show 1 hip" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Show 1 hip" }).click();
+  await expect(page.getByText("Showing 1–1 of 1")).toBeVisible();
+  await expect(page.getByText("Page 1 of 1")).toBeVisible();
+  await expect(page.getByText("Catalog Horse 22")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Filters · 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sire: American Pharoah ×" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sex: Mare ×" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(page.getByText("Showing 1–20 of 45")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sire: American Pharoah ×" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Filters$/ })).toBeVisible();
+  await expect(page.locator("select")).toHaveCount(0);
+  await noOverflow(page);
+});
+
+test("sale catalog filters stay usable at 390px with no sideways overflow", async ({ page }) => {
+  await mockSaleCatalog(page);
+  await mkdir("/opt/cursor/artifacts", { recursive: true });
+  await openSaleCatalog(page, 390);
+  await expect(page.getByLabel("Search hips")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Shortlist (0)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sort: Hip #" })).toBeVisible();
+  await noOverflow(page);
+
+  await openFilters(page);
+  const sheet = page.getByRole("dialog", { name: "Filter catalog" });
+  await expect(sheet.getByRole("button", { name: "American Pharoah (3)" })).toBeVisible();
+  await expect(sheet.getByText("Broodmare Sire")).toBeVisible();
+  await expect(sheet.getByText("Covering Sire")).toBeVisible();
+  await sheet.getByRole("button", { name: "American Pharoah (3)" }).click();
+  await expect(sheet.getByRole("button", { name: "Show 3 hips" })).toBeVisible();
+  const show = sheet.getByRole("button", { name: "Show 3 hips" });
+  const box = await show.boundingBox();
+  expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  await noOverflow(page);
+  await page.screenshot({ path: "/opt/cursor/artifacts/sale-catalog-filters-390.png", animations: "disabled" });
+  await show.click();
+  await expect(page.getByRole("button", { name: "Sire: American Pharoah ×" })).toBeVisible();
+  await expect(page.getByText("Catalog Horse 41")).toBeVisible();
+  await page.getByLabel("Search hips").fill("Horse 41");
+  await expect(page.getByRole("button", { name: "Clear search" })).toBeVisible();
+  await expect(page.getByText("Showing 1–1 of 1")).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(page.getByText("Showing 1–3 of 3")).toBeVisible();
+  await noOverflow(page);
+
+  await page.getByRole("button", { name: "Star" }).first().click();
+  await expect(page.getByRole("button", { name: "Shortlist (1)" })).toBeVisible();
+  await page.locator(".lc-hip-main").first().click();
+  await expect(page.getByRole("dialog", { name: /Catalog Horse/ })).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await noOverflow(page);
+});
