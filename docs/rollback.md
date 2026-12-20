@@ -2,7 +2,11 @@
 
 ## Sale catalog filters
 
-Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`, then merged with main `563561bcea7cebef7691d7b04c6aff3070aa5e39`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. Hip Detail Sale Photos and the zoomable catalog reader from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`, then merged with main `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. Hip Detail Sale Photos, the zoomable catalog reader, and the Overview column balance from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
+
+## Overview column balance and Getting started
+
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. Overview places Getting started first, as a full-width card, until the member dismisses it. On desktop the live stage cards sit in two even columns, so Stakes ahead, Claim Game, and the other Overview cards fill the space under Next stakes race. Phones and tablets keep one stacked column. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
 
 ## Hip catalog reader and Sale Photos
 

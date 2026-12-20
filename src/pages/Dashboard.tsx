@@ -357,6 +357,7 @@ export default function Dashboard() {
 
   return (
     <div className="gd">
+      <GettingStarted />
       <DashboardStage
         user={user}
         featured={featured}
@@ -367,7 +368,6 @@ export default function Dashboard() {
         version={version}
         onRace={openRace}
       />
-      <GettingStarted />
 
       {/* ---------- Toolbar ---------- */}
       <div className="gd-toolbar gx-glass">
