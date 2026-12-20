@@ -506,7 +506,8 @@
 .tvg-live-list button[aria-pressed="true"] { background: var(--gx-accent-soft); border-color: color-mix(in srgb, var(--gx-accent) 40%, transparent); }
 .tvg-live-list .tvg-dot { flex: none; background: var(--tvg-live-ink); }
 .tvg-live-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.tvg-live-text strong { font-size: 0.86rem; font-weight: 700; }
+.tvg-live-text strong { font-size: 0.86rem; font-weight: 700; white-space: normal; overflow-wrap: normal; }
+.tvg-live-line { display: block; }
 .tvg-live-text small { font-size: 0.74rem; color: var(--gx-muted); white-space: normal; overflow: visible; text-overflow: unset; overflow-wrap: break-word; }
 .tvg-nowrap { white-space: nowrap; }
 .tvg-live-viewers { flex: none; font-family: var(--gx-mono); font-size: 0.7rem; color: var(--gx-muted); }
@@ -1052,8 +1053,17 @@
 }
 .tvg-play svg { width: 20px; height: 20px; margin-left: 2px; }
 .tvg-thumb:hover .tvg-play { transform: scale(1.1); }
-.tvg-thumb-top { position: absolute; top: 10px; left: 10px; right: 62px; display: flex; gap: 6px; flex-wrap: wrap; }
+.tvg-thumb-top { position: absolute; top: 10px; left: 10px; right: 62px; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 72px); }
 .tvg-thumb-top .tvg-chip { background: rgba(0, 0, 0, 0.5); color: #fff; border-color: rgba(255, 255, 255, 0.15); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.tvg-thumb-top .tvg-chip-channel {
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  padding: 4px 10px;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.25;
+}
 .tvg-thumb-top .tvg-chip.is-grade { color: #2a1d00; background: linear-gradient(135deg, #f7d774, #d8a630); }
 .tvg-duration {
   position: absolute;
@@ -1079,7 +1089,7 @@
   color: var(--gx-accent);
   background: var(--gx-accent-soft);
 }
-.tvg-meta { font-size: 0.76rem; color: var(--gx-muted); }
+.tvg-meta { font-size: 0.76rem; color: var(--gx-muted); white-space: normal; overflow-wrap: break-word; }
 .tvg-winner { display: flex; align-items: center; gap: 6px; font-size: 0.84rem; color: var(--gx-warn); }
 .tvg-winner strong { color: var(--gx-text); }
 .tvg-winner small { color: var(--gx-muted); }

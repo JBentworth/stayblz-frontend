@@ -96,6 +96,19 @@ function different(value: string | null | undefined, other: string | null | unde
   return text;
 }
 
+/** Break a long track name so a wrap does not leave one word alone. */
+function wrapTrackName(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 4) return name;
+  const split = Math.max(2, Math.min(words.length - 2, Math.floor(words.length / 2)));
+  return (
+    <>
+      <span className="tvg-live-line">{words.slice(0, split).join(" ")}</span>{" "}
+      <span className="tvg-live-line">{words.slice(split).join(" ")}</span>
+    </>
+  );
+}
+
 /** Keep a track name or race label together when a Live now line wraps. */
 function keepPlaceTogether(text: string, place?: string | null) {
   const value = text.trim();
@@ -910,7 +923,7 @@ export default function StayblzTV() {
                     <button type="button" aria-pressed={x.id === current?.id} onClick={() => setParam({ live: x.id, watch: "" })}>
                       <span className="tvg-dot" aria-hidden="true" />
                       <span className="tvg-live-text">
-                        <strong>{x.name}</strong>
+                        <strong>{wrapTrackName(x.name)}</strong>
                         <small>{keepPlaceTogether(different(x.track, x.name) || different(x.title, x.name), x.track || x.name)}</small>
                       </span>
                       {x.viewers !== null && <small className="tvg-live-viewers">{watchers(x.viewers)}</small>}
@@ -1432,7 +1445,7 @@ function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVi
         onPlay={onWatch}
         top={(
           <>
-            <span className="tvg-chip">{channel}</span>
+            <span className="tvg-chip tvg-chip-channel">{channel}</span>
             {v.kind === "card" && <span className="tvg-chip is-grade">Full card</span>}
             {v.kind === "race" && <span className="tvg-chip">Race replay</span>}
             {v.kind === "preview" && <span className="tvg-chip">Preview</span>}
@@ -1445,7 +1458,7 @@ function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVi
           {v.races !== null && <span className="tvg-race-no">{v.races} races</span>}
         </div>
         <p className="tvg-meta">
-          {broadcastDate(v)} · YouTube
+          {broadcastDate(v)} · <span className="tvg-nowrap">YouTube</span>
         </p>
         {v.highlight ? (
           <p className="tvg-winner tvg-yt-note">
