@@ -16,7 +16,7 @@
 .ws-home-id { min-width: 0; flex: 1 1 220px; }
 .ws-kicker {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -45,7 +45,7 @@
   border-radius: 999px;
   background: var(--gx-accent-soft);
   color: var(--gx-text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -98,7 +98,7 @@
 }
 .ws-kpi-label {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -107,7 +107,7 @@
 .ws-kpi strong {
   display: block;
   margin: 8px 0 4px;
-  font-size: 28px;
+  font-size: 30px;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -183,7 +183,7 @@
   min-width: 64px;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;

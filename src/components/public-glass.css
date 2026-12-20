@@ -23,7 +23,7 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--gx-bg);
   color: var(--gx-text);
-  font: 15px/1.55 "Archivo", system-ui, sans-serif;
+  font: 16px/1.55 "Archivo", system-ui, sans-serif;
 }
 :root .gx-public ::selection {
   background: var(--gx-accent-soft);
@@ -45,7 +45,7 @@
 }
 :root .gx-public .ld-kicker {
   font-family: var(--gx-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.16em;
   color: var(--gx-accent);
@@ -97,7 +97,7 @@
   padding: 0 12px;
   border-radius: 999px;
   color: var(--gx-text-2);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
@@ -149,7 +149,7 @@
   gap: 10px;
   border-radius: 999px;
   border: 1px solid transparent;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0;
   justify-content: center;
@@ -186,7 +186,7 @@
 :root .gx-public .ld-header-account .ld-button {
   min-height: 40px;
   padding: 0 16px;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 /* ---------- Development notice inside public pages ---------- */
@@ -223,7 +223,7 @@
   color: transparent;
 }
 :root .gx-public .ld-public-footer-top nav {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--gx-text-2);
 }
 :root .gx-public .ld-public-footer a:hover {
@@ -233,7 +233,7 @@
   align-items: center;
   border-top: 1px solid var(--gx-border);
   color: var(--gx-muted);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0;
 }
 :root .gx-public .pg-preview-pill {
@@ -242,7 +242,7 @@
   background: var(--gx-accent-soft);
   color: var(--gx-accent);
   font-family: var(--gx-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -267,7 +267,7 @@
 }
 :root .gx-public .ld-confirm-home {
   color: var(--gx-text-2) !important;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 :root .gx-public .ld-confirm-home:hover {
@@ -316,7 +316,7 @@
 }
 :root .gx-public .ld-confirm-card .ld-field {
   color: var(--gx-text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 :root .gx-public .ld-confirm-card .ld-field input {
@@ -325,7 +325,7 @@
   border-radius: 12px;
   background: var(--gx-field-strong);
   color: var(--gx-text);
-  font-size: 15px;
+  font-size: 16px;
 }
 :root .gx-public .ld-confirm-card .ld-field input:focus {
   border-color: var(--gx-accent);
@@ -375,7 +375,7 @@
   }
   :root .gx-public .pg-link {
     padding: 0 9px;
-    font-size: 13px;
+    font-size: 14px;
   }
   :root .gx-public .pg-theme {
     width: 52px;
@@ -389,7 +389,7 @@
   }
   :root .gx-public .ld-header-account .ld-button {
     padding: 0 12px;
-    font-size: 13px;
+    font-size: 14px;
   }
   :root .gx-public .ld-header-continue {
     max-width: none;

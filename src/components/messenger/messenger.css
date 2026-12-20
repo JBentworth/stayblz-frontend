@@ -183,7 +183,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   background: transparent;
   color: var(--mx-muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 700;
   cursor: pointer;
   transition: color 0.15s ease;
@@ -231,7 +231,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   background: transparent;
   padding: 0;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--mx-ink);
   outline: none;
   box-shadow: none;
@@ -264,7 +264,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   background: var(--mx-field);
   color: var(--mx-ink-2);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   white-space: nowrap;
   cursor: pointer;
@@ -300,18 +300,18 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   border-radius: 999px;
   background: linear-gradient(135deg, var(--mx-accent), var(--mx-accent-2));
   color: var(--gx-accent-ink, #fff);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 .mx-list-note {
   margin: 0 18px 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--mx-muted);
 }
 .mx-list-label {
   margin: 12px 22px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -339,7 +339,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   padding: 6px 2px;
   border-radius: 14px;
   color: var(--mx-ink-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
   transition: background-color 0.15s ease, transform 0.15s var(--mx-ease);
@@ -410,7 +410,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 .mx-item-flag {
@@ -423,12 +423,12 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mx-muted);
 }
 .mx-item-time {
   flex: none;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--mx-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -504,7 +504,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   gap: 8px;
   padding: 32px 22px;
   text-align: center;
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--mx-muted);
 }
 .mx-empty .btn {
@@ -522,7 +522,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   background: var(--mx-accent-soft);
 }
 .mx-empty-title {
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.01em;
   color: var(--mx-ink);
@@ -535,7 +535,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   gap: 10px;
   padding: 24px;
   text-align: center;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--mx-muted);
 }
 .mx-pick-art {
@@ -549,7 +549,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   50% { transform: translateY(-6px); }
 }
 .mx-pick-chat .mx-empty-title {
-  font-size: 24px;
+  font-size: 26px;
 }
 .mx-pick-chat .btn {
   width: auto;
@@ -605,7 +605,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   border: 1px solid color-mix(in srgb, var(--mx-accent) 30%, transparent);
   background: var(--mx-accent-soft);
   border-radius: 14px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.45;
   animation: mx-rise 0.28s var(--mx-ease) both;
 }
@@ -656,10 +656,10 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   width: auto;
   gap: 7px;
   padding: 8px 14px;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 .mx-hint {
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   color: var(--mx-muted);
 }
@@ -673,7 +673,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   border-radius: 999px;
   background: var(--mx-accent-soft);
   color: var(--mx-accent);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   vertical-align: middle;
 }
@@ -690,7 +690,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   color: #f1f5f9;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   box-shadow: 0 16px 34px -14px rgba(0, 0, 0, 0.6);
   animation: mx-toast-in 0.26s var(--mx-ease) both;
@@ -718,14 +718,14 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   display: grid;
 }
 .mx-person-name {
-  font-size: 14.5px;
+  font-size: 15.5px;
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .mx-person-sub {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--mx-muted);
 }
 .mx-person-actions {
@@ -745,7 +745,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   background: var(--mx-field);
   color: var(--mx-ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;

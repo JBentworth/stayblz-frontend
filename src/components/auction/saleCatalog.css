@@ -161,7 +161,7 @@
 
 .sc-unknown {
   margin: 0 0 8px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.35;
   color: rgba(17, 17, 17, 0.72);
 }
@@ -174,7 +174,7 @@
   background: #fff;
   color: #111;
   font-family: Helvetica, Arial, "Nimbus Sans", sans-serif;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.32;
   overflow-wrap: anywhere;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 10px 28px rgba(15, 23, 42, 0.08);
@@ -264,7 +264,7 @@
 .sc-sheet-mark .ld-brand-symbol { width: 18px; height: 18px; flex: none; }
 .sc-sheet-mark .sc-word {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.16em;
   line-height: 1;
@@ -286,7 +286,7 @@
     "title title title";
 }
 .sc-hip-left { grid-area: hipL; justify-self: start; text-align: left; }
-.sc-title-book { margin-top: 0; font-size: 18px; }
+.sc-title-book { margin-top: 0; font-size: 19px; }
 .sc-built .sc-reg { display: block; font-weight: 650; font-size: 0.86em; }
 @media (max-width: 767px) {
   .sc-hip-left { display: none; }
@@ -308,12 +308,12 @@
   grid-area: title;
   margin: 8px 0 6px;
   text-align: center;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
   letter-spacing: 0;
 }
 .sc-title h1 { margin: 0; font: inherit; font-weight: 800; }
-.sc-title-book { margin: 2px 0 0; font-size: 18px; font-weight: 800; }
+.sc-title-book { margin: 2px 0 0; font-size: 19px; font-weight: 800; }
 
 .sc-stack { display: none; }
 
@@ -334,7 +334,7 @@
   max-width: 100%;
   column-gap: 0;
   align-items: stretch;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 14px;
 }
@@ -431,7 +431,7 @@
 .sc-foot p { margin: 0; font-weight: 700; }
 .sc-foot .sc-site {
   justify-self: center;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 400;
   letter-spacing: 0.02em;
   color: rgba(17, 17, 17, 0.45);
@@ -501,7 +501,7 @@
   gap: 2px 8px;
   margin: 0 0 6px;
   color: #111;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 450;
   line-height: 1.35;
 }
@@ -516,7 +516,7 @@
   text-underline-offset: 2px;
 }
 @media (max-width: 767px) {
-  .sc-provenance { margin: 2px 0 0; font-size: 10px; line-height: 1.2; }
+  .sc-provenance { margin: 2px 0 0; font-size: 11px; line-height: 1.2; }
 }
 .sc-stack { display: none; }
 .sc-join { display: flex; align-items: stretch; gap: 4px; }
@@ -719,7 +719,7 @@ a.sc-entry-name {
   background: #e7eef0;
   color: #111;
   font-family: Helvetica, Arial, "Nimbus Sans", sans-serif;
-  font-size: 30px;
+  font-size: 32px;
   line-height: 1.35;
   overflow: hidden;
 }
@@ -730,8 +730,8 @@ a.sc-entry-name {
   width: 100%;
 }
 .sc-export-strip .ld-brand-symbol { width: 42px; height: 42px; flex: none; }
-.sc-export-strip .sc-word { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: 0.14em; }
-.sc-export-sale { margin: 2px 0 0; font-size: 22px; font-weight: 600; }
+.sc-export-strip .sc-word { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: 0.14em; }
+.sc-export-sale { margin: 2px 0 0; font-size: 23px; font-weight: 600; }
 .sc-export-sheet {
   width: 100%;
   box-sizing: border-box;
@@ -743,13 +743,13 @@ a.sc-entry-name {
 .sc-export .sc-id { gap: 2px 16px; }
 .sc-export .sc-sheet-mark { margin: 0 0 8px; color: rgba(17, 17, 17, 0.6); }
 .sc-export .sc-sheet-mark .ld-brand-symbol { width: 36px; height: 36px; }
-.sc-export .sc-sheet-mark .sc-word { font-size: 22px; letter-spacing: 0.16em; font-weight: 700; }
-.sc-export .sc-barn { font-weight: 700; font-size: 28px; }
-.sc-export .sc-hipno span { font-size: 18px; font-weight: 700; letter-spacing: 0.06em; }
-.sc-export .sc-hipno strong { font-size: 72px; line-height: 0.9; font-weight: 800; }
-.sc-export .sc-consignor { text-align: center; font-weight: 700; font-size: 28px; }
-.sc-export .sc-title { font-size: 40px; margin: 8px 0 12px; text-align: center; font-weight: 800; }
-.sc-export .sc-stack { display: block !important; margin: 8px 0 16px; font-size: 28px; line-height: 1.25; }
+.sc-export .sc-sheet-mark .sc-word { font-size: 23px; letter-spacing: 0.16em; font-weight: 700; }
+.sc-export .sc-barn { font-weight: 700; font-size: 30px; }
+.sc-export .sc-hipno span { font-size: 19px; font-weight: 700; letter-spacing: 0.06em; }
+.sc-export .sc-hipno strong { font-size: 76px; line-height: 0.9; font-weight: 800; }
+.sc-export .sc-consignor { text-align: center; font-weight: 700; font-size: 30px; }
+.sc-export .sc-title { font-size: 42px; margin: 8px 0 12px; text-align: center; font-weight: 800; }
+.sc-export .sc-stack { display: block !important; margin: 8px 0 16px; font-size: 30px; line-height: 1.25; }
 .sc-export .sc-ped-scroll { display: none !important; }
 .sc-export .sc-ped-subject { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; }
 .sc-export .sc-ped-subject strong { font-weight: 700; }
@@ -757,24 +757,24 @@ a.sc-entry-name {
 .sc-export .sc-side { margin: 0 0 8px; }
 .sc-export .sc-side-kicker {
   margin: 0;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   line-height: 1.2;
 }
-.sc-export .sc-side-root { display: flex; flex-direction: column; align-items: flex-start; margin: 0; font-weight: 700; font-size: 28px; line-height: 1.25; }
+.sc-export .sc-side-root { display: flex; flex-direction: column; align-items: flex-start; margin: 0; font-weight: 700; font-size: 30px; line-height: 1.25; }
 .sc-export .sc-side-name { display: block; line-height: 1.25; }
-.sc-export .sc-ped-year { display: block; font-weight: 400; font-size: 24px; line-height: 1.3; margin-top: 6px; }
+.sc-export .sc-ped-year { display: block; font-weight: 400; font-size: 26px; line-height: 1.3; margin-top: 6px; }
 .sc-export .sc-side-kids { margin: 4px 0 0; padding-left: 16px; border-left: 2px solid #222; }
-.sc-export .sc-side-kids p { margin: 0; font-size: 26px; line-height: 1.3; }
+.sc-export .sc-side-kids p { margin: 0; font-size: 28px; line-height: 1.3; }
 .sc-export .sc-side-mid { font-weight: 700; }
 .sc-export .sc-side-greats { font-weight: 400; color: #444; }
 .sc-export .sc-sire {
   display: block;
   max-height: calc(1.35em * 4);
   overflow: hidden;
-  font-size: 28px;
+  font-size: 30px;
   line-height: 1.35;
   font-weight: 700;
   text-align: left;
@@ -790,10 +790,10 @@ a.sc-entry-name {
   line-height: 1.35;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff 32%);
 }
-.sc-export .sc-dam-block h2 { margin: 10px 0 4px; font-size: 28px; font-weight: 700; }
+.sc-export .sc-dam-block h2 { margin: 10px 0 4px; font-size: 30px; font-weight: 700; }
 .sc-export .sc-gutter { border-left: 2px solid #222; padding-left: 14px; }
-.sc-export .sc-foot { margin-top: 16px; font-size: 22px; }
-.sc-export .sc-site { font-size: 18px; font-weight: 400; color: rgba(17, 17, 17, 0.45); }
+.sc-export .sc-foot { margin-top: 16px; font-size: 23px; }
+.sc-export .sc-site { font-size: 19px; font-weight: 400; color: rgba(17, 17, 17, 0.45); }
 
 .sc-notice { margin: 8px 0 0; }
 
@@ -808,7 +808,7 @@ a.sc-entry-name {
       "title title";
   }
   .sc-paper { padding: 22px 28px 26px; }
-  .sc-title { font-size: 18px; }
+  .sc-title { font-size: 19px; }
   .sc-ped { width: 100%; }
   .sc-stack { display: none; }
   .sc-overflow { display: block; }
@@ -825,18 +825,18 @@ a.sc-entry-name {
   .sc-page { padding: 0 12px 8px; max-width: none; gap: 4px; }
   .sc-brand { margin: 0; gap: 6px; }
   .sc-brand > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-  .sc-brand .sc-sale { margin: 0; font-size: 12px; }
+  .sc-brand .sc-sale { margin: 0; font-size: 13px; }
   .sc-id { gap: 0 8px; }
   .sc-sheet-mark { margin: 0 0 2px; }
   .sc-flags { display: flex; flex-wrap: wrap; gap: 0 8px; }
-  .sc-paper .sc-foot { margin-top: 4px; font-size: 11px; line-height: 1.2; }
+  .sc-paper .sc-foot { margin-top: 4px; font-size: 12px; line-height: 1.2; }
   .sc-flags p { white-space: nowrap; }
-  .sc-paper { padding: 14px 12px 16px; font-size: 13px; line-height: 1.35; }
+  .sc-paper { padding: 14px 12px 16px; font-size: 14px; line-height: 1.35; }
   .sc-sire, .sc-runs { text-align: left; }
   .sc-ped-scroll { display: none; }
   .sc-note-top { display: none !important; }
   .sc-result-top { display: none !important; }
-  .sc-under { display: block; margin: 2px 0 0; font-size: 12px; line-height: 1.2; color: var(--gx-muted, #5c6570); }
+  .sc-under { display: block; margin: 2px 0 0; font-size: 13px; line-height: 1.2; color: var(--gx-muted, #5c6570); }
   .sc-later { display: none; }
   .sc-family { display: block; margin-top: 8px; border-radius: 14px; padding: 0 12px; box-sizing: border-box; }
   .sc-family summary {
@@ -858,7 +858,7 @@ a.sc-entry-name {
     transform: translateY(-50%);
     color: var(--gx-accent, #0d9f74);
     font-weight: 700;
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1;
   }
   .sc-family[open] .sc-chevron { transform: rotate(225deg); margin-top: 3px; }
@@ -868,7 +868,7 @@ a.sc-entry-name {
     overflow-wrap: anywhere;
     padding: 4px 0 12px;
     font-family: Helvetica, Arial, "Nimbus Sans", sans-serif;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.35;
     color: #111;
   }
@@ -881,9 +881,9 @@ a.sc-entry-name {
     overflow-wrap: anywhere;
   }
   .sc-paper { padding: 4px 10px 4px; }
-  .sc-hipno strong { font-size: 40px; line-height: 1; }
-  .sc-title { font-size: 16px; margin: 4px 0; }
-  .sc-stack { display: block; margin: 2px 0 2px; font-size: 12px; line-height: 1.15; }
+  .sc-hipno strong { font-size: 42px; line-height: 1; }
+  .sc-title { font-size: 17px; margin: 4px 0; }
+  .sc-stack { display: block; margin: 2px 0 2px; font-size: 13px; line-height: 1.15; }
   .sc-paper .sc-sire {
     display: -webkit-box;
     -webkit-line-clamp: 4;
@@ -897,16 +897,16 @@ a.sc-entry-name {
   .sc-ped-subject strong { font-weight: 700; }
   .sc-ped-subject span { display: block; font-weight: 400; }
   .sc-side { margin: 0 0 8px; }
-  .sc-side-kicker { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-  .sc-side-root { display: flex; flex-direction: column; align-items: flex-start; margin: 0; font-weight: 700; font-size: 12px; line-height: 1.25; }
-  .sc-side-root .sc-ped-year { display: block; font-weight: 400; font-size: 12px; line-height: 1.2; margin-top: 0; }
+  .sc-side-kicker { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .sc-side-root { display: flex; flex-direction: column; align-items: flex-start; margin: 0; font-weight: 700; font-size: 13px; line-height: 1.25; }
+  .sc-side-root .sc-ped-year { display: block; font-weight: 400; font-size: 13px; line-height: 1.2; margin-top: 0; }
   .sc-side-kids { margin: 2px 0 0; padding-left: 8px; border-left: 1px solid #222; }
-  .sc-side-kids p { margin: 0; font-size: 12px; line-height: 1.25; }
+  .sc-side-kids p { margin: 0; font-size: 13px; line-height: 1.25; }
   .sc-side-mid { font-weight: 700; }
   .sc-side-greats { font-weight: 400; color: #444; }
   .sc-gen {
     margin: 7px 0 0;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -916,7 +916,7 @@ a.sc-entry-name {
     min-height: 0;
     display: flex;
     padding: 1px 0;
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.25;
   }
   .sc-stack-rule {
@@ -941,7 +941,7 @@ a.sc-entry-name {
     border-radius: 999px;
     background: color-mix(in srgb, var(--gx-accent, #0d9f74) 22%, transparent);
     color: var(--gx-accent, #0d9f74);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.04em;
     line-height: 1.4;
@@ -995,7 +995,7 @@ a.sc-entry-name {
     width: auto;
     flex: 1 1 0;
     padding: 0 6px;
-    font-size: 13px;
+    font-size: 14px;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1483,7 +1483,7 @@ a.sc-entry-name {
 
 /* Stayblz sheet: body size, full contrast, straight brackets, one Back control. */
 .sc-built .sc-paper {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.45;
   color: #111;
   background: #fff;
@@ -1502,14 +1502,14 @@ a.sc-entry-name {
   color: #111;
   opacity: 1;
 }
-.sc-built .sc-title { font-size: 22px; }
+.sc-built .sc-title { font-size: 23px; }
 .sc-built .sc-built-block h2,
-.sc-built .sc-sources h2 { font-size: 18px; color: #111; }
+.sc-built .sc-sources h2 { font-size: 19px; color: #111; }
 /* A glass card, not the white paper: it keeps the theme's own text colour. */
-.sc-built .sc-built-sales h2 { font-size: 18px; }
+.sc-built .sc-built-sales h2 { font-size: 19px; }
 .sc-built .sc-missing { color: #5c6570; }
 .sc-built .sc-ped {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.25;
   grid-template-columns: 9rem 22px minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 1.05fr);
   grid-template-rows: repeat(8, 24px);
@@ -1518,7 +1518,7 @@ a.sc-entry-name {
 .sc-built .sc-brace { color: #111; }
 .sc-built .sc-built-block h2 {
   margin: 8px 0 2px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.25;
   break-after: avoid;
@@ -1590,23 +1590,23 @@ a.sc-entry-name {
   .sc-built .sc-ped-cue {
     display: block;
     margin: 0 0 4px;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.3;
     color: #5c6570;
   }
   .sc-built .sc-ped {
     width: max-content;
     min-width: 100%;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.2;
     grid-template-columns: 4.6rem 12px minmax(4.2rem, 1fr) 12px minmax(4.2rem, 1fr) 12px minmax(4.6rem, 1.05fr);
     grid-template-rows: repeat(8, 20px);
   }
-  .sc-built .sc-paper { font-size: 13px; }
-  .sc-built .sc-title { font-size: 18px; }
-  .sc-built .sc-built-block h2 { font-size: 13px; }
+  .sc-built .sc-paper { font-size: 14px; }
+  .sc-built .sc-title { font-size: 19px; }
+  .sc-built .sc-built-block h2 { font-size: 14px; }
   .sc-built .sc-sources h2,
-  .sc-built .sc-built-sales h2 { font-size: 16px; }
+  .sc-built .sc-built-sales h2 { font-size: 17px; }
   .sc-built .sc-hang { padding-left: 0.9em; text-indent: -0.9em; }
   .sc-built .sc-foal { margin-left: 0.9em; padding-left: 0.7em; text-indent: -0.7em; }
   .sc-built .sc-foal::before { left: 0.26em; }
@@ -1647,7 +1647,7 @@ a.sc-entry-name {
   border-radius: 12px;
   background: #f3f6f4;
   color: #111;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -1738,7 +1738,7 @@ a.sc-entry-name {
 }
 .sc-built .sc-provenance {
   margin: 0.85em 0 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
   font-weight: 400;
   color: #111;

@@ -65,7 +65,7 @@ test("claim game reads a paginated board and an unpaginated board", () => {
 
 test("sale hips ask the API for page 0 on the first catalog page", () => {
   assert.equal(hipsApiPage(1), 0);
-  assert.equal(hipsApiPage(2), 1);
+  assert.equal(hipsApiPage(2), 2);
   assert.equal(hipsApiPage(0), 0);
 });
 

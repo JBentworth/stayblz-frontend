@@ -24,13 +24,13 @@
 }
 .mx-info-hero h2 {
   margin-top: 8px;
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
 .mx-info-hero p {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--mx-muted);
 }
 .mx-info-hero .mx-info-muted {
@@ -52,7 +52,7 @@
   background: none;
   color: var(--mx-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -94,7 +94,7 @@
   background: transparent;
   color: var(--mx-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 750;
   text-align: left;
   cursor: pointer;
@@ -144,7 +144,7 @@
   background: var(--mx-field-strong);
   color: var(--mx-ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
 }
 .mx-info .mx-field select:focus,
 .mx-info .mx-info-invite input:focus {
@@ -163,7 +163,7 @@
   display: grid;
   gap: 6px;
   margin-top: 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .mx-action-row {
   display: flex;
@@ -177,7 +177,7 @@
   background: transparent;
   color: var(--mx-ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 550;
   text-align: left;
   cursor: pointer;
@@ -207,7 +207,7 @@
   line-height: 1.25;
 }
 .mx-action-text small {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--mx-muted);
 }
@@ -221,7 +221,7 @@
   border-radius: 999px;
   background: var(--mx-accent-soft);
   color: var(--mx-accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
 }
 .mx-members li {
@@ -233,7 +233,7 @@
   font-weight: 600;
 }
 .mx-members small {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--mx-muted);
 }
@@ -252,7 +252,7 @@
   padding: 10px 10px 4px;
 }
 .mx-info-subhead h3 {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
 }
 .mx-info-tabs {
@@ -282,7 +282,7 @@
 .mx-media-grid .mx-video-meta {
   right: 4px;
   bottom: 4px;
-  font-size: 10px;
+  font-size: 11px;
 }
 .mx-media-grid .mx-video-play {
   width: 36px;
@@ -312,7 +312,7 @@
   color: var(--mx-ink);
 }
 .mx-info-voice small {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--mx-muted);
 }
 .mx-info-links li {
@@ -342,7 +342,7 @@
   display: grid;
 }
 .mx-link-text a {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--mx-ink);
   text-decoration: none;
@@ -351,7 +351,7 @@
   text-decoration: underline;
 }
 .mx-link-text small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--mx-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -392,7 +392,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 550;
   text-align: left;
   cursor: pointer;
@@ -429,7 +429,7 @@
 .mx-menu-section {
   margin: 8px 10px 2px;
   min-height: 1px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 750;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -461,7 +461,7 @@
 .mx-field {
   display: grid;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 .mx-field .ld-label span {
@@ -530,7 +530,7 @@
   padding: 3px 4px 3px 6px;
   border-radius: 999px;
   background: var(--mx-accent-soft);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   animation: mx-pop 0.25s var(--mx-ease) both;
 }
@@ -551,7 +551,7 @@
   border-left: 3px solid var(--mx-accent);
   border-radius: 8px;
   background: var(--mx-field);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mx-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -559,7 +559,7 @@
 }
 .mx-details-h {
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 750;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -576,10 +576,10 @@
 .mx-toggle span {
   display: grid;
   gap: 2px;
-  font-size: 14px;
+  font-size: 15px;
 }
 .mx-toggle small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--mx-muted);
   line-height: 1.45;
 }
@@ -628,7 +628,7 @@
   align-items: center;
   gap: 10px;
   min-height: 40px;
-  font-size: 14px;
+  font-size: 15px;
 }
 .mx-rows li > span:not(.mx-av) {
   flex: 1;
@@ -657,7 +657,7 @@
   align-items: center;
   gap: 6px;
   min-height: 40px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .mx-about ul {
   margin: 10px 0;
@@ -680,7 +680,7 @@
   padding: 0 12px;
   border-radius: 12px;
   border: 1px solid var(--mx-line);
-  font-size: 14.5px;
+  font-size: 15.5px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease;
@@ -720,12 +720,12 @@
 }
 .mx-remove-mine {
   justify-self: start;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .mx-reactor-emoji {
   flex: none;
-  font-size: 22px;
+  font-size: 23px;
 }
 
 /* Pinned messages */
@@ -760,11 +760,11 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .mx-pinned-head small {
   color: var(--mx-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .mx-pinned-photo .mx-photo {
   width: min(320px, 100%);
@@ -778,7 +778,7 @@
   background: var(--mx-theirs);
   color: var(--mx-ink);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 15.5px;
   text-align: left;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -798,7 +798,7 @@
 .mx-sheet-preview {
   max-height: 3.2em;
   overflow: hidden;
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--mx-muted);
   text-align: center;
 }
@@ -819,7 +819,7 @@
 }
 .mx-sheet-actions .mx-action-row {
   min-height: 48px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 /* ————— Photo viewer ————— */

@@ -17,7 +17,7 @@
   background: none;
   border: 0;
   border-bottom: 3px solid transparent;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ws-muted);
   text-decoration: none;
 }
@@ -40,7 +40,7 @@
   margin: 10px 0;
 }
 .mr-intro p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ws-muted);
   line-height: 1.8;
 }
@@ -63,10 +63,10 @@
   border: 1px solid var(--ws-line);
   background: var(--ws-paper);
   color: var(--ws-ink);
-  font-size: 16px;
+  font-size: 17px;
 }
 .mr-follow-count {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ws-muted);
   margin: 12px 0;
 }
@@ -87,13 +87,13 @@
 }
 .mr-follow-list strong {
   display: block;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   color: var(--ws-green);
 }
 .mr-follow-list p {
   color: var(--ws-muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   margin-top: 5px;
 }
@@ -116,7 +116,7 @@
 }
 .mr-empty p {
   max-width: 570px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.8;
   color: var(--ws-muted);
 }
@@ -140,7 +140,7 @@
   flex-direction: column;
   gap: 8px;
   margin: 18px 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .mr-note-editor :is(input, textarea),
 .mr-conversation-invites input {
@@ -151,7 +151,7 @@
   background: var(--ws-bg);
   color: var(--ws-ink);
   font:
-    16px/1.6 "Archivo",
+    17px/1.6 "Archivo",
     sans-serif;
   border-radius: 2px;
 }
@@ -168,7 +168,7 @@
 }
 .mr-actions > span {
   color: var(--ws-muted);
-  font-size: 10px;
+  font-size: 11px;
   margin-right: auto;
 }
 .mr-notes-list {
@@ -183,7 +183,7 @@
   overflow-wrap: anywhere;
 }
 .mr-note time {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ws-muted);
 }
 .mr-note h3 {
@@ -192,7 +192,7 @@
   margin: 12px 0;
 }
 .mr-note > p {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.8;
   white-space: pre-wrap;
 }
@@ -202,7 +202,7 @@
   margin-top: 18px;
 }
 .mr-delete-confirm p {
-  font-size: 12px;
+  font-size: 13px;
   margin-bottom: 10px;
 }
 .mr-delete-confirm button {
@@ -219,12 +219,12 @@
   background: var(--ws-soft);
 }
 .mr-service-status > span {
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.12em;
   color: var(--ws-gold);
 }
 .mr-service-status p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ws-muted);
   line-height: 1.8;
   margin: 8px 0;
@@ -244,12 +244,12 @@
   flex: none;
 }
 .mr-preference strong {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
 }
 .mr-preference small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ws-muted);
   margin-top: 6px;
 }
@@ -271,7 +271,7 @@
   margin: 10px 0;
 }
 .mr-optional p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ws-muted);
   max-width: 650px;
 }
@@ -297,7 +297,7 @@
   background: var(--ws-soft);
 }
 .ov-personal-grid span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ws-green);
 }
 .ov-personal-grid strong {
@@ -305,7 +305,7 @@
     400 38px Archivo, system-ui, sans-serif;
 }
 .ov-personal-grid small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ws-muted);
 }
 .ws-workspace-disclosure {
@@ -322,7 +322,7 @@
   cursor: pointer;
   min-height: 52px;
   padding: 12px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .ws-workspace-disclosure summary::-webkit-details-marker {
   display: none;
@@ -340,12 +340,12 @@
 }
 .ws-workspace-label small {
   display: block;
-  font-size: 8px;
+  font-size: 9px;
   color: var(--ws-muted);
   margin-top: 4px;
 }
 .ws-workspace-disclosure .ws-nav-item {
-  font-size: 11px;
+  font-size: 12px;
 }
 .ws-collapsed .ws-sidebar .ws-workspace-label,
 .ws-collapsed .ws-sidebar .ws-workspace-disclosure summary::after {
@@ -367,7 +367,7 @@
   overflow: auto;
 }
 .mr-conversation-invites p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.8;
   color: var(--ws-muted);
   margin-top: 12px;
@@ -389,7 +389,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 11px;
+  font-size: 12px;
   margin: 8px 0;
   overflow-wrap: anywhere;
   flex-wrap: wrap;
@@ -418,7 +418,7 @@
   margin-bottom: 12px;
 }
 .mr-accept-invite p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ws-muted);
   margin-bottom: 16px;
 }
@@ -430,7 +430,7 @@
   background: var(--ws-paper);
   border: 1px solid var(--ws-line);
   color: var(--ws-ink);
-  font-size: 16px;
+  font-size: 17px;
 }
 .mr-accept-invite button {
   margin: 10px;
@@ -447,7 +447,7 @@
   margin: 16px 0;
 }
 .invitation-entry p {
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.8;
   margin-bottom: 24px;
 }
@@ -469,7 +469,7 @@
   }
   .mr-tabs button,
   .mr-tabs > a {
-    font-size: 12px;
+    font-size: 13px;
   }
   .mr-optional {
     align-items: start;
@@ -486,7 +486,7 @@
     margin: 12px 0;
   }
   .mr-optional h2 {
-    font-size: 24px;
+    font-size: 26px;
   }
 }
 @media (max-width: 480px) {
@@ -497,7 +497,7 @@
     margin-left: 0;
   }
   .mr-intro h2 {
-    font-size: 28px;
+    font-size: 30px;
   }
   .mr-note-editor,
   .mr-preferences,
@@ -533,6 +533,6 @@
     padding: 24px;
   }
   .invitation-entry h1 {
-    font-size: 30px;
+    font-size: 32px;
   }
 }
