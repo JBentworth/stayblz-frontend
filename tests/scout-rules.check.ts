@@ -49,9 +49,25 @@ test("excluding geldings and black-type only keep exact matches first", () => {
   assert.equal(board.picks[0]?.id, "a");
   assert.equal(board.picks[0]?.matchType, "exact");
   assert.ok(board.closestCount >= 1);
-  assert.ok(board.picks.some((pick) => pick.matchType === "closest" && pick.missedRules.includes("Gelding")));
-  assert.match(board.hint, /1 exact match/);
+  assert.equal(board.picks.some((pick) => pick.missedRules.includes("Gelding") || pick.sex === "gelding"), false);
+  assert.ok(board.picks.every((pick) => pick.sex !== "gelding"));
+  assert.match(board.hint, /Showing 1 exact match plus \d+ closest match/);
+  assert.doesNotMatch(board.hint, /9 exact matches this week/);
   assert.ok(board.mostRestrictiveLabel);
+});
+
+test("no geldings keeps every gelding off the board and leaves a short list", () => {
+  const pool = [
+    entry({ id: "a", sex: "colt", ownBlackType: true, valueScore: 90, claimingPrice: 20000, age: 3, recordLine: "4 sts: 1-1-0" }),
+    entry({ id: "b", sex: "gelding", ownBlackType: true, valueScore: 99, claimingPrice: 20000, age: 4, recordLine: "6 sts: 2-1-1" }),
+    entry({ id: "c", sex: "filly", ownBlackType: true, valueScore: 80, claimingPrice: 18000, age: 3, recordLine: "8 sts: 1-0-2" }),
+  ];
+  const rules: ScoutRules = { ...DEFAULT_SCOUT_RULES, sexes: ["horse_colt", "mare_filly"] };
+  const board = applyScoutRules(pool, rules, 20);
+  assert.deepEqual(board.picks.map((pick) => pick.id), ["a", "c"]);
+  assert.equal(board.exactCount, 2);
+  assert.equal(board.closestCount, 0);
+  assert.equal(board.hint, "");
 });
 
 test("loosening own black-type only steps down to own or dam", () => {

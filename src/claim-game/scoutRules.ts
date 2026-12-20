@@ -99,8 +99,8 @@ export const SCOUT_PRESETS: { id: string; label: string; rules: Partial<ScoutRul
 
 const ALL_SEXES: SexRule[] = ["horse_colt", "mare_filly", "gelding"];
 
-/** Tokens the Claim Game preferences API stores for each local sex bucket. */
-const BACKEND_SEX: Record<SexRule, "colt_horse" | "filly_mare" | "gelding"> = {
+/** API labels for each local sex bucket. These are filter names, not credentials. */
+const SEX_API_TOKEN: Record<SexRule, "colt_horse" | "filly_mare" | "gelding"> = {
   horse_colt: "colt_horse",
   mare_filly: "filly_mare",
   gelding: "gelding",
@@ -123,8 +123,8 @@ function selectedSexes(sexes: SexRule[]): SexRule[] {
   return ALL_SEXES.filter((sex) => chosen.includes(sex));
 }
 
-function backendSexes(sexes: SexRule[]): Array<"colt_horse" | "filly_mare" | "gelding"> {
-  return selectedSexes(sexes).map((sex) => BACKEND_SEX[sex]);
+function sexApiTokens(sexes: SexRule[]): Array<"colt_horse" | "filly_mare" | "gelding"> {
+  return selectedSexes(sexes).map((sex) => SEX_API_TOKEN[sex]);
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -220,7 +220,7 @@ export function rulesSummaryChips(rules: ScoutRules): string[] {
 export function rulesBody(rules: ScoutRules): Record<string, unknown> {
   const sexes = selectedSexes(rules.sexes);
   return {
-    allowedSexes: backendSexes(sexes),
+    allowedSexes: sexApiTokens(sexes),
     sexes,
     blackType: rules.blackType,
     maxStarts: rules.maxStarts,
@@ -234,7 +234,7 @@ export function rulesQuery(rules: ScoutRules, limit = 20): string {
   const params = new URLSearchParams();
   params.set("limit", String(limit));
   if (!scoutRulesActive(rules)) return params.toString();
-  if (rules.sexes.length && rules.sexes.length < ALL_SEXES.length) params.set("allowedSexes", backendSexes(rules.sexes).join(","));
+  if (rules.sexes.length && rules.sexes.length < ALL_SEXES.length) params.set("allowedSexes", sexApiTokens(rules.sexes).join(","));
   if (rules.blackType !== "any") params.set("blackType", rules.blackType);
   if (rules.maxStarts != null) params.set("maxStarts", String(rules.maxStarts));
   if (rules.maxClaimTag != null) params.set("maxClaimPrice", String(rules.maxClaimTag));
@@ -259,7 +259,7 @@ export function writeStoredScoutRules(rules: ScoutRules): void {
       SCOUT_RULES_STORAGE_KEY,
       JSON.stringify({
         sexes,
-        allowedSexes: backendSexes(sexes),
+        allowedSexes: sexApiTokens(sexes),
         blackType: rules.blackType,
         maxStarts: rules.maxStarts,
         maxClaimTag: rules.maxClaimTag,
@@ -299,6 +299,19 @@ function sexMiss(entry: ClaimEntry, rules: ScoutRules): string | null {
   if (sex === "gelding") return "Gelding";
   if (sex === "mare_filly") return "Mare / filly";
   return "Horse / colt";
+}
+
+/** Closest-match backfill may miss other rules, but never a sex the user turned off. */
+export function failsSexRule(entry: ClaimEntry, rules: ScoutRules): boolean {
+  return Boolean(sexMiss(entry, rules));
+}
+
+export function scoutBoardHint(exactCount: number, closestCount: number, restrictiveLabel = ""): string {
+  if (closestCount <= 0) return "";
+  const exactBit = exactCount === 1 ? "1 exact match" : `${exactCount} exact matches`;
+  const closestBit = closestCount === 1 ? "1 closest match" : `${closestCount} closest matches`;
+  const shown = exactCount > 0 ? `Showing ${exactBit} plus ${closestBit}.` : `Showing ${closestBit}.`;
+  return restrictiveLabel ? `${shown} Relaxing '${restrictiveLabel}' opens up more picks.` : shown;
 }
 
 function blackMiss(entry: ClaimEntry, rules: ScoutRules): string | null {
@@ -419,7 +432,8 @@ export function loosenRule(rules: ScoutRules, id: ScoutRuleId): ScoutRules {
 
 /**
  * Exact matches first. When they fall short of `limit`, backfill closest matches
- * so the weekly board stays populated. Always keeps candidates when the pool has any.
+ * that still keep every selected sex. A horse whose sex was turned off stays off
+ * the board, even if that leaves fewer than `limit` picks.
  */
 export function applyScoutRules(pool: ClaimEntry[], rules: ScoutRules, limit = 20): ScoutBoard {
   const summary = rulesSummaryChips(rules);
@@ -441,7 +455,7 @@ export function applyScoutRules(pool: ClaimEntry[], rules: ScoutRules, limit = 2
     .sort((left, right) => scorePick(right) - scorePick(left) || (left.standoutRank ?? 999) - (right.standoutRank ?? 999));
   const seen = new Set(exact.map((entry) => entry.id));
   const closest = pool
-    .filter((entry) => !seen.has(entry.id))
+    .filter((entry) => !seen.has(entry.id) && !failsSexRule(entry, rules))
     .map((entry) => ({ entry, distance: ruleDistance(entry, rules), missed: missedRulesFor(entry, rules) }))
     .sort((left, right) => left.distance - right.distance || scorePick(right.entry) - scorePick(left.entry))
     .map((row) => row.entry);
@@ -459,12 +473,7 @@ export function applyScoutRules(pool: ClaimEntry[], rules: ScoutRules, limit = 2
   const exactCount = picks.filter((pick) => pick.matchType === "exact").length;
   const closestCount = picks.filter((pick) => pick.matchType === "closest").length;
   const restrictive = mostRestrictiveRule(pool, rules);
-  const minExact = Math.min(10, limit);
-  let hint = "";
-  if (closestCount > 0 && exactCount < Math.max(minExact, limit)) {
-    const ruleBit = restrictive ? ` Relaxing '${restrictive.label}' opens up more picks.` : "";
-    hint = `${exactCount} exact match${exactCount === 1 ? "" : "es"} this week — showing ${closestCount} closest match${closestCount === 1 ? "" : "es"} below.${ruleBit}`;
-  }
+  const hint = scoutBoardHint(exactCount, closestCount, restrictive?.label ?? "");
 
   return {
     picks,
@@ -491,22 +500,19 @@ export function enrichPicksFromApi(
   }
   if (!hasServerMatch) return applyScoutRules(pool.length ? pool : picks, rules, limit);
 
-  const ranked = picks.slice(0, limit).map((pick) => ({
-    ...pick,
-    matchType: (pick.matchType === "closest" ? "closest" : "exact") as MatchType,
-    missedRules: pick.missedRules.length ? pick.missedRules : missedRulesFor(pick, rules),
-  }));
-  const exactCount = meta.exactCount ?? ranked.filter((pick) => pick.matchType === "exact").length;
-  const closestCount = meta.closestCount ?? ranked.filter((pick) => pick.matchType === "closest").length;
+  const ranked = picks
+    .filter((pick) => !failsSexRule(pick, rules))
+    .slice(0, limit)
+    .map((pick) => ({
+      ...pick,
+      matchType: (pick.matchType === "closest" ? "closest" : "exact") as MatchType,
+      missedRules: pick.missedRules.length ? pick.missedRules : missedRulesFor(pick, rules),
+    }));
+  const exactCount = ranked.filter((pick) => pick.matchType === "exact").length;
+  const closestCount = ranked.filter((pick) => pick.matchType === "closest").length;
   const restrictive = mostRestrictiveRule(pool.length ? pool : picks, rules);
   const summary = meta.rulesSummary?.length ? meta.rulesSummary : rulesSummaryChips(rules);
-  const hint =
-    meta.hint ||
-    (closestCount > 0
-      ? `${exactCount} exact match${exactCount === 1 ? "" : "es"} this week — showing ${closestCount} closest match${closestCount === 1 ? "" : "es"} below.${
-          restrictive ? ` Relaxing '${restrictive.label}' opens up more picks.` : ""
-        }`
-      : "");
+  const hint = scoutBoardHint(exactCount, closestCount, meta.mostRestrictiveLabel || restrictive?.label || "");
   return {
     picks: ranked,
     exactCount,

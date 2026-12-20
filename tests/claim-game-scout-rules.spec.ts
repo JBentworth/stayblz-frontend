@@ -144,9 +144,9 @@ async function fits(page: Page) {
   expect(box.small, box.small.join("\n")).toEqual([]);
 }
 
-async function saveShot(page: Page, file: string) {
+async function saveShot(page: Page, file: string, fullPage = true) {
   const dest = test.info().outputPath(file);
-  await page.screenshot({ path: dest, fullPage: true });
+  await page.screenshot({ path: dest, fullPage });
   const artifacts = "/opt/cursor/artifacts";
   await mkdir(artifacts, { recursive: true }).catch(() => undefined);
   await copyFile(dest, `${artifacts}/${file}`).catch(() => undefined);
@@ -186,10 +186,13 @@ test("scout rules bar expands, applies breeding preset, and shows closest matche
   await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
   await expect(page.locator(".cg-scout-chips")).toContainText("Own black-type");
   await expect(page.locator(".cg-scout-chips li")).toHaveText(["No geldings", "Own black-type", "≤ 10 starts"]);
-  await expect(page.locator(".cg-scout-hint")).toContainText(/exact match/);
+  await expect(page.locator(".cg-scout-hint")).toContainText(/Showing \d+ exact matches? plus \d+ closest matches?/);
+  await expect(page.locator(".cg-scout-hint")).not.toContainText(/this week — showing/);
   await expect(page.getByRole("button", { name: "Adjust rules" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Loosen / })).toBeVisible();
   await expect(page.getByText(/Closest match ·/).first()).toBeVisible();
+  await expect(page.getByText("Near Gelding")).toHaveCount(0);
+  await expect(page.getByText(/Closest match · Gelding/)).toHaveCount(0);
 
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -230,16 +233,40 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
   expect(saved.allowedSexes).toEqual(["colt_horse", "filly_mare"]);
   await expect(page.locator(".cg-scout-chips li")).toHaveText(["No geldings"]);
   await expect.poll(() => api.pickQueries.some((query) => query.includes("allowedSexes=colt_horse"))).toBe(true);
+  await expect(page.getByText("Near Gelding")).toHaveCount(0);
+  await expect(page.getByText(/Closest match · Gelding/)).toHaveCount(0);
+  await expect(page.locator(".cg-pick")).toHaveCount(9);
+
+  await page.getByRole("button", { name: "Scout Rules" }).click();
+  await expect(page.getByRole("button", { name: "Horses & Colts" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Mares & Fillies" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Geldings", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("group", { name: "Sex / Breeding" }).scrollIntoViewIfNeeded();
+  await fits(page);
+  await saveShot(page, "claim-game-scout-rules-open-selected-390.png", false);
+  await page.getByRole("button", { name: "Scout Rules" }).click();
 
   for (const width of [390, 768, 1280, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.setViewportSize({ width, height: width <= 768 ? 2800 : 2400 });
     await fits(page);
+    if (width === 768) {
+      const sex = await page.locator(".cg-pick-sex").first().boundingBox();
+      const age = await page.locator(".cg-pick-age").first().boundingBox();
+      expect(sex?.height ?? 99).toBeLessThan(28);
+      expect(age?.height ?? 99).toBeLessThan(28);
+      expect(Math.abs((sex?.y ?? 0) - (age?.y ?? 99))).toBeLessThan(4);
+      const time = page.locator(".cg-pick-strip span").filter({ hasText: "1:40 PM MT" }).first();
+      const timeBox = await time.boundingBox();
+      expect(timeBox?.height ?? 99).toBeLessThan(28);
+    }
     await saveShot(page, `claim-game-scout-rules-horses-mares-applied-${width}.png`);
   }
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
+  await expect(page.getByText("Near Gelding")).toHaveCount(0);
   await expect(page.getByText("All horses · tap to customize")).toHaveCount(0);
   await page.getByRole("button", { name: "Scout Rules" }).click();
   await expect(page.getByRole("button", { name: "Horses & Colts" })).toHaveAttribute("aria-pressed", "true");
@@ -248,7 +275,7 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
   await page.getByRole("button", { name: "Scout Rules" }).click();
 
   for (const width of [390, 768, 1280, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.setViewportSize({ width, height: width <= 768 ? 2800 : 2400 });
     await fits(page);
     await saveShot(page, `claim-game-scout-rules-horses-mares-reload-${width}.png`);
   }
@@ -264,9 +291,39 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
 
   await page.reload();
   await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
+  await expect(page.getByText("Near Gelding")).toHaveCount(0);
   for (const width of [390, 768, 1280, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.setViewportSize({ width, height: width <= 768 ? 2800 : 2400 });
     await fits(page);
     await saveShot(page, `claim-game-scout-rules-no-geldings-preset-${width}.png`);
   }
+});
+
+test("at 390 the Loosen button stays clear of the bottom bar", async ({ page }) => {
+  await install(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/claim-game");
+  await page.getByRole("button", { name: "Scout Rules" }).click();
+  await page.getByRole("button", { name: "Breeding Prospects (No Geldings)" }).click();
+  await page.getByRole("button", { name: "Own Black-Type Only" }).click();
+  await page.getByRole("button", { name: "≤ 10", exact: true }).click();
+  await page.getByRole("button", { name: "Apply rules" }).click();
+  const loosen = page.getByRole("button", { name: /Loosen / });
+  await expect(loosen).toBeVisible();
+  await loosen.scrollIntoViewIfNeeded();
+  const overlap = await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>(".cg-scout-loosen")?.getBoundingClientRect();
+    const tabbar = document.querySelector<HTMLElement>(".gx-tabbar")?.getBoundingClientRect();
+    const ask = document.querySelector<HTMLElement>(".ai-ask")?.getBoundingClientRect();
+    if (!button) return ["missing Loosen"];
+    const hits: string[] = [];
+    for (const [name, box] of [["tabbar", tabbar], ["ask", ask]] as const) {
+      if (!box || box.width < 1 || box.height < 1) continue;
+      const covered = !(button.right < box.left || button.left > box.right || button.bottom < box.top || button.top > box.bottom);
+      if (covered) hits.push(name);
+    }
+    return hits;
+  });
+  expect(overlap).toEqual([]);
+  await saveShot(page, "claim-game-scout-rules-loosen-390.png", false);
 });
