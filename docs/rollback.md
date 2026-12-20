@@ -2,7 +2,15 @@
 
 ## Hip Detail analysis and catalog hero
 
-Added 2026-12-20 on top of main `563561bcea7cebef7691d7b04c6aff3070aa5e39`. Hip Detail opens on a hero card with the hip, horse, pedigree, Star, Analyze Hip with AI, and Original PDF. Analyze posts `POST /api/ai/hip-analysis` with the hip facts and the catalog page text already read by pdf.js. If that route is missing, Stayblz AI falls back to `POST /api/ai/barn-copilot` with a prompt for the five bloodstock sections. The draft stays on Hip Detail. Sale Photos and the zoomable catalog page stay below. There is no schema. To take it down, revert this pull request. Main before this update is `563561bcea7cebef7691d7b04c6aff3070aa5e39`.
+Added 2026-12-20 on top of main `563561bcea7cebef7691d7b04c6aff3070aa5e39`, then brought up to main `06fcf14c78b731fd724c17917c6a6ab00cd42225`. Hip Detail opens on a hero card with the hip, horse, pedigree, Star, Analyze Hip with AI, and Original PDF. Analyze posts `POST /api/ai/hip-analysis` with the hip facts and the catalog page text already read by pdf.js. If that route is missing, Stayblz AI falls back to `POST /api/ai/barn-copilot` with a prompt for the five bloodstock sections. The draft stays on Hip Detail. Sale Photos and the zoomable catalog page stay below. There is no schema. To take it down, revert this pull request. Main before this update is `06fcf14c78b731fd724c17917c6a6ab00cd42225`. The branch started from `563561bcea7cebef7691d7b04c6aff3070aa5e39`.
+
+## Stayblz TV Horse finder Close
+
+Added 2026-12-20 on top of main `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`. The Stayblz TV Horse finder has a 44px frosted Close button. Close and the search-bar × clear the query and dismiss the finder. A new search or a Did you mean pill replaces the previous Not found yet panel. On a phone, Ask Stayblz AI is compact on `/tv` and the finder leaves room beside it. There is no schema. To take it down, revert this pull request. Main before this update is `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`.
+
+## Overview column balance and Getting started
+
+Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. Overview places Getting started first, as a full-width card, until the member dismisses it. On desktop the live stage cards sit in two even columns, so Stakes ahead, Claim Game, and the other Overview cards fill the space under Next stakes race. Phones and tablets keep one stacked column. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
 
 ## Hip catalog reader and Sale Photos
 
