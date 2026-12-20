@@ -1,5 +1,9 @@
 # Rollback
 
+## AI Race Briefing handicapping view
+
+Added 2026-12-20 on top of main `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`. The race-row sparkle and the Race Detail AI Race Briefing button still open the same Stayblz AI drawer. When the briefing response includes `raceOverview`, `projectedOrder`, `runners`, or `betStructures`, the drawer shows that structured card. Trainer and jockey win/ITM badges appear only when those stats are on file. An AI track-record strip appears only when `modelTrackRecord.gradedRaces` is greater than 0. Older `summary` / `sections` answers still render. The disclosure footer uses `response.disclosure`, or the entertainment-only fallback. There is no schema. To take it down, revert this pull request. Main before this update is `dacff7506b9f0b8c5ab7ebef32819dfb6c0b111a`.
+
 ## Overview column balance and Getting started
 
 Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. Overview places Getting started first, as a full-width card, until the member dismisses it. On desktop the live stage cards sit in two even columns, so Stakes ahead, Claim Game, and the other Overview cards fill the space under Next stakes race. Phones and tablets keep one stacked column. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.
