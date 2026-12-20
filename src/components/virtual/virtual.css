@@ -194,6 +194,87 @@
   .vs-pfilter-grid[data-open] { display: grid; grid-template-columns: 1fr 1fr; }
 }
 
+/* ---------- Entered next dossier ---------- */
+.vs-entered {
+  display: grid; gap: 14px; min-width: 0; padding: 16px; border-radius: 20px;
+  color: var(--gx-ink, var(--gx-text));
+  font-variant-numeric: tabular-nums;
+}
+.vs-entered-head { display: grid; gap: 4px; min-width: 0; }
+.vs-entered-kicker {
+  margin: 0; font-size: 0.64rem; font-weight: 750; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--gx-muted);
+}
+.vs-entered-head h3 {
+  margin: 0; font-size: clamp(1.15rem, 3.4vw, 1.45rem); letter-spacing: -0.03em;
+  line-height: 1.2; overflow-wrap: anywhere;
+}
+.vs-entered-when, .vs-entered-class { margin: 0; color: var(--gx-text-2); overflow-wrap: anywhere; }
+.vs-entered-when { font-variant-numeric: tabular-nums; }
+.vs-entered-facts {
+  display: grid; gap: 8px; margin: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr));
+}
+.vs-entered-facts div {
+  min-width: 0; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: var(--gx-surface-2, var(--gx-field));
+}
+.vs-entered-facts dt {
+  font-size: 0.64rem; font-weight: 750; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--gx-muted);
+}
+.vs-entered-facts dd {
+  margin: 4px 0 0; font-weight: 750; overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums; color: var(--gx-ink, var(--gx-text));
+}
+.vs-entered-entry, .vs-entered-snap, .vs-entered-field { display: grid; gap: 8px; min-width: 0; }
+.vs-entered-badge { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.vs-entered-badge .gx-towel { margin-top: 4px; }
+.vs-entered-badge .vs-entered-facts { flex: 1 1 auto; }
+.vs-entered-tags {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px;
+}
+.vs-entered-tags li {
+  padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-accent) 12%, transparent);
+  color: var(--gx-ink, var(--gx-text));
+}
+.vs-entered-runners { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
+.vs-entered-runner {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start;
+  min-width: 0; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: var(--gx-surface-2, var(--gx-field));
+}
+.vs-entered-runner.is-watched {
+  background: color-mix(in srgb, var(--gx-accent) 12%, var(--gx-surface-2, var(--gx-field)));
+  border-color: color-mix(in srgb, var(--gx-accent) 35%, var(--gx-line, var(--gx-border)));
+}
+.vs-entered-runner.is-scratched { opacity: 0.72; }
+.vs-entered-runner-main { display: grid; gap: 2px; min-width: 0; }
+.vs-entered-runner-main p { margin: 0; color: var(--gx-text-2); font-size: 0.82rem; overflow-wrap: anywhere; }
+.vs-entered-horse {
+  justify-self: start; min-height: 44px; padding: 0; border: 0; background: none;
+  color: var(--gx-ink, var(--gx-text)); font: inherit; font-weight: 750; text-align: left;
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer; overflow-wrap: anywhere;
+}
+.vs-entered-you, .vs-entered-scr {
+  justify-self: start; font-size: 0.68rem; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.vs-entered-ml {
+  font-weight: 750; font-variant-numeric: tabular-nums; color: var(--gx-ink, var(--gx-text));
+  padding-top: 10px; overflow-wrap: anywhere; text-align: right;
+}
+.vs-entered-actions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.vs-entered-cta, .vs-entered-actions .ai-launch, .vs-entered .vs-link {
+  min-height: 44px; min-width: 44px;
+}
+.vs-entered-actions .ai-launch { border-radius: 12px; }
+.vs-entered .vs-link { display: inline-flex; align-items: center; }
+
 /* ---------- Detail ---------- */
 .vs-detail { display: grid; gap: 14px; min-width: 0; }
 .vs-detail-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
