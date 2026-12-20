@@ -4,7 +4,8 @@ import { dateLabel, ordinal } from "../racing/format";
 import { DetailShell, useDetail } from "./detail";
 import { formFav, type HorseRow, type HorseStart, type IndexCode, type ListMeta, type ListPage, type PersonRow, type RaceWhere } from "./formfavApi";
 import { RaceDialog } from "./formfavDialogs";
-import HorseProfileBody, { type HorseCardFacts } from "./HorseProfileBody";
+import HorseProfileBody from "./HorseProfileBody";
+import type { HorseCardFacts } from "../../share/horseCardFacts";
 import { Career } from "./CareerLookup";
 import { COUNTRIES, Toggles, listParam, listValue, n, pct, regionName, savedRacingNote, type StatsTarget } from "./formfavUi";
 import PagedList from "./PagedList";
@@ -73,7 +74,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
   const { q, setQ, query } = useSearch(linkQ);
   const [meta, setMeta] = useState<ListMeta | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [open, setOpenState] = useState<{ name: string; code: IndexCode } | null>(linkHorse ? { name: linkHorse, code: linkCode } : null);
+  const [open, setOpenState] = useState<{ name: string; code: IndexCode; card?: HorseCardFacts } | null>(linkHorse ? { name: linkHorse, code: linkCode } : null);
   const [olderOpen, setOlderOpenState] = useState<OlderHorse | null>(null);
   // A new link while this page is open (another header search) shows that horse too.
   useEffect(() => {
@@ -86,7 +87,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
     setOpenState({ name: linkHorse, code: linkCode });
   }, [linkHorse, linkCode]);
   /** Closing the horse also drops it from the address, so Back or a reload doesn't open it again. */
-  const setOpen = (next: { name: string; code: IndexCode } | null) => {
+  const setOpen = (next: { name: string; code: IndexCode; card?: HorseCardFacts } | null) => {
     setOpenState(next);
     if (!next && (params.has("horse") || params.has("hcode"))) set({ horse: "", hcode: "" });
   };
@@ -165,6 +166,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
         <HorseDialog
           name={open.name}
           code={open.code}
+          card={open.card}
           onClose={() => setOpen(null)}
           onRace={(where) => {
             setOpen(null);

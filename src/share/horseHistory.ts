@@ -42,6 +42,8 @@ export type HorseHistoryEntry = {
   distance: string;
   surface: string;
   post: string;
+  jockey: string;
+  trainer: string;
 };
 
 export type HorseRaceStatus = "finished" | "entered" | "scratched" | "";
@@ -287,6 +289,8 @@ export function parseHistoryEntry(value: unknown): HorseHistoryEntry | null {
     distance: text(pick(row, ["distance", "distanceLabel", "distance_label"])),
     surface: text(pick(row, ["surface"])),
     post: postLabel(row),
+    jockey: text(pick(row, ["jockey", "jockeyName", "jockey_name"])),
+    trainer: text(pick(row, ["trainer", "trainerName", "trainer_name"])),
   };
 }
 
@@ -354,6 +358,8 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
           distance: entered.distance,
           surface: entered.surface,
           post: "",
+          jockey: entered.jockey,
+          trainer: entered.trainer,
         }
       : null);
   return {

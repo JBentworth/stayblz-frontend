@@ -2,7 +2,7 @@
 
 ## Richer race-data horse popup and consistent horse-page stats
 
-Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The FormFav horse dialog used on Stayblz TV Today's card, TV Horse finder, Entries & Results, dashboard, and Virtual Stayblz now shows pedigree, career figures, race history, entries, workouts when on file, claiming value, and sales from public Stayblz routes. `/h/ff_…` header Starts, Wins, and Earnings use the same career record as Claim Game when that record is on file, and the log count matches the past races listed. Entered races stay under upcoming entries. Unreleased pedigree catalog pages stay off. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
+Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The FormFav horse dialog used on Stayblz TV Today's card, TV Horse finder, Entries & Results, dashboard, and Virtual Stayblz now shows race-card pedigree and connections first, then career figures, race history, entries, workouts when on file, claiming value, and sales from public Stayblz routes. Empty fields stay hidden. `/h/ff_…` header Starts, Wins, and Earnings use the same career record as Claim Game when that record is on file, and the log count matches the past races listed. Entered races stay under upcoming entries. Unreleased pedigree catalog pages stay off. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
 
 ## Stayblz TV Cast to TV and Live now thumbnails
 

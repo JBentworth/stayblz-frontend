@@ -3,8 +3,11 @@
  * Missing routes stay empty so the popup and /h/ff_… still render.
  */
 import { api } from "../api";
+import { formFav, type HorseDetail, type IndexCode, type RaceWhere } from "../components/stayblz-data/formfavApi";
+import { factsFromRace, factsNeedRaceCard, mergeFacts, type HorseCardFacts } from "./horseCardFacts";
 import { formfavShareId } from "./horseLinks";
 import {
+  enteredRaces,
   parseClaimCareerFromBody,
   parseHorseHistory,
   type ClaimCareerRecord,
@@ -173,6 +176,58 @@ export function horseSharePath(code: "gallops" | "harness", name: string, traine
     breed: code === "harness" ? "Harness" : "Thoroughbred",
     trainer: trainer ?? "",
   })}`;
+}
+
+function whereFromHorse(horse: HorseDetail | null, history: HorseHistory | null, code: IndexCode): RaceWhere | null {
+  const next = horse?.nextEntry;
+  if (next?.slug && next.raceNumber != null) {
+    return { date: next.date, code, tz: next.timezone, track: next.slug, race: next.raceNumber, country: next.country };
+  }
+  const start = horse?.history.find((row) => row.raceNumber != null && (row.status !== "final" || !row.position));
+  if (start?.slug && start.raceNumber != null) {
+    return { date: start.date, code, tz: start.timezone, track: start.slug, race: start.raceNumber, country: start.country };
+  }
+  const entered = enteredRaces(history)[0];
+  if (entered?.track && entered.raceNumber != null && entered.date) {
+    return {
+      date: entered.date,
+      code,
+      tz: "America/Los_Angeles",
+      track: entered.track.toLowerCase().replace(/\s+/g, "-"),
+      race: entered.raceNumber,
+      country: "us",
+    };
+  }
+  return null;
+}
+
+export async function loadRaceCardFacts(
+  code: IndexCode,
+  name: string,
+  horse: HorseDetail | null,
+  history: HorseHistory | null,
+  card: HorseCardFacts | null | undefined,
+  signal?: AbortSignal,
+): Promise<HorseCardFacts | null> {
+  if (!factsNeedRaceCard(card) && card?.post) return card ?? null;
+  const where =
+    card?.slug && card.raceDate && card.raceNumber != null
+      ? {
+          date: card.raceDate,
+          code,
+          tz: card.timezone || "America/Los_Angeles",
+          track: card.slug,
+          race: card.raceNumber,
+          country: card.country || "us",
+        }
+      : whereFromHorse(horse, history, code);
+  if (!where) return card ?? null;
+  try {
+    const detail = await formFav.race(where, signal);
+    return mergeFacts(card, factsFromRace(detail, name, where));
+  } catch {
+    return card ?? null;
+  }
 }
 
 export async function loadHorsePublicProfile(

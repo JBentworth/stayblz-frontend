@@ -521,7 +521,7 @@ export default function StayblzTV() {
   }, [q, sorted, status, live]);
 
   const [open, setOpen] = useState<Replay | null>(null);
-  const [finderHorse, setFinderHorse] = useState<string | null>(null);
+  const [finderHorse, setFinderHorse] = useState<{ name: string; card?: import("../share/horseCardFacts").HorseCardFacts } | null>(null);
   const [finderRace, setFinderRace] = useState<RaceWhere | null>(null);
   const latest = sorted[0];
 
@@ -957,7 +957,7 @@ export default function StayblzTV() {
                       <span className="tvg-horse-avatar" aria-hidden="true">{h.name.charAt(0)}</span>
                       <div>
                         <h3>
-                          <button type="button" className="tvg-horse-open" onClick={() => setFinderHorse(h.name)}>
+                          <button type="button" className="tvg-horse-open" onClick={() => setFinderHorse({ name: h.name })}>
                             {h.name}
                           </button>
                         </h3>
@@ -1289,8 +1289,9 @@ export default function StayblzTV() {
       {open && <ReplayDialog replay={open} query={q} onClose={() => setOpen(null)} />}
       {finderHorse ? (
         <HorseDialog
-          name={finderHorse}
+          name={finderHorse.name}
           code="gallops"
+          card={finderHorse.card}
           onClose={() => setFinderHorse(null)}
           onRace={(where) => {
             setFinderHorse(null);
@@ -1305,7 +1306,7 @@ export default function StayblzTV() {
           onStats={() => setFinderRace(null)}
           onHorse={(horse) => {
             setFinderRace(null);
-            setFinderHorse(horse.name);
+            setFinderHorse({ name: horse.name, card: horse.card });
           }}
         />
       ) : null}

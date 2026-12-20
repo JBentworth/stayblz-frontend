@@ -7,35 +7,28 @@ import {
   logLabel,
   pastRaces,
   resolveHeaderStats,
+  type HorseHistoryEntry,
   type HorseHistoryRace,
 } from "../../share/horseHistory";
-import { horseSharePath, loadHorsePublicProfile, type HorsePublicProfile } from "../../share/horseProfile";
+import { horseSharePath, loadHorsePublicProfile, loadRaceCardFacts, type HorsePublicProfile } from "../../share/horseProfile";
+import { mergeFacts } from "../../share/horseCardFacts";
 import type { HorseDetail, HorseStart, IndexCode, RaceWhere } from "./formfavApi";
 import { Career } from "./CareerLookup";
 import { Table, clock } from "./formfavUi";
+import { morningLineLabel } from "./runnerSheet";
+import { usDistance } from "./usDistance";
+import type { HorseCardFacts } from "../../share/horseCardFacts";
 import "./horse-profile.css";
 
-export type HorseCardFacts = {
-  sire?: string | null;
-  dam?: string | null;
-  damSire?: string | null;
-  jockey?: string | null;
-  trainer?: string | null;
-  owner?: string | null;
-  breeder?: string | null;
-  age?: string | null;
-  sex?: string | null;
-  form?: string | null;
-};
+export type { HorseCardFacts };
 
 const whereOf = (s: HorseStart): RaceWhere | null =>
   s.raceNumber === null ? null : { date: s.date, code: s.code, tz: s.timezone, track: s.slug, race: s.raceNumber, country: s.country };
 
 const shortDay = (iso: string) => (iso ? dateLabel(iso, "short") : "");
 
-function fact(value: string | null | undefined): string {
-  const shown = (value ?? "").trim();
-  return shown || "Not on file";
+function known(value: string | null | undefined): string {
+  return (value ?? "").trim();
 }
 
 function pedigreeLine(sire: string, dam: string, damSire: string): string {
@@ -44,13 +37,41 @@ function pedigreeLine(sire: string, dam: string, damSire: string): string {
   return parents || (damSire ? `Dam sire ${damSire}` : "");
 }
 
+function distanceLabel(value: string | null | undefined): string {
+  const raw = known(value);
+  if (!raw) return "";
+  return `Distance ${usDistance(raw) || raw}`;
+}
+
+function postLabel(value: string | null | undefined): string {
+  const raw = known(value);
+  if (!raw) return "";
+  const timed = clock(raw);
+  return timed ? `Post ${timed}` : raw.toLowerCase().startsWith("post") ? raw : `Post ${raw}`;
+}
+
 function finishLabel(race: HorseHistoryRace): string {
   if (race.status === "scratched") return "Scratched";
   if (race.status === "entered") return "Entered";
   const field = finishField(race);
   if (field) return field;
   if (race.finish != null) return ordinal(race.finish);
-  return "Not on file";
+  return "";
+}
+
+function FactGrid({ items }: { items: Array<[string, string]> }) {
+  const shown = items.filter(([, value]) => value);
+  if (!shown.length) return null;
+  return (
+    <dl className="hp-grid">
+      {shown.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 export default function HorseProfileBody({
@@ -69,6 +90,7 @@ export default function HorseProfileBody({
   onRace: (where: RaceWhere) => void;
 }) {
   const [profile, setProfile] = useState<HorsePublicProfile | null>(null);
+  const [raceFacts, setRaceFacts] = useState<HorseCardFacts | null>(card ?? null);
   const [loading, setLoading] = useState(true);
   const [playing, setPlaying] = useState<string | null>(null);
 
@@ -76,10 +98,14 @@ export default function HorseProfileBody({
     const controller = new AbortController();
     setLoading(true);
     setProfile(null);
+    setRaceFacts(card ?? null);
     loadHorsePublicProfile(code, name, horse?.trainer ?? card?.trainer, controller.signal)
-      .then((next) => {
+      .then(async (next) => {
+        if (controller.signal.aborted) return;
+        setProfile(next);
+        const facts = await loadRaceCardFacts(code, name, horse, next.history, card, controller.signal);
         if (!controller.signal.aborted) {
-          setProfile(next);
+          setRaceFacts(facts);
           setLoading(false);
         }
       })
@@ -90,18 +116,21 @@ export default function HorseProfileBody({
         }
       });
     return () => controller.abort();
-  }, [card?.trainer, code, horse?.trainer, name]);
+  }, [card, code, horse, name]);
 
   const share = profile?.share;
   const claim = profile?.claim;
   const history = profile?.history ?? null;
-  const sire = card?.sire || share?.sire || claim?.sire || "";
-  const dam = card?.dam || share?.dam || claim?.dam || "";
-  const damSire = card?.damSire || share?.damSire || claim?.damSire || "";
-  const trainer = horse?.trainer || card?.trainer || share?.trainer || "";
-  const jockey = horse?.jockey || card?.jockey || "";
-  const owner = card?.owner || "";
-  const breeder = card?.breeder || "";
+  const facts = mergeFacts(card, raceFacts);
+  const sire = known(facts.sire) || known(share?.sire) || known(claim?.sire);
+  const dam = known(facts.dam) || known(share?.dam) || known(claim?.dam);
+  const damSire = known(facts.damSire) || known(share?.damSire) || known(claim?.damSire);
+  const trainer = known(horse?.trainer) || known(facts.trainer) || known(share?.trainer);
+  const jockey = known(horse?.jockey) || known(facts.jockey);
+  const owner = known(facts.owner);
+  const breeder = known(facts.breeder);
+  const form = known(facts.form);
+  const morning = facts.morningLine ? morningLineLabel(facts.morningLine) : "";
   const stats = resolveHeaderStats(
     {
       starts: horse?.archive?.starts ?? horse?.starts ?? null,
@@ -120,23 +149,25 @@ export default function HorseProfileBody({
   const pageHref = horseSharePath(code, horse?.name ?? name, trainer);
   const line = pedigreeLine(sire, dam, damSire);
   const windowStarts = horse?.history ?? [];
+  const identity = [known(share?.sex) || known(claim?.sex) || known(facts.sex), known(share?.age) || known(claim?.age) || known(facts.age), known(share?.color), known(share?.breed)]
+    .filter(Boolean)
+    .join(" · ");
+  const peopleLine = [jockey && `Jockey ${jockey}`, trainer && `Trainer ${trainer}`].filter(Boolean).join(" · ");
+  const statsKnown = [stats.starts, stats.wins, stats.places, stats.earnings].some((value) => value !== "Not on file");
+  const pedigreeKnown = Boolean(sire || dam || damSire);
+  const connectionsKnown = Boolean(owner || breeder || trainer || jockey);
+  const claimKnown = Boolean(claim?.claimingPrice || claim?.record || claim?.sales);
 
   return (
     <div className="hp-body">
       <header className="hp-head">
         <p className="hp-kicker">{code === "harness" ? "Harness" : "Thoroughbred"} · Race data</p>
         <h2>{horse?.name ?? name}</h2>
-        {line ? <p className="hp-facts">{line}</p> : <p className="hp-facts">Pedigree: Not on file</p>}
-        <p className="hp-facts">
-          {[
-            share?.sex || claim?.sex || card?.sex,
-            share?.age || claim?.age || card?.age,
-            share?.color,
-            share?.breed,
-          ]
-            .filter(Boolean)
-            .join(" · ") || "Age, sex, and color: Not on file"}
-        </p>
+        {line ? <p className="hp-facts">{line}</p> : null}
+        {identity ? <p className="hp-facts">{identity}</p> : null}
+        {peopleLine ? <p className="hp-facts">{peopleLine}</p> : null}
+        {form ? <p className="hp-facts">Form {form}</p> : null}
+        {morning && morning !== "—" ? <p className="hp-facts">Morning line {morning}</p> : null}
         {horse ? (
           horse.inWindow === false ? (
             <p className="hp-facts">
@@ -149,93 +180,132 @@ export default function HorseProfileBody({
             </p>
           )
         ) : null}
-        {card?.form ? <p className="hp-facts">Form {card.form}</p> : null}
         <div className="hp-actions">
           <Link className="hp-open" to={pageHref}>
             Open horse page
           </Link>
+          {pedigreeKnown ? (
+            <Link className="hp-quiet" to={pageHref}>
+              View pedigree
+            </Link>
+          ) : null}
           {extra}
         </div>
       </header>
 
-      <dl className="hp-stats" aria-label="Career figures">
-        <div><dt>Starts</dt><dd>{stats.starts}</dd></div>
-        <div><dt>Wins</dt><dd>{stats.wins}</dd></div>
-        <div><dt>Top 3</dt><dd>{stats.places}</dd></div>
-        <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div>
-      </dl>
-      <p className="hp-note">{history ? logLabel(past.length) : loading ? "Checking stored races…" : "Stayblz race log: Not on file"}</p>
-
-      <section className="hp-section" aria-labelledby="hp-pedigree">
-        <h3 id="hp-pedigree">Pedigree</h3>
-        <dl className="hp-grid">
-          <div><dt>Sire</dt><dd>{fact(sire)}</dd></div>
-          <div><dt>Dam</dt><dd>{fact(dam)}</dd></div>
-          <div><dt>Dam sire</dt><dd>{fact(damSire)}</dd></div>
-          <div><dt>Further generations</dt><dd>Not on file</dd></div>
+      {statsKnown ? (
+        <dl className="hp-stats" aria-label="Career figures">
+          {stats.starts !== "Not on file" ? <div><dt>Starts</dt><dd>{stats.starts}</dd></div> : null}
+          {stats.wins !== "Not on file" ? <div><dt>Wins</dt><dd>{stats.wins}</dd></div> : null}
+          {stats.places !== "Not on file" ? <div><dt>Top 3</dt><dd>{stats.places}</dd></div> : null}
+          {stats.earnings !== "Not on file" ? <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div> : null}
         </dl>
-        <p className="hp-note">
-          Pedigree catalog pages are not released. Open the horse page for the pedigree Stayblz already shows.
-        </p>
-      </section>
+      ) : (
+        <p className="hp-note">Career figures: Not on file</p>
+      )}
+      {history ? <p className="hp-note">{logLabel(past.length)}</p> : loading ? <p className="hp-note">Checking stored races…</p> : null}
 
-      <section className="hp-section" aria-labelledby="hp-people">
-        <h3 id="hp-people">Connections</h3>
-        <dl className="hp-grid">
-          <div><dt>Owner</dt><dd>{fact(owner)}</dd></div>
-          <div><dt>Breeder</dt><dd>{fact(breeder)}</dd></div>
-          <div><dt>Trainer</dt><dd>{fact(trainer)}</dd></div>
-          <div><dt>Jockey</dt><dd>{fact(jockey)}</dd></div>
-        </dl>
-      </section>
+      {pedigreeKnown ? (
+        <section className="hp-section" aria-labelledby="hp-pedigree">
+          <h3 id="hp-pedigree">Pedigree</h3>
+          <FactGrid items={[["Sire", sire], ["Dam", dam], ["Dam sire", damSire]]} />
+        </section>
+      ) : null}
 
-      <section className="hp-section" aria-labelledby="hp-claim">
-        <h3 id="hp-claim">Claiming value and sales</h3>
-        <dl className="hp-grid">
-          <div><dt>Claiming value</dt><dd>{fact(claim?.claimingPrice)}</dd></div>
-          <div><dt>Claim record</dt><dd>{fact(claim?.record)}</dd></div>
-          <div><dt>Sale history</dt><dd>{fact(claim?.sales)}</dd></div>
-          <div><dt>Sex</dt><dd>{fact(claim?.sex || share?.sex || card?.sex)}</dd></div>
-        </dl>
-      </section>
+      {connectionsKnown ? (
+        <section className="hp-section" aria-labelledby="hp-people">
+          <h3 id="hp-people">Connections</h3>
+          <FactGrid items={[["Owner", owner], ["Breeder", breeder], ["Trainer", trainer], ["Jockey", jockey]]} />
+        </section>
+      ) : null}
+
+      {claimKnown ? (
+        <section className="hp-section" aria-labelledby="hp-claim">
+          <h3 id="hp-claim">Claiming value and sales</h3>
+          <FactGrid
+            items={[
+              ["Claiming value", known(claim?.claimingPrice)],
+              ["Claim record", known(claim?.record)],
+              ["Sale history", known(claim?.sales)],
+              ["Sex", known(claim?.sex)],
+            ]}
+          />
+        </section>
+      ) : null}
 
       <section className="hp-section" aria-labelledby="hp-upcoming">
         <h3 id="hp-upcoming">Upcoming entries</h3>
-        {upcoming || entered.length || horse?.nextEntry ? (
+        {upcoming || entered.length || horse?.nextEntry || facts.raceNumber ? (
           <ul className="hp-races">
-            {upcoming ? (
-              <li className="hp-race">
-                <p className="hp-race-when">
-                  {[upcoming.date ? shortDay(upcoming.date) : "", upcoming.track, upcoming.raceNumber != null ? `Race ${upcoming.raceNumber}` : ""]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <p>{[upcoming.status, upcoming.distance, upcoming.surface, upcoming.post].filter(Boolean).join(" · ")}</p>
-              </li>
-            ) : null}
+            {upcoming ? <EntryRow entry={upcoming} facts={facts} onRace={onRace} code={code} /> : null}
             {!upcoming && horse?.nextEntry ? (
-              <li className="hp-race">
-                <p className="hp-race-when">
-                  {[shortDay(horse.nextEntry.date), horse.nextEntry.track ?? horse.nextEntry.slug, horse.nextEntry.raceNumber != null ? `Race ${horse.nextEntry.raceNumber}` : ""]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <p>Entered</p>
-              </li>
+              <EntryRow
+                entry={{
+                  status: "Entered",
+                  date: horse.nextEntry.date,
+                  track: horse.nextEntry.track ?? horse.nextEntry.slug,
+                  raceNumber: horse.nextEntry.raceNumber,
+                  distance: facts.distance ?? "",
+                  surface: "",
+                  post: horse.nextEntry.startTime ?? facts.post ?? "",
+                  jockey: jockey,
+                  trainer: trainer,
+                }}
+                facts={facts}
+                onRace={onRace}
+                code={code}
+                where={{
+                  date: horse.nextEntry.date,
+                  code,
+                  tz: horse.nextEntry.timezone,
+                  track: horse.nextEntry.slug,
+                  race: horse.nextEntry.raceNumber ?? 0,
+                  country: horse.nextEntry.country,
+                }}
+              />
+            ) : null}
+            {!upcoming && !horse?.nextEntry && facts.raceNumber ? (
+              <EntryRow
+                entry={{
+                  status: "Entered",
+                  date: facts.raceDate ?? "",
+                  track: facts.track ?? "",
+                  raceNumber: facts.raceNumber,
+                  distance: facts.distance ?? "",
+                  surface: "",
+                  post: facts.post ?? "",
+                  jockey,
+                  trainer,
+                }}
+                facts={facts}
+                onRace={onRace}
+                code={code}
+              />
             ) : null}
             {entered
               .filter((race) => !upcoming || race.date !== upcoming.date || race.raceNumber !== upcoming.raceNumber)
               .map((race) => (
-                <li className="hp-race" key={race.id}>
-                  <p className="hp-race-when">
-                    {[race.date ? shortDay(race.date) : "", race.track, race.raceNumber != null ? `Race ${race.raceNumber}` : ""].filter(Boolean).join(" · ")}
-                  </p>
-                  <p>Entered</p>
-                </li>
+                <EntryRow
+                  key={race.id}
+                  entry={{
+                    status: "Entered",
+                    date: race.date,
+                    track: race.track,
+                    raceNumber: race.raceNumber,
+                    distance: race.distance,
+                    surface: race.surface,
+                    post: facts.post ?? "",
+                    jockey: race.jockey || jockey,
+                    trainer: race.trainer || trainer,
+                  }}
+                  facts={facts}
+                  onRace={onRace}
+                  code={code}
+                />
               ))}
           </ul>
         ) : (
-          <p className="hp-note">{loading ? "Checking entries…" : "Upcoming entries: Not on file"}</p>
+          <p className="hp-note">{loading ? "Checking entries…" : "No upcoming entry on file"}</p>
         )}
       </section>
 
@@ -243,22 +313,20 @@ export default function HorseProfileBody({
         <h3 id="hp-history">Race history</h3>
         {history?.videoCoverageNote ? <p className="hp-note">{history.videoCoverageNote}</p> : null}
         {loading && !history ? <p className="hp-note" role="status">Checking stored races…</p> : null}
-        {!loading && past.length === 0 ? <p className="hp-note">Past races: Not on file</p> : null}
+        {!loading && past.length === 0 ? <p className="hp-note">No past races on file</p> : null}
         {past.length ? (
           <ol className="hp-races">
             {past.map((race) => (
               <li className="hp-race" key={race.id}>
                 <p className="hp-race-when">
-                  {[race.date ? shortDay(race.date) : "Date not on file", race.track, race.raceNumber != null ? `Race ${race.raceNumber}` : ""]
+                  {[race.date ? shortDay(race.date) : "", race.track, race.raceNumber != null ? `Race ${race.raceNumber}` : ""]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
-                <p>
-                  {[finishLabel(race), race.distance, race.surface, race.raceClass].filter(Boolean).join(" · ")}
-                </p>
-                <p>
-                  {[race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean).join(" · ") || "Jockey and trainer: Not on file"}
-                </p>
+                <p>{[finishLabel(race), distanceLabel(race.distance), race.surface, race.raceClass].filter(Boolean).join(" · ")}</p>
+                {[race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean).length ? (
+                  <p>{[race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean).join(" · ")}</p>
+                ) : null}
                 {race.video ? (
                   playing === race.id ? (
                     <div className="hp-player">
@@ -278,9 +346,7 @@ export default function HorseProfileBody({
                       <span>{race.video.badge}</span>
                     </button>
                   )
-                ) : (
-                  <p className="hp-note">Replay: Not on file</p>
-                )}
+                ) : null}
               </li>
             ))}
           </ol>
@@ -297,27 +363,70 @@ export default function HorseProfileBody({
         </section>
       ) : null}
 
-      <section className="hp-section" aria-labelledby="hp-workouts">
-        <h3 id="hp-workouts">Workouts</h3>
-        {profile?.workouts.length ? (
+      {profile?.workouts.length ? (
+        <section className="hp-section" aria-labelledby="hp-workouts">
+          <h3 id="hp-workouts">Workouts</h3>
           <ul className="hp-races">
             {profile.workouts.map((workout, index) => (
               <li className="hp-race" key={`${workout.date}-${workout.track}-${index}`}>
                 <p className="hp-race-when">{[workout.date ? shortDay(workout.date) : "", workout.track].filter(Boolean).join(" · ") || "Workout"}</p>
-                <p>{[workout.distance, workout.time, workout.note].filter(Boolean).join(" · ") || "Details: Not on file"}</p>
+                <p>{[distanceLabel(workout.distance), workout.time, workout.note].filter(Boolean).join(" · ")}</p>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="hp-note">{loading ? "Checking workouts…" : "Workouts: Not on file"}</p>
-        )}
-      </section>
+        </section>
+      ) : null}
 
       <section className="hp-section" aria-labelledby="hp-career">
         <h3 id="hp-career">FormFav career</h3>
         <Career name={horse?.name ?? name} code={horse?.code ?? code} />
       </section>
     </div>
+  );
+}
+
+function EntryRow({
+  entry,
+  facts,
+  onRace,
+  code,
+  where,
+}: {
+  entry: HorseHistoryEntry;
+  facts: HorseCardFacts;
+  onRace: (where: RaceWhere) => void;
+  code: IndexCode;
+  where?: RaceWhere | null;
+}) {
+  const raceWhere =
+    where && where.race
+      ? where
+      : facts.slug && facts.raceDate && facts.raceNumber
+        ? {
+            date: facts.raceDate,
+            code,
+            tz: facts.timezone || "America/Los_Angeles",
+            track: facts.slug,
+            race: facts.raceNumber,
+            country: facts.country || "us",
+          }
+        : null;
+  const when = [entry.date ? shortDay(entry.date) : "", entry.track, entry.raceNumber != null ? `Race ${entry.raceNumber}` : ""].filter(Boolean).join(" · ");
+  const meta = [entry.status, postLabel(entry.post || facts.post), distanceLabel(entry.distance || facts.distance), entry.surface].filter(Boolean).join(" · ");
+  const people = [entry.jockey || facts.jockey ? `Jockey ${entry.jockey || facts.jockey}` : "", entry.trainer || facts.trainer ? `Trainer ${entry.trainer || facts.trainer}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <li className="hp-race">
+      <p className="hp-race-when">{when}</p>
+      {meta ? <p>{meta}</p> : null}
+      {people ? <p>{people}</p> : null}
+      {raceWhere ? (
+        <button type="button" className="hp-quiet" onClick={() => onRace(raceWhere)}>
+          Open race
+        </button>
+      ) : null}
+    </li>
   );
 }
 

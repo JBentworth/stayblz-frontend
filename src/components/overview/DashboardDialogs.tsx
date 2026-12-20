@@ -8,7 +8,7 @@ import "../stayblz-data/stayblz-data.css";
 /** What the dashboard has open: a race card, a race-data horse, or jockey/trainer stats. */
 export type DashOpen =
   | { kind: "race"; where: RaceWhere }
-  | { kind: "horse"; name: string; code: IndexCode }
+  | { kind: "horse"; name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts }
   | { kind: "stats"; target: StatsTarget };
 
 /** The Stayblz Data dialogs, lazy-loaded by the dashboard so FormFav's UI stays out of the main bundle. */
@@ -28,6 +28,7 @@ export default function DashboardDialogs({ open, onOpen }: { open: DashOpen; onO
       <HorseDialog
         name={open.name}
         code={open.code}
+        card={open.card}
         onClose={close}
         onRace={(where) => onOpen({ kind: "race", where })}
         extra={<AddToVirtualButton target={{ formfav: { name: open.name, code: open.code } }} name={open.name} />}

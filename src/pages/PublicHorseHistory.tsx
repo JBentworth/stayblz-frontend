@@ -135,6 +135,8 @@ export default function PublicHorseHistory({
             distance: entered[0].distance,
             surface: entered[0].surface,
             post: "",
+            jockey: entered[0].jockey,
+            trainer: entered[0].trainer,
           }}
         />
       ) : null}
@@ -161,8 +163,11 @@ function UpcomingEntry({ entry }: { entry: NonNullable<HorseHistory["upcoming"]>
     entry.date ? dayLabel(entry.date) : "",
     entry.track,
     entry.raceNumber != null ? `Race ${entry.raceNumber}` : "",
-    [entry.distance, surfaceLabel(entry.surface)].filter(Boolean).join(" "),
+    entry.distance ? `Distance ${entry.distance}` : "",
+    surfaceLabel(entry.surface),
     postLabel(entry.post),
+    entry.jockey ? `Jockey ${entry.jockey}` : "",
+    entry.trainer ? `Trainer ${entry.trainer}` : "",
   ].filter(Boolean);
   return (
     <article className="ph-entry-now">

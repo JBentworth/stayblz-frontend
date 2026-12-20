@@ -10,6 +10,7 @@ import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
 import AiLaunch from "../../ai/AiLaunch";
 import { RunnerCards } from "./runnerSheet";
+import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
 
@@ -34,7 +35,7 @@ export function RaceDialog({
   onClose: () => void;
   onStats: (t: StatsTarget) => void;
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
-  onHorse?: (horse: { name: string; code: IndexCode }) => void;
+  onHorse?: (horse: HorseOpen) => void;
 }) {
   const { data, error, retry } = useDetail(() => formFav.race(where));
   const [view, setView] = useState<RaceView>("form");
@@ -45,10 +46,18 @@ export function RaceDialog({
   const horseCode: IndexCode | null = where.code === "gallops" || where.code === "harness" ? where.code : null;
   const runnerPrice = (row: { number: number | null; name: string | null }) =>
     form ? claimRunner(form.runners, row, money?.currency ?? "USD") : row;
+  const openHorse = (name: string) => {
+    if (!onHorse || !horseCode) return;
+    const raw =
+      form?.runners.find((row) => (row.name ?? "").trim() === name.trim()) ??
+      data?.results?.placings.find((row) => (row.name ?? "").trim() === name.trim()) ??
+      null;
+    onHorse({ name, code: horseCode, card: raw ? factsFromRunner(raw, form, where) : { raceDate: where.date, raceNumber: where.race, slug: where.track, country: where.country, timezone: where.tz, code: horseCode, post: form?.startTime, distance: form?.distance, track: form?.track } });
+  };
   // User, 2026-12-01: the horse in a race's details opens its details, like jockeys and trainers open their stats.
   const runner = (name: string | null) =>
     name && onHorse && horseCode ? (
-      <button type="button" className="cm-link sd-runner sd-horse-link" onClick={() => onHorse({ name, code: horseCode })}>
+      <button type="button" className="cm-link sd-runner sd-horse-link" onClick={() => openHorse(name)}>
         {name}
       </button>
     ) : (
