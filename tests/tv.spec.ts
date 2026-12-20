@@ -150,7 +150,8 @@ test("live: the player asks for playback; a failure offers Try again", async ({ 
   });
   await page.goto("/tv");
   await expect(page.locator(".tvg-onscreen")).toHaveText("Live");
-  await expect(page.getByText("Keeneland – Race 7")).toBeVisible();
+  await expect(page.locator(".tvg-bar-title")).toHaveText("Keeneland – Race 7");
+  await expect(page.locator(".tvg-live-poster")).not.toContainText("Keeneland");
   await expect(page.locator("video")).toHaveCount(1);
   await expect(page.getByRole("alert")).toContainText("unavailable");
   const before = calls.playback;
@@ -471,6 +472,9 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
       expect(boxes.reduce((sum, width) => sum + width, 0)).toBeGreaterThan((section?.width ?? 0) * 0.8);
     }
     await page.screenshot({ path: `/opt/cursor/artifacts/tv-live-title-${width}.png` });
+    const delMarRow = page.getByRole("list", { name: "Tracks live now" }).getByRole("button", { name: /Del Mar/ });
+    await expect(delMarRow).toContainText("Sunday, November 22 at Del Mar");
+    expect(await delMarRow.locator("small").first().evaluate((node) => node.scrollWidth <= node.clientWidth + 1), `Del Mar title stays fully visible at ${width}px`).toBeTruthy();
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(liveNow.locator(".tvg-brand-poster").first()).toContainText("Los Alamitos");
@@ -654,6 +658,21 @@ test("phone 390px: title, replay filters, top tracks, and tabs stay fully readab
   const title = page.locator(".tvg-bar-title");
   await expect(title).toContainText("Los Alamitos");
   expect(await title.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBeTruthy();
+  await expect(page.locator(".tvg-live-poster")).toHaveCount(1);
+  await expect(page.locator(".tvg-live-poster")).not.toContainText("Los Alamitos");
+  await expect(page.locator(".tvg-live-poster")).not.toContainText("Race 4");
+  const search = page.getByRole("searchbox", { name: "Search for a horse in live races and replays" });
+  await expect(search).toHaveAttribute("placeholder", "Find a horse");
+  expect(await search.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d")!;
+    ctx.font = style.font;
+    return ctx.measureText(node.getAttribute("placeholder") ?? "").width <= node.clientWidth + 1;
+  })).toBeTruthy();
+  const delMar = page.getByRole("list", { name: "Tracks live now" }).getByRole("button", { name: /Del Mar/ });
+  await expect(delMar).toContainText("Sunday, November 22 at Del Mar");
+  expect(await delMar.locator("small").first().evaluate((node) => node.scrollWidth <= node.clientWidth + 1 && getComputedStyle(node).textOverflow !== "ellipsis")).toBeTruthy();
   await expect(page.locator(".tvg-screen-bar").getByRole("slider", { name: "Volume" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Mute" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cast to TV" })).toBeVisible();
@@ -672,6 +691,11 @@ test("phone 390px: title, replay filters, top tracks, and tabs stay fully readab
   }
 
   await page.goto("/tv?yt=all&tab=replays");
+  const intro = page.locator(".tvg-replays-intro");
+  await expect(intro).toContainText("Race cards and replays from the tracks' own YouTube channels");
+  const introBox = (await intro.boundingBox())!;
+  const replaysBox = (await page.getByRole("region", { name: "Replays" }).boundingBox())!;
+  expect(introBox.width, "Replays intro uses the full card width").toBeGreaterThan(replaysBox.width * 0.8);
   const single = page.getByRole("button", { name: "Single races", exact: true });
   await expect(single).toBeVisible();
   await expect(single).toHaveText("Single races");

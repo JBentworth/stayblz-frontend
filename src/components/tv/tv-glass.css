@@ -507,7 +507,7 @@
 .tvg-live-list .tvg-dot { flex: none; background: var(--tvg-live-ink); }
 .tvg-live-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .tvg-live-text strong { font-size: 0.86rem; font-weight: 700; }
-.tvg-live-text small { font-size: 0.74rem; color: var(--gx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tvg-live-text small { font-size: 0.74rem; color: var(--gx-muted); white-space: normal; overflow: visible; text-overflow: unset; overflow-wrap: break-word; }
 .tvg-live-viewers { flex: none; font-family: var(--gx-mono); font-size: 0.7rem; color: var(--gx-muted); }
 .tvg-latest-note { font-size: 0.8rem; color: var(--gx-muted); }
 .tvg-runners { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 260px; }
@@ -560,6 +560,16 @@
 .tvg-section-head > div { flex: 1; min-width: 0; }
 .tvg-section-head h2 { font-size: clamp(1.1rem, 2vw, 1.3rem); font-weight: 750; }
 .tvg-section-head p { font-size: 0.82rem; color: var(--gx-muted); margin-top: 2px; }
+.tvg-replays-head { flex-wrap: wrap; }
+.tvg-replays-head h2 { flex: 1; min-width: 0; }
+.tvg-replays-intro {
+  flex: 1 0 100%;
+  width: 100%;
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--gx-muted);
+}
 .tvg-num {
   flex: none;
   display: grid;
@@ -1199,14 +1209,12 @@
   inset: 0;
   z-index: 3;
   display: grid;
-  align-content: end;
-  gap: 4px;
+  place-items: center;
   padding: 16px;
   background: linear-gradient(165deg, #f7fffb 0%, #d7f3e6 55%, #e7eef8 100%);
   color: #14332c;
   pointer-events: none;
 }
-.tvg-live-poster strong { font-size: 1.25rem; }
 .tvg-live-poster .tvg-play { right: 12px; top: 12px; left: auto; margin: 0; box-shadow: none; }
 .tvg-live-now .tvg-thumb,
 .tvg-live-now .tvg-thumb:has(.tvg-brand-poster) {

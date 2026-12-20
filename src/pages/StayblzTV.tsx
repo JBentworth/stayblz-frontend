@@ -372,7 +372,15 @@ export default function StayblzTV() {
   const [params, setParams] = useSearchParams();
   const urlHorse = (params.get("horse") ?? "").slice(0, 60);
   const [horse, setHorse] = useState(urlHorse);
+  const [narrowSearch, setNarrowSearch] = useState(() => window.matchMedia("(max-width: 700px)").matches);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 700px)");
+    const sync = () => setNarrowSearch(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   /**
    * Search values this box wrote to the address that haven't come back yet. When one comes back it is the box's own
    * write, and the box may already hold newer letters typed meanwhile, so it is left alone. Any other change of
@@ -671,7 +679,7 @@ export default function StayblzTV() {
             type="search"
             value={horse}
             maxLength={60}
-            placeholder="Find a horse, track or sale"
+            placeholder={narrowSearch ? "Find a horse" : "Find a horse, track or sale"}
             aria-label="Search for a horse in live races and replays"
             onChange={(e) => {
               const next = e.target.value;
@@ -719,7 +727,7 @@ export default function StayblzTV() {
                 </span>
               )}
                 <span className="tvg-bar-title">
-                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : preview ? `${preview.channelName} · ${fmtDay(preview.endedAt)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
+                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : preview ? `${preview.channelName} · ${fmtDay(preview.endedAt)}` : current?.id === FEATURED ? (status?.title || current.title || "") : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
               </span>
               {(watching || (current && !passNeeded)) && (
                 <>
@@ -757,7 +765,7 @@ export default function StayblzTV() {
           ) : live && current && !passNeeded ? (
             <div className="tvg-player">
               <TvPlayer key={current.id} channel={current.id === FEATURED ? undefined : current.id} onOffAir={load} />
-              <LivePoster title={current.title} track={current.track || current.name} />
+              <LivePoster />
             </div>
           ) : (
             <div className="tvg-screen-inner">
@@ -1127,17 +1135,15 @@ export default function StayblzTV() {
       {/* ---------- Replays ---------- */}
       {(tab === "replays" || tab === "live") && (
       <section className="tvg-replays gx-glass" aria-labelledby="tvg-replays-title">
-        <header className="tvg-section-head">
+        <header className="tvg-section-head tvg-replays-head">
           <span className="tvg-num" aria-hidden="true"><ReplayIcon /></span>
-          <div>
-            <h2 id="tvg-replays-title">Replays</h2>
-            <p>
-              {yt
-                ? `Race cards and replays from ${yt === "all" ? "the tracks' own YouTube channels" : channelName(yt)}. They play in the ${TV_NAME} screen above.`
-                : "Recent races with full results and video."}
-            </p>
-          </div>
+          <h2 id="tvg-replays-title">Replays</h2>
           {yt && <span className="tvg-chip is-yt">YouTube</span>}
+          <p className="tvg-replays-intro">
+            {yt
+              ? `Race cards and replays from ${yt === "all" ? "the tracks' own YouTube channels" : channelName(yt)}. They play in the ${TV_NAME} screen above.`
+              : "Recent races with full results and video."}
+          </p>
         </header>
 
         <div className="tvg-toolbar">
@@ -1330,7 +1336,7 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
   );
 }
 
-function LivePoster({ title, track }: { title: string; track: string }) {
+function LivePoster() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -1341,10 +1347,8 @@ function LivePoster({ title, track }: { title: string; track: string }) {
   }, []);
   if (ready) return null;
   return (
-    <div className="tvg-live-poster">
-      <strong>{track}</strong>
-      <span>{title}</span>
-      <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
+    <div className="tvg-live-poster" aria-hidden="true">
+      <span className="tvg-play"><PlayIcon /></span>
     </div>
   );
 }
