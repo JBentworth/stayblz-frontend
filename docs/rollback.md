@@ -1,5 +1,9 @@
 # Rollback
 
+## Remove Sale-Day Shortlist from Auctions & Catalogs
+
+Removed 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. `/auctions` no longer shows the $49 Sale-Day Shortlist card, example preview table, Build button, or My Workbooks. A sale page no longer offers Build Full Shortlist. Sale catalogs, the Upcoming / Live / Past sale list, catalog hips, starring, full-sale filters, sort, and hip detail stay. Old workbook URLs return to `/auctions`. There is no schema. To take it down, revert this pull request. Main before this update is `18464935d0b84d77aec1b82d86d4e9b2cc780f89`.
+
 ## Sale catalog filters
 
 Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`, then merged with main `06fcf14c78b731fd724c17917c6a6ab00cd42225`. A sale catalog filters Sire, Dam, Broodmare Sire, Covering Sire, Consignor, Sex, Foaling Year, Session, and Sale Status across every hip in the sale, not just the current page. The hips route still caps `pageSize` at 200 and does not offer dedicated sire or dam facet queries, so the page loads the sale in 200-hip batches and keeps that index in memory. Search, sort, shortlist, and page size stay on the same catalog. Hip Detail Sale Photos, the zoomable catalog reader, the Overview column balance, and the Stayblz TV Horse finder Close button from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.

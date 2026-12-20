@@ -269,7 +269,8 @@ test("auctions keep Thoroughbred and Quarter Horse sales apart and search hips",
   await page.goto("/auctions");
   await expect(page.getByRole("heading", { name: "Auctions", level: 1 })).toBeVisible();
   await expect(page.getByRole("tab", { name: "All", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("button", { name: "Build Sale-Day Shortlist · $49" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Build Sale-Day Shortlist/ })).toHaveCount(0);
+  await expect(page.getByText("My Workbooks")).toHaveCount(0);
   await page.locator(".auc-sale").first().screenshot({ path: "/opt/cursor/artifacts/auction-sale-card.png" });
   await page.screenshot({ path: "/opt/cursor/artifacts/auction-browse.png", fullPage: true });
   await expect(page.getByRole("link", { name: "Sample September Sale" })).toBeVisible();
