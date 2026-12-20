@@ -1,8 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, apiRaw } from "../../api";
+import { catalogPageNumberFrom } from "./catalogPageText";
 import { CatalogPdfFullscreen, CatalogPdfReader } from "./CatalogPdfViewer";
 
 export type CatalogFact = { label: string; value: string };
+
+export type CatalogPageReady = {
+  text: string;
+  pageNumber: string;
+  bytes: Uint8Array | null;
+};
 
 /** Hip catalog page drawn inline from the same-origin one-page PDF. */
 export function CatalogPdfCard({
@@ -10,24 +17,35 @@ export function CatalogPdfCard({
   originalUrl,
   facts,
   kicker = "Catalog page",
+  hideFacts = false,
+  hideOriginal = false,
+  onCatalogReady,
 }: {
   hipId?: string;
   originalUrl?: string;
   facts: CatalogFact[];
   kicker?: string;
+  hideFacts?: boolean;
+  hideOriginal?: boolean;
+  onCatalogReady?: (info: CatalogPageReady) => void;
 }) {
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
+  const [pageNumber, setPageNumber] = useState("");
   const [loading, setLoading] = useState(Boolean(hipId));
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const readyRef = useRef(onCatalogReady);
+  readyRef.current = onCatalogReady;
 
   useEffect(() => {
     if (!hipId) {
       setBytes(null);
+      setPageNumber("");
       setLoading(false);
       setMissing(false);
       setError("");
+      readyRef.current?.({ text: "", pageNumber: "", bytes: null });
       return;
     }
     const controller = new AbortController();
@@ -35,11 +53,18 @@ export function CatalogPdfCard({
     setMissing(false);
     setError("");
     setBytes(null);
+    setPageNumber("");
     setExpanded(false);
+    readyRef.current?.({ text: "", pageNumber: "", bytes: null });
     apiRaw(`/api/auction/hips/${encodeURIComponent(hipId)}/catalog-page.pdf`, { signal: controller.signal })
       .then(async (response) => {
         const next = new Uint8Array(await response.arrayBuffer());
-        if (!controller.signal.aborted) setBytes(next);
+        const number = catalogPageNumberFrom(response.headers.get("X-Catalog-Page"));
+        if (!controller.signal.aborted) {
+          setBytes(next);
+          setPageNumber(number);
+          readyRef.current?.({ text: "", pageNumber: number, bytes: next });
+        }
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
@@ -52,8 +77,8 @@ export function CatalogPdfCard({
     return () => controller.abort();
   }, [hipId]);
 
-  const shown = facts.filter((fact) => fact.value.trim());
-  const original = (originalUrl ?? "").trim();
+  const shown = hideFacts ? [] : facts.filter((fact) => fact.value.trim());
+  const original = hideOriginal ? "" : (originalUrl ?? "").trim();
 
   return (
     <section className="lc-catalog gx-glass" aria-label={kicker}>
@@ -63,7 +88,12 @@ export function CatalogPdfCard({
       {hipId && error ? <p className="lc-house">{error}</p> : null}
       {bytes ? (
         <div className="lc-pdf-stage">
-          <CatalogPdfReader bytes={bytes} label={kicker} onExpand={() => setExpanded(true)} />
+          <CatalogPdfReader
+            bytes={bytes}
+            label={kicker}
+            onExpand={() => setExpanded(true)}
+            onText={(text) => readyRef.current?.({ text, pageNumber, bytes })}
+          />
         </div>
       ) : null}
       {shown.length ? (

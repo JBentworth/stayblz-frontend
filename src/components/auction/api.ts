@@ -278,6 +278,8 @@ export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pa
         catalog: row.catalog === true,
         foaling_year: num(row.foaling_year ?? row.foalingYear),
         media: saleMediaFrom(row),
+        covering_sire: str(row.coveringSire ?? row.covering_sire ?? row.inFoalTo ?? row.in_foal_to),
+        catalog_page_number: str(row.catalogPageNumber ?? row.catalog_page_number ?? row.pageNumber ?? row.page_number) ?? num(row.catalogPageNumber ?? row.pageNumber),
       };
       return hip;
     })

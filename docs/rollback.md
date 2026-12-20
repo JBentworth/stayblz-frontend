@@ -1,5 +1,9 @@
 # Rollback
 
+## Hip Detail analysis and catalog hero
+
+Added 2026-12-20 on top of main `563561bcea7cebef7691d7b04c6aff3070aa5e39`. Hip Detail opens on a hero card with the hip, horse, pedigree, Star, Analyze Hip with AI, and Original PDF. Analyze posts `POST /api/ai/hip-analysis` with the hip facts and the catalog page text already read by pdf.js. If that route is missing, Stayblz AI falls back to `POST /api/ai/barn-copilot` with a prompt for the five bloodstock sections. The draft stays on Hip Detail. Sale Photos and the zoomable catalog page stay below. There is no schema. To take it down, revert this pull request. Main before this update is `563561bcea7cebef7691d7b04c6aff3070aa5e39`.
+
 ## Hip catalog reader and Sale Photos
 
 Added 2026-12-20 on top of main `9fa168d78702e6062246d713a89c4245750ea109`. Hip Detail draws the catalog page full-bleed on a phone, with zoom, pinch, and a fullscreen reader. Sale Photos appear above the catalog page only when the hip has photo or walking-video URLs. Sale catalog pagination and the slightly larger app text from that main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9fa168d78702e6062246d713a89c4245750ea109`.

@@ -88,6 +88,14 @@ export function sexLabel(sex: unknown): string {
   return raw.charAt(0).toUpperCase() + raw.slice(1).replace(/_/g, " ");
 }
 
+/** Title-case a catalog fact only when the stored value is all lowercase. */
+export function displayFact(value: unknown): string {
+  const raw = textOf(value);
+  if (!raw) return "";
+  if (raw !== raw.toLowerCase()) return raw;
+  return raw.replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
+}
+
 /** "Sold $250,000 to Example Buyer", "RNA", "Out", or "Private sale …". */
 export function resultPhrase(status: unknown, price?: unknown, currency?: unknown, buyer?: unknown): string {
   const key = textOf(status).toLowerCase();
