@@ -146,7 +146,20 @@ async function fits(page: Page) {
 
 async function saveShot(page: Page, file: string, fullPage = true) {
   const dest = test.info().outputPath(file);
-  await page.screenshot({ path: dest, fullPage });
+  if (fullPage) {
+    const size = page.viewportSize() ?? { width: 390, height: 844 };
+    const last = page.locator(".cg-pick").last();
+    if (await last.count()) await last.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: size.width, height: Math.max(size.height, scrollHeight) });
+    await expect(page.locator(".cg-pick").last()).toBeVisible();
+    await page.screenshot({ path: dest, fullPage: false });
+    await page.setViewportSize(size);
+  } else {
+    await page.screenshot({ path: dest, fullPage: false });
+  }
   const artifacts = "/opt/cursor/artifacts";
   await mkdir(artifacts, { recursive: true }).catch(() => undefined);
   await copyFile(dest, `${artifacts}/${file}`).catch(() => undefined);
@@ -236,6 +249,9 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
   await expect(page.getByText("Near Gelding")).toHaveCount(0);
   await expect(page.getByText(/Closest match · Gelding/)).toHaveCount(0);
   await expect(page.locator(".cg-pick")).toHaveCount(9);
+  await expect(page.getByText("Dam Black Only")).toBeVisible();
+  await expect(page.getByText("Older Horse")).toBeVisible();
+  await expect(page.getByText("No Black Type")).toBeVisible();
 
   await page.getByRole("button", { name: "Scout Rules" }).click();
   await expect(page.getByRole("button", { name: "Horses & Colts" })).toHaveAttribute("aria-pressed", "true");
@@ -267,6 +283,10 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
   await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
   await expect(page.getByText("Near Gelding")).toHaveCount(0);
+  await expect(page.locator(".cg-pick")).toHaveCount(9);
+  await expect(page.getByText("Dam Black Only")).toBeVisible();
+  await expect(page.getByText("Older Horse")).toBeVisible();
+  await expect(page.getByText("No Black Type")).toBeVisible();
   await expect(page.getByText("All horses · tap to customize")).toHaveCount(0);
   await page.getByRole("button", { name: "Scout Rules" }).click();
   await expect(page.getByRole("button", { name: "Horses & Colts" })).toHaveAttribute("aria-pressed", "true");
@@ -277,6 +297,7 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width <= 768 ? 2800 : 2400 });
     await fits(page);
+    await expect(page.locator(".cg-pick")).toHaveCount(9);
     await saveShot(page, `claim-game-scout-rules-horses-mares-reload-${width}.png`);
   }
 
@@ -297,6 +318,72 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
     await fits(page);
     await saveShot(page, `claim-game-scout-rules-no-geldings-preset-${width}.png`);
   }
+});
+
+test("localStorage restores old and new scout rule shapes when preferences are missing", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.theme", "light");
+  });
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/ai/status") {
+      return route.fulfill({ json: { available: true, configured: true, complimentary: true, hasConsent: true, subscribed: true } });
+    }
+    if (path === "/api/claim-game/status") {
+      return route.fulfill({
+        json: {
+          available: true,
+          hasAccess: true,
+          hasConsent: true,
+          hasPaymentMethod: true,
+          complimentary: false,
+          priceCents: 9900,
+          priceFormatted: "$99",
+          interval: "month",
+        },
+      });
+    }
+    if (path === "/api/claim-game/preferences") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/claim-game/picks") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/claim-game/board") return route.fulfill({ json: board });
+    if (path === "/api/claim-game/profile") return route.fulfill({ json: { profile: {} } });
+    if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { watchlist: [] } });
+    if (path === "/api/my-racing/virtual") return route.fulfill({ json: { horses: [] } });
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto("/claim-game");
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "stayblz.claimGame.scoutRules",
+      JSON.stringify({ sexes: ["horse_colt", "mare_filly"], blackType: "any", maxStarts: null, maxClaimTag: 25000, maxAge: null }),
+    );
+  });
+  await page.reload();
+  await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
+  await expect(page.locator(".cg-scout-chips")).toContainText("≤ $25k");
+  await expect(page.locator(".cg-pick")).toHaveCount(9);
+  await expect(page.getByText("Near Gelding")).toHaveCount(0);
+
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "stayblz.claimGame.scoutRules",
+      JSON.stringify({
+        sexes: ["horse_colt", "mare_filly"],
+        allowedSexes: ["colt_horse", "filly_mare"],
+        blackType: "any",
+        maxStarts: null,
+        maxClaimTag: 15000,
+        maxClaimPrice: 15000,
+        maxAge: null,
+      }),
+    );
+  });
+  await page.reload();
+  await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
+  await expect(page.locator(".cg-scout-chips")).toContainText("≤ $15k");
+  await expect(page.locator(".cg-pick")).toHaveCount(9);
 });
 
 test("at 390 the Loosen button stays clear of the bottom bar", async ({ page }) => {

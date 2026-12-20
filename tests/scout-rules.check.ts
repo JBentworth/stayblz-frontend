@@ -162,6 +162,44 @@ for (const row of SEX_CASES) {
   });
 }
 
+test("localStorage shapes restore the saved sex rule", () => {
+  const fresh = normalizeScoutRules({
+    sexes: ["horse_colt", "mare_filly"],
+    blackType: "any",
+    maxStarts: null,
+    maxClaimTag: 25000,
+    maxAge: null,
+  });
+  assert.deepEqual(fresh.sexes, ["horse_colt", "mare_filly"]);
+  assert.equal(fresh.maxClaimTag, 25000);
+  assert.deepEqual(rulesSummaryChips(fresh), ["No geldings", "≤ $25k"]);
+
+  const oldShape = normalizeScoutRules({
+    sexes: ["horse_colt", "mare_filly"],
+    blackType: "own_or_dam",
+    maxStarts: 10,
+    maxClaimTag: 15000,
+    maxAge: 6,
+  });
+  assert.deepEqual(oldShape.sexes, ["horse_colt", "mare_filly"]);
+  assert.equal(oldShape.blackType, "own_or_dam");
+  assert.equal(oldShape.maxStarts, 10);
+  assert.equal(oldShape.maxClaimTag, 15000);
+  assert.equal(oldShape.maxAge, 6);
+
+  const previousWrite = normalizeScoutRules({
+    sexes: ["horse_colt", "mare_filly"],
+    allowedSexes: ["colt_horse", "filly_mare"],
+    blackType: "any",
+    maxStarts: null,
+    maxClaimTag: null,
+    maxClaimPrice: 50000,
+    maxAge: null,
+  });
+  assert.deepEqual(previousWrite.sexes, ["horse_colt", "mare_filly"]);
+  assert.equal(previousWrite.maxClaimTag, 50000);
+});
+
 test("backend sex tokens and spaced labels map onto local sex buckets", () => {
   assert.deepEqual(normalizeScoutRules({ rules: { allowedSexes: ["colt_horse", "filly_mare", "gelding"] } }).sexes, [
     "horse_colt",
