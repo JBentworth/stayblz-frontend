@@ -443,7 +443,9 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
   await expect(side).toContainText("Live now (2)");
   await expect(side.locator(".tvg-side-time")).toContainText("Los Alamitos · 500 watching");
   await expect(page.locator(".tvg-bar-title")).toHaveText("Los Alamitos · Race 4");
-  await expect(side.locator(".tvg-now")).toHaveText("Los Alamitos · Race 4");
+  await expect(side.locator(".tvg-now")).toHaveCount(0);
+  await expect(side).not.toContainText("Los Alamitos · Race 4");
+  await expect(side.getByRole("link", { name: "See Updates" })).toBeVisible();
 
   // The Live now section sits above Replays, one card per live track.
   const liveNow = page.getByRole("region", { name: "Live now" });
@@ -1058,10 +1060,11 @@ test("live now: YouTube thumbnail covers the card, with hq and poster fallbacks"
   await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
   await page.route("https://i.ytimg.com/**", (route) => {
     const url = route.request().url();
-    if (url.includes("/LIVEvideo01/maxresdefault.jpg")) return route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG });
-    if (url.includes("/DMlive00001/maxresdefault.jpg")) return route.fulfill({ status: 404, body: "" });
-    if (url.includes("/DMlive00001/hqdefault.jpg")) return route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG });
-    return route.fulfill({ status: 404, body: "" });
+    const cors = { "Access-Control-Allow-Origin": "*" };
+    if (url.includes("/LIVEvideo01/maxresdefault.jpg")) return route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG, headers: cors });
+    if (url.includes("/DMlive00001/maxresdefault.jpg")) return route.fulfill({ status: 404, body: "", headers: cors });
+    if (url.includes("/DMlive00001/hqdefault.jpg")) return route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG, headers: cors });
+    return route.fulfill({ status: 404, body: "", headers: cors });
   });
   await page.goto("/tv");
   const liveNow = page.getByRole("region", { name: "Live now" });
@@ -1070,6 +1073,27 @@ test("live now: YouTube thumbnail covers the card, with hq and poster fallbacks"
   await expect(alamitos.locator(".tvg-brand-poster")).toHaveCount(0);
   const delMar = liveNow.getByRole("button", { name: "Watch live: Del Mar" });
   await expect(delMar.locator(".tvg-live-thumb")).toHaveAttribute("src", "https://i.ytimg.com/vi/DMlive00001/hqdefault.jpg");
+});
+
+test("live now: YouTube's gray placeholder falls back to the branded poster", async ({ page }) => {
+  const gray = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAAiUlEQVR42u3QMQ0AAAwDoPpPRdfFsgMkkHIiCkSLRrRo0YgWjWjRohEtGtGiRSNaNKJFi0a0aESLFo1o0YgWLRrRohEtWjSiRSNatGhEi0a0aNGIFo1o0aIRLRrRokUjWjSiRYtGtGhEixaNaNGIFi0a0aIRLVo0okUjWrRoRItGtGjRiBaN6C8GLV06zAAb6uIAAAAASUVORK5CYII=",
+    "base64",
+  );
+  await mockTv(page, { status: { ...LIVE_TRACKS, live: [(LIVE_TRACKS.live as unknown[])[0]] }, playback: trackPlayback, youtube: YT });
+  await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
+  await page.route("https://i.ytimg.com/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: gray,
+      headers: { "Access-Control-Allow-Origin": "*" },
+    }),
+  );
+  await page.goto("/tv");
+  const liveNow = page.getByRole("region", { name: "Live now" });
+  await expect(liveNow.locator(".tvg-brand-poster")).toContainText("Los Alamitos");
+  await expect(liveNow.locator(".tvg-live-thumb")).toHaveCount(0);
 });
 
 test("live now: missing thumbnails fall back to the branded poster", async ({ page }) => {

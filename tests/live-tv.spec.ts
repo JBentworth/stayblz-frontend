@@ -164,7 +164,7 @@ async function mockApp(page: Page, theme: "light" | "dark" = "light") {
     if (path === "/api/stayblz-data/formfav/meetings") return route.fulfill({ json: meetings() });
     if (path === "/api/stayblz-data/formfav/race") return route.fulfill({ json: raceDetail(url.searchParams.get("race") ?? "1") });
     if (path === "/api/my-racing/race-watch") return route.fulfill({ json: raceWatch() });
-    if (path === "/api/ai/status") return route.fulfill({ json: { available: false } });
+    if (path === "/api/ai/status") return route.fulfill({ json: { available: true, complimentary: true } });
     if (path === "/api/claim-game/status") return route.fulfill({ json: { available: false } });
     return route.fulfill({ status: 403, json: { error: "Private workspace" } });
   });
@@ -289,12 +289,50 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
         expect(todayBox.x).toBeLessThan(sideBox.x);
         expect(Math.abs(todayBox.x - playerBox.x)).toBeLessThan(2);
         expect(sideBox.y).toBeLessThan(playerBox.y + playerBox.height);
+        expect(todayBox.width, `Today's card spans the stage at ${width}px`).toBeGreaterThan(playerBox.width + 40);
+        expect(Math.abs(sideBox.height - playerBox.height), `side panel matches the player at ${width}px`).toBeLessThan(8);
       }
+      if (width === 768) {
+        expect(todayBox.y).toBeGreaterThanOrEqual(sideBox.y + sideBox.height - 1);
+      }
+      await expect(page.locator(".tvg-today-live")).toHaveCount(0);
+      await expect(page.locator(".tvg-side .tvg-now")).toHaveCount(0);
+      const liveBadge = page.locator(".tvg-screen-bar .tvg-onscreen.is-live");
+      const badgeFill = await liveBadge.evaluate((node) => getComputedStyle(node).backgroundColor);
+      expect(badgeFill, `LIVE badge is frosted at ${width}px ${theme}`).not.toMatch(/rgba?\(\s*15,\s*159,\s*120/);
       await noOverflow(page);
       const taps = await page.locator(".live-tv-pill, .tvg-today-races button, .tvg-today-actions .tvg-btn").evaluateAll((nodes) =>
         nodes.map((node) => node.getBoundingClientRect().height),
       );
       expect(taps.every((height) => Math.round(height) >= 44)).toBeTruthy();
+      if (width === 390 || width === 1280 || width === 1440) {
+        const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
+        await expect(ask).toBeVisible();
+        const askBox = (await ask.boundingBox())!;
+        expect(askBox.height).toBeGreaterThanOrEqual(44);
+        const checkClear = async (label: string) => {
+          const cards = await page.locator(".tvg-today-runners li, .tvg-today-actions .tvg-btn, .tvg-today-races button").evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const box = node.getBoundingClientRect();
+              return { x: box.x, y: box.y, w: box.width, h: box.height, name: node.textContent?.slice(0, 40) ?? "" };
+            }),
+          );
+          for (const card of cards) {
+            const overlap =
+              askBox.x < card.x + card.w &&
+              askBox.x + askBox.width > card.x &&
+              askBox.y < card.y + card.h &&
+              askBox.y + askBox.height > card.y;
+            expect(overlap, `Ask Stayblz AI overlaps ${card.name} ${label} at ${width}px ${theme}`).toBeFalsy();
+          }
+        };
+        await page.locator(".tvg-today-runners li").first().scrollIntoViewIfNeeded();
+        await checkClear("in the runner list");
+        await page.locator(".tvg-today-actions").scrollIntoViewIfNeeded();
+        await checkClear("at the card actions");
+        await expect(page.locator("#page-note-slot")).toHaveCount(1);
+        await expect(page.locator("#install-note-slot")).toHaveCount(1);
+      }
     }
   }
 });

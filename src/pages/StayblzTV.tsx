@@ -18,6 +18,7 @@ import {
   isVideoId,
   channelLiveUrl,
   replayEmbedUrl,
+  isYoutubePlaceholderFrame,
   thumbnailMaxUrl,
   thumbnailUrl,
   useYouTubeReplays,
@@ -617,9 +618,14 @@ export default function StayblzTV() {
   }
   const backLabel = live ? "Back to live" : "Close replay";
 
+  const showTodayCard = live && !watching && current && current.id !== FEATURED;
+  const liveSideCompact = live && !watching && !preview;
+
   return (
     <div className="tvg">
       <AlertHost />
+      <div id="page-note-slot" className="tvg-page-notes" />
+      <div id="install-note-slot" className="tvg-page-notes" />
       {/* ---------- Header ---------- */}
       <header className="tvg-hero gx-glass">
         <div className="tvg-hero-main">
@@ -671,8 +677,7 @@ export default function StayblzTV() {
       </header>
 
       {/* ---------- Stage: player + side panel ---------- */}
-      <div className={`tvg-stage${live && !watching && current && current.id !== FEATURED ? " has-card" : ""}`}>
-        <div className="tvg-main-col">
+      <div className={`tvg-stage${showTodayCard ? " has-card" : ""}${liveSideCompact ? " is-live-side" : ""}`}>
         <section
           ref={screenRef}
           className={`tvg-screen${watching || preview ? " is-replay has-bar" : live ? " is-live has-bar" : " is-billboard"}`}
@@ -809,12 +814,7 @@ export default function StayblzTV() {
             </div>
           )}
         </section>
-        {live && !watching && current && current.id !== FEATURED ? (
-          <TodayCard track={current.track || current.name} title={current.title} />
-        ) : null}
-        </div>
-
-        <aside className={`tvg-side gx-glass${watching || preview || live || upcoming ? "" : " is-quiet"}`} aria-label={watching || preview ? "Now playing" : "On air"}>
+        <aside className={`tvg-side gx-glass${watching || preview || live || upcoming ? "" : " is-quiet"}${liveSideCompact ? " is-compact" : ""}`} aria-label={watching || preview ? "Now playing" : "On air"}>
           {watching ? (
             <WatchingPanel
               video={watching}
@@ -835,9 +835,9 @@ export default function StayblzTV() {
           <div className="tvg-side-head">
             <span className="tvg-label">{live ? (current?.track || current?.name || "On air") : "Up next"}</span>
           </div>
-          <h2 className="tvg-now">
-            {live && current ? (liveHeading(current) || current.title) : status?.title ?? "Next broadcast"}
-          </h2>
+          {live ? null : (
+            <h2 className="tvg-now">{status?.title ?? "Next broadcast"}</h2>
+          )}
           </>
           )}
           {live && current && current.id !== FEATURED && (
@@ -889,11 +889,9 @@ export default function StayblzTV() {
               </ol>
             </>
           ) : (
-            sources.length <= 1 && (live || upcoming) && (
+            sources.length <= 1 && (live || upcoming) && !(live && current && current.id !== FEATURED) && (
               <p className="tvg-side-note">
-                {live && current && current.id !== FEATURED
-                  ? `Streaming live from ${current.name}'s YouTube channel. Free for every member.`
-                  : "The field for this race will appear here when it's published."}
+                The field for this race will appear here when it's published.
               </p>
             )
           )}
@@ -906,6 +904,7 @@ export default function StayblzTV() {
           </>
           )}
         </aside>
+        {showTodayCard && current ? <TodayCard track={current.track || current.name} /> : null}
       </div>
 
       <div className="tvg-tabs gx-glass" role="tablist" aria-label="What to watch">
@@ -1023,16 +1022,16 @@ export default function StayblzTV() {
                 <li key={x.id}>
                   <article className={`tvg-card${on ? " is-playing" : ""}${tracksLive.length === 1 ? " is-solo" : ""}`}>
                     <button type="button" className="tvg-thumb" onClick={() => playLive(x.id)} aria-label={`Watch live: ${x.name}`} aria-current={on || undefined}>
-                      <LiveThumb videoId={x.videoId} eyebrow={eyebrow} heading={heading} />
+                      <LiveThumb videoId={x.videoId} eyebrow={eyebrow} heading={tracksLive.length === 1 ? (x.track || x.name) : heading} />
                       <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
                       <span className="tvg-thumb-top" aria-hidden="true">
-                        <span className="tvg-chip">{heading}</span>
+                        <span className="tvg-chip">{tracksLive.length === 1 ? (x.track || x.name) : heading}</span>
                       </span>
                       {on && <span className="tvg-duration is-playing" aria-hidden="true">Now playing</span>}
                     </button>
                     <div className="tvg-card-body">
                       <div className="tvg-card-title">
-                        <h3>{heading}</h3>
+                        <h3>{tracksLive.length === 1 ? (x.track || x.name) : heading}</h3>
                       </div>
                       <p className="tvg-meta">
                         {[
@@ -1301,7 +1300,12 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
       className="tvg-live-thumb"
       src={quality === "max" ? thumbnailMaxUrl(id) : thumbnailUrl(id)}
       alt=""
+      crossOrigin="anonymous"
       onError={() => setQuality((current) => (current === "max" ? "hq" : "poster"))}
+      onLoad={(event) => {
+        if (!isYoutubePlaceholderFrame(event.currentTarget)) return;
+        setQuality((current) => (current === "max" ? "hq" : "poster"));
+      }}
     />
   );
 }
