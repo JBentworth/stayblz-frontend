@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import ExplainPanel from "./explain";
 import ToolPanel from "./ToolPanel";
@@ -33,10 +34,10 @@ export default function AiDrawer() {
   const onApply = drawer.kind === "tool" ? drawer.onApply : undefined;
   const title = drawer.kind === "explain" ? "Claiming value" : drawer.kind === "copilot" ? "Barn Copilot" : toolById(tool)?.label;
 
-  return (
+  return createPortal(
     <>
       <button type="button" className="ai-scrim" aria-label="Close Stayblz AI" onClick={ai.closeDrawer} />
-      <aside className="ai-drawer gx-glass" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <aside className={`ai-drawer gx-glass gx-layer${tool === "race-briefing" ? " is-brief" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <header className="ai-drawer-head">
           <div className="ai-drawer-title">
             <p className="ai-micro">Stayblz AI</p>
@@ -86,7 +87,8 @@ export default function AiDrawer() {
         )}
         </div>
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }
 
