@@ -1,5 +1,10 @@
 # Rollback
 
+## Horse catalog pedigree page
+
+Added 2026-12-20 on top of main `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`. Horse profiles show a frosted Catalog Page button. `GET /api/horses/:horseId/catalog-page` reports whether a saved sales-catalog pedigree page is on file. If it is not, tapping the button calls `POST /api/horses/:horseId/catalog-page` and attaches the generated page. The sheet prints as a classic black-ink catalog pedigree. Refresh posts `{ refresh: true }`. There is no schema in this app. To take it down, revert this pull request. Main before this update is `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`.
+
+
 ## AI Race Briefing handicapping view
 
 Added 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`, then merged with main `6804a63f61f671517fc369b6f9a3adf4984890c1`. The race-row sparkle and the Race Detail AI Race Briefing button still open the same Stayblz AI drawer. When the briefing response includes `raceOverview`, `projectedOrder`, `runners`, or `betStructures`, the drawer shows that structured card. Trainer and jockey win/ITM badges appear only when those stats are on file. Each runner card shows Breeding & Family from `runner.bloodstock` only when those fields are populated. An AI track-record strip appears only when `modelTrackRecord.gradedRaces` is greater than 0. Older `summary` / `sections` answers still render. The disclosure footer uses `response.disclosure`, or the entertainment-only fallback. Claim Game My Scout Rules, live Stayblz TV pills, and the Sale-Day Shortlist removal from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `6804a63f61f671517fc369b6f9a3adf4984890c1`.

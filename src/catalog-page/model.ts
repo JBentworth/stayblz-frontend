@@ -1,0 +1,365 @@
+/** Saved Thoroughbred sales-catalog pedigree page from GET/POST /api/horses/:id/catalog-page. */
+
+export type CatalogAncestor = {
+  name: string;
+  year: string;
+  sex: string;
+  color: string;
+};
+
+export type CatalogPedigree = {
+  sire: CatalogAncestor;
+  dam: CatalogAncestor;
+  ss: CatalogAncestor;
+  sd: CatalogAncestor;
+  ds: CatalogAncestor;
+  dd: CatalogAncestor;
+  sss: CatalogAncestor;
+  ssd: CatalogAncestor;
+  sds: CatalogAncestor;
+  sdd: CatalogAncestor;
+  dss: CatalogAncestor;
+  dsd: CatalogAncestor;
+  dds: CatalogAncestor;
+  ddd: CatalogAncestor;
+};
+
+export type CatalogRaceRecord = {
+  starts: number | null;
+  wins: number | null;
+  seconds: number | null;
+  thirds: number | null;
+  earnings: string;
+};
+
+export type CatalogProduce = {
+  name: string;
+  year: string;
+  sex: string;
+  sire: string;
+  record: string;
+  earnings: string;
+  note: string;
+};
+
+export type CatalogSale = {
+  sale: string;
+  hip: string;
+  date: string;
+  price: string;
+  rna: boolean;
+  buyer: string;
+  consignor: string;
+  status: string;
+};
+
+export type HorseCatalogPage = {
+  horseId: string;
+  name: string;
+  foalingYear: string;
+  color: string;
+  sex: string;
+  bred: string;
+  breeder: string;
+  owner: string;
+  generatedAt: string;
+  officialPdfUrl: string;
+  pedigree: CatalogPedigree;
+  raceRecord: CatalogRaceRecord | null;
+  sireSummary: string;
+  firstDamName: string;
+  produce: CatalogProduce[];
+  sales: CatalogSale[];
+};
+
+export type HorseCatalogLookup = {
+  exists: boolean;
+  page: HorseCatalogPage | null;
+};
+
+const EMPTY_ANCESTOR: CatalogAncestor = { name: "", year: "", sex: "", color: "" };
+
+export function emptyPedigree(): CatalogPedigree {
+  return {
+    sire: { ...EMPTY_ANCESTOR },
+    dam: { ...EMPTY_ANCESTOR },
+    ss: { ...EMPTY_ANCESTOR },
+    sd: { ...EMPTY_ANCESTOR },
+    ds: { ...EMPTY_ANCESTOR },
+    dd: { ...EMPTY_ANCESTOR },
+    sss: { ...EMPTY_ANCESTOR },
+    ssd: { ...EMPTY_ANCESTOR },
+    sds: { ...EMPTY_ANCESTOR },
+    sdd: { ...EMPTY_ANCESTOR },
+    dss: { ...EMPTY_ANCESTOR },
+    dsd: { ...EMPTY_ANCESTOR },
+    dds: { ...EMPTY_ANCESTOR },
+    ddd: { ...EMPTY_ANCESTOR },
+  };
+}
+
+export function pedigreeHasNames(pedigree: CatalogPedigree): boolean {
+  return Object.values(pedigree).some((horse) => horse.name);
+}
+
+function rec(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function text(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value !== "string") return "";
+  return value.trim();
+}
+
+function firstText(...values: unknown[]): string {
+  for (const value of values) {
+    const next = text(value);
+    if (next) return next;
+  }
+  return "";
+}
+
+function num(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value.replace(/[$,]/g, ""));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function moneyLabel(value: unknown, cents = false): string {
+  if (typeof value === "string" && value.trim() && /[$A-Za-z]/.test(value)) return value.trim();
+  const amount = num(value);
+  if (amount == null) return "";
+  const dollars = cents ? amount / 100 : amount;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: Number.isInteger(dollars) ? 0 : 2 }).format(dollars);
+}
+
+function safeHttp(value: unknown): string {
+  const raw = text(value);
+  if (!raw) return "";
+  try {
+    const url = new URL(raw, "https://stayblz-app.com");
+    if (url.protocol === "http:" || url.protocol === "https:") return url.href;
+  } catch {
+    /* Ignore a value that is not a URL. */
+  }
+  return "";
+}
+
+function ancestor(value: unknown): CatalogAncestor {
+  if (typeof value === "string") return { name: value.trim(), year: "", sex: "", color: "" };
+  const row = rec(value);
+  if (!row) return { ...EMPTY_ANCESTOR };
+  return {
+    name: firstText(row.name, row.horseName, row.horse),
+    year: firstText(row.year, row.foalingYear, row.foaledYear, row.foaled, row.yob),
+    sex: firstText(row.sex, row.sexLabel),
+    color: firstText(row.color, row.colour),
+  };
+}
+
+function nested(root: Record<string, unknown> | null, ...keys: string[]): unknown {
+  let current: unknown = root;
+  for (const key of keys) {
+    const row = rec(current);
+    if (!row) return undefined;
+    current = row[key];
+  }
+  return current;
+}
+
+function parsePedigree(source: Record<string, unknown>): CatalogPedigree {
+  const ped = rec(source.pedigree) ?? rec(source.tree) ?? source;
+  const sireNode = rec(ped.sire) ?? rec(source.sire);
+  const damNode = rec(ped.dam) ?? rec(source.dam);
+  const pick = (...candidates: unknown[]) => {
+    for (const candidate of candidates) {
+      const horse = ancestor(candidate);
+      if (horse.name) return horse;
+    }
+    return { ...EMPTY_ANCESTOR };
+  };
+  return {
+    sire: pick(ped.sire, source.sire, source.sireName),
+    dam: pick(ped.dam, source.dam, source.damName),
+    ss: pick(ped.ss, ped.sireSire, ped.grandsire, source.sireSire, nested(sireNode, "sire")),
+    sd: pick(ped.sd, ped.sireDam, source.sireDam, nested(sireNode, "dam")),
+    ds: pick(ped.ds, ped.damSire, ped.broodmareSire, source.damSire, nested(damNode, "sire")),
+    dd: pick(ped.dd, ped.damDam, source.damDam, nested(damNode, "dam")),
+    sss: pick(ped.sss, ped.sireSireSire, nested(sireNode, "sire", "sire"), nested(rec(ped.ss), "sire")),
+    ssd: pick(ped.ssd, ped.sireSireDam, nested(sireNode, "sire", "dam"), nested(rec(ped.ss), "dam")),
+    sds: pick(ped.sds, ped.sireDamSire, nested(sireNode, "dam", "sire"), nested(rec(ped.sd), "sire")),
+    sdd: pick(ped.sdd, ped.sireDamDam, nested(sireNode, "dam", "dam"), nested(rec(ped.sd), "dam")),
+    dss: pick(ped.dss, ped.damSireSire, nested(damNode, "sire", "sire"), nested(rec(ped.ds), "sire")),
+    dsd: pick(ped.dsd, ped.damSireDam, nested(damNode, "sire", "dam"), nested(rec(ped.ds), "dam")),
+    dds: pick(ped.dds, ped.damDamSire, nested(damNode, "dam", "sire"), nested(rec(ped.dd), "sire")),
+    ddd: pick(ped.ddd, ped.damDamDam, nested(damNode, "dam", "dam"), nested(rec(ped.dd), "dam")),
+  };
+}
+
+function parseRaceRecord(source: Record<string, unknown>): CatalogRaceRecord | null {
+  const row = rec(source.raceRecord) ?? rec(source.record) ?? rec(source.race) ?? rec(source.stats);
+  if (!row) return null;
+  const starts = num(row.starts ?? row.startsCount);
+  const wins = num(row.wins);
+  const seconds = num(row.seconds ?? row.places ?? row.secondsCount ?? row["2nds"]);
+  const thirds = num(row.thirds ?? row.shows ?? row.thirdsCount ?? row["3rds"]);
+  const earnings =
+    moneyLabel(row.earningsCents, true) ||
+    moneyLabel(row.earningsUsd) ||
+    moneyLabel(row.earnings) ||
+    moneyLabel(row.earningsAmount);
+  if (starts == null && wins == null && seconds == null && thirds == null && !earnings) return null;
+  return { starts, wins, seconds, thirds, earnings };
+}
+
+function parseSireSummary(source: Record<string, unknown>): string {
+  const raw = source.sireSummary ?? source.sireNote ?? source.sireParagraph;
+  if (typeof raw === "string") return raw.trim();
+  const row = rec(raw) ?? rec(source.sire);
+  if (!row) return "";
+  return firstText(row.summary, row.text, row.note, row.paragraph, row.record);
+}
+
+function produceRow(value: unknown): CatalogProduce | null {
+  if (typeof value === "string" && value.trim()) {
+    return { name: value.trim(), year: "", sex: "", sire: "", record: "", earnings: "", note: "" };
+  }
+  const row = rec(value);
+  if (!row) return null;
+  const name = firstText(row.name, row.horseName, row.horse);
+  if (!name) return null;
+  const starts = num(row.starts);
+  const wins = num(row.wins);
+  const record =
+    firstText(row.record, row.raceRecord) ||
+    (starts != null || wins != null ? `${starts ?? "—"} starts, ${wins ?? "—"} wins` : "");
+  return {
+    name,
+    year: firstText(row.year, row.foalingYear, row.foaledYear, row.foaled),
+    sex: firstText(row.sex, row.sexLabel),
+    sire: firstText(row.sire, row.sireName),
+    record,
+    earnings: moneyLabel(row.earningsCents, true) || moneyLabel(row.earningsUsd) || moneyLabel(row.earnings) || firstText(row.earningsLabel),
+    note: firstText(row.note, row.detail, row.blackType),
+  };
+}
+
+function parseProduce(source: Record<string, unknown>): { firstDamName: string; produce: CatalogProduce[] } {
+  const dam = rec(source.firstDam) ?? rec(source.damProduce) ?? rec(source.firstDamProduce) ?? rec(source.produce);
+  const list = Array.isArray(source.produce)
+    ? source.produce
+    : Array.isArray(source.siblings)
+      ? source.siblings
+      : Array.isArray(dam?.produce)
+        ? dam!.produce
+        : Array.isArray(dam?.foals)
+          ? dam!.foals
+          : Array.isArray(dam?.siblings)
+            ? dam!.siblings
+            : [];
+  return {
+    firstDamName: firstText(dam?.name, dam?.dam, source.dam, rec(source.pedigree)?.dam, source.firstDamName),
+    produce: list.map(produceRow).filter((row): row is CatalogProduce => !!row),
+  };
+}
+
+function saleRow(value: unknown): CatalogSale | null {
+  const row = rec(value);
+  if (!row) return null;
+  const sale = firstText(row.sale, row.saleName, row.auction, row.house);
+  const hip = firstText(row.hip, row.hipNumber, row.hipNo);
+  const price =
+    moneyLabel(row.priceCents, true) ||
+    moneyLabel(row.priceUsd) ||
+    moneyLabel(row.price) ||
+    firstText(row.priceLabel, row.result);
+  const rna = row.rna === true || row.RNA === true || /^rna$/i.test(text(row.status)) || /^rna$/i.test(price);
+  const status = firstText(row.status, row.result, rna ? "RNA" : "");
+  if (!sale && !hip && !price && !status) return null;
+  return {
+    sale,
+    hip,
+    date: firstText(row.date, row.saleDate, row.soldAt),
+    price: rna && !price ? "RNA" : price,
+    rna,
+    buyer: firstText(row.buyer, row.buyerName, row.purchaser),
+    consignor: firstText(row.consignor, row.consignorName),
+    status,
+  };
+}
+
+function parseSales(source: Record<string, unknown>): CatalogSale[] {
+  const list = Array.isArray(source.sales)
+    ? source.sales
+    : Array.isArray(source.salesHistory)
+      ? source.salesHistory
+      : Array.isArray(source.auctionHistory)
+        ? source.auctionHistory
+        : Array.isArray(source.history)
+          ? source.history
+          : [];
+  return list.map(saleRow).filter((row): row is CatalogSale => !!row);
+}
+
+function pageSource(body: unknown): Record<string, unknown> | null {
+  const root = rec(body);
+  if (!root) return null;
+  return rec(root.page) ?? rec(root.catalogPage) ?? rec(root.catalog) ?? rec(root.data) ?? root;
+}
+
+function looksLikePage(source: Record<string, unknown>): boolean {
+  return !!(
+    firstText(source.name, source.horseName, nested(rec(source.horse), "name")) ||
+    source.pedigree ||
+    source.raceRecord ||
+    source.sireSummary ||
+    source.firstDam ||
+    source.sales ||
+    source.salesHistory ||
+    source.generatedAt
+  );
+}
+
+export function parseHorseCatalogPage(horseId: string, body: unknown): HorseCatalogPage | null {
+  const source = pageSource(body);
+  if (!source || !looksLikePage(source)) return null;
+  const horse = rec(source.horse) ?? source;
+  const produce = parseProduce(source);
+  const pedigree = parsePedigree(source);
+  if (!produce.firstDamName) produce.firstDamName = pedigree.dam.name;
+  return {
+    horseId: firstText(source.horseId, horse.id, horseId),
+    name: firstText(horse.name, source.horseName, source.name),
+    foalingYear: firstText(horse.foalingYear, horse.foaledYear, horse.year, horse.foaled, source.foalingYear, source.foaledYear),
+    color: firstText(horse.color, horse.colour, source.color),
+    sex: firstText(horse.sex, horse.sexLabel, source.sex),
+    bred: firstText(horse.bred, horse.stateBred, horse.foalingState, horse.countryBred, horse.country, source.bred, source.stateBred, source.country),
+    breeder: firstText(horse.breeder, source.breeder),
+    owner: firstText(horse.owner, horse.ownerName, rec(horse.owner)?.name, source.owner),
+    generatedAt: firstText(source.generatedAt, source.generated_at, source.savedAt, source.updatedAt, source.asOf),
+    officialPdfUrl: safeHttp(source.officialPdfUrl ?? source.officialCatalogUrl ?? source.pdfUrl ?? horse.officialPdfUrl),
+    pedigree,
+    raceRecord: parseRaceRecord(source),
+    sireSummary: parseSireSummary(source),
+    firstDamName: produce.firstDamName,
+    produce: produce.produce,
+    sales: parseSales(source),
+  };
+}
+
+export function parseHorseCatalogLookup(horseId: string, body: unknown): HorseCatalogLookup {
+  const root = rec(body);
+  const page = parseHorseCatalogPage(horseId, body);
+  if (!root) return { exists: !!page, page };
+  if (root.exists === true || root.saved === true || root.onFile === true) return { exists: true, page };
+  if (root.exists === false || root.saved === false) return { exists: false, page: null };
+  return { exists: !!page, page };
+}
+
+export function catalogFigure(value: number | null): string {
+  return value == null ? "—" : value.toLocaleString("en-US");
+}

@@ -12,6 +12,7 @@ import AddToVirtualButton from "../../components/virtual/AddToVirtualButton";
 import { isNorthAmerica } from "../../components/virtual/api";
 import AuctionHistory from "../../components/auction/AuctionHistory";
 import SaleCatalogSection from "../../components/auction/SaleCatalogSection";
+import HorseCatalogPageButton from "../../catalog-page/HorseCatalogPageButton";
 
 export function StatTiles({ stats }: { stats: Stats }) {
   const tiles = [
@@ -134,6 +135,7 @@ export function HorsePage() {
           horse ? (
             <>
               <FollowButtons target="horse" id={horse.id} name={horse.name} />
+              <HorseCatalogPageButton horseId={horse.id} />
               <button type="button" className="btn btn-quiet" onClick={() => setSharing(true)}>Share</button>
               {/* Virtual Stayblz tracks United States and Canada horses only (the server refuses the rest). */}
               {isNorthAmerica(horse.country) && <AddToVirtualButton target={{ racingHorseId: horse.id }} name={horse.name} />}
