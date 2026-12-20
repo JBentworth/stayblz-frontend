@@ -27,11 +27,14 @@ import SearchMiss from "../components/community/SearchMiss";
 import "../components/overview/overview.css";
 import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
+import "../components/tv/today-card.css";
 import { fmt, fmtDate, fmtDay, zoneDateInput } from "../appTime";
 import { WorkoutShelf } from "../components/tv/WorkoutRows";
 import { TilePreview } from "../components/tv/TilePreview";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
 import SaddleTowel from "../components/SaddleTowel";
+import { pickLiveSource } from "../tv/liveBroadcasts";
+import TodayCard from "../components/tv/TodayCard";
 
 /** A track that is live on its YouTube channel right now. */
 type LiveTrack = {
@@ -456,8 +459,10 @@ export default function StayblzTV() {
   }
   const asked = parseTab(params.get("tab"));
   const somethingLive = status?.state === "live" || (status?.live?.length ?? 0) > 0;
+  const deepLive = !!(params.get("live") || params.get("stream") || params.get("track"));
   const tab: TvTab = asked
     ?? (params.get("watch") || params.get("yt") ? "replays" : null)
+    ?? (deepLive ? "live" : null)
     ?? (status == null || somethingLive ? "live" : parseTab(localStorage.getItem(TAB_KEY)) ?? "live");
   function chooseTab(next: TvTab) {
     localStorage.setItem(TAB_KEY, next);
@@ -567,7 +572,8 @@ export default function StayblzTV() {
     ...(status?.live ?? []).map((l) => ({ id: l.channelId, name: l.channelName, title: l.title, track: l.track, viewers: l.viewers, videoId: l.videoId, startedAt: l.startedAt })),
   ];
   // The server lists tracks latest start first, so by default the newest live stream plays.
-  const current = sources.find((x) => x.id === params.get("live")) ?? sources[0] ?? null;
+  // ?live=, ?stream=, and ?track= open that broadcast when it is still on air.
+  const current = pickLiveSource(sources, { live: params.get("live"), stream: params.get("stream"), track: params.get("track") });
   const tracksLive = sources.filter((x) => x.id !== FEATURED);
   /** Plays a live track in the screen (runs on click, after screenRef is set). */
   function playLive(id: string) {
@@ -652,7 +658,7 @@ export default function StayblzTV() {
       </header>
 
       {/* ---------- Stage: player + side panel ---------- */}
-      <div className="tvg-stage">
+      <div className={`tvg-stage${live && !watching && current && current.id !== FEATURED ? " has-card" : ""}`}>
         <section
           ref={screenRef}
           className={`tvg-screen${watching || preview ? " is-replay has-bar" : live ? " is-live has-bar" : " is-billboard"}`}
@@ -785,6 +791,7 @@ export default function StayblzTV() {
           )}
         </section>
 
+        <div className="tvg-side-col">
         <aside className={`tvg-side gx-glass${watching || preview || live || upcoming ? "" : " is-quiet"}`} aria-label={watching || preview ? "Now playing" : "On air"}>
           {watching ? (
             <WatchingPanel
@@ -877,6 +884,10 @@ export default function StayblzTV() {
           </>
           )}
         </aside>
+        {live && !watching && current && current.id !== FEATURED ? (
+          <TodayCard track={current.track || current.name} title={current.title} />
+        ) : null}
+        </div>
       </div>
 
       <div className="tvg-tabs gx-glass" role="tablist" aria-label="What to watch">

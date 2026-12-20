@@ -1,0 +1,114 @@
+/* Live on Stayblz TV: frosted slate pills. Tokens come from the glass shell. */
+
+.live-tv-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-surface-2, var(--gx-surface-strong, #fff)) 82%, transparent);
+  color: var(--gx-text);
+  box-shadow: inset 0 1px 0 var(--gx-highlight, transparent);
+  font-size: 0.62rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.live-tv-pill:hover {
+  background: var(--gx-hover, color-mix(in srgb, var(--gx-text) 6%, transparent));
+  color: var(--gx-text);
+}
+.live-tv-pill:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 2px;
+}
+.live-tv-pill svg { flex: none; color: var(--gx-text-2, var(--gx-muted)); }
+.live-tv-label { font-variant-numeric: tabular-nums; }
+
+.live-tv-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--gx-text);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--gx-text) 45%, transparent);
+  animation: live-tv-pulse 1.8s ease-out infinite;
+}
+@keyframes live-tv-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gx-text) 40%, transparent); }
+  100% { box-shadow: 0 0 0 7px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-tv-dot { animation: none; }
+}
+
+.live-tv-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  margin-left: auto;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-surface-2, transparent) 82%, transparent);
+  color: var(--gx-text);
+  font-size: 0.58rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.live-tv-nav.is-collapsed {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.is-collapsed .gx-sidebar .live-tv-nav:not(.is-collapsed) { display: none; }
+
+.gd-spot-kicker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.gd-spot-kicker-row .gd-kicker { min-width: 0; }
+.gd-race-live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.gd-spot-races li.gd-race-live,
+.gd-focus-list li.gd-race-live {
+  display: flex;
+  align-items: stretch;
+}
+.gd-spot-races li.gd-race-live > button,
+.gd-focus-list li.gd-race-live > button {
+  flex: 1;
+  min-width: 0;
+}
+.gd-race-live > .live-tv-pill {
+  align-self: center;
+}
+
+@media (max-width: 420px) {
+  .live-tv-pill { padding-inline: 7px; }
+  .gd-race-live { flex-wrap: wrap; }
+}
