@@ -110,6 +110,9 @@ test("value fields stay blank until the payload sends them", () => {
   assert.equal(entry?.vetListChecked, null);
   assert.equal(entry?.profilePath, "");
   assert.equal(entry?.breeding, "breeding");
+  assert.equal(entry?.careerStarts, null);
+  assert.equal(entry?.matchType, "");
+  assert.deepEqual(entry?.missedRules, []);
   assert.equal(sexLine(entry!), "Filly — breeding future");
   assert.equal(profileHref(entry!), "");
 });

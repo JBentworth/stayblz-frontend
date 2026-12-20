@@ -2,7 +2,11 @@
 
 ## Public horse past races, career stats, and verified photos
 
-Added 2026-12-20 on top of main `1a6657259875db75c176055a19b278f9666c9da0`. `/h/ff_…` reads `GET /api/public/racing-horses/history?code=&name=` for past races, race replays, and race clips. Header Starts, Wins, and Earnings use career figures when the share window is empty, and show an em dash instead of `0 / 0`. A verified `photo` replaces the monogram, with a small credit mark. A missing history route still leaves the page usable. There is no schema. To take it down, revert this pull request. Main before this update is `1a6657259875db75c176055a19b278f9666c9da0`.
+Added 2026-12-20 on top of main `6804a63f61f671517fc369b6f9a3adf4984890c1`. `/h/ff_…` reads `GET /api/public/racing-horses/history?code=&name=` for past races, race replays, and race clips. Header Starts, Wins, and Earnings use career figures when the share window is empty, and show an em dash instead of `0 / 0`. A verified `photo` replaces the monogram, with a small credit mark. A missing history route still leaves the page usable. Claim Game My Scout Rules from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `6804a63f61f671517fc369b6f9a3adf4984890c1`.
+
+## Claim Game My Scout Rules
+
+Added 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`, then merged with main `1a6657259875db75c176055a19b278f9666c9da0`. Claim Game Top 20 Picks gains a collapsible frosted My Scout Rules bar: sex, black-type, max starts, max claiming tag, and max age, with presets, Apply rules, and Reset. Rules save to `localStorage` and to `GET` / `PUT /api/claim-game/preferences` when that route exists. `GET /api/claim-game/picks` receives the active rule query params. Exact matches stay first; closest-match backfill fills the board when rules are strict, with an adjustment hint and closest-match pills. Client-side filtering keeps the board useful before the preferences backend lands. Live Stayblz TV pills, Today's card, the Sale-Day Shortlist removal, and sale catalog filters from main stay in place. There is no schema in this app. To take it down, revert this pull request. Main before this update is `1a6657259875db75c176055a19b278f9666c9da0`.
 
 ## Live on Stayblz TV indicators and Today's card
 
