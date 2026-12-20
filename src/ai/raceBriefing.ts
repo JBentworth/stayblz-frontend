@@ -336,6 +336,15 @@ function parseHistory(row: Record<string, unknown>): HorseHistory {
   };
 }
 
+/** Finish strings stay readable. A run-on of digits and X is split into single figures. */
+export function formatFinishSequence(value: string): string {
+  const raw = value.trim();
+  if (!raw) return "";
+  if (/[\s,·•|/]/.test(raw)) return raw.replace(/\s+/g, " ");
+  if (/^[0-9xX]+$/.test(raw)) return raw.toUpperCase().split("").join(" · ");
+  return raw;
+}
+
 function styleLabel(value: unknown): string {
   const raw = firstText(value);
   if (!raw) return "";
@@ -378,7 +387,10 @@ function parseBadges(value: unknown): BadgeDetail[] {
 function factText(value: unknown): string {
   if (value == null || value === "") return "";
   if (typeof value === "number" && Number.isFinite(value)) return money(value) || String(value);
-  if (typeof value === "string") return value.trim();
+  if (typeof value === "string") {
+    const line = value.trim();
+    return /^not on file\.?$/i.test(line) ? "" : line;
+  }
   if (Array.isArray(value)) return value.map(factText).filter(Boolean).join("; ");
   const row = record(value);
   if (!row) return "";
@@ -391,7 +403,8 @@ function parseBloodstock(row: Record<string, unknown>): BloodstockFamily | null 
   const nested = record(row.bloodstock) ?? record(row.bloodstockFamily) ?? record(row.breedingFamily);
   if (!nested) return null;
   const sireName = firstText(nested.sireName, nested.sire, nested.sire_name);
-  const fee = money(nested.sireStudFee ?? nested.sire_stud_fee ?? nested.studFee ?? nested.stud_fee) || firstText(nested.sireStudFee, nested.studFee);
+  const feeText = money(nested.sireStudFee ?? nested.sire_stud_fee ?? nested.studFee ?? nested.stud_fee) || firstText(nested.sireStudFee, nested.studFee);
+  const fee = /^not on file\.?$/i.test(feeText) ? "" : feeText;
   const damName = firstText(nested.damName, nested.dam, nested.dam_name);
   const broodmareSire = firstText(nested.broodmareSire, nested.broodmare_sire, nested.damSire, nested.damsire);
   const bloodstock: BloodstockFamily = {
@@ -423,8 +436,8 @@ function parseRunner(value: unknown): BriefRunner | null {
     damSire: firstText(row.damSire, row.damsire, row.broodmareSire),
     jockey: connections.jockey,
     trainer: connections.trainer,
-    form,
-    last20: firstText(row.last20, row.last20Starts, row.last_20),
+    form: formatFinishSequence(form),
+    last20: formatFinishSequence(firstText(row.last20, row.last20Starts, row.last_20)),
     weight: firstText(row.weight, row.weightLbs, row.weight_lbs),
     runningStyle: styleLabel(row.runningStyle ?? row.running_style ?? record(row.speedMap)?.runningStyle),
     morningLine: morningLineText(row.morningLine ?? row.mlOdds ?? row.ml_odds ?? row.morning_line),
@@ -518,15 +531,19 @@ function fallbackNote(root: Record<string, unknown>, obj: Record<string, unknown
   return firstText(obj.fallbackNote, obj.fallbackReason, root.fallbackNote) || "This briefing uses the stored race facts.";
 }
 
+function usableFact(value: string): boolean {
+  return Boolean(value) && !/^not on file\.?$/i.test(value.trim());
+}
+
 export function hasBloodstock(bloodstock: BloodstockFamily | null | undefined): boolean {
   if (!bloodstock) return false;
   return Boolean(
-    bloodstock.sireLine ||
-      bloodstock.salesData ||
-      bloodstock.blackTypeFamily ||
-      bloodstock.highEarningFamily ||
-      bloodstock.firstDamHistory ||
-      bloodstock.secondDamHistory,
+    usableFact(bloodstock.sireLine) ||
+      usableFact(bloodstock.salesData) ||
+      usableFact(bloodstock.blackTypeFamily) ||
+      usableFact(bloodstock.highEarningFamily) ||
+      usableFact(bloodstock.firstDamHistory) ||
+      usableFact(bloodstock.secondDamHistory),
   );
 }
 

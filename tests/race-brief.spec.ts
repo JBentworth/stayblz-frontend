@@ -496,7 +496,7 @@ const storedFactBrief = {
         { name: "Recent form", applied: true, note: "recent form 7331X" },
         { name: "Pace", applied: true, note: "on-pace presser runner" },
       ],
-      bloodstock: { sireName: "Valiant Hero", damName: "Cr Sugar N Spice", salesData: "Not on file", blackTypeFamily: "Not on file", firstDamHistory: "Not on file", secondDamHistory: "Not on file", highEarningFamily: "Not on file", sireStudFee: "Not on file" },
+      bloodstock: { sireName: "Valiant Hero", damName: "Cr Sugar N Spice", broodmareSire: "Favorite Cartel", salesData: "Sold as a yearling", blackTypeFamily: "Dam is a winner", firstDamHistory: "Cr Sugar N Spice produced one winner.", secondDamHistory: "", highEarningFamily: "", sireStudFee: "Not on file" },
     },
   ],
   sections: [
@@ -526,14 +526,45 @@ test("stored runner facts, new sections, and a stored-fact fallback render at ea
     await expect(card.getByText("Recent form 7331X. Last Start Winner.")).toBeVisible();
     await expect(card.getByText("Form 7331X", { exact: true })).toHaveCount(0);
     await expect(card.getByText("Last starts 2026-12-01 Los Alamitos race 1 finish 1 320m")).toBeVisible();
-    await expect(card.getByText("Last 20 2639X17245X2X31417331X")).toBeVisible();
+    await expect(card.getByText("Last 20 2 · 6 · 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X")).toBeVisible();
     await expect(card.getByText("Weight 57")).toBeVisible();
     await expect(card.getByText("On-pace presser", { exact: true })).toBeVisible();
     await expect(card.getByText("Morning line 5/2")).toBeVisible();
     await expect(card.getByText("Oscar Andrade Jr · Elena Andrade")).toBeVisible();
-    await expect(card.getByText("Last Start Winner: Won last start")).toBeVisible();
-    await expect(card.getByText("Considerations")).toBeVisible();
+    await expect(card.getByText("Last Start Winner: Won last start")).toHaveCount(0);
+    await expect(card.getByText("recent form 7331X", { exact: true })).toHaveCount(0);
+    await expect(card.getByText("on-pace presser runner", { exact: true })).toHaveCount(0);
+    await expect(card.getByText("Considerations", { exact: true })).toHaveCount(0);
     await expect(page.getByText("[object Object]")).toHaveCount(0);
+    const family = card.getByRole("button", { name: "Breeding & Family" });
+    await expect(family).toBeVisible();
+    await expect(family).toHaveAttribute("aria-expanded", "false");
+    await expect(card.getByText("Sold as a yearling")).toHaveCount(0);
+    await family.click();
+    await expect(family).toHaveAttribute("aria-expanded", "true");
+    await expect(card.getByText("Sold as a yearling")).toBeVisible();
+    await expect(card.getByText("Cr Sugar N Spice produced one winner.")).toBeVisible();
+    await expect(card.getByText("Stud fee Not on file")).toHaveCount(0);
+    if (width === 390) {
+      await card.getByText("Jockey ITM").scrollIntoViewIfNeeded();
+      const overlap = await page.evaluate(() => {
+        const ask = document.querySelector(".ai-ask")?.getBoundingClientRect();
+        const box = [...document.querySelectorAll(".ai-brief-stats li")].find((el) => el.textContent?.includes("Jockey ITM"))?.getBoundingClientRect();
+        if (!ask) return false;
+        if (!box) return true;
+        return !(ask.right <= box.left || ask.left >= box.right || ask.bottom <= box.top || ask.top >= box.bottom);
+      });
+      expect(overlap).toBeFalsy();
+      await page.locator(".ai-brief-disclosure").scrollIntoViewIfNeeded();
+      const disclosureCovered = await page.evaluate(() => {
+        const ask = document.querySelector(".ai-ask")?.getBoundingClientRect();
+        const note = document.querySelector(".ai-brief-disclosure")?.getBoundingClientRect();
+        if (!ask) return false;
+        if (!note) return true;
+        return !(ask.right <= note.left || ask.left >= note.right || ask.bottom <= note.top || ask.top >= note.bottom);
+      });
+      expect(disclosureCovered).toBeFalsy();
+    }
     await drawerFits(page);
   }
 });

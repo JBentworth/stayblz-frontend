@@ -1,5 +1,9 @@
 # Rollback
 
+## AI Race Briefing runner facts shown once
+
+Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. A runner card shows each stored fact once. A run-on finish string is displayed with middle dots. Ask Stayblz AI stays off `/ai` while Race Briefing is open, so it does not cover the card. Breeding & Family still opens to the stored family lines. Records still print as text, and a stored-fact fallback is still shown as a briefing. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
+
 ## AI Race Briefing stored facts and fallback
 
 Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The briefing panel now shows stored runner facts, considerations, and the Pace setup, Horse history, Trainer and jockey, and Breeding and family sections when the payload has them. Records print as text. A stored-fact fallback is shown as a briefing. The header still shows the race number once. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.

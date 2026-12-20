@@ -356,6 +356,9 @@
   gap: 14px;
   padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
 }
+.ai-drawer.is-brief .ai-drawer-body {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
 .ai-context {
   display: grid;
   gap: 6px;
@@ -646,7 +649,12 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.ai-page:has(.ai-brief) { max-width: 1080px; }
+.ai-page:has(.ai-brief) {
+  max-width: 1080px;
+  padding-bottom: calc(var(--gx-tabbar-space, 82px) + 120px + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(var(--gx-tabbar-space, 82px) + 72px + env(safe-area-inset-bottom, 0px));
+}
+.ai-brief { padding-bottom: 12px; }
 
 @media (min-width: 768px) {
   .ai-go { width: auto; justify-self: start; padding-inline: 22px; }

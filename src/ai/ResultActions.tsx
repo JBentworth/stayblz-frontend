@@ -356,14 +356,40 @@ function uniqueFacts(values: string[]): string[] {
   return out;
 }
 
+function normalizeFact(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+function alreadyShown(note: string, shown: string[]): boolean {
+  const needle = normalizeFact(note);
+  if (!needle) return true;
+  return shown.some((item) => {
+    const hay = normalizeFact(item);
+    return Boolean(hay) && (hay.includes(needle) || needle.includes(hay));
+  });
+}
+
+function badgeLine(label: string, detail: string): string {
+  if (!detail) return label;
+  const left = normalizeFact(label);
+  const right = normalizeFact(detail);
+  if (!right || left.includes(right) || right.includes(left)) return label;
+  const words = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter((word) => word.length > 2);
+  const labelWords = new Set(words(label));
+  const detailWords = words(detail);
+  if (detailWords.length && detailWords.every((word) => labelWords.has(word) || word === "won" || word === "win" || word === "start" || word === "last")) return label;
+  return `${label}: ${detail}`;
+}
+
 function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
   const pedigree = pedigreeLine(runner);
   const connections = [runner.jockey, runner.trainer].filter(Boolean).join(" · ");
+  const formShown = Boolean(runner.form && normalizeFact(runner.formRead).includes(normalizeFact(runner.form)));
   const pills = uniqueFacts([
     runner.history.record ? `Record ${runner.history.record}` : "",
-    runner.form && !runner.formRead.includes(runner.form) ? `Form ${runner.form}` : "",
+    runner.form && !formShown ? `Form ${runner.form}` : "",
     runner.history.lastStarts ? `Last starts ${runner.history.lastStarts}` : "",
-    runner.last20 && !runner.formRead.includes(runner.last20) ? `Last 20 ${runner.last20}` : "",
+    runner.last20 && !normalizeFact(runner.formRead).includes(normalizeFact(runner.last20)) ? `Last 20 ${runner.last20}` : "",
     runner.weight ? `Weight ${runner.weight}` : "",
     runner.runningStyle ? runner.runningStyle : "",
     runner.morningLine ? `Morning line ${runner.morningLine}` : "",
@@ -373,7 +399,11 @@ function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
     runner.history.classDrop,
     runner.history.fitness,
   ]);
-  const considerations = runner.considerations.filter((item) => item.applied && item.note);
+  const badges = runner.badgeDetails
+    .map((badge) => badgeLine(badge.label, badge.detail))
+    .filter((line) => line && !alreadyShown(line, [runner.formRead, ...pills]));
+  const shown = [runner.formRead, connections, pedigree, ...pills, ...badges];
+  const considerations = runner.considerations.filter((item) => item.applied && item.note && !alreadyShown(item.note, shown));
   return (
     <article className="ai-brief-card gx-glass">
       <div className="ai-brief-horse">
@@ -390,10 +420,10 @@ function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
           ))}
         </ul>
       ) : null}
-      {runner.badgeDetails.length ? (
+      {badges.length ? (
         <ul className="ai-brief-pills">
-          {runner.badgeDetails.map((badge) => (
-            <li key={badge.label}>{badge.detail ? `${badge.label}: ${badge.detail}` : badge.label}</li>
+          {badges.map((badge) => (
+            <li key={badge}>{badge}</li>
           ))}
         </ul>
       ) : null}
@@ -423,12 +453,12 @@ function ConsiderationList({ items }: { items: Consideration[] }) {
 function BloodstockBlock({ bloodstock, horseName }: { bloodstock: BloodstockFamily; horseName: string }) {
   const [open, setOpen] = useState(false);
   const rows = [
-    bloodstock.sireLine ? { label: "Sire & stud fee", value: bloodstock.sireLine } : null,
-    bloodstock.salesData ? { label: "Sales history", value: bloodstock.salesData } : null,
-    bloodstock.blackTypeFamily ? { label: "Black-type family", value: bloodstock.blackTypeFamily } : null,
-    bloodstock.highEarningFamily ? { label: "High-earning family", value: bloodstock.highEarningFamily } : null,
-    bloodstock.firstDamHistory ? { label: "1st dam race history & production", value: bloodstock.firstDamHistory } : null,
-    bloodstock.secondDamHistory ? { label: "2nd dam race history & production", value: bloodstock.secondDamHistory } : null,
+    bloodstock.sireLine && !/^not on file\.?$/i.test(bloodstock.sireLine) ? { label: "Sire & stud fee", value: bloodstock.sireLine } : null,
+    bloodstock.salesData && !/^not on file\.?$/i.test(bloodstock.salesData) ? { label: "Sales history", value: bloodstock.salesData } : null,
+    bloodstock.blackTypeFamily && !/^not on file\.?$/i.test(bloodstock.blackTypeFamily) ? { label: "Black-type family", value: bloodstock.blackTypeFamily } : null,
+    bloodstock.highEarningFamily && !/^not on file\.?$/i.test(bloodstock.highEarningFamily) ? { label: "High-earning family", value: bloodstock.highEarningFamily } : null,
+    bloodstock.firstDamHistory && !/^not on file\.?$/i.test(bloodstock.firstDamHistory) ? { label: "1st dam race history & production", value: bloodstock.firstDamHistory } : null,
+    bloodstock.secondDamHistory && !/^not on file\.?$/i.test(bloodstock.secondDamHistory) ? { label: "2nd dam race history & production", value: bloodstock.secondDamHistory } : null,
   ].filter((row): row is { label: string; value: string } => row !== null);
   if (!rows.length) return null;
   return (

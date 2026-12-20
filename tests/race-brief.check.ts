@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { briefingHasVisibleContent, parseResult } from "../src/ai/contract.ts";
 import { raceBriefingBody, raceContext, raceContextLine } from "../src/ai/raceBrief.ts";
-import { recordText } from "../src/ai/raceBriefing.ts";
+import { formatFinishSequence, recordText } from "../src/ai/raceBriefing.ts";
 
 test("a race row with track, date, and race number is enough to brief", () => {
   const context = raceContext({
@@ -191,8 +191,9 @@ test("stored runner facts, object records, and new sections stay readable", () =
   assert.equal(result?.briefing?.runners[0]?.history.record, "18-4-3-2");
   assert.equal(result?.briefing?.runners[0]?.history.record.includes("[object Object]"), false);
   assert.match(result?.briefing?.runners[0]?.history.lastStarts ?? "", /Los Alamitos/);
-  assert.equal(result?.briefing?.runners[0]?.form, "7331X");
-  assert.equal(result?.briefing?.runners[0]?.last20, "2639X17245X2X31417331X");
+  assert.equal(formatFinishSequence("2639X17245X2X31417331X"), "2 · 6 · 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X");
+  assert.equal(result?.briefing?.runners[0]?.form, "7 · 3 · 3 · 1 · X");
+  assert.equal(result?.briefing?.runners[0]?.last20, "2 · 6 · 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X");
   assert.equal(result?.briefing?.runners[0]?.runningStyle, "On-pace presser");
   assert.equal(result?.briefing?.runners[0]?.morningLine, "5/2");
   assert.equal(result?.briefing?.postTimeLocal, "Sat, Dec 19, 8:05 PM PST");
