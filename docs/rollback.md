@@ -2,7 +2,11 @@
 
 ## Claim Game My Scout Rules
 
-Added 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. Claim Game Top 20 Picks gains a collapsible frosted My Scout Rules bar: sex, black-type, max starts, max claiming tag, and max age, with presets, Apply rules, and Reset. Rules save to `localStorage` and to `GET` / `PUT /api/claim-game/preferences` when that route exists. `GET /api/claim-game/picks` receives the active rule query params. Exact matches stay first; closest-match backfill fills the board when rules are strict, with an adjustment hint and closest-match pills. Client-side filtering keeps the board useful before the preferences backend lands. There is no schema in this app. To take it down, revert this pull request. Main before this update is `18464935d0b84d77aec1b82d86d4e9b2cc780f89`.
+Added 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`, then merged with main `eb700da8ee267419ced6261fc032917f621956db`. Claim Game Top 20 Picks gains a collapsible frosted My Scout Rules bar: sex, black-type, max starts, max claiming tag, and max age, with presets, Apply rules, and Reset. Rules save to `localStorage` and to `GET` / `PUT /api/claim-game/preferences` when that route exists. `GET /api/claim-game/picks` receives the active rule query params. Exact matches stay first; closest-match backfill fills the board when rules are strict, with an adjustment hint and closest-match pills. Client-side filtering keeps the board useful before the preferences backend lands. The Sale-Day Shortlist removal from main stays in place. There is no schema in this app. To take it down, revert this pull request. Main before this update is `eb700da8ee267419ced6261fc032917f621956db`.
+
+## Remove Sale-Day Shortlist from Auctions & Catalogs
+
+Removed 2026-12-20 on top of main `18464935d0b84d77aec1b82d86d4e9b2cc780f89`. `/auctions` no longer shows the $49 Sale-Day Shortlist card, example preview table, Build button, or My Workbooks. A sale page no longer offers Build Full Shortlist. Sale catalogs, the Upcoming / Live / Past sale list, catalog hips, starring, full-sale filters, sort, and hip detail stay. Old workbook URLs return to `/auctions`. There is no schema. To take it down, revert this pull request. Main before this update is `18464935d0b84d77aec1b82d86d4e9b2cc780f89`.
 
 ## Sale catalog filters
 
