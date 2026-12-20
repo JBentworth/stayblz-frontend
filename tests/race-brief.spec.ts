@@ -214,7 +214,7 @@ test("entries and results opens the brief from the race already on the row", asy
   const runs = await install(page, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/stayblz-data");
-  await page.getByRole("button", { name: /Remington Park/ }).click();
+  await page.getByRole("button", { name: "United States Remington Park" }).click();
   await page.getByRole("button", { name: "AI Race Briefing" }).click();
   const dialog = page.getByRole("dialog", { name: "Race Briefing" });
   await expect(dialog.locator("input, textarea")).toHaveCount(0);
@@ -248,7 +248,7 @@ test("a structured briefing shows overview, order, runners, connections, bets, a
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
     await page.goto("/stayblz-data");
-    await page.getByRole("button", { name: /Remington Park/ }).click();
+    await page.getByRole("button", { name: "United States Remington Park" }).click();
     await page.getByRole("button", { name: "AI Race Briefing" }).click();
     const dialog = page.getByRole("dialog", { name: "Race Briefing" });
     await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
@@ -286,7 +286,7 @@ test("the race detail briefing button opens the same structured drawer", async (
   await install(page, true, structuredBrief, "dark");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/stayblz-data");
-  await page.getByRole("button", { name: /Remington Park/ }).click();
+  await page.getByRole("button", { name: "United States Remington Park" }).click();
   await page.getByRole("button", { name: /Maiden Claiming/ }).click();
   await page.getByRole("dialog", { name: "Remington Park race 1" }).getByRole("button", { name: "AI Race Briefing" }).click();
   const dialog = page.getByRole("dialog", { name: "Race Briefing" });

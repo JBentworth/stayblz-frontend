@@ -1,0 +1,127 @@
+/* Today's card beside a live Stayblz TV track broadcast. */
+
+.tvg-stage { min-width: 0; max-width: 100%; }
+.tvg-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gx-gap, 14px);
+  min-width: 0;
+  max-width: 100%;
+}
+.tvg-stage.has-card {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
+}
+.tvg-today {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 16px;
+  border-radius: var(--gx-radius);
+}
+.tvg-today-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: none; }
+.tvg-today-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 750;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.tvg-today-live {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.78rem;
+}
+.tvg-today-races {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  max-width: 100%;
+  flex: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+.tvg-today-races button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-surface-2, transparent) 82%, transparent);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.tvg-today-races button.is-on {
+  border-color: var(--gx-border-strong);
+  background: color-mix(in srgb, var(--gx-text) 8%, transparent);
+}
+.tvg-today-race { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: none; }
+.tvg-today-race strong { overflow-wrap: anywhere; }
+.tvg-today-meta { margin: 0; color: var(--gx-text-2); font-size: 0.8rem; }
+.tvg-today-runners {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-height: 0;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.tvg-today-runners li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--gx-surface-strong, #fff) 72%, transparent);
+}
+.tvg-today-runners li.is-out { opacity: 0.72; }
+.tvg-today-horse { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tvg-today-horse small { color: var(--gx-muted); overflow-wrap: anywhere; }
+.tvg-today-name {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.tvg-today-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tvg-today-empty { color: var(--gx-muted); font-size: 0.84rem; }
+.tvg-today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: none;
+}
+.tvg-today-actions .tvg-btn,
+.tvg-today-actions .ai-launch {
+  min-height: 44px;
+}
+
+@media (max-width: 1100px) {
+  .tvg-stage.has-card { grid-template-columns: minmax(0, 1fr); }
+  .tvg-side-col { display: contents; }
+  .tvg-screen { order: 1; }
+  .tvg-today { order: 2; }
+  .tvg-today-runners { max-height: 360px; }
+  .tvg-side { order: 3; }
+}

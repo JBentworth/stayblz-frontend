@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
 import { RaceMoneyPills } from "../stayblz-data/RaceMoneyPills";
@@ -13,6 +14,9 @@ import ClaimStandouts from "./ClaimStandouts";
 import WorkoutPeek from "./WorkoutPeek";
 import type { User } from "../../types";
 import { zoneDateInput } from "../../appTime";
+import LiveTvPill from "../tv/LiveTvPill";
+import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
+import type { LiveBroadcast } from "../../tv/liveBroadcasts";
 
 const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
 const when = (race: OverviewRace) => [shortDay(race.date), clock(race.startTime)].filter(Boolean).join(" · ");
@@ -100,6 +104,8 @@ export default function DashboardStage({
   const personas = personasFor(user);
   const primary = personas[0] ?? "new";
   const watch = useRaceWatch(version);
+  const liveTv = useLiveBroadcasts();
+  const featuredLive = featured ? liveTv.forTrack(featured.track) : null;
   const entries = entered(watch.data?.horses ?? []);
   const nextRaces = upcoming.filter((race) => raceKey(race) !== (featured ? raceKey(featured) : "")).slice(0, 3);
   const nextStakes = stakes.filter((race) => raceKey(race) !== (featured ? raceKey(featured) : "")).slice(0, 3);
@@ -135,7 +141,10 @@ export default function DashboardStage({
 
       <div className="gd-stage-grid">
         <article className="gd-spot">
-          <p className="gd-kicker">{featured?.stakes ? "Next stakes race" : "Next race"}</p>
+          <div className="gd-spot-kicker-row">
+            <p className="gd-kicker">{featured?.stakes ? "Next stakes race" : "Next race"}</p>
+            {featuredLive ? <LiveTvPill broadcast={featuredLive} /> : null}
+          </div>
           <h2>{featured?.raceName ?? (featured ? `Race ${featured.raceNumber}` : "Today's race cards")}</h2>
           {featured ? (
             <>
@@ -152,12 +161,12 @@ export default function DashboardStage({
           {nextRaces.length ? (
             <ol className="gd-spot-races">
               {nextRaces.map((race) => (
-                <li key={raceKey(race)}>
+                <RaceLiveRow key={raceKey(race)} live={liveTv.forTrack(race.track)}>
                   <button type="button" onClick={() => onRace(race)} disabled={race.raceNumber === null}>
                     <strong>{race.raceName ?? `Race ${race.raceNumber ?? ""}`}</strong>
                     <span>{[race.track, when(race)].filter(Boolean).join(" · ")}</span>
                   </button>
-                </li>
+                </RaceLiveRow>
               ))}
             </ol>
           ) : null}
@@ -172,7 +181,7 @@ export default function DashboardStage({
                   const next = horse.race?.nextEntry ?? null;
                   const meta = entryMeta(next);
                   return (
-                    <li key={horse.key}>
+                    <RaceLiveRow key={horse.key} live={liveTv.forTrack(meta.line[0] || next?.track)}>
                       <button
                         type="button"
                         onClick={() => {
@@ -206,7 +215,7 @@ export default function DashboardStage({
                           {meta.time ? ` · ${meta.time}` : ""}
                         </small>
                       </button>
-                    </li>
+                    </RaceLiveRow>
                   );
                 })}
               </ul>
@@ -222,12 +231,12 @@ export default function DashboardStage({
             {nextStakes.length ? (
               <ul className="gd-focus-list">
                 {nextStakes.map((race) => (
-                  <li key={raceKey(race)}>
+                  <RaceLiveRow key={raceKey(race)} live={liveTv.forTrack(race.track)}>
                     <button type="button" onClick={() => onRace(race)} disabled={race.raceNumber === null}>
                       <strong>{race.raceName ?? `Race ${race.raceNumber ?? ""}`}</strong>
                       <small>{[race.track, when(race)].filter(Boolean).join(" · ")}</small>
                     </button>
-                  </li>
+                  </RaceLiveRow>
                 ))}
               </ul>
             ) : (
@@ -294,5 +303,14 @@ export default function DashboardStage({
         ) : null}
       </div>
     </section>
+  );
+}
+
+function RaceLiveRow({ live, children }: { live: LiveBroadcast | null; children: ReactNode }) {
+  return (
+    <li className={live ? "gd-race-live" : undefined}>
+      {children}
+      {live ? <LiveTvPill broadcast={live} /> : null}
+    </li>
   );
 }
