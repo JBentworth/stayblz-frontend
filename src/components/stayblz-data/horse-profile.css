@@ -1,0 +1,201 @@
+/* Rich race-data horse popup. Frosted glass, 44px taps, one gradient action. */
+.modal.sd-modal.hp-modal {
+  max-width: min(760px, calc(100vw - 16px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--gx-surface-strong, var(--gx-surface-solid, #fff)) 82%, transparent);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+.modal-overlay:has(.hp-modal) {
+  z-index: 100;
+  padding: 12px;
+  padding-bottom: calc(12px + var(--gx-tabbar-space, 0px) + env(safe-area-inset-bottom, 0px));
+  align-items: start;
+}
+.hp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.hp-head {
+  display: grid;
+  gap: 6px;
+  padding-right: 40px;
+}
+.hp-kicker {
+  margin: 0;
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.hp-head h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.hp-facts {
+  margin: 0;
+  color: var(--gx-text-2);
+  overflow-wrap: anywhere;
+}
+.hp-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.hp-stats div {
+  min-width: 0;
+  padding: 10px 8px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  text-align: center;
+}
+.hp-stats dt {
+  font-size: 0.62rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.hp-stats dd {
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.hp-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 0;
+}
+.hp-grid div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+}
+.hp-grid dt {
+  font-size: 0.62rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.hp-grid dd {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.hp-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.hp-section h3 {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.hp-note {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+.hp-races {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hp-race {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  min-width: 0;
+}
+.hp-race p { margin: 0; overflow-wrap: anywhere; }
+.hp-race-when { font-weight: 750; }
+.hp-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 0;
+  color: var(--gx-accent-ink, #fff);
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  font-weight: 750;
+  text-decoration: none;
+}
+.hp-quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong, var(--gx-border));
+  background: transparent;
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+}
+.hp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.hp-thumb {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hp-thumb img {
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.hp-player iframe {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 12px;
+  background: #000;
+}
+@media (min-width: 640px) {
+  .hp-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,0 +1,203 @@
+/**
+ * Public race-data horse profile facts already served by Stayblz.
+ * Missing routes stay empty so the popup and /h/ff_… still render.
+ */
+import { api } from "../api";
+import { formfavShareId } from "./horseLinks";
+import {
+  parseClaimCareerFromBody,
+  parseHorseHistory,
+  type ClaimCareerRecord,
+  type HorseHistory,
+} from "./horseHistory";
+
+export type HorseProfileShare = {
+  sire: string;
+  dam: string;
+  damSire: string;
+  trainer: string;
+  sex: string;
+  age: string;
+  color: string;
+  breed: string;
+};
+
+export type HorseWorkout = {
+  date: string;
+  track: string;
+  distance: string;
+  time: string;
+  note: string;
+};
+
+export type HorseClaimFacts = {
+  career: ClaimCareerRecord | null;
+  pedigree: string;
+  sire: string;
+  dam: string;
+  damSire: string;
+  sex: string;
+  age: string;
+  sales: string;
+  claimingPrice: string;
+  record: string;
+};
+
+export type HorsePublicProfile = {
+  history: HorseHistory | null;
+  share: HorseProfileShare | null;
+  claim: HorseClaimFacts | null;
+  workouts: HorseWorkout[];
+};
+
+function rec(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "";
+}
+
+function money(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  }
+  return text(value);
+}
+
+async function quietGet(path: string, signal?: AbortSignal): Promise<unknown> {
+  try {
+    return await api.get<unknown>(path, { signal, background: true });
+  } catch {
+    return null;
+  }
+}
+
+function parseShare(body: unknown): HorseProfileShare | null {
+  const root = rec(body);
+  if (!root) return null;
+  const horse = rec(root.horse) ?? root;
+  const name = text(horse.name);
+  if (!name) return null;
+  return {
+    sire: text(horse.sire),
+    dam: text(horse.dam),
+    damSire: text(horse.damSire ?? horse.dam_sire),
+    trainer: text(horse.trainer),
+    sex: text(horse.sexLabel ?? horse.sex),
+    age: text(horse.age),
+    color: text(horse.color),
+    breed: text(horse.breed),
+  };
+}
+
+function salesLine(value: unknown): string {
+  const row = rec(value);
+  if (!row) return text(value);
+  const note = [text(row.salesPq), text(row.catalogSales)].filter(Boolean).join(" · ");
+  const price = money(row.maxSalePriceUsd);
+  return [note, price].filter(Boolean).join(" · ");
+}
+
+function parseClaim(body: unknown): HorseClaimFacts | null {
+  const root = rec(body);
+  if (!root || root.stored !== true) return null;
+  const entry = Array.isArray(root.entries) ? rec(root.entries[0]) : null;
+  const career = parseClaimCareerFromBody(body);
+  return {
+    career,
+    pedigree: text(root.pedigree),
+    sire: text(root.sire),
+    dam: text(root.dam),
+    damSire: text(root.damSire ?? root.dam_sire),
+    sex: text(root.sexLine ?? root.sex),
+    age: typeof root.age === "number" ? `${root.age}yo` : text(root.age),
+    sales: salesLine(entry?.salesHistory) || salesLine(root.salesHistory),
+    claimingPrice: money(entry?.claimingPrice ?? root.claimingPrice),
+    record: career?.record || text(entry?.record),
+  };
+}
+
+function workoutFrom(row: unknown): HorseWorkout | null {
+  const item = rec(row);
+  if (!item) return null;
+  const date = text(item.date ?? item.workDate ?? item.work_date ?? item.publishedAt);
+  const track = text(item.track ?? item.trackName ?? item.track_name);
+  const distance = text(item.distance ?? item.distanceLabel);
+  const time = text(item.time ?? item.timeText ?? item.workTime);
+  const note = text(item.detail ?? item.note ?? item.title);
+  if (!date && !track && !distance && !time && !note) return null;
+  return { date, track, distance, time, note };
+}
+
+function nameKey(value: string): string {
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+async function loadWorkouts(name: string, signal?: AbortSignal): Promise<HorseWorkout[]> {
+  const found: HorseWorkout[] = [];
+  const seen = new Set<string>();
+  const add = (row: HorseWorkout | null) => {
+    if (!row) return;
+    const key = `${row.date}|${row.track}|${row.time}|${row.note}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    found.push(row);
+  };
+
+  const search = rec(await quietGet(`/api/racing/search?q=${encodeURIComponent(name)}`, signal));
+  const horses = Array.isArray(search?.horses) ? search.horses : [];
+  const match = horses.map(rec).find((row) => row && nameKey(text(row.name)) === nameKey(name));
+  const racingId = text(match?.id);
+  if (racingId) {
+    const horseBody = rec(await quietGet(`/api/racing/horses/${encodeURIComponent(racingId)}`, signal));
+    const workouts = Array.isArray(horseBody?.workouts) ? horseBody.workouts : [];
+    workouts.forEach((row) => add(workoutFrom(row)));
+  }
+
+  const tv = rec(await quietGet("/api/tv/workouts?limit=50", signal));
+  const clips = Array.isArray(tv?.workouts) ? tv.workouts : [];
+  for (const clip of clips) {
+    const row = rec(clip);
+    if (!row) continue;
+    const horseName = text(row.horseName ?? row.horse_name ?? row.name);
+    if (horseName && nameKey(horseName) === nameKey(name)) add(workoutFrom(row));
+  }
+  return found;
+}
+
+export function horseSharePath(code: "gallops" | "harness", name: string, trainer?: string | null): string {
+  return `/h/${formfavShareId({
+    code,
+    name,
+    breed: code === "harness" ? "Harness" : "Thoroughbred",
+    trainer: trainer ?? "",
+  })}`;
+}
+
+export async function loadHorsePublicProfile(
+  code: "gallops" | "harness",
+  name: string,
+  trainer: string | null | undefined,
+  signal?: AbortSignal,
+): Promise<HorsePublicProfile> {
+  const params = new URLSearchParams({ code, name });
+  const shareId = formfavShareId({
+    code,
+    name,
+    breed: code === "harness" ? "Harness" : "Thoroughbred",
+    trainer: trainer ?? "",
+  });
+  const [historyBody, shareBody, claimBody, workouts] = await Promise.all([
+    quietGet(`/api/public/racing-horses/history?${params.toString()}`, signal),
+    quietGet(`/api/public/racing-horses/share?${params.toString()}`, signal),
+    quietGet(`/api/public/horses/${encodeURIComponent(shareId)}/claim-value`, signal),
+    loadWorkouts(name, signal),
+  ]);
+  return {
+    history: parseHorseHistory(historyBody),
+    share: parseShare(shareBody),
+    claim: parseClaim(claimBody),
+    workouts,
+  };
+}

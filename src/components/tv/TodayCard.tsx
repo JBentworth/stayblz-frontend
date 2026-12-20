@@ -110,8 +110,13 @@ export default function TodayCard({ track, title }: { track: string; title?: str
     return {
       sire: card.sire || raw.sire,
       dam: card.dam || raw.dam,
+      damSire: card.damSire,
       jockey: card.jockey || raw.jockey,
       trainer: card.trainer || raw.trainer,
+      owner: card.owner,
+      breeder: card.breeder,
+      age: card.age,
+      sex: card.sex,
       form: card.form || raw.form,
     };
   };
@@ -170,8 +175,13 @@ export default function TodayCard({ track, title }: { track: string; title?: str
                           openHorse(name, {
                             sire: card.sire || runner.sire,
                             dam: card.dam || runner.dam,
+                            damSire: card.damSire,
                             jockey: card.jockey || runner.jockey,
                             trainer: card.trainer || runner.trainer,
+                            owner: card.owner,
+                            breeder: card.breeder,
+                            age: card.age,
+                            sex: card.sex,
                             form: card.form || runner.form,
                           })
                         }

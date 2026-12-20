@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-20: The race-data horse popup shows pedigree (sire, dam, dam sire), career starts/wins/places/earnings, race history with replays when on file, upcoming entries, workouts when on file, connections, claiming value, and sales. Missing facts say Not on file. Open horse page goes to `/h/ff_…`. Unreleased pedigree catalog pages stay off; the popup says so and uses the live horse page. Header stats and the race log use the same public history and Claim Game career record, so a listed race is never paired with "No races in the log yet."
 - 2026-12-20: Today's card on `/tv` opens a runner with the FormFav horse dialog (`name` and `code`). If that lookup misses, the modal still shows the card's breeding, jockey, trainer, and form, plus the `/h/ff_…` page. The card keeps Race detail and AI Race Briefing, without an Entries & Results button.
 - 2026-12-20: On `/tv`, Today's card sits under the video in the main column so race pills and runners are not squeezed into the side rail. The broadcast panel stays compact on the right.
 - 2026-12-20: Expanded Entries & Results race rows are one frosted card. Purse and Claim sit on a bottom row with a labeled AI Briefing pill on the right. The briefing button stays inside the card and opens Race Briefing without opening the race.

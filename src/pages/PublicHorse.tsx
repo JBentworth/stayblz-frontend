@@ -19,7 +19,7 @@ import {
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
-import { parseHorseHistory, resolveHeaderStats, type HorseHistory } from "../share/horseHistory";
+import { logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -39,6 +39,8 @@ export default function PublicHorse() {
   const [phase, setPhase] = useState<"loading" | "ready" | "missing">(seed?.name ? "ready" : "loading");
   const [history, setHistory] = useState<HorseHistory | null>(null);
   const [historyLoading, setHistoryLoading] = useState(id.startsWith("ff_"));
+  const [claimCareer, setClaimCareer] = useState<ClaimCareerRecord | null>(null);
+  const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "" });
 
   useEffect(() => {
     if (!HORSE_SHARE_ID.test(id)) {
@@ -120,6 +122,33 @@ export default function PublicHorse() {
     return () => controller.abort();
   }, [horse?.code, horse?.name, id]);
 
+  useEffect(() => {
+    if (!id.startsWith("ff_")) {
+      setClaimCareer(null);
+      setClaimPedigree({ sire: "", dam: "", damSire: "" });
+      return;
+    }
+    const controller = new AbortController();
+    api
+      .get<unknown>(`/api/public/horses/${encodeURIComponent(id)}/claim-value`, { signal: controller.signal })
+      .then((body) => {
+        if (controller.signal.aborted) return;
+        setClaimCareer(parseClaimCareerFromBody(body));
+        const root = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+        setClaimPedigree({
+          sire: typeof root?.sire === "string" ? root.sire.trim() : "",
+          dam: typeof root?.dam === "string" ? root.dam.trim() : "",
+          damSire: typeof root?.damSire === "string" ? root.damSire.trim() : "",
+        });
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setClaimCareer(null);
+        setClaimPedigree({ sire: "", dam: "", damSire: "" });
+      });
+    return () => controller.abort();
+  }, [id]);
+
   const destination = horseReturn(id, location.search, horse);
   if (user && horse && isHorseProfilePath(horse.profilePath)) {
     const next = allowedDestination(horse.profilePath) ? horse.profilePath : `/community/horses/${id}?promptFollow=1`;
@@ -137,7 +166,7 @@ export default function PublicHorse() {
       )}
       {phase === "ready" && horse && (
         <>
-          <HorseCard horse={horse} history={history} signedIn={!!user} />
+          <HorseCard horse={horse} history={history} claimCareer={claimCareer} claimPedigree={claimPedigree} signedIn={!!user} />
           {id.startsWith("ff_") ? <PublicHorseHistory history={history} loading={historyLoading} /> : null}
         </>
       )}
@@ -149,10 +178,26 @@ export default function PublicHorse() {
   return <GuestShell>{body}</GuestShell>;
 }
 
-function HorseCard({ horse, history, signedIn }: { horse: HorseSharePreview; history: HorseHistory | null; signedIn: boolean }) {
+function HorseCard({
+  horse,
+  history,
+  claimCareer,
+  claimPedigree,
+  signedIn,
+}: {
+  horse: HorseSharePreview;
+  history: HorseHistory | null;
+  claimCareer: ClaimCareerRecord | null;
+  claimPedigree: { sire: string; dam: string; damSire: string };
+  signedIn: boolean;
+}) {
   const facts = [horse.breed, horse.sex, horse.age, horse.color].filter(Boolean).join(" · ");
-  const parents = [horse.sire && `Sire ${horse.sire}`, horse.dam && `Dam ${horse.dam}`].filter(Boolean).join(" · ");
-  const stats = resolveHeaderStats(horse, history);
+  const sire = horse.sire || claimPedigree.sire;
+  const dam = horse.dam || claimPedigree.dam;
+  const damSire = claimPedigree.damSire;
+  const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
+  const stats = resolveHeaderStats(horse, history, claimCareer);
+  const logCount = history ? pastRaces(history).length : horse.logCount;
   const photo = history?.photo ?? horse.photo ?? (horse.photoUrl ? { url: horse.photoUrl, credit: "", sourceUrl: "", verifiedMatch: true } : null);
   return (
     <article className="ph-card gx-glass" aria-label={horse.name}>
@@ -171,9 +216,7 @@ function HorseCard({ horse, history, signedIn }: { horse: HorseSharePreview; his
         <div><dt>Wins</dt><dd>{stats.wins}</dd></div>
         <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div>
       </dl>
-      {horse.logCount != null && (
-        <p className="ph-log">{horse.logCount === 0 ? "No races in the log yet." : `${horse.logCount} ${horse.logCount === 1 ? "race" : "races"} in the log`}</p>
-      )}
+      {logCount != null && <p className="ph-log">{logLabel(logCount)}</p>}
       <ClaimValuePanel id={horse.id} />
       {signedIn && horse.code && <RaceFollow horse={horse} />}
     </article>

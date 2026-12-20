@@ -235,9 +235,12 @@ test("Today's card runner opens a horse profile, even when the horse index misse
   const dialog = page.getByRole("dialog", { name: "First Runner" });
   await expect(dialog.getByRole("heading", { name: "First Runner", level: 2 })).toBeVisible();
   await expect(dialog).toContainText("Sire One × Dam One");
-  await expect(dialog).toContainText("Jockey A. Rider");
-  await expect(dialog).toContainText("Trainer B. Trainer");
+  await expect(dialog).toContainText("A. Rider");
+  await expect(dialog).toContainText("B. Trainer");
   await expect(dialog).toContainText("Form 1-2-3");
+  await expect(dialog.getByText("Starts", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Pedigree" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Race history" })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Open horse page" })).toHaveAttribute("href", /\/h\/ff_/);
   await expect(dialog.getByText("Not found.")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);

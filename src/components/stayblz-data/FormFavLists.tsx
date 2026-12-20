@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { Icon } from "../community/ui";
-import { formfavShareId } from "../../share/horseLinks";
 import { dateLabel, ordinal } from "../racing/format";
-import { DetailShell, DetailState, useDetail } from "./detail";
+import { DetailShell, useDetail } from "./detail";
 import { formFav, type HorseRow, type HorseStart, type IndexCode, type ListMeta, type ListPage, type PersonRow, type RaceWhere } from "./formfavApi";
-import { RaceDialog, RunnerStatsView } from "./formfavDialogs";
-import { COUNTRIES, Table, Toggles, clock, listParam, listValue, n, pct, regionName, savedRacingNote, type StatsTarget } from "./formfavUi";
+import { RaceDialog } from "./formfavDialogs";
+import HorseProfileBody, { type HorseCardFacts } from "./HorseProfileBody";
+import { Career } from "./CareerLookup";
+import { COUNTRIES, Toggles, listParam, listValue, n, pct, regionName, savedRacingNote, type StatsTarget } from "./formfavUi";
 import PagedList from "./PagedList";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { OlderHorseDialog, OlderHorses, OlderPeople } from "./OlderResults";
@@ -220,31 +220,9 @@ function HorseCard({ horse, onOpen }: { horse: HorseRow; onOpen: () => void }) {
 export const whereOf = (s: HorseStart): RaceWhere | null =>
   s.raceNumber === null ? null : { date: s.date, code: s.code, tz: s.timezone, track: s.slug, race: s.raceNumber, country: s.country };
 
-export type HorseCardFacts = {
-  sire?: string | null;
-  dam?: string | null;
-  jockey?: string | null;
-  trainer?: string | null;
-  form?: string | null;
-};
+export type { HorseCardFacts };
 
-function horsePageHref(name: string, code: IndexCode, trainer?: string | null) {
-  return `/h/${formfavShareId({
-    code,
-    name,
-    breed: code === "harness" ? "Harness" : "Thoroughbred",
-    trainer: trainer ?? "",
-  })}`;
-}
-
-function pedigreeLine(card?: HorseCardFacts | null) {
-  const sire = card?.sire?.trim() || "";
-  const dam = card?.dam?.trim() || "";
-  if (sire && dam) return `${sire} × ${dam}`;
-  return sire || dam || "";
-}
-
-/** One race-data horse: its US/Canada starts and entries in the window, and FormFav career stats. */
+/** One race-data horse: pedigree, career, race history, and the live horse page. */
 export function HorseDialog({
   name,
   code,
@@ -263,143 +241,18 @@ export function HorseDialog({
   card?: HorseCardFacts | null;
 }) {
   const trimmed = name.trim();
-  const { data: horse, error, retry } = useDetail(() => formFav.horse(trimmed, code));
-  const pageLink = (
-    <p className="sd-facts">
-      <Link className="cm-link" to={horsePageHref(horse?.name ?? trimmed, horse?.code ?? code, horse?.trainer ?? card?.trainer)}>
-        Open horse page
-      </Link>
-    </p>
-  );
-  const cardLine = pedigreeLine(card);
-  const cardPeople = [card?.jockey && `Jockey ${card.jockey}`, card?.trainer && `Trainer ${card.trainer}`].filter(Boolean).join(" · ");
+  const { data: horse, error } = useDetail(() => formFav.horse(trimmed, code));
   return (
     <DetailShell label={horse?.name ?? trimmed} onClose={onClose}>
-      {!horse && card && error ? (
-        <>
-          <header className="sd-detail-head">
-            <span className="sd-track">{codeLabel(code)}</span>
-            <h2>{trimmed}</h2>
-            {cardLine ? <p className="sd-facts">{cardLine}</p> : null}
-            {cardPeople ? <p className="sd-facts">{cardPeople}</p> : null}
-            {card.form ? <p className="sd-facts">Form {card.form}</p> : null}
-            {pageLink}
-            {extra}
-          </header>
-          <h3>Career</h3>
-          <Career name={trimmed} code={code} />
-        </>
-      ) : !horse ? (
-        <DetailState error={error} retry={retry} />
-      ) : (
-        <>
-          <header className="sd-detail-head">
-            <span className="sd-track">
-              {horse.countries.map(regionName).join(" · ")} · {codeLabel(horse.code)}
-            </span>
-            <h2>{horse.name}</h2>
-            {horse.inWindow === false ? (
-              <p className="sd-facts">Not raced in the US or Canada in the last 30 days{horse.lastStart ? ` · last raced ${shortDay(horse.lastStart.date)}` : ""}</p>
-            ) : (
-              <p className="sd-facts">
-                Last 30 days in the US &amp; Canada: {horse.starts} starts · {horse.wins} wins · {horse.places} top 3
-              </p>
-            )}
-            {horse.archive && (
-              <p className="sd-facts">
-                Stayblz history since {dateLabel(horse.archive.since, "short")}: {horse.archive.starts} starts · {horse.archive.wins} wins ·{" "}
-                {horse.archive.places} top 3
-              </p>
-            )}
-            {cardLine ? <p className="sd-facts">{cardLine}</p> : null}
-            {(horse.jockey || horse.trainer || card?.jockey || card?.trainer) && (
-              <p className="sd-facts">
-                {[
-                  (horse.jockey || card?.jockey) && `Jockey ${horse.jockey || card?.jockey}`,
-                  (horse.trainer || card?.trainer) && `Trainer ${horse.trainer || card?.trainer}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            )}
-            {card?.form ? <p className="sd-facts">Form {card.form}</p> : null}
-            {pageLink}
-            {extra}
-          </header>
-          <h3>Starts and entries</h3>
-          <Table
-            head={["Date", "Track", "Race", "Fin", "Jockey", "Trainer"]}
-            rows={horse.history.map((s, i) => {
-              const where = whereOf(s);
-              return {
-                key: `${s.date}-${s.slug}-${s.raceNumber}-${i}`,
-                scratched: s.scratched,
-                cells: [
-                  shortDay(s.date),
-                  s.track ?? s.slug,
-                  where ? (
-                    <button type="button" className="cm-link" onClick={() => onRace(where)}>
-                      R{s.raceNumber}
-                      {clock(s.startTime) ? ` · ${clock(s.startTime)}` : ""}
-                    </button>
-                  ) : (
-                    "—"
-                  ),
-                  s.scratched ? "SCR" : s.status === "final" ? (s.position ? ordinal(s.position) : "—") : s.status === "abandoned" ? "Off" : "Entered",
-                  s.jockey ?? "—",
-                  s.trainer ?? "—",
-                ],
-              };
-            })}
-          />
-          <h3>Career</h3>
-          <Career name={horse.name} code={horse.code} />
-        </>
-      )}
+      <div className="hp-modal-body">
+        {!horse && !error ? <p className="sd-muted" role="status">Loading {trimmed}…</p> : null}
+        <HorseProfileBody name={trimmed} code={code} horse={horse} card={card} extra={extra} onRace={onRace} />
+      </div>
     </DetailShell>
   );
 }
 
-/** FormFav's career stats for a horse found by name (FormFav's search needs 3+ letters; US and Canada horses only). */
-export function Career({ name, code }: { name: string; code: IndexCode }) {
-  const [state, setState] = useState<{ id: number | null; done: boolean; error: string }>({ id: null, done: false, error: "" });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setState({ id: null, done: false, error: "" });
-    if (name.trim().length < 3) {
-      setState({ id: null, done: true, error: "" });
-      return;
-    }
-    formFav
-      .searchRunners(name.trim().slice(0, 100), code, ctrl.signal)
-      .then((r) => {
-        if (ctrl.signal.aborted) return;
-        // US and Canada horses only (the server already drops the rest): never another country's horse of that name.
-        const home = r.results.filter((x) => x.id !== null && x.name?.toLowerCase() === name.toLowerCase() && /^(US|USA|CA|CAN)$/i.test(x.country ?? ""));
-        const pick = home.sort((a, b) => (b.lastRaceDate ?? "").localeCompare(a.lastRaceDate ?? ""))[0];
-        setState({ id: pick?.id ?? null, done: true, error: "" });
-      })
-      .catch((e) => !ctrl.signal.aborted && setState({ id: null, done: true, error: e instanceof Error ? e.message : "Stayblz Racing Data couldn't be reached." }));
-    return () => ctrl.abort();
-  }, [name, code, attempt]);
-  if (!state.done) return <p className="sd-muted" role="status">Looking up {name}…</p>;
-  if (state.error)
-    return (
-      <p className="cm-error" role="alert">
-        {state.error}{" "}
-        <button type="button" className="cm-link" onClick={() => setAttempt((a) => a + 1)}>
-          Try again
-        </button>
-      </p>
-    );
-  if (state.id === null) return <p className="sd-muted">No US or Canada career record is on file under this name.</p>;
-  return (
-    <div className="sd-ff-career">
-      <RunnerStatsView id={state.id} />
-    </div>
-  );
-}
+export { Career };
 
 // ── Jockeys / trainers ───────────────────────────────────────────────────────────────────────────────────────────────
 

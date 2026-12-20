@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { fmtDay, fmtTime } from "../appTime";
-import { finishField, type HorseHistory, type HorseHistoryRace, type HorsePhoto } from "../share/horseHistory";
+import { enteredRaces, finishField, pastRaces, type HorseHistory, type HorseHistoryRace, type HorsePhoto } from "../share/horseHistory";
 
 export function HorseHeaderPhoto({
   name,
@@ -111,8 +111,10 @@ export default function PublicHorseHistory({
 }) {
   const titleId = useId();
   const [playing, setPlaying] = useState<string | null>(null);
-  const races = history?.races ?? [];
+  const races = pastRaces(history);
+  const entered = enteredRaces(history);
   const note = history?.videoCoverageNote ?? "";
+  const upcoming = history?.upcoming;
 
   return (
     <section className="ph-card gx-glass ph-history" aria-labelledby={titleId}>
@@ -122,7 +124,20 @@ export default function PublicHorseHistory({
         {note ? <p className="ph-quiet-note">{note}</p> : null}
       </header>
       {loading ? <p className="ph-quiet-note" role="status">Checking stored races…</p> : null}
-      {history?.upcoming ? <UpcomingEntry entry={history.upcoming} /> : null}
+      {upcoming ? <UpcomingEntry entry={upcoming} /> : null}
+      {!upcoming && entered[0] ? (
+        <UpcomingEntry
+          entry={{
+            status: "Entered",
+            date: entered[0].date,
+            track: entered[0].track,
+            raceNumber: entered[0].raceNumber,
+            distance: entered[0].distance,
+            surface: entered[0].surface,
+            post: "",
+          }}
+        />
+      ) : null}
       {!loading && races.length === 0 ? (
         <p className="ph-quiet-note">No past races on file yet</p>
       ) : (
