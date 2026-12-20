@@ -544,6 +544,7 @@
   padding-left: 0;
 }
 .tvg-side-foot p { font-size: 0.8rem; color: var(--gx-muted); }
+.tvg-side-foot .tvg-btn { min-height: 44px; height: 44px; }
 
 /* ---------- Section heads ---------- */
 .tvg-finder,
@@ -986,15 +987,19 @@
   inset: 0;
   z-index: 1;
   display: grid;
-  align-content: end;
-  gap: 2px;
-  padding: 12px;
+  align-content: center;
+  justify-items: start;
+  gap: 6px;
+  padding: 18px 16px 18px 18px;
   color: #14332c;
   text-align: left;
   pointer-events: none;
+  background:
+    radial-gradient(80% 70% at 100% 0%, rgba(255, 255, 255, 0.55), transparent 55%),
+    linear-gradient(165deg, #f7fffb, #d7f3e6 55%, #e7eef8);
 }
-.tvg-brand-poster small, .tvg-brand-poster b { font-size: 0.68rem; letter-spacing: 0.08em; font-weight: 800; }
-.tvg-brand-poster strong { font-size: 1rem; }
+.tvg-brand-poster small, .tvg-brand-poster b { font-size: 0.72rem; letter-spacing: 0.12em; font-weight: 800; text-transform: uppercase; }
+.tvg-brand-poster strong { font-size: clamp(1.2rem, 2.4vw, 1.7rem); line-height: 1.15; max-width: 16ch; }
 .tvg-card.is-playing { border-color: color-mix(in srgb, var(--gx-accent) 60%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gx-accent) 35%, transparent); }
 .tvg-duration.is-playing { font-family: inherit; font-weight: 700; color: var(--gx-accent-ink); background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); }
 .tvg-thumb-art {
@@ -1203,7 +1208,10 @@
 }
 .tvg-live-poster strong { font-size: 1.25rem; }
 .tvg-live-poster .tvg-play { right: 12px; top: 12px; left: auto; margin: 0; box-shadow: none; }
-.tvg-live-now .tvg-thumb { background: linear-gradient(165deg, #f7fffb, #d7f3e6 55%, #e7eef8); }
+.tvg-live-now .tvg-thumb,
+.tvg-live-now .tvg-thumb:has(.tvg-brand-poster) {
+  background: linear-gradient(165deg, #f7fffb, #d7f3e6 55%, #e7eef8);
+}
 .tvg-live-thumb {
   position: absolute;
   inset: 0;
@@ -1245,11 +1253,19 @@
     max-width: 760px;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .tvg-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
+    scroll-padding-inline: 12px;
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 86px) + 16px);
+    padding-inline-end: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tvg-tabs button {
+    scroll-margin-inline: 12px;
   }
 }
 @media (max-width: 880px) {
@@ -1309,7 +1325,7 @@
   .tvg-screen-inner .tvg-icon { width: 40px; height: 40px; }
   .tvg-count-cell strong { min-width: 44px; }
   .tvg-side { display: flex; }
-  .tvg-side-foot { border-left: 0; padding-left: 0; border-top: 1px solid var(--gx-border); padding-top: 12px; flex-direction: row; align-items: center; justify-content: space-between; }
+  .tvg-side-foot { border-left: 0; padding-left: 0; border-top: 1px solid var(--gx-border); padding-top: 12px; flex-direction: row; align-items: center; justify-content: flex-start; }
   .tvg-toolbar { flex-direction: column; align-items: stretch; }
   /* Phones: wrap the options (surfaces, All YouTube, channels) instead of hiding some off to the side. */
   .tvg-seg { display: flex; flex-wrap: nowrap; overflow-x: auto; width: 100%; }

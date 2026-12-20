@@ -896,7 +896,6 @@ export default function StayblzTV() {
             )
           )}
           <div className="tvg-side-foot">
-            <p>Follow Updates for news about {TV_NAME}.</p>
             <Link className="tvg-btn" to="/updates">
               See Updates
             </Link>
@@ -1289,7 +1288,7 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
   if (!id || quality === "poster") {
     return (
       <span className="tvg-brand-poster">
-        {eyebrow ? <small>{eyebrow}</small> : null}
+        <small>{eyebrow || "Live on Stayblz TV"}</small>
         <strong>{heading}</strong>
         <b>STAYBLZ.</b>
       </span>

@@ -146,11 +146,14 @@
 }
 @media (max-width: 900px) {
   .tvg {
-    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 96px + env(safe-area-inset-bottom, 0px));
+  }
+  .tvg .tvg-today {
+    padding-right: 76px;
   }
   .tvg .tvg-today-runners,
   .tvg .tvg-today-actions {
-    padding-right: 64px;
+    padding-right: 0;
   }
   .gx-shell:has(.tvg) .ai-ask {
     width: 48px;

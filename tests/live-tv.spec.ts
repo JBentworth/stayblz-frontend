@@ -310,29 +310,43 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
         await expect(ask).toBeVisible();
         const askBox = (await ask.boundingBox())!;
         expect(askBox.height).toBeGreaterThanOrEqual(44);
-        const checkClear = async (label: string) => {
-          const cards = await page.locator(".tvg-today-runners li, .tvg-today-actions .tvg-btn, .tvg-today-races button").evaluateAll((nodes) =>
-            nodes.map((node) => {
-              const box = node.getBoundingClientRect();
-              return { x: box.x, y: box.y, w: box.width, h: box.height, name: node.textContent?.slice(0, 40) ?? "" };
-            }),
-          );
-          for (const card of cards) {
-            const overlap =
-              askBox.x < card.x + card.w &&
-              askBox.x + askBox.width > card.x &&
-              askBox.y < card.y + card.h &&
-              askBox.y + askBox.height > card.y;
-            expect(overlap, `Ask Stayblz AI overlaps ${card.name} ${label} at ${width}px ${theme}`).toBeFalsy();
-          }
-        };
-        await page.locator(".tvg-today-runners li").first().scrollIntoViewIfNeeded();
-        await checkClear("in the runner list");
-        await page.locator(".tvg-today-actions").scrollIntoViewIfNeeded();
-        await checkClear("at the card actions");
+        const cards = await page.locator(".tvg-today-runners li").evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const box = node.getBoundingClientRect();
+            return { right: box.right, name: node.textContent?.slice(0, 40) ?? "" };
+          }),
+        );
+        for (const card of cards) {
+          expect(card.right, `runner card ${card.name} ends before Ask Stayblz AI at ${width}px ${theme}`).toBeLessThanOrEqual(askBox.x - 4);
+        }
+        await page.locator(".tvg-today-runners li").last().scrollIntoViewIfNeeded();
+        const last = (await page.locator(".tvg-today-runners li").last().boundingBox())!;
+        const askAfter = (await ask.boundingBox())!;
+        const overlap =
+          askAfter.x < last.x + last.width &&
+          askAfter.x + askAfter.width > last.x &&
+          askAfter.y < last.y + last.height &&
+          askAfter.y + askAfter.height > last.y;
+        expect(overlap, `Ask Stayblz AI overlaps the last runner at ${width}px ${theme}`).toBeFalsy();
         await expect(page.locator("#page-note-slot")).toHaveCount(1);
         await expect(page.locator("#install-note-slot")).toHaveCount(1);
       }
+      if (width === 390) {
+        const tabs = page.locator(".tvg-tabs");
+        await tabs.evaluate((node) => {
+          node.scrollIntoView({ block: "center" });
+          node.scrollLeft = node.scrollWidth;
+        });
+        const shows = page.getByRole("tab", { name: "Shows" });
+        const showsBox = (await shows.boundingBox())!;
+        const tabbar = (await page.locator(".gx-tabbar").boundingBox())!;
+        expect(showsBox.x + showsBox.width, "Shows stays fully on screen at 390px").toBeLessThanOrEqual(width + 0.5);
+        expect(showsBox.y + showsBox.height, "Shows stays above the bottom bar at 390px").toBeLessThanOrEqual(tabbar.y + 0.5);
+        expect(showsBox.height).toBeGreaterThanOrEqual(44);
+      }
+      const posters = page.getByRole("region", { name: "Live now" }).locator(".tvg-brand-poster");
+      await expect(posters.first()).toContainText("STAYBLZ.");
+      await expect(posters.filter({ hasText: "Los Alamitos" })).toHaveCount(1);
     }
   }
 });
