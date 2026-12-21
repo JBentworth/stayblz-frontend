@@ -315,11 +315,11 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
   return {
     id: text(pick(row, ["id", "raceId", "race_id"])) || `${date}-${track}-${raceNumber ?? index}`,
     date,
-    track,
+    track: displayTrackName(track),
     raceNumber,
     status: raceStatus(row, finish),
     finish,
-    field: num(pick(row, ["field", "fieldSize", "field_size", "runners"])),
+    field: knownField(num(pick(row, ["field", "fieldSize", "field_size", "runners"]))),
     distance: text(pick(row, ["distance", "distanceLabel", "distance_label"])),
     surface: text(pick(row, ["surface"])),
     raceClass: text(pick(row, ["class", "raceClass", "race_class", "raceName", "race_name"])),
@@ -385,6 +385,26 @@ function raceTrackKey(track: string): string {
     .trim();
 }
 
+/** One public name per track. "Mahoning Valley Race Course" and "Mahoning Valley" are the same track. */
+export function displayTrackName(track: string): string {
+  const trimmed = track.trim().replace(/\s+/g, " ");
+  if (!trimmed) return "";
+  const key = raceTrackKey(trimmed);
+  if (key === "mahoning valley") return "Mahoning Valley";
+  if (key === "los alamitos") return "Los Alamitos";
+  return trimmed.replace(/\s+(Race Course|Racecourse|Racing Course|Race Track|Racetrack)$/i, "").trim() || trimmed;
+}
+
+function knownField(value: number | null): number | null {
+  return value != null && value > 0 ? value : null;
+}
+
+function ordinal(value: number): string {
+  const mod100 = value % 100;
+  const suffix = mod100 >= 11 && mod100 <= 13 ? "th" : value % 10 === 1 ? "st" : value % 10 === 2 ? "nd" : value % 10 === 3 ? "rd" : "th";
+  return `${value}${suffix}`;
+}
+
 function raceIdentity(race: { date: string; track: string; raceNumber: number | null }): string {
   return `${race.date.slice(0, 10)}|${raceTrackKey(race.track)}|${race.raceNumber ?? ""}`;
 }
@@ -392,9 +412,9 @@ function raceIdentity(race: { date: string; track: string; raceNumber: number | 
 function richerRace(keep: HorseHistoryRace, extra: HorseHistoryRace): HorseHistoryRace {
   return {
     ...keep,
-    track: keep.track.length <= extra.track.length ? keep.track || extra.track : extra.track || keep.track,
+    track: displayTrackName(keep.track || extra.track),
     finish: keep.finish ?? extra.finish,
-    field: keep.field ?? extra.field,
+    field: knownField(keep.field) ?? knownField(extra.field),
     distance: keep.distance || extra.distance,
     surface: keep.surface || extra.surface,
     raceClass: keep.raceClass || extra.raceClass,
@@ -421,7 +441,10 @@ export function pastRaces(history: HorseHistory | null): HorseHistoryRace[] {
     }
     byKey.set(key, richerRace(current, race));
   }
-  return order.map((key) => byKey.get(key)!);
+  return order.map((key) => {
+    const race = byKey.get(key)!;
+    return { ...race, track: displayTrackName(race.track), field: knownField(race.field) };
+  });
 }
 
 export function enteredRaces(history: HorseHistory | null): HorseHistoryRace[] {
@@ -554,8 +577,9 @@ export function resolveHeaderStats(
 }
 
 export function finishField(race: HorseHistoryRace): string {
-  if (race.finish == null && race.field == null) return "";
-  if (race.finish != null && race.field != null) return `${race.finish} / ${race.field}`;
-  if (race.finish != null) return String(race.finish);
-  return `Field ${race.field}`;
+  const field = knownField(race.field);
+  if (race.finish == null && field == null) return "";
+  if (race.finish != null && field != null) return `${ordinal(race.finish)} of ${field}`;
+  if (race.finish != null) return ordinal(race.finish);
+  return `Field ${field}`;
 }

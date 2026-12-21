@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseHorseHistory, pastRaces } from "../src/share/horseHistory.ts";
+import { finishField, parseHorseHistory, pastRaces } from "../src/share/horseHistory.ts";
 import { dossierFromPublic } from "../src/share/horseDossier.ts";
 
 test("Mahoning Valley and Mahoning Valley Race Course merge into one start", () => {
@@ -14,6 +14,22 @@ test("Mahoning Valley and Mahoning Valley Race Course merge into one start", () 
   assert.equal(races.length, 1);
   assert.equal(races[0].track, "Mahoning Valley");
   assert.equal(races[0].distance, "1106m");
+});
+
+test("a zero field size shows only the finishing position", () => {
+  const history = parseHorseHistory({
+    races: [{ date: "2026-10-06", track: "Thistledown", raceNumber: 8, status: "finished", finishPosition: 6, fieldSize: 0 }],
+  });
+  const race = pastRaces(history)[0];
+  assert.equal(race.field, null);
+  assert.equal(finishField(race), "6th");
+});
+
+test("a lone Mahoning Valley Race Course start uses one display name", () => {
+  const history = parseHorseHistory({
+    races: [{ date: "2026-10-26", track: "Mahoning Valley Race Course", raceNumber: 5, status: "finished", finishPosition: 6, fieldSize: 0 }],
+  });
+  assert.equal(pastRaces(history)[0].track, "Mahoning Valley");
 });
 
 test("the assembled dossier counts merged starts", () => {
@@ -55,4 +71,52 @@ test("the assembled dossier counts merged starts", () => {
   assert.equal(dossier.races.length, 2);
   assert.equal(dossier.starts, "2");
   assert.equal(dossier.wins, "1");
+});
+
+test("a scratch stays in the race list and is not counted as a start", () => {
+  const history = parseHorseHistory({
+    races: [
+      { date: "2026-12-20", track: "Oaklawn Park", raceNumber: 8, status: "scratched", fieldSize: 14, raceClass: "CLAIMING" },
+      { date: "2026-12-04", track: "Oaklawn Park", raceNumber: 1, status: "finished", finishPosition: 6, fieldSize: 7 },
+      { date: "2026-10-27", track: "Fairmount Park", raceNumber: 5, status: "finished", finishPosition: 3, fieldSize: 7 },
+    ],
+    careerStats: { starts: 2, wins: 0, earningsUsd: 66583 },
+  });
+  const dossier = dossierFromPublic({
+    horse: {
+      id: "ff_test",
+      name: "Lylah Renee",
+      breed: "",
+      sex: "",
+      age: "",
+      color: "",
+      sire: "",
+      dam: "",
+      trainer: "Steve Manley",
+      photoUrl: null,
+      photo: null,
+      initials: "LR",
+      raceData: true,
+      starts: 1,
+      wins: 0,
+      places: 0,
+      earnings: null,
+      logCount: 1,
+      statsWindow: "30-day",
+      careerStats: null,
+      profilePath: "/h/ff_test",
+      code: "gallops",
+    },
+    history,
+    claim: { starts: 15, earnings: "$66,583" },
+  });
+  assert.equal(dossier.upcoming.length, 0);
+  assert.equal(dossier.races.length, 3);
+  assert.equal(dossier.races[0].status, "scratched");
+  assert.equal(dossier.starts, "2");
+  assert.equal(dossier.shows, "1");
+  assert.equal(dossier.years[0].starts, 2);
+  assert.equal(dossier.earningsPerStart, "");
+  assert.match(dossier.statsNote, /2 starts/);
+  assert.match(dossier.statsNote, /15 starts/);
 });

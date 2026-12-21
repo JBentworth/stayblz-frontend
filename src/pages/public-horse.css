@@ -366,6 +366,21 @@
 .ph-stack { display: grid; gap: 14px; min-width: 0; }
 .ph-wide h2 { margin: 0; font-size: 1.2rem; }
 .ph-claim-when { margin: 0; color: var(--gx-text); font-weight: 700; }
+.ph-fact-wide { grid-column: 1 / -1; }
+.ph-claim-note {
+  margin: 0;
+  color: var(--gx-text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ph-claim-note span {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--gx-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.ph-year-table th { white-space: nowrap; letter-spacing: 0; }
 .ph-claim-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

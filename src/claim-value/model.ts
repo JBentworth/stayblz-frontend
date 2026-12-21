@@ -11,6 +11,8 @@ export type ClaimRisk = { label: string; tone: "caution" | "muted" };
 export type ClaimEntryView = {
   id: string;
   when: string;
+  raceDate: string;
+  lastStartDate: string;
   facts: ClaimFact[];
   whyValue: string;
   risks: ClaimRisk[];
@@ -132,6 +134,8 @@ function entryView(value: unknown, index: number): ClaimEntryView | null {
   return {
     id: text(row.id) || `entry-${index}`,
     when,
+    raceDate: text(row.raceDate),
+    lastStartDate: text(row.lastStartDate),
     facts: [
       fact("Claiming price", price == null ? "" : money(price)),
       fact("Own black type", blackStatus(own)),

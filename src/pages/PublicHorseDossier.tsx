@@ -4,7 +4,7 @@ import { fmtDay } from "../appTime";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import HorseCatalogLink from "../share/HorseCatalogLink";
 import { displayDistance, displaySex, resolveBreed } from "../share/horseDisplay";
-import { finishField, type HorseHistoryRace, type HorsePhoto } from "../share/horseHistory";
+import { displayTrackName, finishField, type HorseHistoryRace, type HorsePhoto } from "../share/horseHistory";
 import type { HorseDossier } from "../share/horseDossier";
 import { HorseHeaderPhoto } from "./PublicHorseHistory";
 
@@ -15,6 +15,14 @@ function dayLabel(value: string): string {
 
 function moneyOrBlank(value: string): string {
   return value && value !== "$0" ? value : "";
+}
+
+function pedigreeHeading(dossier: HorseDossier): string {
+  const parts = [dossier.sire && "Sire", dossier.dam && "Dam", dossier.damSire && "Dam sire"].filter(Boolean);
+  if (parts.length === 3) return "Sire, dam, and dam sire";
+  if (parts.length === 2) return `${parts[0]} and ${parts[1].toLowerCase()}`;
+  if (parts.length === 1) return parts[0];
+  return "Pedigree";
 }
 
 export default function PublicHorseDossier({
@@ -51,6 +59,8 @@ export default function PublicHorseDossier({
     ["Owner", dossier.owner],
     ["Breeder", dossier.breeder],
   ].filter(([, value]) => value);
+  const yearEarnings = dossier.years.some((row) => row.earnings);
+  const latestStart = dossier.races.find((race) => race.finish != null)?.date || "";
 
   return (
     <div className="ph ph-wide">
@@ -75,43 +85,40 @@ export default function PublicHorseDossier({
             ))}
           </dl>
         ) : null}
+        {dossier.statsNote ? <p className="ph-quiet-note">{dossier.statsNote}</p> : null}
       </article>
 
       <div className="ph-grid">
         <div className="ph-stack">
-          <section className="ph-card gx-glass" aria-labelledby="ph-pedigree">
-            <p className="ph-kicker">Pedigree</p>
-            <h2 id="ph-pedigree">Sire, dam, and dam sire</h2>
-            {dossier.sire || dossier.dam || dossier.damSire ? (
+          {dossier.sire || dossier.dam || dossier.damSire ? (
+            <section className="ph-card gx-glass" aria-labelledby="ph-pedigree">
+              <p className="ph-kicker">Pedigree</p>
+              <h2 id="ph-pedigree">{pedigreeHeading(dossier)}</h2>
               <dl className="ph-claim-grid">
                 {dossier.sire ? <div className="ph-fact"><dt>Sire</dt><dd>{dossier.sire}</dd></div> : null}
                 {dossier.dam ? <div className="ph-fact"><dt>Dam</dt><dd>{dossier.dam}</dd></div> : null}
                 {dossier.damSire ? <div className="ph-fact"><dt>Dam sire</dt><dd>{dossier.damSire}</dd></div> : null}
               </dl>
-            ) : (
-              <p className="ph-quiet-note">Pedigree is not on file.</p>
-            )}
-          </section>
-          <section className="ph-card gx-glass" aria-labelledby="ph-people">
-            <p className="ph-kicker">Connections</p>
-            <h2 id="ph-people">Trainer and race connections</h2>
-            {people.length ? (
+            </section>
+          ) : null}
+          {people.length ? (
+            <section className="ph-card gx-glass" aria-labelledby="ph-people">
+              <p className="ph-kicker">Connections</p>
+              <h2 id="ph-people">Trainer and race connections</h2>
               <dl className="ph-claim-grid">
                 {people.map(([label, value]) => (
                   <div className="ph-fact" key={label}><dt>{label}</dt><dd>{value}</dd></div>
                 ))}
               </dl>
-            ) : (
-              <p className="ph-quiet-note">Connections are not on file.</p>
-            )}
-          </section>
+            </section>
+          ) : null}
         </div>
         {dossier.years.length ? (
           <section className="ph-card gx-glass" aria-labelledby="ph-years">
             <p className="ph-kicker">Record</p>
             <h2 id="ph-years">Year by year</h2>
             <div className="ph-table-wrap">
-              <table className="ph-table">
+              <table className="ph-table ph-year-table">
                 <thead>
                   <tr>
                     <th>Year</th>
@@ -119,7 +126,7 @@ export default function PublicHorseDossier({
                     <th>1st</th>
                     <th>2nd</th>
                     <th>3rd</th>
-                    <th>Earnings</th>
+                    {yearEarnings ? <th>Earnings</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -130,21 +137,52 @@ export default function PublicHorseDossier({
                       <td>{row.wins}</td>
                       <td>{row.places}</td>
                       <td>{row.shows}</td>
-                      <td>{row.earnings || "—"}</td>
+                      {yearEarnings ? <td>{row.earnings || "—"}</td> : null}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </section>
-        ) : (
-          <section className="ph-card gx-glass">
-            <p className="ph-kicker">Record</p>
-            <h2>Year by year</h2>
-            <p className="ph-quiet-note">Yearly starts are not on file.</p>
-          </section>
-        )}
+        ) : null}
       </div>
+
+      {dossier.splits.length ? (
+        <section className="ph-card gx-glass" aria-labelledby="ph-splits">
+          <p className="ph-kicker">Record</p>
+          <h2 id="ph-splits">Surface and distance</h2>
+          <div className="ph-table-wrap">
+            <table className="ph-table ph-year-table">
+              <thead>
+                <tr><th>Split</th><th>Starts</th><th>1st</th><th>2nd</th><th>3rd</th></tr>
+              </thead>
+              <tbody>
+                {dossier.splits.map((row) => (
+                  <tr key={row.label}>
+                    <td>{displayDistance(row.label) || row.label}</td>
+                    <td>{row.starts}</td>
+                    <td>{row.wins}</td>
+                    <td>{row.places}</td>
+                    <td>{row.shows}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      {dossier.placings.length ? (
+        <section className="ph-card gx-glass" aria-labelledby="ph-placings">
+          <p className="ph-kicker">Stakes</p>
+          <h2 id="ph-placings">Wins and stakes placings</h2>
+          <ul className="ph-plain-list">
+            {dossier.placings.map((row) => (
+              <li key={`${row.date}-${row.raceClass}`}>{[row.finish, row.raceClass, row.track, row.date && dayLabel(row.date)].filter(Boolean).join(" · ")}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {dossier.upcoming.length ? (
         <section className="ph-card gx-glass" aria-labelledby="ph-upcoming">
@@ -157,18 +195,17 @@ export default function PublicHorseDossier({
       <section className="ph-card gx-glass" aria-labelledby="ph-history">
         <p className="ph-kicker">Race record</p>
         <h2 id="ph-history">Race history</h2>
-        {dossier.videoCoverageNote ? <p className="ph-quiet-note">{dossier.videoCoverageNote}</p> : null}
         {dossier.races.length ? <RaceTable races={dossier.races} /> : <p className="ph-quiet-note">No past races on file yet.</p>}
       </section>
 
       <div className="ph-grid">
         <section className="ph-card gx-glass">
-          <ClaimValuePanel id={id} summary />
+          <ClaimValuePanel id={id} summary latestStart={latestStart} />
         </section>
-        <section className="ph-card gx-glass" aria-labelledby="ph-sales">
-          <p className="ph-kicker">Sales</p>
-          <h2 id="ph-sales">Auction history</h2>
-          {dossier.sales.length ? (
+        {dossier.sales.length ? (
+          <section className="ph-card gx-glass" aria-labelledby="ph-sales">
+            <p className="ph-kicker">Sales</p>
+            <h2 id="ph-sales">Auction history</h2>
             <ul className="ph-plain-list">
               {dossier.sales.map((sale, index) => (
                 <li key={`${sale.sale}-${sale.hip}-${index}`}>
@@ -178,16 +215,14 @@ export default function PublicHorseDossier({
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="ph-quiet-note">No public auction sale is on file.</p>
-          )}
-        </section>
+          </section>
+        ) : null}
       </div>
 
-      <section className="ph-card gx-glass" aria-labelledby="ph-works">
-        <p className="ph-kicker">Workouts</p>
-        <h2 id="ph-works">Recent works</h2>
-        {dossier.workouts.length ? (
+      {dossier.workouts.length ? (
+        <section className="ph-card gx-glass" aria-labelledby="ph-works">
+          <p className="ph-kicker">Workouts</p>
+          <h2 id="ph-works">Recent works</h2>
           <div className="ph-table-wrap">
             <table className="ph-table">
               <thead>
@@ -197,7 +232,7 @@ export default function PublicHorseDossier({
                 {dossier.workouts.map((work, index) => (
                   <tr key={`${work.date}-${work.track}-${index}`}>
                     <td>{work.date ? dayLabel(work.date) : "—"}</td>
-                    <td>{work.track || "—"}</td>
+                    <td>{work.track ? displayTrackName(work.track) : "—"}</td>
                     <td>{displayDistance(work.distance) || work.distance || "—"}</td>
                     <td>{work.time || "—"}</td>
                   </tr>
@@ -205,10 +240,8 @@ export default function PublicHorseDossier({
               </tbody>
             </table>
           </div>
-        ) : (
-          <p className="ph-quiet-note">No workouts from the last stored period are on file.</p>
-        )}
-      </section>
+        </section>
+      ) : null}
 
       {dossier.photos.length || dossier.raceImages.length ? (
         <section className="ph-card gx-glass" aria-labelledby="ph-photos">
@@ -229,13 +262,7 @@ export default function PublicHorseDossier({
             ))}
           </div>
         </section>
-      ) : (
-        <section className="ph-card gx-glass" aria-labelledby="ph-photos">
-          <p className="ph-kicker">Photos</p>
-          <h2 id="ph-photos">Win and race images</h2>
-          <p className="ph-quiet-note">No verified photo is on file for this horse.</p>
-        </section>
-      )}
+      ) : null}
 
       {dossier.produce.length ? (
         <section className="ph-card gx-glass" aria-labelledby="ph-produce">
@@ -258,6 +285,13 @@ export default function PublicHorseDossier({
 
 function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upcoming?: boolean }) {
   const [playing, setPlaying] = useState<string | null>(null);
+  const showReplay = !upcoming && races.some((race) => race.video);
+  const showType = races.some((race) => race.raceClass);
+  const showTrip = races.some((race) => race.distance || race.surface);
+  const showJockey = races.some((race) => race.jockey);
+  const showTrainer = races.some((race) => race.trainer);
+  const showPurse = races.some((race) => race.purse);
+  const showClaim = races.some((race) => race.claimingPrice);
   return (
     <div className="ph-table-wrap">
       <table className="ph-table ph-race-table">
@@ -266,34 +300,40 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
             <th>Date</th>
             <th>Track</th>
             <th>Race</th>
-            <th>Type</th>
+            {showType ? <th>Type</th> : null}
             <th>{upcoming ? "Status" : "Finish"}</th>
-            <th>Trip</th>
-            <th>Jockey</th>
-            <th>Replay</th>
+            {showTrip ? <th>Trip</th> : null}
+            {showJockey ? <th>Jockey</th> : null}
+            {showTrainer ? <th>Trainer</th> : null}
+            {showPurse ? <th>Purse</th> : null}
+            {showClaim ? <th>Claim</th> : null}
+            {showReplay ? <th>Replay</th> : null}
           </tr>
         </thead>
         <tbody>
           {races.map((race) => (
             <tr key={race.id}>
-              <td data-label="Date">{race.date ? dayLabel(race.date) : "—"}</td>
-              <td data-label="Track">{race.track || "—"}</td>
-              <td data-label="Race">{race.raceNumber != null ? `Race ${race.raceNumber}` : "—"}</td>
-              <td data-label="Type">{race.raceClass || "—"}</td>
-              <td data-label={upcoming ? "Status" : "Finish"}>{upcoming ? (race.status === "scratched" ? "Scratched" : "Entered") : finishField(race) || "—"}</td>
-              <td data-label="Trip">{[displayDistance(race.distance), race.surface].filter(Boolean).join(" ") || "—"}</td>
-              <td data-label="Jockey">{race.jockey || "—"}</td>
-              <td data-label="Replay">
-                {race.video ? (
-                  playing === race.id ? (
-                    <button type="button" className="ph-quiet" onClick={() => setPlaying(null)}>Close</button>
-                  ) : (
-                    <button type="button" className="ph-quiet" onClick={() => setPlaying(race.id)}>{race.video.badge}</button>
-                  )
-                ) : (
-                  <span aria-hidden="true">—</span>
-                )}
-              </td>
+              <td data-label="Date">{race.date ? dayLabel(race.date) : ""}</td>
+              <td data-label="Track">{race.track ? displayTrackName(race.track) : ""}</td>
+              <td data-label="Race">{race.raceNumber != null ? `Race ${race.raceNumber}` : ""}</td>
+              {showType ? <td data-label="Type">{race.raceClass || ""}</td> : null}
+              <td data-label={upcoming ? "Status" : "Finish"}>{race.status === "scratched" ? "Scratched" : upcoming ? "Entered" : finishField(race) || ""}</td>
+              {showTrip ? <td data-label="Trip">{[displayDistance(race.distance), race.surface].filter(Boolean).join(" ")}</td> : null}
+              {showJockey ? <td data-label="Jockey">{race.jockey || ""}</td> : null}
+              {showTrainer ? <td data-label="Trainer">{race.trainer || ""}</td> : null}
+              {showPurse ? <td data-label="Purse">{race.purse || ""}</td> : null}
+              {showClaim ? <td data-label="Claim">{race.claimingPrice || ""}</td> : null}
+              {showReplay ? (
+                <td data-label="Replay">
+                  {race.video ? (
+                    playing === race.id ? (
+                      <button type="button" className="ph-quiet" onClick={() => setPlaying(null)}>Close</button>
+                    ) : (
+                      <button type="button" className="ph-quiet" onClick={() => setPlaying(race.id)}>{race.video.badge}</button>
+                    )
+                  ) : null}
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>

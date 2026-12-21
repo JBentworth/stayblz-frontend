@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
-import { parseClaimValue, type ClaimValueView } from "./model";
+import { fmtDay } from "../appTime";
+import { parseClaimValue, type ClaimEntryView, type ClaimValueView } from "./model";
 import { displaySex } from "../share/horseDisplay";
+import { displayTrackName } from "../share/horseHistory";
 
 type Phase = { kind: "loading" } | { kind: "pending"; message: string; notes: string[] } | { kind: "ready"; value: ClaimValueView };
 
@@ -11,7 +13,7 @@ const UNAVAILABLE = "Claiming value isn't available on this server yet.";
 const MISSING = "Claiming value isn't available for this link.";
 const FAILED = "Claiming value couldn't be loaded.";
 
-export default function ClaimValuePanel({ id, summary = false }: { id: string; summary?: boolean }) {
+export default function ClaimValuePanel({ id, summary = false, latestStart = "" }: { id: string; summary?: boolean; latestStart?: string }) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
 
   useEffect(() => {
@@ -67,7 +69,7 @@ export default function ClaimValuePanel({ id, summary = false }: { id: string; s
           ) : null}
         </>
       ) : null}
-      {phase.kind === "ready" ? <ValueBody value={phase.value} summary={summary} /> : null}
+      {phase.kind === "ready" ? <ValueBody value={phase.value} summary={summary} latestStart={latestStart} /> : null}
     </section>
   );
 }
@@ -76,46 +78,76 @@ function knownFact(item: { label: string; value: string; unchecked: boolean }) {
   return !item.unchecked && item.value && !/^not checked$/i.test(item.value);
 }
 
-function ValueBody({ value, summary }: { value: ClaimValueView; summary: boolean }) {
+function savedDay(label: string): string {
+  return label.replace(/^Saved\s+/i, "");
+}
+
+function claimWhen(entry: ClaimEntryView): string {
+  const parts = entry.when.split(" · ").map((part) => part.trim()).filter(Boolean);
+  return parts
+    .map((part) => {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(part)) return fmtDay(part, { month: "short", day: "numeric", year: "numeric" });
+      if (!/^Race\s+\d+/i.test(part) && !/^\$/.test(part)) return displayTrackName(part);
+      return part;
+    })
+    .join(" · ");
+}
+
+function recordWhenSaved(record: string, saved: string): string {
+  const match = record.match(/(\d+)\s*(?:sts?|starts?)\s*:?\s*(\d+)\s*-\s*(\d+)\s*-\s*(\d+)/i);
+  const line = match ? `${match[1]} starts, ${match[2]}-${match[3]}-${match[4]}` : record;
+  return saved ? `Record when saved ${saved}: ${line}` : `Record when saved: ${line}`;
+}
+
+function ValueBody({ value, summary, latestStart }: { value: ClaimValueView; summary: boolean; latestStart: string }) {
   const title = value.nameLine || value.horseName;
   if (summary) {
+    const saved = savedDay(value.savedLabel);
     return (
       <>
         {value.savedLabel ? <p className="ph-quiet-note">{value.savedLabel}</p> : null}
         {value.entries.map((entry) => {
           const facts = entry.facts.filter(knownFact);
-          const risks = entry.risks.filter((risk) => !/not checked/i.test(risk.label));
-          const notes = [...entry.notChecked, ...value.notChecked]
-            .filter((note, index, all) => note && all.indexOf(note) === index)
-            .filter((note) => note.length <= 80 && !/not checked/i.test(note) && !/^claiming value$/i.test(note));
+          const compact = facts.filter((item) => !/black type/i.test(item.label) && item.label !== "Record");
+          const notes = facts.filter((item) => /black type/i.test(item.label));
+          const record = facts.find((item) => item.label === "Record");
+          const racedSinceSave = Boolean(latestStart && entry.lastStartDate && latestStart > entry.lastStartDate);
+          const risks = entry.risks.filter((risk) => {
+            if (/not checked/i.test(risk.label)) return false;
+            if (racedSinceSave && /days since last start|long layoff|not a long layoff/i.test(risk.label)) return false;
+            return risk.tone === "caution";
+          });
           return (
             <article className="ph-entry" key={entry.id}>
-              {entry.when ? <p className="ph-claim-when">{entry.when}</p> : null}
-              {facts.length ? (
+              {entry.when ? <p className="ph-claim-when">{claimWhen(entry)}</p> : null}
+              {compact.length || record ? (
                 <dl className="ph-claim-grid">
-                  {facts.map((item) => (
+                  {compact.map((item) => (
                     <div className="ph-fact" key={item.label}>
                       <dt>{item.label}</dt>
                       <dd className="ph-num">{item.value}</dd>
                     </div>
                   ))}
+                  {record ? (
+                    <div className="ph-fact ph-fact-wide">
+                      <dt>Record</dt>
+                      <dd>{recordWhenSaved(record.value, saved)}</dd>
+                    </div>
+                  ) : null}
                 </dl>
               ) : null}
-              {entry.whyValue ? <p className="ph-why">{entry.whyValue}</p> : null}
+              {notes.map((item) => (
+                <p className="ph-claim-note" key={item.label}>
+                  <span>{item.label}</span>
+                  {item.value}
+                </p>
+              ))}
               {risks.length ? (
                 <ul className="ph-risks">
                   {risks.map((risk) => (
-                    <li className={risk.tone === "caution" ? "is-caution" : ""} key={risk.label}>{risk.label}</li>
+                    <li className="is-caution" key={risk.label}>{risk.label}</li>
                   ))}
                 </ul>
-              ) : null}
-              {notes.length ? (
-                <details className="ph-claim-more">
-                  <summary>Source notes</summary>
-                  <ul>
-                    {notes.map((note) => <li key={note}>{note}</li>)}
-                  </ul>
-                </details>
               ) : null}
             </article>
           );

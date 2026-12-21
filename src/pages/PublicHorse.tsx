@@ -107,7 +107,7 @@ export default function PublicHorse() {
   }, [id]);
 
   useEffect(() => {
-    if (!id.startsWith("ff_") || !horse?.name) {
+    if (!horse?.name) {
       setHistory(null);
       setHistoryLoading(false);
       return;
@@ -138,11 +138,6 @@ export default function PublicHorse() {
   }, [horse?.code, horse?.name, id]);
 
   useEffect(() => {
-    if (!id.startsWith("ff_")) {
-      setClaimCareer(null);
-      setClaimPedigree({ sire: "", dam: "", damSire: "" });
-      return;
-    }
     const controller = new AbortController();
     api
       .get<unknown>(`/api/public/horses/${encodeURIComponent(id)}/claim-value`, { signal: controller.signal })
@@ -165,7 +160,7 @@ export default function PublicHorse() {
   }, [id]);
 
   useEffect(() => {
-    if (!id.startsWith("ff_") || !horse?.name || !horse.code) {
+    if (!horse?.name || !horse.code) {
       setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "" });
       return;
     }
@@ -208,7 +203,7 @@ export default function PublicHorse() {
           setDossier(parsed);
           return;
         }
-        setDossier(dossierFromPublic({ horse, history, claim: { sire: claimPedigree.sire, dam: claimPedigree.dam, damSire: claimPedigree.damSire, earnings: claimCareer?.earnings } }));
+        setDossier(dossierFromPublic({ horse, history, claim: { sire: claimPedigree.sire, dam: claimPedigree.dam, damSire: claimPedigree.damSire, earnings: claimCareer?.earnings, starts: claimCareer?.starts } }));
       })
       .catch(async () => {
         if (controller.signal.aborted) return;
@@ -221,13 +216,13 @@ export default function PublicHorse() {
           setDossier(dossierFromPublic({
             horse,
             history,
-            claim: { sire: claimPedigree.sire, dam: claimPedigree.dam, damSire: claimPedigree.damSire, earnings: claimCareer?.earnings },
+            claim: { sire: claimPedigree.sire, dam: claimPedigree.dam, damSire: claimPedigree.damSire, earnings: claimCareer?.earnings, starts: claimCareer?.starts },
             workouts,
           }));
         }
       });
     return () => controller.abort();
-  }, [claimCareer?.earnings, claimPedigree.dam, claimPedigree.damSire, claimPedigree.sire, flags.horseProfile, history, horse, id]);
+  }, [claimCareer?.earnings, claimCareer?.starts, claimPedigree.dam, claimPedigree.damSire, claimPedigree.sire, flags.horseProfile, history, horse, id]);
 
   const destination = horseReturn(id, location.search, horse);
   if (!flags.horseProfile && user && horse && isHorseProfilePath(horse.profilePath)) {
