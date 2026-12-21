@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import { useConfirm } from "../ui/Confirm";
-import { billingApi, dateText, methodLabel, money, per, subStatusLabel, type CatalogItem, type Invoice, type Overview, type Subscription } from "./billingApi";
+import { billingApi, dateText, methodLabel, money, per, subStatusLabel, workingMethods, type CatalogItem, type Invoice, type Overview, type Subscription } from "./billingApi";
 
 const FEATURE_WORDS: Record<string, string> = {
   "tv.watch": "STAYBLZ TV live races",
@@ -18,7 +18,7 @@ function subLine(s: Subscription) {
         ? `Free trial ends ${dateText(s.trialEnd)}. You won't be charged.`
         : `Free trial until ${dateText(s.trialEnd)}, then ${price}.`;
     case "active":
-      if (s.cancelAtPeriodEnd) return `Ends ${dateText(s.currentPeriodEnd)}. You won't be charged again.`;
+      if (s.cancelAtPeriodEnd) return `Ends ${dateText(s.currentPeriodEnd)}${s.cancelReason === "disputed" ? ", because its payment was disputed" : ""}. You won't be charged again.`;
       if (s.pendingPlan) return `Switches to ${s.pendingPlan.name} (${money(s.pendingPlan.amount)}${per(s.pendingPlan.interval)}) on ${dateText(s.currentPeriodEnd)}.`;
       return `${price} · renews ${dateText(s.currentPeriodEnd)}`;
     case "past_due":
@@ -26,7 +26,7 @@ function subLine(s: Subscription) {
     case "incomplete":
       return "The first payment didn't go through. Pay now to start the plan.";
     default:
-      return `Ended ${dateText(s.endedAt)}${s.cancelReason === "payment_failed" ? " after payments failed" : ""}.`;
+      return `Ended ${dateText(s.endedAt)}${s.cancelReason === "payment_failed" ? " after payments failed" : s.cancelReason === "disputed" ? " after its payment was disputed" : ""}.`;
   }
 }
 
@@ -130,7 +130,12 @@ export default function YourPlans({
                     {s.plan?.name ?? s.planId} <span className={`bl-pill is-${status.tone}`}>{status.text}</span>
                   </strong>
                   <span>{subLine(s)}</span>
-                  {method && <span>Paid with {methodLabel(method)}</span>}
+                  {method && (
+                    <span>
+                      Paid with {methodLabel(method)}
+                      {method.blocked ? ", which can't be used any more. Choose another card or bank account before it renews." : ""}
+                    </span>
+                  )}
                 </div>
                 <div className="bl-actions">
                   {(s.status === "past_due" || s.status === "incomplete") && s.openInvoice && (
@@ -139,9 +144,12 @@ export default function YourPlans({
                     </button>
                   )}
                   {s.cancelAtPeriodEnd ? (
-                    <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => run(s.id, () => billingApi.resume(s.id), `${s.plan?.name ?? "Your plan"} will keep renewing.`)}>
-                      {busy === s.id ? "Saving…" : "Keep my plan"}
-                    </button>
+                    // The notice above says what to do when buying is blocked; the API refuses this too.
+                    !data.buyingBlocked && (
+                      <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => run(s.id, () => billingApi.resume(s.id), `${s.plan?.name ?? "Your plan"} will keep renewing.`)}>
+                        {busy === s.id ? "Saving…" : "Keep my plan"}
+                      </button>
+                    )
                   ) : (
                     <>
                       {s.status !== "incomplete" &&
@@ -256,7 +264,8 @@ export default function YourPlans({
 }
 
 function ChangeCardDialog({ sub, data, onClose, onSaved }: { sub: Subscription; data: Overview; onClose: () => void; onSaved: () => void }) {
-  const [id, setId] = useState(sub.methodId ?? data.methods[0]?.id ?? "");
+  const working = workingMethods(data.methods);
+  const [id, setId] = useState((working.find((m) => m.id === sub.methodId) ?? working[0])?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -278,15 +287,15 @@ function ChangeCardDialog({ sub, data, onClose, onSaved }: { sub: Subscription; 
           }
         }}
       >
-        {data.methods.length === 0 ? (
+        {working.length === 0 ? (
           <p className="bl-muted">
-            No saved cards. <Link to="/billing/methods">Add one</Link> first.
+            No saved cards that can be used. <Link to="/billing/methods">Add one</Link> first.
           </p>
         ) : (
           <label className="bl-field">
             <span>Charge renewals to</span>
             <select value={id} onChange={(e) => setId(e.target.value)}>
-              {data.methods.map((m) => (
+              {working.map((m) => (
                 <option key={m.id} value={m.id}>
                   {methodLabel(m)}
                 </option>

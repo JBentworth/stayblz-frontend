@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useConfirm } from "../../ui/Confirm";
-import { dateText, money, newKey, unknownOutcome } from "../billingApi";
+import { asSentence, dateText, money, newKey, payoutDayText, unknownOutcome } from "../billingApi";
 import { useLoad } from "../useLoad";
 import { useStableBilling } from "./stableBillingApi";
 import { testTag, useProcessor } from "../processor/processor";
@@ -17,6 +17,8 @@ export default function StablePayouts({ role, hasPayoutBank }: { role: string; h
   const [error, setError] = useState("");
   const key = useRef(newKey());
   const b = data.data?.balance;
+  const held = data.data?.held === true;
+  const upcoming = b?.upcoming ?? [];
 
   async function payOut() {
     if (!b) return;
@@ -48,7 +50,7 @@ export default function StablePayouts({ role, hasPayoutBank }: { role: string; h
         <div className="bl-stat">
           <span>On its way</span>
           <strong>{b ? money(b.pending) : "…"}</strong>
-          <small>Recent card payments</small>
+          <small>Recent payments, not ready yet</small>
         </div>
         <div className="bl-stat">
           <span>Received through Stayblz</span>
@@ -63,7 +65,9 @@ export default function StablePayouts({ role, hasPayoutBank }: { role: string; h
       <section className="bl-card gx-glass" aria-labelledby="sb-payouts-h">
         <div className="bl-card-head">
           <h2 id="sb-payouts-h">Payouts</h2>
-          {role === "owner" ? (
+          {held ? (
+            <span className="bl-pill is-danger">On hold</span>
+          ) : role === "owner" ? (
             hasPayoutBank ? (
               <button type="button" className="btn btn-primary" onClick={payOut} disabled={busy || !b || b.available < 100}>
                 {busy ? "Paying out…" : b && b.available >= 100 ? `Pay out ${money(b.available)}` : "Nothing to pay out"}
@@ -77,9 +81,34 @@ export default function StablePayouts({ role, hasPayoutBank }: { role: string; h
             <span className="bl-muted">Only the stable's owner pays out.</span>
           )}
         </div>
+        {held && (
+          <div className="bl-card-note" role="status">
+            <strong>Stayblz is holding your payouts for now</strong>
+            <p className="bl-muted">
+              {data.data?.holdNote ? `Reason: ${asSentence(data.data.holdNote)} ` : ""}The money stays on your balance. Contact Stayblz support if you have questions.
+            </p>
+          </div>
+        )}
         {notice && <p className="bl-ok" role="status">{notice}</p>}
         {(data.error || error) && <p className="bl-error" role="alert">{data.error || error}</p>}
-        {b && b.available < 0 && <p className="bl-error">Your balance is below zero after refunds. New payments cover it first.</p>}
+        {b && b.available < 0 && <p className="bl-error">Your balance is below zero after refunds or a dispute. New payments cover it first.</p>}
+        {b && (upcoming.length > 0 || (b.noDayYet ?? 0) > 0) && (
+          <div className="bl-soon">
+            <h3 className="bl-label">Ready to pay out soon</h3>
+            <ul className="bl-plain">
+              {upcoming.map((u) => (
+                <li key={u.on}>
+                  {payoutDayText(u.on)}: <strong>{money(u.amount)}</strong>
+                </li>
+              ))}
+              {(b.noDayYet ?? 0) !== 0 && (
+                <li>
+                  Day to be confirmed: <strong>{money(b.noDayYet)}</strong>
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
         {!data.data ? (
           !data.error && <p className="bl-muted" role="status">Loading…</p>
         ) : data.data.payouts.length === 0 ? (

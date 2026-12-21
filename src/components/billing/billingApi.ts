@@ -33,6 +33,8 @@ export interface Method {
   bankName: string;
   holderName: string;
   test: boolean;
+  /** A bank account whose last payment came back: listed, but it can't pay. */
+  blocked?: boolean;
 }
 export type SubStatus = "incomplete" | "trialing" | "active" | "past_due" | "canceled";
 export interface Subscription {
@@ -91,10 +93,13 @@ export interface Payment {
   auto?: boolean;
   createdAt: string;
   settlesAt?: string | null;
+  /** A stable's payment: from when its money can be paid out, and whether the processor still has to say. */
+  availableFrom?: string | null;
+  availablePending?: boolean;
   /** Waiting for the payer's bank check (3-D Secure). */
   needsAction?: boolean;
   /** A chargeback on this payment (the card holder asked their bank for the money back). */
-  dispute?: { status: "needs_response" | "under_review" | "won" | "lost" | "closed"; amount: number; fee: number; reason: string; respondBy: string | null } | null;
+  dispute?: { status: "needs_response" | "under_review" | "won" | "lost" | "closed"; amount: number; fee?: number; reason: string; respondBy: string | null } | null;
   invoiceNumber?: string;
   stableName?: string | null;
   client?: string;
@@ -160,6 +165,10 @@ export interface Overview {
   methods: Method[];
   hasPaymentMethodOnFile?: boolean;
   paymentMethodCount?: number;
+  /** A disputed payment to Stayblz: nothing new can be bought until it's settled or an admin allows it. */
+  buyingBlocked?: boolean;
+  /** Stayblz has paused card and bank payments everywhere. */
+  paymentsPaused?: boolean;
   subscriptions: Subscription[];
   features: string[];
   /** Plan families you've had before: no second free trial there. */
@@ -193,6 +202,14 @@ export function parseDollars(text: string): number | null {
   return clean.startsWith("-") ? -cents : cents;
 }
 export const centsToInput = (cents: number) => (cents / 100).toFixed(2);
+/** The day money can be paid out, as the processor counts it (its days are UTC, whatever the reader's time zone). */
+export const payoutDayText = (iso: string) => dateText(iso.slice(0, 10), false);
+/** Words someone typed (a reason, a note) as a sentence of their own. */
+export const asSentence = (text: string) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+/** Saved cards and bank accounts that can still pay. */
+export const workingMethods = (methods: Method[]) => methods.filter((m) => !m.blocked);
+/** The answer may have changed what can be paid with or bought (a decline, a bank account now blocked, a pause): look again. */
+export const refusedByBilling = (error: unknown) => error instanceof ApiError && (error.status === 402 || error.status === 409);
 
 /** One key per payment attempt: retrying the same attempt (after a network error) can't charge twice. */
 export function newKey() {
@@ -313,7 +330,7 @@ export const billingApi = {
   checkCoupon: (code: string, planId: string) => api.post<{ code: string; discount: number; firstTotal: number; duration: string; durationMonths: number | null; percentOff: number | null; amountOff: number | null }>("/api/billing/coupons/check", { code, planId }),
   purchase: (body: { productId: string; listingId?: string; stallionId?: string; methodId: string; key: string }) => api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>("/api/billing/purchases", body),
   invoices: (before?: string) => api.get<{ invoices: Invoice[] }>(`/api/billing/invoices${before ? `?before=${encodeURIComponent(before)}` : ""}`),
-  invoice: (id: string, signal?: AbortSignal) => api.get<{ invoice: Invoice; canPayOnline?: boolean }>(`/api/billing/invoices/${id}`, { signal }),
+  invoice: (id: string, signal?: AbortSignal) => api.get<{ invoice: Invoice; canPayOnline?: boolean; paymentsPaused?: boolean }>(`/api/billing/invoices/${id}`, { signal }),
   payInvoice: (id: string, body: { methodId: string; key: string }) => api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>(`/api/billing/invoices/${id}/pay`, body),
   setAutopay: (stableId: string, methodId: string) => api.put<{ ok: true }>("/api/billing/autopay", { stableId, methodId }),
   removeAutopay: (stableId: string) => api.post<{ ok: true }>("/api/billing/autopay/remove", { stableId }),

@@ -27,6 +27,11 @@ export interface Merchant {
   accept_card: boolean;
   accept_bank: boolean;
   test: boolean;
+  /** Stayblz paused this stable's card and bank payments, or is holding its payouts; `hold_note` says why. */
+  payments_paused?: boolean;
+  payouts_held?: boolean;
+  hold_note?: string;
+  hold_at?: string | null;
 }
 export interface Rate {
   bps: number;
@@ -38,7 +43,7 @@ export interface StableOverviewData {
   stableName: string;
   settings: { mode: string; fees: Record<"card" | "bank" | "keyed" | "reader", Rate>; payoutDelayDays: number };
   merchant: Merchant | null;
-  balance: { available: number; pending: number; gross: number; fees: number; refunds: number; paidOut: number };
+  balance: StableBalance;
   invoices: { drafts: number; open: number; openTotal: number; overdue: number; overdueTotal: number; paid30: number };
   charges: { unbilled: number; unbilledTotal: number };
   clients: number;
@@ -124,6 +129,17 @@ export interface Charge {
   amount: number;
   serviceOn: string;
   status: "unbilled" | "billed";
+}
+export interface StableBalance {
+  available: number;
+  pending: number;
+  gross: number;
+  fees: number;
+  refunds: number;
+  paidOut: number;
+  /** When the pending money can be paid out: the next days (YYYY-MM-DD), and what the processor hasn't given a day for yet. */
+  upcoming?: { on: string; amount: number }[];
+  noDayYet?: number;
 }
 export interface Payout {
   id: string;
@@ -255,7 +271,7 @@ export function useStableBilling() {
       takePayment: (id: string, body: Record<string, unknown>) => post<{ payment: Payment; invoice: Invoice; paid: boolean }>(`/invoices/${id}/payments`, body),
       refund: (paymentId: string, body: Record<string, unknown>) => post<{ refund: { status: string; amount_cents: number } }>(`/payments/${paymentId}/refund`, body),
       payments: () => get<{ payments: Payment[] }>("/payments"),
-      payouts: () => get<{ balance: StableOverviewData["balance"]; payouts: Payout[] }>("/payouts"),
+      payouts: () => get<{ balance: StableBalance; payouts: Payout[]; held?: boolean; holdNote?: string }>("/payouts"),
       payout: (body: { amountCents?: number; key: string }) => post<{ payout: { status: string; amount_cents: number; arrives_on: string | null } }>("/payouts", body),
       exportCsv: (kind: "payments" | "invoices") => downloadCsv(`${BASE}/export.csv?kind=${kind}`, `stayblz-${kind}.csv`, headers),
       collections: (clientId = "") => get<CollectionBoard>(`/collections${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),

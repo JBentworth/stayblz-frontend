@@ -9,7 +9,8 @@ const LIVE_KEY = "pk_live_" + "Ab12".repeat(6);
 const STRIPE = { provider: "stripe", live: false, label: "Stripe", publishableKey: KEY, payoutBankInStayblz: false };
 
 // `stall`: the fields never say they're ready (until __stripeReady()). `holdBank`: the bank's check waits for __bankDone().
-type Plan = { submitErrors?: object[]; createErrors?: object[]; confirmErrors?: object[]; stall?: boolean; holdBank?: boolean };
+// `bankClosed`: how many times the person closes Stripe's bank window without choosing an account.
+type Plan = { submitErrors?: object[]; createErrors?: object[]; confirmErrors?: object[]; stall?: boolean; holdBank?: boolean; bankClosed?: number };
 type Call = [string, ...unknown[]];
 
 // A stand-in for Stripe.js: it records every call in window.__stripeCalls and answers from window.__stripePlan.
@@ -57,6 +58,15 @@ const FAKE_STRIPE_JS = `(() => {
         calls.push(["confirmSetup", { clientSecret: options.clientSecret, confirmParams: options.confirmParams, redirect: options.redirect, withElements: !!options.elements }]);
         const error = next(plan.confirmErrors);
         return error ? { error } : { setupIntent: { status: "succeeded", payment_method: "pm_saved00000001" } };
+      },
+      async collectBankAccountForSetup(options) {
+        calls.push(["collectBankAccountForSetup", options]);
+        if (plan.bankClosed > 0) { plan.bankClosed--; return { setupIntent: { status: "requires_payment_method", payment_method: null } }; }
+        return { setupIntent: { status: "requires_confirmation", payment_method: { id: "pm_bank00000001", us_bank_account: { bank_name: "Chase", last4: "6789" } } } };
+      },
+      async confirmUsBankAccountSetup(secret) {
+        calls.push(["confirmUsBankAccountSetup", secret]);
+        return { setupIntent: { status: "succeeded", payment_method: "pm_bank00000001" } };
       },
       async handleNextAction(options) {
         calls.push(["handleNextAction", options.clientSecret]);
@@ -120,15 +130,27 @@ const invoice = (over: Record<string, unknown> = {}) => ({
 const payment = (status: string) => ({ id: "p1", status, amount: 143250, channel: "card", method: {}, refunded: 0, createdAt: "2026-12-10T12:00:00Z" });
 const paid = { payment: payment("succeeded"), invoice: invoice({ status: "paid", paid: 143250, due: 0 }), paid: true };
 
-/** A signed-out pay link whose server uses `processor`; returns the bodies posted to /pay and /check. */
-async function payLink(page: Page, token: string, processor: object, opts: { allowCard?: boolean; needsCheck?: boolean } = {}) {
-  const sent = { pay: [] as unknown[], check: [] as unknown[] };
+/** A signed-out pay link whose server uses `processor`; returns the bodies posted to /bank, /pay and /check.
+ *  `payAnswers`: what /pay answers first, one per try (then: paid). `bankAnswer`: what /bank answers instead of a secret. */
+async function payLink(
+  page: Page,
+  token: string,
+  processor: object,
+  opts: { allowCard?: boolean; needsCheck?: boolean; payAnswers?: { status: number; json: object }[]; bankAnswer?: { status: number; json: object } } = {},
+) {
+  const sent = { pay: [] as unknown[], check: [] as unknown[], bank: [] as unknown[] };
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === `/api/pay/${token}`) return route.fulfill({ json: { invoice: invoice({ allowCard: opts.allowCard ?? true }), signedIn: false, canPayOnline: true, processor } });
     if (path === "/api/pay/processor") return route.fulfill({ json: { processor } });
+    if (path === `/api/pay/${token}/bank`) {
+      sent.bank.push(route.request().postDataJSON());
+      return route.fulfill(opts.bankAnswer ?? { json: { clientSecret: `seti_1Bankabcd${sent.bank.length}_secret_Qwertyuiop1` } });
+    }
     if (path === `/api/pay/${token}/pay`) {
       sent.pay.push(route.request().postDataJSON());
+      const first = opts.payAnswers?.shift();
+      if (first) return route.fulfill(first);
       if (opts.needsCheck)
         return route.fulfill({ status: 202, json: { payment: { ...payment("pending"), needsAction: true }, invoice: invoice(), paid: false, action: { type: "confirm", paymentId: "p1", clientSecret: "pi_3Abcdefgh12_secret_Zyxwvuts98" } } });
       return route.fulfill({ json: paid });
@@ -235,13 +257,14 @@ test("saving a card with Stripe: Stripe checks it first (setup), then only its i
     return route.fulfill({ status: 403, json: { error: "Private workspace" } });
   });
   await page.goto("/billing/methods");
-  // Stripe takes cards only for now, so nothing here promises a bank account.
-  await expect(page.getByRole("heading", { name: "Cards", exact: true })).toBeVisible();
-  await expect(page.getByText("Add a card to subscribe or pay bills.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cards and bank accounts", exact: true })).toBeVisible();
+  await expect(page.getByText("Add a card or bank account to subscribe or pay bills.")).toBeVisible();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add a payment method" });
-  await expect(dialog.getByRole("heading", { name: "Add a card", exact: true })).toBeVisible();
-  await expect(page.getByText(/bank account/i)).toHaveCount(0);
+  await expect(dialog.getByRole("heading", { name: "Add a card or bank account", exact: true })).toBeVisible();
+  // A card first; the bank account is the other choice.
+  await expect(dialog.getByRole("button", { name: "Card", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("button", { name: "US bank account" })).toHaveAttribute("aria-pressed", "false");
   await expect(dialog.locator("[data-fake-stripe]")).toBeVisible();
   // Kept for later charges: Stripe's own wording about that stays.
   const [[, , options]] = await callsNamed(page, "create");
@@ -249,8 +272,8 @@ test("saving a card with Stripe: Stripe checks it first (setup), then only its i
   // Light mode: Stripe's light base with Stayblz's own green and text.
   const [[, elements]] = await callsNamed(page, "elements");
   expect(elements).toMatchObject({ appearance: { theme: "stripe", variables: { colorPrimary: "#0d9f74", colorText: "#0b1324", colorBackground: "#ffffff" } } });
-  // Bank accounts aren't offered with Stripe yet.
-  await expect(dialog.getByRole("radio", { name: "Bank account (ACH)" })).toHaveCount(0);
+  // The receipt goes to the account's own email: only a pay link asks for one.
+  await expect(dialog.getByLabel(/Email/)).toHaveCount(0);
 
   await dialog.getByLabel("Name on the card").fill("Racing Member");
   await dialog.getByRole("button", { name: "Save card" }).click();
@@ -349,14 +372,16 @@ test("Stripe's fields that stall offer Try again after 20 seconds, and still sho
 });
 
 for (const { name, processor, hint, add } of [
-  { name: "Stripe", processor: STRIPE, hint: 0, add: "Add a card" },
+  { name: "Stripe", processor: STRIPE, hint: 1, add: "Add a card or bank account" },
   { name: "the test processor", processor: { provider: "test", live: false, label: "Stayblz test processor", publishableKey: null, payoutBankInStayblz: true }, hint: 1, add: "Add a card or bank account" },
 ])
-  test(`a bill that takes cards and bank payments, with ${name}: only what can be paid online is offered`, async ({ page }) => {
+  test(`a bill that takes cards and bank payments, with ${name}: both are offered, signed out and signed in`, async ({ page }) => {
     await fakeStripe(page);
     const token = "n".repeat(64);
     const out = await payLink(page, token, processor);
-    await expect(out.box.getByText("The stable never sees your card number.")).toBeVisible();
+    await expect(out.box.getByText("The stable never sees your card or bank account number.")).toBeVisible();
+    await expect(out.box.getByRole("radio", { name: "Card", exact: true })).toBeChecked();
+    await expect(out.box.getByRole("radio", { name: "Bank account (ACH)" })).toBeVisible();
     await expect(out.box.getByText("Bank transfers cost the stable less.")).toHaveCount(hint);
 
     // Signed in, the same bill offers saved cards or a new one.
@@ -373,10 +398,109 @@ for (const { name, processor, hint, add } of [
     await expect(out.box.getByText("Bank transfers cost the stable less.")).toHaveCount(hint);
   });
 
-test("a bank-only bill with Stripe says bank payments aren't online yet, without loading Stripe", async ({ page }) => {
-  const stripe = await fakeStripe(page);
-  const { sent, box } = await payLink(page, "q".repeat(64), STRIPE, { allowCard: false });
-  await expect(box.getByText("This bill takes bank payments only, and those can't be made online yet.")).toBeVisible();
-  expect(stripe.loads).toBe(0);
+const processing = { payment: { ...payment("processing"), channel: "bank" }, invoice: invoice({ inFlight: true }), paid: false };
+
+test("paying a bill by bank on a pay link: name and email first, Stripe's bank window, then one payment with the receipt's email", async ({ page }) => {
+  await fakeStripe(page, { bankClosed: 1 });
+  const { sent, box } = await payLink(page, "q".repeat(64), STRIPE, {
+    allowCard: false,
+    payAnswers: [
+      { status: 503, json: { code: "bank_check_failed", error: "Your bank couldn't be reached, so nothing was charged. Please try again in a few minutes." } },
+      { status: 200, json: processing },
+    ],
+  });
+  const pay = box.getByRole("button", { name: "Pay $1,432.50" });
+  // Bank only: no card form, and nobody is asked to choose.
+  await expect(box.getByRole("radio")).toHaveCount(0);
+  await expect(box.locator("[data-fake-stripe]")).toHaveCount(0);
+  await expect(box.getByText("you authorize Stayblz to take this one payment")).toBeVisible();
+  await expect(box.getByText("The balance is never saved, and no stable can see it.")).toBeVisible();
+  await pay.click();
+  await expect(box.getByRole("alert")).toContainText("Enter the name on the bank account.");
+  await box.getByLabel("Name on the account").fill("Joe Jones");
+  await box.getByRole("textbox", { name: "Email" }).fill("joe@example");
+  await pay.click();
+  await expect(box.getByRole("alert")).toContainText("Enter your email address.");
+  await expect(box.getByRole("textbox", { name: "Email" })).toHaveAttribute("aria-invalid", "true");
+  expect(sent.bank).toEqual([]);
+
+  // Stripe's window closed without choosing an account: nothing is charged.
+  await box.getByRole("textbox", { name: "Email" }).fill("joe@example.test");
+  await pay.click();
+  await expect(box.getByRole("alert")).toContainText("The bank account wasn't connected.");
+  expect(sent.bank).toEqual([{ name: "Joe Jones", email: "joe@example.test" }]);
+  expect(sent.pay).toEqual([]);
+
+  // Connected, but the bank couldn't be asked: the account stays connected for the next try.
+  await pay.click();
+  await expect(box.getByRole("alert")).toContainText("nothing was charged");
+  await expect(box.getByText("Chase •••• 6789 is connected.")).toBeVisible();
+  await pay.click();
+  await expect(box.getByText("Your bank payment is on its way.")).toBeVisible();
+  expect(sent.bank).toHaveLength(2);
+  const tries = sent.pay as { key: string }[];
+  expect(tries).toEqual([
+    { type: "bank", token: "pm_bank00000001", key: expect.any(String), email: "joe@example.test" },
+    { type: "bank", token: "pm_bank00000001", key: expect.any(String), email: "joe@example.test" },
+  ]);
+  expect(tries[0].key).not.toBe(tries[1].key);
+  const collects = await callsNamed(page, "collectBankAccountForSetup");
+  expect(collects[1][1]).toEqual({
+    clientSecret: "seti_1Bankabcd2_secret_Qwertyuiop1",
+    params: { payment_method_type: "us_bank_account", payment_method_data: { billing_details: { name: "Joe Jones", email: "joe@example.test", address: { country: "US" } } } },
+    expand: ["payment_method"],
+  });
+  expect(await callsNamed(page, "confirmUsBankAccountSetup")).toEqual([["confirmUsBankAccountSetup", "seti_1Bankabcd2_secret_Qwertyuiop1"]]);
+});
+
+test("not enough money in the bank account: nothing is charged, and the card form is one tap away with what was typed", async ({ page }) => {
+  await fakeStripe(page);
+  const { sent, box } = await payLink(page, "1".repeat(64), STRIPE, {
+    payAnswers: [{ status: 402, json: { code: "insufficient_funds", error: "There isn't enough money in this bank account for the payment, so nothing was charged. Use a card instead." } }],
+  });
+  const pay = box.getByRole("button", { name: "Pay $1,432.50" });
+  await expect(box.locator("[data-fake-stripe]")).toBeVisible();
+  await box.getByLabel("Name on the card").fill("Joe Jones");
+  await box.getByRole("radio", { name: "Bank account (ACH)" }).click();
+  await expect(box.locator("[data-fake-stripe]")).toBeHidden();
+  await expect(box.getByLabel("Name on the account")).toHaveValue("Joe Jones");
+  await box.getByRole("textbox", { name: "Email" }).fill("joe@example.test");
+  await pay.click();
+  await expect(box.getByRole("alert")).toContainText("nothing was charged. Use a card instead.");
+  await box.getByRole("radio", { name: "Card", exact: true }).click();
+  await expect(box.locator("[data-fake-stripe]")).toBeVisible();
+  await pay.click();
+  await expect(box.getByText("Paid. Thank you.")).toBeVisible();
+  expect(sent.pay[1]).toEqual({ type: "card", token: "pm_once00000001", key: expect.any(String), email: "joe@example.test" });
+  // The card fields were drawn once and kept while the bank form was open.
+  expect(await callsNamed(page, "create")).toHaveLength(1);
+});
+
+test("a receipt by email is optional on a card payment, but a wrong address is caught", async ({ page }) => {
+  await fakeStripe(page);
+  const { sent, box } = await payLink(page, "2".repeat(64), STRIPE);
+  await expect(box.locator("[data-fake-stripe]")).toBeVisible();
+  await box.getByLabel("Name on the card").fill("Joe Jones");
+  await box.getByLabel(/Email for your receipt/).fill("joe@example");
+  await box.getByRole("button", { name: "Pay $1,432.50" }).click();
+  await expect(box.getByRole("alert")).toContainText("Check the email address for your receipt, or leave it empty.");
+  expect(sent.pay).toEqual([]);
+  await box.getByLabel(/Email for your receipt/).fill("joe@example.test");
+  await box.getByRole("button", { name: "Pay $1,432.50" }).click();
+  await expect(box.getByText("Paid. Thank you.")).toBeVisible();
+  expect(sent.pay).toEqual([{ type: "card", token: "pm_once00000001", key: expect.any(String), email: "joe@example.test" }]);
+});
+
+test("bank payments switched off at Stripe: the API's plain words, and no bank window", async ({ page }) => {
+  await fakeStripe(page);
+  const { sent, box } = await payLink(page, "3".repeat(64), STRIPE, {
+    bankAnswer: { status: 409, json: { code: "bank_unavailable", error: "Bank payments aren't available right now. Use a card instead." } },
+  });
+  await box.getByRole("radio", { name: "Bank account (ACH)" }).click();
+  await box.getByLabel("Name on the account").fill("Joe Jones");
+  await box.getByRole("textbox", { name: "Email" }).fill("joe@example.test");
+  await box.getByRole("button", { name: "Pay $1,432.50" }).click();
+  await expect(box.getByRole("alert")).toContainText("Bank payments aren't available right now. Use a card instead.");
+  expect(await callsNamed(page, "collectBankAccountForSetup")).toEqual([]);
   expect(sent.pay).toEqual([]);
 });

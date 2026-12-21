@@ -5,6 +5,7 @@ import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
 import { testTag, useProcessor } from "../processor/processor";
 import TestModeNotice from "../TestModeNotice";
 import { centsToInput, methodLabel, money, newKey, offlineLabel, parseDollars, percent, unknownOutcome, type Invoice, type Payment } from "../billingApi";
+import { ApiError } from "../../../api";
 import { useStableBilling, type Rate } from "./stableBillingApi";
 
 const feeOf = (r: Rate | undefined, amount: number) => {
@@ -181,6 +182,8 @@ export function RefundDialog({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** The balance can't cover it: the most that can be refunded now (the API says). */
+  const [most, setMost] = useState(0);
   const key = useRef(newKey());
   const processor = useProcessor();
   return (
@@ -195,6 +198,7 @@ export function RefundDialog({
           if (cents > left) return setError(`At most ${money(left)} can be refunded.`);
           setBusy(true);
           setError("");
+          setMost(0);
           try {
             const r = (await refund({ amountCents: cents, reason, note, key: key.current })) as { refund?: { status?: string } } | undefined;
             onDone(
@@ -207,6 +211,7 @@ export function RefundDialog({
           } catch (err) {
             if (!unknownOutcome(err)) key.current = newKey();
             setError(err instanceof Error ? err.message : "The refund didn't go through.");
+            if (err instanceof ApiError && err.code === "refund_over_balance") setMost(Number(err.details.maxRefundCents) || 0);
           } finally {
             setBusy(false);
           }
@@ -238,6 +243,20 @@ export function RefundDialog({
             : "The money goes back to the client's card or bank in a few days. It comes out of your balance; Stayblz's fee isn't returned. This can't be undone."}
         </p>
         {error && <p className="bl-error" role="alert">{error}</p>}
+        {most > 0 && (
+          <button
+            type="button"
+            className="bl-link"
+            disabled={busy}
+            onClick={() => {
+              setAmount(centsToInput(most));
+              setMost(0);
+              setError("");
+            }}
+          >
+            Change the amount to {money(most)}
+          </button>
+        )}
         <div className="dlg-actions">
           <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>
             Cancel

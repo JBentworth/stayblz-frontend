@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useConfirm } from "../../ui/Confirm";
 import { money, percent } from "../billingApi";
 import { adminApi, feeFor, type AdminSettings as Settings, type Rate, type Rates } from "./adminApi";
+import { PauseRow } from "./AdminControls";
 import AdminProcessor from "./AdminProcessor";
 
 const CHANNELS = [
@@ -144,6 +145,7 @@ export default function AdminSettings({
               </button>
             )}
           </li>
+          <PauseRow settings={settings} superadmin={superadmin} onChanged={onSaved} />
           <li>
             <span className="bl-list-main">
               <strong>Paid access: {settings.enforcePaywalls ? "On" : "Off"}</strong>
@@ -239,6 +241,7 @@ export default function AdminSettings({
             <input inputMode="numeric" value={settle} disabled={!superadmin || busy} onChange={(e) => setSettle(e.target.value.replace(/\D/g, "").slice(0, 5))} />
           </label>
         </div>
+        <p className="bl-hint">Both are for the Stayblz test processor. With Stripe, a stable's money is ready on the day Stripe says it is available, and bank payments clear when Stripe says so.</p>
         {error && <p className="bl-error" role="alert">{error}</p>}
         {notice && <p className="bl-ok" role="status">{notice}</p>}
         {superadmin && (

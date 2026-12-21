@@ -4,7 +4,7 @@ import { useAuth } from "../../auth";
 import { useConfirm } from "../ui/Confirm";
 import { accountDraftKey, clearDraft, useDraft } from "../ui/useDraft";
 import AddMethodDialog from "./AddMethodDialog";
-import { billingApi, methodLabel, type Overview } from "./billingApi";
+import { billingApi, methodLabel, workingMethods, type Overview } from "./billingApi";
 import { PAID_FEATURE_TITLES, safeReturnTo } from "./PaidFeature";
 import { takesBanks, useProcessor } from "./processor/processor";
 
@@ -20,6 +20,7 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const defaultId = data.profile?.defaultMethodId ?? null;
+  const working = workingMethods(data.methods);
   const usedBy = (id: string) => data.subscriptions.filter((s) => s.methodId === id && ["trialing", "active", "past_due"].includes(s.status));
 
   async function run(id: string, fn: () => Promise<unknown>, done: string) {
@@ -55,7 +56,7 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
   return (
     <>
       <section className="bl-card gx-glass" aria-labelledby="bl-methods-title">
-        {returnTo && featureTitle && data.methods.length > 0 ? (
+        {returnTo && featureTitle && working.length > 0 ? (
           <p className="pf-return">
             <Link className="pf-go" to={returnTo}>Return to {featureTitle}</Link>
           </p>
@@ -81,16 +82,17 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
                 <li key={m.id}>
                   <span className="bl-list-main">
                     <strong>
-                      {methodLabel(m)} {m.id === defaultId && <span className="bl-pill is-ok">Default</span>} {m.test && <span className="bl-pill is-test">Test</span>}
+                      {methodLabel(m)} {m.blocked ? <span className="bl-pill is-danger">Can't be used</span> : m.id === defaultId && <span className="bl-pill is-ok">Default</span>} {m.test && <span className="bl-pill is-test">Test</span>}
                     </strong>
                     <small>
                       {m.type === "card" ? `Expires ${String(m.expMonth).padStart(2, "0")}/${m.expYear}` : "Bank account (ACH)"}
                       {m.holderName ? ` · ${m.holderName}` : ""}
                       {subs.length ? ` · pays ${subs.map((s) => s.plan?.name).join(", ")}` : ""}
                     </small>
+                    {m.blocked && <small>The last payment from this account didn't go through. Remove it, then add a working bank account or a card.</small>}
                   </span>
                   <span className="bl-actions">
-                    {m.id !== defaultId && (
+                    {m.id !== defaultId && !m.blocked && (
                       <button type="button" className="btn btn-quiet" disabled={!!busy} onClick={() => run(m.id, () => billingApi.setDefault(m.id), `${methodLabel(m)} is now your default.`)}>
                         Make default
                       </button>
@@ -210,7 +212,7 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
 
       {adding && (
         <AddMethodDialog
-          first={data.methods.length === 0}
+          first={working.length === 0}
           onClose={() => setAdding(false)}
           onAdded={() => {
             setAdding(false);
@@ -240,19 +242,22 @@ function AutopayRow({
   onSave: (methodId: string) => void;
   onOff: () => void;
 }) {
-  const [methodId, setMethodId] = useState(current ?? data.profile?.defaultMethodId ?? data.methods[0]?.id ?? "");
+  const working = workingMethods(data.methods);
+  const canPay = (id: string | null | undefined) => (id && working.some((m) => m.id === id) ? id : null);
+  const [methodId, setMethodId] = useState(canPay(current) ?? canPay(data.profile?.defaultMethodId) ?? working[0]?.id ?? "");
+  const currentLabel = methodLabel(data.methods.find((m) => m.id === current));
   return (
     <li>
       <span className="bl-list-main">
         <strong>{stable.stableName}</strong>
-        <small>{current ? `On · ${methodLabel(data.methods.find((m) => m.id === current))}` : "Off"}</small>
+        <small>{!current ? "Off" : canPay(current) ? `On · ${currentLabel}` : `On, but ${currentLabel || "the saved account"} can't be used. Choose another one.`}</small>
       </span>
-      {data.methods.length > 0 ? (
+      {working.length > 0 ? (
         <span className="bl-actions">
           <label className="bl-field">
             <span className="sr-only">Pay {stable.stableName} with</span>
             <select value={methodId} onChange={(e) => setMethodId(e.target.value)} disabled={disabled}>
-              {data.methods.map((m) => (
+              {working.map((m) => (
                 <option key={m.id} value={m.id}>
                   {methodLabel(m)}
                 </option>

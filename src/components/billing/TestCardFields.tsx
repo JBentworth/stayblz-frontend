@@ -168,7 +168,7 @@ const TestCardFields = forwardRef<FieldsHandle, TestCardFieldsProps>(function Te
               </button>
             ))}
           </div>
-          <p className="bl-hint">Bank payments take a few days to clear (minutes in test mode). They cost the least to accept.</p>
+          <p className="bl-hint">Bank payments take a few days to clear (minutes in test mode). They cost the least to accept. Before each one we check there's enough money in the account.</p>
         </>
       )}
       <div className="bl-testbox">

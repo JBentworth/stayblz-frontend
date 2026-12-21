@@ -3,6 +3,7 @@ import Modal from "../../Modal";
 import DialogHead from "../../ui/DialogHead";
 import { useConfirm } from "../../ui/Confirm";
 import { centsToInput, dateText, money, parseDollars, per } from "../billingApi";
+import { testTag, useProcessor } from "../processor/processor";
 import { useLoad } from "../useLoad";
 import { adminApi, type AdminCatalogItem } from "./adminApi";
 
@@ -12,8 +13,9 @@ const FEATURES = [
   { id: "stallions.list", label: "Stallion Showcase" },
 ];
 
-/** Plans and products: prices, trials, on sale or hidden. Price changes reach new subscribers only. */
-export function AdminCatalog() {
+/** Plans and products: prices, trials, on sale or hidden. Price changes reach new subscribers only. Every admin can
+ *  look; only superadmins change prices, discount codes and free access (the API checks again). */
+export function AdminCatalog({ superadmin }: { superadmin: boolean }) {
   const list = useLoad(() => adminApi.catalog().then((r) => r.catalog), []);
   const [editing, setEditing] = useState<AdminCatalogItem | "new" | null>(null);
   const [notice, setNotice] = useState("");
@@ -21,11 +23,13 @@ export function AdminCatalog() {
     <section className="bl-card gx-glass" aria-labelledby="ab-cat-h">
       <div className="bl-card-head">
         <h2 id="ab-cat-h">Plans and products</h2>
-        <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-          New plan
-        </button>
+        {superadmin && (
+          <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
+            New plan
+          </button>
+        )}
       </div>
-      <p className="bl-muted">Only "On sale" items are offered. Drafts are suggested prices for review. People already subscribed keep the price they signed up at.</p>
+      <p className="bl-muted">Only "On sale" items are offered. Drafts are suggested prices for review. People already subscribed keep the price they signed up at.{!superadmin && " Only a superadmin can change plans and prices."}</p>
       {notice && <p className="bl-ok" role="status">{notice}</p>}
       {list.error && <p className="bl-error" role="alert">{list.error}</p>}
       {list.data && (
@@ -44,9 +48,11 @@ export function AdminCatalog() {
                 {money(c.amount)}
                 {per(c.interval)}
               </span>
-              <button type="button" className="btn btn-quiet" onClick={() => setEditing(c)}>
-                Edit
-              </button>
+              {superadmin && (
+                <button type="button" className="btn btn-quiet" onClick={() => setEditing(c)}>
+                  Edit
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -68,6 +74,7 @@ export function AdminCatalog() {
 
 function CatalogDialog({ item, onClose, onSaved }: { item?: AdminCatalogItem; onClose: () => void; onSaved: (m: string) => void }) {
   const confirm = useConfirm();
+  const processor = useProcessor();
   const [form, setForm] = useState({
     id: item?.id ?? "",
     family: item?.family ?? "",
@@ -93,7 +100,7 @@ function CatalogDialog({ item, onClose, onSaved }: { item?: AdminCatalogItem; on
           const cents = parseDollars(form.price);
           if (cents === null || cents < 50) return setError("The price is at least $0.50.");
           if (item && item.status !== "active" && form.status === "active") {
-            const ok = await confirm({ title: `Put ${form.name} on sale?`, message: `Members can buy it for ${money(cents)}${per(item.interval)} (test mode until a live processor is connected).`, confirmLabel: "Put on sale" });
+            const ok = await confirm({ title: `Put ${form.name} on sale?`, message: `Members can buy it for ${money(cents)}${per(item.interval)}${testTag(processor)}.`, confirmLabel: "Put on sale" });
             if (!ok) return;
           }
           if (item && item.status === "active" && cents !== item.amount) {
@@ -189,7 +196,7 @@ function CatalogDialog({ item, onClose, onSaved }: { item?: AdminCatalogItem; on
 }
 
 /** Promo codes for plans. */
-export function AdminCoupons() {
+export function AdminCoupons({ superadmin }: { superadmin: boolean }) {
   const confirm = useConfirm();
   const list = useLoad(() => adminApi.coupons().then((r) => r.coupons), []);
   const [form, setForm] = useState({ code: "", kind: "percent", value: "", duration: "once", months: "3", maxUses: "", expiresOn: "", note: "" });
@@ -200,83 +207,92 @@ export function AdminCoupons() {
   return (
     <section className="bl-card gx-glass" aria-labelledby="ab-codes-h">
       <h2 id="ab-codes-h">Promo codes</h2>
-      <form
-        className="bl-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setError("");
-          const value = form.kind === "percent" ? Number(form.value) : parseDollars(form.value);
-          if (!value || value <= 0) return setError(form.kind === "percent" ? "Enter a percentage from 1 to 100." : "Enter an amount off.");
-          setBusy(true);
-          try {
-            await adminApi.createCoupon({
-              code: form.code,
-              percentOff: form.kind === "percent" ? value : null,
-              amountOffCents: form.kind === "amount" ? value : null,
-              duration: form.duration,
-              durationMonths: form.duration === "repeating" ? Number(form.months) : null,
-              maxRedemptions: form.maxUses ? Number(form.maxUses) : null,
-              expiresOn: form.expiresOn || null,
-              note: form.note,
-            });
-            setNotice(`${form.code.toUpperCase()} created.`);
-            setForm((f) => ({ ...f, code: "", value: "", note: "" }));
-            void list.reload();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : "The code couldn't be made.");
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <div className="bl-row3">
-          <label className="bl-field">
-            <span>Code</span>
-            <input value={form.code} maxLength={24} onChange={(e) => set({ code: e.target.value.toUpperCase() })} placeholder="DERBYDAY" />
-          </label>
-          <label className="bl-field">
-            <span>Discount</span>
-            <span className="bl-input-with">
-              <select value={form.kind} onChange={(e) => set({ kind: e.target.value })} aria-label="Discount type">
-                <option value="percent">% off</option>
-                <option value="amount">$ off</option>
-              </select>
-              <input inputMode="decimal" value={form.value} onChange={(e) => set({ value: e.target.value })} aria-label="Discount amount" />
-            </span>
-          </label>
-          <label className="bl-field">
-            <span>For</span>
-            <select value={form.duration} onChange={(e) => set({ duration: e.target.value })}>
-              <option value="once">The first payment</option>
-              <option value="repeating">Several months</option>
-              <option value="forever">Every payment</option>
-            </select>
-          </label>
-        </div>
-        <div className="bl-row3">
-          {form.duration === "repeating" && (
+      {list.error && <p className="bl-error" role="alert">{list.error}</p>}
+      {!superadmin && (
+        <>
+          <p className="bl-muted">Only a superadmin can make codes or switch them on and off.</p>
+          {list.data?.length === 0 && <p className="bl-muted">No codes yet.</p>}
+        </>
+      )}
+      {superadmin && (
+        <form
+          className="bl-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError("");
+            const value = form.kind === "percent" ? Number(form.value) : parseDollars(form.value);
+            if (!value || value <= 0) return setError(form.kind === "percent" ? "Enter a percentage from 1 to 100." : "Enter an amount off.");
+            setBusy(true);
+            try {
+              await adminApi.createCoupon({
+                code: form.code,
+                percentOff: form.kind === "percent" ? value : null,
+                amountOffCents: form.kind === "amount" ? value : null,
+                duration: form.duration,
+                durationMonths: form.duration === "repeating" ? Number(form.months) : null,
+                maxRedemptions: form.maxUses ? Number(form.maxUses) : null,
+                expiresOn: form.expiresOn || null,
+                note: form.note,
+              });
+              setNotice(`${form.code.toUpperCase()} created.`);
+              setForm((f) => ({ ...f, code: "", value: "", note: "" }));
+              void list.reload();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "The code couldn't be made.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <div className="bl-row3">
             <label className="bl-field">
-              <span>Months</span>
-              <input inputMode="numeric" value={form.months} onChange={(e) => set({ months: e.target.value.replace(/\D/g, "").slice(0, 2) })} />
+              <span>Code</span>
+              <input value={form.code} maxLength={24} onChange={(e) => set({ code: e.target.value.toUpperCase() })} placeholder="DERBYDAY" />
             </label>
-          )}
-          <label className="bl-field">
-            <span className="ld-label">Max uses <em>Optional</em></span>
-            <input inputMode="numeric" value={form.maxUses} onChange={(e) => set({ maxUses: e.target.value.replace(/\D/g, "") })} />
-          </label>
-          <label className="bl-field">
-            <span className="ld-label">Ends <em>Optional</em></span>
-            <input type="date" value={form.expiresOn} onChange={(e) => set({ expiresOn: e.target.value })} />
-          </label>
-        </div>
-        {error && <p className="bl-error" role="alert">{error}</p>}
-        {notice && <p className="bl-ok" role="status">{notice}</p>}
-        <div className="bl-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy || !form.code}>
-            {busy ? "Creating…" : "Create code"}
-          </button>
-        </div>
-      </form>
+            <label className="bl-field">
+              <span>Discount</span>
+              <span className="bl-input-with">
+                <select value={form.kind} onChange={(e) => set({ kind: e.target.value })} aria-label="Discount type">
+                  <option value="percent">% off</option>
+                  <option value="amount">$ off</option>
+                </select>
+                <input inputMode="decimal" value={form.value} onChange={(e) => set({ value: e.target.value })} aria-label="Discount amount" />
+              </span>
+            </label>
+            <label className="bl-field">
+              <span>For</span>
+              <select value={form.duration} onChange={(e) => set({ duration: e.target.value })}>
+                <option value="once">The first payment</option>
+                <option value="repeating">Several months</option>
+                <option value="forever">Every payment</option>
+              </select>
+            </label>
+          </div>
+          <div className="bl-row3">
+            {form.duration === "repeating" && (
+              <label className="bl-field">
+                <span>Months</span>
+                <input inputMode="numeric" value={form.months} onChange={(e) => set({ months: e.target.value.replace(/\D/g, "").slice(0, 2) })} />
+              </label>
+            )}
+            <label className="bl-field">
+              <span className="ld-label">Max uses <em>Optional</em></span>
+              <input inputMode="numeric" value={form.maxUses} onChange={(e) => set({ maxUses: e.target.value.replace(/\D/g, "") })} />
+            </label>
+            <label className="bl-field">
+              <span className="ld-label">Ends <em>Optional</em></span>
+              <input type="date" value={form.expiresOn} onChange={(e) => set({ expiresOn: e.target.value })} />
+            </label>
+          </div>
+          {error && <p className="bl-error" role="alert">{error}</p>}
+          {notice && <p className="bl-ok" role="status">{notice}</p>}
+          <div className="bl-actions">
+            <button type="submit" className="btn btn-primary" disabled={busy || !form.code}>
+              {busy ? "Creating…" : "Create code"}
+            </button>
+          </div>
+        </form>
+      )}
       {list.data && list.data.length > 0 && (
         <ul className="bl-list">
           {list.data.map((c) => (
@@ -291,21 +307,23 @@ export function AdminCoupons() {
                   {c.expiresAt ? ` · ends ${dateText(c.expiresAt)}` : ""}
                 </small>
               </span>
-              <button
-                type="button"
-                className="btn btn-quiet"
-                onClick={async () => {
-                  if (c.active && !(await confirm({ title: `Switch off ${c.code}?`, message: "Nobody new can use it. People who already used it keep their discount.", confirmLabel: "Switch off" }))) return;
-                  try {
-                    await adminApi.setCouponActive(c.code, !c.active);
-                    void list.reload();
-                  } catch (e) {
-                    setError(e instanceof Error ? e.message : "That didn't work.");
-                  }
-                }}
-              >
-                {c.active ? "Switch off" : "Switch on"}
-              </button>
+              {superadmin && (
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  onClick={async () => {
+                    if (c.active && !(await confirm({ title: `Switch off ${c.code}?`, message: "Nobody new can use it. People who already used it keep their discount.", confirmLabel: "Switch off" }))) return;
+                    try {
+                      await adminApi.setCouponActive(c.code, !c.active);
+                      void list.reload();
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : "That didn't work.");
+                    }
+                  }}
+                >
+                  {c.active ? "Switch off" : "Switch on"}
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -315,7 +333,7 @@ export function AdminCoupons() {
 }
 
 /** Free access for a person (press, partners, the team, testers), with an optional end date. */
-export function AdminGrants() {
+export function AdminGrants({ superadmin }: { superadmin: boolean }) {
   const confirm = useConfirm();
   const list = useLoad(() => adminApi.grants().then((r) => r.grants), []);
   const [form, setForm] = useState({ email: "", feature: "tv.watch", reason: "", endsOn: "" });
@@ -325,59 +343,63 @@ export function AdminGrants() {
   return (
     <section className="bl-card gx-glass" aria-labelledby="ab-grants-h">
       <h2 id="ab-grants-h">Free access</h2>
-      <p className="bl-muted">Gives someone a paid feature without a plan. Staff (admins) can always open paid features to check them.</p>
-      <form
-        className="bl-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError("");
-          try {
-            await adminApi.createGrant(form);
-            setNotice(`Access given to ${form.email}.`);
-            setForm({ email: "", feature: "tv.watch", reason: "", endsOn: "" });
-            void list.reload();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : "It couldn't be given.");
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <div className="bl-row2">
-          <label className="bl-field">
-            <span>Account email</span>
-            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-          </label>
-          <label className="bl-field">
-            <span>Access to</span>
-            <select value={form.feature} onChange={(e) => setForm({ ...form, feature: e.target.value })}>
-              {FEATURES.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="bl-row2">
-          <label className="bl-field">
-            <span className="ld-label">Reason <em>Optional</em></span>
-            <input value={form.reason} maxLength={200} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Press pass" />
-          </label>
-          <label className="bl-field">
-            <span className="ld-label">Ends <em>Optional</em></span>
-            <input type="date" value={form.endsOn} onChange={(e) => setForm({ ...form, endsOn: e.target.value })} />
-          </label>
-        </div>
-        {error && <p className="bl-error" role="alert">{error}</p>}
-        {notice && <p className="bl-ok" role="status">{notice}</p>}
-        <div className="bl-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? "Giving…" : "Give access"}
-          </button>
-        </div>
-      </form>
+      <p className="bl-muted">Gives someone a paid feature without a plan. Staff (admins) can always open paid features to check them.{!superadmin && " Only a superadmin can give or end free access."}</p>
+      {list.error && <p className="bl-error" role="alert">{list.error}</p>}
+      {!superadmin && list.data?.length === 0 && <p className="bl-muted">Nobody has free access.</p>}
+      {superadmin && (
+        <form
+          className="bl-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError("");
+            try {
+              await adminApi.createGrant(form);
+              setNotice(`Access given to ${form.email}.`);
+              setForm({ email: "", feature: "tv.watch", reason: "", endsOn: "" });
+              void list.reload();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "It couldn't be given.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <div className="bl-row2">
+            <label className="bl-field">
+              <span>Account email</span>
+              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+            </label>
+            <label className="bl-field">
+              <span>Access to</span>
+              <select value={form.feature} onChange={(e) => setForm({ ...form, feature: e.target.value })}>
+                {FEATURES.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="bl-row2">
+            <label className="bl-field">
+              <span className="ld-label">Reason <em>Optional</em></span>
+              <input value={form.reason} maxLength={200} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Press pass" />
+            </label>
+            <label className="bl-field">
+              <span className="ld-label">Ends <em>Optional</em></span>
+              <input type="date" value={form.endsOn} onChange={(e) => setForm({ ...form, endsOn: e.target.value })} />
+            </label>
+          </div>
+          {error && <p className="bl-error" role="alert">{error}</p>}
+          {notice && <p className="bl-ok" role="status">{notice}</p>}
+          <div className="bl-actions">
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {busy ? "Giving…" : "Give access"}
+            </button>
+          </div>
+        </form>
+      )}
       {list.data && list.data.length > 0 && (
         <ul className="bl-list">
           {list.data.map((g) => (
@@ -392,7 +414,7 @@ export function AdminGrants() {
                   {g.endsAt ? ` · until ${dateText(g.endsAt)}` : " · no end date"}
                 </small>
               </span>
-              {!g.revokedAt && (
+              {superadmin && !g.revokedAt && (
                 <button
                   type="button"
                   className="btn btn-quiet"

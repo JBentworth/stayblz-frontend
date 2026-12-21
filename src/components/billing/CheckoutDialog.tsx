@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
-import MethodPicker, { FieldsError, initialChoice, methodIdFor, type MethodChoice } from "./MethodPicker";
+import MethodPicker, { FieldsError, choiceAfter, initialChoice, methodIdFor, type MethodChoice } from "./MethodPicker";
+import { buyingNotice } from "./BillingNotices";
 import TestModeNotice from "./TestModeNotice";
 import type { FieldsHandle } from "./CardFields";
 import { useBankCheck } from "./processor/bankCheck";
 import { testTag, useProcessor } from "./processor/processor";
-import { billingApi, dateText, money, newKey, per, unknownOutcome, type CatalogItem, type Overview } from "./billingApi";
+import { billingApi, dateText, money, newKey, per, refusedByBilling, unknownOutcome, type CatalogItem, type Overview } from "./billingApi";
 import { ApiError } from "../../api";
 import { runPaidAction } from "./PaymentMethodRequired";
 import "./billing.css";
@@ -53,7 +54,7 @@ export default function CheckoutDialog({
       .overview()
       .then((o) => {
         setOverview(o);
-        setChoice((c) => c ?? initialChoice(o.methods, o.profile?.defaultMethodId));
+        setChoice((c) => (c ? choiceAfter(c, o.methods) : initialChoice(o.methods, o.profile?.defaultMethodId)));
       })
       .catch((e) => setLoadError(e instanceof Error ? e.message : "Billing couldn't be loaded."));
   };
@@ -62,6 +63,7 @@ export default function CheckoutDialog({
   // Same rule as the server: one free trial per plan family. Unknown until loaded, so no trial wording before then.
   const trial = plan && item.trialDays > 0 && !!overview && !overview.trialUsed.includes(item.family);
   const first = applied ? applied.firstTotal : item.amount;
+  const closed = buyingNotice(overview);
   const renewDate = new Date(Date.now() + (trial ? item.trialDays * 86400e3 : 0));
   renewDate.setMonth(renewDate.getMonth() + (trial ? 0 : item.interval === "year" ? 12 : 1));
 
@@ -127,8 +129,8 @@ export default function CheckoutDialog({
             ? e.message
             : "The payment didn't go through.",
       );
-      // A plan you already have, or a code that stopped working: show the latest state.
-      if (e instanceof ApiError && (e.code === "already_subscribed" || e.code === "coupon_invalid")) load();
+      // A plan you already have, a code that stopped working, a bank account that can't pay any more: show the latest state.
+      if (refusedByBilling(e) || (e instanceof ApiError && e.code === "coupon_invalid")) load();
     } finally {
       setBusy(false);
     }
@@ -174,7 +176,7 @@ export default function CheckoutDialog({
               {applied && <small>First {item.interval === "year" ? "year" : "month"}: {money(applied.firstTotal)}</small>}
             </div>
           </div>
-          {plan && (
+          {plan && !closed && (
             <div className="bl-coupon">
               <label className="bl-field">
                 <span className="ld-label">
@@ -207,17 +209,21 @@ export default function CheckoutDialog({
             <p role="status" className="bl-muted">
               Loading your cards…
             </p>
+          ) : closed ? (
+            closed
           ) : (
             <MethodPicker methods={overview.methods} defaultId={overview.profile?.defaultMethodId} choice={choice} onChange={setChoice} disabled={busy} errorField={errorField} fieldsRef={fields} />
           )}
-          <p className="bl-terms">
-            {plan
-              ? trial
-                ? `Nothing is charged today. On ${dateText(renewDate.toISOString())} we charge ${money(first)}, then ${money(item.amount)}${per(item.interval)} until you cancel.`
-                : `We charge ${money(first)} today, then ${money(item.amount)}${per(item.interval)} on the same day each ${item.interval === "year" ? "year" : "month"} until you cancel.`
-              : `One payment of ${money(item.amount)}. No renewal.`}{" "}
-            {plan && "Cancel any time in Billing: you keep access until the end of the period you paid for."}
-          </p>
+          {!closed && (
+            <p className="bl-terms">
+              {plan
+                ? trial
+                  ? `Nothing is charged today. On ${dateText(renewDate.toISOString())} we charge ${money(first)}, then ${money(item.amount)}${per(item.interval)} until you cancel.`
+                  : `We charge ${money(first)} today, then ${money(item.amount)}${per(item.interval)} on the same day each ${item.interval === "year" ? "year" : "month"} until you cancel.`
+                : `One payment of ${money(item.amount)}. No renewal.`}{" "}
+              {plan && "Cancel any time in Billing: you keep access until the end of the period you paid for."} {!trial && "If you pay from a bank account, it starts when the payment clears (a few days)."}
+            </p>
+          )}
           {error && (
             <p className="bl-error" role="alert">
               {error}
@@ -225,11 +231,13 @@ export default function CheckoutDialog({
           )}
           <div className="dlg-actions">
             <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>
-              Cancel
+              {closed ? "Close" : "Cancel"}
             </button>
-            <button type="submit" className="btn btn-primary" disabled={busy || !choice}>
-              {busy ? "Paying…" : plan ? (trial ? "Start free trial" : `Pay ${money(first)} and subscribe`) : `Pay ${money(item.amount)}`}
-            </button>
+            {!closed && (
+              <button type="submit" className="btn btn-primary" disabled={busy || !choice}>
+                {busy ? "Paying…" : plan ? (trial ? "Start free trial" : `Pay ${money(first)} and subscribe`) : `Pay ${money(item.amount)}`}
+              </button>
+            )}
           </div>
         </form>
       )}

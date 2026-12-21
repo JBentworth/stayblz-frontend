@@ -10,6 +10,7 @@ import PaymentMethods from "../components/billing/PaymentMethods";
 import BillingHistory from "../components/billing/BillingHistory";
 import CheckoutDialog from "../components/billing/CheckoutDialog";
 import PayDialog from "../components/billing/PayDialog";
+import { BuyingBlocked, PaymentsPaused } from "../components/billing/BillingNotices";
 import { billingApi, type CatalogItem, type Invoice, type Overview, type Subscription } from "../components/billing/billingApi";
 import LoadNotice from "../components/load/LoadNotice";
 import { runTimed } from "../components/load/useTimedLoad";
@@ -80,6 +81,8 @@ export default function Billing() {
       </header>
       <SectionNav label="Billing sections" links={SECTIONS} />
       <TestModeNotice />
+      {data?.paymentsPaused && <PaymentsPaused />}
+      {data?.buyingBlocked && <BuyingBlocked />}
       {notice && (
         <p className="bl-ok" role="status">
           {notice}

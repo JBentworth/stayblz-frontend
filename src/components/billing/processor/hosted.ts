@@ -26,13 +26,17 @@ export type CardPayload =
   | { type: "card"; token: string; holderName: string; expMonth?: number; expYear?: number }
   | { type: "bank"; token: string; holderName: string };
 
-export type CollectResult = { payload: CardPayload; error?: undefined; field?: undefined } | { payload?: undefined; error: string; field?: string };
+/** `email`: where the payer wants the receipt (forms with `askEmail` only). */
+export type CollectResult = { payload: CardPayload; email?: string; error?: undefined; field?: undefined } | { payload?: undefined; email?: undefined; error: string; field?: string };
 
 export interface CollectContext {
   /** "save" = the token will be saved to the account (POST /api/billing/methods), "pay" = used once (pay link, phone). */
   purpose: "save" | "pay";
-  /** Saving only: asks the API for the processor's setup secret (POST /api/billing/methods/setup). */
-  startSetup?: (type: "card" | "bank") => Promise<{ clientSecret: string | null }>;
+  /**
+   * Asks the API for the processor's setup secret: saving a card or bank (POST /api/billing/methods/setup), or paying
+   * one bill by bank on a pay link (POST /api/pay/<link>/bank, which needs the account holder's name and email).
+   */
+  startSetup?: (type: "card" | "bank", holder?: { name: string; email: string }) => Promise<{ clientSecret: string | null }>;
 }
 
 /** What every card/bank form (test or hosted) offers its dialog through a ref. */
@@ -48,6 +52,8 @@ export interface HostedFieldsProps {
   allowCard: boolean;
   allowBank: boolean;
   disabled: boolean;
+  /** Ask where to send the receipt (a pay link: the payer has no account to look it up in). */
+  askEmail: boolean;
   /** Which field to mark as wrong after a failed collect (if the processor reports one). */
   errorField?: string;
 }

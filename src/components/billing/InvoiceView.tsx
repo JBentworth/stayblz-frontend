@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import { categoryLabel, channelLabel, dateText, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice } from "./billingApi";
+import { categoryLabel, channelLabel, dateText, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, payoutDayText, percent, testNote, type Invoice, type Payment } from "./billingApi";
+
+/** For the stable: when this payment's money can be paid out ("" once it can). */
+const readyText = (p: Payment) =>
+  p.availablePending ? " · payout day to be confirmed" : p.availableFrom && new Date(p.availableFrom).getTime() > Date.now() ? ` · ready to pay out ${payoutDayText(p.availableFrom)}` : "";
 
 /** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly.
  *  invoicePdf.ts makes the same document as a file: change one, change the other. `showFees` is for the stable's screen
@@ -158,7 +162,7 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
                   {p.status === "failed" && p.failureMessage ? `: ${p.failureMessage}` : ""}
                 </span>
                 <strong>{money(p.amount)}</strong>
-                {showFees && p.status === "succeeded" && p.fee !== undefined && p.fee > 0 && <small className="bl-no-print">Stayblz fee {money(p.fee)} · you get {money(p.amount - p.fee)}</small>}
+                {showFees && p.status === "succeeded" && p.fee !== undefined && p.fee > 0 && <small className="bl-no-print">Stayblz fee {money(p.fee)} · you get {money(p.amount - p.fee)}{readyText(p)}</small>}
                 {p.refunded > 0 && <small>Refunded {money(p.refunded)}</small>}
               </li>
             ))}

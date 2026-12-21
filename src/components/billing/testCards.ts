@@ -31,7 +31,9 @@ export interface TestBank {
 }
 export const TEST_BANKS: TestBank[] = [
   { routing: "110000000", account: "000123456789", token: "btok_ok", result: "Clears" },
-  { routing: "110000000", account: "000222222227", token: "btok_insufficient", result: "Returned: not enough money" },
+  { routing: "110000000", account: "000333333339", token: "btok_low_balance", result: "Refused before charging: not enough money" },
+  { routing: "110000000", account: "000444444448", token: "btok_private", result: "Refused before charging: the bank doesn't share the balance" },
+  { routing: "110000000", account: "000222222227", token: "btok_insufficient", result: "Returned days later: not enough money" },
   { routing: "110000000", account: "000111111116", token: "btok_closed", result: "Fails: account closed" },
 ];
 

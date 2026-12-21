@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useParams, useSearchParams } from "react
 import { useWorkspace } from "../workspace";
 import SectionNav from "../components/SectionNav";
 import TestModeNotice from "../components/billing/TestModeNotice";
+import { asSentence } from "../components/billing/billingApi";
 import { useLoad } from "../components/billing/useLoad";
 import { useStableBilling } from "../components/billing/stable/stableBillingApi";
 import FinanceDashboard from "../components/billing/stable/FinanceDashboard";
@@ -89,6 +90,17 @@ export default function StableBilling() {
       </header>
       <SectionNav label="Billing sections" links={sections} />
       <TestModeNotice />
+      {data?.merchant && (data.merchant.payments_paused || data.merchant.payouts_held) && (
+        <div className="bl-card-note" role="status">
+          <strong>
+            Stayblz has {[data.merchant.payments_paused && "paused card and bank payments to your stable", data.merchant.payouts_held && "put your payouts on hold"].filter(Boolean).join(" and ")}
+          </strong>
+          <p className="bl-muted">
+            {data.merchant.hold_note ? `Reason: ${asSentence(data.merchant.hold_note)} ` : ""}
+            {data.merchant.payments_paused ? "You can still send invoices and record cash and cheques. " : ""}Contact Stayblz support if you have questions.
+          </p>
+        </div>
+      )}
       {overview.error && !data && (
         <div className="bl-card gx-glass" role="alert">
           <p className="bl-error">{overview.error}</p>

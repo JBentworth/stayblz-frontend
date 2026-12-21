@@ -575,6 +575,9 @@
   display: grid;
   gap: 10px;
 }
+.bl-card-fields[hidden] {
+  display: none;
+}
 .bl-testbox {
   display: grid;
   gap: 4px;
@@ -984,6 +987,15 @@
   color: var(--gx-text-2);
   font-size: 14px;
   line-height: 1.7;
+}
+/* Barn office → Payouts: which money is ready on which day. */
+.bl-soon {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.bl-soon h3 {
+  margin: 0;
 }
 .bl-subhead {
   margin: 18px 0 4px;

@@ -7,12 +7,14 @@ import { adminApi } from "../../components/billing/admin/adminApi";
 import { AdminOverview, AdminPayments, AdminSubscriptions } from "../../components/billing/admin/AdminMoney";
 import { AdminCatalog, AdminCoupons, AdminGrants } from "../../components/billing/admin/AdminOffers";
 import AdminSettings from "../../components/billing/admin/AdminSettings";
+import { AdminStables, BlockedBuyers, PausedBanner } from "../../components/billing/admin/AdminControls";
 import "../../components/billing/billing.css";
 
 const SECTIONS = [
   { to: "/admin/billing", label: "Overview" },
   { to: "/admin/billing/payments", label: "Payments" },
   { to: "/admin/billing/subscriptions", label: "Subscriptions" },
+  { to: "/admin/billing/stables", label: "Stables" },
   { to: "/admin/billing/plans", label: "Plans" },
   { to: "/admin/billing/codes", label: "Promo codes" },
   { to: "/admin/billing/access", label: "Free access" },
@@ -26,6 +28,7 @@ export default function BillingAdmin() {
   const summary = useLoad(() => adminApi.summary(), []);
   if (section && !SECTIONS.some((s) => s.to.endsWith(`/${section}`))) return <Navigate to="/admin/billing" replace />;
   const data = summary.data;
+  const superadmin = user?.role === "superadmin";
   return (
     <div className="bl-page">
       <header className="bl-head">
@@ -37,6 +40,8 @@ export default function BillingAdmin() {
       </header>
       <SectionNav label="Billing admin sections" links={SECTIONS} />
       <TestModeNotice />
+      {data?.settings && <PausedBanner settings={data.settings} />}
+      {(section === "" || section === "payments" || section === "subscriptions") && <BlockedBuyers />}
       {summary.error && !data && (
         <div className="bl-card gx-glass" role="alert">
           <p className="bl-error">{summary.error}</p>
@@ -48,12 +53,13 @@ export default function BillingAdmin() {
       {section === "" && (data ? <AdminOverview summary={data.summary} onRun={async () => { await adminApi.run(); await summary.reload(); }} /> : !summary.error && <p className="bl-muted" role="status">Loading…</p>)}
       {section === "payments" && <AdminPayments />}
       {section === "subscriptions" && <AdminSubscriptions testMode={data?.settings?.mode !== "live"} />}
-      {section === "plans" && <AdminCatalog />}
-      {section === "codes" && <AdminCoupons />}
-      {section === "access" && <AdminGrants />}
+      {section === "stables" && <AdminStables superadmin={superadmin} />}
+      {section === "plans" && <AdminCatalog superadmin={superadmin} />}
+      {section === "codes" && <AdminCoupons superadmin={superadmin} />}
+      {section === "access" && <AdminGrants superadmin={superadmin} />}
       {section === "settings" &&
         (data?.settings ? (
-          <AdminSettings key={data.settings.updatedAt} settings={data.settings} provider={data.provider} superadmin={user?.role === "superadmin"} onSaved={() => void summary.reload()} />
+          <AdminSettings key={data.settings.updatedAt} settings={data.settings} provider={data.provider} superadmin={superadmin} onSaved={() => void summary.reload()} />
         ) : (
           !summary.error && <p className="bl-muted" role="status">Loading…</p>
         ))}

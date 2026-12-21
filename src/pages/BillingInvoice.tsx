@@ -14,6 +14,7 @@ export default function BillingInvoice() {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [error, setError] = useState<{ text: string; missing: boolean } | null>(null);
   const [paying, setPaying] = useState(false);
+  const [online, setOnline] = useState({ open: true, paused: false });
   const [notice, setNotice] = useState("");
   const generation = useRef(0);
 
@@ -23,6 +24,7 @@ export default function BillingInvoice() {
       const r = await billingApi.invoice(id);
       if (mine !== generation.current) return;
       setInvoice(r.invoice);
+      setOnline({ open: r.canPayOnline !== false, paused: r.paymentsPaused === true });
       setError(null);
     } catch (e) {
       if (mine !== generation.current) return;
@@ -56,6 +58,12 @@ export default function BillingInvoice() {
         </div>
       </header>
       {notice && <p className="bl-ok" role="status">{notice}</p>}
+      {invoice?.status === "open" && invoice.issuer === "stable" && !invoice.inFlight && !online.open && (
+        <div className="bl-card-note bl-no-print" role="status">
+          <strong>{online.paused ? "Card and bank payments are paused right now" : `${invoice.stableName ?? "This stable"} can't take card or bank payments through Stayblz right now`}</strong>
+          <p className="bl-muted">Nothing is wrong with this bill. Try again later, or ask {invoice.stableName ?? "the stable"} how else you can pay.</p>
+        </div>
+      )}
       {error && invoice && <p className="bl-error" role="alert">{error.text}</p>}
       {!invoice ? (
         error ? (
@@ -73,7 +81,7 @@ export default function BillingInvoice() {
           invoice={invoice}
           actions={
             <>
-              {invoice.status === "open" && invoice.due > 0 && !invoice.inFlight && invoice.issuer === "stable" && (
+              {invoice.status === "open" && invoice.due > 0 && !invoice.inFlight && invoice.issuer === "stable" && online.open && (
                 <button type="button" className="btn btn-primary" onClick={() => setPaying(true)}>
                   Pay now
                 </button>

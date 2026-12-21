@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
-import MethodPicker, { FieldsError, initialChoice, methodIdFor, type MethodChoice } from "./MethodPicker";
+import MethodPicker, { FieldsError, choiceAfter, initialChoice, methodIdFor, type MethodChoice } from "./MethodPicker";
+import { PaymentsPaused } from "./BillingNotices";
 import TestModeNotice from "./TestModeNotice";
 import type { FieldsHandle } from "./CardFields";
 import { useBankCheck } from "./processor/bankCheck";
 import { testTag, useProcessor } from "./processor/processor";
-import { billingApi, money, newKey, unknownOutcome, type Invoice, type Overview } from "./billingApi";
+import { billingApi, money, newKey, refusedByBilling, unknownOutcome, type Invoice, type Overview } from "./billingApi";
 import "./billing.css";
 
 /** Pay a bill (a stable's invoice, or a plan's unpaid invoice) with a saved or new card / bank account. */
@@ -43,6 +44,14 @@ export default function PayDialog({
       .catch((e) => setError(e instanceof Error ? e.message : "Billing couldn't be loaded."));
   }, []);
 
+  /** After a refusal: the list as it is now (a bank account that bounced can't be picked again). */
+  async function refresh() {
+    const o = await billingApi.overview().catch(() => null);
+    if (!o) return;
+    setOverview(o);
+    setChoice((c) => (c ? choiceAfter(c, o.methods, allow) : c));
+  }
+
   async function pay() {
     if (!choice || busy) return;
     setError("");
@@ -68,6 +77,7 @@ export default function PayDialog({
       if (e instanceof FieldsError) setErrorField(e.field);
       if (!unknownOutcome(e)) key.current = newKey();
       setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Please don't pay again: check back in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
+      if (refusedByBilling(e)) await refresh();
     } finally {
       setBusy(false);
     }
@@ -86,6 +96,8 @@ export default function PayDialog({
         <TestModeNotice compact />
         {!overview || !choice ? (
           error ? null : <p role="status" className="bl-muted">Loading your cards…</p>
+        ) : overview.paymentsPaused ? (
+          <PaymentsPaused>Nothing is wrong with this bill. Please try again later.</PaymentsPaused>
         ) : (
           <MethodPicker methods={overview.methods} defaultId={overview.profile?.defaultMethodId} choice={choice} onChange={setChoice} allowCard={allow.card} allowBank={allow.bank} disabled={busy} errorField={errorField} fieldsRef={fields} />
         )}
@@ -94,7 +106,7 @@ export default function PayDialog({
           <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-primary" disabled={busy || !choice}>
+          <button type="submit" className="btn btn-primary" disabled={busy || !choice || overview?.paymentsPaused}>
             {busy ? "Paying…" : `Pay ${money(invoice.due)}`}
           </button>
         </div>

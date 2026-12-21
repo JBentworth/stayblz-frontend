@@ -15,6 +15,32 @@ export interface AdminSettings {
   payoutDelayDays: number;
   bankSettleMinutes: number;
   updatedAt: string;
+  /** Every card and bank payment is paused (superadmins). */
+  paused?: boolean;
+  pausedAt?: string | null;
+  pauseNote?: string;
+}
+/** A stable set up for payments: amounts only, never who paid it or for what. */
+export interface AdminStable {
+  id: string;
+  name: string;
+  status: string;
+  canTakePayments: boolean;
+  payoutsOn: boolean;
+  paymentsPaused: boolean;
+  payoutsHeld: boolean;
+  note: string;
+  since: string | null;
+  available: number;
+  pending: number;
+}
+/** Someone who disputed a payment to Stayblz and can't buy from it until an admin allows it. */
+export interface BlockedBuyer {
+  accountId: string;
+  email: string;
+  name: string;
+  since: string;
+  disputes: { invoiceNumber: string | null; for: string | null; amount: number; status: string; at: string }[];
 }
 export interface Summary {
   sales: number;
@@ -98,6 +124,11 @@ export const adminApi = {
   saveSettings: (s: Partial<AdminSettings>) => api.put<{ ok: true; mode?: ModeSwitch }>(`${B}/settings`, s),
   processor: () => api.get<ProcessorHealth>(`${B}/processor`),
   run: () => api.post<{ report: Record<string, number> }>(`${B}/run`, {}),
+  pause: (paused: boolean, note: string) => api.post<{ paused: boolean; changed: boolean }>(`${B}/pause`, { paused, note }),
+  stables: (search = "") => api.get<{ stables: AdminStable[] }>(`${B}/stables${search ? `?q=${encodeURIComponent(search)}` : ""}`),
+  holdStable: (id: string, body: { payments: boolean; payouts: boolean; note: string }) => api.post<unknown>(`${B}/stables/${id}/hold`, body),
+  blockedBuyers: () => api.get<{ people: BlockedBuyer[] }>(`${B}/blocked-buyers`),
+  allowBuying: (accountId: string) => api.post<{ ok: true; cleared: number }>(`${B}/blocked-buyers/${accountId}/allow`, {}),
   payments: (status = "") => api.get<{ payments: AdminPayment[] }>(`${B}/payments${status ? `?status=${status}` : ""}`),
   refund: (id: string, body: Record<string, unknown>) => api.post<unknown>(`${B}/payments/${id}/refund`, body),
   subscriptions: (status = "") => api.get<{ subscriptions: AdminSubscription[] }>(`${B}/subscriptions${status ? `?status=${status}` : ""}`),
