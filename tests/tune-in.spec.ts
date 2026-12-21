@@ -237,7 +237,6 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
         });
         const privacy = page.getByRole("link", { name: "Privacy" });
         await expect(privacy).toBeVisible();
-        await expect(page.getByRole("heading", { name: "Live now" })).toBeAttached();
         const bar = page.locator(".gx-tabbar");
         const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
         if (await bar.isVisible()) {
@@ -247,6 +246,24 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
           expect(privacyBox && barBox && privacyBox.y + privacyBox.height <= barBox.y + 1).toBeTruthy();
           expect(privacyBox && askBox && privacyBox.x + privacyBox.width <= askBox.x + 1).toBeTruthy();
         }
+        await shot(page, "tune-in-watch-footer", width, theme);
+        const liveNow = page.getByRole("heading", { name: "Live now" });
+        await liveNow.evaluate((el) => el.scrollIntoView({ block: "start", inline: "nearest" }));
+        await expect(liveNow).toBeVisible();
+        const liveCard = page.locator(".tvg-live-now .tvg-card").first();
+        await expect(liveCard).toBeVisible();
+        const liveBar = page.locator(".gx-tabbar");
+        if (await liveBar.isVisible()) {
+          const cardBox = await liveCard.boundingBox();
+          const barBox = await liveBar.boundingBox();
+          if (cardBox && barBox && cardBox.y + cardBox.height > barBox.y) {
+            await page.evaluate((delta) => window.scrollBy(0, delta), cardBox.y + cardBox.height - barBox.y + 8);
+          }
+          const after = await liveCard.boundingBox();
+          const barAfter = await liveBar.boundingBox();
+          expect(after && barAfter && after.y + after.height <= barAfter.y + 1).toBeTruthy();
+        }
+        await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
         await shot(page, "tune-in-watch-bottom", width, theme);
       }
     }
