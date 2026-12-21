@@ -5,7 +5,18 @@ import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
 import { errorText } from "./detail";
 import LoadNotice from "../load/LoadNotice";
 import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
-import { formFav, type IndexCode, type Meeting, type MeetingRace, type RaceWhere } from "./formfavApi";
+import { formFav, type IndexCode, type Meeting, type MeetingRace, type RaceDetail, type RaceWhere } from "./formfavApi";
+import { useFeatureGate } from "../../features/flags";
+import {
+  MEETING_SEARCH_PLACEHOLDER,
+  dayPillLabel,
+  filterMeetingRaces,
+  meetingMatches,
+  raceConditions,
+  raceKey,
+  raceWagers,
+  wagerParts,
+} from "./meetingSearch";
 import { RaceDialog, StatsDialog } from "./formfavDialogs";
 import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
@@ -17,10 +28,9 @@ import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
 import {
   CODES,
   COUNTRIES,
-  MAX_DAYS,
-  MAX_SPAN,
   MIN_DAYS,
   ZONES,
+  meetingWindow,
   Toggles,
   clock,
   listParam,
@@ -100,9 +110,9 @@ export default function FormFav({ view }: { view: View }) {
 
 // ── Meetings ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Latest day one search can include from today. The server allows MAX_SPAN days, and nothing past MAX_DAYS. */
-function upcomingEnd(day: string) {
-  return [shiftDate(day, MAX_DAYS), shiftDate(day, MAX_SPAN - 1)].sort()[0];
+/** Latest day one search can include from today. The server allows maxSpan days, and nothing past maxDays. */
+function upcomingEnd(day: string, maxDays: number, maxSpan: number) {
+  return [shiftDate(day, maxDays), shiftDate(day, maxSpan - 1)].sort()[0];
 }
 
 function groupByDate(meetings: Meeting[]) {
@@ -128,23 +138,27 @@ function MeetingsView({
   set: (values: Record<string, string>) => void;
   onStats: (t: StatsTarget) => void;
 }) {
+  const features = useFeatureGate();
+  const { maxDays, maxSpan } = meetingWindow(features.flags.entriesAhead);
   const today = todayISO();
   const min = shiftDate(today, MIN_DAYS);
-  const max = shiftDate(today, MAX_DAYS);
-  const horizon = upcomingEnd(today);
+  const max = shiftDate(today, maxDays);
+  const horizon = upcomingEnd(today, maxDays, maxSpan);
   const inWindow = (v: string | null): v is string => isISODate(v) && v >= min && v <= max;
   const rawFrom = params.get("from");
   const rawTo = params.get("to");
   // No from/to in the address means every upcoming day the search can cover. A chosen date, including today, stays put.
   const custom = inWindow(rawFrom) || inWindow(rawTo);
   const queryFrom = !custom ? today : inWindow(rawFrom) ? rawFrom : today;
-  const queryCap = [max, shiftDate(queryFrom, MAX_SPAN - 1)].sort()[0];
+  const queryCap = [max, shiftDate(queryFrom, maxSpan - 1)].sort()[0];
   const queryTo = !custom ? horizon : inWindow(rawTo) && rawTo >= queryFrom && rawTo <= queryCap ? rawTo : queryFrom;
   const codes = listParam(params.get("codes"), CODES);
   const zones = listParam(params.get("tz"), ZONES);
   const countries = listParam(params.get("country"), COUNTRIES);
   const narrowed = codes.length < CODES.length || zones.length < ZONES.length || countries.length < COUNTRIES.length;
   const [filter, setFilter] = useState("");
+  const [raceCards, setRaceCards] = useState<Map<string, RaceDetail>>(new Map());
+  const [searchingCards, setSearchingCards] = useState(false);
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
@@ -160,11 +174,11 @@ function MeetingsView({
       country: meeting.country ?? "us",
     });
   };
-  const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}`;
+  const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}|${maxDays}`;
   const meetings = useTimedLoad(
     `meetings:${query}`,
     (signal) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal),
-    [query],
+    [query, features.ready],
     MEETINGS_TIMEOUT_MS,
   );
   const data = meetings.data;
@@ -180,19 +194,78 @@ function MeetingsView({
   // Until the list arrives, show the window we asked for. Afterward, show only dates that have meetings.
   const displayFrom = !custom && data ? (availableDates[0] ?? today) : queryFrom;
   const displayTo = !custom && data ? (availableDates[availableDates.length - 1] ?? displayFrom) : queryTo;
-  const toCap = [max, shiftDate(displayFrom, MAX_SPAN - 1)].sort()[0];
+  const toCap = [max, shiftDate(displayFrom, maxSpan - 1)].sort()[0];
   const multiDay = displayFrom !== displayTo;
+  const dayChoices = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const meeting of data?.meetings ?? []) {
+      if (meeting.date < today || meeting.date > horizon) continue;
+      counts.set(meeting.date, (counts.get(meeting.date) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [data, horizon, today]);
+
+  useEffect(() => {
+    const needle = filter.trim();
+    const rows = data?.meetings ?? [];
+    if (needle.length < 2 || !rows.length) {
+      setSearchingCards(false);
+      return;
+    }
+    let gone = false;
+    const missing = rows.flatMap((meeting) =>
+      meeting.races
+        .filter((race) => race.number != null && meeting.slug)
+        .map((race) => ({ meeting, race })),
+    );
+    setSearchingCards(true);
+    const controller = new AbortController();
+    void (async () => {
+      const next = new Map<string, RaceDetail>();
+      for (let i = 0; i < missing.length; i += 4) {
+        const batch = missing.slice(i, i + 4);
+        const loaded = await Promise.all(
+          batch.map(async ({ meeting, race }) => {
+            try {
+              const detail = await formFav.race(
+                {
+                  date: meeting.date,
+                  code: meeting.raceCode,
+                  tz: meeting.timezone,
+                  track: meeting.slug!,
+                  race: race.number!,
+                  country: meeting.country ?? "us",
+                },
+                controller.signal,
+              );
+              return [raceKey(meeting, race), detail] as const;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        if (gone) return;
+        for (const row of loaded) if (row) next.set(row[0], row[1]);
+        setRaceCards(new Map(next));
+      }
+      if (!gone) setSearchingCards(false);
+    })();
+    return () => {
+      gone = true;
+      controller.abort();
+    };
+  }, [data, filter]);
 
   const shown = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return (data?.meetings ?? []).filter((m) => !q || (m.track ?? "").toLowerCase().includes(q));
-  }, [data, filter]);
+    const q = filter.trim();
+    return (data?.meetings ?? []).filter((meeting) => meetingMatches(meeting, q, raceCards));
+  }, [data, filter, raceCards]);
   const groups = useMemo(() => groupByDate(shown), [shown]);
 
   const showAll = () => set({ from: "", to: "" });
   const setFrom = (value: string) => {
     if (!inWindow(value)) return;
-    const cap = shiftDate(value, MAX_SPAN - 1);
+    const cap = shiftDate(value, maxSpan - 1);
     const keep = displayTo >= value && displayTo <= cap ? displayTo : value;
     set({ from: value, to: keep });
   };
@@ -214,9 +287,29 @@ function MeetingsView({
         ? `${dateLabel(groups[0].date)} · ${shown.length} ${meetingWord(shown.length)}`
         : `${dateLabel(groups[0].date, "short")} – ${dateLabel(groups[groups.length - 1].date, "short")} · ${shown.length} meetings`;
 
+  if (!features.ready) return <Skeletons kind="card" count={6} />;
+
   return (
     <>
       <div className="cm-toolbar gx-glass sd-ff-toolbar">
+        {dayChoices.length ? (
+          <div className="sd-ff-pills" role="list" aria-label="Upcoming race days">
+            {dayChoices.map(([date, count]) => {
+              const on = displayFrom === date && displayTo === date;
+              return (
+                <button
+                  key={date}
+                  type="button"
+                  className={`sd-ff-pill${on ? " is-on" : ""}`}
+                  aria-pressed={on}
+                  onClick={() => set({ from: date, to: date })}
+                >
+                  {dayPillLabel(date, today, count)}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
         <div className="sd-ff-days">
           <label className="cm-select">
             <span>From</span>
@@ -246,8 +339,8 @@ function MeetingsView({
             type="search"
             value={filter}
             maxLength={60}
-            placeholder="Filter tracks"
-            aria-label="Filter tracks"
+            placeholder={MEETING_SEARCH_PLACEHOLDER}
+            aria-label={MEETING_SEARCH_PLACEHOLDER}
             onChange={(e) => setFilter(e.target.value)}
           />
         </label>
@@ -269,10 +362,11 @@ function MeetingsView({
               </button>
             </p>
           )}
+          {searchingCards ? <p className="sd-muted" role="status">Searching race cards…</p> : null}
           {!shown.length ? (
             filter.trim() && (data.meetings?.length ?? 0) > 0 ? (
-              <Empty title="No tracks match">
-                <p>No meeting {rangeWords} includes “{filter.trim()}”. Clear the track filter, or try another name.</p>
+              <Empty title="No matches">
+                <p>No meeting {rangeWords} includes “{filter.trim()}”. Clear the search, or try a track, horse, jockey, or trainer.</p>
               </Empty>
             ) : (
               <Empty title={custom ? "No meetings on these days" : narrowed ? "No meetings for this filter" : "No meetings listed yet"}>
@@ -308,7 +402,7 @@ function MeetingsView({
                     <div className="cm-grid sd-grid sd-ff-grid">
                       {group.items.map((m) => (
                         <div key={`${m.date}-${m.raceCode}-${m.country}-${m.slug}`}>
-                          <MeetingCard meeting={m} onRace={(r) => openRace(m, r)} />
+                          <MeetingCard meeting={m} query={filter} details={raceCards} onRace={(r) => openRace(m, r)} />
                         </div>
                       ))}
                     </div>
@@ -360,8 +454,22 @@ function textField(raw: MeetingRace, keys: string[]): string | null {
   return null;
 }
 
-function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: MeetingRace) => void }) {
+function MeetingCard({
+  meeting,
+  query,
+  details,
+  onRace,
+}: {
+  meeting: Meeting;
+  query: string;
+  details: Map<string, RaceDetail>;
+  onRace: (r: MeetingRace) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
+  const races = filterMeetingRaces(meeting, query, details);
+  useEffect(() => {
+    if (query.trim()) setExpanded(true);
+  }, [query]);
   const liveTv = useLiveBroadcasts();
   const live = liveTv.forTrack(meeting.track ?? meeting.slug);
   const first = clock(meeting.races.find((r) => r.startTime)?.startTime ?? null);
@@ -408,7 +516,7 @@ function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: Meetin
       </div>
       {expanded && (
         <ul className="sd-ff-races" id={listId}>
-          {meeting.races.map((r) => (
+          {races.map((r) => (
             <li key={r.number} className="sd-ff-race">
               <div className="sd-ff-race-card">
                 <button type="button" className="sd-ff-race-open" onClick={() => onRace(r)} disabled={r.number === null}>
@@ -420,6 +528,14 @@ function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: Meetin
                         .filter(Boolean)
                         .join(" · ")}
                     </small>
+                    {raceConditions(r) ? <small className="sd-ff-conditions">{raceConditions(r)}</small> : null}
+                    {wagerParts(raceWagers(r)).length ? (
+                      <span className="sd-ff-wagers">
+                        {wagerParts(raceWagers(r)).map((part) => (
+                          <span key={part} className="sd-ff-wager">{part}</span>
+                        ))}
+                      </span>
+                    ) : null}
                   </span>
                   {r.abandoned && <span className="sd-pill is-off">Abandoned</span>}
                   <span className="sd-ff-go" aria-hidden="true">

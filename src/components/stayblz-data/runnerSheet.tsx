@@ -32,6 +32,51 @@ function amount(obj: Loose, keys: string[]): number | null {
   return null;
 }
 
+function seasonLine(value: unknown): SeasonLine | null {
+  const row = asRecord(value);
+  const starts = text(row, ["starts", "rides"]);
+  const winPct = text(row, ["winPct", "win_pct", "winPercent", "win_percent"]);
+  const itmPct = text(row, ["itmPct", "itm_pct", "placePercent", "place_percent"]);
+  if (!starts && !winPct && !itmPct) return null;
+  return { starts, winPct, itmPct };
+}
+
+export function weightLabel(value: string | null): string | null {
+  if (!value) return null;
+  if (/\blb\b/i.test(value)) return value;
+  return /^\d+(\.\d+)?$/.test(value) ? `${value} lb` : value;
+}
+
+export function medicationLabel(value: string | null): string | null {
+  if (!value) return null;
+  const mark = value.trim().toUpperCase();
+  if (mark === "L" || mark === "L1") return `${mark} Lasix`;
+  return value.trim();
+}
+
+export function seasonStatsLabel(line: SeasonLine | null): string | null {
+  if (!line) return null;
+  const win = line.winPct ? (/%$/.test(line.winPct) ? line.winPct : `${line.winPct}%`) : null;
+  const itm = line.itmPct ? (/%$/.test(line.itmPct) ? line.itmPct : `${line.itmPct}%`) : null;
+  const parts = [line.starts ? `${line.starts} starts` : null, win ? `${win} win` : null, itm ? `${itm} ITM` : null].filter(Boolean);
+  return parts.length ? parts.join(" / ") : null;
+}
+
+function statusBadges(card: RunnerCardFields): string[] {
+  const labels = card.badges.map((badge) => badge.label).filter((label): label is string => Boolean(label));
+  const out: string[] = [];
+  if (card.scratched) out.push("Scratched");
+  if (labels.some((label) => /also[- ]eligible|^ae$/i.test(label))) out.push("AE");
+  if (labels.some((label) => /main track only|^mto$/i.test(label))) out.push("MTO");
+  return out;
+}
+
+export interface SeasonLine {
+  starts: string | null;
+  winPct: string | null;
+  itmPct: string | null;
+}
+
 export interface RunnerCardFields {
   number: number | null;
   name: string | null;
@@ -49,6 +94,10 @@ export interface RunnerCardFields {
   weight: string | null;
   post: string | null;
   form: string | null;
+  medication: string | null;
+  equipment: string | null;
+  jockeyStats: SeasonLine | null;
+  trainerStats: SeasonLine | null;
   scratched: boolean;
   badges: { label: string | null; sentiment: string | null; detail: string | null }[];
 }
@@ -75,6 +124,10 @@ export function readRunnerCard(raw: unknown): RunnerCardFields {
     weight: text(obj, ["weight", "weightLbs", "weight_lbs"]),
     post: text(obj, ["barrier", "postPosition", "post_position"]),
     form: text(obj, ["form"]),
+    medication: text(obj, ["medication", "med", "lasix"]),
+    equipment: text(obj, ["equipment", "equip"]),
+    jockeyStats: seasonLine(obj.jockeyStats ?? obj.jockey_stats),
+    trainerStats: seasonLine(obj.trainerStats ?? obj.trainer_stats),
     scratched: obj.scratched === true,
     badges: badges.map((badge) => {
       const row = asRecord(badge);
@@ -98,11 +151,12 @@ export function morningLineLabel(value: string | null): string {
   return /^\d{1,3}-\d{1,2}$/.test(value) ? value.replace("-", "/") : value;
 }
 
-function pedigree(card: RunnerCardFields): string | null {
+export function pedigreeLine(card: Pick<RunnerCardFields, "sire" | "dam" | "damSire">): string | null {
   if (!card.sire && !card.dam && !card.damSire) return null;
-  const parents = [card.sire, card.dam].filter(Boolean).join(" – ");
+  if (card.sire && card.dam) return card.damSire ? `${card.sire} — ${card.dam} (${card.damSire})` : `${card.sire} — ${card.dam}`;
+  const parents = [card.sire, card.dam].filter(Boolean).join(" — ");
   if (!card.damSire) return parents || null;
-  return parents ? `${parents}, by ${card.damSire}` : `by ${card.damSire}`;
+  return parents ? `${parents} (${card.damSire})` : card.damSire;
 }
 
 export function RunnerCards({
@@ -129,15 +183,19 @@ export function RunnerCards({
       {runners.map((raw) => {
         const card = readRunnerCard(raw);
         const claim = isNonClaimingRace(race) ? null : runnerClaimText(raw, currency);
-        const line = pedigree(card);
+        const line = pedigreeLine(card);
         const facts = [
           card.age && card.sex ? `${card.age}${card.sex.slice(0, 1)}` : [card.age, card.sex].filter(Boolean).join(" "),
-          card.weight ? `${card.weight}` : "",
+          weightLabel(card.weight) ?? "",
           card.post ? `PP ${card.post}` : "",
           card.form ?? "",
           claim ? `Claim ${claim}` : "",
         ].filter(Boolean);
         const people = [card.owner ? `Owner ${card.owner}` : "", card.breeder ? `Breeder ${card.breeder}` : ""].filter(Boolean);
+        const jockeyLine = seasonStatsLabel(card.jockeyStats);
+        const trainerLine = seasonStatsLabel(card.trainerStats);
+        const marks = statusBadges(card);
+        const med = medicationLabel(card.medication);
         return (
           <article key={`${card.number}-${card.name}`} className={`sd-eq-row${card.scratched ? " is-scratched" : ""}`} role="row">
             <SaddleTowel program={card.number} />
@@ -149,15 +207,22 @@ export function RunnerCards({
               {line ? <p className="sd-eq-sub">{line}</p> : null}
               <p className="sd-eq-sub">
                 {card.jockey ? person("jockey", card.jockey) : null}
-                {card.jockey && card.trainer ? <span aria-hidden="true"> · </span> : null}
+                {jockeyLine ? <span>{card.jockey ? " · " : ""}{jockeyLine}</span> : null}
+                {card.trainer ? <span>{card.jockey || jockeyLine ? " · " : ""}</span> : null}
                 {card.trainer ? person("trainer", card.trainer) : null}
-                {facts.length ? <span>{(card.jockey || card.trainer ? " · " : "") + facts.join(" · ")}</span> : null}
+                {trainerLine ? <span>{card.trainer ? " · " : ""}{trainerLine}</span> : null}
+                {facts.length ? <span>{(card.jockey || card.trainer || jockeyLine || trainerLine ? " · " : "") + facts.join(" · ")}</span> : null}
               </p>
               {people.length ? <p className="sd-eq-sub">{people.join(" · ")}</p> : null}
-              {card.badges.some((badge) => badge.label) ? (
+              {marks.length || med || card.equipment || card.badges.some((badge) => badge.label) ? (
                 <p className="sd-eq-tags">
+                  {marks.map((mark) => (
+                    <span key={mark} className="sd-ff-badge">{mark}</span>
+                  ))}
+                  {med ? <span className="sd-ff-badge">{med}</span> : null}
+                  {card.equipment ? <span className="sd-ff-badge">{card.equipment}</span> : null}
                   {card.badges.map((badge, index) =>
-                    badge.label ? (
+                    badge.label && !/also[- ]eligible|^ae$|main track only|^mto$|scratched/i.test(badge.label) ? (
                       <span key={index} className={`sd-ff-badge${badge.sentiment === "-" ? " is-neg" : ""}`} title={badge.detail ?? undefined}>
                         {badge.label}
                       </span>

@@ -1,5 +1,9 @@
 # Rollback
 
+## Stayblz Data 28-day entries and race cards
+
+Added 2026-12-21 on top of main `54223439159aa44ef4064087c5d55d2f29d05e9d`. When `/api/features` sends `entriesAhead`, Meetings lists cards up to 28 days ahead and shows day pills. Search covers tracks, horses, jockeys, and trainers. Race and runner cards show conditions, the wager menu, and the extra runner facts when the payload has them. A missing `entriesAhead` flag keeps the earlier 7-day window. There is no schema. To take it down, revert this pull request. Main before this update is `54223439159aa44ef4064087c5d55d2f29d05e9d`.
+
 ## AI Race Briefing crest loading and section cards
 
 Updated 2026-12-21 on the same pull request, after merging main `e54d12d50eac7be5a169e51b70ae62c9bd51c118`. Race Briefing loading uses the Stayblz crest, staged labels, and skeleton cards. Stored facts still appear first, with a compact crest pill while the full briefing finishes. The finished briefing shows Race overview, Pace setup, Projected order, Runners, Value angles, Bet structures, Watchouts, and Model track record as separate cards. There is no schema. To take it down, revert this pull request. Main before this update is `e54d12d50eac7be5a169e51b70ae62c9bd51c118`.
