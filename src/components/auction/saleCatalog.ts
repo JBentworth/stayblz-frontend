@@ -1,4 +1,4 @@
-import { ApiError, api } from "../../api";
+import { ApiError, api, apiRaw } from "../../api";
 import { catalogBuiltPath } from "./CatalogEntry";
 import { auctionExamplesEnabled, auctionMissing } from "./api";
 import { catalogBreed, safeHttp, showDate, textOf } from "./format";
@@ -765,7 +765,9 @@ export type StayblzBuiltPage = {
   sireParagraph?: { runs?: { text: string; bold?: boolean; italic?: boolean }[] };
   profiles?: { sire?: string; dam?: string };
   sectionSources: { section: string; relative: string; sourceUrl: string }[];
-  sales: { sale: string; hip: string; date: string; price: string; buyer: string; consignor: string; inFoalTo: string; sourceUrl: string; fetchedAt: string }[];
+  sales: { sale: string; hip: string; date: string; price: string; buyer: string; consignor: string; inFoalTo: string; sourceUrl: string; fetchedAt: string; hipId?: string }[];
+  /** Hip index id for this page, when the catalog sent one. */
+  hipId?: string;
   /** ok, a visible emphasis note, or blocked with the official catalog only. Missing means the classic sheet. */
   status?: CatalogPageStatus;
   emphasisKnown?: boolean;
@@ -905,6 +907,7 @@ function blockedPage(bag: Record<string, unknown>): StayblzBuiltPage {
     blockedReason: blockedReasonOf(bag.blockedReason),
     official: officialFrom(bag.official),
     officialCatalogUrl: safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url) ?? "",
+    hipId: catalogRecordId(bag.hipId ?? bag.hip_id ?? bag.hipIndexId ?? bag.hip_index_id) || undefined,
   };
 }
 
@@ -929,7 +932,79 @@ function builtFrom(value: unknown): StayblzBuiltPage | undefined {
   const officialUrl = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url);
   if (officialUrl) page.officialCatalogUrl = officialUrl;
   if ((status === "emphasis-unknown" || page.emphasisKnown === false) && !str(page.note)) page.note = EMPHASIS_UNKNOWN_NOTE;
+  const hipId = catalogRecordId(bag.hipId ?? bag.hip_id ?? bag.hipIndexId ?? bag.hip_index_id);
+  if (hipId) page.hipId = hipId;
+  page.sales = catalogSalesFrom(bag, page.sales);
   return page;
+}
+
+function saleStamp(value: string): number {
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? 0 : time;
+}
+
+function saleRowFrom(value: unknown): StayblzBuiltPage["sales"][number] | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const sale = str(bag.sale ?? bag.saleName ?? bag.sale_name);
+  const hip = str(bag.hip ?? bag.hipNo ?? bag.hip_no);
+  const sourceUrl = safeHttp(bag.sourceUrl ?? bag.source_url ?? bag.officialCatalogUrl ?? bag.official_catalog_url ?? bag.catalogUrl ?? bag.catalog_url) ?? "";
+  const hipId = catalogRecordId(bag.hipId ?? bag.hip_id ?? bag.hipIndexId ?? bag.hip_index_id ?? bag.id);
+  if (!sale && !hip && !sourceUrl && !hipId) return null;
+  return {
+    sale,
+    hip,
+    date: str(bag.date ?? bag.saleDate ?? bag.sale_date),
+    price: str(bag.price),
+    buyer: str(bag.buyer),
+    consignor: str(bag.consignor),
+    inFoalTo: str(bag.inFoalTo ?? bag.in_foal_to),
+    sourceUrl,
+    fetchedAt: str(bag.fetchedAt ?? bag.fetched_at),
+    hipId: hipId || undefined,
+  };
+}
+
+/** Sales on this page, plus otherSales when the catalog sent that list. The opened sale stays first. */
+function catalogSalesFrom(bag: Record<string, unknown>, existing: StayblzBuiltPage["sales"]): StayblzBuiltPage["sales"] {
+  const rows = [
+    ...(Array.isArray(bag.sales) ? bag.sales : existing),
+    ...(Array.isArray(bag.otherSales) ? bag.otherSales : []),
+    ...(Array.isArray(bag.other_sales) ? bag.other_sales : []),
+  ];
+  const sales: StayblzBuiltPage["sales"] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const sale = saleRowFrom(row);
+    if (!sale) continue;
+    const key = sale.hipId || `${sale.sale}|${sale.hip}|${sale.date}|${sale.sourceUrl}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    sales.push(sale);
+  }
+  return sales.length ? sales : existing;
+}
+
+/** Sale switcher rows, newest first. The opened page stays `built.sales[0]`. */
+export function catalogSaleChoices(built: StayblzBuiltPage): StayblzBuiltPage["sales"] {
+  return [...built.sales].sort((a, b) => saleStamp(b.date) - saleStamp(a.date) || a.sale.localeCompare(b.sale) || a.hip.localeCompare(b.hip));
+}
+
+export function catalogSaleLabel(sale: StayblzBuiltPage["sales"][number]): string {
+  const year = /^\d{4}/.test(sale.date) ? sale.date.slice(0, 4) : "";
+  const name = year && sale.sale && !sale.sale.includes(year) ? `${sale.sale} ${year}` : sale.sale;
+  const hip = sale.hip && sale.hip !== "—" ? `Hip ${sale.hip}` : "";
+  return [name, hip].filter(Boolean).join(" · ") || "Sale";
+}
+
+export function catalogPdfPath(hipId: string): string {
+  return `/api/catalog/built/pdf?hipId=${encodeURIComponent(hipId)}`;
+}
+
+/** Official catalog PDF for one hip. A missing proxy is not a thrown catalog error. */
+export async function loadBuiltCatalogPdf(hipId: string, signal?: AbortSignal): Promise<Uint8Array> {
+  const response = await apiRaw(catalogPdfPath(hipId), { signal });
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 /** The links a reader can open when Stayblz will not print the pedigree. */
@@ -1543,7 +1618,87 @@ export type CatalogChoice = {
   foalYear: string;
   breed: "TB" | "QH";
   hipId: string;
+  saleDate?: string;
 };
+
+type CatalogHorseBits = {
+  name: string;
+  sire: string;
+  dam: string;
+  year: string;
+  breed: "" | "TB" | "QH";
+};
+
+function horseBits(input: { name?: string; displayName?: string; sire?: string; dam?: string; foalYear?: string; foalingYear?: string; breed?: string }): CatalogHorseBits {
+  const year = (input.foalYear || input.foalingYear || "").trim();
+  return {
+    name: catalogNameKey(input.name || input.displayName || ""),
+    sire: catalogNameKey(input.sire || ""),
+    dam: catalogNameKey(input.dam || ""),
+    year: /^\d{4}/.test(year) ? year.slice(0, 4) : "",
+    breed: input.breed === "QH" ? "QH" : input.breed === "TB" ? "TB" : "",
+  };
+}
+
+/** Same registered name, and no conflicting sire, dam, foal year, or breed. */
+export function sameCatalogHorse(
+  left: { name?: string; displayName?: string; sire?: string; dam?: string; foalYear?: string; foalingYear?: string; breed?: string },
+  right: { name?: string; displayName?: string; sire?: string; dam?: string; foalYear?: string; foalingYear?: string; breed?: string },
+): boolean {
+  const a = horseBits(left);
+  const b = horseBits(right);
+  if (!a.name || a.name !== b.name) return false;
+  if (a.breed && b.breed && a.breed !== b.breed) return false;
+  if (a.sire && b.sire && a.sire !== b.sire) return false;
+  if (a.dam && b.dam && a.dam !== b.dam) return false;
+  if (a.year && b.year && a.year !== b.year) return false;
+  return true;
+}
+
+function newestFirst<T extends { saleDate?: string }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => saleStamp(b.saleDate || "") - saleStamp(a.saleDate || ""));
+}
+
+/** Hits grouped by horse. Each group is newest sale first. */
+export function catalogHitsByHorse(hits: CatalogSearchHit[]): CatalogSearchHit[][] {
+  const groups: CatalogSearchHit[][] = [];
+  for (const hit of hits) {
+    const group = groups.find((rows) => sameCatalogHorse(rows[0], hit));
+    if (group) group.push(hit);
+    else groups.push([hit]);
+  }
+  return groups.map((rows) => newestFirst(rows));
+}
+
+export function newestCatalogHit(hits: CatalogSearchHit[]): CatalogSearchHit | null {
+  return newestFirst(hits)[0] ?? null;
+}
+
+export function sameCatalogChoices(choices: CatalogChoice[]): boolean {
+  if (choices.length < 2) return choices.length === 1;
+  return choices.every((choice) => sameCatalogHorse(choices[0], choice));
+}
+
+export function newestCatalogChoice(choices: CatalogChoice[]): CatalogChoice | null {
+  return newestFirst(choices)[0] ?? null;
+}
+
+/** Opens the built catalog for one search hit. A hip id stays on the address so the original PDF can load. */
+export function catalogBuiltHitPath(hit: CatalogSearchHit, from = "/auction/catalog/built"): string {
+  const query = new URLSearchParams();
+  if (hit.displayName) query.set("name", hit.displayName);
+  const indexId = hit.hipIndexId && !isCatalogUrl(hit.hipIndexId) ? hit.hipIndexId : "";
+  const pageId = hit.catalogPageId && !isCatalogUrl(hit.catalogPageId) ? hit.catalogPageId : "";
+  const hipId = indexId || pageId;
+  if (hipId) query.set("hipId", hipId);
+  else {
+    if (hit.sire) query.set("sire", hit.sire);
+    if (hit.dam) query.set("dam", hit.dam);
+    if (hit.foalingYear) query.set("year", hit.foalingYear);
+  }
+  if (from) query.set("from", from);
+  return `/auction/catalog/built?${query}`;
+}
 
 const CHOICE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -1560,6 +1715,7 @@ export function catalogChoicesFrom(body: unknown): CatalogChoice[] {
     const dam = str(row.dam);
     if (!name || !hipId) continue;
     const year = row.foalYear == null ? "" : str(row.foalYear);
+    const saleDate = str(row.saleDate ?? row.sale_date);
     choices.push({
       name,
       sire,
@@ -1567,6 +1723,7 @@ export function catalogChoicesFrom(body: unknown): CatalogChoice[] {
       foalYear: /^\d{4}/.test(year) ? year.slice(0, 4) : "",
       breed: breedCode(row.breed) ?? "TB",
       hipId,
+      saleDate: saleDate || undefined,
     });
   }
   return choices;
@@ -1588,6 +1745,7 @@ export function choicesFromHits(hits: CatalogSearchHit[]): CatalogChoice[] {
       foalYear: year,
       breed: hit.breed === "QH" ? "QH" : "TB",
       hipId,
+      saleDate: hit.saleDate || undefined,
     });
   }
   return choices;
@@ -1622,10 +1780,11 @@ function conflictBuilt(body: unknown): StayblzBuiltPage | undefined {
 
 export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSignal): Promise<{ built: StayblzBuiltPage | null; missing: boolean; error: string; choose: CatalogChoice[] }> {
   const deadline = Date.now() + 15_000;
+  const params = new URLSearchParams(query);
   for (;;) {
     let body: unknown;
     try {
-      body = await api.get<unknown>(`/api/catalog/built?${query}`, { signal, timeoutMs: 12_000 });
+      body = await api.get<unknown>(`/api/catalog/built?${params}`, { signal, timeoutMs: 12_000 });
     } catch (error) {
       if (signal?.aborted) throw error;
       const timedOut = error instanceof ApiError && error.code === "timeout";
@@ -1637,11 +1796,28 @@ export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSig
       };
     }
     const choose = catalogChoicesFrom(body);
+    if (choose.length > 1 && sameCatalogChoices(choose) && !params.get("hipId")) {
+      const newest = newestCatalogChoice(choose);
+      if (newest?.hipId) {
+        params.set("hipId", newest.hipId);
+        continue;
+      }
+    }
     if (choose.length > 1) return { built: null, missing: false, error: "", choose };
     const conflict = conflictBuilt(body);
     if (conflict) return { built: conflict, missing: false, error: "", choose: [] };
-    const built = builtFrom(record(body)?.built ?? body);
-    if (built) return { built, missing: false, error: "", choose: [] };
+    const bag = record(body);
+    const inner = record(bag?.built);
+    const built = builtFrom(inner ?? body);
+    if (built) {
+      built.sales = catalogSalesFrom({
+        sales: built.sales,
+        otherSales: inner?.otherSales ?? inner?.other_sales ?? bag?.otherSales ?? bag?.other_sales,
+      }, built.sales);
+      const hipId = catalogRecordId(params.get("hipId") || inner?.hipId || inner?.hip_id || bag?.hipId || bag?.hip_id || built.hipId);
+      if (hipId) built.hipId = hipId;
+      return { built, missing: false, error: "", choose: [] };
+    }
     const wait = pendingWait(body);
     if (wait != null && Date.now() + wait < deadline) {
       await waitFor(wait, signal);

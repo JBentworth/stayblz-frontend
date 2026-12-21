@@ -211,6 +211,17 @@ async function install(page: Page) {
     if (path === "/api/catalog/built") {
       const asked = params.get("name") ?? "";
       const hip = params.get("hipId") ?? "";
+      if (/gun runner/i.test(asked) || /candy ride/i.test(params.get("sire") ?? "")) {
+        return route.fulfill({
+          json: {
+            built: {
+              ...okPage,
+              title: "Gun Runner",
+              header: { ...header, name: "Gun Runner", sire: "Candy Ride", dam: "Quiet Giant", foaled: "2013" },
+            },
+          },
+        });
+      }
       if (hip || params.get("sire")) return route.fulfill({ json: { built: okPage } });
       if (/^anonymity$/i.test(asked)) {
         return route.fulfill({
@@ -467,17 +478,20 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await page.goto("/auction/catalog/built");
   await page.getByLabel("Horse, sire, or dam").fill("Zephyr");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages are not turned on yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No catalog page found" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Nothing matched" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages are not turned on yet" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Anonymity" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Fasig-Tipton" }).first()).toBeVisible();
+  await expect(page.getByText("Quarter Horse catalog pages are not turned on yet. Those sales still open on the sale company's site.")).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages are not turned on yet" })).toBeVisible();
   await page.getByLabel("Horse, sire, or dam").fill("Gun Runner");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("Candy Ride × Quiet Giant")).toBeVisible();
-  await expect(page.getByText(/foaled 2013/)).toBeVisible();
-  await expect(page.getByText(/Hip 12/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Gun Runner", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/auction\/catalog\/built\?/);
+  await expect(page.getByRole("tab", { name: "Stayblz View" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Original PDF" })).toBeVisible();
+  await page.goto("/auction/catalog/built");
   await page.getByLabel("Horse, sire, or dam").fill("Gunsumoke");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("link", { name: "Heritage Place · Hip 609" })).toBeVisible();

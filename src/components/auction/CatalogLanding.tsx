@@ -1,16 +1,19 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { useFeatures } from "../../features/flags";
 import HorseChooser from "./HorseChooser";
 import LoadNotice from "../load/LoadNotice";
 import { useTimedLoad } from "../load/useTimedLoad";
 import {
+  catalogBuiltHitPath,
   catalogHitLine,
   catalogHitPath,
+  catalogHitsByHorse,
   choicesFromHits,
   followCatalogSearch,
   loadRecentCatalogs,
+  newestCatalogHit,
   officialLinkLabel,
   THOROUGHBRED_HOUSES,
   QUARTER_HORSE_HOUSES,
@@ -24,6 +27,7 @@ import "./saleCatalog.css";
 export default function CatalogLanding() {
   const { user, loading } = useAuth();
   const flags = useFeatures();
+  const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -41,6 +45,8 @@ export default function CatalogLanding() {
   const [checking, setChecking] = useState(false);
   const [trouble, setTrouble] = useState(false);
   const [searchError, setSearchError] = useState("");
+  const horseGroups = hits ? catalogHitsByHorse(hits) : [];
+  const opening = !!(hits && hits.length && horseGroups.length === 1 && !busy && !checking && !trouble && !searchError && !conflict);
 
   async function search(text: string) {
     const name = text.trim();
@@ -74,6 +80,13 @@ export default function CatalogLanding() {
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!opening || !hits) return;
+    const newest = newestCatalogHit(catalogHitsByHorse(hits)[0] ?? hits);
+    if (!newest) return;
+    navigate(catalogBuiltHitPath(newest, "/auction/catalog/built"), { replace: true });
+  }, [opening, hits, navigate]);
 
   if (loading) {
     return (
@@ -120,20 +133,9 @@ export default function CatalogLanding() {
           <button type="button" className="sc-tap" onClick={() => void search(searched || q)}>Try again</button>
         </section>
       )}
-      {hits && hits.length > 1 && (
-        <HorseChooser name={searched} choices={choicesFromHits(hits)} from="/auction/catalog/built" />
-      )}
-      {hits && hits.length === 1 && (
-        <ul className="sc-home-hits">
-          {hits.map((hit) => (
-            <li key={`${hit.catalogPageId}:${hit.hip}`}>
-              <Link className="sc-home-hit gx-glass" to={catalogHitPath(hit, "/auction/catalog/built")} state={hit.built ? { built: hit.built } : undefined}>
-                <strong>{hit.displayName}</strong>
-                <span>{catalogHitLine(hit)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+      {opening && <p className="sc-lookup-status" role="status">Opening catalog page…</p>}
+      {hits && horseGroups.length > 1 && (
+        <HorseChooser name={searched} choices={choicesFromHits(horseGroups.map((group) => newestCatalogHit(group)).filter((hit): hit is CatalogSearchHit => !!hit))} from="/auction/catalog/built" />
       )}
       {conflict && (
         <section className="sc-lookup gx-glass" aria-labelledby="sc-conflict-title">
@@ -150,22 +152,8 @@ export default function CatalogLanding() {
       {trouble && <button type="button" className="sc-tap" onClick={() => void search(searched || q)}>Try again</button>}
       {hits && !hits.length && !busy && !checking && !trouble && !searchError && (
         <section className="sc-lookup gx-glass">
-          {!flags.qhCatalogs || resolve === "off" ? (
-            <>
-              <h2>Quarter Horse catalog pages are not turned on yet</h2>
-              <p>Quarter Horse catalog pages are not turned on yet. These open the sale company's site.</p>
-              <div className="sc-find-links is-catalogs">
-                {QUARTER_HORSE_HOUSES.map((sale) => (
-                  <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <h2>Nothing matched</h2>
-              <p>Check the spelling, or search by the dam. A catalog page may use the sale name instead of the horse's name.</p>
-            </>
-          )}
+          <h2>No catalog page found</h2>
+          <p>Check the spelling, or search by the dam. A catalog page may use the sale name instead of the horse's name.</p>
           {suggestions.length > 0 && (
             <div className="sc-find-links">
               <p>Try one of these</p>
@@ -174,12 +162,15 @@ export default function CatalogLanding() {
               ))}
             </div>
           )}
-          <p>Official catalogs</p>
+          <p>Search official catalogs</p>
           <div className="sc-find-links is-catalogs">
             {THOROUGHBRED_HOUSES.map((sale) => (
               <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
             ))}
           </div>
+          {(!flags.qhCatalogs || resolve === "off") && (
+            <p className="sc-quiet-note">Quarter Horse catalog pages are not turned on yet. Those sales still open on the sale company's site.</p>
+          )}
         </section>
       )}
       {!recentHidden && (

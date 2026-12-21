@@ -1,11 +1,25 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ApiError } from "../../api";
 import { catalogScreensOn, useFeatureGate } from "../../features/flags";
 import Brand from "../Brand";
 import CatalogLanding from "./CatalogLanding";
 import HorseChooser from "./HorseChooser";
+import { CatalogPdfFullscreen, CatalogPdfReader } from "./CatalogPdfViewer";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import {
+  catalogSaleChoices,
+  catalogSaleLabel,
+  loadBuiltCatalog,
+  loadBuiltCatalogPdf,
+  officialCatalogLinks,
+  officialLinkLabel,
+  readProvenance,
+  THOROUGHBRED_HOUSES,
+  type CatalogChoice,
+  type StayblzBuiltPage,
+  type StayblzSource,
+} from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -473,6 +487,123 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }
   );
 }
 
+function saleKey(sale: StayblzBuiltPage["sales"][number]): string {
+  return sale.hipId || `${sale.sale}|${sale.hip}|${sale.date}|${sale.sourceUrl}`;
+}
+
+function CatalogBuiltChrome({
+  built,
+  name,
+  from,
+  hipId,
+  view,
+  onView,
+}: {
+  built: StayblzBuiltPage;
+  name: string;
+  from: string;
+  hipId: string;
+  view: "stayblz" | "pdf";
+  onView: (view: "stayblz" | "pdf") => void;
+}) {
+  const navigate = useNavigate();
+  const sales = catalogSaleChoices(built);
+  const newest = sales[0];
+  const current = built.sales.find((sale) => (hipId && sale.hipId === hipId) || (!hipId && saleKey(sale) === saleKey(built.sales[0]))) ?? built.sales[0];
+  const official = officialCatalogLinks(built)[0]?.url || current?.sourceUrl || built.officialCatalogUrl || "";
+  const pdfHip = hipId || current?.hipId || built.hipId || "";
+  const [bytes, setBytes] = useState<Uint8Array | null>(null);
+  const [pdfState, setPdfState] = useState<"idle" | "loading" | "ready" | "missing">("idle");
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (view !== "pdf") return;
+    if (!pdfHip) {
+      setBytes(null);
+      setPdfState("missing");
+      return;
+    }
+    const controller = new AbortController();
+    setPdfState("loading");
+    setBytes(null);
+    setExpanded(false);
+    loadBuiltCatalogPdf(pdfHip, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted) return;
+        setBytes(next);
+        setPdfState("ready");
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ApiError && (error.status === 404 || error.status === 400 || error.status === 403)) setPdfState("missing");
+        else setPdfState("missing");
+      });
+    return () => controller.abort();
+  }, [view, pdfHip]);
+
+  function openSale(sale: StayblzBuiltPage["sales"][number]) {
+    if (!sale.hipId || sale.hipId === pdfHip) return;
+    const query = new URLSearchParams();
+    const horse = name || built.header.name || built.title;
+    if (horse) query.set("name", horse);
+    query.set("hipId", sale.hipId);
+    if (from) query.set("from", from);
+    navigate(`/auction/catalog/built?${query}`);
+  }
+
+  return (
+    <div className="sc-built-chrome">
+      {sales.length > 1 && (
+        <section className="sc-sale-switch gx-glass" aria-label="Catalog sales">
+          <p className="sc-micro">Sale</p>
+          <div className="sc-sale-pills">
+            {sales.map((sale) => {
+              const on = current ? saleKey(sale) === saleKey(current) : false;
+              const recent = newest ? saleKey(sale) === saleKey(newest) : false;
+              return (
+                <button
+                  key={saleKey(sale)}
+                  type="button"
+                  className={`sc-sale-pill${on ? " is-on" : ""}`}
+                  aria-pressed={on}
+                  disabled={!sale.hipId && !on}
+                  onClick={() => openSale(sale)}
+                >
+                  <span>{catalogSaleLabel(sale)}</span>
+                  {recent ? <span className="sc-micro">Most recent</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      <div className="sc-view-toggle gx-glass" role="tablist" aria-label="Catalog view">
+        <button type="button" role="tab" aria-selected={view === "stayblz"} className={view === "stayblz" ? "is-on" : ""} onClick={() => onView("stayblz")}>Stayblz View</button>
+        <button type="button" role="tab" aria-selected={view === "pdf"} className={view === "pdf" ? "is-on" : ""} onClick={() => onView("pdf")}>Original PDF</button>
+      </div>
+      {view === "pdf" && (
+        <section className="sc-pdf-panel gx-glass" aria-label="Original PDF">
+          {pdfState === "loading" && <p className="sc-lookup-status" role="status">Loading original PDF…</p>}
+          {pdfState === "ready" && bytes ? (
+            <CatalogPdfReader bytes={bytes} label={`${built.title} catalog PDF`} onExpand={() => setExpanded(true)} />
+          ) : null}
+          {pdfState === "missing" && (
+            <div className="sc-pdf-fallback">
+              <p>The original PDF isn't available here right now.</p>
+              {official ? (
+                <a className="sc-tap is-quiet" href={official} target="_blank" rel="noreferrer">Open official PDF</a>
+              ) : (
+                <OfficialActions built={built} />
+              )}
+            </div>
+          )}
+          {expanded && bytes ? <CatalogPdfFullscreen title={`${built.title} catalog PDF`} bytes={bytes} onClose={() => setExpanded(false)} /> : null}
+        </section>
+      )}
+    </div>
+  );
+}
+
 export default function StayblzCatalogRoute() {
   const location = useLocation();
   const [params] = useSearchParams();
@@ -488,6 +619,7 @@ export default function StayblzCatalogRoute() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [slow, setSlow] = useState(false);
+  const [view, setView] = useState<"stayblz" | "pdf">("stayblz");
 
   useEffect(() => {
     if (!ready || failed || !on || seeded || (name.length < 2 && !hipId)) return;
@@ -504,6 +636,7 @@ export default function StayblzCatalogRoute() {
     setMissing(false);
     setError("");
     setSlow(false);
+    setView("stayblz");
     const hint = window.setTimeout(() => setSlow(true), 8000);
     loadBuiltCatalog(query, controller.signal)
       .then((result) => {
@@ -566,7 +699,12 @@ export default function StayblzCatalogRoute() {
 
   return (
     <div className="sc-page sc-built-page">
-      {built ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} /> : choose.length ? (
+      {built ? (
+        <>
+          <CatalogBuiltChrome built={built} name={name} from={from} hipId={hipId || built.hipId || ""} view={view} onView={setView} />
+          {view === "stayblz" ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} /> : null}
+        </>
+      ) : choose.length ? (
         <HorseChooser name={name} choices={choose} from={from} />
       ) : error ? (
         <CatalogGiveUp message={error} onRetry={() => setAttempt((n) => n + 1)} />
