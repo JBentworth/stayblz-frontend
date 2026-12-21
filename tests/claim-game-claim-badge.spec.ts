@@ -101,12 +101,27 @@ async function saveShot(page: Page, file: string) {
   await copyFile(dest, `${artifacts}/${file}`).catch(() => undefined);
 }
 
+async function stripLines(card: ReturnType<Page["locator"]>) {
+  return card.locator(".cg-pick-strip").evaluate((el) => {
+    const pieces = [...el.querySelectorAll(".cg-pick-strip-line > span")];
+    const rows: { top: number; parts: string[] }[] = [];
+    for (const piece of pieces) {
+      const top = Math.round(piece.getBoundingClientRect().top);
+      const text = (piece.textContent ?? "").trim();
+      const last = rows[rows.length - 1];
+      if (!last || Math.abs(last.top - top) > 4) rows.push({ top, parts: [text] });
+      else last.parts.push(text);
+    }
+    return rows.map((row) => row.parts.join(" · "));
+  });
+}
+
 async function checkCards(page: Page, width: number) {
   const name = page.locator(".cg-pick-name").filter({ hasText: "Party In The Army" });
   await expect(name).toBeVisible();
-  await expect(page.getByText("CLAIM FOR $55,000 (OPTIONAL CLAIMING)")).toBeVisible();
-  const nameBox = await name.boundingBox();
   const card = page.locator(".cg-pick").filter({ hasText: "Party In The Army" });
+  await expect(card.locator(".cg-claim-pill")).toHaveText("CLAIM FOR $55,000 (OPTIONAL CLAIMING)");
+  const nameBox = await name.boundingBox();
   const cardBox = await card.boundingBox();
   const neighborBox = await page.locator(".cg-pick").filter({ hasText: "New Issue" }).boundingBox();
   expect(nameBox?.width ?? 0, `name width at ${width}`).toBeGreaterThan(140);
@@ -118,6 +133,31 @@ async function checkCards(page: Page, width: number) {
   if (width >= 768 && cardBox && neighborBox) {
     expect(Math.abs(cardBox.height - neighborBox.height), `row height at ${width}`).toBeLessThan(4);
   }
+  const lines = await stripLines(card);
+  expect(lines.join(" · "), `strip pieces at ${width}`).toContain("Belmont Park");
+  expect(lines.join(" · "), `strip pieces at ${width}`).toContain("Drop claim ~15 min before post");
+  for (const line of lines) {
+    expect(line, `strip line start at ${width}`).not.toMatch(/^·/);
+    expect(line, `strip line end at ${width}`).not.toMatch(/·$/);
+    expect(line, `strip whole pieces at ${width}`).not.toMatch(/Belmont$|Race$|Dec$|Drop claim ~15 min before$/);
+  }
+  const pieceHeights = await card.locator(".cg-pick-strip-line > span").evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().height),
+  );
+  for (const height of pieceHeights) {
+    expect(height, `strip piece height at ${width}`).toBeLessThan(28);
+  }
+  const pill = card.locator(".cg-claim-pill");
+  const pillBox = await pill.boundingBox();
+  const tail = pill.locator(".cg-claim-pill-tail");
+  await expect(tail).toHaveText("(OPTIONAL CLAIMING)");
+  const tailBox = await tail.boundingBox();
+  expect(tailBox?.height ?? 99, `claim tail height at ${width}`).toBeLessThan(28);
+  if ((pillBox?.height ?? 0) > 40) {
+    const leadBox = await pill.locator("span").first().boundingBox();
+    expect(tailBox?.y ?? 0, `claim wrap at ${width}`).toBeGreaterThan((leadBox?.y ?? 0) + 8);
+  }
+  await expect(card.getByRole("link", { name: "Profile" })).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 }

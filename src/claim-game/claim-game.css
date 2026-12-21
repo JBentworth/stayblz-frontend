@@ -704,13 +704,27 @@
   color: var(--gx-muted);
 }
 .cg-pick-strip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cg-pick-strip-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cg-pick-strip-line {
   display: flex;
   flex-wrap: wrap;
   gap: 0 0.45em;
-  font-variant-numeric: tabular-nums;
+  max-width: 100%;
 }
-.cg-pick-strip span { white-space: nowrap; }
-.cg-pick-strip span:not(:last-child)::after {
+.cg-pick-strip-line span { white-space: nowrap; }
+.cg-pick-strip-line span:not(:last-child)::after {
   content: "·";
   margin-left: 0.45em;
   color: var(--gx-muted);
@@ -719,7 +733,9 @@
   grid-column: 2;
   justify-self: start;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  column-gap: 0.35em;
   max-width: 100%;
   min-height: 32px;
   padding: 6px 10px;
@@ -732,6 +748,7 @@
   white-space: normal;
   line-height: 1.3;
 }
+.cg-claim-pill-tail { white-space: nowrap; }
 .cg-why { display: grid; gap: 8px; min-width: 0; }
 .cg-why-pills {
   display: flex;
