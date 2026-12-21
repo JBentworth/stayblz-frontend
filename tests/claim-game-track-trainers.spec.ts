@@ -174,7 +174,7 @@ test("signed-in Claim Game shows compact track trainers collapsed and expanded",
 
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await saveShot(page, `claim-game-track-trainers-collapsed-${width}.png`);
+    await saveShot(page, `claim-game-track-trainers-scroll-collapsed-${width}.png`);
   }
 
   const belmontCard = page.locator(".cg-pick").filter({ hasText: "Party In The Army" });
@@ -194,20 +194,37 @@ test("signed-in Claim Game shows compact track trainers collapsed and expanded",
   await expect(belmontList.getByText("Contact info is not on file.")).toHaveCount(1);
   await expect(mahoningList.getByText("Contact info is not on file.")).toHaveCount(1);
   const list = belmontCard.locator(".cg-track-trainers ul");
-  const scroll = await list.evaluate((node) => ({ scroll: node.scrollHeight, client: node.clientHeight }));
+  const scroll = await list.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const names = [...node.querySelectorAll(".cg-track-trainer-name")];
+    const partial = names.some((name) => {
+      const rect = name.getBoundingClientRect();
+      return rect.top < box.bottom - 4 && rect.bottom > box.bottom + 4;
+    });
+    return {
+      scroll: node.scrollHeight,
+      client: node.clientHeight,
+      gutter: node.offsetWidth - node.clientWidth,
+      overflowY: getComputedStyle(node).overflowY,
+      partial,
+    };
+  });
   expect(scroll.scroll).toBeGreaterThan(scroll.client + 20);
+  expect(scroll.overflowY).toBe("scroll");
+  expect(scroll.gutter).toBeGreaterThan(8);
+  expect(scroll.partial).toBe(true);
   const expandedHeight = (await belmontCard.boundingBox())?.height ?? 0;
   expect(expandedHeight - collapsedHeight).toBeLessThan(320);
 
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await saveShot(page, `claim-game-track-trainers-expanded-${width}.png`);
+    await saveShot(page, `claim-game-track-trainers-scroll-expanded-${width}.png`);
   }
 
   await page.getByRole("switch", { name: "Dark mode" }).click();
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await saveShot(page, `claim-game-track-trainers-expanded-${width}-dark.png`);
+    await saveShot(page, `claim-game-track-trainers-scroll-expanded-${width}-dark.png`);
   }
 
   for (const summary of [`Trainers at Mahoning Valley (${mahoningNames.length})`, `Trainers at Belmont Park (${belmontNames.length})`]) {
@@ -216,7 +233,7 @@ test("signed-in Claim Game shows compact track trainers collapsed and expanded",
   await expect(page.locator(".cg-track-trainers[open]")).toHaveCount(0);
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await saveShot(page, `claim-game-track-trainers-collapsed-${width}-dark.png`);
+    await saveShot(page, `claim-game-track-trainers-scroll-collapsed-${width}-dark.png`);
   }
 
   await page.getByRole("switch", { name: "Dark mode" }).click();
@@ -225,5 +242,5 @@ test("signed-in Claim Game shows compact track trainers collapsed and expanded",
   await expect(page.locator(".cg-target").getByText(`Trainers at Belmont Park (${belmontNames.length})`)).toBeVisible();
   await expect(page.locator(".cg-target").getByRole("link", { name: "Belmont Park website" })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
-  await saveShot(page, "claim-game-track-trainers-targets-1280.png");
+  await saveShot(page, "claim-game-track-trainers-scroll-targets-1280.png");
 });

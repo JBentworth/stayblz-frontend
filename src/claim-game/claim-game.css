@@ -793,11 +793,28 @@
 }
 .cg-track-trainers ul {
   list-style: none;
-  padding: 0;
+  padding: 0 4px 0 0;
   display: grid;
   gap: 8px;
-  max-height: 220px;
-  overflow: auto;
+  max-height: 232px;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: var(--gx-text-2) color-mix(in srgb, var(--gx-text-2) 22%, transparent);
+}
+.cg-track-trainers ul::-webkit-scrollbar {
+  width: 12px;
+}
+.cg-track-trainers ul::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--gx-text-2) 22%, transparent);
+  border-radius: 8px;
+}
+.cg-track-trainers ul::-webkit-scrollbar-thumb {
+  background: var(--gx-text-2);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 .cg-track-trainers li {
   display: grid;
