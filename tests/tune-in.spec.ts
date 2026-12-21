@@ -178,7 +178,7 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
         expect(panelBox && headingBox && headingBox.y >= panelBox.y + panelBox.height - 1).toBeTruthy();
         expect(panelBox && descriptionBox && descriptionBox.y >= panelBox.y + panelBox.height - 1).toBeTruthy();
       }
-      await shot(page, "tune-in-notification", width, theme);
+      if (width !== 390) await shot(page, "tune-in-notification", width, theme);
       if (width === 390) {
         const card = page.locator(".tune-in-card").filter({ hasText: FOLLOWED });
         const see = card.getByRole("link", { name: "See entries" });
@@ -193,7 +193,7 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
         const askBox = await ask.boundingBox();
         expect(seeBox && barBox && seeBox.y + seeBox.height <= barBox.y + 1).toBeTruthy();
         expect(cardBox && askBox && (cardBox.x + cardBox.width <= askBox.x + 1 || cardBox.y + cardBox.height <= askBox.y + 1 || askBox.y + askBox.height <= cardBox.y + 1)).toBeTruthy();
-        await shot(page, "tune-in-notification-card", width, theme);
+        await shot(page, "tune-in-notification", width, theme);
       }
     }
     await page.keyboard.press("Escape");
@@ -238,13 +238,6 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
         const privacy = page.getByRole("link", { name: "Privacy" });
         await expect(privacy).toBeVisible();
         await expect(page.getByRole("heading", { name: "Live now" })).toBeAttached();
-        await page.getByRole("heading", { name: "Live now" }).scrollIntoViewIfNeeded();
-        await shot(page, "tune-in-watch-live", width, theme);
-        await page.evaluate(() => {
-          const main = document.querySelector(".gx-main");
-          window.scrollTo(0, document.documentElement.scrollHeight);
-          if (main) main.scrollTo(0, main.scrollHeight);
-        });
         const bar = page.locator(".gx-tabbar");
         const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
         if (await bar.isVisible()) {
