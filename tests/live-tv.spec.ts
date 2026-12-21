@@ -555,7 +555,7 @@ test("after the NYRA broadcast ends, Belmont entries and results stay under the 
         latest: {
           channelId: CH_NYRA,
           channelName: "America's Day at the Races",
-          videoId: "NYRAreplay01",
+          videoId: "NYRAreply01",
           title: "America's Day at the Races - Sunday December 20, 2026",
           endedAt: new Date().toISOString(),
         },
@@ -587,5 +587,8 @@ test("after the NYRA broadcast ends, Belmont entries and results stay under the 
   await expect(card.getByRole("option", { name: /Oaklawn Park/ })).toBeVisible();
   await card.getByRole("option", { name: /Belmont Park/ }).click();
   await expect(card.getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible();
-  await expect(card.getByText("1st")).toBeVisible();
+  await expect(card.getByText("Results", { exact: true })).toBeVisible();
+  await expect(card.getByText("Finished 1st")).toBeVisible();
+  const raceDay = await card.locator(".tvg-today-date").first().innerText();
+  await expect(page.locator(".tvg-side-time")).toContainText(raceDay);
 });

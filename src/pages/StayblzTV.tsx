@@ -623,6 +623,7 @@ export default function StayblzTV() {
   const entriesRaceDay = entriesVideo?.raceDay ?? null;
   const entriesInstant = live && current?.startedAt ? current.startedAt : status?.latest?.endedAt ?? null;
   const entriesDate = entriesRaceDay || (entriesInstant ? zoneDateInput(new Date(entriesInstant)) : todayISO());
+  const previewDay = preview ? fmtDay(entriesRaceDay || zoneDateInput(new Date(preview.endedAt)), { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "";
   const entriesSource = watching
     ? null
     : live && current
@@ -746,7 +747,7 @@ export default function StayblzTV() {
                 </span>
               )}
                 <span className="tvg-bar-title">
-                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : preview ? `${preview.channelName} · ${fmtDay(preview.endedAt)}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
+                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : preview ? `${preview.channelName} · ${previewDay}` : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
               </span>
               {(watching || (current && !passNeeded)) && (
                 <>
@@ -774,7 +775,7 @@ export default function StayblzTV() {
                   key={watching?.id ?? preview?.videoId}
                   className="tv-video tv-embed"
                   src={withPlayerApi(replayEmbedUrl(watching?.id ?? preview?.videoId ?? ""))}
-                  title={watching ? `Replay: ${watching.heading}, ${broadcastDate(watching)}` : `Replay: ${preview?.channelName}, ${preview ? fmtDay(preview.endedAt) : ""}`}
+                  title={watching ? `Replay: ${watching.heading}, ${broadcastDate(watching)}` : `Replay: ${preview?.channelName}, ${previewDay}`}
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                   allowFullScreen
                   // The site sends no referrer; YouTube's player refuses to start without one.
@@ -888,7 +889,7 @@ export default function StayblzTV() {
             <>
               <div className="tvg-side-head"><span className="tvg-label">Replay</span></div>
               <h2 className="tvg-now">{preview.title || preview.channelName}</h2>
-              <p className="tvg-side-time">{preview.channelName} · <time dateTime={preview.endedAt}>{fmtDay(preview.endedAt)}</time></p>
+              <p className="tvg-side-time">{preview.channelName} · <time dateTime={entriesDate}>{previewDay}</time></p>
             </>
           ) : (
           <>

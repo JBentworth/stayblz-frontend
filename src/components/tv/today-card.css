@@ -53,18 +53,9 @@
 }
 .tvg-today-chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-padding-inline: 8px;
-  padding: 2px 2px 8px;
   max-width: 100%;
-  scrollbar-width: thin;
-}
-.tvg-today-chips::-webkit-scrollbar { height: 8px; }
-.tvg-today-chips::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--gx-text) 28%, transparent);
-  border-radius: 999px;
 }
 .tvg-today-chips button {
   flex: none;
@@ -84,6 +75,8 @@
   text-align: left;
   cursor: pointer;
 }
+.tvg-today-chips button strong,
+.tvg-today-chips button small { white-space: nowrap; }
 .tvg-today-chips button small { color: var(--gx-muted); font-size: 0.72rem; }
 .tvg-today-chips button.is-on {
   border-color: var(--gx-text);

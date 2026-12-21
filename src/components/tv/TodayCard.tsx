@@ -419,6 +419,7 @@ function TrackEntries({
   const runners = detail?.form?.runners ?? [];
   const shownDate = meeting?.date || date;
   const current = onScreen;
+  const hasResults = (detail?.results?.placings ?? []).some((row) => row.position != null);
 
   return (
     <section className={`tvg-today-track${current ? " is-current" : ""}`} aria-label={`${meeting?.track || track} entries`}>
@@ -462,6 +463,8 @@ function TrackEntries({
             </div>
           ) : null}
 
+          {hasResults ? <p className="tvg-today-live">Results</p> : <p className="tvg-today-live">Entries</p>}
+
           <ol className="tvg-today-runners">
             {runners.length
               ? runners.map((runner, index) => {
@@ -478,7 +481,7 @@ function TrackEntries({
                     <li key={`${card.number ?? runner.number ?? index}-${name ?? "runner"}`} className={runner.scratched ? "is-out" : undefined}>
                       <SaddleTowel program={card.number ?? runner.number} />
                       <div className="tvg-today-horse">
-                        {place ? <small className="tvg-today-place">{placeLabel(place)}</small> : null}
+                        {place ? <small className="tvg-today-place">Finished {placeLabel(place)}</small> : null}
                         {name && horseCode ? (
                           <button
                             type="button"
