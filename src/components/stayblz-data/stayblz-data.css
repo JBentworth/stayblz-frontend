@@ -439,3 +439,38 @@
   white-space: nowrap;
 }
 .sd-ff-day-count::before { content: "·"; margin-right: 10px; font-weight: 500; }
+
+/* Phone and tablet: keep Country, Code, Day by, and Filter tracks above Ask Stayblz AI. */
+@media (max-width: 900px) {
+  .cm.sd .cm-hero {
+    padding: 6px 12px 8px;
+    gap: 8px;
+  }
+  .cm.sd .cm-hero-main { gap: 4px; }
+  .cm.sd .cm-hero h1 { font-size: 1.5rem; }
+  .cm.sd .cm-hero-main p {
+    font-size: 0.84rem;
+    line-height: 1.3;
+  }
+  .cm.sd .sd-ff { gap: 8px; }
+  .cm.sd .sd-ff-toolbar {
+    gap: 4px;
+    padding: 6px;
+  }
+  .cm.sd .sd-ff-filter { gap: 2px; }
+  .cm.sd .sd-ff-filter button,
+  .cm.sd .sd-ff-toolbar .cm-search,
+  .cm.sd .sd-ff-toolbar input {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 72px);
+  }
+  .gx-shell:has(.cm.sd) .ai-ask {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+  }
+}

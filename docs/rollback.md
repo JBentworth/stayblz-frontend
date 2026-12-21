@@ -2,7 +2,7 @@
 
 ## Phone layout gutters and footer clearance
 
-Added 2026-12-21 on top of main `fd699a1f354a2da31ff66aa76596d851b9c0ff97`. Claim Game and Stayblz TV no longer keep a wide right gutter on phones and tablets. Footer links sit above Ask Stayblz AI. There is no schema. To take it down, revert this pull request. Main before this update is `fd699a1f354a2da31ff66aa76596d851b9c0ff97`.
+Added 2026-12-21 on top of main `fd699a1f354a2da31ff66aa76596d851b9c0ff97`. Claim Game and Stayblz TV no longer keep a wide right gutter on phones and tablets. Footer links sit above Ask Stayblz AI. On Entries & Results, United States, Canada, and Filter tracks stay clear of that button on a phone. There is no schema. To take it down, revert this pull request. Main before this update is `fd699a1f354a2da31ff66aa76596d851b9c0ff97`.
 
 ## Claim Game track trainers
 

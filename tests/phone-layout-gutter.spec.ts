@@ -60,6 +60,10 @@ async function install(page: Page) {
     }
     if (path === "/api/tv/youtube") return route.fulfill({ json: { channels: [], videos: [] } });
     if (path === "/api/tv/rows") return route.fulfill({ json: { rows: [] } });
+    if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
+    if (path === "/api/stayblz-data/formfav/meetings") {
+      return route.fulfill({ json: { from: "2026-12-21", to: "2026-12-21", partial: false, meetings: [] } });
+    }
     if (path === "/api/community/me") return route.fulfill({ json: { settings: {}, person: null } });
     if (path === "/api/community/feed") return route.fulfill({ json: { posts: [], next: null } });
     if (path === "/api/community/people") return route.fulfill({ json: { people: [], page: 1, hasNext: false } });
@@ -131,4 +135,22 @@ test("footer links clear Ask Stayblz AI", async ({ page }) => {
     });
     expect(overlap, `footer links clear Ask at ${width}`).toEqual([]);
   }
+});
+
+test("Canada stays clear of Ask Stayblz AI on Entries at 390", async ({ page }) => {
+  await install(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/stayblz-data");
+  const canada = page.getByRole("button", { name: "Canada", exact: true });
+  await expect(canada).toBeVisible();
+  await expect(page.locator(".ai-ask")).toBeVisible();
+  const overlap = await page.evaluate(() => {
+    const button = [...document.querySelectorAll("button")].find((node) => node.textContent?.trim() === "Canada")?.getBoundingClientRect();
+    const ask = document.querySelector(".ai-ask")?.getBoundingClientRect();
+    if (!button || !ask) return true;
+    return !(button.right < ask.left || button.left > ask.right || button.bottom < ask.top || button.top > ask.bottom);
+  });
+  expect(overlap, "Canada does not overlap Ask Stayblz AI at 390").toBeFalsy();
+  await canada.click();
+  await expect(canada).toHaveAttribute("aria-pressed", "false");
 });
