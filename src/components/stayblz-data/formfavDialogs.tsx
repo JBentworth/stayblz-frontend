@@ -187,27 +187,49 @@ export function RaceDialog({
                 <p className="sd-muted">
                   {label(data.results.status)} result{data.results.revised && " (revised)"}
                 </p>
-                <Table
-                  scroll
-                  head={["Fin", "#", "Runner", "Margin", "SP", "Jockey"]}
-                  rows={[...data.results.placings]
+                <div className="sd-result-table">
+                  <Table
+                    head={["Fin", "#", "Runner", "Margin", "SP", "Jockey"]}
+                    rows={[...data.results.placings]
+                      .sort((a, b) => (a.scratched ? 1 : 0) - (b.scratched ? 1 : 0) || (a.position ?? 99) - (b.position ?? 99))
+                      .map((p) => ({
+                        key: `${p.number}-${p.name}`,
+                        scratched: p.scratched,
+                        cells: [
+                          p.scratched ? "SCR" : (p.position ?? "—"),
+                          <SaddleTowel program={p.number} />,
+                          <>
+                            {runner(p.name)}
+                            <RunnerClaimTag race={form} runner={runnerPrice(p)} />
+                          </>,
+                          p.margin ?? "—",
+                          p.startingPrice !== null ? `$${p.startingPrice.toFixed(2)}` : "—",
+                          person("jockey", p.jockey),
+                        ],
+                      }))}
+                  />
+                </div>
+                <ol className="sd-result-cards">
+                  {[...data.results.placings]
                     .sort((a, b) => (a.scratched ? 1 : 0) - (b.scratched ? 1 : 0) || (a.position ?? 99) - (b.position ?? 99))
-                    .map((p) => ({
-                      key: `${p.number}-${p.name}`,
-                      scratched: p.scratched,
-                      cells: [
-                        p.scratched ? "SCR" : (p.position ?? "—"),
-                        <SaddleTowel program={p.number} />,
-                        <>
-                          {runner(p.name)}
-                          <RunnerClaimTag race={form} runner={runnerPrice(p)} />
-                        </>,
-                        p.margin ?? "—",
-                        p.startingPrice !== null ? `$${p.startingPrice.toFixed(2)}` : "—",
-                        person("jockey", p.jockey),
-                      ],
-                    }))}
-                />
+                    .map((p) => (
+                      <li key={`${p.number}-${p.name}`} className={p.scratched ? "is-scratched" : undefined}>
+                        <span className="sd-result-fin">{p.scratched ? "SCR" : (p.position ?? "—")}</span>
+                        <SaddleTowel program={p.number} />
+                        <div className="sd-result-who">
+                          <span>
+                            {runner(p.name)}
+                            <RunnerClaimTag race={form} runner={runnerPrice(p)} />
+                          </span>
+                          <small>
+                            {person("jockey", p.jockey)}
+                            {p.margin ? ` · ${p.margin}` : ""}
+                            {p.startingPrice !== null ? ` · $${p.startingPrice.toFixed(2)}` : ""}
+                          </small>
+                        </div>
+                      </li>
+                    ))}
+                </ol>
               </>
             ) : (
               <p className="sd-muted">No result yet.</p>

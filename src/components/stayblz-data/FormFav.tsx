@@ -122,8 +122,16 @@ function meetingWord(count: number) {
 /** A horse the API placed first. Nothing is filled in when that placing is missing. */
 type Winner = { name: string; jockey: string | null };
 
-function raceKey(date: string, code: string, country: string, slug: string, number: number) {
-  return `${date}|${code}|${country}|${slug}|${number}`;
+/** Meetings and the overview both name a country, but not always with the same spelling. */
+function countryKey(country: string | null | undefined) {
+  const value = (country ?? "").trim().toLowerCase();
+  if (value === "us" || value === "usa") return "us";
+  if (value === "ca" || value === "can") return "ca";
+  return value;
+}
+
+function raceKey(date: string, code: string, country: string | null | undefined, slug: string, number: number) {
+  return `${date}|${code}|${countryKey(country)}|${slug.trim().toLowerCase()}|${number}`;
 }
 
 function winnerFromPlacings(
@@ -268,6 +276,11 @@ function MeetingsView({
     }
     return [...dates].sort();
   }, [data, queryFrom, queryTo]);
+  // Today stays off the results strip until the overview has an official result for it.
+  // A failed overview still lists today, labeled, so a day is not hidden when the check could not run.
+  const todayHasResult = (overview.data?.results ?? []).some((race) => race.date === today);
+  const hideToday = resultsMode && !custom && !todayHasResult && !overview.error;
+  const resultDates = hideToday ? availableDates.filter((date) => date !== today) : availableDates;
   // Until the list arrives, show the window we asked for. Afterward, show only dates that have meetings.
   const displayFrom = !custom && data ? (availableDates[0] ?? today) : queryFrom;
   const displayTo = !custom && data ? (availableDates[availableDates.length - 1] ?? displayFrom) : queryTo;
@@ -275,14 +288,15 @@ function MeetingsView({
   const multiDay = displayFrom !== displayTo;
 
   const rawDay = params.get("day");
-  const pickedDay = resultsMode && isISODate(rawDay) && availableDates.includes(rawDay) ? rawDay : "";
+  const pickedDay = resultsMode && isISODate(rawDay) && resultDates.includes(rawDay) ? rawDay : "";
   const shown = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return (data?.meetings ?? []).filter((m) => {
+      if (hideToday && m.date === today) return false;
       if (pickedDay && m.date !== pickedDay) return false;
       return !q || (m.track ?? "").toLowerCase().includes(q);
     });
-  }, [data, filter, pickedDay]);
+  }, [data, filter, pickedDay, hideToday, today]);
   const groups = useMemo(() => {
     const grouped = groupByDate(shown);
     if (!resultsMode) return grouped;
@@ -333,12 +347,12 @@ function MeetingsView({
             </button>
           </div>
         </div>
-        {resultsMode && availableDates.length > 0 && (
+        {resultsMode && resultDates.length > 0 && (
           <div className="sd-ff-daystrip" role="group" aria-label="Result days">
             <button type="button" className="sd-ff-day-chip gx-glass" aria-pressed={!pickedDay} onClick={() => set({ day: "" })}>
               All days
             </button>
-            {[...availableDates].reverse().map((date) => (
+            {[...resultDates].reverse().map((date) => (
               <button
                 key={date}
                 type="button"
@@ -347,7 +361,7 @@ function MeetingsView({
                 aria-label={dateLabel(date)}
                 onClick={() => set({ day: date })}
               >
-                {chipLabel(date)}
+                {date === today ? "Today" : chipLabel(date)}
               </button>
             ))}
           </div>
@@ -441,9 +455,11 @@ function MeetingsView({
             )
           ) : (
             <section className="sd-list sd-ff-by-date" aria-label="Meetings by date">
-              <p className="sd-count" role="status">
-                {summary}
-              </p>
+              {groups.length > 1 && (
+                <p className="sd-count" role="status">
+                  {summary}
+                </p>
+              )}
               {groups.map((group) => {
                 const id = `ff-day-${group.date}`;
                 return (

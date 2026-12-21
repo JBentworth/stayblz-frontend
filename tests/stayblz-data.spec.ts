@@ -216,6 +216,23 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
               stakes: false,
               placings: [{ position: 1, name: "Bellarata", jockey: "Jett Newman", trainer: "Matthew Dunn" }],
             },
+            {
+              date: day,
+              code: "gallops",
+              timezone: "America/New_York",
+              track: "Woodbine",
+              slug: "woodbine",
+              // Overview can spell the country differently from the meeting list.
+              country: "CAN",
+              raceNumber: 1,
+              raceName: "Woodbine Maiden",
+              raceClass: "MAIDEN SPECIAL WEIGHT",
+              distance: "6f",
+              startTime: `${day}T18:00:00Z`,
+              runners: 10,
+              stakes: false,
+              placings: [{ position: 1, name: "Northern Dancer", jockey: "Avelino Gomez", trainer: null }],
+            },
           ]
         : [];
       return route.fulfill({
@@ -827,7 +844,9 @@ test("Results lists the recent week, shows the winner, and opens that race on it
   await page.getByRole("button", { name: "Results", exact: true }).click();
   await expect(page).toHaveURL(/mode=results/);
   await expect(page.locator(".sd-ff-day-head").last()).toContainText(longDay(shift(today(), -6)));
-  await expect(page.locator(".sd-ff-day-head").first()).toContainText(longDay(today()));
+  // Today has meetings in the mock, but no official result, so it is not offered as a results day.
+  await expect(page.locator(".sd-ff-day-head").first()).toContainText(longDay(shift(today(), -1)));
+  await expect(page.getByRole("button", { name: longDay(today()), exact: true })).toHaveCount(0);
   expect(requests.some((r) => r.includes("/meetings?") && r.includes(`from=${shift(today(), -6)}`) && r.includes(`to=${today()}`))).toBe(true);
   await expect(page.getByText("No results")).toHaveCount(0);
 
@@ -848,8 +867,10 @@ test("Results lists the recent week, shows the winner, and opens that race on it
   await expect(page).toHaveURL(new RegExp(`day=${yesterday}`));
   await expect(page.locator(".sd-ff-day")).toHaveCount(1);
   await expect(page.locator(".sd-ff-day-head")).toContainText(longDay(yesterday));
+  await expect(page.locator(".sd-count")).toHaveCount(0);
   const delMar = page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Del Mar" });
   await expect(delMar).toContainText("Won by Bellarata");
+  await expect(page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Woodbine" })).toContainText("Won by Northern Dancer");
   await delMar.click();
   await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).click();
   const dialog = page.getByRole("dialog");
@@ -857,6 +878,16 @@ test("Results lists the recent week, shows the winner, and opens that race on it
   await expect(dialog.getByText("Final result")).toBeVisible();
   await expect(dialog.getByRole("row").nth(1)).toContainText("Bellarata");
   await expect(dialog.getByText("First-Up Specialist")).toHaveCount(0);
+  for (const width of [390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    const card = dialog.locator(".sd-result-cards li").filter({ hasText: "Bellarata" });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Jett Newman");
+    await expect(card).toContainText("$2.60");
+    const box = await card.boundingBox();
+    const sheet = await dialog.boundingBox();
+    expect(box && sheet && box.x >= sheet.x - 1 && box.x + box.width <= sheet.x + sheet.width + 1, `result fits ${width}`).toBe(true);
+  }
   await page.keyboard.press("Escape");
 
   await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Mohawk" }).click();

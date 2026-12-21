@@ -71,9 +71,19 @@
 .sd-muted { margin: 0; color: var(--gx-muted); font-size: 0.86rem; }
 
 .sd-table-wrap { overflow-x: auto; border: 1px solid var(--gx-border); border-radius: 12px; }
-.sd-table-wrap.is-scroll .sd-table { min-width: 520px; }
-.sd-table-wrap.is-scroll .sd-table th,
-.sd-table-wrap.is-scroll .sd-table td { white-space: nowrap; overflow-wrap: normal; }
+.sd-result-cards { display: none; margin: 0; padding: 0; list-style: none; border: 1px solid var(--gx-border); border-radius: 12px; }
+.sd-result-cards li { display: grid; grid-template-columns: 28px 28px minmax(0, 1fr); gap: 8px; align-items: center; min-width: 0; padding: 8px 10px; border-bottom: 1px solid var(--gx-border); }
+.sd-result-cards li:last-child { border-bottom: 0; }
+.sd-result-cards li.is-scratched { color: var(--gx-muted); }
+.sd-result-fin { font-weight: 750; font-variant-numeric: tabular-nums; }
+.sd-result-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sd-result-who .sd-runner, .sd-result-who strong { font-weight: 750; overflow-wrap: anywhere; }
+.sd-result-who small { color: var(--gx-muted); font-size: 0.78rem; overflow-wrap: anywhere; }
+.sd-result-who .cm-link { min-height: 0; }
+@media (max-width: 560px) {
+  .sd-result-table { display: none; }
+  .sd-result-cards { display: block; }
+}
 .sd-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 .sd-table th, .sd-table td { padding: 8px 10px; text-align: left; white-space: normal; overflow-wrap: anywhere; border-bottom: 1px solid var(--gx-border); }
 .sd-table td:has(.gx-towel) { height: 44px; }
@@ -104,6 +114,11 @@
 .sd-ff-toolbar .cm-seg { min-width: 0; }
 .sd-ff-grid { align-items: start; }
 .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 148px); }
+@media (max-width: 900px) {
+  /* Last race rows and briefing buttons can scroll above the Ask Stayblz AI button. */
+  .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 176px); }
+  .sd-ff-race { scroll-margin-bottom: calc(var(--gx-tabbar-space, 0px) + 72px); }
+}
 .sd-num { font-variant-numeric: tabular-nums; }
 .sd-micro {
   margin: 0;
