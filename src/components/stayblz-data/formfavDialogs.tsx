@@ -30,12 +30,14 @@ export function RaceDialog({
   onClose,
   onStats,
   onHorse,
+  highlightName,
 }: {
   where: RaceWhere;
   onClose: () => void;
   onStats: (t: StatsTarget) => void;
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
   onHorse?: (horse: HorseOpen) => void;
+  highlightName?: string | null;
 }) {
   const { data, error, retry } = useDetail(() => formFav.race(where));
   const [view, setView] = useState<RaceView>("form");
@@ -147,7 +149,7 @@ export function RaceDialog({
           </nav>
 
           {view === "form" && (
-            <RunnerCards runners={form.runners} race={form} currency={money?.currency ?? "USD"} nameOf={runner} person={person} />
+            <RunnerCards runners={form.runners} race={form} currency={money?.currency ?? "USD"} nameOf={runner} person={person} highlightName={highlightName} />
           )}
 
           {view === "predictions" &&

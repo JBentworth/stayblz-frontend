@@ -816,7 +816,7 @@ export default function StayblzTV() {
           )}
         </section>
         {live && !watching && current && current.id !== FEATURED ? (
-          <TodayCard track={current.track || current.name} title={current.title} />
+          <TodayCard track={current.track || current.name} title={current.title} race={Number(params.get("race")) || null} horseName={params.get("highlight")} />
         ) : null}
         </div>
 

@@ -285,7 +285,7 @@ export function NotificationBell() {
             <ul className="nt-panel-list" aria-label="Recent notifications">
               {bell.map((a) => (
                 <li key={a.id}>
-                  <button type="button" className={`nt-panel-row${a.read ? "" : " is-unread"}`} onClick={() => openAlert(a)}>
+                  <button type="button" className={`nt-panel-row${a.read ? "" : " is-unread"}${a.alertKind === "race_tune_in" ? " is-tune-in" : ""}`} onClick={() => openAlert(a)}>
                     <AlertFace alert={a} size="sm" />
                     <span>
                       <strong>{a.title}</strong>

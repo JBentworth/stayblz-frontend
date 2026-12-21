@@ -55,6 +55,8 @@ export type FeatureFlags = {
   googleSignIn: boolean;
   /** Device passkeys. On only when /api/features sends passkeys true. A missing key stays off. */
   passkeys: boolean;
+  /** Tune-in alerts. On only when /api/features sends raceTuneIn true (the API sets that only if FEATURE_RACE_TUNE_IN is exactly "on"). */
+  raceTuneIn: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -88,6 +90,7 @@ const OFF: FeatureFlags = {
   sms: false,
   googleSignIn: false,
   passkeys: false,
+  raceTuneIn: false,
 };
 
 function flagOn(value: unknown) {

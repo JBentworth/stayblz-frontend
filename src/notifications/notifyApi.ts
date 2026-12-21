@@ -70,8 +70,8 @@ export type ChatAlertKind =
   | "marketplace"
   | "news"
   | (string & {});
-export type RacingAlertKind = "race_entry" | "race_scratch" | "race_result" | "workout" | "race_change";
-export const RACING_ALERT_KINDS: readonly string[] = ["race_entry", "race_scratch", "race_result", "workout", "race_change"];
+export type RacingAlertKind = "race_entry" | "race_scratch" | "race_result" | "workout" | "race_change" | "race_tune_in";
+export const RACING_ALERT_KINDS: readonly string[] = ["race_entry", "race_scratch", "race_result", "workout", "race_change", "race_tune_in"];
 export const isRacingAlert = (kind: string): kind is RacingAlertKind => RACING_ALERT_KINDS.includes(kind);
 /** Stayblz Chat's own kinds: worded by the app from the message. Every other kind is worded by the server. */
 export const CHAT_ALERT_KINDS: readonly string[] = [

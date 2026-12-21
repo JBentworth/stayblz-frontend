@@ -39,7 +39,7 @@ function pedigree(sire: string | null, dam: string | null) {
 }
 
 /** Today's Entries & Results card for the live track. Hidden when that track has no meeting on file. */
-export default function TodayCard({ track, title }: { track: string; title?: string | null }) {
+export default function TodayCard({ track, title, race, horseName }: { track: string; title?: string | null; race?: number | null; horseName?: string | null }) {
   const day = todayISO();
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [raceNo, setRaceNo] = useState<number | null>(null);
@@ -60,14 +60,19 @@ export default function TodayCard({ track, title }: { track: string; title?: str
         const hits = (body.meetings ?? []).filter((row) => row.date === day && meetingMatches(row, track) && row.races.length > 0);
         const picked = hits.sort((a, b) => b.races.length - a.races.length)[0] ?? null;
         setMeeting(picked);
-        setRaceNo(picked ? defaultRaceNumber(picked.races) : null);
+        const wanted = race && picked?.races.some((row) => row.number === race) ? race : picked ? defaultRaceNumber(picked.races) : null;
+        setRaceNo(wanted);
       })
       .catch(() => {
         if (!controller.signal.aborted) setMeeting(null);
       });
     return () => controller.abort();
-  }, [day, track]);
+  }, [day, track, race]);
 
+  useEffect(() => {
+    if (!horseName) return;
+    document.querySelector(".tvg-today-runners li.is-followed")?.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [horseName, detail]);
   const selected = meeting?.races.find((race) => race.number === raceNo) ?? null;
   const where = meeting && raceNo != null ? raceWhere(meeting, raceNo) : null;
   const horseCode: IndexCode | null = meeting?.raceCode === "gallops" || meeting?.raceCode === "harness" ? meeting.raceCode : null;
@@ -173,8 +178,9 @@ export default function TodayCard({ track, title }: { track: string; title?: str
               const connections = [card.jockey || runner.jockey, card.trainer || runner.trainer].filter(Boolean).join(" · ");
               const ml = morningLineLabel(card.odds);
               const form = card.form || runner.form;
+              const followed = !!horseName && (name ?? "").trim().toLowerCase() === horseName.trim().toLowerCase();
               return (
-                <li key={`${card.number ?? runner.number ?? index}-${name ?? "runner"}`} className={runner.scratched ? "is-out" : undefined}>
+                <li key={`${card.number ?? runner.number ?? index}-${name ?? "runner"}`} className={`${runner.scratched ? "is-out" : ""}${followed ? " is-followed" : ""}`.trim() || undefined}>
                   <SaddleTowel program={card.number ?? runner.number} />
                   <div className="tvg-today-horse">
                     {name && horseCode ? (
@@ -186,6 +192,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
                         }
                       >
                         {name}
+                        {followed ? <span className="sd-eq-follow">Your horse</span> : null}
                       </button>
                     ) : (
                       <strong>{name ?? "—"}</strong>
@@ -248,6 +255,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
             setOpenRace(false);
             openHorse(next.name, next.card ?? factsFor(next.name));
           }}
+          highlightName={horseName}
         />
       ) : null}
       {horse ? (

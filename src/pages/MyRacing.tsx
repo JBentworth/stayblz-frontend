@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import NotesPanel from "../components/my-racing/NotesPanel";
 import PreferencesPanel from "../components/my-racing/PreferencesPanel";
 import VirtualStayblz from "../components/virtual/VirtualStayblz";
+import TuneInPanel from "../components/my-racing/TuneInPanel";
 import "../components/overview/overview.css";
 import "../components/my-racing/my-racing.css";
 import "../components/my-racing/my-racing-glass.css";
@@ -69,6 +70,8 @@ export default function MyRacing() {
           <UserIcon /> My account <Arrow />
         </Link>
       </header>
+
+      <TuneInPanel />
 
       {/* ---------- Section tabs ---------- */}
       <nav className="mrg-tabs" aria-label="My racing sections">
