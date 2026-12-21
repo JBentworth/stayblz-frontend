@@ -174,8 +174,9 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       }
       if (horse.key === "truge") {
         const third = sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) });
-        await expect(third.locator("p").first()).toHaveText(/GRECIAN VICTORY/i);
-        await expect(third.locator("p").first()).not.toHaveText(/^\s*3rd dam/i);
+        const thirdCopy = third.locator("p:not(.sc-section-prov)").first();
+        await expect(thirdCopy).toHaveText(/GRECIAN VICTORY/i);
+        await expect(thirdCopy).not.toHaveText(/^\s*3rd dam/i);
         const sireSource = sheet.locator("#catalog-sources li", { hasText: "Kentucky October Yearlings Hip 945" });
         await expect(sireSource).toHaveCount(1);
         const sireLabel = (await sireSource.innerText()).replace(/\s+/g, " ");
@@ -218,7 +219,7 @@ test("live catalog pages render the generated sheet, sales history, and the phon
         const sourceLine = await sheet.locator(".sc-sources li").first().boundingBox();
         expect(sourceLine && sourceLine.height).toBeGreaterThan(12);
         if (horse.key === "truge") {
-          const mark = await sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) }).locator("p").first().evaluate((node) => {
+          const mark = await sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) }).locator("p:not(.sc-section-prov)").first().evaluate((node) => {
             const sup = node.querySelector("sup");
             const range = document.createRange();
             range.selectNodeContents(node);
