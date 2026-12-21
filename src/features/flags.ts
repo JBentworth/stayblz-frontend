@@ -57,6 +57,8 @@ export type FeatureFlags = {
   googleSignIn: boolean;
   /** Device passkeys. On only when /api/features sends passkeys true. A missing key stays off. */
   passkeys: boolean;
+  /** Claim Game track trainers. On only when /api/features sends claimGameTrackTrainers true. A missing key stays off. */
+  claimGameTrackTrainers: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -91,6 +93,7 @@ const OFF: FeatureFlags = {
   sms: false,
   googleSignIn: false,
   passkeys: false,
+  claimGameTrackTrainers: false,
 };
 
 function flagOn(value: unknown) {

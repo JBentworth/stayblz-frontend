@@ -2,7 +2,11 @@
 
 ## Built catalog sibling pages and confidence
 
-Added 2026-12-21 on `cursor/horse-catalog-page-6d98`. A built-catalog search shows the horse's own page, or a page rebuilt from a sibling that shares the dam or sire. Misses, conflicts, and withheld pages stay in the app and do not list official catalogs. Every built page includes "Verify this information at your own risk." Medium or Low confidence shows when the page is not a checked own page. There is no schema in this app. To take this down, revert the frontend change. Name-only sibling rebuilds also need the API flag `FEATURE_CATALOG_SIRE_DAM_BLOCKS` exactly `on`.
+Added 2026-12-21 on `cursor/horse-catalog-page-6d98`, then merged with main `fd699a1f354a2da31ff66aa76596d851b9c0ff97`. A built-catalog search shows the horse's own page, or a page rebuilt from a sibling that shares the dam or sire. Misses, conflicts, and withheld pages stay in the app and do not list official catalogs. Every built page includes "Verify this information at your own risk." Medium or Low confidence shows when the page is not a checked own page. Claim Game track trainers from main stay. There is no schema in this app. To take this down, revert the frontend change. Name-only sibling rebuilds also need the API flag `FEATURE_CATALOG_SIRE_DAM_BLOCKS` exactly `on`.
+
+## Claim Game track trainers
+
+Added 2026-12-21 on top of main `320d76744aebcae838e3bdc8182ed2f403595b6a`. Claim Game pick cards and My Targets can show a collapsed Trainers at [track] (count) section with a chevron. Expanding it lists trainers stored for that track in a scrolling box. If no listed trainer has a stored contact, one line says contact info is not on file. Belmont Park links `https://www.nyra.com/belmont/`. Mahoning Valley links `https://www.pennentertainment.com/hollywood-mahoning/`. The section stays hidden unless `/api/features` sends `claimGameTrackTrainers` true, which the API sets only when `FEATURE_CLAIM_GAME_TRACK_TRAINERS` is exactly `on`. Signed-out visitors cannot read the trainer route. There is no schema. To take it down, turn that flag off or revert this pull request. Main before this update is `320d76744aebcae838e3bdc8182ed2f403595b6a`.
 
 ## Stayblz TV spacing, side panel, and Live now placeholder
 

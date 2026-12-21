@@ -145,6 +145,16 @@ export const claimApi = {
       throw error;
     }
   },
+  trackTrainers: async (track: string) => {
+    const name = track.trim();
+    if (!name) return null;
+    try {
+      return await api.get<unknown>(`/api/claim-game/track-trainers?track=${encodeURIComponent(name)}`);
+    } catch (error) {
+      if (isMissingRoute(error)) return null;
+      throw error;
+    }
+  },
   profile: async (): Promise<ScoutingProfile | null> => parseProfile(await api.get<unknown>("/api/claim-game/profile")),
   saveProfile: async (filters: Filters): Promise<ScoutingProfile | null> => parseProfile(await api.put<unknown>("/api/claim-game/profile", profileBody(filters))),
   watchlist: async (): Promise<WatchItem[] | null> => parseWatchlist(await api.get<unknown>("/api/claim-game/watchlist")),
