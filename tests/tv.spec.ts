@@ -469,7 +469,8 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
   await expect(page.locator(".tvg-bar-title")).toHaveText("Los Alamitos · Race 4");
   await expect(side.locator(".tvg-now")).toHaveCount(0);
   await expect(side).not.toContainText("Los Alamitos · Race 4");
-  await expect(side.getByRole("link", { name: "See Updates" })).toBeVisible();
+  await expect(side.getByRole("link", { name: "See Updates" })).toHaveCount(0);
+  await expect(side.locator(".tvg-side-foot")).toHaveCount(0);
 
   // The Live now section sits above Replays, one card per live track.
   const liveNow = page.getByRole("region", { name: "Live now" });
@@ -520,6 +521,7 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
     const viewers = (await alamitos.locator(".tvg-live-viewers").boundingBox())!;
     const titleBox = (await alamitos.locator("strong").boundingBox())!;
     expect(titleBox.x + titleBox.width, `Los Alamitos title stays clear of viewers at ${width}px`).toBeLessThanOrEqual(viewers.x + 1);
+    await expect(page.getByRole("complementary", { name: "On air" }).getByRole("link", { name: "See Updates" })).toHaveCount(0);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(liveNow.locator(".tvg-brand-poster").first()).toContainText("Los Alamitos");
@@ -733,6 +735,7 @@ test("phone 390px: title, replay filters, top tracks, and tabs stay fully readab
       expect(await text.evaluate((node) => node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1), await text.innerText()).toBeTruthy();
     }
     await expect(card.locator(".wk-brand strong")).toHaveText(index === 0 ? "Los Alamitos Race Course" : "Red Shores");
+    await expect(card.locator(".wk-brand b")).toHaveText("STAYBLZ.");
   }
 
   await page.goto("/tv?yt=all&tab=replays");

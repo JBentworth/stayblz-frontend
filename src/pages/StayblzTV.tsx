@@ -963,11 +963,13 @@ export default function StayblzTV() {
               </p>
             )
           )}
-          <div className="tvg-side-foot">
-            <Link className="tvg-btn" to="/updates">
-              See Updates
-            </Link>
-          </div>
+          {!live && (
+            <div className="tvg-side-foot">
+              <Link className="tvg-btn" to="/updates">
+                See Updates
+              </Link>
+            </div>
+          )}
           </>
           )}
         </aside>
