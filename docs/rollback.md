@@ -24,6 +24,10 @@ Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c60
 
 Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The Race Briefing context line shows the race number once, including when Virtual Stayblz or another entry point sends `Race 8` as the race name. While the briefing is running, the panel says it is writing the briefing. A timeout or empty answer keeps the failure on screen and offers Try again without starting a second request while one is still in flight. Breeding & Family uses a glass button instead of a native disclosure. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
 
+## Claim Game long claim badge layout
+
+Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. A Claim Game pick card keeps the claim badge under the horse name, breeding, and pedigree at every width. A long optional-claiming label no longer squeezes those lines into a one-word column, and cards in a row stay the same height. When that badge wraps, `(OPTIONAL CLAIMING)` stays on the next line. The race line wraps on whole pieces and does not leave a `·` at the start or end of a line. My Scout Rules and the Stayblz TV horse popup from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
+
 ## Horse popup race-history wrap
 
 Added 2026-12-20 on top of `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`. Race-history titles keep the race number with the word Race, and a trainer name stays together when it fits. Jockey names stay as stored. There is no schema. To take it down, revert this update. The previous popup commit is `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`.
