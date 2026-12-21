@@ -4,6 +4,10 @@
 
 Added 2026-12-21. `/h/:id` shows the wide horse profile only when `GET /api/features` sends `horseProfile: true`. The API sets that only when `FEATURE_HORSE_PROFILE` is exactly `on`. A missing key keeps the current narrow preview. The same wide page is used for every `/h/:id` horse. Header stats follow stored finished starts. A scratch stays in race history as Scratched and is not counted as a start. Race history merges the same date, folded track, and race number. Claiming value is a short labeled summary. A race row shows a play button only when a stored single-race replay or chapter clip exists. Empty sales, workout, photo, and replay sections stay hidden. There is no schema in this app. To take the wide page down, turn `FEATURE_HORSE_PROFILE` off on the API or revert this pull request.
 
+## Claim Game long claim badge layout
+
+Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. A Claim Game pick card keeps the claim badge under the horse name, breeding, and pedigree at every width. A long optional-claiming label no longer squeezes those lines into a one-word column, and cards in a row stay the same height. When that badge wraps, `(OPTIONAL CLAIMING)` stays on the next line. The race line wraps on whole pieces and does not leave a `·` at the start or end of a line. My Scout Rules and the Stayblz TV horse popup from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
+
 ## Horse popup race-history wrap
 
 Added 2026-12-20 on top of `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`. Race-history titles keep the race number with the word Race, and a trainer name stays together when it fits. Jockey names stay as stored. There is no schema. To take it down, revert this update. The previous popup commit is `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`.
