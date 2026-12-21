@@ -150,26 +150,71 @@
   .tvg-side { order: 2; }
   .tvg-today { order: 3; }
 }
+html:has(.tvg) {
+  --tv-header-clear: calc(var(--gx-gap, 14px) + var(--gx-header-h, 64px) + 12px);
+  scroll-padding-top: var(--tv-header-clear);
+}
+.tvg-live-now,
+.tvg-live-now h2,
+.tvg-live-now p,
+.tvg-replays,
+.tvg-section-head,
+.tvg-chip.is-yt,
+.tvg-today-actions,
+.tvg-tabs,
+.gx-shell:has(.tvg) .gx-footer {
+  scroll-margin-top: var(--tv-header-clear, 90px);
+}
+.gx-shell:has(.tvg)::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--tv-header-clear, 90px);
+  background: var(--gx-bg-solid, #f7f9fc);
+  z-index: 39;
+  pointer-events: none;
+}
+.gx-shell:has(.tvg) .gx-header,
+.gx-shell:has(.tvg) .gx-header.is-scrolled {
+  background: var(--gx-surface-solid, #ffffff);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.gx-shell:has(.tvg) .tvg-tabs {
+  top: var(--tv-header-clear, 90px);
+  background: var(--gx-surface-solid, #ffffff);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.gx-shell:has(.tvg) .gx-main {
+  padding-bottom: 200px;
+}
 @media (max-width: 900px) {
   html:has(.tvg) {
-    scroll-padding-top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + 88px);
+    --tv-header-clear: calc(8px + env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + 28px);
+    scroll-padding-top: var(--tv-header-clear);
   }
   .tvg-live-now,
   .tvg-live-now h2,
   .tvg-live-now p,
   .tvg-replays,
   .tvg-section-head,
-  .tvg-chip.is-yt {
-    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + 88px);
+  .tvg-chip.is-yt,
+  .tvg-today-actions,
+  .tvg-tabs,
+  .gx-shell:has(.tvg) .gx-footer {
+    scroll-margin-top: var(--tv-header-clear);
   }
-  .gx-shell:has(.tvg) .gx-header {
-    background: var(--gx-surface-solid, var(--gx-bg-solid, #fff));
+  .gx-shell:has(.tvg)::before {
+    height: var(--tv-header-clear);
+  }
+  .gx-shell:has(.tvg) .tvg-tabs {
+    top: var(--tv-header-clear);
   }
   .gx-shell:has(.tvg) .gx-main {
-    padding-bottom: calc(var(--gx-tabbar-h, 66px) + env(safe-area-inset-bottom, 0px) + var(--gx-tabbar-bottom, 8px) + 28px);
-  }
-  .tvg {
-    padding-bottom: calc(var(--gx-tabbar-h, 66px) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 200px);
   }
   .tvg-today-runners li:last-child,
   .tvg-today-actions {

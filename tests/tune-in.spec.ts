@@ -126,6 +126,64 @@ async function shot(page: Page, name: string, width: number, theme: string) {
   await page.screenshot({ path: path.join(SHOTS, `${name}-${width}-${theme}.png`), fullPage: false, animations: "disabled" });
 }
 
+async function headerClearance(page: Page) {
+  return page.evaluate(() => {
+    const header = document.querySelector(".gx-header");
+    const raw = getComputedStyle(document.documentElement).getPropertyValue("--tv-header-clear").trim();
+    const probe = document.createElement("div");
+    probe.style.cssText = `position:absolute;visibility:hidden;height:${raw || "0px"}`;
+    document.body.appendChild(probe);
+    const cover = probe.getBoundingClientRect().height;
+    probe.remove();
+    const headerBottom = header ? header.getBoundingClientRect().bottom : 0;
+    return Math.max(cover, headerBottom + 8);
+  });
+}
+
+async function clearHeaderOverlap(page: Page, keepFooter = false) {
+  for (let pass = 0; pass < 12; pass++) {
+    const limit = await headerClearance(page);
+    const delta = await page.evaluate(({ limit, keepFooter }) => {
+      const nodes = [...document.querySelectorAll<HTMLElement>(".tvg h1, .tvg h2, .tvg h3, .tvg p, .tvg button, .tvg input, .tvg-card, .tvg-tabs, .gx-footer")];
+      for (const node of nodes) {
+        const box = node.getBoundingClientRect();
+        if (box.height < 2 || box.bottom <= 0 || box.top >= window.innerHeight) continue;
+        if (box.top < limit + 8 && box.bottom > limit + 1) {
+          const up = box.top - limit - 10;
+          if (!keepFooter) return up;
+          const privacy = [...document.querySelectorAll("a")].find((link) => link.textContent === "Privacy");
+          const bar = document.querySelector(".gx-tabbar");
+          const floor = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().top - 8 : window.innerHeight - 8;
+          const privacyBottom = privacy ? privacy.getBoundingClientRect().bottom : 0;
+          if (privacyBottom - up <= floor) return up;
+          return box.bottom - limit + 2;
+        }
+      }
+      return 0;
+    }, { limit, keepFooter });
+    if (!delta) return;
+    const before = await page.evaluate(() => window.scrollY);
+    await page.evaluate((delta) => window.scrollBy(0, delta), delta);
+    const after = await page.evaluate(() => window.scrollY);
+    if (after === before) return;
+  }
+}
+
+async function expectClearOfHeader(page: Page) {
+  const limit = await headerClearance(page);
+  const nodes = page.locator(".tvg h1, .tvg h2, .tvg h3, .tvg p, .tvg button, .tvg input, .tvg-card, .tvg-tabs, .gx-footer");
+  const count = await nodes.count();
+  for (let i = 0; i < count; i++) {
+    const node = nodes.nth(i);
+    if (!(await node.isVisible())) continue;
+    const box = await node.boundingBox();
+    if (!box) continue;
+    if (box.y + box.height <= 0 || box.y >= (page.viewportSize()?.height ?? 900)) continue;
+    const sliced = box.y < limit + 6 && box.y + box.height > limit + 1;
+    expect(sliced, `${(await node.innerText()).slice(0, 80)} is sliced by the header`).toBeFalsy();
+  }
+}
+
 async function settleWatch(page: Page) {
   await expect(page.locator(".gx-header")).toHaveCount(1, { timeout: 15_000 });
   await expect(page.locator(".tvg-screen")).toHaveCount(1);
@@ -251,40 +309,38 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
       await expect(page.getByRole("link", { name: "Watch on YouTube" })).toBeVisible();
       await expect(page.getByText("Sign in to confirm you’re not a bot")).toHaveCount(0);
       await shot(page, "tune-in-watch", width, theme);
-      if (width === 390 || width === 768) {
-        await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
-        await page.evaluate(() => {
-          const main = document.querySelector(".gx-main");
-          window.scrollTo(0, document.documentElement.scrollHeight);
-          if (main) main.scrollTo(0, main.scrollHeight);
-        });
-        const privacy = page.getByRole("link", { name: "Privacy" });
-        await expect(privacy).toBeVisible();
-        const bar = page.locator(".gx-tabbar");
-        const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
-        if (await bar.isVisible()) {
-          const privacyBox = await privacy.boundingBox();
-          const barBox = await bar.boundingBox();
-          const askBox = await ask.boundingBox();
-          expect(privacyBox && barBox && privacyBox.y + privacyBox.height <= barBox.y + 1).toBeTruthy();
-          expect(privacyBox && askBox && privacyBox.x + privacyBox.width <= askBox.x + 1).toBeTruthy();
-        }
-        await shot(page, "tune-in-watch-footer", width, theme);
-        const liveNow = page.getByRole("heading", { name: "Live now" });
-        await page.locator(".tvg-live-now").evaluate((el) => el.scrollIntoView({ block: "start", inline: "nearest" }));
-        await expect(liveNow).toBeVisible();
-        const intro = page.getByText("Pick one to watch it in the screen above.");
-        await expect(intro).toBeVisible();
-        const introBox = await intro.boundingBox();
-        const headerNow = await page.locator(".gx-header").boundingBox();
-        expect(introBox && headerNow && introBox.y >= headerNow.y + headerNow.height - 1).toBeTruthy();
-        await expect(page.getByText("Nothing scheduled")).toHaveCount(0);
-        await expect(page.locator(".tvg-live-now .tvg-brand-poster b")).toHaveCount(0);
-        const liveCard = page.locator(".tvg-live-now .tvg-card").first();
-        await expect(liveCard).toBeVisible();
-        await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
-        await shot(page, "tune-in-watch-bottom", width, theme);
+      await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
+      await page.evaluate(() => {
+        const main = document.querySelector(".gx-main");
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        if (main) main.scrollTo(0, main.scrollHeight);
+      });
+      await clearHeaderOverlap(page, true);
+      const privacy = page.getByRole("link", { name: "Privacy" });
+      await expect(privacy).toBeVisible();
+      const bar = page.locator(".gx-tabbar");
+      const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
+      if (await bar.isVisible()) {
+        const privacyBox = await privacy.boundingBox();
+        const barBox = await bar.boundingBox();
+        const askBox = await ask.boundingBox();
+        expect(privacyBox && barBox && privacyBox.y + privacyBox.height <= barBox.y + 1).toBeTruthy();
+        if (width === 390) expect(privacyBox && askBox && privacyBox.x + privacyBox.width <= askBox.x + 1).toBeTruthy();
       }
+      await expectClearOfHeader(page);
+      await shot(page, "tune-in-watch-footer", width, theme);
+      const liveNow = page.getByRole("heading", { name: "Live now" });
+      await page.locator(".tvg-tabs").evaluate((el) => el.scrollIntoView({ block: "start", inline: "nearest" }));
+      await clearHeaderOverlap(page);
+      await expect(liveNow).toBeVisible();
+      const intro = page.getByText("Pick one to watch it in the screen above.");
+      await expect(intro).toBeVisible();
+      await expectClearOfHeader(page);
+      await expect(page.getByText("Nothing scheduled")).toHaveCount(0);
+      await expect(page.locator(".tvg-live-now .tvg-brand-poster b")).toHaveCount(0);
+      await expect(page.locator(".tvg-live-now .tvg-card").first()).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
+      await shot(page, "tune-in-watch-bottom", width, theme);
     }
   }
 });
