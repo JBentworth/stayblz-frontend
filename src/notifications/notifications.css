@@ -472,6 +472,55 @@
   font-size: 14.5px;
   animation: nt-drop 0.2s var(--gx-ease, ease-out) both;
 }
+.nt-sms {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  padding-bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+}
+.nt-sms-field {
+  display: grid;
+  gap: 6px;
+  max-width: 280px;
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.nt-sms-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: var(--gx-field-strong, var(--gx-field));
+  color: var(--gx-text);
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+}
+.nt-sms-types {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.nt-sms-types legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.nt-sms-hint {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--gx-muted, var(--ink-soft));
+}
+.nt-sms-hint a {
+  color: var(--gx-accent);
+  font-weight: 650;
+}
+.mr-service-status .nt-sms-hint {
+  margin-top: 4px;
+}
 
 /* ————— Stayblz Paddock: incoming call (PaddockAlerts.tsx) ————— */
 .nt-calls {
