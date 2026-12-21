@@ -962,7 +962,7 @@ export function siblingCatalogLabel(page: StayblzBuiltPage): string {
   if (!sibling) return "";
   const shared = /maternal|same dam|half sibling/i.test(sibling.relative) && dam ? `same dam ${dam}` : sire ? `same sire ${sire}` : dam ? `same dam ${dam}` : "";
   const name = sibling.relative.split("·")[0]?.trim() || sibling.relative;
-  return ["Built from a sibling's catalog page", name, shared].filter(Boolean).join(": ").replace(": ", ": ");
+  return ["Built from a sibling's catalog page", name, shared].filter(Boolean).join(": ");
 }
 
 /** The links a reader can open when Stayblz will not print the pedigree. */
