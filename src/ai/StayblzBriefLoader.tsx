@@ -11,17 +11,21 @@ export default function StayblzBriefLoader({
   compact = false,
   leaving = false,
   waitRef,
+  label,
 }: {
   compact?: boolean;
   leaving?: boolean;
   waitRef?: Ref<HTMLDivElement>;
+  /** Status line. Omit this to cycle the race-briefing steps. */
+  label?: string;
 }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
+    if (label) return;
     const timer = window.setInterval(() => setStep((value) => Math.min(value + 1, BRIEF_STEPS.length - 1)), 1000);
     return () => window.clearInterval(timer);
-  }, []);
-  const label = compact ? "Building your race briefing…" : BRIEF_STEPS[step];
+  }, [label]);
+  const text = label || (compact ? "Building your race briefing…" : BRIEF_STEPS[step]);
   return (
     <div
       ref={waitRef}
@@ -36,7 +40,7 @@ export default function StayblzBriefLoader({
           <StayblzCrest className="ai-brief-crest" />
         </span>
         <div className="ai-brief-wait-copy">
-          <p className="ai-brief-step" key={label}>{label}</p>
+          <p className="ai-brief-step" key={text}>{text}</p>
           {compact ? null : <span className="ai-brief-shimmer" aria-hidden="true" />}
         </div>
       </div>

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
+import StayblzBriefLoader from "../ai/StayblzBriefLoader";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import PickCard from "./PickCard";
 import TrackTrainers from "./TrackTrainers";
@@ -106,6 +107,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [openNotes, setOpenNotes] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [nearOpen, setNearOpen] = useState(false);
+  const loadGen = useRef(0);
 
   function withPicks(list: WatchItem[] | null): WatchItem[] | null {
     if (!list) return list;
@@ -125,10 +127,12 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   async function loadPicks(nextRules: ScoutRules) {
+    const gen = ++loadGen.current;
     setLoading(true);
     setError("");
     try {
       const weekly = await claimApi.picks(20, nextRules);
+      if (gen !== loadGen.current) return;
       if (!weekly) {
         setPicks(null);
         setBoard(blankBoard([]));
@@ -137,6 +141,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       setPicks(weekly);
       setBoard(boardFromWeekly(weekly, nextRules));
     } catch (reason: unknown) {
+      if (gen !== loadGen.current) return;
       const href = paymentRequired(reason);
       if (href) {
         onPayment(href);
@@ -144,7 +149,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       }
       setError(reason instanceof Error ? reason.message : "This week's picks could not be loaded.");
     } finally {
-      setLoading(false);
+      if (gen === loadGen.current) setLoading(false);
     }
   }
 
@@ -312,7 +317,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const nearMisses: RankedPick[] = board.nearMisses ?? [];
   const rulesOn = scoutRulesActive(rules);
   const ruleChips = activeRuleChips(rules);
-  const matchCount = rulesOn ? (board.exactCount ?? rows.length) : rows.length;
+  const matchCount = rows.length;
   const updated = picks?.updatedAt ? publishedLabel(picks.updatedAt) : "";
   const range = weekLabel(picks);
 
@@ -454,7 +459,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
           )}
         </section>
       ) : loading ? (
-        <p className="cg-status" role="status">Loading this week's picks…</p>
+        <StayblzBriefLoader label="Loading this week's picks…" />
       ) : error ? (
         <p className="cg-copy" role="alert">{error}</p>
       ) : (
@@ -486,7 +491,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
 
           {rows.length === 0 ? (
             <section className="cg-empty gx-glass">
-              <h3>{rulesOn ? "0 match your rules" : "No picks published yet"}</h3>
+              <h3>{rulesOn ? matchCountLabel(matchCount) : "No picks published yet"}</h3>
               <p className="cg-copy">
                 {rulesOn
                   ? "No horse on this week's board matches every Scout Rule. Reset the rules to see the full list."
