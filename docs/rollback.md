@@ -2,7 +2,11 @@
 
 ## Claim Game track trainers
 
-Added 2026-12-21 on top of main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. Claim Game pick cards and My Targets can show a collapsed Trainers at [track] (count) section with a chevron. Expanding it lists trainers stored for that track in a scrolling box. If no listed trainer has a stored contact, one line says contact info is not on file. Belmont Park links `https://www.nyra.com/belmont/`. Mahoning Valley links `https://www.pennentertainment.com/hollywood-mahoning/`. The section stays hidden unless `/api/features` sends `claimGameTrackTrainers` true, which the API sets only when `FEATURE_CLAIM_GAME_TRACK_TRAINERS` is exactly `on`. Signed-out visitors cannot read the trainer route. There is no schema. To take it down, turn that flag off or revert this pull request. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
+Added 2026-12-21 on top of main `66b502eda26e79456edd4847aa6167cd019b3ed5`. Claim Game pick cards and My Targets can show a collapsed Trainers at [track] (count) section with a chevron. Expanding it lists trainers stored for that track in a scrolling box. If no listed trainer has a stored contact, one line says contact info is not on file. Belmont Park links `https://www.nyra.com/belmont/`. Mahoning Valley links `https://www.pennentertainment.com/hollywood-mahoning/`. The section stays hidden unless `/api/features` sends `claimGameTrackTrainers` true, which the API sets only when `FEATURE_CLAIM_GAME_TRACK_TRAINERS` is exactly `on`. Signed-out visitors cannot read the trainer route. There is no schema. To take it down, turn that flag off or revert this pull request. Main before this update is `66b502eda26e79456edd4847aa6167cd019b3ed5`.
+
+## Horse popup Close below the iPhone status bar
+
+Added 2026-12-21 on top of main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. The race-data horse popup Close button is 44px, sits below the iPhone status bar, and stays reachable while the popup scrolls. Stayblz Data race and stats dialogs and Inventory horse details use the same Close control. Backdrop tap and Escape still close the popup. There is no schema and no feature flag. To take it down, revert this pull request. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
 
 ## Claim Game long claim badge layout
 
