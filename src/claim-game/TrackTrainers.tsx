@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFeatures } from "../features/flags";
 import { claimApi } from "./api";
 
@@ -17,6 +17,7 @@ type TrackTrainersPayload = {
 };
 
 const cache = new Map<string, Promise<TrackTrainersPayload | null>>();
+const VISIBLE_ROWS = 8;
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -73,6 +74,7 @@ export default function TrackTrainers({ track }: { track: string }) {
   const [open, setOpen] = useState(false);
   const [payload, setPayload] = useState<TrackTrainersPayload | null>(null);
   const [moreBelow, setMoreBelow] = useState(false);
+  const [bar, setBar] = useState({ show: false, height: 0, top: 0, track: 0 });
   const listRef = useRef<HTMLUListElement>(null);
   const name = track.trim();
 
@@ -87,18 +89,39 @@ export default function TrackTrainers({ track }: { track: string }) {
     };
   }, [flags.claimGameTrackTrainers, name]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = listRef.current;
     if (!open || !node) {
       setMoreBelow(false);
+      setBar({ show: false, height: 0, top: 0, track: 0 });
       return;
     }
-    const update = () => {
-      setMoreBelow(node.scrollHeight > node.clientHeight + 2 && node.scrollTop + node.clientHeight < node.scrollHeight - 2);
+    const fit = () => {
+      const rows = Array.from(node.children) as HTMLElement[];
+      if (rows.length > VISIBLE_ROWS) {
+        const top = rows[0].getBoundingClientRect().top;
+        const bottom = rows[VISIBLE_ROWS - 1].getBoundingClientRect().bottom;
+        node.style.maxHeight = `${Math.ceil(bottom - top)}px`;
+      } else {
+        node.style.maxHeight = "";
+      }
+      const overflow = node.scrollHeight > node.clientHeight + 2;
+      setMoreBelow(overflow && node.scrollTop + node.clientHeight < node.scrollHeight - 2);
+      const track = node.clientHeight;
+      const height = overflow ? Math.max(28, Math.round((node.clientHeight / node.scrollHeight) * track)) : 0;
+      const travel = Math.max(0, track - height);
+      const top = overflow && node.scrollHeight > node.clientHeight
+        ? Math.round((node.scrollTop / (node.scrollHeight - node.clientHeight)) * travel)
+        : 0;
+      setBar({ show: overflow, height, top, track });
     };
-    update();
-    node.addEventListener("scroll", update);
-    return () => node.removeEventListener("scroll", update);
+    fit();
+    node.addEventListener("scroll", fit);
+    window.addEventListener("resize", fit);
+    return () => {
+      node.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+    };
   }, [open, payload]);
 
   if (!flags.claimGameTrackTrainers || !name || !payload) return null;
@@ -118,20 +141,27 @@ export default function TrackTrainers({ track }: { track: string }) {
           <span>Trainers at {name} ({count})</span>
         </summary>
         {count ? (
-          <ul ref={listRef}>
-            {payload.trainers.map((trainer) => (
-              <li key={trainer.name}>
-                <span className="cg-track-trainer-name">{trainer.name}</span>
-                {trainer.contactOnFile ? (
-                  <span className="cg-track-trainer-contact">
-                    {trainer.phone ? <a href={`tel:${trainer.phone}`}>{trainer.phone}</a> : null}
-                    {trainer.email ? <a href={`mailto:${trainer.email}`}>{trainer.email}</a> : null}
-                    {trainer.website ? <a href={trainer.website} target="_blank" rel="noopener noreferrer">Trainer website</a> : null}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+          <div className="cg-track-trainers-scroll">
+            <ul ref={listRef}>
+              {payload.trainers.map((trainer) => (
+                <li key={trainer.name}>
+                  <span className="cg-track-trainer-name">{trainer.name}</span>
+                  {trainer.contactOnFile ? (
+                    <span className="cg-track-trainer-contact">
+                      {trainer.phone ? <a href={`tel:${trainer.phone}`}>{trainer.phone}</a> : null}
+                      {trainer.email ? <a href={`mailto:${trainer.email}`}>{trainer.email}</a> : null}
+                      {trainer.website ? <a href={trainer.website} target="_blank" rel="noopener noreferrer">Trainer website</a> : null}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            {bar.show ? (
+              <div className="cg-track-trainers-bar" aria-hidden="true" style={{ height: bar.track }}>
+                <span style={{ height: bar.height, transform: `translateY(${bar.top}px)` }} />
+              </div>
+            ) : null}
+          </div>
         ) : (
           <p className="cg-track-trainer-missing">No trainers for this track are on file.</p>
         )}

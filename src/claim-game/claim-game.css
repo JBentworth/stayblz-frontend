@@ -791,30 +791,38 @@
 .cg-track-trainers p {
   margin: 0 0 10px;
 }
+.cg-track-trainers-scroll {
+  position: relative;
+  min-width: 0;
+}
 .cg-track-trainers ul {
   list-style: none;
-  padding: 0 4px 0 0;
+  padding: 0 16px 0 0;
   display: grid;
   gap: 8px;
-  max-height: 236px;
+  max-height: 248px;
   overflow-x: hidden;
   overflow-y: scroll;
-  scrollbar-gutter: stable;
-  scrollbar-width: auto;
-  scrollbar-color: var(--gx-text-2) color-mix(in srgb, var(--gx-text-2) 22%, transparent);
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
-.cg-track-trainers ul::-webkit-scrollbar {
-  width: 12px;
-}
-.cg-track-trainers ul::-webkit-scrollbar-track {
-  background: color-mix(in srgb, var(--gx-text-2) 22%, transparent);
+.cg-track-trainers ul::-webkit-scrollbar { display: none; }
+.cg-track-trainers-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
   border-radius: 8px;
+  background: color-mix(in srgb, var(--gx-text-2) 28%, transparent);
+  pointer-events: none;
 }
-.cg-track-trainers ul::-webkit-scrollbar-thumb {
+.cg-track-trainers-bar span {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
   background: var(--gx-text-2);
-  border-radius: 8px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
 }
 .cg-track-trainers li {
   display: grid;
