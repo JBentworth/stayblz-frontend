@@ -955,7 +955,7 @@ export function catalogConfidence(page: StayblzBuiltPage): { level: "High" | "Me
 
 export function siblingCatalogLabel(page: StayblzBuiltPage): string {
   if (page.identity !== "suggested") return "";
-  if (/Built from a sibling's catalog page/i.test(page.note)) return page.note;
+  if (/Built from (?:a )?sibling/i.test(page.note)) return page.note;
   const sibling = page.sectionSources.find((row) => row.relative && !/not available/i.test(row.relative));
   const dam = (page.header.dam || page.bracket.find((row) => row.role === "dam")?.name || "").trim();
   const sire = (page.header.sire || page.bracket.find((row) => row.role === "sire")?.name || "").trim();

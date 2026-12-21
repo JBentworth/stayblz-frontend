@@ -284,7 +284,10 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
     const citation = peelSourceDate(section?.source?.citation || "").text;
     const cited = sourceWords(citation);
     const labeledWords = sourceWords(labeled.text);
-    let text = labeled.text;
+    let text = labeled.text.replace(/;?\s*[^.;]+ added so the produce record includes this horse\.?/i, "").trim();
+    if (built.identity === "suggested" && built.title && text && !/^not available/i.test(text) && !text.toLowerCase().includes(`for ${built.title.toLowerCase()}`)) {
+      text = `For ${built.title}: ${text}`;
+    }
     if (cited && labeledWords && !labeledWords.includes(cited) && !cited.includes(labeledWords)) text = `${text} · ${citation}`;
     const date = catalogDateText(section?.asOf || section?.source?.date || labeled.iso);
     if (date && !text.toLowerCase().endsWith(date.toLowerCase())) text = `${text} · ${date}`;

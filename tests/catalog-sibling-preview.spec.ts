@@ -5,15 +5,7 @@ import { readFileSync } from "node:fs";
 const ME = "11111111-1111-4111-8111-111111111111";
 const ART = "/opt/cursor/artifacts";
 const panther = JSON.parse(readFileSync("tests/fixtures/panther-built.json", "utf8"));
-const rebuilt = JSON.parse(readFileSync("tests/fixtures/anonymity-rebuilt.json", "utf8"));
-const sibling = {
-  ...rebuilt,
-  title: "Stormy Sunday yearling",
-  note: "Built from a sibling's catalog page: Hansen, same dam Stormy Sunday.",
-  confidence: "Medium",
-  confidenceReason: "Built from a sibling's catalog page.",
-  header: { ...rebuilt.header, name: "Stormy Sunday yearling", sire: "Tapit", dam: "Stormy Sunday" },
-};
+const sibling = JSON.parse(readFileSync("tests/fixtures/strut-on-louie-sibling.json", "utf8"));
 
 async function install(page: Page, theme: "light" | "dark") {
   await page.addInitScript((value) => localStorage.setItem("stayblz.theme", value), theme);
@@ -37,7 +29,7 @@ async function install(page: Page, theme: "light" | "dark") {
     if (path === "/api/catalog/built") {
       const name = url.searchParams.get("name") ?? "";
       if (/^panther island$/i.test(name)) return route.fulfill({ json: { built: { ...panther, confidence: "High", confidenceReason: "This horse's own catalog page." } } });
-      if (/^stormy sunday yearling$/i.test(name)) return route.fulfill({ json: { built: sibling } });
+      if (/^strut on louie$/i.test(name)) return route.fulfill({ json: { built: sibling } });
       return route.fulfill({ status: 404, json: { error: "No sale catalog page is on file for this horse.", code: "catalog_not_on_file" } });
     }
     return route.fulfill({ json: {} });
@@ -60,13 +52,16 @@ test("built catalog shows an own page, a sibling page, and a miss without outbou
       await expect(page.getByText("Official catalogs")).toHaveCount(0);
       await page.screenshot({ path: `${ART}/catalog-own-panther-${theme}-${width}.png`, fullPage: true, animations: "disabled" });
 
-      await page.goto("/auction/catalog/built?name=Stormy%20Sunday%20yearling");
+      await page.goto("/auction/catalog/built?name=Strut%20On%20Louie");
       const rebuilt = page.locator(".sc-built");
-      await expect(rebuilt.getByRole("heading", { name: "Stormy Sunday yearling" })).toBeVisible();
-      await expect(rebuilt.getByText("Built from a sibling's catalog page: Hansen, same dam Stormy Sunday.")).toBeVisible();
+      await expect(rebuilt.getByRole("heading", { name: "Strut On Louie" })).toBeVisible();
+      await expect(rebuilt.getByText(/same dam Holiday Blues/).first()).toBeVisible();
+      await expect(rebuilt.getByText(/same sire Street Sense/).first()).toBeVisible();
       await expect(rebuilt.getByText("Confidence Medium. Built from a sibling's catalog page.")).toBeVisible();
       await expect(rebuilt.getByText("Verify this information at your own risk.")).toBeVisible();
-      await expect(rebuilt.getByText("STORMY SUNDAY, by Sir Cat.")).toBeVisible();
+      await expect(rebuilt.getByText(/HOLIDAY BLUES, by Ghostzapper/)).toBeVisible();
+      await expect(rebuilt.getByText(/This page is for Strut On Louie/).first()).toBeVisible();
+      await expect(rebuilt.getByText(/Anonymity added/)).toHaveCount(0);
       await page.screenshot({ path: `${ART}/catalog-sibling-${theme}-${width}.png`, fullPage: true, animations: "disabled" });
 
       await page.goto("/auction/catalog/built?name=Iconik");
