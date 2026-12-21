@@ -247,5 +247,14 @@ test("stallion cards show one Photo prefix and skip a CSP-blocked farm URL", asy
   await expect(copy.locator("img")).toHaveAttribute("src", STORED);
   const farm = page.locator(".st-card").filter({ hasText: "Kiss My Maruska" });
   await expect(farm.locator("img")).toHaveCount(0);
-  expect(requested.some((url) => url.includes("wixstatic.com"))).toBe(false);
+  expect(
+    requested.some((url) => {
+      try {
+        const host = new URL(url).hostname.toLowerCase();
+        return host === "static.wixstatic.com" || host.endsWith(".wixstatic.com");
+      } catch {
+        return false;
+      }
+    }),
+  ).toBe(false);
 });
