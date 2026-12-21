@@ -308,6 +308,21 @@ html[data-theme="dark"] .gx-layer,
     z-index: 39;
     pointer-events: auto;
   }
+  .gx-shell:has(.tvg) .gx-header,
+  .gx-shell:has(.tvg) .gx-header.is-scrolled {
+    background: var(--gx-bg-solid);
+  }
+  .gx-shell:has(.tvg) .gx-header::after {
+    content: "";
+    position: absolute;
+    left: calc(-1 * var(--gx-gap));
+    right: calc(-1 * var(--gx-gap));
+    top: calc(-1 * var(--gx-gap));
+    height: calc(100% + var(--gx-gap));
+    background: var(--gx-bg);
+    z-index: -1;
+    pointer-events: none;
+  }
 }
 
 .gx-brand {

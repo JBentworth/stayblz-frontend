@@ -910,6 +910,26 @@
   }
   .tvg-live-now .tvg-grid:has(> :nth-child(2):last-child) > li,
   .tvg-live-now .tvg-grid:has(> :nth-child(2):last-child) .tvg-card { width: 100%; max-width: none; }
+  .tvg-live-now .tvg-grid:has(> :nth-child(3)) {
+    grid-auto-columns: minmax(360px, 420px);
+  }
+  .tvg-live-now .tvg-grid:has(> :nth-child(2)) .tvg-card {
+    display: grid;
+    grid-template-columns: minmax(180px, 1.15fr) minmax(150px, 0.85fr);
+    align-items: stretch;
+  }
+  .tvg-live-now .tvg-grid:has(> :nth-child(2)) .tvg-thumb {
+    min-height: 160px;
+    aspect-ratio: 16 / 9;
+    align-self: start;
+    border-bottom: 0;
+    border-right: 1px solid var(--gx-border);
+  }
+  .tvg-live-now .tvg-grid:has(> :nth-child(2)) .tvg-card-body {
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 16px;
+  }
   .tvg-live-now .tvg-grid:has(> :only-child) {
     display: grid;
     width: 100%;
@@ -1678,4 +1698,22 @@
   border-color: transparent;
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
   color: var(--gx-accent-ink, #fff);
+}
+/* Desktop page bottom must leave the Live now card fully below the sticky header. */
+@media (min-width: 901px) {
+  .tvg-live-now,
+  .tvg > .tvg-replays {
+    padding: 12px 18px;
+    gap: 10px;
+  }
+  .tvg-shelf { gap: 6px; }
+  .tvg-shelf-row.is-lone .tvg-track-tile {
+    height: 64px;
+    padding: 8px 14px;
+  }
+  .tvg > .tvg-shelf,
+  .tvg > .tvg-replays {
+    margin-top: -6px;
+  }
+  .tvg-empty { padding: 8px 20px; }
 }

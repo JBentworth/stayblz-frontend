@@ -425,6 +425,20 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
         const tabbar = (await page.locator(".gx-tabbar").boundingBox())!;
         expect(footer.y + footer.height, "768 footer clears the bottom bar").toBeLessThanOrEqual(tabbar.y + 1);
       }
+      if (width >= 1280) {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        const liveCard = await page.evaluate(() => {
+          const header = document.querySelector(".gx-header")!.getBoundingClientRect();
+          const cards = [...document.querySelectorAll(".tvg-live-now .tvg-card")].map((node) => node.getBoundingClientRect().top);
+          const title = document.querySelector("#tvg-live-title")?.getBoundingClientRect();
+          const section = document.querySelector(".tvg-live-now")?.getBoundingClientRect();
+          return { headerBottom: header.bottom, cardTop: cards.length ? Math.min(...cards) : null, titleTop: title?.top ?? null, sectionTop: section?.top ?? null };
+        });
+        expect(liveCard.sectionTop, `Live now panel stays below the header at ${width}px ${theme}`).toBeGreaterThanOrEqual(liveCard.headerBottom - 0.5);
+        expect(liveCard.titleTop, `Live now heading stays below the header at ${width}px ${theme}`).toBeGreaterThanOrEqual(liveCard.headerBottom - 0.5);
+        expect(liveCard.cardTop, `Live now card stays below the header at ${width}px ${theme}`).toBeGreaterThanOrEqual(liveCard.headerBottom - 0.5);
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
       const posters = page.getByRole("region", { name: "Live now" }).locator(".tvg-brand-poster");
       await expect(posters.first()).toContainText("STAYBLZ.");
       await expect(posters.filter({ hasText: "Los Alamitos" })).toHaveCount(1);
@@ -727,6 +741,17 @@ test("phone and tablet entries keep one track and date, and the last runner clea
         const player = (await page.locator(".tvg-player").boundingBox())!;
         expect(player.width, `live picture spans the phone width in ${theme}`).toBeGreaterThanOrEqual(width - 1);
         expect(Math.abs(player.height - (player.width * 9) / 16), `live picture stays 16:9 in ${theme}`).toBeLessThan(2);
+        const raceButtons = await card.locator(".tvg-today-races button").evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const box = node.getBoundingClientRect();
+            return { label: node.textContent, left: box.left, right: box.right };
+          }),
+        );
+        expect(raceButtons.length).toBeGreaterThan(1);
+        for (const button of raceButtons) {
+          expect(button.left, `race ${button.label} starts on screen at 390`).toBeGreaterThanOrEqual(0);
+          expect(button.right, `race ${button.label} stays fully visible at 390`).toBeLessThanOrEqual(390);
+        }
         await page.evaluate(() => window.scrollTo(0, 0));
         if ((await page.locator(".tvg-live-list").count()) === 0) {
           const initial = (await card.locator(".tvg-today-runners li").first().boundingBox())!;
@@ -734,6 +759,15 @@ test("phone and tablet entries keep one track and date, and the last runner clea
           expect(initial.y + initial.height, `first runner clears the bottom bar at the top of the page in ${theme}`).toBeLessThanOrEqual(tabTop.y + 0.5);
         }
       }
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const bottomChip = await page.evaluate(() => {
+        const header = document.querySelector(".gx-header")!.getBoundingClientRect();
+        const chips = [...document.querySelectorAll(".tvg-seg button")].map((node) => node.getBoundingClientRect());
+        const sliced = chips.filter((box) => box.top < header.bottom - 0.5 && box.bottom > header.bottom + 0.5);
+        return { headerBottom: header.bottom, sliced: sliced.length };
+      });
+      expect(bottomChip.sliced, `filter chips are not sliced under the header at ${width}px ${theme}`).toBe(0);
+      await page.evaluate(() => window.scrollTo(0, 0));
       const firstRunner = card.locator(".tvg-today-runners li").first();
       await firstRunner.scrollIntoViewIfNeeded();
       const firstBox = (await firstRunner.boundingBox())!;

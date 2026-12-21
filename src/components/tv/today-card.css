@@ -324,13 +324,14 @@ html:has(.tvg) {
     top: 0;
     left: 0;
     right: 0;
-    height: calc(env(safe-area-inset-top, 0px) + 8px + var(--gx-header-h, 58px) + 28px);
-    background: var(--gx-bg);
-    z-index: 39;
+    height: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px));
+    background: var(--gx-bg-solid);
+    z-index: 45;
     pointer-events: none;
   }
   .gx-shell:has(.tvg) .gx-header,
   .gx-shell:has(.tvg) .gx-header.is-scrolled {
+    z-index: 50;
     background: var(--gx-bg-solid);
   }
   .gx-shell:has(.tvg) .gx-header::after {
@@ -339,13 +340,13 @@ html:has(.tvg) {
     left: -8px;
     right: -8px;
     top: calc(-1 * (env(safe-area-inset-top, 0px) + 8px));
-    height: calc(100% + env(safe-area-inset-top, 0px) + 36px);
-    background: var(--gx-bg);
+    height: calc(100% + env(safe-area-inset-top, 0px) + 8px);
+    background: var(--gx-bg-solid);
     z-index: -1;
     pointer-events: none;
   }
   .tvg {
-    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 96px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 104px + env(safe-area-inset-bottom, 0px));
   }
   .tvg-today {
     padding: 12px;
@@ -357,10 +358,14 @@ html:has(.tvg) {
   }
   .tvg .tvg-today-runners,
   .tvg .tvg-today-actions,
-  .tvg .tvg-today-races,
   .tvg .tvg-today-race,
   .tvg .tvg-today-live {
     padding-right: 56px;
+  }
+  .tvg-live-now,
+  .tvg-live-now h2,
+  .tvg-section-head {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 72px);
   }
   .gx-shell:has(.tvg) .ai-ask {
     width: 48px;
@@ -373,6 +378,11 @@ html:has(.tvg) {
     bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
   }
 }
+@media (min-width: 641px) and (max-width: 900px) {
+  .tvg {
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 168px + env(safe-area-inset-bottom, 0px));
+  }
+}
 @media (max-width: 640px) {
   .tvg-stage { gap: 6px; }
   .tvg-today {
@@ -383,14 +393,19 @@ html:has(.tvg) {
   .tvg-today-head h2 { font-size: 1.02rem; }
   .tvg-today-track { gap: 4px; padding-top: 2px; }
   .tvg-today-track.is-current { padding: 4px; }
-  .tvg-today-races {
+  .tvg .tvg-today-races {
     flex-wrap: nowrap;
-    gap: 4px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding-bottom: 2px;
-    scroll-padding-inline: 8px;
-    -webkit-overflow-scrolling: touch;
+    gap: 3px;
+    overflow: visible;
+    padding-right: 52px;
+  }
+  .tvg .tvg-today-runners li + li {
+    margin-top: 28px;
+  }
+  .tvg .tvg-today-races button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
   }
   .tvg-today-race { gap: 1px; }
   .tvg-today-head h2 { line-height: 1.15; }
