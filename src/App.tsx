@@ -16,6 +16,7 @@ import { UpdatesProvider } from "./components/updates/UpdatesContext";
 import { NotificationsProvider } from "./notifications/NotificationsContext";
 import { isAppPath } from "./appPaths";
 import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
+import { StallRentalsOn } from "./stall-rentals/Gate";
 import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
 import { page, preloadPages } from "./lazyPages";
 import { sessionHint } from "./sessionHint";
@@ -99,6 +100,7 @@ const NominationsAdmin = page(() => import("./nominations/admin/NominationsAdmin
 const NominationTrack = page(() => import("./nominations/TrackPage"));
 const ClaimGame = page(() => import("./claim-game/ClaimGamePage"));
 const StayblzAi = page(() => import("./ai/AiPage"));
+const StallRentals = page(() => import("./stall-rentals/StallRentalsPage"));
 
 // Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
 if (sessionHint() === "in") Dashboard.preload();
@@ -280,6 +282,7 @@ export default function App() {
         <Route path="/account/notifications" element={<AccountNotifications />} />
         <Route path="/notifications" element={<Navigate to="/account/notifications" replace />} />
         <Route path="/account/horses" element={<MyHorses />} />
+        <Route path="/stall-rentals" element={<StallRentalsOn><StallRentals /></StallRentalsOn>} />
         <Route path="/nominations" element={<NominationsOn><MySchedule /></NominationsOn>} />
         <Route path="/nominations/tracks/:slug" element={<NominationsOn><NominationTrack /></NominationsOn>} />
         <Route path="/nominations/calendar" element={<NominationsOn><NominationsCalendar /></NominationsOn>} />

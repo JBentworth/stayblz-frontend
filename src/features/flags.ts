@@ -55,6 +55,8 @@ export type FeatureFlags = {
   googleSignIn: boolean;
   /** Device passkeys. On only when /api/features sends passkeys true. A missing key stays off. */
   passkeys: boolean;
+  /** Stall rentals. On only when /api/features sends stallRentals true or "on". A missing key stays off. */
+  stallRentals: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -88,6 +90,7 @@ const OFF: FeatureFlags = {
   sms: false,
   googleSignIn: false,
   passkeys: false,
+  stallRentals: false,
 };
 
 function flagOn(value: unknown) {
@@ -156,6 +159,9 @@ function readFlags(body: unknown): FeatureFlags {
     source.NOMINATIONS_BULK_VERIFY === "on";
   next.nominationsHub = source.nominationsHub === true || source.FEATURE_NOMINATIONS_HUB === "on";
   next.nominationMail = source.nominationMail === true;
+  next.stallRentals =
+    flagOn(source.stallRentals) ||
+    flagOn(source.FEATURE_STALL_RENTALS);
   return next;
 }
 

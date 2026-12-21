@@ -186,6 +186,13 @@ const HorseIcon = () => (
     <path d="M4 20c0-6 2-10 7-12l3-4 1 3c3 1 5 4 5 7l-3 1-2-2-1 7" />
   </svg>
 );
+const StallIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M4 20V9l8-5 8 5v11" />
+    <path d="M9 20v-6h6v6" />
+    <path d="M4 12h16" />
+  </svg>
+);
 const NomIcon = () => (
   <svg {...ICON_PROPS}>
     <rect x="4" y="5" width="16" height="15" rx="2" />
@@ -412,6 +419,10 @@ function LayoutFrame() {
       const at = items.findIndex((item) => item.to === "/claim-game");
       items.splice(at + 1, 0, { to: "/nominations", label: "Nominations", icon: <NomIcon /> });
     }
+    if (group.label === "My barn & sales" && featureFlags.stallRentals) {
+      items = [...items];
+      items.splice(1, 0, { to: "/stall-rentals", label: "Stall rentals", icon: <StallIcon /> });
+    }
     return { ...group, items };
   });
   const navBadge: Record<string, number> = {
@@ -629,7 +640,9 @@ function LayoutFrame() {
                           ? path === "/updates" || path.startsWith("/updates/")
                           : item.to === "/billing"
                             ? path === "/billing" || path.startsWith("/billing/")
-                            : path === item.to;
+                            : item.to === "/stall-rentals"
+                              ? path === "/stall-rentals" || path.startsWith("/stall-rentals/")
+                              : path === item.to;
             const extras = relatedLinks[item.to] ?? [];
             return (
             <Fragment key={item.to}>
