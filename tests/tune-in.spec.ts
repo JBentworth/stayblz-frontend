@@ -1,6 +1,19 @@
 import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  CHANNEL_ID,
+  FOLLOWED,
+  RACE_DATE,
+  RACE_NUMBER,
+  SLUG,
+  START_TIME,
+  TRACK,
+  entriesLink,
+  meetings,
+  raceCard,
+  tuneInLink,
+} from "./tune-in-fixture";
 
 const member = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -16,13 +29,9 @@ const member = {
   preferences: { marketingOptIn: false, updatesSeenAt: "2099-01-01T00:00:00Z", updatesPopup: false },
 };
 
-const today = () => {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  return parts;
-};
-
 const SHOTS = "/opt/cursor/artifacts";
 const WIDTHS = [390, 768, 1280, 1440] as const;
+const THEMES = ["light", "dark"] as const;
 
 const alert = {
   id: "aaaa0000-0000-4000-8000-000000000099",
@@ -35,47 +44,21 @@ const alert = {
   actorId: null,
   actorName: "Stayblz",
   group: false,
-  title: "Lucky Star runs in 10 minutes",
-  body: "Aqueduct Race 4 · post 3:10 PM. Tap for the entries.",
+  title: `${FOLLOWED} runs in 10 minutes`,
+  body: `${TRACK} Race ${RACE_NUMBER} · post 9:40 AM MT. Tap for the entries.`,
   emoji: null,
   attachment: null,
   count: 1,
-  link: "",
+  link: tuneInLink(),
   at: new Date().toISOString(),
   read: false,
 };
 
-function raceCard(date: string) {
-  return {
-    form: {
-      date,
-      track: "Aqueduct",
-      raceNumber: 4,
-      raceName: "Allowance",
-      distance: "6f",
-      condition: "Fast",
-      weather: "Clear",
-      raceClass: "ALLOWANCE",
-      abandoned: false,
-      startTime: `${date}T20:10:00Z`,
-      timezone: "America/New_York",
-      prizeMoney: "80000",
-      numberOfRunners: 3,
-      runners: [
-        { number: 1, name: "Other Horse", jockey: "Irad Ortiz", trainer: "Chad Brown", weight: 122, claim: null, barrier: 1, age: 4, sex: "Gelding", sire: "Sire A", dam: "Dam A", careerPrizeMoney: null, form: "321", last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
-        { number: 2, name: "Lucky Star", jockey: "Joel Rosario", trainer: "Todd Pletcher", weight: 124, claim: null, barrier: 2, age: 5, sex: "Horse", sire: "Sire B", dam: "Dam B", careerPrizeMoney: null, form: "112", last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
-        { number: 3, name: "Third Runner", jockey: "Flavien Prat", trainer: "Bob Baffert", weight: 120, claim: null, barrier: 3, age: 3, sex: "Filly", sire: "Sire C", dam: "Dam C", careerPrizeMoney: null, form: "4", last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
-      ],
-    },
-    predictions: null,
-    results: null,
-  };
-}
-
-async function mock(page: Page, opts: { live?: boolean; flag?: boolean } = {}) {
-  const day = today();
-  const link = `/my-racing/tune-in?date=${day}&track=aqueduct&race=4&horse=Lucky+Star&code=gallops&country=us&tz=America%2FNew_York&name=Aqueduct`;
-  alert.link = link;
+async function mock(page: Page, opts: { live?: boolean; flag?: boolean; theme?: "light" | "dark" } = {}) {
+  await page.addInitScript((theme) => {
+    localStorage.setItem("stayblz.theme", theme);
+    document.documentElement.dataset.theme = theme;
+  }, opts.theme ?? "light");
   await page.route("**/api/**", (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -95,19 +78,20 @@ async function mock(page: Page, opts: { live?: boolean; flag?: boolean } = {}) {
     if (pathName === "/api/notifications/alerts") return route.fulfill({ json: { items: [alert], unread: 1 } });
     if (pathName === "/api/messages/unread")
       return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [alert], alertsUnread: 1, now: new Date().toISOString() } });
+    if (pathName === "/api/notifications/alerts/read") return route.fulfill({ json: { unread: 0 } });
     if (pathName === "/api/tv/status")
       return route.fulfill({
         json: opts.live
           ? {
               state: "live",
-              title: "Aqueduct",
+              title: TRACK,
               startsAt: null,
               featured: false,
-              live: [{ channelId: "UCaqueductLive00000001", channelName: "Aqueduct", track: "Aqueduct", videoId: "AQlive0001", title: "Race 4", startedAt: `${day}T19:00:00Z`, viewers: 40 }],
+              live: [{ channelId: CHANNEL_ID, channelName: TRACK, track: TRACK, videoId: "BPlive00001", title: `Race ${RACE_NUMBER}`, startedAt: START_TIME, viewers: 40 }],
             }
           : { state: "off_air", live: [] },
       });
-    if (pathName === "/api/tv/playback") return route.fulfill({ json: { kind: "embed", embedUrl: "https://www.youtube.com/embed/AQlive0001" } });
+    if (pathName === "/api/tv/playback") return route.fulfill({ json: { kind: "embed", embedUrl: "https://www.youtube.com/embed/BPlive00001" } });
     if (pathName === "/api/tv/youtube") return route.fulfill({ json: { channels: [], videos: [] } });
     if (pathName === "/api/my-racing/tune-in")
       return route.fulfill({
@@ -116,82 +100,84 @@ async function mock(page: Page, opts: { live?: boolean; flag?: boolean } = {}) {
           items:
             opts.flag === false
               ? []
-              : [{ horse: "Lucky Star", date: day, track: "Aqueduct", slug: "aqueduct", raceNumber: 4, startUtc: `${day}T20:10:00.000Z`, code: "gallops", country: "us", timezone: "America/New_York", watch: !!opts.live }],
+              : [{ horse: FOLLOWED, date: RACE_DATE, track: TRACK, slug: SLUG, raceNumber: RACE_NUMBER, startUtc: START_TIME, code: "gallops", country: "us", timezone: "America/New_York", watch: !!opts.live }],
         },
       });
     if (pathName === "/api/my-racing/virtual") return route.fulfill({ json: { horses: [], limit: 300 } });
     if (pathName === "/api/my-racing/follows") return route.fulfill({ json: { follows: [] } });
     if (pathName === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
-    if (pathName === "/api/stayblz-data/formfav/meetings")
-      return route.fulfill({
-        json: {
-          from: day,
-          to: day,
-          partial: false,
-          meetings: [
-            {
-              date: day,
-              raceCode: "gallops",
-              timezone: "America/New_York",
-              track: "Aqueduct",
-              slug: "aqueduct",
-              country: "us",
-              abandoned: false,
-              races: [{ number: 4, name: "Allowance", distance: "6f", raceClass: "ALLOWANCE", abandoned: false, startTime: `${day}T20:10:00Z`, timezone: "America/New_York", runners: 3 }],
-            },
-          ],
-        },
-      });
-    if (pathName === "/api/stayblz-data/formfav/race") return route.fulfill({ json: raceCard(day) });
+    if (pathName === "/api/stayblz-data/formfav/meetings") return route.fulfill({ json: meetings() });
+    if (pathName === "/api/stayblz-data/formfav/race") return route.fulfill({ json: raceCard() });
     return route.fulfill({ json: {} });
   });
 }
 
-async function shot(page: Page, name: string, width: number) {
+async function shot(page: Page, name: string, width: number, theme: string) {
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-  await page.screenshot({ path: path.join(SHOTS, `${name}-${width}.png`), fullPage: true });
+  await page.screenshot({ path: path.join(SHOTS, `${name}-${width}-${theme}.png`), fullPage: false, animations: "disabled" });
+}
+
+async function settleWatch(page: Page) {
+  await expect(page.locator(".gx-header")).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.locator(".tvg-screen")).toHaveCount(1);
+  await expect(page.locator(".tvg-today")).toHaveCount(1);
+  await expect(page.getByText("Your horse")).toBeVisible();
+  await expect(page.getByText("Authentic Gal")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+async function settleEntries(page: Page) {
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Your horse")).toBeVisible();
+  await expect(dialog.getByText("Mind Control – Ghosting")).toBeVisible();
+  await expect(dialog.getByText("Authentic Gal")).toBeVisible();
+  await expect(dialog.getByText("Bourbon Madness")).toBeVisible();
+  await expect(page.locator(".sd-modal")).toHaveCount(1);
+  await page.waitForTimeout(250);
 }
 
 test("tune-in notification, My racing, watch, and entries fallback", async ({ page }) => {
-  await mock(page, { live: false, flag: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/my-racing");
-  await expect(page.getByRole("heading", { name: "Tune in" })).toBeVisible();
-  await expect(page.getByText("Lucky Star")).toBeVisible();
-  await page.getByRole("button", { name: /Notifications/ }).click();
-  await expect(page.getByRole("dialog", { name: "Notifications" }).getByText("Lucky Star runs in 10 minutes")).toBeVisible();
-  for (const width of WIDTHS) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    if (!(await page.getByRole("dialog", { name: "Notifications" }).isVisible())) {
-      await page.getByRole("button", { name: /Notifications/ }).click();
+  test.setTimeout(120_000);
+  for (const theme of THEMES) {
+    await mock(page, { live: false, flag: true, theme });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/my-racing");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.getByRole("heading", { name: "Tune in" })).toBeVisible();
+    await expect(page.getByText(FOLLOWED)).toBeVisible();
+    await page.getByRole("button", { name: /Notifications/ }).click();
+    await expect(page.getByRole("dialog", { name: "Notifications" }).getByText(`${FOLLOWED} runs in 10 minutes`)).toBeVisible();
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      if (!(await page.getByRole("dialog", { name: "Notifications" }).isVisible())) {
+        await page.getByRole("button", { name: /Notifications/ }).click();
+      }
+      await expect(page.getByRole("dialog", { name: "Notifications" }).getByText(`${FOLLOWED} runs in 10 minutes`)).toBeVisible();
+      await shot(page, "tune-in-notification", width, theme);
     }
-    await expect(page.getByRole("dialog", { name: "Notifications" }).getByText("Lucky Star runs in 10 minutes")).toBeVisible();
-    await shot(page, "tune-in-notification", width);
-  }
-  await page.keyboard.press("Escape");
 
-  const day = today();
-  const entries = `/stayblz-data?from=${day}&to=${day}&date=${day}&track=aqueduct&race=4&highlight=Lucky+Star&code=gallops&country=us&tz=America%2FNew_York`;
-  await page.goto(alert.link);
-  await expect(page).toHaveURL(/\/stayblz-data/);
-  await expect(page.getByText("Your horse")).toBeVisible();
-  await expect(page.getByText("Other Horse")).toBeVisible();
-  await expect(page.getByText("Third Runner")).toBeVisible();
-  for (const width of WIDTHS) {
-    await page.goto(entries);
-    await expect(page.getByText("Your horse")).toBeVisible();
-    await shot(page, "tune-in-entries", width);
-  }
+    await page.getByRole("dialog", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${FOLLOWED} runs in 10 minutes`) }).click();
+    await expect(page).toHaveURL(/\/stayblz-data/);
+    await settleEntries(page);
+    for (const width of WIDTHS) {
+      await page.goto(entriesLink());
+      await settleEntries(page);
+      await shot(page, "tune-in-entries", width, theme);
+    }
 
-  await mock(page, { live: true, flag: true });
-  await page.goto(alert.link);
-  await expect(page).toHaveURL(/\/tv\?/);
-  await expect(page.getByText("Lucky Star")).toBeVisible();
-  for (const width of WIDTHS) {
-    await page.goto(`/tv?live=UCaqueductLive00000001&stream=UCaqueductLive00000001&track=Aqueduct&race=4&highlight=Lucky+Star`);
-    await expect(page.getByText("Your horse")).toBeVisible();
-    await shot(page, "tune-in-watch", width);
+    await mock(page, { live: true, flag: true, theme });
+    await page.goto("/my-racing");
+    await page.getByRole("button", { name: /Notifications/ }).click();
+    await page.getByRole("dialog", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${FOLLOWED} runs in 10 minutes`) }).click();
+    await expect(page).toHaveURL(/\/tv\?/);
+    await settleWatch(page);
+    for (const width of WIDTHS) {
+      await page.goto(`/tv?live=${CHANNEL_ID}&stream=${CHANNEL_ID}&track=${encodeURIComponent(TRACK)}&race=${RACE_NUMBER}&highlight=${encodeURIComponent(FOLLOWED)}`);
+      await settleWatch(page);
+      await shot(page, "tune-in-watch", width, theme);
+    }
   }
 });
 

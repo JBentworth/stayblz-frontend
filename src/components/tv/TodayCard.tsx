@@ -69,10 +69,6 @@ export default function TodayCard({ track, title, race, horseName }: { track: st
     return () => controller.abort();
   }, [day, track, race]);
 
-  useEffect(() => {
-    if (!horseName) return;
-    document.querySelector(".tvg-today-runners li.is-followed")?.scrollIntoView({ block: "center", inline: "nearest" });
-  }, [horseName, detail]);
   const selected = meeting?.races.find((race) => race.number === raceNo) ?? null;
   const where = meeting && raceNo != null ? raceWhere(meeting, raceNo) : null;
   const horseCode: IndexCode | null = meeting?.raceCode === "gallops" || meeting?.raceCode === "harness" ? meeting.raceCode : null;

@@ -26,6 +26,12 @@
   border-radius: var(--gx-radius);
 }
 .tvg-today-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: none; }
+.tvg-today-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
 .tvg-today-head h2 {
   margin: 0;
   font-size: 1.05rem;

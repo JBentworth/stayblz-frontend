@@ -76,9 +76,17 @@
   outline-offset: 2px;
   border-radius: 12px;
 }
+.sd-eq-name,
+.tvg-today-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
 .sd-eq-follow {
-  display: inline-block;
-  margin-left: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
   font-size: 0.75rem;

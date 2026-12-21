@@ -2,7 +2,7 @@
 
 ## Race tune-in preview
 
-Added 2026-12-21 on top of main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. A tune-in notification, the bell list, My racing, Stayblz TV, and Entries & Results can open a followed horse's race. A live track broadcast is the watch destination. With no broadcast, the entries list highlights the followed horse. The Tune in panel stays off unless `/api/features` sends `raceTuneIn`. There is no schema. To take it down, revert this pull request. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
+Added 2026-12-21 on top of main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. A tune-in notification, the bell list, My racing, Stayblz TV, and Entries & Results can open a followed horse's race. The preview card is the stored Belmont Park Race 1 field from 2026-12-20. A live track broadcast is the watch destination. With no broadcast, the entries list highlights the followed horse. The Tune in panel stays off unless `/api/features` sends `raceTuneIn`. There is no schema. To take it down, revert this pull request. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
 
 ## Claim Game long claim badge layout
 
