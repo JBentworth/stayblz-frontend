@@ -34,6 +34,7 @@ import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
 import "../components/tv/today-card.css";
 import { fmt, fmtDate, fmtDay, zoneDateInput } from "../appTime";
+import { todayISO } from "../components/racing/format";
 import { WorkoutShelf } from "../components/tv/WorkoutRows";
 import { TilePreview } from "../components/tv/TilePreview";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
@@ -100,17 +101,12 @@ function different(value: string | null | undefined, other: string | null | unde
   return text;
 }
 
-/** Break a long track name so a wrap does not leave one word alone. */
-function wrapTrackName(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length < 4) return name;
-  const split = Math.max(2, Math.min(words.length - 2, Math.floor(words.length / 2)));
-  return (
-    <>
-      <span className="tvg-live-line">{words.slice(0, split).join(" ")}</span>{" "}
-      <span className="tvg-live-line">{words.slice(split).join(" ")}</span>
-    </>
-  );
+/** True when one label already names the same track as the other. */
+function sameTrack(value: string | null | undefined, other: string | null | undefined) {
+  const left = (value ?? "").trim().toLowerCase();
+  const right = (other ?? "").trim().toLowerCase();
+  if (!left || !right) return false;
+  return left === right || left.includes(right) || right.includes(left);
 }
 
 /** Keep a track name or race label together when a Live now line wraps. */
@@ -648,6 +644,18 @@ export default function StayblzTV() {
   // ?live=, ?stream=, and ?track= open that broadcast when it is still on air.
   const current = pickLiveSource(sources, { live: params.get("live"), stream: params.get("stream"), track: params.get("track") });
   const tracksLive = sources.filter((x) => x.id !== FEATURED);
+  const latestEndedToday = !!status?.latest?.endedAt && zoneDateInput(new Date(status.latest.endedAt)) === todayISO();
+  const soleLiveTrack = tracksLive.length === 1 ? tracksLive[0]! : null;
+  const [heldEntries, setHeldEntries] = useState<{ track: string; name: string; title: string } | null>(null);
+  useEffect(() => {
+    if (!live || !current) return;
+    const liveTrack = current.track || (current.id === FEATURED && soleLiveTrack ? soleLiveTrack.track || soleLiveTrack.name : "");
+    setHeldEntries({
+      track: liveTrack || current.track || current.name,
+      name: current.id === FEATURED && soleLiveTrack ? soleLiveTrack.name : current.name,
+      title: current.title,
+    });
+  }, [live, current?.id, current?.track, current?.name, current?.title, soleLiveTrack?.id, soleLiveTrack?.track, soleLiveTrack?.name]);
   /** Plays a live track in the screen (runs on click, after screenRef is set). */
   function playLive(id: string) {
     setParam({ live: id, watch: "" });
@@ -666,6 +674,39 @@ export default function StayblzTV() {
     lastLiveKey.current = liveKey;
   }, [liveKey, reloadYouTube]);
   const watching = isVideoId(watchId) ? youtube.videos.find((v) => v.id === watchId) ?? null : null;
+  const entriesChannelId = live && current && current.id !== FEATURED ? current.id : status?.latest?.channelId ?? null;
+  const catalogTrack = entriesChannelId ? youtube.channels.find((channel) => channel.id === entriesChannelId)?.track ?? null : null;
+  const entriesVideoId = live && current?.videoId ? current.videoId : status?.latest?.videoId ?? null;
+  const entriesVideo = entriesVideoId ? youtube.videos.find((video) => video.id === entriesVideoId) ?? null : null;
+  const entriesRaceDay = entriesVideo?.raceDay ?? null;
+  const entriesInstant = live && current?.startedAt ? current.startedAt : status?.latest?.endedAt ?? null;
+  const entriesDate = entriesRaceDay || (entriesInstant ? zoneDateInput(new Date(entriesInstant)) : todayISO());
+  const previewDay = preview ? fmtDay(entriesRaceDay || zoneDateInput(new Date(preview.endedAt)), { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "";
+  const entriesSource = watching
+    ? null
+    : live && current
+      ? {
+          tracksLabel:
+            (current.id !== FEATURED ? current.track : null) ||
+            (current.id === FEATURED && soleLiveTrack ? soleLiveTrack.track : null) ||
+            catalogTrack ||
+            "",
+          date: entriesDate,
+          title: current.title,
+          description: entriesVideo?.description ?? "",
+          runners: status?.runners ?? [],
+          ended: false,
+        }
+      : latestEndedToday
+        ? {
+            tracksLabel: catalogTrack || heldEntries?.track || "",
+            date: entriesDate,
+            title: heldEntries?.title || status?.latest?.title || "",
+            description: entriesVideo?.description ?? "",
+            runners: [],
+            ended: true,
+          }
+        : null;
   const castYoutubeHref = watching
     ? watchUrl(watching.id)
     : preview
@@ -686,7 +727,6 @@ export default function StayblzTV() {
   }
   const backLabel = live ? "Back to live" : "Close replay";
 
-  const showTodayCard = live && !watching && current && current.id !== FEATURED;
   const liveSideCompact = live && !watching && !preview;
 
   return (
@@ -745,7 +785,7 @@ export default function StayblzTV() {
       </header>
 
       {/* ---------- Stage: player + side panel ---------- */}
-      <div className={`tvg-stage${showTodayCard ? " has-card" : ""}${liveSideCompact ? " is-live-side" : ""}`}>
+      <div className={`tvg-stage${entriesSource ? " has-card" : ""}${liveSideCompact ? " is-live-side" : ""}`}>
         <section
           ref={screenRef}
           className={`tvg-screen${watching || preview ? " is-replay has-bar" : live ? " is-live has-bar" : " is-billboard"}`}
@@ -768,7 +808,7 @@ export default function StayblzTV() {
                 </span>
               )}
                 <span className="tvg-bar-title">
-                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : preview ? `${preview.channelName} · ${fmtDay(preview.endedAt)}` : current?.id === FEATURED ? (status?.title || current.title || "") : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
+                {watching ? `${watching.heading} · ${broadcastDate(watching)}` : preview ? `${preview.channelName} · ${previewDay}` : current?.id === FEATURED ? (status?.title || current.title || "") : current ? (liveHeading(current) || status?.title || "") : status?.title ?? ""}
               </span>
               {(watching || (current && !passNeeded)) && (
                 <>
@@ -796,7 +836,7 @@ export default function StayblzTV() {
                   key={watching?.id ?? preview?.videoId}
                   className="tv-video tv-embed"
                   src={withPlayerApi(replayEmbedUrl(watching?.id ?? preview?.videoId ?? ""))}
-                  title={watching ? `Replay: ${watching.heading}, ${broadcastDate(watching)}` : `Replay: ${preview?.channelName}, ${preview ? fmtDay(preview.endedAt) : ""}`}
+                  title={watching ? `Replay: ${watching.heading}, ${broadcastDate(watching)}` : `Replay: ${preview?.channelName}, ${previewDay}`}
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                   allowFullScreen
                   // The site sends no referrer; YouTube's player refuses to start without one.
@@ -806,18 +846,21 @@ export default function StayblzTV() {
           ) : live && current && !passNeeded ? (
             <div className="tvg-player">
               <TvPlayer key={current.id} channel={current.id === FEATURED ? undefined : current.id} onOffAir={load} />
-              <LivePoster />
+              <LivePoster videoId={current.videoId} />
             </div>
           ) : (
             <div className="tvg-screen-inner">
               {status?.latest?.videoId && isVideoId(status.latest.videoId) && (
-                <iframe
-                  className="tvg-preview"
-                  title="Muted preview"
-                  src={`https://www.youtube-nocookie.com/embed/${status.latest.videoId}?autoplay=1&mute=1&playsinline=1&rel=0`}
-                  allow="autoplay; encrypted-media"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                />
+                <>
+                  <iframe
+                    className="tvg-preview"
+                    title="Muted preview"
+                    src={`https://www.youtube-nocookie.com/embed/${status.latest.videoId}?autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1`}
+                    allow="autoplay; encrypted-media"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                  <LivePoster videoId={status.latest.videoId} />
+                </>
               )}
               {!status && !error && (
                 <div className="tvg-load" role="status" aria-label="Checking what's on">
@@ -894,11 +937,21 @@ export default function StayblzTV() {
             <>
               <div className="tvg-side-head"><span className="tvg-label">Replay</span></div>
               <h2 className="tvg-now">{preview.title || preview.channelName}</h2>
-              <p className="tvg-side-time">{preview.channelName} · <time dateTime={preview.endedAt}>{fmtDay(preview.endedAt)}</time></p>
+              <p className="tvg-side-time">{preview.channelName} · <time dateTime={entriesDate}>{previewDay}</time></p>
             </>
           ) : (
           <>
-          {(live || upcoming) && (
+          {live && current && current.id !== FEATURED ? (
+            <p className="tvg-side-time">
+              <span className="tvg-side-track">{current.track || current.name}</span>
+              {current.viewers !== null && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <span className="tvg-nowrap">{watchers(current.viewers)}</span>
+                </>
+              )}
+            </p>
+          ) : (live || upcoming) && (
           <>
           <div className="tvg-side-head">
             <span className="tvg-label">{live ? (current?.track || current?.name || "On air") : "Up next"}</span>
@@ -907,12 +960,6 @@ export default function StayblzTV() {
             <h2 className="tvg-now">{status?.title ?? "Next broadcast"}</h2>
           )}
           </>
-          )}
-          {live && current && current.id !== FEATURED && (
-            <p className="tvg-side-time">
-              {current.track ?? current.name}
-              {current.viewers !== null && <> · {watchers(current.viewers)}</>}
-            </p>
           )}
           {upcoming && status?.startsAt && (
             <p className="tvg-side-time">
@@ -929,8 +976,13 @@ export default function StayblzTV() {
                     <button type="button" aria-pressed={x.id === current?.id} onClick={() => setParam({ live: x.id, watch: "" })}>
                       <span className="tvg-dot" aria-hidden="true" />
                       <span className="tvg-live-text">
-                        <strong>{wrapTrackName(x.name)}</strong>
-                        <small>{keepPlaceTogether(different(x.track, x.name) || different(x.title, x.name), x.track || x.name)}</small>
+                        <strong>{x.name}</strong>
+                        {(() => {
+                          const detail = different(x.title, x.name) || different(x.track, x.name);
+                          const labels = [x.track, x.name].map((value) => (value ?? "").trim().toLowerCase());
+                          if (!detail || labels.includes(detail.trim().toLowerCase())) return null;
+                          return <small>{keepPlaceTogether(detail, x.track || x.name)}</small>;
+                        })()}
                       </span>
                       {x.viewers !== null && <small className="tvg-live-viewers">{watchers(x.viewers)}</small>}
                     </button>
@@ -948,7 +1000,7 @@ export default function StayblzTV() {
                   return (
                     <li key={name} className={hit ? "is-hit" : undefined}>
                       <SaddleTowel program={i + 1} />
-                      <button type="button" onClick={() => runHorseSearch(name)}>
+                      <button type="button" onClick={() => setFinderHorse({ name })}>
                         {name}
                       </button>
                     </li>
@@ -973,7 +1025,17 @@ export default function StayblzTV() {
           </>
           )}
         </aside>
-        {showTodayCard && current ? <TodayCard track={current.track || current.name} /> : null}
+        {entriesSource ? (
+          <TodayCard
+            tracksLabel={entriesSource.tracksLabel}
+            date={entriesSource.date}
+            title={entriesSource.title}
+            description={entriesSource.description}
+            runners={entriesSource.runners}
+            ended={entriesSource.ended}
+            namedUnderPlayer={live && current && current.id !== FEATURED ? (current.track || current.name) : ""}
+          />
+        ) : null}
       </div>
 
       <div className={`tvg-tabs-wrap${tabsMore ? " has-more" : ""}${tabsLess ? " has-less" : ""}`}>
@@ -1110,7 +1172,7 @@ export default function StayblzTV() {
                       </div>
                       <p className="tvg-meta">
                         {[
-                          different(x.track, x.name) || different(x.name, heading),
+                          sameTrack(x.track, tracksLive.length === 1 ? (x.track || x.name) : heading) ? "" : different(x.track, x.name) || different(x.name, heading),
                           x.startedAt ? startTime(x.startedAt) : "",
                           x.viewers !== null ? watchers(x.viewers) : "",
                         ].filter(Boolean).join(" · ")}
@@ -1128,7 +1190,7 @@ export default function StayblzTV() {
         </section>
       )}
 
-      {tab === "live" && !(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
+      {tab === "live" && !entriesSource && !(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
         <section className="tvg-replays gx-glass" aria-labelledby="tvg-none-title">
           <article className="tvg-card tvg-soon-card">
             <h2 id="tvg-none-title">Nothing scheduled</h2>
@@ -1348,7 +1410,17 @@ export default function StayblzTV() {
       {tab === "sales" && <WorkoutShelf pane="sales" />}
       {tab === "shows" && <WorkoutShelf pane="shows" />}
 
-      {open && <ReplayDialog replay={open} query={q} onClose={() => setOpen(null)} />}
+      {open && (
+        <ReplayDialog
+          replay={open}
+          query={q}
+          onClose={() => setOpen(null)}
+          onHorse={(horseName) => {
+            setOpen(null);
+            setFinderHorse({ name: horseName });
+          }}
+        />
+      )}
       {finderHorse ? (
         <HorseDialog
           name={finderHorse.name}
@@ -1406,18 +1478,82 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
   );
 }
 
-function LivePoster() {
+/** Scale a thumbnail so baked-in black side bars fall outside the player. */
+function cropLetterbox(img: HTMLImageElement) {
+  const width = img.naturalWidth;
+  const height = img.naturalHeight;
+  if (!width || !height) return;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0);
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    const darkCol = (x: number) => {
+      let dark = 0;
+      let samples = 0;
+      for (let y = 0; y < height; y += 4) {
+        const i = (y * width + x) * 4;
+        samples += 1;
+        if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 48) dark += 1;
+      }
+      return dark > samples * 0.92;
+    };
+    let left = 0;
+    let right = width - 1;
+    while (left < width && darkCol(left)) left += 1;
+    while (right > left && darkCol(right)) right -= 1;
+    const content = right - left + 1;
+    if ((left < 8 && width - 1 - right < 8) || content < width * 0.7) return;
+    const scale = width / content;
+    img.style.width = `${scale * 100}%`;
+    img.style.height = `${scale * 100}%`;
+    img.style.left = `${((width / 2 - (left + content / 2)) / width) * scale * 100}%`;
+    img.style.top = `${-((scale - 1) * 50)}%`;
+    img.style.right = "auto";
+    img.style.bottom = "auto";
+  } catch {
+    // A thumbnail the canvas cannot read stays uncropped.
+  }
+}
+
+function LivePoster({ videoId }: { videoId?: string | null }) {
   const [ready, setReady] = useState(false);
+  const [quality, setQuality] = useState<"max" | "hq" | "none">(videoId && isVideoId(videoId) ? "max" : "none");
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (String(event.origin).includes("youtube")) setReady(true);
+      if (!String(event.origin).includes("youtube")) return;
+      let data: { event?: string; info?: number | { playerState?: number } } | null = null;
+      try {
+        data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+      } catch {
+        return;
+      }
+      const state = typeof data?.info === "number" ? data.info : data?.info?.playerState;
+      if (data?.event === "onStateChange" && (state === 1 || state === 3)) setReady(true);
+      if (data?.event === "infoDelivery" && (state === 1 || state === 3)) setReady(true);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
   if (ready) return null;
   return (
-    <div className="tvg-live-poster" aria-hidden="true">
+    <div
+      className="tvg-live-poster"
+      aria-hidden="true"
+    >
+      {quality !== "none" && videoId ? (
+        <img
+          className="tvg-live-thumb"
+          src={quality === "max" ? thumbnailMaxUrl(videoId) : thumbnailUrl(videoId)}
+          alt=""
+          crossOrigin="anonymous"
+          onError={() => setQuality((current) => (current === "max" ? "hq" : "none"))}
+          onLoad={(event) => cropLetterbox(event.currentTarget)}
+        />
+      ) : null}
       <span className="tvg-play"><PlayIcon /></span>
     </div>
   );
@@ -1604,7 +1740,7 @@ function ReplayCard({ replay: r, query, onOpen }: { replay: Replay; query: strin
   );
 }
 
-function ReplayDialog({ replay: r, query, onClose }: { replay: Replay; query: string; onClose: () => void }) {
+function ReplayDialog({ replay: r, query, onClose, onHorse }: { replay: Replay; query: string; onClose: () => void; onHorse: (name: string) => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -1678,7 +1814,11 @@ function ReplayDialog({ replay: r, query, onClose }: { replay: Replay; query: st
                           {x.pos ? ordinal(x.pos) : "DNF"}
                         </span>
                       </td>
-                      <th scope="row">{x.horse}</th>
+                      <th scope="row">
+                        <button type="button" className="tvg-horse-open" onClick={() => onHorse(x.horse)}>
+                          {x.horse}
+                        </button>
+                      </th>
                       <td className="tvg-mono">{x.post ?? "—"}</td>
                       <td>{x.jockey ?? "—"}</td>
                       <td>{x.trainer ?? "—"}</td>

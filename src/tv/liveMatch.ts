@@ -64,11 +64,36 @@ export function canonicalTrack(name: string): string {
   return words.join(" ");
 }
 
+/**
+ * A live channel can name several tracks in one label, such as
+ * "Aqueduct · Belmont · Saratoga". Split on the separators those labels use.
+ */
+export function trackLabelParts(label: string | null | undefined): string[] {
+  const text = (label ?? "").trim();
+  if (!text) return [];
+  const parts = text
+    .split(/\s*(?:[·•|,/&]|\band\b)\s*/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length ? parts : [text];
+}
+
+function sameCanonicalTrack(a: string, b: string): boolean {
+  const left = canonicalTrack(a);
+  const right = canonicalTrack(b);
+  return !!left && left === right;
+}
+
 /** True when two race/track names name the same course. Empty names never match. */
 export function tracksMatch(a: string | null | undefined, b: string | null | undefined): boolean {
-  const left = canonicalTrack(a ?? "");
-  const right = canonicalTrack(b ?? "");
-  return !!left && left === right;
+  const left = (a ?? "").trim();
+  const right = (b ?? "").trim();
+  if (!left || !right) return false;
+  if (sameCanonicalTrack(left, right)) return true;
+  const leftParts = trackLabelParts(left);
+  const rightParts = trackLabelParts(right);
+  if (leftParts.length <= 1 && rightParts.length <= 1) return false;
+  return leftParts.some((leftPart) => rightParts.some((rightPart) => sameCanonicalTrack(leftPart, rightPart)));
 }
 
 function asLiveTrack(raw: unknown): LiveBroadcast | null {

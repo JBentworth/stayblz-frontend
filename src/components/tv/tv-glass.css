@@ -483,7 +483,22 @@
 }
 .tvg-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tvg-now { font-size: 1.15rem; font-weight: 750; line-height: 1.25; }
-.tvg-side-time { font-family: var(--gx-mono); font-size: 0.82rem; color: var(--gx-accent); }
+.tvg-side-time {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+  font-family: var(--gx-mono);
+  font-size: 0.82rem;
+  color: var(--gx-accent);
+  white-space: nowrap;
+}
+.tvg-side-track {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tvg-side-note { font-size: 0.84rem; color: var(--gx-text-2); line-height: 1.55; }
 /* Tracks live right now: pick which one plays. */
 .tvg-live-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 280px; }
@@ -506,7 +521,7 @@
 .tvg-live-list button[aria-pressed="true"] { background: var(--gx-accent-soft); border-color: color-mix(in srgb, var(--gx-accent) 40%, transparent); }
 .tvg-live-list .tvg-dot { flex: none; background: var(--tvg-live-ink); }
 .tvg-live-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.tvg-live-text strong { font-size: 0.86rem; font-weight: 700; white-space: normal; overflow-wrap: normal; }
+.tvg-live-text strong { font-size: 0.86rem; font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
 .tvg-live-line { display: block; white-space: nowrap; }
 .tvg-live-text small { font-size: 0.74rem; color: var(--gx-muted); white-space: normal; overflow: visible; text-overflow: unset; overflow-wrap: break-word; }
 .tvg-nowrap { white-space: nowrap; }
@@ -895,6 +910,26 @@
   }
   .tvg-live-now .tvg-grid:has(> :nth-child(2):last-child) > li,
   .tvg-live-now .tvg-grid:has(> :nth-child(2):last-child) .tvg-card { width: 100%; max-width: none; }
+  .tvg-live-now .tvg-grid:has(> :nth-child(3)) {
+    grid-auto-columns: minmax(360px, 420px);
+  }
+  .tvg-live-now .tvg-grid:has(> :nth-child(2)) .tvg-card {
+    display: grid;
+    grid-template-columns: minmax(180px, 1.15fr) minmax(150px, 0.85fr);
+    align-items: stretch;
+  }
+  .tvg-live-now .tvg-grid:has(> :nth-child(2)) .tvg-thumb {
+    min-height: 160px;
+    aspect-ratio: 16 / 9;
+    align-self: start;
+    border-bottom: 0;
+    border-right: 1px solid var(--gx-border);
+  }
+  .tvg-live-now .tvg-grid:has(> :nth-child(2)) .tvg-card-body {
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 16px;
+  }
   .tvg-live-now .tvg-grid:has(> :only-child) {
     display: grid;
     width: 100%;
@@ -972,6 +1007,7 @@
 .tvg-track-tile { position: relative; display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .tvg-track-tile .tv-bell { position: absolute; top: 8px; right: 8px; border: 0; box-shadow: none; }
 .tvg-preview { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.tvg-screen.is-billboard .tvg-live-poster { z-index: 4; }
 .tvg-screen.is-billboard {
   background: linear-gradient(165deg, #f7fffb 0%, #d7f3e6 55%, #e7eef8 100%);
   color: #14332c;
@@ -1240,6 +1276,13 @@
   color: #14332c;
   pointer-events: none;
 }
+.tvg-live-poster .tvg-live-thumb,
+.tvg-live-poster .tvg-play { pointer-events: none; }
+.tvg-live-poster .tvg-live-thumb { z-index: 0; }
+.tvg-live-poster .tvg-play { position: relative; z-index: 1; }
+.tvg-live-poster:has(.tvg-live-thumb) {
+  background: #0b1220;
+}
 .tvg-live-poster .tvg-play { right: 12px; top: 12px; left: auto; margin: 0; box-shadow: none; }
 .tvg-live-now .tvg-thumb,
 .tvg-live-now .tvg-thumb:has(.tvg-brand-poster) {
@@ -1252,6 +1295,10 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.tvg-live-poster {
+  overflow: hidden;
+  padding: 0;
 }
 .tvg-live-now .tvg-thumb:has(.tvg-live-thumb) { background: #0b1220; }
 .tvg-live-now .tvg-thumb:has(.tvg-live-thumb)::before,
@@ -1288,7 +1335,15 @@
 }
 @media (max-width: 900px) {
   .tvg {
-    padding-right: 68px;
+    padding-right: 0;
+  }
+  .tvg-tabs-wrap,
+  .tvg-live-now,
+  .tvg-soon-card,
+  .tvg-replays,
+  .tvg-toolbar,
+  .tvg-finder {
+    margin-right: 56px;
   }
   .tvg-tabs-wrap {
     position: relative;
@@ -1384,8 +1439,34 @@
   }
 }
 @media (max-width: 640px) {
-  .tvg { gap: 8px; }
-  .tvg-side { padding: 10px 12px; gap: 4px; }
+  .gx-shell:has(.tvg) .gx-main {
+    padding-top: 8px;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .tvg {
+    gap: 6px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .tvg .tvg-stage {
+    width: calc(100% + 20px);
+    max-width: none;
+    margin-left: -10px;
+    margin-right: -10px;
+  }
+  .tvg-screen {
+    width: 100%;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+  .tvg-side,
+  .tvg-today {
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+  .tvg-side { padding: 6px 12px; gap: 4px; }
   .tvg-side-note { display: none; }
   .tvg-side.is-compact .tvg-side-foot { display: flex; }
   .tvg-now { font-size: 1rem; }
@@ -1401,9 +1482,9 @@
   /* The Horse finder's way to matching replays: full width under its text, and a 44px touch target. */
   .tvg-finder-broadcasts .tvg-btn { flex: 1 1 100%; height: 44px; font-size: 0.86rem; }
   .tvg-search .tvg-btn { padding: 0 12px; }
-  .tvg-screen { aspect-ratio: auto; min-height: 300px; border-radius: 16px; }
+  .tvg-screen { aspect-ratio: auto; min-height: 300px; border-radius: 0; }
   .tvg-screen.has-bar { min-height: 0; }
-  .tvg-screen-bar { min-height: 44px; padding: 8px 12px; gap: 10px; }
+  .tvg-screen-bar { min-height: 44px; padding: 2px 10px; gap: 8px; }
   .tvg-back-live { min-height: 48px; height: 48px; padding: 0 12px; font-size: 0.8rem; }
   .tvg-volume-btn { width: 48px; height: 48px; }
   .tvg-cast-btn { min-width: 48px; min-height: 48px; height: 48px; }
@@ -1496,8 +1577,9 @@
     flex-wrap: wrap;
     overflow: visible;
     width: 100%;
+    gap: 6px;
   }
-  .tvg-seg button { flex: 0 0 auto; }
+  .tvg-seg button { flex: 0 0 auto; min-height: 44px; }
   .tvg-tabs {
     flex-wrap: wrap;
     overflow: visible;
@@ -1621,4 +1703,22 @@
   border-color: transparent;
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
   color: var(--gx-accent-ink, #fff);
+}
+/* Desktop page bottom must leave the Live now card fully below the sticky header. */
+@media (min-width: 901px) {
+  .tvg-live-now,
+  .tvg > .tvg-replays {
+    padding: 12px 18px;
+    gap: 10px;
+  }
+  .tvg-shelf { gap: 6px; }
+  .tvg-shelf-row.is-lone .tvg-track-tile {
+    height: 64px;
+    padding: 8px 14px;
+  }
+  .tvg > .tvg-shelf,
+  .tvg > .tvg-replays {
+    margin-top: -6px;
+  }
+  .tvg-empty { padding: 8px 20px; }
 }

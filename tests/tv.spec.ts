@@ -209,10 +209,10 @@ for (const width of [320, 375]) {
     await expect(page.getByRole("alert")).toBeVisible();
     await noOverflow(page);
     const box = (await page.locator(".tvg-screen").boundingBox())!;
-    // The glass redesign keeps a small page margin on phones (no longer edge to edge).
+    // Phones: the live picture spans the screen width.
     expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(box.width).toBeGreaterThanOrEqual(width - 32 - 68);
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
+    expect(box.width).toBeGreaterThanOrEqual(width - 1);
     // The video area under the Live strip stays 16:9.
     const video = (await page.locator(".tvg-player").boundingBox())!;
     expect(Math.abs(video.height - (video.width * 9) / 16)).toBeLessThan(2);
@@ -298,7 +298,7 @@ test("replays open on the track channels; the Channel menu groups them by breed;
     const previewMeta = page.locator(".tvg-card").filter({ hasText: "Preview show" }).locator(".tvg-meta");
     await expect(previewMeta).toContainText("YouTube");
     expect(await previewMeta.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), `Preview YouTube stays fully visible at ${width}px`).toBeTruthy();
-    await page.screenshot({ path: `/opt/cursor/artifacts/tv-replay-filters-${width}.png` });
+    await page.screenshot({ path: `/tmp/tv-replay-filters-${width}.png` });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -466,6 +466,8 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
   const side = page.getByRole("complementary", { name: "On air" });
   await expect(side).toContainText("Live now (2)");
   await expect(side.locator(".tvg-side-time")).toContainText("Los Alamitos · 500 watching");
+  await expect(side.locator(".tvg-side-head .tvg-label")).toHaveCount(0);
+  expect((await side.locator(".tvg-side-time").boundingBox())!.height).toBeLessThan(32);
   await expect(page.locator(".tvg-bar-title")).toHaveText("Los Alamitos · Race 4");
   await expect(side.locator(".tvg-now")).toHaveCount(0);
   await expect(side).not.toContainText("Los Alamitos · Race 4");
@@ -487,7 +489,7 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
       const boxes = await liveNow.locator(".tvg-card").evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().width));
       expect(boxes.reduce((sum, width) => sum + width, 0)).toBeGreaterThan((section?.width ?? 0) * 0.8);
     }
-    await page.screenshot({ path: `/opt/cursor/artifacts/tv-live-title-${width}.png` });
+    await page.screenshot({ path: `/tmp/tv-live-title-${width}.png` });
     const delMarRow = page.getByRole("list", { name: "Tracks live now" }).getByRole("button", { name: /Del Mar/ });
     await expect(delMarRow).toContainText("Sunday, November 22 at Del Mar");
     expect(await delMarRow.locator("small").first().evaluate((node) => node.scrollWidth <= node.clientWidth + 1), `Del Mar title stays fully visible at ${width}px`).toBeTruthy();
@@ -515,9 +517,8 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
     if (titleLines > 1) {
       expect(alamitosText.split("\n").every((line) => line.trim().split(/\s+/).length !== 1), `Los Alamitos title leaves no single word alone at ${width}px`).toBeTruthy();
     }
-    if (width <= 768) {
-      expect(alamitosText.split("\n").map((line) => line.trim()), `Los Alamitos wraps as two phrases at ${width}px`).toEqual(["Los Alamitos", "Race Course"]);
-    }
+    await expect(alamitos.locator(".tvg-live-text small")).not.toContainText("Los Alamitos");
+    expect(alamitosText.replace(/\s+/g, " ").trim()).toBe("Los Alamitos Race Course");
     const viewers = (await alamitos.locator(".tvg-live-viewers").boundingBox())!;
     const titleBox = (await alamitos.locator("strong").boundingBox())!;
     expect(titleBox.x + titleBox.width, `Los Alamitos title stays clear of viewers at ${width}px`).toBeLessThanOrEqual(viewers.x + 1);
