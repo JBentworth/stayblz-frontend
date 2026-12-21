@@ -192,6 +192,25 @@ export function NotificationBell() {
   const chats = counts.personal + counts.requests + counts.team;
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
+    const root = document.documentElement;
+    if (!open) {
+      delete root.dataset.notificationsOpen;
+      root.style.removeProperty("--nt-panel-h");
+      return;
+    }
+    root.dataset.notificationsOpen = "true";
+    const sync = () => {
+      if (box.current) root.style.setProperty("--nt-panel-h", `${Math.ceil(box.current.getBoundingClientRect().height)}px`);
+    };
+    sync();
+    const frame = requestAnimationFrame(sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      delete root.dataset.notificationsOpen;
+      root.style.removeProperty("--nt-panel-h");
+    };
+  }, [open, bell.length]);
+  useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setOpen(false);

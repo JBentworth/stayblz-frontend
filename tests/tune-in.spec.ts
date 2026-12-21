@@ -166,6 +166,17 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
       const panel = page.getByRole("dialog", { name: "Notifications" });
       await expect(panel.getByText(`${FOLLOWED} runs in 10 minutes`)).toBeVisible();
       await expect(panel.getByText("Tap for the entries.")).toBeVisible();
+      if (width === 390 || width === 768) {
+        const heading = page.getByRole("heading", { name: "Tune in" });
+        const description = page.getByText("Horses you follow that are entered to race.");
+        await expect(heading).toBeVisible();
+        await expect(description).toBeVisible();
+        const panelBox = await panel.boundingBox();
+        const headingBox = await heading.boundingBox();
+        const descriptionBox = await description.boundingBox();
+        expect(panelBox && headingBox && headingBox.y >= panelBox.y + panelBox.height - 1).toBeTruthy();
+        expect(panelBox && descriptionBox && descriptionBox.y >= panelBox.y + panelBox.height - 1).toBeTruthy();
+      }
       await shot(page, "tune-in-notification", width, theme);
     }
     await page.keyboard.press("Escape");
@@ -200,14 +211,18 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
       await page.waitForTimeout(2000);
       await shot(page, "tune-in-watch", width, theme);
       if (width === 390 || width === 768) {
-        const last = page.locator(".tvg-today-runners li").last();
-        await last.scrollIntoViewIfNeeded();
-        await expect(last.getByText("Bourbon Madness")).toBeVisible();
+        await page.evaluate(() => {
+          const main = document.querySelector(".gx-main");
+          window.scrollTo(0, document.documentElement.scrollHeight);
+          if (main) main.scrollTo(0, main.scrollHeight);
+        });
+        const end = page.locator(".gx-footer").or(page.locator(".tvg-live-now")).last();
+        await expect(end).toBeVisible();
         const bar = page.locator(".gx-tabbar");
         if (await bar.isVisible()) {
-          const runnerBox = await last.boundingBox();
+          const endBox = await end.boundingBox();
           const barBox = await bar.boundingBox();
-          expect(runnerBox && barBox && runnerBox.y + runnerBox.height <= barBox.y + 1).toBeTruthy();
+          expect(endBox && barBox && endBox.y + endBox.height <= barBox.y + 1).toBeTruthy();
         }
         await shot(page, "tune-in-watch-bottom", width, theme);
       }

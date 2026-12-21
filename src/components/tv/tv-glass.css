@@ -1356,7 +1356,7 @@
 @media (max-width: 880px) {
   /* Room so Ask Stayblz AI never covers Horse finder actions or Did you mean pills. */
   .tvg {
-    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--gx-tabbar-h, 66px) + env(safe-area-inset-bottom, 0px));
   }
   /* Narrow the finder so the compact Ask button sits beside it, not on its actions. */
   .tvg-finder {

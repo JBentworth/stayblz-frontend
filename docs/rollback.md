@@ -2,7 +2,7 @@
 
 ## Race tune-in preview
 
-Added 2026-12-21 on top of main `320d76744aebcae838e3bdc8182ed2f403595b6a`. A tune-in notification, the bell list, My racing, Stayblz TV, and Entries & Results can open a followed horse's race. The preview card is the stored Belmont Park Race 1 field from 2026-12-20. A live track broadcast is the watch destination. With no broadcast, the entries list highlights the followed horse. The Tune in panel stays off unless `/api/features` sends `raceTuneIn`. The `/tv` page keeps extra room above the bottom bar so the last runner can scroll clear of it. There is no schema. To take it down, revert this pull request. Main before this update is `320d76744aebcae838e3bdc8182ed2f403595b6a`.
+Added 2026-12-21 on top of main `320d76744aebcae838e3bdc8182ed2f403595b6a`. A tune-in notification, the bell list, My racing, Stayblz TV, and Entries & Results can open a followed horse's race. The preview card is the stored Belmont Park Race 1 field from 2026-12-20. A live track broadcast is the watch destination. With no broadcast, the entries list highlights the followed horse. The Tune in panel stays off unless `/api/features` sends `raceTuneIn`. The notification panel opens under the bell. The `/tv` page keeps bottom room equal to the bottom bar plus the safe area so the last element can scroll clear of the bar. There is no schema. To take it down, revert this pull request. Main before this update is `320d76744aebcae838e3bdc8182ed2f403595b6a`.
 
 ## Stayblz TV spacing, side panel, and Live now placeholder
 
