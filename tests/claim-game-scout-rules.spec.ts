@@ -165,7 +165,7 @@ async function saveShot(page: Page, file: string, fullPage = true) {
   await copyFile(dest, `${artifacts}/${file}`).catch(() => undefined);
 }
 
-test("scout rules bar expands, applies breeding preset, and shows closest matches", async ({ page }) => {
+test("scout rules bar expands, applies breeding preset, and keeps near misses collapsed", async ({ page }) => {
   const api = await install(page);
   await page.goto("/claim-game");
   await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
@@ -199,13 +199,22 @@ test("scout rules bar expands, applies breeding preset, and shows closest matche
   await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
   await expect(page.locator(".cg-scout-chips")).toContainText("Own black-type");
   await expect(page.locator(".cg-scout-chips li")).toHaveText(["No geldings", "Own black-type", "≤ 10 starts"]);
-  await expect(page.locator(".cg-scout-hint")).toContainText(/Showing \d+ exact matches? plus \d+ closest matches?/);
-  await expect(page.locator(".cg-scout-hint")).not.toContainText(/this week — showing/);
+  await expect(page.locator(".cg-match-count")).toHaveText(/\d+ match your rules/);
+  await expect(page.locator(".cg-rule-chip")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Reset", exact: true })).toBeVisible();
+  await expect(page.locator(".cg-scout-hint")).toContainText(/Relaxing '/);
+  await expect(page.locator(".cg-scout-hint")).not.toContainText(/closest match/);
   await expect(page.getByRole("button", { name: "Adjust rules" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Loosen / })).toBeVisible();
-  await expect(page.getByText(/Closest match ·/).first()).toBeVisible();
+  await expect(page.locator(".cg-pick-list:not(.cg-near-list) .cg-pick")).toHaveCount(6);
+  await expect(page.getByText(/Closest match ·/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Show \d+ near misses/ })).toBeVisible();
   await expect(page.getByText("Near Gelding")).toHaveCount(0);
-  await expect(page.getByText(/Closest match · Gelding/)).toHaveCount(0);
+  await expect(page.getByText("Busy Starter")).toHaveCount(0);
+  await page.getByRole("button", { name: /Show \d+ near misses/ }).click();
+  await expect(page.getByText(/Closest match ·/).first()).toBeVisible();
+  await expect(page.getByText("Busy Starter")).toBeVisible();
+  await expect(page.getByText("Near Gelding")).toBeVisible();
 
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -248,10 +257,11 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
   await expect.poll(() => api.pickQueries.some((query) => query.includes("allowedSexes=colt_horse"))).toBe(true);
   await expect(page.getByText("Near Gelding")).toHaveCount(0);
   await expect(page.getByText(/Closest match · Gelding/)).toHaveCount(0);
-  await expect(page.locator(".cg-pick")).toHaveCount(9);
+  await expect(page.locator(".cg-pick-list:not(.cg-near-list) .cg-pick")).toHaveCount(9);
   await expect(page.getByText("Dam Black Only")).toBeVisible();
   await expect(page.getByText("Older Horse")).toBeVisible();
   await expect(page.getByText("No Black Type")).toBeVisible();
+  await expect(page.locator(".cg-match-count")).toHaveText("9 match your rules");
 
   await page.getByRole("button", { name: "Scout Rules" }).click();
   await expect(page.getByRole("button", { name: "Horses & Colts" })).toHaveAttribute("aria-pressed", "true");
@@ -283,7 +293,7 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
   await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
   await expect(page.getByText("Near Gelding")).toHaveCount(0);
-  await expect(page.locator(".cg-pick")).toHaveCount(9);
+  await expect(page.locator(".cg-pick-list:not(.cg-near-list) .cg-pick")).toHaveCount(9);
   await expect(page.getByText("Dam Black Only")).toBeVisible();
   await expect(page.getByText("Older Horse")).toBeVisible();
   await expect(page.getByText("No Black Type")).toBeVisible();
@@ -297,12 +307,12 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width <= 768 ? 2800 : 2400 });
     await fits(page);
-    await expect(page.locator(".cg-pick")).toHaveCount(9);
+    await expect(page.locator(".cg-pick-list:not(.cg-near-list) .cg-pick")).toHaveCount(9);
     await saveShot(page, `claim-game-scout-rules-horses-mares-reload-${width}.png`);
   }
 
   await page.getByRole("button", { name: "Scout Rules" }).click();
-  await page.getByRole("button", { name: "Reset" }).click();
+  await page.getByRole("region", { name: "My Scout Rules" }).getByRole("button", { name: "Reset" }).click();
   await expect(page.getByText("All horses · tap to customize")).toBeVisible();
   await page.getByRole("button", { name: "Scout Rules" }).click();
   await page.getByRole("button", { name: "Breeding Prospects (No Geldings)" }).click();
@@ -363,8 +373,10 @@ test("localStorage restores old and new scout rule shapes when preferences are m
   await page.reload();
   await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
   await expect(page.locator(".cg-scout-chips")).toContainText("≤ $25k");
-  await expect(page.locator(".cg-pick")).toHaveCount(9);
+  await expect(page.locator(".cg-pick-list:not(.cg-near-list) .cg-pick")).toHaveCount(8);
   await expect(page.getByText("Near Gelding")).toHaveCount(0);
+  await expect(page.getByText("High Tag")).toHaveCount(0);
+  await expect(page.locator(".cg-match-count")).toHaveText("8 match your rules");
 
   await page.evaluate(() => {
     localStorage.setItem(
@@ -383,7 +395,10 @@ test("localStorage restores old and new scout rule shapes when preferences are m
   await page.reload();
   await expect(page.locator(".cg-scout-chips")).toContainText("No geldings");
   await expect(page.locator(".cg-scout-chips")).toContainText("≤ $15k");
-  await expect(page.locator(".cg-pick")).toHaveCount(9);
+  await expect(page.locator(".cg-pick-list:not(.cg-near-list) .cg-pick")).toHaveCount(1);
+  await expect(page.getByText("No Black Type")).toBeVisible();
+  await expect(page.getByText("High Tag")).toHaveCount(0);
+  await expect(page.locator(".cg-match-count")).toHaveText("1 match your rules");
 });
 
 test("at 390 the Loosen button stays clear of the bottom bar", async ({ page }) => {

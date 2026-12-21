@@ -28,7 +28,7 @@ test("career starts read from a record line", () => {
   assert.equal(entry({ careerStarts: 4, recordLine: "" }).careerStarts, 4);
 });
 
-test("excluding geldings and black-type only keep exact matches first", () => {
+test("excluding geldings and black-type only keep exact matches in the main list", () => {
   const pool = [
     entry({ id: "a", sex: "colt", ownBlackType: true, valueScore: 90, claimingPrice: 20000, age: 3, recordLine: "4 sts: 1-1-0" }),
     entry({ id: "b", sex: "gelding", ownBlackType: true, valueScore: 95, claimingPrice: 20000, age: 4, recordLine: "6 sts: 2-1-1" }),
@@ -48,11 +48,13 @@ test("excluding geldings and black-type only keep exact matches first", () => {
   assert.equal(board.exactCount, 1);
   assert.equal(board.picks[0]?.id, "a");
   assert.equal(board.picks[0]?.matchType, "exact");
+  assert.equal(board.picks.length, 1);
   assert.ok(board.closestCount >= 1);
+  assert.equal(board.nearMisses.some((pick) => pick.id === "b"), true);
   assert.equal(board.picks.some((pick) => pick.missedRules.includes("Gelding") || pick.sex === "gelding"), false);
   assert.ok(board.picks.every((pick) => pick.sex !== "gelding"));
-  assert.match(board.hint, /Showing 1 exact match plus \d+ closest match/);
-  assert.doesNotMatch(board.hint, /9 exact matches this week/);
+  assert.equal(board.hint, "1 match your rules");
+  assert.doesNotMatch(board.hint, /closest match/);
   assert.ok(board.mostRestrictiveLabel);
 });
 
@@ -66,8 +68,9 @@ test("no geldings keeps every gelding off the board and leaves a short list", ()
   const board = applyScoutRules(pool, rules, 20);
   assert.deepEqual(board.picks.map((pick) => pick.id), ["a", "c"]);
   assert.equal(board.exactCount, 2);
-  assert.equal(board.closestCount, 0);
-  assert.equal(board.hint, "");
+  assert.equal(board.closestCount, 1);
+  assert.equal(board.nearMisses[0]?.id, "b");
+  assert.equal(board.hint, "2 match your rules");
 });
 
 test("loosening own black-type only steps down to own or dam", () => {
