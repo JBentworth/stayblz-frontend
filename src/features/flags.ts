@@ -57,6 +57,8 @@ export type FeatureFlags = {
   passkeys: boolean;
   /** Stall rentals. On only when /api/features sends stallRentals true. Backend PR #195 sets that only when FEATURE_STALL_RENTALS is exactly on. A missing key stays off. */
   stallRentals: boolean;
+  /** Claim Game track trainers. On only when /api/features sends claimGameTrackTrainers true. A missing key stays off. */
+  claimGameTrackTrainers: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -91,6 +93,7 @@ const OFF: FeatureFlags = {
   googleSignIn: false,
   passkeys: false,
   stallRentals: false,
+  claimGameTrackTrainers: false,
 };
 
 function flagOn(value: unknown) {
