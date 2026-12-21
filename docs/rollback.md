@@ -2,7 +2,7 @@
 
 ## Race tune-in preview
 
-Added 2026-12-21 on top of main `66b502eda26e79456edd4847aa6167cd019b3ed5`. A tune-in notification, the bell list, My racing, Stayblz TV, and Entries & Results can open a followed horse's race. The preview card is the stored Belmont Park Race 1 field from 2026-12-20. A live track broadcast is the watch destination. With no broadcast, the entries list highlights the followed horse. The Tune in panel stays off unless `/api/features` sends `raceTuneIn`. There is no schema. To take it down, revert this pull request. Main before this update is `66b502eda26e79456edd4847aa6167cd019b3ed5`.
+Added 2026-12-21 on top of main `f0d584c244fb2d0344dd0d37fbf03a0827401eb8`. A tune-in notification, the bell list, My racing, Stayblz TV, and Entries & Results can open a followed horse's race. The preview card is the stored Belmont Park Race 1 field from 2026-12-20. A live track broadcast is the watch destination. With no broadcast, the entries list highlights the followed horse. The Tune in panel stays off unless `/api/features` sends `raceTuneIn`. There is no schema. To take it down, revert this pull request. Main before this update is `f0d584c244fb2d0344dd0d37fbf03a0827401eb8`.
 
 ## Horse popup Close below the iPhone status bar
 
@@ -340,7 +340,7 @@ To roll back, deploy the previous website. The horse list and the old profile re
 
 ## Texting
 
-Texting stays hidden unless `GET /api/features` sends `sms: true`. The API sends that only when `FEATURE_SMS` is exactly `on`. The barn office then shows the texting number, or that none is assigned, and the Stayblz per-segment price. Turning the flag off hides the buttons. Saved messages stay in the API database.
+Texting stays hidden unless `GET /api/features` sends `sms: true`. The API sends that only when `FEATURE_SMS` is exactly `on`. The barn office then shows the texting number, or that none is assigned, and the Stayblz per-segment price. Account → Notifications then shows Text message: a mobile number, the consent line, and an on/off switch. Racing alert settings say those alerts can also arrive by text. Turning the flag off hides those controls. Saved messages and member numbers stay in the API database. The member text-alert routes are in `docs/sms-alerts.md`. This website never sends a text from the settings page.
 
 ## Collections assistant
 
