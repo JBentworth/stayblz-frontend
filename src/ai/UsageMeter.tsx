@@ -4,10 +4,12 @@ export default function UsageMeter({
   status,
   usage,
   usageState,
+  compact = false,
 }: {
   status: AiStatus;
   usage: AiUsage | null;
   usageState: "idle" | "loading" | "ready" | "unreported";
+  compact?: boolean;
 }) {
   const included = usage?.included ?? status.includedRuns ?? AI_INCLUDED_RUNS;
   const used = usage?.used ?? null;
@@ -15,7 +17,13 @@ export default function UsageMeter({
   const overage = usage?.overage ?? null;
 
   return (
-    <section className="ai-card gx-glass" aria-labelledby="ai-usage-title">
+    <section className={`ai-card gx-glass ai-usage${compact ? " is-compactable" : ""}`} aria-labelledby="ai-usage-title">
+      {compact ? (
+        <p className="ai-usage-line">
+          {used != null ? `${used} / ${included} runs used this cycle` : "Runs used this cycle haven't been reported."}
+        </p>
+      ) : null}
+      <div className="ai-usage-detail">
       <p className="ai-micro">{usage?.cycle || "This cycle"}</p>
       <h2 id="ai-usage-title" className="ai-meter">
         {used != null ? (
@@ -55,6 +63,7 @@ export default function UsageMeter({
       ) : usage ? (
         <p className="ai-status">No per-feature usage has been reported.</p>
       ) : null}
+      </div>
     </section>
   );
 }

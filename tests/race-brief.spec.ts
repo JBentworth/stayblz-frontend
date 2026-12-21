@@ -182,6 +182,7 @@ test("a race already on the page briefs itself, with no fields to fill in", asyn
   await expect(work.getByRole("button", { name: "Run Stayblz AI" })).toHaveCount(0);
   await expect(page.getByText("Maiden Claiming · Remington Park · Race 1 · Dec 18, 2026")).toBeVisible();
   await expect(page.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
+  await expect(page.getByText("This can take a little while.")).toHaveCount(0);
   await expect(page.getByText("Not checked").first()).toBeVisible();
   await expect(page.getByText("no horse was named")).toBeVisible();
   await expect.poll(() => runs.length).toBe(2);
@@ -502,6 +503,14 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   await expect(page.getByText("This view uses the stored race facts. The full briefing can follow.")).toHaveCount(0);
   await expect(page.locator(".ai-brief-wait.is-compact")).toBeVisible();
   await expect(page.locator(".ai-brief-orb")).toBeVisible();
+  await expect(page.getByText("This can take a little while.")).toHaveCount(0);
+  await expect.poll(async () => {
+    const waitBox = await page.locator(".ai-brief-wait.is-compact").boundingBox();
+    const factsBox = await page.getByText("Showing stored race facts while Stayblz AI writes the full briefing").boundingBox();
+    const tabbar = await page.locator(".gx-tabbar").boundingBox();
+    if (!waitBox || !factsBox || !tabbar) return false;
+    return waitBox.y > 48 && waitBox.y + waitBox.height < tabbar.y && factsBox.y + factsBox.height < tabbar.y;
+  }).toBe(true);
   await expect(page.getByText("Race overview & pace setup")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect.poll(() => posts).toBe(2);

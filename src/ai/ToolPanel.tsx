@@ -119,22 +119,29 @@ function factsOnlyBriefing(result: AiResult | null): boolean {
 
 function BriefingWait({ card, compact = false }: { card: RaceDetail | null; compact?: boolean }) {
   const [step, setStep] = useState(0);
+  const waitRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const timer = window.setInterval(() => setStep((value) => Math.min(value + 1, BRIEF_STEPS.length - 1)), 2400);
+    const timer = window.setInterval(() => setStep((value) => (value + 1) % BRIEF_STEPS.length), 2200);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => {
+    const node = waitRef.current;
+    if (!node) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    node.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+  }, [compact]);
   return (
     <>
-      <div className={`ai-brief-wait gx-glass${compact ? " is-compact" : ""}`} role="status" aria-live="polite">
+      <div ref={waitRef} className={`ai-brief-wait gx-glass${compact ? " is-compact" : ""}`} role="status" aria-live="polite">
         <div className="ai-brief-wait-head">
           <span className="ai-brief-orb" aria-hidden="true">
-            <span className="ai-brief-halo" />
-            <span className="ai-brief-halo is-late" />
-            <StayblzAiIcon size={36} />
+            <span className="ai-brief-ring" />
+            <span className="ai-brief-ring is-glow" />
+            <StayblzAiIcon size={compact ? 28 : 34} />
           </span>
           <div className="ai-brief-wait-copy">
-            <p className="ai-brief-step">{BRIEF_STEPS[step]}</p>
-            <p className="ai-copy">Stayblz AI is preparing this race briefing. This can take a little while.</p>
+            <p className="ai-brief-step" key={BRIEF_STEPS[step]}>{BRIEF_STEPS[step]}</p>
+            <span className="ai-brief-shimmer" aria-hidden="true" />
           </div>
         </div>
         {compact ? null : (

@@ -1,5 +1,9 @@
 # Rollback
 
+## AI Race Briefing loading view on a phone
+
+Updated 2026-12-21 on the same pull request. While Race Briefing is open on a phone, the usage summary is one line and the loading card is brought above the bottom bar. The loading card no longer says the wait may take a while. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
+
 ## AI Race Briefing stored facts while the full briefing loads
 
 Updated 2026-12-21 on the same pull request, after merging main `5007bceea0ec374e07a1257b330803ee0485073e`. Race Briefing first asks for the stored-facts view, shows those facts as soon as they arrive, and keeps a compact Stayblz AI animation visible until the full briefing replaces them. If that first call fails, the panel falls back to the waiting animation. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
