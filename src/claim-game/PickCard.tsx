@@ -17,6 +17,9 @@ import { scoutProse, whyPillsFor } from "./picks";
 import TrackTrainers from "./TrackTrainers";
 
 function claimPill(entry: ClaimEntry): string {
+  if (entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel)) {
+    return entry.claimingLabel.trim() || "Not a claiming race";
+  }
   const tag = claimTag(entry);
   if (!tag) return "";
   return /^claim\b/i.test(tag) ? tag.toUpperCase() : `CLAIM ${tag}`;
@@ -136,6 +139,7 @@ export default function PickCard({
   ].filter(Boolean).join(" · ");
   const watching = Boolean(watch);
   const pill = claimPill(entry);
+  const openRace = entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel);
   const pillParts = claimPillParts(pill);
   const day = entry.raceDate ? fmtDayOrDate(entry.raceDate) : "";
   const purse = entry.purseLabel || (entry.purseUsd != null ? money(entry.purseUsd) : "");
@@ -144,12 +148,17 @@ export default function PickCard({
     entry.raceNumber ? `Race ${entry.raceNumber}` : "",
     day,
     postLine(entry),
-    entry.claimBoxNote || "Drop claim ~15 min before post",
+    openRace ? "" : entry.claimBoxNote || "Drop claim ~15 min before post",
     [entry.distance, entry.surface].filter(Boolean).join(" "),
+    entry.raceType,
     entry.conditions,
     purse ? `Purse ${purse}` : "",
-    entry.trainer,
+    entry.trainer ? `Trainer ${entry.trainer}` : "",
+    entry.jockey ? `Jockey ${entry.jockey}` : "",
+    entry.owner ? `Owner ${entry.owner}` : "",
+    entry.morningLine ? `ML ${entry.morningLine}` : "",
     entry.programNumber ? `Program ${entry.programNumber}` : "",
+    entry.postPosition && entry.postPosition !== entry.programNumber ? `Post ${entry.postPosition}` : "",
   ].filter(Boolean);
   const closest = matchType === "closest";
   const closestLabel = closest
@@ -170,7 +179,7 @@ export default function PickCard({
           {closestLabel ? <p className="cg-closest-pill">{closestLabel}</p> : null}
         </div>
         {pill ? (
-          <span className="cg-claim-pill">
+          <span className={`cg-claim-pill${openRace ? " is-open" : ""}`}>
             <span>{pillParts.lead}</span>
             {pillParts.tail ? <>{" "}<span className="cg-claim-pill-tail">{pillParts.tail}</span></> : null}
           </span>

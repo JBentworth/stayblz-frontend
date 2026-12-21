@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api";
+import { StayblzLoading } from "../components/StartupLoader";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import Board from "./Board";
 import Gate from "./Gate";
@@ -50,6 +51,10 @@ export default function ClaimGamePage() {
     void load();
   }, [load]);
 
+  const onPayment = useCallback((href: string) => {
+    setPayHref(href);
+  }, []);
+
   const complimentary = Boolean(status?.complimentary);
   const needsPayment = Boolean(payHref) && !status?.hasAccess && !complimentary;
   const showBoard = Boolean(status && (status.hasAccess || status.complimentary) && !needsPayment);
@@ -68,7 +73,7 @@ export default function ClaimGamePage() {
         {comingSoon ? null : <p className="cg-lede">This week's value picks, with the reasons to claim and a place for your targets.</p>}
         {showBoard && status ? <IncludedToggle price={price} complimentary={status.complimentary} /> : null}
       </header>
-      {phase === "loading" ? <p className="cg-status" role="status">Opening Claim Game…</p> : null}
+      {phase === "loading" ? <StayblzLoading label="Opening Claim Game…" /> : null}
       {comingSoon ? (
         <section className="cg-empty gx-glass">
           <p className="cg-micro">Coming soon</p>
@@ -103,10 +108,10 @@ export default function ClaimGamePage() {
             setStatus(next);
             setPayHref(next.hasPaymentMethod ? "" : next.billingReturnPath);
           }}
-          onPayment={(href) => setPayHref(href)}
+          onPayment={onPayment}
         />
       ) : null}
-      {showBoard ? <Board onPayment={(href) => setPayHref(href)} /> : null}
+      {showBoard ? <Board onPayment={onPayment} /> : null}
     </div>
   );
 }

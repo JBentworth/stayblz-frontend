@@ -4,7 +4,9 @@ import {
   CLAIM_GAME_PRICE,
   billingHref,
   comparisonChip,
+  entryIsClaiming,
   groupByDisplayTier,
+  groupByRace,
   parseBoard,
   parseEntry,
   parseReports,
@@ -347,4 +349,68 @@ test("a backend value row keeps the nested value object, the stated ratio, and t
   const split = splitBreeding(board!.valueTiers[0].entries);
   assert.deepEqual(split.geldings.map((entry) => entry.horseName), ["Judge Davis"]);
   assert.equal(comparisonChip("Earnings", filly!.earningsUsd, filly!.earningsRatio).includes("5.5× tag"), true);
+});
+
+test("a board entry keeps program, post, connections, and a non-claiming race", () => {
+  const claiming = parseEntry({
+    id: "chiringo",
+    horseName: "Chiringo",
+    sex: "F",
+    trackName: "Oaklawn Park",
+    raceNumber: 5,
+    raceDate: "2026-12-27",
+    claimingPrice: 10000,
+    claimingLabel: "CLAIM FOR $10,000",
+    isClaiming: true,
+    programNumber: "4",
+    postPosition: 6,
+    jockey: "R. Bejarano",
+    trainer: "S. Asmussen",
+    owner: { name: "Oaklawn Stable" },
+    morningLine: "5-2",
+    distance: "6f",
+    surface: "Dirt",
+    purse: 28000,
+    raceConditions: "Claiming",
+    raceType: "CLM",
+    ownBlackTypeText: "At 3: stakes-placed",
+    firstDamText: "Dam's record: stakes winner",
+  });
+  assert.ok(claiming);
+  assert.equal(claiming?.programNumber, "4");
+  assert.equal(claiming?.postPosition, "6");
+  assert.equal(claiming?.jockey, "R. Bejarano");
+  assert.equal(claiming?.trainer, "S. Asmussen");
+  assert.equal(claiming?.owner, "Oaklawn Stable");
+  assert.equal(claiming?.morningLine, "5-2");
+  assert.equal(claiming?.distance, "6f");
+  assert.equal(claiming?.surface, "Dirt");
+  assert.equal(claiming?.purseUsd, 28000);
+  assert.equal(claiming?.conditions, "Claiming");
+  assert.equal(claiming?.raceType, "CLM");
+  assert.equal(claiming?.isClaiming, true);
+  assert.equal(claiming?.ownBlackType, true);
+  assert.equal(claiming?.damBlackType, true);
+  assert.equal(sexLine(claiming!), "Filly — breeding future");
+  const open = parseEntry({
+    id: "open-runner",
+    horseName: "Open Runner",
+    trackName: "Oaklawn Park",
+    raceNumber: 6,
+    date: "2026-12-27",
+    isClaiming: false,
+    claimingLabel: "Not a claiming race",
+    raceType: "ALW",
+  });
+  assert.equal(open?.isClaiming, false);
+  assert.equal(open?.raceDate, "2026-12-27");
+  assert.equal(entryIsClaiming(open!), false);
+  assert.equal(entryIsClaiming(claiming!), true);
+  const groups = groupByDisplayTier([claiming!, open!]);
+  assert.equal(groups.find((tier) => tier.entries.some((entry) => entry.horseName === "Chiringo"))?.label, "$10k–$24k");
+  assert.equal(groups.find((tier) => tier.label === "Not a claiming race")?.entries[0]?.horseName, "Open Runner");
+  const races = groupByRace([claiming!, open!]);
+  assert.equal(races.length, 2);
+  assert.equal(races[0]?.track, "Oaklawn Park");
+  assert.equal(races[0]?.raceNumber, "5");
 });
