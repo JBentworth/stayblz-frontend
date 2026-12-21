@@ -27,7 +27,7 @@ export function useDetail<T>(load: () => Promise<T>) {
 
 export function DetailShell({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   return (
-    <Modal label={label} onClose={onClose} className="sd-modal gx-layer">
+    <Modal label={label} onClose={onClose} className="sd-modal gx-layer hp-modal">
       <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
         <Icon.Close />
       </button>

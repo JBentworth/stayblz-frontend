@@ -39,6 +39,10 @@ import { AlertBell, AlertHost } from "../tv/tvAlerts";
 import SaddleTowel from "../components/SaddleTowel";
 import { pickLiveSource } from "../tv/liveBroadcasts";
 import TodayCard from "../components/tv/TodayCard";
+import { HorseDialog } from "../components/stayblz-data/FormFavLists";
+import { RaceDialog } from "../components/stayblz-data/formfavDialogs";
+import type { RaceWhere } from "../components/stayblz-data/formfavApi";
+import "../components/stayblz-data/stayblz-data.css";
 
 /** A track that is live on its YouTube channel right now. */
 type LiveTrack = {
@@ -517,6 +521,8 @@ export default function StayblzTV() {
   }, [q, sorted, status, live]);
 
   const [open, setOpen] = useState<Replay | null>(null);
+  const [finderHorse, setFinderHorse] = useState<{ name: string; card?: import("../share/horseCardFacts").HorseCardFacts } | null>(null);
+  const [finderRace, setFinderRace] = useState<RaceWhere | null>(null);
   const latest = sorted[0];
 
   /* ---------- YouTube broadcasts ---------- */
@@ -950,7 +956,11 @@ export default function StayblzTV() {
                     <div className="tvg-horse-head">
                       <span className="tvg-horse-avatar" aria-hidden="true">{h.name.charAt(0)}</span>
                       <div>
-                        <h3>{h.name}</h3>
+                        <h3>
+                          <button type="button" className="tvg-horse-open" onClick={() => setFinderHorse({ name: h.name })}>
+                            {h.name}
+                          </button>
+                        </h3>
                         <p>
                           {h.races.length} {h.races.length === 1 ? "replay" : "replays"} · {wins} {wins === 1 ? "win" : "wins"}
                         </p>
@@ -1277,6 +1287,29 @@ export default function StayblzTV() {
       {tab === "shows" && <WorkoutShelf pane="shows" />}
 
       {open && <ReplayDialog replay={open} query={q} onClose={() => setOpen(null)} />}
+      {finderHorse ? (
+        <HorseDialog
+          name={finderHorse.name}
+          code="gallops"
+          card={finderHorse.card}
+          onClose={() => setFinderHorse(null)}
+          onRace={(where) => {
+            setFinderHorse(null);
+            setFinderRace(where);
+          }}
+        />
+      ) : null}
+      {finderRace ? (
+        <RaceDialog
+          where={finderRace}
+          onClose={() => setFinderRace(null)}
+          onStats={() => setFinderRace(null)}
+          onHorse={(horse) => {
+            setFinderRace(null);
+            setFinderHorse({ name: horse.name, card: horse.card });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

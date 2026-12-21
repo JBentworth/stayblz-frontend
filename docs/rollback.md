@@ -1,5 +1,21 @@
 # Rollback
 
+## Horse popup race-history wrap
+
+Added 2026-12-20 on top of `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`. Race-history titles keep the race number with the word Race, and a trainer name stays together when it fits. Jockey names stay as stored. There is no schema. To take it down, revert this update. The previous popup commit is `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`.
+
+## Horse popup contrast, repeated facts, and empty horse-page states
+
+Added 2026-12-20 on top of `c6f375d4a38f4cc6a670cedc247a8e5e862203cb`. The light horse popup is opaque, pedigree and connections are shown once, and the horse page hides empty stat boxes and the unsaved claiming-value chip. Race and distance phrases stay together on a phone. The signed-out horse-page footer wrap is unchanged from main. There is no schema. To take it down, revert this update. The previous popup commit is `c6f375d4a38f4cc6a670cedc247a8e5e862203cb`.
+
+## Horse popup breed, pedigree, and race-status cleanup
+
+Added 2026-12-20 on top of `6ad5ced1ba5bb8cb63a3c7be40cae96e317e77a3`. The race-data horse popup and `/h/ff_…` read breed from the race, show the same pedigree and US distance, and keep a finished race out of upcoming entries. Sale, sex, and empty-state wording is user-facing. A catalog page link appears only when search finds that horse. There is no schema. To take it down, revert this update. The previous popup commit is `6ad5ced1ba5bb8cb63a3c7be40cae96e317e77a3`.
+
+## Richer race-data horse popup and consistent horse-page stats
+
+Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The FormFav horse dialog used on Stayblz TV Today's card, TV Horse finder, Entries & Results, dashboard, and Virtual Stayblz now shows race-card pedigree and connections first, then career figures, race history, entries, workouts when on file, claiming value, and sales from public Stayblz routes. Empty fields stay hidden. `/h/ff_…` header Starts, Wins, and Earnings use the same career record as Claim Game when that record is on file, and the log count matches the past races listed. Entered races stay under upcoming entries. Unreleased pedigree catalog pages stay off. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
+
 ## Stayblz TV Cast to TV and Live now thumbnails
 
 Added 2026-12-20 on top of main `1a6657259875db75c176055a19b278f9666c9da0`, then merged with main `91cfa4247c041920f971ea42d8c8e28dc34278b6`, then brought up to main `e739d03e8503e95d272ff623cbd76eb94b0c2fe6`. The Stayblz TV player strip has a Cast to TV button beside the volume slider. A direct HLS stream uses AirPlay or Remote Playback when the browser offers them. A YouTube live stream or replay opens a frosted popover with Open in YouTube to Cast. Live now cards show the YouTube thumbnail when a video id is present, and a single live track card stays compact on a wide screen. Live TV pills use a frosted teal-blue tint, and on Entries track cards the pill sits under the track name so it stays clear of the post time. Expanded race rows keep Purse, Claim, and AI Briefing inside one card. On `/tv`, Today's card sits under the player. A runner name opens that horse, and if the FormFav lookup misses the card still shows breeding, jockey, trainer, and form. The card no longer links away to Entries & Results. Public horse past races, Virtual Stayblz entered-next horse detail, Hip Detail analysis, the structured AI Race Briefing view, and Claim Game My Scout Rules from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `e739d03e8503e95d272ff623cbd76eb94b0c2fe6`.

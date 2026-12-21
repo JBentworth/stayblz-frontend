@@ -110,9 +110,24 @@ export default function TodayCard({ track, title }: { track: string; title?: str
     return {
       sire: card.sire || raw.sire,
       dam: card.dam || raw.dam,
+      damSire: card.damSire,
       jockey: card.jockey || raw.jockey,
       trainer: card.trainer || raw.trainer,
+      owner: card.owner,
+      breeder: card.breeder,
+      age: card.age,
+      sex: card.sex,
       form: card.form || raw.form,
+      morningLine: card.odds,
+      post: detail?.form?.startTime ?? selected?.startTime ?? null,
+      distance: detail?.form?.distance ?? selected?.distance ?? null,
+      track: meeting?.track ?? null,
+      raceDate: detail?.form?.date || meeting?.date || null,
+      raceNumber: raceNo,
+      slug: meeting?.slug ?? null,
+      country: meeting?.country ?? null,
+      timezone: meeting?.timezone ?? null,
+      code: horseCode,
     };
   };
 
@@ -167,13 +182,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
                         type="button"
                         className="tvg-today-name"
                         onClick={() =>
-                          openHorse(name, {
-                            sire: card.sire || runner.sire,
-                            dam: card.dam || runner.dam,
-                            jockey: card.jockey || runner.jockey,
-                            trainer: card.trainer || runner.trainer,
-                            form: card.form || runner.form,
-                          })
+                          openHorse(name, factsFor(name))
                         }
                       >
                         {name}
@@ -237,7 +246,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
           onStats={() => setOpenRace(false)}
           onHorse={(next) => {
             setOpenRace(false);
-            openHorse(next.name, factsFor(next.name));
+            openHorse(next.name, next.card ?? factsFor(next.name));
           }}
         />
       ) : null}
