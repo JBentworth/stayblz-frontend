@@ -2,7 +2,7 @@
 
 ## Stayblz TV multi-track Today's card
 
-Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. A live channel label that lists several tracks matches a meeting for any one of those tracks. Today's card stays hidden when none of those tracks is racing today. Side-panel runners, Horse finder names, and replay finishers open the horse popup. There is no schema. To take it down, revert this update. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
+Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. Stayblz TV lists entries under the video with track and date. A multi-track channel label does not hide other tracks the broadcast can show, including Oaklawn Park. When the covered tracks cannot be told from the channel label, title, or description, the page lists that day's meetings. The featured player and an ended broadcast keep those entries. There is no schema. To take it down, revert this update. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
 
 ## Horse popup race-history wrap
 

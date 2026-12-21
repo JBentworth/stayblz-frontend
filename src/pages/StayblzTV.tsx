@@ -33,6 +33,7 @@ import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
 import "../components/tv/today-card.css";
 import { fmt, fmtDate, fmtDay, zoneDateInput } from "../appTime";
+import { todayISO } from "../components/racing/format";
 import { WorkoutShelf } from "../components/tv/WorkoutRows";
 import { TilePreview } from "../components/tv/TilePreview";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
@@ -585,6 +586,18 @@ export default function StayblzTV() {
   // ?live=, ?stream=, and ?track= open that broadcast when it is still on air.
   const current = pickLiveSource(sources, { live: params.get("live"), stream: params.get("stream"), track: params.get("track") });
   const tracksLive = sources.filter((x) => x.id !== FEATURED);
+  const latestEndedToday = !!status?.latest?.endedAt && zoneDateInput(new Date(status.latest.endedAt)) === todayISO();
+  const soleLiveTrack = tracksLive.length === 1 ? tracksLive[0]! : null;
+  const [heldEntries, setHeldEntries] = useState<{ track: string; name: string; title: string } | null>(null);
+  useEffect(() => {
+    if (!live || !current) return;
+    const liveTrack = current.track || (current.id === FEATURED && soleLiveTrack ? soleLiveTrack.track || soleLiveTrack.name : "");
+    setHeldEntries({
+      track: liveTrack || current.track || current.name,
+      name: current.id === FEATURED && soleLiveTrack ? soleLiveTrack.name : current.name,
+      title: current.title,
+    });
+  }, [live, current?.id, current?.track, current?.name, current?.title, soleLiveTrack?.id, soleLiveTrack?.track, soleLiveTrack?.name]);
   /** Plays a live track in the screen (runs on click, after screenRef is set). */
   function playLive(id: string) {
     setParam({ live: id, watch: "" });
@@ -603,6 +616,38 @@ export default function StayblzTV() {
     lastLiveKey.current = liveKey;
   }, [liveKey, reloadYouTube]);
   const watching = isVideoId(watchId) ? youtube.videos.find((v) => v.id === watchId) ?? null : null;
+  const entriesChannelId = live && current && current.id !== FEATURED ? current.id : status?.latest?.channelId ?? null;
+  const catalogTrack = entriesChannelId ? youtube.channels.find((channel) => channel.id === entriesChannelId)?.track ?? null : null;
+  const entriesVideoId = live && current?.videoId ? current.videoId : status?.latest?.videoId ?? null;
+  const entriesVideo = entriesVideoId ? youtube.videos.find((video) => video.id === entriesVideoId) ?? null : null;
+  const entriesRaceDay = entriesVideo?.raceDay ?? null;
+  const entriesInstant = live && current?.startedAt ? current.startedAt : status?.latest?.endedAt ?? null;
+  const entriesDate = entriesRaceDay || (entriesInstant ? zoneDateInput(new Date(entriesInstant)) : todayISO());
+  const entriesSource = watching
+    ? null
+    : live && current
+      ? {
+          tracksLabel:
+            (current.id !== FEATURED ? current.track : null) ||
+            (current.id === FEATURED && soleLiveTrack ? soleLiveTrack.track : null) ||
+            catalogTrack ||
+            "",
+          date: entriesDate,
+          title: current.title,
+          description: entriesVideo?.description ?? "",
+          runners: status?.runners ?? [],
+          ended: false,
+        }
+      : latestEndedToday
+        ? {
+            tracksLabel: catalogTrack || heldEntries?.track || "",
+            date: entriesDate,
+            title: heldEntries?.title || status?.latest?.title || "",
+            description: entriesVideo?.description ?? "",
+            runners: [],
+            ended: true,
+          }
+        : null;
   const castYoutubeHref = watching
     ? watchUrl(watching.id)
     : preview
@@ -677,7 +722,7 @@ export default function StayblzTV() {
       </header>
 
       {/* ---------- Stage: player + side panel ---------- */}
-      <div className={`tvg-stage${live && !watching && current && current.id !== FEATURED ? " has-card" : ""}`}>
+      <div className={`tvg-stage${entriesSource ? " has-card" : ""}`}>
         <div className="tvg-main-col">
         <section
           ref={screenRef}
@@ -815,8 +860,15 @@ export default function StayblzTV() {
             </div>
           )}
         </section>
-        {live && !watching && current && current.id !== FEATURED ? (
-          <TodayCard track={current.track || current.name} name={current.name} title={current.title} />
+        {entriesSource ? (
+          <TodayCard
+            tracksLabel={entriesSource.tracksLabel}
+            date={entriesSource.date}
+            title={entriesSource.title}
+            description={entriesSource.description}
+            runners={entriesSource.runners}
+            ended={entriesSource.ended}
+          />
         ) : null}
         </div>
 

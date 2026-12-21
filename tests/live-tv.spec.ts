@@ -14,8 +14,8 @@ const LIVE = {
   startsAt: null,
   featured: false,
   live: [
-    { channelId: CH_LA, channelName: "Los Alamitos Race Course", track: "Los Alamitos", videoId: "LIVEvideo01", title: "Race 4", startedAt: "2026-12-20T01:00:00Z", viewers: 500 },
-    { channelId: CH_WB, channelName: "Woodbine", track: "Woodbine", videoId: "WBlive00001", title: "Autumn Mile", startedAt: "2026-12-20T00:30:00Z", viewers: 80 },
+    { channelId: CH_LA, channelName: "Los Alamitos Race Course", track: "Los Alamitos", videoId: "LIVEvideo01", title: "Race 4", startedAt: new Date().toISOString(), viewers: 500 },
+    { channelId: CH_WB, channelName: "Woodbine", track: "Woodbine", videoId: "WBlive00001", title: "Autumn Mile", startedAt: new Date().toISOString(), viewers: 80 },
   ],
 };
 
@@ -211,11 +211,12 @@ test("Entries track cards show Live TV in the header without toggling the card",
   await expect(page).toHaveURL(/track=Los/);
   await expect(page.locator(".tvg-bar-title")).toContainText("Los Alamitos");
   await expect(page.locator(".tvg-today").getByRole("heading", { name: "Los Alamitos", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "R1" })).toBeVisible();
+  await expect(page.locator(".tvg-today").getByRole("heading", { name: "Today's entries" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Race 1/ })).toBeVisible();
   const cardPanel = page.locator(".tvg-today");
   await expect(cardPanel.getByRole("button", { name: "First Runner" })).toBeVisible();
   await expect(cardPanel).toContainText("Sire One × Dam One");
-  await cardPanel.getByRole("tab", { name: "R2" }).click();
+  await cardPanel.getByRole("button", { name: /Race 2/ }).click();
   await expect(cardPanel.locator(".tvg-today-race")).toContainText("Allowance");
 });
 
@@ -229,7 +230,7 @@ test("Today's card runner opens a horse profile, even when the horse index misse
   );
   await page.goto("/tv?track=Los%20Alamitos");
   const card = page.locator(".tvg-today");
-  await expect(card.getByRole("link", { name: "Entries & Results" })).toHaveCount(0);
+  await expect(card.getByRole("link", { name: "Entries & Results", exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "Race detail" })).toBeVisible();
   await card.getByRole("button", { name: "First Runner" }).click();
   const dialog = page.getByRole("dialog", { name: "First Runner" });
@@ -253,14 +254,24 @@ test("Today's card runner opens a horse profile, even when the horse index misse
   await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
-test("Today's card stays off when the live track has no meeting", async ({ page }) => {
+test("an unmatched live track still shows an entries section", async ({ page }) => {
   await mockApp(page);
-  await page.route("**/api/stayblz-data/formfav/meetings**", (route) =>
-    route.fulfill({ json: { from: today(), to: today(), partial: false, meetings: [] } }),
+  await page.route("**/api/tv/status", (route) =>
+    route.fulfill({
+      json: {
+        ...LIVE,
+        live: [{ channelId: CH_LA, channelName: "Unknown Downs", track: "Unknown Downs", videoId: "LIVEvideo01", title: "Race 4", startedAt: new Date().toISOString(), viewers: 12 }],
+      },
+    }),
   );
-  await page.goto(`/tv?track=${encodeURIComponent("Los Alamitos Race Course")}`);
+  await page.goto("/tv");
   await expect(page.locator(".tvg-onscreen")).toHaveText("Live");
-  await expect(page.locator(".tvg-today")).toHaveCount(0);
+  const entries = page.locator(".tvg-today");
+  await expect(entries.getByRole("heading", { name: "Today's meetings" })).toBeVisible();
+  await expect(entries.getByRole("link", { name: "Entries & Results", exact: true })).toHaveAttribute("href", /\/stayblz-data\?from=/);
+  await expect(entries.getByRole("option", { name: /Los Alamitos/ })).toBeVisible();
+  await entries.getByRole("option", { name: /Los Alamitos/ }).click();
+  await expect(entries.getByRole("heading", { name: "Los Alamitos" })).toBeVisible();
 });
 
 test("live TV surfaces fit phone, tablet, and desktop in light and dark", async ({ page }) => {
@@ -288,11 +299,11 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
       await noOverflow(page);
       await page.goto("/tv?track=Los%20Alamitos");
       await expect(page.locator(".tvg-today")).toBeVisible();
-      await expect(page.getByRole("tab", { name: "R8" })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Race 8/ })).toBeVisible();
       const playerBox = (await page.locator(".tvg-screen").boundingBox())!;
       const todayBox = (await page.locator(".tvg-today").boundingBox())!;
       const sideBox = (await page.locator(".tvg-side").boundingBox())!;
-      const r8 = (await page.getByRole("tab", { name: "R8" }).boundingBox())!;
+      const r8 = (await page.getByRole("button", { name: /Race 8/ }).boundingBox())!;
       expect(todayBox.y, `Today's card sits under the player at ${width}px`).toBeGreaterThanOrEqual(playerBox.y + playerBox.height - 1);
       expect(r8.x + r8.width, `R8 stays inside Today's card at ${width}px`).toBeLessThanOrEqual(todayBox.x + todayBox.width + 0.5);
       if (width >= 1280) {
@@ -301,7 +312,7 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
         expect(sideBox.y).toBeLessThan(playerBox.y + playerBox.height);
       }
       await noOverflow(page);
-      const taps = await page.locator(".live-tv-pill, .tvg-today-tracks button, .tvg-today-races button, .tvg-today-actions .tvg-btn").evaluateAll((nodes) =>
+      const taps = await page.locator(".live-tv-pill, .tvg-today-race-list button, .tvg-today-actions .tvg-btn").evaluateAll((nodes) =>
         nodes.map((node) => node.getBoundingClientRect().height),
       );
       expect(taps.every((height) => Math.round(height) >= 44)).toBeTruthy();
@@ -326,6 +337,20 @@ function belmontMeeting(startTime: string) {
       { number: 1, name: "Belmont Maiden", distance: "6f", raceClass: "MAIDEN", abandoned: false, startTime, timezone: "America/New_York", runners: 2, purse: 80000 },
       { number: 2, name: "Belmont Allowance", distance: "1m", raceClass: "ALLOWANCE", abandoned: false, startTime: new Date(Date.parse(startTime) + 30 * 60_000).toISOString(), timezone: "America/New_York", runners: 2, purse: 90000 },
     ],
+  };
+}
+
+function oaklawnMeeting(startTime: string) {
+  const day = today();
+  return {
+    date: day,
+    raceCode: "gallops",
+    timezone: "America/Chicago",
+    track: "Oaklawn Park",
+    slug: "oaklawn-park",
+    country: "us",
+    abandoned: false,
+    races: [{ number: 8, name: "Oaklawn Claiming", distance: "6f", raceClass: "CLAIMING", abandoned: false, startTime, timezone: "America/Chicago", runners: 1, purse: 12500 }],
   };
 }
 
@@ -359,8 +384,8 @@ async function mockNyra(page: Page, meetings: unknown[], runners: string[] = ["B
             channelName: "America's Day at the Races",
             track: NYRA_TRACK,
             videoId: "NYRAlive001",
-            title: "Race 1",
-            startedAt: "2026-12-20T17:00:00Z",
+            title: "America's Day at the Races",
+            startedAt: new Date().toISOString(),
             viewers: 1200,
           },
         ],
@@ -377,13 +402,14 @@ async function mockNyra(page: Page, meetings: unknown[], runners: string[] = ["B
     const url = new URL(route.request().url());
     const track = url.searchParams.get("track") ?? "";
     const belmont = track.includes("belmont");
+    const oaklawn = track.includes("oaklawn");
     return route.fulfill({
       json: {
         form: {
           date: today(),
-          track: belmont ? "Belmont Park" : "Aqueduct",
+          track: oaklawn ? "Oaklawn Park" : belmont ? "Belmont Park" : "Aqueduct",
           raceNumber: Number(url.searchParams.get("race") ?? "1"),
-          raceName: belmont ? "Belmont Maiden" : "Aqueduct Claiming",
+          raceName: oaklawn ? "Oaklawn Claiming" : belmont ? "Belmont Maiden" : "Aqueduct Claiming",
           distance: "1207m",
           condition: "Fast",
           weather: "Clear",
@@ -396,7 +422,7 @@ async function mockNyra(page: Page, meetings: unknown[], runners: string[] = ["B
           runners: [
             {
               number: 1,
-              name: belmont ? "Belmont Runner" : "Aqueduct Runner",
+              name: oaklawn ? "Oaklawn Runner" : belmont ? "Belmont Runner" : "Aqueduct Runner",
               jockey: "A. Rider",
               trainer: "B. Trainer",
               sire: "Sire One",
@@ -419,12 +445,33 @@ async function mockNyra(page: Page, meetings: unknown[], runners: string[] = ["B
 
 test("NYRA multi-track label shows Belmont Park and opens a runner", async ({ page }) => {
   const racing = new Date(Date.now() - 5 * 60_000).toISOString();
-  await mockNyra(page, [belmontMeeting(racing), meetings().meetings[0]]);
+  await mockNyra(page, [belmontMeeting(racing), oaklawnMeeting(racing), meetings().meetings[0]]);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/tv");
   const card = page.locator(".tvg-today");
+  await expect(card.getByRole("searchbox", { name: "Find a track or horse" })).toBeVisible();
+  await expect(card.getByRole("option", { name: /Belmont Park/ })).toBeVisible();
+  await expect(card.getByRole("option", { name: /Oaklawn Park/ })).toBeVisible();
+  await card.getByRole("searchbox", { name: "Find a track or horse" }).fill("Oaklawn");
+  await expect(card.getByRole("option", { name: /Oaklawn Park/ })).toBeVisible();
+  await expect(card.getByRole("option", { name: /Belmont Park/ })).toHaveCount(0);
+  await card.getByRole("option", { name: /Oaklawn Park/ }).click();
+  await expect(card.getByRole("heading", { name: "Oaklawn Park", exact: true })).toBeVisible();
+  await card.getByRole("searchbox", { name: "Find a track or horse" }).fill("");
+  await card.getByRole("option", { name: /Belmont Park/ }).click();
   await expect(card.getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible();
-  await expect(card.getByRole("heading", { name: "Los Alamitos", exact: true })).toHaveCount(0);
-  await expect(card.getByRole("tab", { name: "Aqueduct" })).toHaveCount(0);
+  await expect(card.getByText("No racing at Aqueduct")).toHaveCount(0);
+  await card.getByRole("option", { name: /Aqueduct/ }).click();
+  await expect(card.getByText("No racing at Aqueduct")).toBeVisible();
+  await card.getByRole("option", { name: /Saratoga/ }).click();
+  await expect(card.getByText("No racing at Saratoga")).toBeVisible();
+  await card.getByRole("option", { name: /Belmont Park/ }).click();
+  await card.getByRole("searchbox", { name: "Find a track or horse" }).fill("Oaklawn Runner");
+  await expect(card.getByRole("button", { name: "Oaklawn Runner" })).toBeVisible();
+  await card.getByRole("searchbox", { name: "Find a track or horse" }).fill("");
+  const box = await card.locator(".tvg-today-date").first().boundingBox();
+  expect(box, "race date is on the phone screen").toBeTruthy();
+  expect(box!.y).toBeLessThan(844);
   await card.getByRole("button", { name: "Belmont Runner" }).click();
   const dialog = page.getByRole("dialog", { name: "Belmont Runner" });
   await expect(dialog.getByRole("heading", { name: "Belmont Runner", level: 2 })).toBeVisible();
@@ -444,9 +491,94 @@ test("two NYRA meetings show a track switch and keep the racing card first", asy
   await mockNyra(page, [aqueductMeeting(later), belmontMeeting(racing)]);
   await page.goto("/tv");
   const card = page.locator(".tvg-today");
-  await expect(card.getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible();
-  await expect(card.getByRole("tab", { name: "Belmont Park" })).toHaveAttribute("aria-selected", "true");
-  await card.getByRole("tab", { name: "Aqueduct" }).click();
+  await expect(card.getByRole("option", { name: /Belmont Park/ })).toBeVisible();
+  await expect(card.getByRole("option", { name: /Aqueduct/ })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Belmont Runner" })).toBeVisible();
+  await card.getByRole("option", { name: /Aqueduct/ }).click();
   await expect(card.getByRole("heading", { name: "Aqueduct", exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "Aqueduct Runner" })).toBeVisible();
+});
+
+test("featured live player still shows the live track entries", async ({ page }) => {
+  const racing = new Date(Date.now() - 5 * 60_000).toISOString();
+  await mockNyra(page, [belmontMeeting(racing)]);
+  await page.route("**/api/tv/status", (route) =>
+    route.fulfill({
+      json: {
+        state: "live",
+        title: "Stayblz TV live",
+        featured: true,
+        runners: ["Belmont Runner"],
+        live: [
+          {
+            channelId: CH_NYRA,
+            channelName: "America's Day at the Races",
+            track: NYRA_TRACK,
+            videoId: "NYRAlive001",
+            title: "America's Day at the Races",
+            startedAt: new Date().toISOString(),
+            viewers: 1200,
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/tv?live=featured");
+  await expect(page.locator(".tvg-today").getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible();
+});
+
+test("after the NYRA broadcast ends, Belmont entries and results stay under the video", async ({ page }) => {
+  const racing = new Date(Date.now() - 5 * 60_000).toISOString();
+  await mockNyra(page, [belmontMeeting(racing), oaklawnMeeting(racing)]);
+  await page.route("**/api/tv/youtube", (route) =>
+    route.fulfill({
+      json: {
+        channels: [{ id: CH_NYRA, name: "NYRA", track: NYRA_TRACK, breed: "Thoroughbred", streamsCards: true }],
+        videos: [],
+      },
+    }),
+  );
+  await page.route("**/api/tv/status", (route) =>
+    route.fulfill({
+      json: {
+        state: "off_air",
+        title: null,
+        featured: false,
+        live: [],
+        latest: {
+          channelId: CH_NYRA,
+          channelName: "America's Day at the Races",
+          videoId: "NYRAreplay01",
+          title: "America's Day at the Races - Sunday December 20, 2026",
+          endedAt: new Date().toISOString(),
+        },
+      },
+    }),
+  );
+  await page.route("**/api/stayblz-data/formfav/race**", (route) =>
+    route.fulfill({
+      json: {
+        form: {
+          date: today(),
+          track: "Belmont Park",
+          raceNumber: 1,
+          raceName: "Belmont Maiden",
+          distance: "1207m",
+          raceClass: "MAIDEN",
+          startTime: racing,
+          runners: [{ number: 1, name: "Belmont Runner", jockey: "A. Rider", trainer: "B. Trainer", sire: "Sire One", dam: "Dam One" }],
+        },
+        predictions: null,
+        results: { status: "official", placings: [{ number: 1, name: "Belmont Runner", position: 1 }] },
+      },
+    }),
+  );
+  await page.goto("/tv");
+  const card = page.locator(".tvg-today");
+  await expect(card.getByRole("heading", { name: "Today's meetings" })).toBeVisible();
+  await expect(card.getByRole("option", { name: /Belmont Park/ })).toBeVisible();
+  await expect(card.getByRole("option", { name: /Oaklawn Park/ })).toBeVisible();
+  await card.getByRole("option", { name: /Belmont Park/ }).click();
+  await expect(card.getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible();
+  await expect(card.getByText("1st")).toBeVisible();
 });

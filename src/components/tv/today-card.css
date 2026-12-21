@@ -38,6 +38,126 @@
   color: var(--gx-muted);
   font-size: 0.78rem;
 }
+.tvg-today-find { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tvg-today-search { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tvg-today-search span { font-size: 0.78rem; font-weight: 700; color: var(--gx-muted); }
+.tvg-today-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  border-radius: 12px;
+  background: var(--gx-surface-solid, #fff);
+  color: var(--gx-text);
+  font: inherit;
+}
+.tvg-today-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 2px;
+  max-width: 100%;
+}
+.tvg-today-chips button {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-surface-2, transparent) 82%, transparent);
+  color: var(--gx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tvg-today-chips button small { color: var(--gx-muted); font-size: 0.72rem; }
+.tvg-today-chips button.is-on,
+.tvg-today-chips button.is-current {
+  border-color: var(--gx-border-strong);
+  background: color-mix(in srgb, var(--gx-text) 8%, transparent);
+}
+.tvg-today-horses ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tvg-today-horses li { display: flex; flex-direction: column; gap: 2px; }
+.tvg-today-horses button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tvg-today-horses small { color: var(--gx-muted); }
+.tvg-today-date {
+  margin: 0;
+  color: var(--gx-text);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.tvg-today-track {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--gx-line, var(--gx-border));
+}
+.tvg-today-track.is-current {
+  padding: 8px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 14px;
+}
+.tvg-today-track h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.tvg-today-race-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvg-today-race-list button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-surface-2, transparent) 82%, transparent);
+  color: var(--gx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tvg-today-race-list button.is-on {
+  border-color: var(--gx-border-strong);
+  background: color-mix(in srgb, var(--gx-text) 8%, transparent);
+}
+.tvg-today-entries-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--gx-text);
+  font-weight: 700;
+}
 .tvg-today-tracks,
 .tvg-today-races {
   display: flex;
@@ -115,6 +235,29 @@
 }
 .tvg-today-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .tvg-today-empty { color: var(--gx-muted); font-size: 0.84rem; }
+.tvg-today-place { color: var(--gx-text); font-weight: 750; }
+.tvg-today-meetings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvg-today-meetings button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-surface-2, transparent) 82%, transparent);
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (max-width: 700px) {
+  .tvg-today-head h2 { font-size: 1.15rem; }
+}
 .tvg-today-actions {
   display: flex;
   flex-wrap: wrap;
