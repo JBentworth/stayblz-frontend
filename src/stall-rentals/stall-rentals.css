@@ -1,6 +1,25 @@
 html:has(.sr-page) {
-  scroll-padding-top: calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px) + 12px);
+  scroll-padding-top: calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px) + 20px);
   scroll-padding-bottom: calc(var(--gx-tabbar-space, 0px) + 16px);
+}
+.gx-shell:has(.sr-page)::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px) + 16px);
+  background-color: var(--gx-bg-solid, #f7f9fc);
+  background-image: var(--gx-bg-gradient, none);
+  background-attachment: fixed;
+  z-index: 39;
+  pointer-events: none;
+}
+.gx-shell:has(.sr-page) .gx-header {
+  background: var(--gx-surface-solid, #fff);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 1px 0 var(--gx-border, rgba(15, 23, 42, 0.08));
 }
 .sr-page {
   display: grid;

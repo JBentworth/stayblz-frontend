@@ -181,7 +181,7 @@ test("landlord and renter see the same ledger and can record a payment", async (
   await mockApp(page, { user: canales });
   await page.goto("/stall-rentals?view=renter");
   await expect(page.getByRole("tab", { name: "As renter" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { name: "Jason Berry" })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Landlord: Jason Berry" })).toHaveCount(1);
   await expect(page.getByText("Stalls rented from Jason Berry")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Ledger" })).toBeVisible();
   await expect(page.getByText("You owe $300.00").first()).toBeVisible();
@@ -226,6 +226,7 @@ test("stall rental screens fit phone and desktop", async ({ page }) => {
     expect(await overflow(page)).toBeLessThanOrEqual(1);
     await mockApp(page, { user: canales });
     await page.goto("/stall-rentals?view=renter&rental=" + RENTAL);
+    await expect(page.getByRole("heading", { name: "Landlord: Jason Berry" })).toBeVisible();
     await expect(page.getByText("You owe each month")).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(1);
   }

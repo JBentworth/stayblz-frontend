@@ -20,12 +20,13 @@ function rentalTitle(rental: StallRental, view: View) {
   if (view === "landlord") return rental.renter.name;
   const barn = rental.barnName.trim();
   if (barn && barn !== rental.renter.name && barn !== rental.landlord.name) return barn;
-  return rental.landlord.name || "Landlord";
+  return rental.landlord.name ? `Landlord: ${rental.landlord.name}` : "Landlord";
 }
 
 function renterSubtitle(rental: StallRental) {
   const title = rentalTitle(rental, "renter");
-  if (title !== rental.landlord.name && rental.landlord.name) return `Landlord: ${rental.landlord.name}`;
+  const labeled = rental.landlord.name ? `Landlord: ${rental.landlord.name}` : "";
+  if (labeled && title !== labeled) return labeled;
   return "";
 }
 
