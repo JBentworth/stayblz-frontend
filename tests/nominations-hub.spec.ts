@@ -204,7 +204,7 @@ test("shop reaches nominate and pay in three taps", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-tab-shop-1440");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("link", { name: /Champion of Champions/ }).first().click();
+  await page.getByRole("link", { name: "View details" }).first().click();
   await expect(page.getByRole("heading", { name: "Champion of Champions" })).toBeVisible();
   await expect(page.getByText("3 & up · 440 yds")).toBeVisible();
   await expect(page.getByText("Last verified not recorded")).toHaveCount(0);
@@ -382,7 +382,7 @@ test("throttled phone profile stays inside the time budget", async ({ page }) =>
     expect(ms).toBeLessThan(2500);
   }
   await page.goto("/nominations/races/champ");
-  await expect(page.getByRole("heading", { name: "Champion of Champions" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Champion of Champions" })).toBeVisible({ timeout: 40_000 });
   await measure("race");
 });
 

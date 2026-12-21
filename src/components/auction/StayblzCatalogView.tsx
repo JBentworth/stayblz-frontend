@@ -47,7 +47,7 @@ function Cell({ name, year, row, col, href, leaders = false }: { name: string; y
     )
   ) : null;
   return (
-    <div className="sc-cell" style={{ gridRow: row, gridColumn: col }}>
+    <div className="sc-cell" data-empty={name ? "false" : "true"} style={{ gridRow: row, gridColumn: col }}>
       {href ? <Link to={href}>{body}</Link> : body}
     </div>
   );
@@ -189,9 +189,17 @@ function sourceLabel(relative: string, own: boolean): { text: string; iso: strin
   return { text: parts.join(" · ") || peeled.text, iso: peeled.iso };
 }
 
-function SectionProvenance({ section, links = true }: { section: StayblzBuiltPage["sections"][number]; links?: boolean }) {
+function sameHorseName(value: string, subject: string): boolean {
+  const key = (text: string) => text.toLowerCase().replace(/\bsi\s+\d{2,3}\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const left = key(value);
+  return left.length > 1 && left === key(subject);
+}
+
+function SectionProvenance({ section, links = true, subject = "" }: { section: StayblzBuiltPage["sections"][number]; links?: boolean; subject?: string }) {
   const label = (section.asOfLabel ?? "").trim();
-  const from = (section.source?.from || section.source?.citation || "").trim();
+  const raw = (section.source?.from || section.source?.citation || "").trim();
+  // The horse's own name is the page title. It is not repeated under 1st dam, 2nd dam, and the rest.
+  const from = sameHorseName(raw, subject) ? "" : raw;
   const url = links ? section.source?.sourceUrl || "" : "";
   const extra = (section.dates ?? []).map((date) => date.trim()).filter((date) => date && date !== (section.asOf ?? "").trim());
   if (!label && !from && !extra.length) return null;
@@ -448,7 +456,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
                   {index === lines.length - 1 ? mark(section.source) : null}
                 </p>
               ));
-            const meta = <SectionProvenance section={section} links={links} />;
+            const meta = <SectionProvenance section={section} links={links} subject={built.header.name || built.title} />;
             if (section.id === "footer") return <div key={section.id} className="sc-footlines">{meta}{body}</div>;
             if (section.id === "sire" || section.id === "race" || section.id === "produce") {
               return <div key={section.id} className="sc-built-block sc-plain">{meta}{body}</div>;

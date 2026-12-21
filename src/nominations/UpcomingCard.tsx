@@ -3,11 +3,12 @@ import { useFeatures } from "../features/flags";
 import LoadNotice from "../components/load/LoadNotice";
 import { useTimedLoad } from "../components/load/useTimedLoad";
 import { nominationsApi, type ScheduleItem } from "./api";
+import { dedupeScheduleItems } from "./calendarDedupe";
 import { dayLabel, horseLabel, inWindow, moneyCents } from "./format";
 import "./nominations.css";
 
 function soonest(rows: ScheduleItem[]) {
-  return rows
+  return dedupeScheduleItems(rows)
     .filter((item) => inWindow(item.dueOn, "month", item.paymentStatus) || inWindow(item.dueOn, "week", item.paymentStatus))
     .sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999"))
     .slice(0, 3);

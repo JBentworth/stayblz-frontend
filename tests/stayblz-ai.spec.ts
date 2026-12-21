@@ -264,7 +264,15 @@ test("stallion match shows the ranked card and open stallion", async ({ page }) 
   await expect(page.getByText("Shared nick on the page")).toBeVisible();
   await expect(page.getByText("Max stud fee")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Stallion" })).toHaveAttribute("href", "/stallions/stallion-1");
-  await expect(page.getByRole("button", { name: "Save Match" })).toBeVisible();
+  // Saving goes to the member's saved stallions, not to a list nothing shows.
+  let savedStallion: unknown = null;
+  await page.route("**/api/stallions/stallion-1/save", (route) => {
+    savedStallion = route.request().postDataJSON();
+    return route.fulfill({ json: { saved: true, saves: 1 } });
+  });
+  await page.getByRole("button", { name: "Save stallion" }).click();
+  await expect(page.getByRole("link", { name: "Saved. See your saved stallions" })).toHaveAttribute("href", "/stallions?saved=1");
+  expect(savedStallion).toEqual({ on: true });
   await expect(page.getByText("13 / 100 runs used this cycle")).toBeVisible();
   await page.getByRole("link", { name: "Open Stallion" }).click();
   await expect(page).toHaveURL(/\/stallions\/stallion-1/);

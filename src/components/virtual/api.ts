@@ -4,7 +4,7 @@ import { useStableApi } from "../../workspace";
 import type { HorseDetail } from "../community/api";
 import type { HistoryStart, Horse as RacingHorse, Start, Stats, Workout } from "../racing/types";
 import type { Country, HorseDetail as RaceHorse, HorseRow, IndexCode, ListMeta, ListPage } from "../stayblz-data/formfavApi";
-import { zoneDateInput } from "../../appTime";
+import { zoneDateInput, fmtDay } from "../../appTime";
 
 /* ==========================================================================
    Virtual Stayblz — horses tracked without owning them, plus logged entries.
@@ -231,6 +231,6 @@ export const dollars = (cents: number | null | undefined) =>
     ? "—"
     : (cents / 100).toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 export const dayLabel = (iso: string | null | undefined) =>
-  iso ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—";
+  iso ? fmtDay(iso) : "—";
 /** Today in Utah, YYYY-MM-DD. */
 export const todayIso = () => zoneDateInput();

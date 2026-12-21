@@ -19,6 +19,7 @@ import {
 } from "../components/community/api";
 import { useFeatures } from "../features/flags";
 import UpcomingCard from "../nominations/UpcomingCard";
+import { displayBreed } from "../displayBreed";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import "../components/account/account.css";
 import "../care/care.css";
@@ -155,7 +156,7 @@ export default function MyHorses() {
                 <Link to={`/account/horses/${row.horseId}/care`}>
                   <span>
                     <strong>{row.name}</strong>
-                    <small>{[row.breed, PROVIDER_LABEL[row.providerType], ACCESS_LABEL[row.access]].filter(Boolean).join(" · ")}</small>
+                    <small>{[displayBreed(row.breed), PROVIDER_LABEL[row.providerType], ACCESS_LABEL[row.access]].filter(Boolean).join(" · ")}</small>
                   </span>
                   <span className="care-caring-open">Open care</span>
                 </Link>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ApiError } from "../../api";
-import { useStableApi } from "../../workspace";
+import { useStableApi, useWorkspace } from "../../workspace";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import "./paid-feature.css";
@@ -93,15 +93,20 @@ export function paidFeatureBlock(error: unknown): { feature: PaidFeatureOffer; h
 
 export function usePaidFeature(featureKey: PaidFeatureKey) {
   const stableApi = useStableApi();
+  const { active } = useWorkspace();
   const [list, setList] = useState<ConsentList | null>(null);
   const reload = useCallback(async () => {
+    if (!active?.id) {
+      setList(null);
+      return;
+    }
     try {
       const body = await stableApi.get<ConsentList>("/api/workspace/billing/feature-consents");
       if (Array.isArray(body.features)) setList(body);
     } catch {
       setList(null);
     }
-  }, [stableApi]);
+  }, [stableApi, active?.id]);
   useEffect(() => {
     void reload();
   }, [reload]);
@@ -118,6 +123,7 @@ export function usePaidFeature(featureKey: PaidFeatureKey) {
 /** Mount once inside the stable workspace. Opens the price approval before a paid feature runs. */
 export default function PaidFeatureHost() {
   const stableApi = useStableApi();
+  const { active } = useWorkspace();
   const location = useLocation();
   const [ask, setAsk] = useState<Ask | null>(null);
   const [checked, setChecked] = useState(false);
@@ -140,7 +146,7 @@ export default function PaidFeatureHost() {
   }, []);
 
   useEffect(() => {
-    if (!ask) return;
+    if (!ask || !active?.id) return;
     let gone = false;
     stableApi.get<ConsentList>("/api/workspace/billing/feature-consents").then((body) => {
       if (gone || !Array.isArray(body.features)) return;
@@ -149,7 +155,7 @@ export default function PaidFeatureHost() {
     return () => {
       gone = true;
     };
-  }, [ask, stableApi]);
+  }, [ask, stableApi, active?.id]);
 
   if (!ask) return null;
   const feature = ask.feature;

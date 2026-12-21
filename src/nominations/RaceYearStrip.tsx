@@ -3,6 +3,7 @@ import "./nominations.css";
 import { ApiError, nominationsApi, type ScheduleItem } from "./api";
 import { dayLabel, moneyCents, todayIso } from "./format";
 import { assembleRaceYear, isPointed, raceYearSummary } from "./raceYearUtils";
+import { mergeHorseNominations } from "./nominationsFromSchedule";
 
 /**
  * Compact race year on the profile, under the hero and above the section chips.
@@ -25,15 +26,19 @@ export default function RaceYearStrip({ horseId }: { horseId: string }) {
     ])
       .then(([nominations, schedule, suggestions]) => {
         if (!live) return;
-        const pointed = nominations.nominations.filter((item) => isPointed(item.status));
+        const merged = mergeHorseNominations(horseId, nominations.nominations, schedule);
+        const pointed = merged.filter((item) => isPointed(item.status));
         const hasSuggestions = !!suggestions && (suggestions.eligible.length > 0 || suggestions.unclear.length > 0);
         if (!pointed.length && !hasSuggestions) {
           setState("hidden");
           return;
         }
-        const rows = assembleRaceYear(schedule, nominations.nominations);
+        const rows = assembleRaceYear(schedule, merged);
         const today = todayIso();
-        setSummary(raceYearSummary(rows, Number(today.slice(0, 4)), today));
+        const years = [...new Set(rows.map((row) => Number(row.date.slice(0, 4))).filter((year) => year > 1900))];
+        const year = years.includes(Number(today.slice(0, 4))) ? Number(today.slice(0, 4)) : (years.sort()[0] ?? Number(today.slice(0, 4)));
+        const summary = raceYearSummary(rows, year, today);
+        setSummary({ ...summary, raceCount: new Set(pointed.map((item) => item.raceId).filter(Boolean)).size || summary.raceCount });
         setTarget(pointed.length ? "#race-year" : "#nominations");
         setState("ready");
       })

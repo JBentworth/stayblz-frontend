@@ -1254,7 +1254,7 @@ export function valueChips(entry: ClaimEntry): ValueChip[] {
   if (entry.damBlackType) chips.push({ label: "Dam black type", detail: entry.damBlackTypeText, detailLabel: "Dam black type" });
   const earnings = comparisonChip("Earnings", entry.earningsUsd, entry.earningsRatio);
   if (earnings) chips.push({ label: earnings, detail: entry.recordLine, detailLabel: "Record" });
-  const sale = comparisonChip("Sale", entry.salePriceUsd, entry.saleRatio);
+  const sale = entry.salePriceUsd != null && entry.salePriceUsd <= 0 ? "" : comparisonChip("Sale", entry.salePriceUsd, entry.saleRatio);
   if (sale) chips.push({ label: sale, detail: "", detailLabel: "" });
   else if (entry.saleNote) chips.push({ label: `Sale ${entry.saleNote}`, detail: "", detailLabel: "" });
   return chips;

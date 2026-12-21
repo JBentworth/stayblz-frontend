@@ -197,7 +197,9 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       if (width === 390) {
         await expect(sheet.locator(".sc-stack")).toBeHidden();
         await expect(sheet.locator(".sc-ped")).toBeVisible();
-        await expect(sheet.locator(".sc-ped-cue")).toBeVisible();
+        await expect(sheet.locator(".sc-ped-cue")).toBeHidden();
+        const chart = await sheet.locator(".sc-ped").boundingBox();
+        expect(chart?.width ?? 999).toBeLessThanOrEqual(390);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(overflow).toBeLessThanOrEqual(1);
         const items = await sheet.locator(".sc-sources li").evaluateAll((nodes) => nodes.map((node) => {
