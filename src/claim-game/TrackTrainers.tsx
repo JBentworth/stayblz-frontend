@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFeatures } from "../features/flags";
 import { claimApi } from "./api";
 
@@ -72,6 +72,8 @@ export default function TrackTrainers({ track }: { track: string }) {
   const flags = useFeatures();
   const [open, setOpen] = useState(false);
   const [payload, setPayload] = useState<TrackTrainersPayload | null>(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
   const name = track.trim();
 
   useEffect(() => {
@@ -84,6 +86,20 @@ export default function TrackTrainers({ track }: { track: string }) {
       live = false;
     };
   }, [flags.claimGameTrackTrainers, name]);
+
+  useEffect(() => {
+    const node = listRef.current;
+    if (!open || !node) {
+      setMoreBelow(false);
+      return;
+    }
+    const update = () => {
+      setMoreBelow(node.scrollHeight > node.clientHeight + 2 && node.scrollTop + node.clientHeight < node.scrollHeight - 2);
+    };
+    update();
+    node.addEventListener("scroll", update);
+    return () => node.removeEventListener("scroll", update);
+  }, [open, payload]);
 
   if (!flags.claimGameTrackTrainers || !name || !payload) return null;
 
@@ -102,7 +118,7 @@ export default function TrackTrainers({ track }: { track: string }) {
           <span>Trainers at {name} ({count})</span>
         </summary>
         {count ? (
-          <ul>
+          <ul ref={listRef}>
             {payload.trainers.map((trainer) => (
               <li key={trainer.name}>
                 <span className="cg-track-trainer-name">{trainer.name}</span>
@@ -119,6 +135,7 @@ export default function TrackTrainers({ track }: { track: string }) {
         ) : (
           <p className="cg-track-trainer-missing">No trainers for this track are on file.</p>
         )}
+        {moreBelow ? <p className="cg-track-trainers-more">Scroll for more trainers</p> : null}
         {count && !anyContact ? <p className="cg-track-trainer-missing">Contact info is not on file.</p> : null}
       </details>
       {payload.website ? (

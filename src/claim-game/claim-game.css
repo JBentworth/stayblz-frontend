@@ -796,7 +796,7 @@
   padding: 0 4px 0 0;
   display: grid;
   gap: 8px;
-  max-height: 232px;
+  max-height: 236px;
   overflow-x: hidden;
   overflow-y: scroll;
   scrollbar-gutter: stable;
@@ -828,9 +828,14 @@
   gap: 8px;
 }
 .cg-track-trainer-missing,
-.cg-track-trainers-site {
+.cg-track-trainers-site,
+.cg-track-trainers-more {
   color: var(--gx-text-2);
   font-size: 0.82rem;
+}
+.cg-track-trainers-more {
+  font-weight: 650;
+  color: var(--gx-text);
 }
 .cg-track-trainers a { color: var(--gx-text); }
 .cg-why { display: grid; gap: 8px; min-width: 0; }
