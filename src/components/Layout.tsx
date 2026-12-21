@@ -2,7 +2,6 @@ import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type Re
 import { catalogScreensOn, loadFeatures, useFeatures } from "../features/flags";
 import {
   Link,
-  NavLink,
   Outlet,
   useLocation,
   useNavigate,
@@ -34,6 +33,7 @@ import { CHAT_NAME, TEAM_CHAT_NAME } from "./messenger/brand";
 import { PADDOCK_NAME } from "./paddock/brand";
 import { useActiveCall } from "./paddock/engine/store";
 import { VERSION_LABEL, VERSION_TITLE } from "../version";
+import { isNavActive } from "./navActive";
 import { LiveTvNavMark } from "./tv/LiveTvPill";
 import { useLiveBroadcasts } from "../tv/useLiveBroadcasts";
 import "./updates/updates.css";
@@ -501,6 +501,18 @@ function LayoutFrame() {
       /* Layout still works. */
     }
   }, [collapsed]);
+  // The menu is taller than most screens: bring the current page's item into view inside the menu (never scrolls the page).
+  const sideScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = sideScroll.current;
+    const item = box?.querySelector<HTMLElement>(".gx-nav-item.active");
+    if (!box || !item) return;
+    const view = box.getBoundingClientRect();
+    const at = item.getBoundingClientRect();
+    if (!at.height) return;
+    if (at.top < view.top) box.scrollTop -= view.top - at.top + 12;
+    else if (at.bottom > view.bottom) box.scrollTop += at.bottom - view.bottom + 12;
+  }, [path, collapsed, featureFlags.nominationsCalendar, catalogOn]);
   const suggestions = useQuickSearch(query, suggestOpen);
   function pickSuggestion(item: Suggestion) {
     setSuggestOpen(false);
@@ -569,7 +581,7 @@ function LayoutFrame() {
     <nav className="gx-nav" aria-label="Main">
       <details
         className="gx-workspace"
-        open={WORKSPACE_ITEMS.some((item) => item.to === path || (item.to === "/workspace/billing" && path.startsWith("/workspace/billing/"))) || undefined}
+        open={WORKSPACE_ITEMS.some((item) => isNavActive(item.to, path)) || undefined}
       >
         <summary title="Stable workspace (optional)">
           <span className="gx-nav-icon gx-workspace-icon">
@@ -590,11 +602,11 @@ function LayoutFrame() {
             onNavigate={closeMenu}
           />
           {WORKSPACE_ITEMS.filter((item) => !("staffOnly" in item) || stable?.role === "owner" || stable?.role === "manager").map((item) => (
-            <NavLink
+            <Link
               key={item.to}
-              className={itemClass}
+              className={itemClass({ isActive: isNavActive(item.to, path) })}
+              aria-current={isNavActive(item.to, path) ? "page" : undefined}
               to={item.to}
-              end={item.to === "/workspace"}
               aria-label={navBadge[item.to] ? `${item.label} (${navBadge[item.to]} unread)` : item.label}
               title={item.label}
               onClick={closeMenu}
@@ -602,7 +614,7 @@ function LayoutFrame() {
               <span className="gx-nav-icon">{item.icon}</span>
               <span className="gx-label">{item.label}</span>
               {badge(navBadge[item.to])}
-            </NavLink>
+            </Link>
           ))}
         </div>
       </details>
@@ -612,24 +624,7 @@ function LayoutFrame() {
             <span className="gx-label">{g.label}</span>
           </div>
           {g.items.map((item) => {
-            const horseProfile = path.startsWith("/community/horses/");
-            const active = item.to === "/account/horses"
-              ? path === item.to || path.startsWith("/account/horses/") || horseProfile
-              : item.to === "/marketplace"
-                ? path === "/marketplace" || path.startsWith("/marketplace/")
-                : item.to === "/auctions"
-                  ? path === "/auctions" || path.startsWith("/auctions/")
-                  : item.to === "/community"
-                    ? path === "/community" || path.startsWith("/community/people")
-                    : item.to === "/messages" || item.to === "/paddock"
-                      ? path === item.to || path.startsWith(`${item.to}/`)
-                      : item.to === "/account"
-                        ? (path === "/account" || path.startsWith("/account/")) && !path.startsWith("/account/horses")
-                        : item.to === "/updates"
-                          ? path === "/updates" || path.startsWith("/updates/")
-                          : item.to === "/billing"
-                            ? path === "/billing" || path.startsWith("/billing/")
-                            : path === item.to;
+            const active = isNavActive(item.to, path);
             const extras = relatedLinks[item.to] ?? [];
             return (
             <Fragment key={item.to}>
@@ -639,9 +634,11 @@ function LayoutFrame() {
               aria-label={
                 item.to === "/tv" && liveTv.anyLive
                   ? `${item.label} (live)`
-                  : navBadge[item.to]
-                    ? `${item.label} (${navBadge[item.to]} unread)`
-                    : item.label
+                  : item.to === "/updates" && unreadCount
+                    ? `${item.label} (${unreadCount} new ${unreadCount === 1 ? "post" : "posts"})`
+                    : navBadge[item.to]
+                      ? `${item.label} (${navBadge[item.to]} unread)`
+                      : item.label
               }
               title={collapsed ? item.label : undefined}
               className={`${itemClass({ isActive: active })}${"sub" in item && item.sub ? " gx-nav-sub" : ""}`}
@@ -657,7 +654,7 @@ function LayoutFrame() {
               {item.to === "/updates" ? badge(unreadCount) : badge(navBadge[item.to])}
             </Link>
             {extras.map((extra) => {
-              const extraActive = path === extra.to || path.startsWith(`${extra.to}/`);
+              const extraActive = isNavActive(extra.to, path);
               return (
                 <Link
                   key={extra.to}
@@ -681,10 +678,11 @@ function LayoutFrame() {
       {(user?.teamTasks || canUse(user, "admin")) && (
         <>
           <div className="gx-nav-group">
-            <span className="gx-label">Admin</span>
+            <span className="gx-label">{canUse(user, "admin") ? "Admin" : "Team"}</span>
           </div>
-          <NavLink
-            className={itemClass}
+          <Link
+            className={itemClass({ isActive: isNavActive("/tasks", path) })}
+            aria-current={isNavActive("/tasks", path) ? "page" : undefined}
             to="/tasks"
             aria-label="Team tasks"
             title="Team tasks"
@@ -692,11 +690,12 @@ function LayoutFrame() {
           >
             <span className="gx-nav-icon"><TasksIcon /></span>
             <span className="gx-label">Team tasks</span>
-          </NavLink>
+          </Link>
           {canUse(user, "admin") && (
             <>
-              <NavLink
-                className={itemClass}
+              <Link
+                className={itemClass({ isActive: isNavActive("/admin/racing", path) })}
+                aria-current={isNavActive("/admin/racing", path) ? "page" : undefined}
                 to="/admin/racing"
                 aria-label="Publish racing"
                 title="Publish racing"
@@ -704,9 +703,10 @@ function LayoutFrame() {
               >
                 <span className="gx-nav-icon"><EntriesIcon /></span>
                 <span className="gx-label">Publish racing</span>
-              </NavLink>
-              <NavLink
-                className={itemClass}
+              </Link>
+              <Link
+                className={itemClass({ isActive: isNavActive("/administration", path) })}
+                aria-current={isNavActive("/administration", path) ? "page" : undefined}
                 to="/administration"
                 aria-label="Administration"
                 title="Administration"
@@ -714,7 +714,7 @@ function LayoutFrame() {
               >
                 <span className="gx-nav-icon"><StatsIcon /></span>
                 <span className="gx-label">Administration</span>
-              </NavLink>
+              </Link>
             </>
           )}
         </>
@@ -928,16 +928,8 @@ function LayoutFrame() {
             <SidebarIcon />
           </button>
         </div>
-        <div className="gx-side-scroll">{navigation}</div>
+        <div className="gx-side-scroll" ref={sideScroll}>{navigation}</div>
         <div className="gx-side-bottom">
-          <button
-            type="button"
-            className="gx-nav-item gx-customize"
-            onClick={() => setCustomizeOpen(true)}
-          >
-            <span className="gx-nav-icon"><DashboardIcon /></span>
-            <span className="gx-label">Customize bottom bar</span>
-          </button>
           <button
             type="button"
             className="gx-nav-item gx-logout"
@@ -1073,11 +1065,11 @@ function LayoutFrame() {
       {showTabbar && (
         <nav className="gx-tabbar gx-glass" aria-label="Quick navigation">
           {mobileTabs.map((tab) => (
-            <NavLink
+            <Link
               key={tab.id}
               to={tab.to}
-              end={tab.to !== "/messages" && tab.to !== "/paddock" && tab.to !== "/billing"}
-              className={({ isActive }) => `gx-tab${isActive ? " active" : ""}`}
+              aria-current={isNavActive(tab.to, path) ? "page" : undefined}
+              className={`gx-tab${isNavActive(tab.to, path) ? " active" : ""}`}
               aria-label={
                 navBadge[tab.to]
                   ? `${tab.name} (${navBadge[tab.to]} unread)`
@@ -1089,7 +1081,7 @@ function LayoutFrame() {
                 {badge(navBadge[tab.to])}
               </span>
               <span className="gx-tab-label">{tab.label}</span>
-            </NavLink>
+            </Link>
           ))}
           <button
             type="button"

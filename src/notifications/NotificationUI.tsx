@@ -6,6 +6,7 @@ import { Avatar } from "../components/messenger/icons";
 import { useNotifications, type AppAlert } from "./NotificationsContext";
 import NotificationSetup from "./NotificationSetup";
 import BriefNotice from "../components/ui/BriefNotice";
+import { maskSecrets } from "./maskSecrets";
 import "./notifications.css";
 
 const BellIcon = ({ size = 18 }: { size?: number }) => (
@@ -88,7 +89,7 @@ function ToastCard({ alert, onOpen, onClose }: { alert: AppAlert; onOpen: () => 
             {alert.label ?? KIND_LABEL[alert.kind]} · now
           </small>
           <strong>{alert.title}</strong>
-          <span>{alert.body}</span>
+          <span>{maskSecrets(alert.body)}</span>
         </span>
         {alert.image && <AlertPicture src={alert.image} />}
       </button>
@@ -289,7 +290,7 @@ export function NotificationBell() {
                     <AlertFace alert={a} size="sm" />
                     <span>
                       <strong>{a.title}</strong>
-                      <small>{a.body}</small>
+                      <small>{maskSecrets(a.body)}</small>
                     </span>
                     {a.image ? <AlertPicture src={a.image} /> : <em>{ago(a.at)}</em>}
                     {!a.read && <i className="nt-unread-dot" aria-label="New" />}

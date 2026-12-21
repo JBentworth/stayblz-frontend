@@ -24,7 +24,7 @@ import {
   type CopilotBill,
   type CopilotDeadline,
   type CopilotHorse,
-} from "./barnCopilot";
+} from "./copilotText";
 
 type WorkflowId = "runners" | "invoices" | "deadlines" | "horse";
 

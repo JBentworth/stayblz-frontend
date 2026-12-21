@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { stallionMediaUrl, stallionPicture } from "./api";
-import { PhotoCredit, safeImage } from "./listing";
+import { PhotoCredit } from "./listing";
+import { cspSafeImage } from "./photo";
 import { CrestIcon } from "./StallionCard";
 import type { StallionPhotoCredit, StallionProfile } from "./types";
 
@@ -46,7 +47,7 @@ export default function Gallery({ media, name, photo = null }: { media: Item[]; 
 /** No owner upload: a sourced photo with its credit, or the empty crest. */
 function EmptyGallery({ name, photo }: { name: string; photo: StallionPhotoCredit | null }) {
   const [broken, setBroken] = useState(false);
-  const src = photo ? safeImage(photo.url) : null;
+  const src = photo ? cspSafeImage(photo.url) : null;
   if (!photo || !src || broken)
     return (
       <div className="st-gallery is-empty gx-glass">

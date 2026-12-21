@@ -364,7 +364,11 @@ export function LightCatalog({
               onPageSize={choosePageSize}
             />
           )}
-          {shown.length === 0 && !onlyStars && hips.length > 0 && <p className="auc-empty">Nothing in this catalog matches that filter. Clear a filter chip to see the hips.</p>}
+          {shown.length === 0 && !onlyStars && hips.length > 0 && (
+            <p className="auc-empty">
+              {filterCount ? "Nothing in this catalog matches that filter. Clear a filter chip to see the hips." : "No hips match that search."}
+            </p>
+          )}
           {shown.length === 0 && !onlyStars && hips.length === 0 && searching && (
             <p className="auc-empty">No hips match that search.</p>
           )}

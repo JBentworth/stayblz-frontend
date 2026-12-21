@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { stallionPicture } from "./api";
 import { isKnownBreed } from "./breeds";
-import { FarmContactBrief, FarmName, ListedByBadge, PhotoCredit, SourceLine, farmLabel, safeImage, sourcedStallionPhoto } from "./listing";
+import { FarmContactBrief, FarmName, ListedByBadge, PhotoCredit, SourceLine, cspSafeImage, farmLabel, sourcedStallionPhoto } from "./listing";
 import { AVAILABILITY, METHODS, ageOf, breedLabel, breedingLine, feeText, hands, labelOf, recordText, regionLabel } from "./options";
 import type { StallionCard as Card } from "./types";
 
@@ -17,11 +17,11 @@ const HeartIcon = ({ on }: { on: boolean }) => (
   </svg>
 );
 
-export function StallionPhoto({ stallion, className = "" }: { stallion: Pick<Card, "cover" | "name" | "photo">; className?: string }) {
+export function StallionPhoto({ stallion, className = "" }: { stallion: Pick<Card, "cover" | "name" | "photo" | "photoUrl">; className?: string }) {
   const [broken, setBroken] = useState(false);
   const owned = stallionPicture(stallion.cover);
   const sourced = sourcedStallionPhoto(stallion);
-  const src = broken ? null : owned || (sourced ? safeImage(sourced.url) : null);
+  const src = broken ? null : owned || (sourced ? cspSafeImage(sourced.url) : null);
   return (
     <span className={`st-photo ${className}`}>
       {src ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} /> : <CrestIcon />}
