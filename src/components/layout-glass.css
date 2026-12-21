@@ -293,6 +293,22 @@ html[data-theme="dark"] .gx-layer,
   transition: background-color 0.25s ease, box-shadow 0.25s ease;
 }
 .gx-header.is-scrolled { background: var(--gx-surface-strong); }
+/* Desktop header sticks 14px below the viewport. Cover that strip so a scrolled
+   video or page surface cannot show through above the header. Phone and tablet
+   headers already sit at top 0 and are left unchanged. */
+@media (min-width: 901px) {
+  .gx-shell::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--gx-gap);
+    background: var(--gx-bg);
+    z-index: 39;
+    pointer-events: auto;
+  }
+}
 
 .gx-brand {
   display: flex;

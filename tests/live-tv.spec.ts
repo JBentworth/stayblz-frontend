@@ -317,6 +317,19 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
         expect(sideBox.y).toBeLessThan(playerBox.y + playerBox.height);
         expect(todayBox.width, `Today's card spans the stage at ${width}px`).toBeGreaterThan(playerBox.width + 40);
         expect(Math.abs(sideBox.height - playerBox.height), `side panel matches the player at ${width}px`).toBeLessThan(8);
+        await page.evaluate(() => window.scrollTo(0, 480));
+        const headerTop = (await page.locator(".gx-header").boundingBox())!;
+        expect(headerTop.y, `desktop header keeps its top inset at ${width}px ${theme}`).toBeGreaterThan(8);
+        const gapHit = await page.evaluate(() => {
+          const hit = document.elementFromPoint(Math.round(window.innerWidth / 2), 2);
+          return { tag: hit?.tagName ?? "", cls: hit?.className?.toString?.() ?? "" };
+        });
+        expect(gapHit.tag, `scrolled content stays out of the desktop header gap at ${width}px ${theme}`).not.toBe("IFRAME");
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
+      if (width === 390 || width === 768) {
+        const phoneHeader = (await page.locator(".gx-header").boundingBox())!;
+        expect(phoneHeader.y, `phone header stays near the top at ${width}px ${theme}`).toBeLessThan(16);
       }
       if (width === 768) {
         expect(todayBox.y).toBeGreaterThanOrEqual(sideBox.y + sideBox.height - 1);
