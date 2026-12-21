@@ -1067,7 +1067,7 @@ export default function StayblzTV() {
       )}
 
       {/* ---------- Live now: every track streaming on YouTube ---------- */}
-      {tab === "live" && tracksLive.length > 0 && (
+      {tab === "live" && tracksLive.length > 0 && !entriesSource && (
         <section className="tvg-replays tvg-live-now gx-glass" aria-labelledby="tvg-live-title">
           <header className="tvg-section-head">
             <span className="tvg-num" aria-hidden="true"><LiveIcon /></span>
@@ -1121,7 +1121,7 @@ export default function StayblzTV() {
         </section>
       )}
 
-      {tab === "live" && !(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
+      {tab === "live" && !entriesSource && !(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
         <section className="tvg-replays gx-glass" aria-labelledby="tvg-none-title">
           <article className="tvg-card tvg-soon-card">
             <h2 id="tvg-none-title">Nothing scheduled</h2>

@@ -230,8 +230,8 @@ test("Today's card runner opens a horse profile, even when the horse index misse
   );
   await page.goto("/tv?track=Los%20Alamitos");
   const card = page.locator(".tvg-today");
-  await expect(card.getByRole("link", { name: "Entries & Results", exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "Race detail" })).toBeVisible();
+  await expect(card.getByRole("link", { name: "Entries & Results", exact: true })).toHaveCount(0);
   await card.getByRole("button", { name: "First Runner" }).click();
   const dialog = page.getByRole("dialog", { name: "First Runner" });
   await expect(dialog.getByRole("heading", { name: "First Runner", level: 2 })).toBeVisible();
@@ -268,7 +268,7 @@ test("an unmatched live track still shows an entries section", async ({ page }) 
   await expect(page.locator(".tvg-onscreen")).toHaveText("Live");
   const entries = page.locator(".tvg-today");
   await expect(entries.getByRole("heading", { name: "Today's meetings" })).toBeVisible();
-  await expect(entries.getByRole("link", { name: "Entries & Results", exact: true })).toHaveAttribute("href", /\/stayblz-data\?from=/);
+  await expect(entries.getByRole("button", { name: "Race detail" })).toBeVisible();
   await expect(entries.getByRole("option", { name: /Los Alamitos/ })).toBeVisible();
   await entries.getByRole("option", { name: /Los Alamitos/ }).click();
   await expect(entries.getByRole("heading", { name: "Los Alamitos" })).toBeVisible();
@@ -465,7 +465,8 @@ test("NYRA multi-track label shows Belmont Park and opens a runner", async ({ pa
   await expect(card.getByRole("tab", { name: "Race 1" })).toBeVisible();
   await expect(card.getByRole("tab", { name: "Race 2" })).toBeVisible();
   await expect(card.getByText("On screen now")).toHaveCount(0);
-  await expect(card.getByRole("link", { name: "Entries & Results", exact: true })).toHaveCount(1);
+  await expect(card.getByRole("button", { name: "Race detail" })).toHaveCount(1);
+  await expect(card.getByRole("link", { name: "Entries & Results", exact: true })).toHaveCount(0);
   await expect(card.getByText("The broadcast does not name every track")).toHaveCount(0);
   await expect(card.getByText("No racing at Aqueduct")).toHaveCount(0);
   await card.getByRole("option", { name: /Aqueduct/ }).click();

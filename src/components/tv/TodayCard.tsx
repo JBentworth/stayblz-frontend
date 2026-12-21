@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import AiLaunch from "../../ai/AiLaunch";
 import { fmtDate } from "../../appTime";
 import { formFav, type IndexCode, type Meeting, type RaceDetail, type RaceWhere } from "../stayblz-data/formfavApi";
@@ -41,10 +40,6 @@ function pedigree(sire: string | null, dam: string | null) {
 
 function dateLabel(date: string) {
   return fmtDate(`${date}T12:00:00Z`, { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-}
-
-function entriesHref(date: string) {
-  return `/stayblz-data?from=${encodeURIComponent(date)}&to=${encodeURIComponent(date)}`;
 }
 
 function placeLabel(place: number) {
@@ -325,12 +320,6 @@ export default function TodayCard({
           onHorse={setHorse}
         />
       ) : null}
-
-      <div className="tvg-today-actions">
-        <Link className="tvg-btn" to={entriesHref(date)}>
-          Entries & Results
-        </Link>
-      </div>
 
       {openRace ? (
         <RaceDialog
