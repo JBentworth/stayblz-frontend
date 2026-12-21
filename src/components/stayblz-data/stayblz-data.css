@@ -361,6 +361,179 @@
   .sd-ff-filter .cm-seg button { padding: 0 6px; font-size: 0.78rem; }
 }
 
+/* Entries | Results switch and the Results archive (components/stayblz-data/ResultsView.tsx). */
+.sd-mode-switch {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.sd-mode-switch button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 44px;
+  height: 44px;
+}
+.sd-results, .sd-results-drill { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-bottom: 24px; }
+.sd-results-race, .sd-results-card { scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 16px); }
+.sd-results-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 16px;
+}
+.sd-results-search { flex: none; width: 100%; min-width: 0; height: 44px; }
+.sd-results-older { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.sd-results-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.cm.sd.is-results .cm-hero { padding: 16px 16px 14px; }
+.cm.sd.is-results .cm-hero h1 { font-size: clamp(1.7rem, 6vw, 2.6rem); }
+.cm.sd.is-results .cm-hero-main p { display: none; }
+.sd-results-range .cm-select { flex: 1 1 0; min-width: 0; }
+.sd-results-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  min-width: 0;
+}
+.sd-results-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  padding: 14px;
+  border: 1px solid var(--gx-border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--gx-surface-strong, #fff) 78%, transparent);
+  color: var(--gx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: visible;
+}
+.sd-results-card:hover { border-color: color-mix(in srgb, var(--gx-accent-2) 45%, transparent); }
+.sd-results-card:focus-visible { outline: 2px solid var(--gx-accent-2); outline-offset: 2px; }
+.sd-results-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.sd-results-card-top .sd-title { min-width: 0; overflow-wrap: anywhere; }
+.sd-results-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: none; max-width: 46%; }
+.sd-results-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  color: var(--gx-text-2);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sd-results-strip {
+  color: var(--gx-text-2);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.sd-results-hits { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sd-results-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--gx-border);
+  border-radius: 14px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sd-results-hit span { color: var(--gx-muted); font-size: 0.82rem; overflow-wrap: anywhere; }
+.sd-results-drill { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sd-results-back {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--gx-border);
+  border-radius: 999px;
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sd-results-drill-head h2 { margin: 0; font-size: 1.35rem; overflow-wrap: anywhere; }
+.sd-results-races { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sd-results-race { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border-radius: 16px; }
+.sd-results-race-head { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.sd-results-race-head strong { overflow-wrap: anywhere; }
+.sd-results-podium { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sd-results-podium li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; min-width: 0; }
+.sd-results-podium em { font-style: normal; color: var(--gx-muted); }
+.sd-results-podium small { display: block; color: var(--gx-text-2); overflow-wrap: anywhere; }
+.sd-results-fin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gx-accent-2) 14%, transparent);
+  font-weight: 800;
+}
+.sd-results-times, .sd-results-scratches, .sd-results-trip { margin: 0; color: var(--gx-text-2); font-size: 0.84rem; overflow-wrap: anywhere; }
+.sd-results-exotics caption, .sd-results-order caption {
+  caption-side: top;
+  text-align: left;
+  padding: 8px 10px 0;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.sd-results-order td small { display: block; }
+.sd-results-order-list { display: none; margin: 0; padding: 0; list-style: none; }
+.sd-results-order-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--gx-border); }
+.sd-results-order-list small { display: block; color: var(--gx-muted); overflow-wrap: anywhere; }
+.sd-results-fallback { display: flex; flex-direction: column; min-width: 0; border-radius: 16px; overflow: hidden; }
+.sd-results-fallback .sd-results-card { border: 0; border-radius: 0; background: transparent; }
+
+@media (min-width: 768px) {
+  .sd-results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1100px) {
+  .sd-results-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .sd-results-toolbar { padding: 8px; gap: 6px; }
+  .sd-results-range { display: grid; grid-template-columns: 1fr 1fr; }
+  .sd-results-badges { max-width: 42%; }
+  .sd-ff-pill { min-height: 40px; padding: 0 10px; font-size: 0.78rem; }
+  .sd-mode-switch button { min-height: 40px; height: 40px; }
+  .sd-results-order-list { display: flex; flex-direction: column; }
+  .sd-results-order-table { display: none; }
+}
+
 /* Older horses / people (not in the 30-day window): Stayblz race history, then FormFav's search. */
 .sd-older { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--gx-border-strong, var(--line)); }
 .sd-older-head h3 { margin: 0; font-size: 1rem; }

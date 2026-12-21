@@ -4,8 +4,10 @@ import { Icon, Skeletons } from "../components/community/ui";
 import "../components/stayblz-data/stayblz-data.css";
 
 const FormFav = lazy(() => import("../components/stayblz-data/FormFav"));
+const ResultsView = lazy(() => import("../components/stayblz-data/ResultsView"));
 
 type Tab = "meeting" | "horses" | "stats";
+type Mode = "entries" | "results";
 
 /**
  * /stayblz-data (Explore → Stayblz Data): FormFav racing for the United States and Canada — Meeting (meetings, race
@@ -17,17 +19,38 @@ export default function StayblzData() {
   // Older links: ?tab=formfav&ff=stats → Stats; ?tab=races / formfav → Meeting.
   const raw = params.get("tab");
   const tab: Tab = raw === "horses" ? "horses" : raw === "stats" || params.get("ff") === "stats" ? "stats" : "meeting";
+  const mode: Mode = tab === "meeting" && params.get("view") === "results" ? "results" : "entries";
 
   const show = (next: Tab) => {
     const p = new URLSearchParams(params);
     p.delete("ff");
     if (next === "meeting") p.delete("tab");
-    else p.set("tab", next);
+    else {
+      p.set("tab", next);
+      p.delete("view");
+      p.delete("day");
+      p.delete("date");
+      p.delete("track");
+    }
+    setParams(p);
+  };
+
+  const showMode = (next: Mode) => {
+    const p = new URLSearchParams(params);
+    p.delete("ff");
+    p.delete("tab");
+    p.delete("day");
+    p.delete("date");
+    p.delete("track");
+    p.delete("from");
+    p.delete("to");
+    if (next === "results") p.set("view", "results");
+    else p.delete("view");
     setParams(p);
   };
 
   return (
-    <div className="cm sd">
+    <div className={`cm sd${mode === "results" ? " is-results" : ""}`}>
       <header className="cm-hero gx-glass">
         <div className="cm-hero-main">
           <span className="cm-kicker">
@@ -54,8 +77,19 @@ export default function StayblzData() {
         </nav>
       </header>
 
+      {tab === "meeting" ? (
+        <div className="sd-mode-switch cm-seg" role="group" aria-label="Entries or Results">
+          <button type="button" aria-pressed={mode === "entries"} onClick={() => showMode("entries")}>
+            Entries
+          </button>
+          <button type="button" aria-pressed={mode === "results"} onClick={() => showMode("results")}>
+            Results
+          </button>
+        </div>
+      ) : null}
+
       <Suspense fallback={<Skeletons kind="card" count={6} />}>
-        <FormFav view={tab === "meeting" ? "meetings" : tab} />
+        {tab === "meeting" && mode === "results" ? <ResultsView /> : <FormFav view={tab === "meeting" ? "meetings" : tab} />}
       </Suspense>
     </div>
   );
