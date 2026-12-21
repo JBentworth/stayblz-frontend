@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse popup Close below the iPhone status bar
+
+Added 2026-12-21 on top of main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. The race-data horse popup Close button is 44px, sits below the iPhone status bar, and stays reachable while the popup scrolls. Stayblz Data race and stats dialogs and Inventory horse details use the same Close control. Backdrop tap and Escape still close the popup. There is no schema and no feature flag. To take it down, revert this pull request. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
+
 ## Claim Game long claim badge layout
 
 Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. A Claim Game pick card keeps the claim badge under the horse name, breeding, and pedigree at every width. A long optional-claiming label no longer squeezes those lines into a one-word column, and cards in a row stay the same height. When that badge wraps, `(OPTIONAL CLAIMING)` stays on the next line. The race line wraps on whole pieces and does not leave a `·` at the start or end of a line. My Scout Rules and the Stayblz TV horse popup from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
