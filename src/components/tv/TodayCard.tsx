@@ -416,7 +416,7 @@ function TrackEntries({
       {showTrackName || current ? (
         <header className="tvg-today-head">
           {showTrackName ? <h3>{meeting?.track || track}</h3> : null}
-          {current ? <p className="tvg-today-live">On screen now{raceNo != null ? ` · Race ${raceNo}` : ""}</p> : null}
+          {current ? <p className="tvg-today-live">On screen now{onScreenRace != null && raceNo === onScreenRace ? ` · Race ${raceNo}` : ""}</p> : null}
         </header>
       ) : null}
 
@@ -515,7 +515,7 @@ function TrackEntries({
                         )}
                         {line ? <small>{line}</small> : null}
                         {connections ? <small>{connections}</small> : null}
-                        {facts ? <small className="sd-num">{facts}</small> : null}
+                        {facts ? <small className="sd-num tvg-today-facts">{facts}</small> : null}
                         <small className="sd-num">{[ml !== "—" ? `ML ${ml}` : "", form ? `Form ${form}` : ""].filter(Boolean).join(" · ")}</small>
                         {runner.scratched ? <span className="sd-pill is-off">Scratched</span> : null}
                       </div>

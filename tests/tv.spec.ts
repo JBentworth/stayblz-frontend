@@ -209,10 +209,10 @@ for (const width of [320, 375]) {
     await expect(page.getByRole("alert")).toBeVisible();
     await noOverflow(page);
     const box = (await page.locator(".tvg-screen").boundingBox())!;
-    // The glass redesign keeps a small page margin on phones (no longer edge to edge).
+    // Phones: the live picture spans the screen width.
     expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(box.width).toBeGreaterThanOrEqual(width - 32 - 68);
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
+    expect(box.width).toBeGreaterThanOrEqual(width - 1);
     // The video area under the Live strip stays 16:9.
     const video = (await page.locator(".tvg-player").boundingBox())!;
     expect(Math.abs(video.height - (video.width * 9) / 16)).toBeLessThan(2);
@@ -466,6 +466,8 @@ test("live tracks: the latest to start plays first, free; Live now cards and the
   const side = page.getByRole("complementary", { name: "On air" });
   await expect(side).toContainText("Live now (2)");
   await expect(side.locator(".tvg-side-time")).toContainText("Los Alamitos · 500 watching");
+  await expect(side.locator(".tvg-side-head .tvg-label")).toHaveCount(0);
+  expect((await side.locator(".tvg-side-time").boundingBox())!.height).toBeLessThan(32);
   await expect(page.locator(".tvg-bar-title")).toHaveText("Los Alamitos · Race 4");
   await expect(side.locator(".tvg-now")).toHaveCount(0);
   await expect(side).not.toContainText("Los Alamitos · Race 4");

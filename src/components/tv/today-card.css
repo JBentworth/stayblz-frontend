@@ -3,7 +3,7 @@
 html:has(.tvg) {
   /* html does not inherit the shell header tokens, so these offsets use the desktop header size. */
   scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 92px);
-  scroll-padding-bottom: 98px;
+  scroll-padding-bottom: calc(var(--gx-tabbar-space, 86px) + 72px);
 }
 .tvg-stage { min-width: 0; max-width: 100%; }
 .tvg-stage.has-card {
@@ -45,7 +45,8 @@ html:has(.tvg) {
 .tvg-today-head,
 .tvg-today-runners li,
 .tvg-today-actions {
-  scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + var(--gx-gap, 14px) + 12px);
+  scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + 28px);
+  scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 64px);
 }
 .tvg-today-find,
 .tvg-today-chips,
@@ -314,19 +315,52 @@ html:has(.tvg) {
   .tvg-today { order: 3; }
 }
 @media (max-width: 900px) {
+  html:has(.tvg) {
+    scroll-padding-top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + 20px);
+  }
+  .gx-shell:has(.tvg)::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(env(safe-area-inset-top, 0px) + 8px + var(--gx-header-h, 58px) + 28px);
+    background: var(--gx-bg);
+    z-index: 39;
+    pointer-events: none;
+  }
+  .gx-shell:has(.tvg) .gx-header,
+  .gx-shell:has(.tvg) .gx-header.is-scrolled {
+    background: var(--gx-bg-solid);
+  }
+  .gx-shell:has(.tvg) .gx-header::after {
+    content: "";
+    position: absolute;
+    left: -8px;
+    right: -8px;
+    top: calc(-1 * (env(safe-area-inset-top, 0px) + 8px));
+    height: calc(100% + env(safe-area-inset-top, 0px) + 36px);
+    background: var(--gx-bg);
+    z-index: -1;
+    pointer-events: none;
+  }
   .tvg {
     padding-bottom: calc(var(--gx-tabbar-space, 86px) + 96px + env(safe-area-inset-bottom, 0px));
   }
   .tvg-today {
+    padding: 12px;
     padding-bottom: calc(24px + var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px));
   }
   .tvg-today-actions,
-  .tvg-today-runners li:last-child {
-    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 16px);
+  .tvg-today-runners li {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 72px);
   }
   .tvg .tvg-today-runners,
-  .tvg .tvg-today-actions {
-    padding-right: 0;
+  .tvg .tvg-today-actions,
+  .tvg .tvg-today-races,
+  .tvg .tvg-today-race,
+  .tvg .tvg-today-live {
+    padding-right: 56px;
   }
   .gx-shell:has(.tvg) .ai-ask {
     width: 48px;
@@ -337,5 +371,60 @@ html:has(.tvg) {
     font-size: 0;
     right: max(10px, env(safe-area-inset-right));
     bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+  }
+}
+@media (max-width: 640px) {
+  .tvg-stage { gap: 6px; }
+  .tvg-today {
+    gap: 4px;
+    padding: 6px 10px calc(24px + var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px));
+  }
+  .tvg-today-head { gap: 1px; }
+  .tvg-today-head h2 { font-size: 1.02rem; }
+  .tvg-today-track { gap: 4px; padding-top: 2px; }
+  .tvg-today-track.is-current { padding: 4px; }
+  .tvg-today-races {
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+    scroll-padding-inline: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tvg-today-race { gap: 1px; }
+  .tvg-today-head h2 { line-height: 1.15; }
+  .tvg-today-date { font-size: 0.84rem; }
+  .tvg .tvg-today-runners { gap: 6px; }
+  .tvg-today-runners li { padding: 4px 8px; gap: 8px; }
+  .tvg-today-horse { gap: 1px; }
+  .tvg-screen-bar { padding: 2px 10px; }
+  .tvg-bar-title { line-height: 1.25; }
+  .tvg-today-name { min-height: 36px; }
+  .tvg-today-horse {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+    align-items: start;
+    font-size: 0.92rem;
+    line-height: 1.25;
+  }
+  .tvg-today-horse small { line-height: 1.25; }
+  .tvg-today-name,
+  .tvg-today-horse > strong { grid-column: 1; }
+  .tvg-today-facts {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    white-space: nowrap;
+    color: var(--gx-text);
+    font-weight: 700;
+  }
+  .tvg-today-place,
+  .tvg-today-horse > small:not(.tvg-today-facts) { grid-column: 1 / -1; }
+  .tvg-today-horse:has(.tvg-today-place) .tvg-today-facts {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-self: start;
   }
 }

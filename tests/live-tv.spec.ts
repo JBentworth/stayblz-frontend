@@ -717,6 +717,39 @@ test("phone and tablet entries keep one track and date, and the last runner clea
       await expect(card.getByRole("button", { name: "First Runner" })).toBeVisible();
       await expect(card).toContainText("2G");
       await expect(card).toContainText("PP 1");
+      const sideTime = page.locator(".tvg-side-time");
+      await expect(sideTime).toContainText("Los Alamitos");
+      await expect(sideTime).toContainText("watching");
+      await expect(page.locator(".tvg-side-head .tvg-label")).toHaveCount(0);
+      const timeBox = (await sideTime.boundingBox())!;
+      expect(timeBox.height, `viewer count stays on one line at ${width}px ${theme}`).toBeLessThan(32);
+      if (width === 390) {
+        const player = (await page.locator(".tvg-player").boundingBox())!;
+        expect(player.width, `live picture spans the phone width in ${theme}`).toBeGreaterThanOrEqual(width - 1);
+        expect(Math.abs(player.height - (player.width * 9) / 16), `live picture stays 16:9 in ${theme}`).toBeLessThan(2);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        if ((await page.locator(".tvg-live-list").count()) === 0) {
+          const initial = (await card.locator(".tvg-today-runners li").first().boundingBox())!;
+          const tabTop = (await page.locator(".gx-tabbar").boundingBox())!;
+          expect(initial.y + initial.height, `first runner clears the bottom bar at the top of the page in ${theme}`).toBeLessThanOrEqual(tabTop.y + 0.5);
+        }
+      }
+      const firstRunner = card.locator(".tvg-today-runners li").first();
+      await firstRunner.scrollIntoViewIfNeeded();
+      const firstBox = (await firstRunner.boundingBox())!;
+      const firstTab = (await page.locator(".gx-tabbar").boundingBox())!;
+      const firstAsk = page.getByRole("button", { name: "Ask Stayblz AI" });
+      expect(firstBox.y + firstBox.height, `first runner clears the bottom bar at ${width}px ${theme}`).toBeLessThanOrEqual(firstTab.y + 0.5);
+      if (await firstAsk.count()) {
+        const askBox = (await firstAsk.boundingBox())!;
+        const askOverlap =
+          askBox.x < firstBox.x + firstBox.width &&
+          askBox.x + askBox.width > firstBox.x &&
+          askBox.y < firstBox.y + firstBox.height &&
+          askBox.y + askBox.height > firstBox.y;
+        expect(askOverlap, `Ask Stayblz AI overlaps the first runner at ${width}px ${theme}`).toBeFalsy();
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
       const raceName = card.locator(".tvg-today-race strong");
       await raceName.scrollIntoViewIfNeeded();
       const header = (await page.locator(".gx-header").boundingBox())!;
@@ -732,5 +765,21 @@ test("phone and tablet entries keep one track and date, and the last runner clea
       expect(actions.y + actions.height, `Race detail clears the bottom bar at ${width}px ${theme}`).toBeLessThanOrEqual(tabbar.y + 0.5);
       expect(lastBox.y, `last runner stays below the sticky header at ${width}px ${theme}`).toBeGreaterThanOrEqual(headerAfter.y + headerAfter.height - 0.5);
     }
+  }
+  await page.route("**/api/tv/status", (route) =>
+    route.fulfill({ json: { ...LIVE, live: [LIVE.live[0]] } }),
+  );
+  for (const theme of ["light", "dark"] as const) {
+    await page.addInitScript((value) => localStorage.setItem("stayblz.theme", value), theme);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/tv?track=Los%20Alamitos");
+    const card = page.locator(".tvg-today");
+    await expect(card.getByRole("button", { name: "First Runner" })).toBeVisible();
+    await expect(page.locator(".tvg-live-list")).toHaveCount(0);
+    const runner = (await card.locator(".tvg-today-runners li").first().boundingBox())!;
+    const tabbar = (await page.locator(".gx-tabbar").boundingBox())!;
+    const ask = (await page.getByRole("button", { name: "Ask Stayblz AI" }).boundingBox())!;
+    expect(runner.y + runner.height, `single-track first runner clears the bottom bar in ${theme}`).toBeLessThanOrEqual(tabbar.y + 0.5);
+    expect(runner.x + runner.width, `single-track first runner ends before Ask in ${theme}`).toBeLessThanOrEqual(ask.x - 4);
   }
 });

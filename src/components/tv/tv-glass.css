@@ -483,7 +483,22 @@
 }
 .tvg-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tvg-now { font-size: 1.15rem; font-weight: 750; line-height: 1.25; }
-.tvg-side-time { font-family: var(--gx-mono); font-size: 0.82rem; color: var(--gx-accent); }
+.tvg-side-time {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+  font-family: var(--gx-mono);
+  font-size: 0.82rem;
+  color: var(--gx-accent);
+  white-space: nowrap;
+}
+.tvg-side-track {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tvg-side-note { font-size: 0.84rem; color: var(--gx-text-2); line-height: 1.55; }
 /* Tracks live right now: pick which one plays. */
 .tvg-live-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 280px; }
@@ -1296,7 +1311,15 @@
 }
 @media (max-width: 900px) {
   .tvg {
-    padding-right: 68px;
+    padding-right: 0;
+  }
+  .tvg-tabs-wrap,
+  .tvg-live-now,
+  .tvg-soon-card,
+  .tvg-replays,
+  .tvg-toolbar,
+  .tvg-finder {
+    margin-right: 56px;
   }
   .tvg-tabs-wrap {
     position: relative;
@@ -1392,8 +1415,34 @@
   }
 }
 @media (max-width: 640px) {
-  .tvg { gap: 8px; }
-  .tvg-side { padding: 10px 12px; gap: 4px; }
+  .gx-shell:has(.tvg) .gx-main {
+    padding-top: 8px;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .tvg {
+    gap: 6px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .tvg .tvg-stage {
+    width: calc(100% + 20px);
+    max-width: none;
+    margin-left: -10px;
+    margin-right: -10px;
+  }
+  .tvg-screen {
+    width: 100%;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+  .tvg-side,
+  .tvg-today {
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+  .tvg-side { padding: 6px 12px; gap: 4px; }
   .tvg-side-note { display: none; }
   .tvg-side.is-compact .tvg-side-foot { display: flex; }
   .tvg-now { font-size: 1rem; }
@@ -1409,9 +1458,9 @@
   /* The Horse finder's way to matching replays: full width under its text, and a 44px touch target. */
   .tvg-finder-broadcasts .tvg-btn { flex: 1 1 100%; height: 44px; font-size: 0.86rem; }
   .tvg-search .tvg-btn { padding: 0 12px; }
-  .tvg-screen { aspect-ratio: auto; min-height: 300px; border-radius: 16px; }
+  .tvg-screen { aspect-ratio: auto; min-height: 300px; border-radius: 0; }
   .tvg-screen.has-bar { min-height: 0; }
-  .tvg-screen-bar { min-height: 44px; padding: 8px 12px; gap: 10px; }
+  .tvg-screen-bar { min-height: 44px; padding: 2px 10px; gap: 8px; }
   .tvg-back-live { min-height: 48px; height: 48px; padding: 0 12px; font-size: 0.8rem; }
   .tvg-volume-btn { width: 48px; height: 48px; }
   .tvg-cast-btn { min-width: 48px; min-height: 48px; height: 48px; }

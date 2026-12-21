@@ -946,7 +946,17 @@ export default function StayblzTV() {
             </>
           ) : (
           <>
-          {(live || upcoming) && (
+          {live && current && current.id !== FEATURED ? (
+            <p className="tvg-side-time">
+              <span className="tvg-side-track">{current.track || current.name}</span>
+              {current.viewers !== null && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <span className="tvg-nowrap">{watchers(current.viewers)}</span>
+                </>
+              )}
+            </p>
+          ) : (live || upcoming) && (
           <>
           <div className="tvg-side-head">
             <span className="tvg-label">{live ? (current?.track || current?.name || "On air") : "Up next"}</span>
@@ -955,12 +965,6 @@ export default function StayblzTV() {
             <h2 className="tvg-now">{status?.title ?? "Next broadcast"}</h2>
           )}
           </>
-          )}
-          {live && current && current.id !== FEATURED && (
-            <p className="tvg-side-time">
-              {current.track ?? current.name}
-              {current.viewers !== null && <> · {watchers(current.viewers)}</>}
-            </p>
           )}
           {upcoming && status?.startsAt && (
             <p className="tvg-side-time">
