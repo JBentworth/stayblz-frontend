@@ -806,7 +806,7 @@ export default function StayblzTV() {
           ) : live && current && !passNeeded ? (
             <div className="tvg-player">
               <TvPlayer key={current.id} channel={current.id === FEATURED ? undefined : current.id} onOffAir={load} />
-              <LivePoster />
+              <LivePoster watchHref={current.videoId && isVideoId(current.videoId) ? watchUrl(current.videoId) : current.id !== FEATURED ? channelLiveUrl(current.id) : ""} />
             </div>
           ) : (
             <div className="tvg-screen-inner">
@@ -973,7 +973,9 @@ export default function StayblzTV() {
           </>
           )}
         </aside>
-        {showTodayCard && current ? <TodayCard track={current.track || current.name} /> : null}
+        {showTodayCard && current ? (
+          <TodayCard track={current.track || current.name} race={Number(params.get("race")) || null} horseName={params.get("highlight")} />
+        ) : null}
       </div>
 
       <div className={`tvg-tabs-wrap${tabsMore ? " has-more" : ""}${tabsLess ? " has-less" : ""}`}>
@@ -1128,7 +1130,7 @@ export default function StayblzTV() {
         </section>
       )}
 
-      {tab === "live" && !(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
+      {tab === "live" && !somethingLive && tracksLive.length === 0 && !(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
         <section className="tvg-replays gx-glass" aria-labelledby="tvg-none-title">
           <article className="tvg-card tvg-soon-card">
             <h2 id="tvg-none-title">Nothing scheduled</h2>
@@ -1387,7 +1389,6 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
       <span className="tvg-brand-poster">
         <small>{eyebrow || "Live on Stayblz TV"}</small>
         <strong>{heading}</strong>
-        <b>STAYBLZ.</b>
       </span>
     );
   }
@@ -1406,19 +1407,38 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
   );
 }
 
-function LivePoster() {
-  const [ready, setReady] = useState(false);
+function LivePoster({ watchHref }: { watchHref: string }) {
+  const [playing, setPlaying] = useState(false);
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (String(event.origin).includes("youtube")) setReady(true);
+      if (!String(event.origin).includes("youtube")) return;
+      let data: unknown = event.data;
+      if (typeof data === "string") {
+        try {
+          data = JSON.parse(data);
+        } catch {
+          return;
+        }
+      }
+      if (!data || typeof data !== "object") return;
+      const payload = data as { event?: string; info?: number | { playerState?: number } };
+      const state = typeof payload.info === "number" ? payload.info : payload.info?.playerState;
+      if (payload.event === "onStateChange" && state === 1) setPlaying(true);
+      if (payload.event === "infoDelivery" && state === 1) setPlaying(true);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
-  if (ready) return null;
+  if (playing) return null;
   return (
-    <div className="tvg-live-poster" aria-hidden="true">
-      <span className="tvg-play"><PlayIcon /></span>
+    <div className="tvg-live-poster">
+      <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>
+      <p>Live race telecast</p>
+      {watchHref ? (
+        <a className="tvg-btn" href={watchHref} target="_blank" rel="noopener noreferrer">
+          Watch on YouTube
+        </a>
+      ) : null}
     </div>
   );
 }

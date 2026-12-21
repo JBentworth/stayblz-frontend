@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Empty, Icon, Skeletons } from "../community/ui";
 import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
@@ -148,6 +148,8 @@ function MeetingsView({
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
+  const highlight = (params.get("highlight") ?? "").trim();
+  const openedFromLink = useRef("");
   const openRace = (meeting: Meeting, r: MeetingRace) => {
     if (!meeting.slug || r.number === null) return;
     setHorse(null);
@@ -169,6 +171,20 @@ function MeetingsView({
   );
   const data = meetings.data;
   const error = meetings.error;
+
+  useEffect(() => {
+    const date = params.get("date") || params.get("from");
+    const track = (params.get("track") ?? "").trim();
+    const raceNo = Number(params.get("race"));
+    if (!data?.meetings || !date || !track || !Number.isInteger(raceNo) || raceNo < 1) return;
+    const meeting = data.meetings.find((row) => row.date === date && (row.slug === track || (row.track ?? "").toLowerCase() === track.toLowerCase()));
+    const card = meeting?.races.find((row) => row.number === raceNo);
+    const key = `${date}|${track}|${raceNo}`;
+    if (meeting && card && openedFromLink.current !== key) {
+      openedFromLink.current = key;
+      openRace(meeting, card);
+    }
+  }, [data, params]);
 
   const availableDates = useMemo(() => {
     const dates = new Set<string>();
@@ -332,6 +348,7 @@ function MeetingsView({
             setRace(null);
             setHorse(h);
           }}
+          highlightName={highlight || null}
         />
       )}
       {horse && (

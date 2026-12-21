@@ -192,6 +192,25 @@ export function NotificationBell() {
   const chats = counts.personal + counts.requests + counts.team;
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
+    const root = document.documentElement;
+    if (!open) {
+      delete root.dataset.notificationsOpen;
+      root.style.removeProperty("--nt-panel-h");
+      return;
+    }
+    root.dataset.notificationsOpen = "true";
+    const sync = () => {
+      if (box.current) root.style.setProperty("--nt-panel-h", `${Math.ceil(box.current.getBoundingClientRect().height)}px`);
+    };
+    sync();
+    const frame = requestAnimationFrame(sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      delete root.dataset.notificationsOpen;
+      root.style.removeProperty("--nt-panel-h");
+    };
+  }, [open, bell.length]);
+  useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setOpen(false);
@@ -285,7 +304,7 @@ export function NotificationBell() {
             <ul className="nt-panel-list" aria-label="Recent notifications">
               {bell.map((a) => (
                 <li key={a.id}>
-                  <button type="button" className={`nt-panel-row${a.read ? "" : " is-unread"}`} onClick={() => openAlert(a)}>
+                  <button type="button" className={`nt-panel-row${a.read ? "" : " is-unread"}${a.alertKind === "race_tune_in" ? " is-tune-in" : ""}`} onClick={() => openAlert(a)}>
                     <AlertFace alert={a} size="sm" />
                     <span>
                       <strong>{a.title}</strong>

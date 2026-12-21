@@ -1235,12 +1235,16 @@
   z-index: 3;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 10px;
   padding: 16px;
   background: linear-gradient(165deg, #f7fffb 0%, #d7f3e6 55%, #e7eef8 100%);
   color: #14332c;
-  pointer-events: none;
 }
-.tvg-live-poster .tvg-play { right: 12px; top: 12px; left: auto; margin: 0; box-shadow: none; }
+.tvg-live-poster p { margin: 0; font-weight: 700; }
+.tvg-live-poster .tvg-play { position: relative; right: auto; top: auto; left: auto; margin: 0; box-shadow: none; }
+.tvg-player:has(.tvg-live-poster) iframe,
+.tvg-player:has(.tvg-live-poster) video { opacity: 0; }
 .tvg-live-now .tvg-thumb,
 .tvg-live-now .tvg-thumb:has(.tvg-brand-poster) {
   background: linear-gradient(165deg, #f7fffb, #d7f3e6 55%, #e7eef8);
@@ -1356,7 +1360,7 @@
 @media (max-width: 880px) {
   /* Room so Ask Stayblz AI never covers Horse finder actions or Did you mean pills. */
   .tvg {
-    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--gx-tabbar-h, 66px) + env(safe-area-inset-bottom, 0px));
   }
   /* Narrow the finder so the compact Ask button sits beside it, not on its actions. */
   .tvg-finder {

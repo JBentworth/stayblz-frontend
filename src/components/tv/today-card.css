@@ -31,6 +31,12 @@
   border-radius: var(--gx-radius);
 }
 .tvg-today-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: none; }
+.tvg-today-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
 .tvg-today-head h2 {
   margin: 0;
   font-size: 1.05rem;
@@ -144,13 +150,82 @@
   .tvg-side { order: 2; }
   .tvg-today { order: 3; }
 }
+html:has(.tvg) {
+  --tv-header-clear: calc(var(--gx-gap, 14px) + var(--gx-header-h, 64px) + 12px);
+  scroll-padding-top: var(--tv-header-clear);
+}
+.tvg-live-now,
+.tvg-live-now h2,
+.tvg-live-now p,
+.tvg-replays,
+.tvg-section-head,
+.tvg-chip.is-yt,
+.tvg-today-actions,
+.tvg-tabs,
+.gx-shell:has(.tvg) .gx-footer {
+  scroll-margin-top: var(--tv-header-clear, 90px);
+}
+.gx-shell:has(.tvg)::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--tv-header-clear, 90px);
+  background: var(--gx-bg-solid, #f7f9fc);
+  z-index: 39;
+  pointer-events: none;
+}
+.gx-shell:has(.tvg) .gx-header,
+.gx-shell:has(.tvg) .gx-header.is-scrolled {
+  background: var(--gx-surface-solid, #ffffff);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.gx-shell:has(.tvg) .tvg-tabs {
+  top: var(--tv-header-clear, 90px);
+  background: var(--gx-surface-solid, #ffffff);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.gx-shell:has(.tvg) .gx-main {
+  padding-bottom: 200px;
+}
 @media (max-width: 900px) {
-  .tvg {
-    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 96px + env(safe-area-inset-bottom, 0px));
+  html:has(.tvg) {
+    --tv-header-clear: calc(8px + env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + 28px);
+    scroll-padding-top: var(--tv-header-clear);
+  }
+  .tvg-live-now,
+  .tvg-live-now h2,
+  .tvg-live-now p,
+  .tvg-replays,
+  .tvg-section-head,
+  .tvg-chip.is-yt,
+  .tvg-today-actions,
+  .tvg-tabs,
+  .gx-shell:has(.tvg) .gx-footer {
+    scroll-margin-top: var(--tv-header-clear);
+  }
+  .gx-shell:has(.tvg)::before {
+    height: var(--tv-header-clear);
+  }
+  .gx-shell:has(.tvg) .tvg-tabs {
+    top: var(--tv-header-clear);
+  }
+  .gx-shell:has(.tvg) .gx-main {
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 200px);
+  }
+  .tvg-today-runners li:last-child,
+  .tvg-today-actions {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 86px) + 20px);
   }
   .tvg .tvg-today-runners,
   .tvg .tvg-today-actions {
     padding-right: 0;
+  }
+  .gx-shell:has(.tvg) .gx-footer-links {
+    padding-right: 56px;
   }
   .gx-shell:has(.tvg) .ai-ask {
     width: 48px;
