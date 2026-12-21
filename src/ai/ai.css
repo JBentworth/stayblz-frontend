@@ -549,6 +549,7 @@
   overflow-wrap: anywhere;
 }
 .ai-brief-pills li.is-start {
+  display: block;
   flex: 1 1 100%;
   width: 100%;
   overflow-wrap: break-word;

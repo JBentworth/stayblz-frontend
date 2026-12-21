@@ -416,7 +416,7 @@ function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
       {pills.length ? (
         <ul className="ai-brief-pills">
           {pills.map((pill) => {
-            const start = pill.startsWith("Last starts ") ? /^(.*finished \S+)(, .+)$/.exec(pill) : null;
+            const start = pill.startsWith("Last starts ") ? /^(.*)(finished \S+(?:, .+)?)$/.exec(pill) : null;
             return (
               <li key={pill} className={pill.startsWith("Last starts ") ? "is-start" : undefined}>
                 {start ? <>{start[1]}<span className="ai-brief-nowrap">{start[2]}</span></> : pill}
