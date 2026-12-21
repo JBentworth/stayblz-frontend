@@ -104,6 +104,7 @@ for (const width of [390, 768, 1280, 1440]) {
       await expect(menu.getByRole("link", { name: "Virtual Stayblz & notes", exact: true })).toBeVisible();
       await expect(menu.getByRole("link", { name: "Stallions", exact: true })).toBeVisible();
       await expect(menu.getByRole("button", { name: "Customize bottom bar" })).toBeVisible();
+      await expect(menu.getByText("Racing Member", { exact: false }).first()).toBeVisible();
       const head = await menu.locator(".dlg-head").boundingBox();
       expect(head?.y ?? 0).toBeGreaterThanOrEqual(12);
     } else {
@@ -111,7 +112,8 @@ for (const width of [390, 768, 1280, 1440]) {
       const nav = page.getByRole("navigation", { name: "Main" });
       await expect(nav.getByRole("link", { name: "Auctions & Catalogs", exact: true })).toBeVisible();
       await expect(nav.getByRole("link", { name: "Billing", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Customize bottom bar" })).toBeVisible();
+      // The bottom bar exists on phones only, so its button does too.
+      await expect(page.getByRole("button", { name: "Customize bottom bar" })).toHaveCount(0);
     }
     await page.goto("/account/horses");
     await expect(page.locator("#workspace-content").getByRole("link", { name: "Virtual Stayblz & notes" })).toBeVisible();
@@ -127,5 +129,60 @@ for (const width of [390, 768, 1280, 1440]) {
     await expect(page).toHaveURL(/\/my-racing/);
     await page.goto("/stallions");
     await expect(page).toHaveURL(/\/stallions/);
+  });
+}
+
+test("the collapsed sidebar keeps every link", async ({ page }) => {
+  await mockMember(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/dashboard");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const links = () => nav.locator("a:visible").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+  await expect(nav.getByRole("link", { name: "Billing", exact: true })).toBeVisible();
+  const open = await links();
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+  expect(await links()).toEqual(open);
+  await nav.getByRole("link", { name: "Stallions", exact: true }).click();
+  await expect(page).toHaveURL(/\/stallions$/);
+});
+
+test("a page low in the menu lights its item and scrolls it into view", async ({ page }) => {
+  await mockMember(page);
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.goto("/billing/invoices");
+  const billing = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Billing", exact: true });
+  await expect(billing).toHaveAttribute("aria-current", "page");
+  await expect(billing).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("a page inside the stable workspace keeps its group open", async ({ page }) => {
+  await mockMember(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/inventory/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Inventory", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`Create or join a stable can be read in the ${theme} theme`, async ({ page }) => {
+    await mockMember(page);
+    await page.addInitScript((value) => localStorage.setItem("stayblz.theme", value), theme);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/dashboard");
+    await page.locator(".gx-sidebar .gx-workspace > summary").click();
+    const link = page.locator(".gx-sidebar .gx-stable-join");
+    await expect(link).toBeVisible();
+    const light = await link.evaluate((el) => {
+      const canvas = document.createElement("canvas").getContext("2d")!;
+      canvas.fillStyle = getComputedStyle(el).color;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b] = canvas.getImageData(0, 0, 1, 1).data;
+      return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    });
+    // Dark words on the light menu, light words on the dark one.
+    if (theme === "light") expect(light).toBeLessThan(0.5);
+    else expect(light).toBeGreaterThan(0.6);
   });
 }

@@ -6,6 +6,7 @@ import type {
   InventoryItem,
   TrackedHorse,
 } from "../../types";
+import { barnStatus, isInTraining, isRaceReady, isRecovering } from "../../barnStatus";
 import { OverviewSection } from "./RacingSections";
 import { useAuth } from "../../auth";
 import { accountDraftKey, useDraft } from "../ui/useDraft";
@@ -122,19 +123,17 @@ export default function StableActivity() {
               ["Horses in stable", inventory?.length, "/inventory"],
               [
                 "Race ready",
-                horses?.filter((h) =>
-                  ["Race ready", "Entered"].includes(h.status),
-                ).length,
+                inventory?.filter((item) => isRaceReady(barnStatus(item.status, horses?.find((horse) => horse.id === item.id)?.status))).length,
                 "/tracker",
               ],
               [
                 "In training",
-                horses?.filter((h) => h.status === "In training").length,
+                inventory?.filter((item) => isInTraining(barnStatus(item.status, horses?.find((horse) => horse.id === item.id)?.status))).length,
                 "/tracker",
               ],
               [
                 "Recovering",
-                horses?.filter((h) => h.status === "Recovering").length,
+                inventory?.filter((item) => isRecovering(barnStatus(item.status, horses?.find((horse) => horse.id === item.id)?.status))).length,
                 "/tracker",
               ],
             ].map(([label, value, to]) => (

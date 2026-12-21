@@ -9,6 +9,7 @@ import { ShareButton } from "../../share/ShareButton";
 import "../../care/care.css";
 import { useConfirm } from "../ui/Confirm";
 import { isEarningsNote } from "./earningsNote";
+import { displayBreed } from "../../displayBreed";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
 import {
@@ -276,7 +277,7 @@ export function HorseCard({
             </span>
           )}
         </div>
-        <p className="cm-horse-meta">{[horse.breed, sex && sex !== "—" ? sex : "", age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        <p className="cm-horse-meta">{[displayBreed(horse.breed), sex && sex !== "—" ? sex : "", age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
         {trainer && (
           <p className="cm-horse-trainer">
             {trainer.client ? <span className="cm-tag">Client</span> : <span>This stable</span>}
@@ -564,7 +565,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           {p.horse.coverImageId ? <img src={horseImageUrl(p.horse.coverImageId)} alt="" /> : <span className="cm-horse-chip-icon"><Icon.Horse /></span>}
           <span>
             <strong>{p.horse.name}</strong>
-            <small>{[p.horse.breed, STATUS_LABELS[p.horse.status]].filter(Boolean).join(" · ")}</small>
+            <small>{[displayBreed(p.horse.breed), STATUS_LABELS[p.horse.status]].filter(Boolean).join(" · ")}</small>
           </span>
           <Icon.Arrow />
         </Link>

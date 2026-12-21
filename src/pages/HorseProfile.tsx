@@ -33,6 +33,7 @@ import { HorseWorkouts } from "../components/tv/WorkoutRows";
 import AuctionHistory from "../components/auction/AuctionHistory";
 import SaleCatalogSection from "../components/auction/SaleCatalogSection";
 import HorseNominations from "../nominations/HorseNominations";
+import { displayBreed } from "../displayBreed";
 import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
 import AiLaunch from "../ai/AiLaunch";
@@ -181,7 +182,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const showPosts = !trainer || horse.mine || (posts !== null && posts.length > 0);
   const ownerActions = !barn?.client || horse.mine;
   const facts: [string, string][] = [
-    ["Breed", horse.breed],
+    ["Breed", displayBreed(horse.breed)],
     ["Sex", horse.sex ? racingSexLabel(horse.sex, age) : ""],
     ["Age", age !== null ? `${age} (foaled ${horse.foaledYear})` : ""],
     ["Colour", horse.color],
@@ -279,7 +280,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               <Icon.Share />
             </button>
           </div>
-          <p className="cm-horse-sub">{[horse.breed, age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
+          <p className="cm-horse-sub">{[displayBreed(horse.breed), age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
           <AiLaunch
             tool="listing"
             label="AI Listing & Update"

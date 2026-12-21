@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { onAccountChange } from "../../accountMemory";
 import { ApiError } from "../../api";
 
 /** A data request gives up after this long so a slow or stuck API cannot leave a spinner up. */
@@ -7,6 +8,7 @@ export const DATA_TIMEOUT_MS = 8_000;
 export const MEETINGS_TIMEOUT_MS = 20_000;
 
 const memory = new Map<string, unknown>();
+onAccountChange(() => memory.clear());
 const storageKey = (key: string) => `stayblz.load.${key}`;
 
 function readStored<T>(key: string): T | null {

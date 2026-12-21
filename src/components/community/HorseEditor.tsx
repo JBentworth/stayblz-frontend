@@ -26,7 +26,7 @@ import {
 import HorseOwners from "./HorseOwners";
 import { Icon, StatusBadge } from "./ui";
 import { usDistance } from "../stayblz-data/usDistance";
-import { zoneDateInput } from "../../appTime";
+import { zoneDateInput, fmtDay } from "../../appTime";
 import { horseFieldDomId } from "./horseField";
 import FoalingStatePicker from "./FoalingStatePicker";
 
@@ -876,8 +876,8 @@ function RecordsPanel({ horse, onChange }: { horse: HorseDetail; onChange: (h: H
               <li key={r.id}>
                 <span className={`cm-pos${r.finish === 1 ? " is-win" : r.finish && r.finish <= 3 ? " is-place" : ""}`}>{r.finish ? ordinal(r.finish) : "—"}</span>
                 <span className="cm-ed-race-date">
-                  <b>{new Date(`${r.raceDate}T00:00:00`).toLocaleDateString(undefined, { day: "2-digit" })}</b>
-                  <small>{new Date(`${r.raceDate}T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "2-digit" })}</small>
+                  <b>{fmtDay(r.raceDate, { day: "2-digit" })}</b>
+                  <small>{fmtDay(r.raceDate, { month: "short", year: "2-digit" })}</small>
                 </span>
                 <span className="cm-record-text">
                   <strong>{r.raceName || r.track}</strong>

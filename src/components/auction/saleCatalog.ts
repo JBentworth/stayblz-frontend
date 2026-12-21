@@ -1193,7 +1193,7 @@ export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSig
   }
   const phrase = [fields.name, fields.sire, fields.dam, fields.q].map((part) => part?.trim() ?? "").filter(Boolean).join(" ");
   try {
-    const body = await api.get<unknown>(`/api/search/catalog?${params.toString()}`, { signal });
+    const body = await api.get<unknown>(`/api/search/catalog?${params.toString()}`, { signal, timeoutMs: 8_000 });
     const parsed = catalogSearchFrom(body);
     if (parsed.resolveStatus === "pending" || parsed.results.length || parsed.conflict || !auctionExamplesEnabled()) return parsed;
     return { results: fixtureCatalogSearch(phrase), suggestions: parsed.suggestions, resolveStatus: parsed.resolveStatus, conflict: parsed.conflict };
@@ -1210,7 +1210,7 @@ export async function followCatalogSearch(
   fields: CatalogQuery,
   signal: AbortSignal | undefined,
   onUpdate: (found: CatalogSearchAnswer) => void,
-  deadlineMs = 15_000,
+  deadlineMs = 12_000,
 ): Promise<CatalogSearchAnswer> {
   const deadline = Date.now() + deadlineMs;
   for (;;) {
