@@ -109,6 +109,25 @@ test("entered races stay out of the past-race log, and claim career beats a shor
   assert.equal(stats.logCount, 2);
 });
 
+test("career starts and top 3 come from the same finished races", () => {
+  const history = parseHorseHistory({
+    careerStats: { starts: 0, wins: 0, earningsUsd: 0 },
+    races: Array.from({ length: 10 }, (_, index) => ({
+      date: `2026-11-${String(10 + index).padStart(2, "0")}`,
+      track: "Los Alamitos",
+      raceNumber: index + 1,
+      status: "finished",
+      finishPosition: 2,
+    })),
+  });
+  const stats = resolveHeaderStats(
+    { starts: 0, wins: 0, places: 0, earnings: null, statsWindow: "30-day", careerStats: null },
+    history,
+  );
+  assert.equal(stats.starts, "10");
+  assert.equal(stats.places, "10");
+});
+
 test("a finished race is not also an entry, and labels stay user-facing", () => {
   const history = parseHorseHistory({
     races: [

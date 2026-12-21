@@ -2,6 +2,7 @@ import { api } from "../../api";
 import { formFav, type IndexCode } from "../stayblz-data/formfavApi";
 import { olderHorseFacts } from "../stayblz-data/formfavUi";
 import { virtualHorsePath } from "../virtual/api";
+import { horseSharePath } from "../../share/horseProfile";
 
 /**
  * The header search's extra places (boss, 2026-11-29: "one search … it should pull up where the horse is in the data"):
@@ -15,11 +16,10 @@ export type VirtualHit = { id: string; name: string; breed: string; to: string }
 export type OlderHit = { key: string; name: string; code: IndexCode; source: "history" | "formfav"; facts: string; to: string };
 export type PublishedHit = { id: string; name: string; facts: string; to: string };
 
-export const raceHorsePath = (name: string, code: IndexCode) =>
-  `/stayblz-data?tab=horses&q=${encodeURIComponent(name)}&horse=${encodeURIComponent(name)}&hcode=${code}`;
-/** A horse only FormFav knows (no race-by-race results here): Entries & Results → Horses opens its FormFav profile. */
-export const olderHorsePath = (name: string, code: IndexCode, runnerId: number | null | undefined) =>
-  `${raceHorsePath(name, code)}&older=${runnerId ?? 0}`;
+export const raceHorsePath = (name: string, code: IndexCode) => horseSharePath(code, name);
+/** A horse only FormFav knows still opens the public horse page. */
+export const olderHorsePath = (name: string, code: IndexCode, _runnerId: number | null | undefined) =>
+  horseSharePath(code, name);
 export const raceSearchPath = (text: string) => `/stayblz-data?tab=horses&q=${encodeURIComponent(text)}`;
 
 export async function searchRaceHorses(text: string, signal: AbortSignal): Promise<RaceHit[]> {
@@ -58,7 +58,7 @@ export async function searchPublishedHorses(text: string, signal: AbortSignal): 
     id: h.id,
     name: h.name,
     facts: [h.country?.toUpperCase(), h.sire || h.dam ? `${h.sire ?? "?"} – ${h.dam ?? "?"}` : null].filter(Boolean).join(" · "),
-    to: `/racing/horses/${encodeURIComponent(h.id)}`,
+    to: `/h/${encodeURIComponent(h.id)}`,
   }));
 }
 

@@ -1,4 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { api } from "../../api";
+import { useFeatures } from "../../features/flags";
+import { dossierFromPublic, parseHorseDossier, type HorseDossier } from "../../share/horseDossier";
+import { formfavShareId } from "../../share/horseLinks";
+import HorsePopupDossier from "./HorsePopupDossier";
+import { verifiedRoseBowl } from "../../share/verifiedPedigree";
 import { Link } from "react-router-dom";
 import { dateLabel, ordinal } from "../racing/format";
 import {
@@ -32,6 +38,10 @@ const shortDay = (iso: string) => (iso ? dateLabel(iso, "short") : "");
 
 function known(value: string | null | undefined): string {
   return (value ?? "").trim();
+}
+
+function upcomingTrack(history: { races: { track: string }[] } | null): string {
+  return history?.races.find((race) => race.track)?.track ?? "";
 }
 
 function distanceLabel(value: string | null | undefined): string {
@@ -90,6 +100,8 @@ export default function HorseProfileBody({
   const [raceFacts, setRaceFacts] = useState<HorseCardFacts | null>(card ?? null);
   const [loading, setLoading] = useState(true);
   const [playing, setPlaying] = useState<string | null>(null);
+  const [dossier, setDossier] = useState<HorseDossier | null>(null);
+  const flags = useFeatures();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -115,14 +127,65 @@ export default function HorseProfileBody({
     return () => controller.abort();
   }, [card, code, horse, name]);
 
+  useEffect(() => {
+    if (!flags.horseProfile) {
+      setDossier(null);
+      return;
+    }
+    const controller = new AbortController();
+    const shareId = formfavShareId({ code, name: horse?.name ?? name, trainer: horse?.trainer ?? card?.trainer ?? "" });
+    api
+      .get<unknown>(`/api/public/horses/${encodeURIComponent(shareId)}/profile`, { signal: controller.signal })
+      .then((body) => {
+        if (controller.signal.aborted) return;
+        const parsed = parseHorseDossier(body);
+        if (parsed) setDossier(parsed);
+      })
+      .catch(async () => {
+        if (controller.signal.aborted || !profile) return;
+        setDossier(dossierFromPublic({
+          horse: {
+            id: shareId,
+            name: horse?.name ?? name,
+            breed: "",
+            trainer: horse?.trainer ?? "",
+            sire: profile.share?.sire ?? "",
+            dam: profile.share?.dam ?? "",
+            sex: profile.share?.sex ?? "",
+            age: profile.share?.age ?? "",
+            color: profile.share?.color ?? "",
+            earnings: "",
+            photo: profile.history?.photo ?? null,
+            photoUrl: profile.history?.photo?.url ?? null,
+            initials: (horse?.name ?? name).slice(0, 2).toUpperCase(),
+            raceData: true,
+            starts: null,
+            wins: null,
+            places: null,
+            logCount: null,
+            statsWindow: profile.history?.statsWindow ?? null,
+            careerStats: profile.history?.careerStats ?? null,
+            profilePath: "",
+            code,
+          },
+          history: profile.history,
+          claim: profile.claim ? { sire: profile.claim.sire, dam: profile.claim.dam, damSire: profile.claim.damSire, sex: profile.claim.sex, age: profile.claim.age } : null,
+          workouts: profile.workouts,
+        }));
+      });
+    return () => controller.abort();
+  }, [card?.trainer, code, flags.horseProfile, horse?.name, horse?.trainer, name, profile]);
+
   const share = profile?.share;
   const claim = profile?.claim;
   const history = profile?.history ?? null;
   const facts = { ...mergeFacts(card, raceFacts), raceDate: raceFacts?.raceDate || card?.raceDate || null };
-  const sire = known(facts.sire) || known(share?.sire) || known(claim?.sire);
-  const dam = known(facts.dam) || known(share?.dam) || known(claim?.dam);
-  const damSire = known(facts.damSire) || known(share?.damSire) || known(claim?.damSire);
   const trainer = known(horse?.trainer) || known(facts.trainer) || known(share?.trainer);
+  const raceTrack = known(facts.track) || known(upcomingTrack(history));
+  const verified = verifiedRoseBowl({ name: horse?.name ?? name, trainer, track: raceTrack, sex: known(share?.sex) || known(facts.sex) });
+  const sire = verified?.sire || known(facts.sire) || known(share?.sire) || known(claim?.sire);
+  const dam = verified?.dam || known(facts.dam) || known(share?.dam) || known(claim?.dam);
+  const damSire = verified?.damSire || known(facts.damSire) || known(share?.damSire) || known(claim?.damSire);
   const jockey = known(horse?.jockey) || known(facts.jockey);
   const owner = known(facts.owner);
   const breeder = known(facts.breeder);
@@ -165,6 +228,15 @@ export default function HorseProfileBody({
   const pedigreeKnown = Boolean(sire || dam || damSire);
   const connectionsKnown = Boolean(owner || breeder || trainer || jockey);
   const claimKnown = Boolean(claim?.claimingPrice || claim?.record || claim?.sales);
+
+  if (flags.horseProfile && dossier) {
+    const last30 = horse
+      ? horse.inWindow === false
+        ? `Not raced in the US or Canada in the last 30 days${horse.lastStart ? ` · last raced ${shortDay(horse.lastStart.date)}` : ""}`
+        : `Last 30 days in the US & Canada: ${horse.starts} starts · ${horse.wins} wins · ${horse.places} top 3`
+      : "";
+    return <HorsePopupDossier id={formfavShareId({ code, name: horse?.name ?? name, trainer: horse?.trainer ?? "" })} dossier={dossier} pageHref={pageHref} last30={last30} />;
+  }
 
   return (
     <div className="hp-body">
@@ -347,9 +419,7 @@ export default function HorseProfileBody({
                       <span>{race.video.badge}</span>
                     </button>
                   )
-                ) : (
-                  <p className="hp-note">No replay available</p>
-                )}
+                ) : null}
               </li>
             ))}
           </ol>

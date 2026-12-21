@@ -226,6 +226,18 @@
   font-size: 14px;
   color: var(--gx-text-2);
 }
+:root .gx-public .ld-public-footer-top nav a {
+  white-space: nowrap;
+}
+@media (min-width: 801px) {
+  :root .gx-public .ld-public-footer-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  :root .gx-public .ld-public-footer-top nav {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
 :root .gx-public .ld-public-footer a:hover {
   color: var(--gx-accent);
 }

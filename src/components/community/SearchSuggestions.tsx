@@ -138,7 +138,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
   const items: Suggestion[] = [];
   if (text.length >= 2) {
     for (const p of results?.people ?? []) items.push({ kind: "person", id: p.id, to: `/community/people/${p.id}`, label: p.name });
-    for (const h of results?.horses ?? []) items.push({ kind: "horse", id: h.id, to: `/community/horses/${h.id}`, label: h.name });
+    for (const h of results?.horses ?? []) items.push({ kind: "horse", id: h.id, to: `/h/${h.id}`, label: h.name });
     for (const h of results?.virtual ?? []) items.push({ kind: "virtual", id: h.id, to: h.to, label: h.name });
     for (const h of results?.raceHorses ?? []) items.push({ kind: "race-horse", id: raceId(h), to: h.to, label: h.name });
     for (const h of results?.older ?? []) items.push({ kind: "older-horse", id: h.key, to: h.to, label: h.name });

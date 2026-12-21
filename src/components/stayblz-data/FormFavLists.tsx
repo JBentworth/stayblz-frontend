@@ -21,7 +21,7 @@ import type { OlderHorse } from "./formfavApi";
 const PAGE_SIZE = 20;
 /** FormFav has no North American greyhound racing, so the lists cover these two. */
 const LIST_CODES: { value: IndexCode; key: string; label: string }[] = [
-  { value: "gallops", key: "gallops", label: "Thoroughbreds" },
+  { value: "gallops", key: "gallops", label: "Thoroughbreds and Quarter Horses" },
   { value: "harness", key: "harness", label: "Harness" },
 ];
 export const codeLabel = (c: string) => LIST_CODES.find((x) => x.value === c)?.label ?? c;

@@ -6,7 +6,7 @@ import { fmtTime } from "../../appTime";
 /** Shared pieces of Stayblz Data → FormFav: filter options, formatting, on/off toggles and small tables. */
 
 export const CODES: { value: RaceCode; key: string; label: string }[] = [
-  { value: "gallops", key: "gallops", label: "Thoroughbreds" },
+  { value: "gallops", key: "gallops", label: "Thoroughbreds and Quarter Horses" },
   { value: "harness", key: "harness", label: "Harness" },
   { value: "greyhounds", key: "greyhounds", label: "Greyhounds" },
 ];

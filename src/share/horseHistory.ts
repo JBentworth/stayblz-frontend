@@ -46,7 +46,7 @@ export type HorseHistoryEntry = {
   trainer: string;
 };
 
-export type HorseRaceStatus = "finished" | "entered" | "scratched" | "";
+export type HorseRaceStatus = "finished" | "entered" | "scratched" | "unplaced" | "";
 
 export type HorseHistoryRace = {
   id: string;
@@ -58,11 +58,15 @@ export type HorseHistoryRace = {
   field: number | null;
   distance: string;
   surface: string;
+  condition: string;
   raceClass: string;
   jockey: string;
   trainer: string;
   purse: string;
   claimingPrice: string;
+  earnings: string;
+  postPosition: number | null;
+  program: string;
   video: HorseRaceVideo | null;
 };
 
@@ -298,6 +302,7 @@ function raceStatus(row: Record<string, unknown>, finish: number | null): HorseR
   if (row.scratched === true || row.scratch === true) return "scratched";
   const status = text(pick(row, ["status", "raceStatus", "race_status"])).toLowerCase();
   if (status.includes("scratch")) return "scratched";
+  if (status.includes("unplaced")) return "unplaced";
   if (finish != null) return "finished";
   if (status.includes("enter") || status === "pending") return "entered";
   if (status.includes("finish") || status === "final" || status === "result") return "finished";
@@ -315,18 +320,22 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
   return {
     id: text(pick(row, ["id", "raceId", "race_id"])) || `${date}-${track}-${raceNumber ?? index}`,
     date,
-    track,
+    track: displayTrackName(track),
     raceNumber,
     status: raceStatus(row, finish),
     finish,
-    field: num(pick(row, ["field", "fieldSize", "field_size", "runners"])),
+    field: knownField(num(pick(row, ["field", "fieldSize", "field_size", "runners"]))),
     distance: text(pick(row, ["distance", "distanceLabel", "distance_label"])),
     surface: text(pick(row, ["surface"])),
+    condition: text(pick(row, ["condition", "trackCondition", "track_condition"])),
     raceClass: text(pick(row, ["class", "raceClass", "race_class", "raceName", "race_name"])),
     jockey: text(pick(row, ["jockey", "jockeyName", "jockey_name"])),
     trainer: text(pick(row, ["trainer", "trainerName", "trainer_name"])),
     purse: moneyField(row, ["purse", "purseAmount", "purseUsd", "purse_usd"], ["purseCents", "purse_cents"]),
     claimingPrice: moneyField(row, ["claimingPrice", "claiming_price", "claim"], ["claimingPriceCents", "claiming_price_cents"]),
+    earnings: moneyField(row, ["earnings", "earningsUsd", "earnings_usd"], ["earningsCents", "earnings_cents"]),
+    postPosition: num(pick(row, ["postPosition", "post_position", "barrier"])),
+    program: text(pick(row, ["program", "programNumber", "program_number"])),
     video: parseRaceVideo(row.video ?? row.replay, raceNumber),
   };
 }
@@ -375,21 +384,80 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
   };
 }
 
+function raceTrackKey(track: string): string {
+  return track
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\b(race course|racecourse|racing course|race track|racetrack)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** One public name per track. "Mahoning Valley Race Course" and "Mahoning Valley" are the same track. */
+export function displayTrackName(track: string): string {
+  const trimmed = track.trim().replace(/\s+/g, " ");
+  if (!trimmed) return "";
+  const key = raceTrackKey(trimmed);
+  if (key === "mahoning valley") return "Mahoning Valley";
+  if (key === "los alamitos") return "Los Alamitos";
+  return trimmed.replace(/\s+(Race Course|Racecourse|Racing Course|Race Track|Racetrack)$/i, "").trim() || trimmed;
+}
+
+function knownField(value: number | null): number | null {
+  return value != null && value > 0 ? value : null;
+}
+
+function ordinal(value: number): string {
+  const mod100 = value % 100;
+  const suffix = mod100 >= 11 && mod100 <= 13 ? "th" : value % 10 === 1 ? "st" : value % 10 === 2 ? "nd" : value % 10 === 3 ? "rd" : "th";
+  return `${value}${suffix}`;
+}
+
 function raceIdentity(race: { date: string; track: string; raceNumber: number | null }): string {
-  return `${race.date.slice(0, 10)}|${race.track.trim().replace(/\s+/g, " ").toLowerCase()}|${race.raceNumber ?? ""}`;
+  return `${race.date.slice(0, 10)}|${raceTrackKey(race.track)}|${race.raceNumber ?? ""}`;
+}
+
+function richerRace(keep: HorseHistoryRace, extra: HorseHistoryRace): HorseHistoryRace {
+  return {
+    ...keep,
+    track: displayTrackName(keep.track || extra.track),
+    finish: keep.finish ?? extra.finish,
+    field: knownField(keep.field) ?? knownField(extra.field),
+    distance: keep.distance || extra.distance,
+    surface: keep.surface || extra.surface,
+    condition: keep.condition || extra.condition,
+    raceClass: keep.raceClass || extra.raceClass,
+    jockey: keep.jockey || extra.jockey,
+    trainer: keep.trainer || extra.trainer,
+    purse: keep.purse || extra.purse,
+    claimingPrice: keep.claimingPrice || extra.claimingPrice,
+    earnings: keep.earnings || extra.earnings,
+    postPosition: keep.postPosition ?? extra.postPosition,
+    program: keep.program || extra.program,
+    video: keep.video ?? extra.video,
+    status: keep.status || extra.status,
+  };
 }
 
 export function pastRaces(history: HorseHistory | null): HorseHistoryRace[] {
-  const seen = new Set<string>();
-  const rows: HorseHistoryRace[] = [];
+  const byKey = new Map<string, HorseHistoryRace>();
+  const order: string[] = [];
   for (const race of history?.races ?? []) {
     if (race.status === "entered") continue;
     const key = raceIdentity(race);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    rows.push(race);
+    const current = byKey.get(key);
+    if (!current) {
+      byKey.set(key, race);
+      order.push(key);
+      continue;
+    }
+    byKey.set(key, richerRace(current, race));
   }
-  return rows;
+  return order.map((key) => {
+    const race = byKey.get(key)!;
+    return { ...race, track: displayTrackName(race.track), field: knownField(race.field) };
+  });
 }
 
 export function enteredRaces(history: HorseHistory | null): HorseHistoryRace[] {
@@ -493,18 +561,22 @@ export function resolveHeaderStats(
   const fromRaces = finishedStarts(history);
   const window = history?.statsWindow ?? horse.statsWindow;
   const claimTop3 = claim ? claim.wins + claim.places + claim.shows : null;
+  const raceRecord = fromRaces && (career?.starts == null || career.starts === 0 || career.starts < fromRaces.starts) ? fromRaces : null;
   const starts =
     claim?.starts ??
+    raceRecord?.starts ??
     career?.starts ??
     fromRaces?.starts ??
     (window === "career" || window === "30-day" ? horse.starts : null);
   const wins =
     claim?.wins ??
+    raceRecord?.wins ??
     career?.wins ??
     fromRaces?.wins ??
     (window === "career" || window === "30-day" ? horse.wins : null);
   const places =
     (claim ? claimTop3 : null) ??
+    raceRecord?.places ??
     career?.places ??
     fromRaces?.places ??
     (window === "career" || window === "30-day" ? horse.places ?? null : null);
@@ -522,8 +594,9 @@ export function resolveHeaderStats(
 }
 
 export function finishField(race: HorseHistoryRace): string {
-  if (race.finish == null && race.field == null) return "";
-  if (race.finish != null && race.field != null) return `${race.finish} / ${race.field}`;
-  if (race.finish != null) return String(race.finish);
-  return `Field ${race.field}`;
+  const field = knownField(race.field);
+  if (race.finish == null && field == null) return "";
+  if (race.finish != null && field != null) return `${ordinal(race.finish)} of ${field}`;
+  if (race.finish != null) return ordinal(race.finish);
+  return `Field ${field}`;
 }
