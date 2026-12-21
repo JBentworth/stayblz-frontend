@@ -1510,12 +1510,35 @@ a.sc-entry-name {
 .sc-built .sc-built-sales h2 { font-size: 19px; }
 .sc-built .sc-missing { color: #5c6570; }
 .sc-built .sc-ped {
-  font-size: 15px;
-  line-height: 1.25;
-  grid-template-columns: 9rem 22px minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 1.05fr);
-  grid-template-rows: repeat(8, 24px);
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.15;
+  grid-template-columns: minmax(0, 7.4rem) 16px minmax(0, 1fr) 16px minmax(0, 1fr) 16px minmax(0, 1.05fr);
+  grid-template-rows: repeat(8, 2.7em);
 }
-.sc-built .sc-cell { overflow: visible; }
+.sc-built .sc-ped-scroll { overflow-x: hidden; }
+.sc-built .sc-subject {
+  justify-content: center;
+  align-items: flex-start;
+  overflow: hidden;
+}
+.sc-built .sc-subject strong,
+.sc-built .sc-cell > span,
+.sc-built .sc-cell a > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.sc-built .sc-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+  min-width: 0;
+  padding-right: 3px;
+}
 .sc-built .sc-brace { color: #111; }
 .sc-built .sc-built-block h2 {
   margin: 8px 0 2px;
@@ -1532,7 +1555,6 @@ a.sc-entry-name {
 .sc-built .sc-hang em,
 .sc-built .sc-foal em,
 .sc-built .sc-footline em { font-style: italic; }
-.sc-built .sc-cell { flex-direction: column; align-items: flex-start; }
 .sc-built .sc-cell-year { display: block; font-size: 0.86em; }
 .sc-built .sc-footlines { margin-top: 0.9em; }
 .sc-built .sc-footline {
@@ -1581,27 +1603,18 @@ a.sc-entry-name {
   .sc-built .sc-ped-scroll {
     display: block;
     max-width: 100%;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
+    overflow-x: hidden;
     margin: 8px 0 12px;
     padding-bottom: 6px;
-    background:
-      linear-gradient(to right, rgba(255, 255, 255, 0), rgba(17, 17, 17, 0.16)) right center / 16px 100% no-repeat;
   }
-  .sc-built .sc-ped-cue {
-    display: block;
-    margin: 0 0 4px;
-    font-size: 12px;
-    line-height: 1.3;
-    color: #5c6570;
-  }
+  .sc-built .sc-ped-cue { display: none; }
   .sc-built .sc-ped {
-    width: max-content;
-    min-width: 100%;
-    font-size: 11px;
-    line-height: 1.2;
-    grid-template-columns: 4.6rem 12px minmax(4.2rem, 1fr) 12px minmax(4.2rem, 1fr) 12px minmax(4.6rem, 1.05fr);
-    grid-template-rows: repeat(8, 20px);
+    width: 100%;
+    min-width: 0;
+    font-size: 10px;
+    line-height: 1.15;
+    grid-template-columns: minmax(0, 0.9fr) 10px minmax(0, 1fr) 10px minmax(0, 1fr) 10px minmax(0, 1.05fr);
+    grid-template-rows: repeat(8, 3.4em);
   }
   .sc-built .sc-paper { font-size: 14px; }
   .sc-built .sc-title { font-size: 19px; }
