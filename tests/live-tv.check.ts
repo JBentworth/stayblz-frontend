@@ -9,6 +9,7 @@ import {
   pickLiveSource,
   tracksMatch,
 } from "../src/tv/liveMatch.ts";
+import { isYoutubePlaceholderSize } from "../src/components/tv/youtubeThumb.ts";
 
 test("Los Alamitos variants match, without matching a different track", () => {
   assert.equal(canonicalTrack("Los Alamitos Race Course"), "los alamitos");
@@ -63,6 +64,13 @@ test("today's card defaults to the current or next race by post time", () => {
   assert.equal(defaultRaceNumber(races as never, Date.parse("2026-12-20T18:10:00.000Z")), 1);
   assert.equal(defaultRaceNumber(races as never, Date.parse("2026-12-20T18:25:00.000Z")), 2);
   assert.equal(defaultRaceNumber(races as never, Date.parse("2026-12-20T20:00:00.000Z")), 3);
+});
+
+test("YouTube's 120×90 missing frame is treated as a placeholder", () => {
+  assert.equal(isYoutubePlaceholderSize(120, 90), true);
+  assert.equal(isYoutubePlaceholderSize(480, 360), false);
+  assert.equal(isYoutubePlaceholderSize(1280, 720), false);
+  assert.equal(isYoutubePlaceholderSize(1, 1), false);
 });
 
 test("TV query params pick the named live source", () => {
