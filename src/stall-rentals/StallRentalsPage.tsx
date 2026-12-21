@@ -5,8 +5,8 @@ import { community } from "../components/community/api";
 import Modal from "../components/Modal";
 import DialogHead from "../components/ui/DialogHead";
 import { zoneDateInput } from "../appTime";
-import { addMonthCharge, createRental, loadBoard, recordPayment, updateRental } from "./api";
-import { balanceLine, centsToDollars, dollarsToCents, methodLabel, moneyCents, periodLabel, stallWord } from "./money";
+import { createRental, loadBoard, loadRental, recordPayment, updateRental } from "./api";
+import { balanceLine, centsToDollars, dayLabel, dollarsToCents, methodLabel, moneyCents, periodLabel, stallWord } from "./money";
 import type { PaymentMethod, StallBoard, StallPerson, StallRental } from "./types";
 import "./stall-rentals.css";
 
@@ -18,12 +18,15 @@ function personOf(user: { id: string; displayName?: string; username?: string } 
 
 function rentalTitle(rental: StallRental, view: View) {
   if (view === "landlord") return rental.renter.name;
-  return rental.barnName || rental.landlord.name;
+  const barn = rental.barnName.trim();
+  if (barn && barn !== rental.renter.name && barn !== rental.landlord.name) return barn;
+  return rental.landlord.name || "Landlord";
 }
 
-function barnLine(rental: StallRental, view: View) {
-  const other = view === "landlord" ? rental.renter.name : rental.landlord.name;
-  return rental.barnName && rental.barnName !== other ? rental.barnName : "";
+function renterSubtitle(rental: StallRental) {
+  const title = rentalTitle(rental, "renter");
+  if (title !== rental.landlord.name && rental.landlord.name) return `Landlord: ${rental.landlord.name}`;
+  return rental.landlord.name ? `Stalls rented from ${rental.landlord.name}` : "Stalls you rent";
 }
 
 export default function StallRentalsPage() {
@@ -37,6 +40,7 @@ export default function StallRentalsPage() {
   const [notice, setNotice] = useState("");
   const [adding, setAdding] = useState(false);
   const [paying, setPaying] = useState<StallRental | null>(null);
+  const [detail, setDetail] = useState<StallRental | null>(null);
 
   const load = useCallback(async () => {
     if (!me.id) return;
@@ -54,7 +58,25 @@ export default function StallRentalsPage() {
   }, [load]);
 
   const list = view === "landlord" ? board?.asLandlord ?? [] : board?.asRenter ?? [];
-  const selected = list.find((row) => row.id === selectedId) ?? null;
+  const selected = detail && detail.id === selectedId ? detail : list.find((row) => row.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (!selectedId) {
+      setDetail(null);
+      return;
+    }
+    let live = true;
+    loadRental(selectedId)
+      .then((next) => {
+        if (live) setDetail(next);
+      })
+      .catch(() => {
+        if (live) setDetail(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [selectedId, board]);
 
   useEffect(() => {
     if (!board) return;
@@ -98,13 +120,6 @@ export default function StallRentalsPage() {
         <h1>Stall rentals</h1>
         <p>Track stalls you rent out or rent from another member. Record payments here. Stayblz does not collect the money.</p>
       </header>
-
-      {board?.preview && (
-        <section className="sr-banner gx-glass" role="status">
-          <strong>Preview ledger on this device</strong>
-          <p className="sr-muted">The stall rental server routes are not live yet. This page is using the local contract in docs/stall-rentals.md until they are.</p>
-        </section>
-      )}
 
       <div className="sr-tabs" role="tablist" aria-label="Stall rental views">
         <button type="button" role="tab" aria-selected={view === "landlord"} onClick={() => setView("landlord")}>
@@ -180,9 +195,7 @@ export default function StallRentalsPage() {
                     <span className={`sr-balance${rental.balanceCents > 0 ? " is-due" : ""}`}>{balanceLine(rental.balanceCents, view)}</span>
                   </div>
                   <p className="sr-muted">
-                    {view === "landlord"
-                      ? barnLine(rental, view) || `${stallWord(rental.stallCount)} rented`
-                      : `Landlord: ${rental.landlord.name}`}
+                    {view === "landlord" ? `${stallWord(rental.stallCount)} rented` : renterSubtitle(rental)}
                   </p>
                   <div className="sr-meta">
                     <span className="sr-chip">{stallWord(rental.stallCount)}</span>
@@ -201,11 +214,6 @@ export default function StallRentalsPage() {
               onPay={() => setPaying(selected)}
               onSaved={async (next) => {
                 setNotice("Rental saved.");
-                await refresh(next);
-              }}
-              onCharge={async () => {
-                const next = await addMonthCharge(selected.id);
-                setNotice("This month's charge is on the ledger.");
                 await refresh(next);
               }}
             />
@@ -233,7 +241,6 @@ export default function StallRentalsPage() {
       {paying && (
         <RecordPaymentDialog
           rental={paying}
-          me={me}
           onClose={() => setPaying(null)}
           onSaved={async (rental) => {
             setPaying(null);
@@ -251,24 +258,18 @@ function RentalDetail({
   view,
   onPay,
   onSaved,
-  onCharge,
 }: {
   rental: StallRental;
   view: View;
   onPay: () => void;
   onSaved: (rental: StallRental) => Promise<void>;
-  onCharge: () => Promise<void>;
 }) {
-  const { user } = useAuth();
   const [stallCount, setStallCount] = useState(String(rental.stallCount));
   const [price, setPrice] = useState(centsToDollars(rental.monthlyPricePerStallCents));
   const [barnName, setBarnName] = useState(rental.barnName);
   const [note, setNote] = useState(rental.note);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const thisMonth = zoneDateInput().slice(0, 7);
-  const hasThisMonth = rental.charges.some((row) => row.period === thisMonth);
-
   useEffect(() => {
     setStallCount(String(rental.stallCount));
     setPrice(centsToDollars(rental.monthlyPricePerStallCents));
@@ -292,7 +293,7 @@ function RentalDetail({
     setBusy(true);
     setError("");
     try {
-      const next = await updateRental(rental.id, personOf(user), {
+      const next = await updateRental(rental.id, {
         stallCount: count,
         monthlyPricePerStallCents: cents,
         barnName: barnName.trim(),
@@ -316,7 +317,7 @@ function RentalDetail({
         <span className={`sr-balance${rental.balanceCents > 0 ? " is-due" : ""}`}>{balanceLine(rental.balanceCents, view)}</span>
       </div>
       <p className="sr-muted">
-        {view === "landlord" ? rental.renter.name : `Landlord: ${rental.landlord.name}`}
+        {view === "landlord" ? rental.renter.name : renterSubtitle(rental)}
         {` · ${stallWord(rental.stallCount)} · ${moneyCents(rental.monthlyChargeCents)} this month`}
       </p>
 
@@ -331,7 +332,7 @@ function RentalDetail({
             <input inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} />
           </label>
           <label>
-            Barn or renter label
+            Renter name
             <input value={barnName} onChange={(event) => setBarnName(event.target.value)} />
           </label>
           <label>
@@ -340,9 +341,6 @@ function RentalDetail({
           </label>
           <div className="sr-actions">
             <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save rental"}</button>
-            {!hasThisMonth && (
-              <button type="button" className="btn" onClick={() => void onCharge()}>Add this month's charge</button>
-            )}
             <button type="button" className="btn" onClick={onPay}>Record a payment</button>
           </div>
         </form>
@@ -382,7 +380,7 @@ function RentalDetail({
                 <strong>{moneyCents(row.amountCents)}</strong>
                 <div>
                   <small>
-                    {[row.paidOn, methodLabel(row.method), row.recordedBy.name ? `Recorded by ${row.recordedBy.name}` : "", row.note]
+                    {[dayLabel(row.paidOn), methodLabel(row.method), row.recordedBy.name && row.recordedBy.name !== "Member" ? `Recorded by ${row.recordedBy.name}` : "", row.direction === "landlord_to_renter" ? "Returned to renter" : "", row.note]
                       .filter(Boolean)
                       .join(" · ")}
                   </small>
@@ -397,7 +395,6 @@ function RentalDetail({
 }
 
 function AddRentalDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (rental: StallRental) => Promise<void> }) {
-  const { user } = useAuth();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<{ id: string; name: string }[]>([]);
   const [renter, setRenter] = useState<{ id: string; name: string } | null>(null);
@@ -441,7 +438,7 @@ function AddRentalDialog({ onClose, onCreated }: { onClose: () => void; onCreate
     setBusy(true);
     setError("");
     try {
-      const rental = await createRental(personOf(user), {
+      const rental = await createRental({
         renterId: renter.id,
         renterName: renter.name,
         stallCount: count,
@@ -483,7 +480,7 @@ function AddRentalDialog({ onClose, onCreated }: { onClose: () => void; onCreate
           <input inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="Varies by rental" />
         </label>
         <label>
-          Barn or renter label
+          Renter name
           <input value={barnName} onChange={(event) => setBarnName(event.target.value)} />
         </label>
         <label>
@@ -499,12 +496,10 @@ function AddRentalDialog({ onClose, onCreated }: { onClose: () => void; onCreate
 
 function RecordPaymentDialog({
   rental,
-  me,
   onClose,
   onSaved,
 }: {
   rental: StallRental;
-  me: StallPerson;
   onClose: () => void;
   onSaved: (rental: StallRental) => Promise<void>;
 }) {
@@ -529,7 +524,7 @@ function RecordPaymentDialog({
     setBusy(true);
     setError("");
     try {
-      const next = await recordPayment(rental.id, me, { amountCents: cents, paidOn, method, note: note.trim() });
+      const next = await recordPayment(rental.id, { amountCents: cents, paidOn, method, note: note.trim() });
       await onSaved(next);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The payment couldn't be recorded.");
@@ -540,7 +535,7 @@ function RecordPaymentDialog({
 
   return (
     <Modal onClose={onClose} label="Record a stall payment" className="modal-sm">
-      <DialogHead kicker="Same ledger for both sides" title="Record a payment" onClose={onClose} />
+      <DialogHead title="Record a payment" onClose={onClose} />
       <form className="sr-dialog" onSubmit={(event) => void submit(event)}>
         <p className="sr-muted">Record money already paid between {rental.landlord.name} and {rental.renter.name}. Stayblz does not collect a card payment.</p>
         <label>

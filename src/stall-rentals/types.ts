@@ -16,6 +16,7 @@ export type StallPayment = {
   amountCents: number;
   paidOn: string;
   method: PaymentMethod;
+  direction: "renter_to_landlord" | "landlord_to_renter";
   note: string;
   recordedBy: StallPerson;
   recordedAt: string;
@@ -39,7 +40,6 @@ export type StallRental = {
 export type StallBoard = {
   asLandlord: StallRental[];
   asRenter: StallRental[];
-  preview: boolean;
 };
 
 export type CreateRentalInput = {

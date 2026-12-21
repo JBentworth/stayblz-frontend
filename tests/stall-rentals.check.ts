@@ -1,38 +1,50 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dollarsToCents, moneyCents, balanceLine } from "../src/stall-rentals/money.ts";
-import { ledgerBalance, monthlyCharge, parseBoard, parseRental } from "../src/stall-rentals/parse.ts";
+import { dayLabel, dollarsToCents, moneyCents, balanceLine } from "../src/stall-rentals/money.ts";
+import { ledgerBalance, monthlyCharge, parseBoard, parseRental, parseRentalPayload } from "../src/stall-rentals/parse.ts";
 
 const rental = {
   id: "rental-1",
-  landlord: { id: "jason", name: "Jason Berry" },
-  renter: { id: "canales", name: "Canales Racing Stables" },
-  stall_count: 4,
-  monthly_price_per_stall_cents: 17500,
-  barn_name: "Canales Racing Stables",
-  charges: [{ id: "c1", period: "2026-12", amount_cents: 70000, stall_count: 4, monthly_price_per_stall_cents: 17500 }],
-  payments: [{ id: "p1", amount_cents: 30000, paid_on: "2026-12-05", method: "check", recorded_by: { id: "jason", name: "Jason Berry" } }],
+  role: "renter",
+  landlordUserId: "jason",
+  landlordName: "Jason Berry",
+  renterUserId: "canales",
+  renterName: "Canales Racing Stables",
+  stallCount: 4,
+  priceCentsPerStall: 15000,
+  monthlyAmountCents: 60000,
+  notes: "",
+  totals: { balanceCents: 30000 },
 };
 
-test("price per stall is read from the rental, not a fixed $150", () => {
+test("backend rental fields keep a per-rental price, including the $150 example", () => {
   const parsed = parseRental(rental);
-  assert.equal(parsed?.monthlyPricePerStallCents, 17500);
-  assert.equal(parsed?.monthlyChargeCents, 70000);
+  assert.equal(parsed?.monthlyPricePerStallCents, 15000);
+  assert.equal(parsed?.monthlyChargeCents, 60000);
   assert.equal(parsed?.stallCount, 4);
-  assert.equal(moneyCents(parsed!.monthlyPricePerStallCents), "$175.00");
+  assert.equal(parsed?.landlord.name, "Jason Berry");
+  assert.equal(parsed?.renter.name, "Canales Racing Stables");
+  assert.equal(moneyCents(parsed!.monthlyPricePerStallCents), "$150.00");
 });
 
-test("balance is charges minus payments when the server omits it", () => {
-  const parsed = parseRental(rental);
-  assert.equal(parsed?.balanceCents, 40000);
-  assert.equal(ledgerBalance(parsed!.charges, parsed!.payments), 40000);
-  assert.equal(balanceLine(40000, "landlord"), "Owes you $400.00");
-  assert.equal(balanceLine(40000, "renter"), "You owe $400.00");
-  assert.equal(balanceLine(0, "renter"), "Paid up");
+test("detail payload reads charges, payments, and totals from backend PR 195", () => {
+  const parsed = parseRentalPayload({
+    rental,
+    charges: [{ id: "c1", periodStart: "2026-12-01", periodEnd: "2026-12-31", stallCount: 4, priceCentsPerStall: 15000, amountCents: 60000 }],
+    payments: [{ id: "p1", amountCents: 30000, paidOn: "2026-12-05", method: "check", direction: "renter_to_landlord", recordedBy: "jason", note: "Partial December" }],
+    totals: { chargedCents: 60000, paidCents: 30000, returnedCents: 0, balanceCents: 30000 },
+  });
+  assert.equal(parsed?.charges[0].period, "2026-12");
+  assert.equal(parsed?.payments[0].method, "check");
+  assert.equal(parsed?.balanceCents, 30000);
+  assert.equal(ledgerBalance(parsed!.charges, parsed!.payments), 30000);
+  assert.equal(dayLabel("2026-12-05"), "Dec 5, 2026");
+  assert.equal(balanceLine(30000, "landlord"), "Owes you $300.00");
+  assert.equal(balanceLine(30000, "renter"), "You owe $300.00");
 });
 
 test("a rentals list splits landlord and renter for the signed-in member", () => {
-  const board = parseBoard({ rentals: [rental] }, "canales");
+  const board = parseBoard({ asLandlord: [], asRenter: [rental], rentals: [rental] }, "canales");
   assert.equal(board.asLandlord.length, 0);
   assert.equal(board.asRenter.length, 1);
   assert.equal(board.asRenter[0].landlord.name, "Jason Berry");
@@ -42,5 +54,5 @@ test("dollar input becomes cents and rejects junk", () => {
   assert.equal(dollarsToCents("175.50"), 17550);
   assert.equal(dollarsToCents("$150"), 15000);
   assert.equal(dollarsToCents("abc"), null);
-  assert.equal(monthlyCharge(3, 15000), 45000);
+  assert.equal(monthlyCharge(4, 15000), 60000);
 });

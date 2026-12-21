@@ -55,7 +55,7 @@ export type FeatureFlags = {
   googleSignIn: boolean;
   /** Device passkeys. On only when /api/features sends passkeys true. A missing key stays off. */
   passkeys: boolean;
-  /** Stall rentals. On only when /api/features sends stallRentals true or "on". A missing key stays off. */
+  /** Stall rentals. On only when /api/features sends stallRentals true. Backend PR #195 sets that only when FEATURE_STALL_RENTALS is exactly on. A missing key stays off. */
   stallRentals: boolean;
 };
 

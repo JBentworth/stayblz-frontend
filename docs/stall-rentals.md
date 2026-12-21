@@ -1,10 +1,12 @@
 # Stall rentals
 
-Hidden unless `GET /api/features` sends `stallRentals` true or `"on"` (or `FEATURE_STALL_RENTALS`). A missing key stays off.
+Matches backend PR #195 (`docs/stall-rentals.md` on `cursor/stall-rentals-97bf`).
 
-Stayblz does not collect these payments. Either the landlord or the renter records a payment that already happened. Both sides read the same ledger.
+Hidden unless `GET /api/features` sends `stallRentals: true`. The API sets that only when `FEATURE_STALL_RENTALS` is exactly `on`. A missing key stays off. While the flag is off, signed-in calls get 404 `route_not_found`.
 
-Live `GET /api/stall-rentals` currently answers 404. Until those routes exist, the signed-in page uses this same contract in a preview ledger on the device and says so.
+Any signed-in member can be a landlord, a renter, or both. The monthly price is stored on each rental. `$150` is only an example.
+
+Stayblz does not move money and does not create Stripe charges. A payment records money that already changed hands. Either the landlord or the linked renter can record it.
 
 ## List
 
@@ -12,60 +14,32 @@ Live `GET /api/stall-rentals` currently answers 404. Until those routes exist, t
 
 ```json
 {
+  "rentals": [Rental],
   "asLandlord": [Rental],
   "asRenter": [Rental]
 }
 ```
 
-A bare `{ "rentals": [Rental] }` is also read. Each rental is then split by whether the signed-in member is the landlord or the renter.
+Each rental includes `role` (`landlord` or `renter`), `landlordUserId`, `landlordName`, `renterUserId`, `renterName`, `stallCount`, `priceCentsPerStall`, `monthlyAmountCents`, `startOn`, `endOn`, `notes`, and `totals`.
 
-## One rental
+## Detail
 
-`GET /api/stall-rentals/:id` answers `{ "rental": Rental }` or the rental itself.
+`GET /api/stall-rentals/:id` returns `{ rental, charges, payments, totals }`.
+
+A charge is one calendar month:
 
 ```json
 {
   "id": "uuid",
-  "landlord": { "id": "uuid", "name": "Jason Berry" },
-  "renter": { "id": "uuid", "name": "Canales Racing Stables" },
+  "periodStart": "2026-12-01",
+  "periodEnd": "2026-12-31",
   "stallCount": 4,
-  "monthlyPricePerStallCents": 17500,
-  "monthlyChargeCents": 70000,
-  "barnName": "Canales Racing Stables",
-  "note": "",
-  "status": "active",
-  "balanceCents": 40000,
-  "charges": [
-    {
-      "id": "uuid",
-      "period": "2026-12",
-      "amountCents": 70000,
-      "stallCount": 4,
-      "monthlyPricePerStallCents": 17500,
-      "createdAt": "2026-12-01T12:00:00.000Z"
-    }
-  ],
-  "payments": [
-    {
-      "id": "uuid",
-      "amountCents": 30000,
-      "paidOn": "2026-12-05",
-      "method": "check",
-      "note": "Partial December",
-      "recordedBy": { "id": "uuid", "name": "Jason Berry" },
-      "recordedAt": "2026-12-05T18:00:00.000Z"
-    }
-  ]
+  "priceCentsPerStall": 15000,
+  "amountCents": 60000
 }
 ```
 
-`monthlyPricePerStallCents` is set on each rental. It is not a fixed $150.
-
-`monthlyChargeCents` is `stallCount * monthlyPricePerStallCents` when the server omits it.
-
-`balanceCents` is charges minus payments. Positive means the renter still owes the landlord. The page recomputes it from the ledger when the field is missing.
-
-Snake_case names are accepted.
+`totals.balanceCents` is charges minus payments to the landlord, plus any amount returned to the renter. A positive balance is still owed to the landlord.
 
 ## Create
 
@@ -73,40 +47,20 @@ Snake_case names are accepted.
 
 ```json
 {
-  "renterId": "uuid",
+  "renterUserId": "uuid",
+  "renterName": "Canales Racing Stables",
   "stallCount": 4,
-  "monthlyPricePerStallCents": 17500,
-  "barnName": "Canales Racing Stables",
-  "note": ""
+  "priceCentsPerStall": 15000,
+  "startOn": "2026-12-21",
+  "notes": ""
 }
 ```
 
-The signed-in member is the landlord. The current month's charge is added.
+The signed-in member is the landlord. The answer is 201 with the detail payload.
 
 ## Edit
 
-`PATCH /api/stall-rentals/:id`
-
-```json
-{
-  "stallCount": 5,
-  "monthlyPricePerStallCents": 16000,
-  "barnName": "Canales Racing Stables",
-  "note": ""
-}
-```
-
-Only the landlord edits stall count and the monthly price per stall.
-
-## Monthly charge
-
-`POST /api/stall-rentals/:id/charges`
-
-```json
-{ "period": "2026-12" }
-```
-
-`period` is `YYYY-MM`. Omit it to use the current month. A second charge for the same period is ignored.
+`PATCH /api/stall-rentals/:id` accepts `stallCount`, `priceCentsPerStall`, `notes`, and `renterName`. Only the landlord can change a rental.
 
 ## Record a payment
 
@@ -114,11 +68,16 @@ Only the landlord edits stall count and the monthly price per stall.
 
 ```json
 {
-  "amountCents": 70000,
-  "paidOn": "2026-12-01",
+  "amountCents": 30000,
+  "paidOn": "2026-12-05",
   "method": "check",
-  "note": "December rent"
+  "direction": "renter_to_landlord",
+  "note": "Partial December"
 }
 ```
 
-`method` is `cash`, `check`, `transfer`, or `other`. Either party may record it. There is no card field.
+`method` is `cash`, `check`, `bank_transfer`, or `other`. The page shows `bank_transfer` as Bank transfer. There is no card field.
+
+## Lookup
+
+`GET /api/stall-rentals/lookup?email=` returns `{ id, displayName }` for an exact active member. The add-rental sheet finds members with the existing community search and sends `renterUserId`.

@@ -31,17 +31,19 @@ function rental(overrides: Record<string, unknown> = {}) {
     landlord: { id: JASON, name: "Jason Berry" },
     renter: { id: CANALES, name: "Canales Racing Stables" },
     stallCount: 4,
-    monthlyPricePerStallCents: 17500,
-    monthlyChargeCents: 70000,
-    barnName: "Canales Racing Stables",
-    note: "",
-    status: "active",
-    balanceCents: 40000,
+    priceCentsPerStall: 15000,
+    monthlyAmountCents: 60000,
+    renterName: "Canales Racing Stables",
+    landlordUserId: JASON,
+    landlordName: "Jason Berry",
+    renterUserId: CANALES,
+    notes: "",
+    totals: { chargedCents: 60000, paidCents: 30000, returnedCents: 0, balanceCents: 30000 },
     charges: [
-      { id: "c1", period: "2026-12", amountCents: 70000, stallCount: 4, monthlyPricePerStallCents: 17500, createdAt: "2026-12-01T12:00:00.000Z" },
+      { id: "c1", periodStart: "2026-12-01", periodEnd: "2026-12-31", amountCents: 60000, stallCount: 4, priceCentsPerStall: 15000 },
     ],
     payments: [
-      { id: "p1", amountCents: 30000, paidOn: "2026-12-05", method: "check", note: "Partial December", recordedBy: { id: JASON, name: "Jason Berry" }, recordedAt: "2026-12-05T18:00:00.000Z" },
+      { id: "p1", amountCents: 30000, paidOn: "2026-12-05", method: "check", direction: "renter_to_landlord", note: "Partial December", recordedBy: JASON },
     ],
     ...overrides,
   };
@@ -69,6 +71,7 @@ async function mockApp(page: Page, opts: { user?: typeof jason; flag?: boolean; 
     if (opts.missingApi && path.startsWith("/api/stall-rentals")) {
       return route.fulfill({ status: 404, json: { error: "Route not found.", code: "route_not_found" } });
     }
+    const detail = (row: ReturnType<typeof rental>) => ({ rental: row, charges: row.charges, payments: row.payments, totals: row.totals });
     if (path === "/api/stall-rentals" && req.method() === "GET") {
       const asLandlord = user.id === JASON ? [current] : [];
       const asRenter = user.id === CANALES ? [current] : [];
@@ -76,36 +79,58 @@ async function mockApp(page: Page, opts: { user?: typeof jason; flag?: boolean; 
         asLandlord.push(rental({
           id: OTHER,
           renter: { id: "55555555-5555-4555-8555-555555555555", name: "North Barn" },
-          barnName: "North Barn",
+          renterUserId: "55555555-5555-4555-8555-555555555555",
+          renterName: "North Barn",
           stallCount: 2,
-          monthlyPricePerStallCents: 15000,
-          monthlyChargeCents: 30000,
-          balanceCents: 30000,
+          priceCentsPerStall: 17500,
+          monthlyAmountCents: 35000,
+          totals: { chargedCents: 35000, paidCents: 0, returnedCents: 0, balanceCents: 35000 },
+          charges: [{ id: "c2", periodStart: "2026-12-01", periodEnd: "2026-12-31", amountCents: 35000, stallCount: 2, priceCentsPerStall: 17500 }],
           payments: [],
         }));
       }
-      return route.fulfill({ json: { asLandlord, asRenter } });
+      return route.fulfill({ json: { rentals: [...asLandlord, ...asRenter], asLandlord, asRenter } });
+    }
+    if (path === `/api/stall-rentals/${RENTAL}` && req.method() === "GET") return route.fulfill({ json: detail(current) });
+    if (path === `/api/stall-rentals/${OTHER}` && req.method() === "GET") {
+      return route.fulfill({ json: detail(rental({
+        id: OTHER,
+        renter: { id: "55555555-5555-4555-8555-555555555555", name: "North Barn" },
+        renterUserId: "55555555-5555-4555-8555-555555555555",
+        renterName: "North Barn",
+        stallCount: 2,
+        priceCentsPerStall: 17500,
+        monthlyAmountCents: 35000,
+        totals: { chargedCents: 35000, paidCents: 0, returnedCents: 0, balanceCents: 35000 },
+        charges: [{ id: "c2", periodStart: "2026-12-01", periodEnd: "2026-12-31", amountCents: 35000, stallCount: 2, priceCentsPerStall: 17500 }],
+        payments: [],
+      })) });
     }
     if (path === `/api/stall-rentals/${RENTAL}/payments` && req.method() === "POST") {
       const body = req.postDataJSON() as { amountCents: number; paidOn: string; method: string; note: string };
+      const paid = (current.totals?.paidCents ?? 30000) + body.amountCents;
       current = rental({
-        balanceCents: current.balanceCents - body.amountCents,
+        totals: { chargedCents: 60000, paidCents: paid, returnedCents: 0, balanceCents: 60000 - paid },
         payments: [
-          { id: "p2", amountCents: body.amountCents, paidOn: body.paidOn, method: body.method, note: body.note, recordedBy: { id: user.id, name: user.displayName }, recordedAt: "2026-12-21T12:00:00.000Z" },
+          { id: "p2", amountCents: body.amountCents, paidOn: body.paidOn, method: body.method, direction: "renter_to_landlord", note: body.note, recordedBy: user.id },
           ...current.payments,
         ],
       });
-      return route.fulfill({ json: { rental: current } });
+      return route.fulfill({ status: 201, json: detail(current) });
     }
     if (path === `/api/stall-rentals/${RENTAL}` && req.method() === "PATCH") {
-      const body = req.postDataJSON() as { stallCount: number; monthlyPricePerStallCents: number; barnName: string; note: string };
+      const body = req.postDataJSON() as { stallCount: number; priceCentsPerStall: number; renterName: string; notes: string };
+      const monthly = body.stallCount * body.priceCentsPerStall;
       current = rental({
-        ...body,
-        monthlyChargeCents: body.stallCount * body.monthlyPricePerStallCents,
-        charges: [{ id: "c1", period: "2026-12", amountCents: body.stallCount * body.monthlyPricePerStallCents, stallCount: body.stallCount, monthlyPricePerStallCents: body.monthlyPricePerStallCents, createdAt: "2026-12-01T12:00:00.000Z" }],
-        balanceCents: body.stallCount * body.monthlyPricePerStallCents - 30000,
+        stallCount: body.stallCount,
+        priceCentsPerStall: body.priceCentsPerStall,
+        monthlyAmountCents: monthly,
+        renterName: body.renterName,
+        notes: body.notes,
+        charges: [{ id: "c1", periodStart: "2026-12-01", periodEnd: "2026-12-31", amountCents: monthly, stallCount: body.stallCount, priceCentsPerStall: body.priceCentsPerStall }],
+        totals: { chargedCents: monthly, paidCents: 30000, returnedCents: 0, balanceCents: monthly - 30000 },
       });
-      return route.fulfill({ json: { rental: current } });
+      return route.fulfill({ json: detail(current) });
     }
     return route.fulfill({ json: {} });
   });
@@ -131,12 +156,13 @@ test("landlord and renter see the same ledger and can record a payment", async (
   await expect(page.getByRole("heading", { name: "Stall rentals" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "As landlord" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Canales Racing Stables" }).first()).toBeVisible();
-  await expect(page.getByText("$175.00 / stall").first()).toBeVisible();
-  await expect(page.getByText("$150.00 / stall")).toBeVisible();
-  await expect(page.getByText("Owes you $400.00").first()).toBeVisible();
-  await page.getByRole("button", { name: /Canales Racing Stables/ }).click();
+  await expect(page.getByText("$150.00 / stall").first()).toBeVisible();
+  await expect(page.getByText("$175.00 / stall")).toBeVisible();
+  await expect(page.getByText("Owes you $300.00").first()).toBeVisible();
+  await page.getByRole("button", { name: /Canales Racing Stables/ }).first().click();
   await expect(page.getByRole("heading", { name: "Monthly charges" })).toBeVisible();
   await expect(page.getByText("Partial December")).toBeVisible();
+  await expect(page.getByText("Dec 5, 2026")).toBeVisible();
   await page.getByLabel("Monthly price per stall").fill("180.00");
   await page.getByRole("button", { name: "Save rental" }).click();
   await expect(page.getByText("$180.00 / stall").first()).toBeVisible();
@@ -150,26 +176,38 @@ test("landlord and renter see the same ledger and can record a payment", async (
   await mockApp(page, { user: canales });
   await page.goto("/stall-rentals?view=renter");
   await expect(page.getByRole("tab", { name: "As renter" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Landlord: Jason Berry").first()).toBeVisible();
-  await expect(page.getByText("You owe $400.00").first()).toBeVisible();
+  await expect(page.getByText("Stalls rented from Jason Berry").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jason Berry" }).first()).toBeVisible();
+  await expect(page.getByText("You owe $300.00").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Canales Racing Stables" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add a rental" })).toHaveCount(0);
   await page.getByRole("button", { name: "Record a payment" }).click();
   await expect(page.getByText("Stayblz does not collect a card payment.")).toBeVisible();
 });
 
-test("missing stall rental routes use the local preview ledger", async ({ page }) => {
+test("a missing stall rental route shows an error and no preview copy", async ({ page }) => {
   await mockApp(page, { missingApi: true });
   await page.goto("/stall-rentals");
-  await expect(page.getByText("Preview ledger on this device")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "No stall rentals yet" })).toBeVisible();
-  await page.getByRole("button", { name: "Add a rental" }).click();
-  await page.getByPlaceholder("Member name").fill("Canales");
-  await page.getByRole("button", { name: "Canales Racing Stables" }).click();
-  await page.getByLabel("Stalls").fill("3");
-  await page.getByLabel("Monthly price per stall").fill("165");
-  await page.getByRole("button", { name: "Add rental" }).click();
-  await expect(page.getByText("3 stalls").first()).toBeVisible();
-  await expect(page.getByText("$165.00 / stall").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByText(/preview|local contract|docs\/stall-rentals/i)).toHaveCount(0);
+});
+
+test("stall rental links show only when the flag is on", async ({ page }) => {
+  await mockApp(page, { flag: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: "Stall rentals" }).first()).toBeVisible();
+  await page.goto("/account/horses");
+  await expect(page.locator(".cm-related").getByRole("link", { name: "Stall rentals" })).toBeVisible();
+  await page.goto("/account");
+  await expect(page.locator(".acct-related").getByRole("link", { name: "Stall rentals" })).toBeVisible();
+  await mockApp(page, { flag: false });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: "Stall rentals" })).toHaveCount(0);
+  await page.goto("/account/horses");
+  await expect(page.getByRole("link", { name: "Stall rentals" })).toHaveCount(0);
+  await page.goto("/account");
+  await expect(page.getByRole("link", { name: "Stall rentals" })).toHaveCount(0);
 });
 
 test("stall rental screens fit phone and desktop", async ({ page }) => {

@@ -770,7 +770,7 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-summary-stats dt { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gx-muted); }
 .cm-summary-stats dd { font-family: var(--gx-mono); font-size: 1.4rem; font-weight: 600; margin-top: 2px; }
 .cm-summary-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.cm-related { margin: 0 0 12px; }
+.cm-related { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; }
 .cm-related a {
   display: inline-flex;
   align-items: center;
