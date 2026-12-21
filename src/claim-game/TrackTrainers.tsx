@@ -66,6 +66,10 @@ function loadTrackTrainers(track: string) {
   if (held) return held;
   const pending = claimApi.trackTrainers(track).then((body) => parsePayload(body, track)).catch(() => null);
   cache.set(key, pending);
+  // A failed read is not an answer: ask again the next time this track is shown.
+  void pending.then((payload) => {
+    if (!payload) cache.delete(key);
+  });
   return pending;
 }
 

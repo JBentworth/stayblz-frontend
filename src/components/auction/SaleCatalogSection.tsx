@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../../api";
 import { fmtDayOrDate } from "../../appTime";
@@ -147,6 +147,7 @@ function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: s
   const [alertError, setAlertError] = useState("");
   const [checking, setChecking] = useState(false);
   const [trouble, setTrouble] = useState(false);
+  const searchAbort = useRef<AbortController | null>(null);
 
   async function search(next: CatalogQuery, signal?: AbortSignal) {
     const text = [next.name, next.sire, next.dam].map((part) => part?.trim() ?? "").join("");
@@ -180,6 +181,7 @@ function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: s
 
   useEffect(() => {
     const controller = new AbortController();
+    searchAbort.current = controller;
     void search({ name, sire, dam }, controller.signal);
     return () => controller.abort();
     // Looks up this horse as soon as the profile shows the card.
@@ -204,7 +206,12 @@ function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: s
   return (
     <div className="sc-auto">
       {(checking || trouble || (busy && hits === null)) && <p role="status">Checking sale catalogs…</p>}
-      {trouble && <button type="button" className="sc-tap" onClick={() => void search({ name: manual ? draftName : name, sire: manual ? draftSire : sire, dam: manual ? draftDam : dam })}>Try again</button>}
+      {trouble && <button type="button" className="sc-tap" onClick={() => {
+        searchAbort.current?.abort();
+        const next = new AbortController();
+        searchAbort.current = next;
+        void search({ name: manual ? draftName : name, sire: manual ? draftSire : sire, dam: manual ? draftDam : dam }, next.signal);
+      }}>Try again</button>}
       {best && (
         <div className="sc-find-list-wrap">
           <p className="sc-find-lead">{best.identity === "exact" ? "Found on the sale catalog." : "A match is a suggestion, not a confirmed pedigree."}</p>

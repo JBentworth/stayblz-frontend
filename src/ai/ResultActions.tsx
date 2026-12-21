@@ -7,6 +7,7 @@ import type { SaleHip } from "../components/auction/types";
 import { useStableBilling } from "../components/billing/stable/stableBillingApi";
 import type { AiLine, AiResult, StallionMatch } from "./contract";
 import SaddleTowel from "../components/SaddleTowel";
+import { stallionsApi } from "../components/stallions/api";
 import {
   hasBloodstock,
   hasConnections,
@@ -134,7 +135,21 @@ export function CreateDraftInvoice({ lines, note }: { lines: AiLine[]; note: str
 }
 
 export function StallionMatchCards({ matches, summary }: { matches: StallionMatch[]; summary: string }) {
-  const [saved, setSaved] = useState("");
+  const [saved, setSaved] = useState<string[]>([]);
+  const [saving, setSaving] = useState("");
+  const [error, setError] = useState("");
+  async function save(match: StallionMatch) {
+    setSaving(match.stallionId);
+    setError("");
+    try {
+      await stallionsApi.save(match.stallionId, true);
+      setSaved((current) => [...current, match.stallionId]);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : `${match.name} could not be saved.`);
+    } finally {
+      setSaving("");
+    }
+  }
   if (!matches.length) return summary ? <p className="ai-copy">{summary}</p> : <p className="ai-status">No stallion matches came back. Nothing was invented.</p>;
   return (
     <div className="ai-guide">
@@ -154,26 +169,25 @@ export function StallionMatchCards({ matches, summary }: { matches: StallionMatc
           ) : null}
           <div className="ai-result-actions">
             {match.stallionId ? (
-              <Link className="ai-quiet" to={`/stallions/${encodeURIComponent(match.stallionId)}`}>
-                Open Stallion
-              </Link>
+              <>
+                <Link className="ai-quiet" to={`/stallions/${encodeURIComponent(match.stallionId)}`}>
+                  Open Stallion
+                </Link>
+                {saved.includes(match.stallionId) ? (
+                  <Link className="ai-quiet" to="/stallions?saved=1">
+                    Saved. See your saved stallions
+                  </Link>
+                ) : (
+                  <button type="button" className="ai-quiet" disabled={saving === match.stallionId} onClick={() => void save(match)}>
+                    {saving === match.stallionId ? "Saving…" : "Save stallion"}
+                  </button>
+                )}
+              </>
             ) : null}
-            <button
-              type="button"
-              className="ai-quiet"
-              onClick={() => {
-                const key = "stayblz.ai.matches.v1";
-                const prior = JSON.parse(localStorage.getItem(key) || "[]") as unknown[];
-                localStorage.setItem(key, JSON.stringify([{ ...match, savedAt: new Date().toISOString() }, ...(Array.isArray(prior) ? prior : [])].slice(0, 40)));
-                setSaved(`Saved ${match.name}.`);
-              }}
-            >
-              Save Match
-            </button>
           </div>
         </article>
       ))}
-      {saved ? <p className="ai-status" role="status">{saved}</p> : null}
+      {error ? <p className="ai-alert" role="alert">{error}</p> : null}
     </div>
   );
 }

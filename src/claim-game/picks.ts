@@ -135,12 +135,12 @@ export function whyPillsFor(entry: ClaimEntry): string[] {
         entry.earningsRatio != null ? `Earned ${entry.earningsRatio}× tag` : "",
         entry.damBlackType ? "Dam black type" : "",
         entry.ownBlackType ? "Own black type" : "",
-        entry.salePriceUsd != null ? `Sold ${entry.salePriceUsd.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })}` : "",
+        entry.salePriceUsd != null && entry.salePriceUsd > 0 ? `Sold ${entry.salePriceUsd.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })}` : "",
         entry.breeding === "breeding" ? "Breeding upside" : "",
       ];
   return source
     .map((pill) => (/^black-type dam$/i.test(pill.trim()) ? "Dam black type" : pill.trim()))
-    .filter(Boolean)
+    .filter((pill) => pill && !/^sold \$0(?:\.0+)?$/i.test(pill) && !/past auction sale was \$0\b/i.test(pill))
     .slice(0, 4);
 }
 

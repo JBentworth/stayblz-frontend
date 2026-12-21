@@ -1,4 +1,5 @@
 import { api, ApiError } from "../../api";
+import { displayHorseName } from "../horseName";
 import type { CheckPayment, FormTemplate, KitStrategy, MappedField, PayCover, PayKit } from "./contract";
 
 const BLOCKED = /card|cvv|cvc|ssn|social|taxid|tax id|signature/i;
@@ -82,10 +83,16 @@ export function previewKit(raceId: string, horseId: string, documentId: string, 
 
 export type PayHorse = { id: string; name: string };
 
-function remember(seen: Map<string, string>, id: unknown, name: unknown) {
+function remember(seen: Map<string, string>, id: unknown, name: unknown, extras: { dam?: unknown; sire?: unknown; foalYear?: unknown; damName?: unknown } = {}) {
   const key = id == null ? "" : String(id).trim();
   if (!key || seen.has(key)) return;
-  const label = name == null ? "" : String(name).trim();
+  const year = typeof extras.foalYear === "number" ? extras.foalYear : typeof extras.foalYear === "string" && extras.foalYear.trim() ? Number(extras.foalYear) : null;
+  const label = displayHorseName(name == null ? "" : String(name), {
+    dam: extras.dam == null ? "" : String(extras.dam),
+    sire: extras.sire == null ? "" : String(extras.sire),
+    damName: extras.damName == null ? "" : String(extras.damName),
+    foalYear: year && Number.isFinite(year) ? year : null,
+  });
   seen.set(key, label || "Horse");
 }
 
@@ -97,7 +104,7 @@ export function horsesFromSchedule(body: unknown): PayHorse[] {
   for (const item of list) {
     if (!item || typeof item !== "object") continue;
     const row = item as Record<string, unknown>;
-    remember(seen, row.horseId ?? row.horse_id, row.horseName ?? row.horse_name);
+    remember(seen, row.horseId ?? row.horse_id, row.horseName ?? row.horse_name, { dam: row.dam, sire: row.sire, foalYear: row.foalYear ?? row.foal_year, damName: row.damName ?? row.dam_name });
     const nested = Array.isArray(row.eligibleHorses)
       ? row.eligibleHorses
       : Array.isArray(row.eligible_horses)
@@ -106,7 +113,7 @@ export function horsesFromSchedule(body: unknown): PayHorse[] {
     for (const horse of nested) {
       if (!horse || typeof horse !== "object") continue;
       const mark = horse as Record<string, unknown>;
-      remember(seen, mark.id ?? mark.horseId ?? mark.horse_id, mark.name ?? mark.horseName ?? mark.horse_name);
+      remember(seen, mark.id ?? mark.horseId ?? mark.horse_id, mark.name ?? mark.horseName ?? mark.horse_name, { dam: mark.dam, sire: mark.sire, foalYear: mark.foalYear ?? mark.foal_year, damName: mark.damName ?? mark.dam_name });
     }
   }
   return [...seen.entries()].map(([id, name]) => ({ id, name }));
@@ -133,7 +140,7 @@ export async function horsesForPay(_raceId: string, _deadlineId: string): Promis
         listed && typeof listed === "object" && Array.isArray((listed as { horses?: unknown }).horses)
           ? (listed as { horses: Record<string, unknown>[] }).horses
           : [];
-      for (const horse of horses) remember(seen, horse?.id, horse?.name);
+      for (const horse of horses) remember(seen, horse?.id, horse?.name, { dam: horse?.dam, sire: horse?.sire, foalYear: horse?.foaledYear ?? horse?.foaled_year ?? horse?.foalYear });
     }
   } catch (error) {
     if (routeMissing(error)) ownerReached = false;

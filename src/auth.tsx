@@ -13,6 +13,7 @@ import type { User } from "./types";
 import { clearAccountDrafts } from "./components/ui/useDraft";
 import { endActiveCall } from "./components/paddock/engine/store";
 import { runLogoutHooks } from "./logoutHooks";
+import { claimAccountMemory, clearAccountMemory } from "./accountMemory";
 import { primedSession, rememberSession, sessionHint, usedPrimedSession } from "./sessionHint";
 import { markPass } from "./passClock";
 import { startSessionKeeper, stopSessionKeeper } from "./sessionKeeper";
@@ -30,7 +31,12 @@ interface AuthState {
 }
 const AuthContext = createContext<AuthState | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, showUser] = useState<User | null>(null);
+  // Before another account's pages draw, what the last account left on this device is dropped.
+  const setUser = useCallback((next: User | null) => {
+    if (next) claimAccountMemory(next.id);
+    showUser(next);
+  }, []);
   // Signed out the last time this device knew: show the log in page at once and check quietly behind it.
   const [loading, setLoading] = useState(() => sessionHint() !== "out");
   const [restoreError, setRestoreError] = useState("");
@@ -183,6 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await endActiveCall();
         // Unsent drafts belong to this account; don't leave them for the next person on this device.
         clearAccountDrafts(user?.id);
+        clearAccountMemory();
         setToken(null);
         rememberSession(false);
         setUser(null);

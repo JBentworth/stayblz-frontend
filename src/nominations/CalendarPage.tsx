@@ -8,6 +8,7 @@ import { FilterChips, LoadState, NomEmpty, RaceLink, TypeFilters } from "./ui";
 import { eventGroup, eventLabel, type EventGroup, type EventKind } from "./format";
 import NominationsViews from "./NominationsViews";
 import ReminderSheet from "./ReminderSheet";
+import { dedupeCalendarItems } from "./calendarDedupe";
 import "./nominations.css";
 
 type View = "list" | "month";
@@ -148,7 +149,7 @@ export default function CalendarPage() {
         });
       }
     }
-    return items;
+    return dedupeCalendarItems(items);
   }, [board, shown, types]);
 
   return (

@@ -164,9 +164,6 @@
   color: var(--gx-accent-ink, #06201c);
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
 }
-.gx-customize {
-  width: 100%;
-}
 @media (max-width: 900px) {
   .modal-overlay:has(> .modal-tabbar) {
     place-items: end stretch;
