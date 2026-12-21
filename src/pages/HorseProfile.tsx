@@ -37,6 +37,7 @@ import { displayBreed } from "../displayBreed";
 import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
 import AiLaunch from "../ai/AiLaunch";
+import HorseCatalogPageButton from "../catalog-page/HorseCatalogPageButton";
 
 function cleanRaceNote(note: string | null | undefined): string {
   const text = (note ?? "").trim();
@@ -279,6 +280,9 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             <button type="button" className="cm-icon-btn" aria-label={`Share ${horse.name}`} onClick={() => setSharing(true)}>
               <Icon.Share />
             </button>
+          </div>
+          <div className="cm-horse-actions">
+            <HorseCatalogPageButton horseId={horse.id} />
           </div>
           <p className="cm-horse-sub">{[displayBreed(horse.breed), age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
           <AiLaunch

@@ -151,7 +151,8 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       await expect(sheet.getByText("black type from all-caps names; no font weight in the file")).toHaveCount(0);
       const payload = pages[horse.id] as { note?: string; page?: { note?: string } };
       const pageNote = (payload.page?.note || payload.note || "").trim();
-      if (pageNote) await expect(sheet.getByText(pageNote).first()).toBeVisible();
+      const shownNote = pageNote.replace(/,?\s*see official catalog\.?/gi, ".").replace(/\.\./g, ".").trim();
+      if (shownNote) await expect(sheet.getByText(shownNote).first()).toBeVisible();
       const sourceText = await sheet.locator(".sc-sources").innerText();
       expect(sourceText).not.toMatch(/\d{4}-\d{2}-\d{2}/);
       const sourceLinks = sheet.locator(".sc-sources a");
@@ -174,8 +175,9 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       }
       if (horse.key === "truge") {
         const third = sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) });
-        await expect(third.locator("p").first()).toHaveText(/GRECIAN VICTORY/i);
-        await expect(third.locator("p").first()).not.toHaveText(/^\s*3rd dam/i);
+        const thirdText = third.locator("p:not(.sc-section-prov)").first();
+        await expect(thirdText).toHaveText(/GRECIAN VICTORY/i);
+        await expect(thirdText).not.toHaveText(/^\s*3rd dam/i);
         const sireSource = sheet.locator("#catalog-sources li", { hasText: "Kentucky October Yearlings Hip 945" });
         await expect(sireSource).toHaveCount(1);
         const sireLabel = (await sireSource.innerText()).replace(/\s+/g, " ");
@@ -218,7 +220,7 @@ test("live catalog pages render the generated sheet, sales history, and the phon
         const sourceLine = await sheet.locator(".sc-sources li").first().boundingBox();
         expect(sourceLine && sourceLine.height).toBeGreaterThan(12);
         if (horse.key === "truge") {
-          const mark = await sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) }).locator("p").first().evaluate((node) => {
+          const mark = await sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^3rd dam/ }) }).locator("p:not(.sc-section-prov)").first().evaluate((node) => {
             const sup = node.querySelector("sup");
             const range = document.createRange();
             range.selectNodeContents(node);

@@ -5,7 +5,7 @@ import Brand from "../Brand";
 import CatalogLanding from "./CatalogLanding";
 import HorseChooser from "./HorseChooser";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import { CATALOG_RISK_NOTE, catalogCompanyFromUrl, catalogConfidence, loadBuiltCatalog, readProvenance, siblingCatalogLabel, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -29,12 +29,22 @@ function horseYear(built: StayblzBuiltPage, role: string): string {
   return built.bracket.find((row) => row.role === role)?.year ?? "";
 }
 
-function Cell({ name, year, row, col, href }: { name: string; year?: string; row: string; col: number; href?: string }) {
+function Cell({ name, year, row, col, href, leaders = false }: { name: string; year?: string; row: string; col: number; href?: string; leaders?: boolean }) {
   const body = name ? (
-    <>
-      <span>{name}</span>
-      {year ? <span className="sc-cell-year">({year})</span> : null}
-    </>
+    leaders ? (
+      <>
+        <span className="sc-book-ped">
+          <span>{name}</span>
+          {year ? <span className="sc-cell-year">({year})</span> : null}
+        </span>
+        <span className="sc-ped-leader" aria-hidden="true" />
+      </>
+    ) : (
+      <>
+        <span>{name}</span>
+        {year ? <span className="sc-cell-year">({year})</span> : null}
+      </>
+    )
   ) : null;
   return (
     <div className="sc-cell" data-empty={name ? "false" : "true"} style={{ gridRow: row, gridColumn: col }}>
@@ -113,11 +123,17 @@ function sectionLines(section: StayblzBuiltPage["sections"][number], built: Stay
   return [{ text: section.text, caps: false, kind: "lead" }];
 }
 
-function Brace({ row, col }: { row: string; col: number }) {
+function Brace({ row, col, curly = false }: { row: string; col: number; curly?: boolean }) {
   return (
-    <div className="sc-brace" style={{ gridRow: row, gridColumn: col }} aria-hidden="true">
+    <div className={`sc-brace${curly ? " is-curly" : ""}`} style={{ gridRow: row, gridColumn: col }} aria-hidden="true">
       <svg viewBox="0 0 20 100" preserveAspectRatio="none">
-        <path d="M0 50 H10 M10 25 V75 M10 25 H20 M10 75 H20" fill="none" stroke="currentColor" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
+        <path
+          d={curly ? "M16 4 C16 28 6 28 6 50 C6 72 16 72 16 96" : "M0 50 H10 M10 25 V75 M10 25 H20 M10 75 H20"}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
     </div>
   );
@@ -198,26 +214,6 @@ function SectionProvenance({ section, links = true, subject = "" }: { section: S
   );
 }
 
-function OfficialActions({ built, allPrimary = false }: { built: StayblzBuiltPage; allPrimary?: boolean }) {
-  const links = officialCatalogLinks(built);
-  if (!links.length) {
-    return (
-      <div className="sc-official">
-        {THOROUGHBRED_HOUSES.map((sale) => (
-          <a key={sale.name} className="sc-tap" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className="sc-official">
-      {links.map((link, index) => (
-        <a key={link.url} className={allPrimary || index === 0 ? "sc-tap" : "sc-tap is-quiet"} href={link.url} target="_blank" rel="noreferrer">{officialLinkLabel(link)}</a>
-      ))}
-    </div>
-  );
-}
-
 /** Catalog date for a source line. A fetch time is not a catalog date. */
 function catalogDateText(value: string): string {
   const raw = value.trim();
@@ -244,11 +240,29 @@ function saleBit(value: string | undefined): string {
   return text;
 }
 
-export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string; links?: boolean }) {
+function CatalogTrust({ built }: { built: StayblzBuiltPage }) {
+  const score = catalogConfidence(built);
+  return (
+    <p className="sc-trust">
+      {score.level !== "High" ? <span data-confidence={score.level}>Confidence {score.level}. {score.reason}</span> : null}
+      <span data-risk="true">{CATALOG_RISK_NOTE}</span>
+    </p>
+  );
+}
+
+function sheetBarn(built: StayblzBuiltPage): string {
+  const bag = built as StayblzBuiltPage & { barn?: string; header: StayblzBuiltPage["header"] & { barn?: string } };
+  const sale = built.sales[0] as (StayblzBuiltPage["sales"][number] & { barn?: string }) | undefined;
+  const raw = (bag.barn || bag.header.barn || sale?.barn || "").replace(/\s+/g, " ").trim();
+  if (!raw) return "";
+  return /^barn\b/i.test(raw) ? raw : `Barn ${raw}`;
+}
+
+export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, bookLine = false, bookSheet = false }: { built: StayblzBuiltPage; from?: string; sire?: string; dam?: string; links?: boolean; bookLine?: boolean; bookSheet?: boolean }) {
   const found = built.identity === "exact";
   const status = built.status === "blocked" || built.status === "emphasis-unknown" ? built.status : built.emphasisKnown === false ? "emphasis-unknown" : "ok";
   const plain = status === "emphasis-unknown";
-  const sheetNote = built.note.replace(/\s*\b\d{4}-\d{2}-\d{2}T[0-9:.Z+-]*/g, " ").replace(/\s+/g, " ").trim();
+  const sheetNote = built.note.replace(/\s*\b\d{4}-\d{2}-\d{2}T[0-9:.Z+-]*/g, " ").replace(/,?\s*see official catalog\.?/gi, ".").replace(/\s+/g, " ").replace(/\.\./g, ".").trim();
   const sale = built.sales[0];
   const hip = sale?.hip ?? "";
   const ownNames = [built.header.name, built.title].map((name) => name.trim().toLowerCase()).filter(Boolean);
@@ -278,7 +292,10 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }
     const citation = peelSourceDate(section?.source?.citation || "").text;
     const cited = sourceWords(citation);
     const labeledWords = sourceWords(labeled.text);
-    let text = labeled.text;
+    let text = labeled.text.replace(/;?\s*[^.;]+ added so the produce record includes this horse\.?/i, "").trim();
+    if (built.identity === "suggested" && built.title && text && !/^not available/i.test(text) && !text.toLowerCase().includes(`for ${built.title.toLowerCase()}`)) {
+      text = `For ${built.title}: ${text}`;
+    }
     if (cited && labeledWords && !labeledWords.includes(cited) && !cited.includes(labeledWords)) text = `${text} · ${citation}`;
     const date = catalogDateText(section?.asOf || section?.source?.date || labeled.iso);
     if (date && !text.toLowerCase().endsWith(date.toLowerCase())) text = `${text} · ${date}`;
@@ -312,8 +329,8 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }
             </header>
             <section className="sc-withheld" aria-labelledby="sc-withheld-title">
               <h2 id="sc-withheld-title">This page can't be shown accurately</h2>
-              <p>{sheetNote || "The pedigree is withheld. The official catalog is the place to read this horse."}</p>
-              {links ? <OfficialActions built={built} allPrimary /> : null}
+              <p>{sheetNote || "Stayblz could not build this catalog page."}</p>
+              <CatalogTrust built={built} />
             </section>
           </div>
         </div>
@@ -325,38 +342,54 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }
   const fallbackSire = pedigreeNamed ? "" : (built.header.sire || "").trim() || sire.trim() || (profile.sire || "").trim();
   const fallbackDam = pedigreeNamed ? "" : (built.header.dam || "").trim() || dam.trim() || (profile.dam || "").trim();
   const printed = (built.header.printed ?? []).map((line) => line.trim()).filter(Boolean);
+  const bookTitle = (built.header.bookTitle || "").trim();
+  const unnamedYearling = bookSheet && !!bookTitle && bookTitle !== (built.header.name || built.title).trim();
+  const sheetTitle = unnamedYearling ? bookTitle : (built.title || built.header.name);
+  const barn = bookSheet ? sheetBarn(built) : "";
+  const provenance = readProvenance(built);
+  const sourceUrl = provenance.url || sale?.sourceUrl || built.header.source.sourceUrl;
   const idLine = printed.length
     ? printed.join(" · ")
     : [[built.header.color, built.header.sex].filter(Boolean).join(" "), built.header.foaled ? `foaled ${built.header.foaled}` : ""].filter(Boolean).join(" · ");
   return (
-    <article className="sc-built" data-status={status}>
+    <article className={`sc-built${bookSheet ? " is-book" : ""}`} data-status={status}>
       <div className="sc-frame gx-glass">
         <div className="sc-paper">
-          <header className={`sc-id${built.header.breed === "QH" ? " is-qh" : ""}`}>
-            <p className="sc-sheet-mark">
-              <Brand />
-              <span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span>
-            </p>
-            {hip && built.header.breed === "QH" ? (
+          <header className={`sc-id${built.header.breed === "QH" ? " is-qh" : ""}${bookSheet ? " is-book" : ""}`}>
+            {bookSheet ? null : (
+              <p className="sc-sheet-mark">
+                <Brand />
+                <span className="sc-word">STAYBLZ<span className="sc-dot">.</span></span>
+              </p>
+            )}
+            {bookSheet ? (
+              hip ? (
+                <p className="sc-hipno sc-hip-left">
+                  <span>Hip No.</span>
+                  <strong>{hip}</strong>
+                </p>
+              ) : <p className="sc-hipno sc-hip-left" />
+            ) : hip && built.header.breed === "QH" ? (
               <p className="sc-hipno sc-hip-left">
                 <span>Hip No.</span>
                 <strong>{hip}</strong>
               </p>
             ) : <p className="sc-barn" />}
-            {hip ? (
+            {bookSheet ? null : hip ? (
               <p className="sc-hipno">
                 <span>Hip No.</span>
                 <strong>{hip}</strong>
               </p>
             ) : null}
             <p className="sc-consignor">{sale?.consignor ? `Consigned by ${sale.consignor.replace(/^Consigned by\s+/i, "")}` : ""}</p>
+            {bookSheet ? <p className="sc-barn">{barn}</p> : null}
             <div className="sc-title">
-              <h1>{built.title}</h1>
-              {built.header.bookTitle ? <p className="sc-title-book">{built.header.bookTitle}</p> : null}
+              <h1>{bookSheet ? sheetTitle : built.title}</h1>
+              {!bookSheet && built.header.bookTitle ? <p className="sc-title-book">{built.header.bookTitle}</p> : null}
             </div>
           </header>
-          {sheetNote ? <p className="sc-sheet-note" data-note="true">{sheetNote}</p> : null}
-          {plain && links ? <OfficialActions built={built} /> : null}
+          {!bookSheet && sheetNote ? <p className="sc-sheet-note" data-note="true">{sheetNote}</p> : null}
+          {siblingCatalogLabel(built) && !sheetNote.includes(siblingCatalogLabel(built)) ? <p className="sc-sheet-note" data-sibling="true">{siblingCatalogLabel(built)}</p> : null}
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
           {idLine && !(pedigreeNamed && printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
           {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
@@ -368,23 +401,34 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }
                 <p className="sc-ped-cue">Swipe sideways for the rest of the pedigree</p>
                 <div className="sc-ped" role="group" aria-label="Three-generation pedigree">
                   <div className="sc-subject">
-                    <strong>{built.header.name || built.title}</strong>
-                    {built.header.registration ? <span className="sc-reg">{built.header.registration}</span> : null}
-                    {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
+                    {bookSheet ? (
+                      <span className="sc-book-ped">
+                        {unnamedYearling ? null : <strong>{built.header.name || built.title}</strong>}
+                        {built.header.registration ? <span className="sc-reg">{built.header.registration}</span> : null}
+                        {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
+                      </span>
+                    ) : (
+                      <>
+                        {unnamedYearling ? null : <strong>{built.header.name || built.title}</strong>}
+                        {built.header.registration ? <span className="sc-reg">{built.header.registration}</span> : null}
+                        {(built.header.printed ?? []).map((line) => <span key={line}>{line}</span>)}
+                      </>
+                    )}
+                    {bookSheet ? <span className="sc-ped-leader" aria-hidden="true" /> : null}
                   </div>
-                  <Brace row="1 / span 8" col={2} />
-                  <Cell name={horse(built, "sire")} row="1 / span 4" col={3} href={profile.sire} />
-                  <Cell name={horse(built, "dam")} year={horseYear(built, "dam")} row="5 / span 4" col={3} href={profile.dam} />
-                  <Brace row="1 / span 4" col={4} />
-                  <Brace row="5 / span 4" col={4} />
-                  <Cell name={horse(built, "ss")} row="1 / span 2" col={5} />
-                  <Cell name={horse(built, "sd")} row="3 / span 2" col={5} />
-                  <Cell name={horse(built, "ds")} row="5 / span 2" col={5} />
-                  <Cell name={horse(built, "dd")} row="7 / span 2" col={5} />
-                  <Brace row="1 / span 2" col={6} />
-                  <Brace row="3 / span 2" col={6} />
-                  <Brace row="5 / span 2" col={6} />
-                  <Brace row="7 / span 2" col={6} />
+                  <Brace row="1 / span 8" col={2} curly={bookSheet} />
+                  <Cell name={horse(built, "sire")} row="1 / span 4" col={3} href={profile.sire} leaders={bookSheet} />
+                  <Cell name={horse(built, "dam")} year={horseYear(built, "dam")} row="5 / span 4" col={3} href={profile.dam} leaders={bookSheet} />
+                  <Brace row="1 / span 4" col={4} curly={bookSheet} />
+                  <Brace row="5 / span 4" col={4} curly={bookSheet} />
+                  <Cell name={horse(built, "ss")} row="1 / span 2" col={5} leaders={bookSheet} />
+                  <Cell name={horse(built, "sd")} row="3 / span 2" col={5} leaders={bookSheet} />
+                  <Cell name={horse(built, "ds")} row="5 / span 2" col={5} leaders={bookSheet} />
+                  <Cell name={horse(built, "dd")} row="7 / span 2" col={5} leaders={bookSheet} />
+                  <Brace row="1 / span 2" col={6} curly={bookSheet} />
+                  <Brace row="3 / span 2" col={6} curly={bookSheet} />
+                  <Brace row="5 / span 2" col={6} curly={bookSheet} />
+                  <Brace row="7 / span 2" col={6} curly={bookSheet} />
                   <Cell name={horse(built, "sss")} row="1 / span 1" col={7} />
                   <Cell name={horse(built, "ssd")} row="2 / span 1" col={7} />
                   <Cell name={horse(built, "sds")} row="3 / span 1" col={7} />
@@ -426,12 +470,14 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }
             );
           })}
           <ProvenanceLine
-            company={readProvenance(built).company}
-            sale={readProvenance(built).sale || sale?.sale}
-            hip={readProvenance(built).hip || hip}
+            company={provenance.company || catalogCompanyFromUrl(sourceUrl)}
+            sale={provenance.sale || sale?.sale}
+            hip={provenance.hip || hip}
             sourceDate={sheetCatalogDate(built)}
-            url={links ? readProvenance(built).url || sale?.sourceUrl || built.header.source.sourceUrl : ""}
+            url=""
+            separator={bookLine ? " - " : " · "}
           />
+          <CatalogTrust built={built} />
           <section id="catalog-sources" className="sc-sources">
             <h2>Sources</h2>
             <ol>
@@ -462,7 +508,6 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true }
             return (
               <p key={`${row.hip}-${row.sale}-${row.sourceUrl}`}>
                 {bits.join(" · ")}
-                {links && row.sourceUrl ? <>{bits.length ? " · " : ""}<a className="sc-hit" href={row.sourceUrl} target="_blank" rel="noreferrer">Source</a></> : null}
               </p>
             );
           })}
@@ -566,20 +611,15 @@ export default function StayblzCatalogRoute() {
 
   return (
     <div className="sc-page sc-built-page">
-      {built ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} /> : choose.length ? (
+      {built ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} links={false} /> : choose.length ? (
         <HorseChooser name={name} choices={choose} from={from} />
       ) : error ? (
         <CatalogGiveUp message={error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : missing ? (
         <section className="sc-lookup gx-glass">
           <h1>Sale catalog</h1>
-          <p>That catalog page isn't on file.</p>
+          <p>Stayblz could not build this catalog page.</p>
           <Link className="sc-tap" to="/auction/catalog/built">Search catalog pages</Link>
-          <div className="sc-official">
-            {THOROUGHBRED_HOUSES.map((sale) => (
-              <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
-            ))}
-          </div>
         </section>
       ) : (
         <CatalogWait slow={slow} detail={name ? `Looking up ${name}.` : ""} />

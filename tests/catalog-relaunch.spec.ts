@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const ART = "/opt/cursor/artifacts";
-const NOTE = "Black type not verified, see official catalog.";
+const NOTE = "Black type not verified.";
 const SOURCE = "https://example.test/catalogs/anonymity.pdf";
 const OTHER = "https://example.test/catalogs/other.pdf";
 
@@ -387,7 +387,8 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     const blocked = page.locator(".sc-built");
     await expect(blocked).toHaveAttribute("data-status", "blocked");
     await expect(blocked.getByRole("heading", { name: "This page can't be shown accurately" })).toBeVisible();
-    await expect(blocked.getByText("Two catalogs disagree on this page. See the official catalog.")).toBeVisible();
+    await expect(blocked.getByText("Two catalogs disagree on this page.")).toBeVisible();
+    await expect(blocked.getByText("Verify this information at your own risk.")).toBeVisible();
     await expect(blocked.getByRole("link", { name: "December Digital · Hip 659" })).toHaveCount(0);
     await expect(blocked.getByRole("link", { name: "Other sale · Hip 2" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "All auctions" })).toBeVisible();
@@ -467,12 +468,11 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await page.goto("/auction/catalog/built");
   await page.getByLabel("Horse, sire, or dam").fill("Zephyr");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages are not turned on yet" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Nothing matched" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Stayblz could not build this catalog page" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Anonymity" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Fasig-Tipton" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Fasig-Tipton" })).toHaveCount(0);
+  await expect(page.getByText("Official catalogs")).toHaveCount(0);
   await expect(page.getByText("No results")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Quarter Horse catalog pages are not turned on yet" })).toBeVisible();
   await page.getByLabel("Horse, sire, or dam").fill("Gun Runner");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("Candy Ride × Quiet Giant")).toBeVisible();
@@ -480,12 +480,13 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await expect(page.getByText(/Hip 12/)).toBeVisible();
   await page.getByLabel("Horse, sire, or dam").fill("Gunsumoke");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Heritage Place · Hip 609" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Heritage Place · Hip 610" })).toBeVisible();
+  await expect(page.getByText("Stayblz could not build this catalog page.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Heritage Place · Hip 609" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Heritage Place · Hip 610" })).toHaveCount(0);
   await expect(page.getByText("SECRET PEDIGREE")).toHaveCount(0);
   await page.goto("/auction/catalog/built?name=Conflict");
   await expect(page.locator(".sc-built")).toHaveAttribute("data-status", "blocked");
-  await expect(page.getByRole("link", { name: "Heritage Place · Hip 609" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Heritage Place · Hip 609" })).toHaveCount(0);
   await expect(page.locator(".sc-ped")).toHaveCount(0);
 
   await page.goto("/auction/catalog/hip/qh-off");

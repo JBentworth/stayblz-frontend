@@ -170,7 +170,8 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       }
       if (horse.key === "anonymity") {
         await expect(sheet.locator("strong", { hasText: "HANSEN" }).first()).toBeVisible();
-        await expect(sheet.getByRole("link", { name: /Fasig-Tipton December Digital 2026 · Hip 659/ }).first()).toBeVisible();
+        await expect(sheet.getByText(/Fasig-Tipton December Digital 2026 · Hip 659/).first()).toBeVisible();
+        await expect(sheet.getByText("Verify this information at your own risk.")).toBeVisible();
       }
       if (horse.key === "rebuilt") await expect(sheet.getByText("Chestnut mare")).toBeVisible();
       for (const phrase of horse.phrases) {

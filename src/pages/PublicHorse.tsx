@@ -18,6 +18,7 @@ import {
 } from "../share/horseLinks";
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
+import HorseCatalogPageButton from "../catalog-page/HorseCatalogPageButton";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
 import { logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
@@ -271,6 +272,13 @@ function HorseCard({
       ) : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
       <ClaimValuePanel id={horse.id} />
+      <div className="ph-follow">
+        <HorseCatalogPageButton
+          horseId={horse.id}
+          signedIn={signedIn}
+          signInTo={`/login?returnTo=${encodeURIComponent(`/h/${horse.id}`)}`}
+        />
+      </div>
       {signedIn && horse.code && <RaceFollow horse={horse} />}
     </article>
   );

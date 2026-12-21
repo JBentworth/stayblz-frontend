@@ -750,7 +750,8 @@ export type CatalogPageStatus = "ok" | "emphasis-unknown" | "blocked";
 
 export type OfficialCatalogLink = { url: string; sale: string; hip: string };
 
-export const EMPHASIS_UNKNOWN_NOTE = "Black type not verified, see official catalog.";
+export const EMPHASIS_UNKNOWN_NOTE = "Black type not verified.";
+export const CATALOG_RISK_NOTE = "Verify this information at your own risk.";
 
 /** A catalog page Stayblz built from catalog words. Sales are not part of the pedigree. */
 export type StayblzBuiltPage = {
@@ -773,6 +774,8 @@ export type StayblzBuiltPage = {
   blockedReason?: "" | "conflict" | "undated" | "shifted-index";
   official?: OfficialCatalogLink[];
   officialCatalogUrl?: string;
+  confidence?: "High" | "Medium" | "Low";
+  confidenceReason?: string;
 };
 
 export interface CatalogSearchHit {
@@ -929,7 +932,37 @@ function builtFrom(value: unknown): StayblzBuiltPage | undefined {
   const officialUrl = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url);
   if (officialUrl) page.officialCatalogUrl = officialUrl;
   if ((status === "emphasis-unknown" || page.emphasisKnown === false) && !str(page.note)) page.note = EMPHASIS_UNKNOWN_NOTE;
+  page.note = page.note.replace(/,?\s*see official catalog\.?/gi, ".").replace(/\.\./g, ".").trim();
+  const confidence = str(bag.confidence);
+  if (confidence === "High" || confidence === "Medium" || confidence === "Low") page.confidence = confidence;
+  page.confidenceReason = str(bag.confidenceReason) || undefined;
   return page;
+}
+
+/** High only for a checked own page. A sibling page is never High unless the API already scored it. */
+export function catalogConfidence(page: StayblzBuiltPage): { level: "High" | "Medium" | "Low"; reason: string } {
+  if (page.confidence === "High" || page.confidence === "Medium" || page.confidence === "Low") {
+    return { level: page.confidence, reason: page.confidenceReason || (page.confidence === "High" ? "This horse's own catalog page." : "Built from a sibling's catalog page.") };
+  }
+  if (page.identity === "exact" && page.status !== "emphasis-unknown" && page.emphasisKnown !== false) {
+    return { level: "High", reason: "This horse's own catalog page." };
+  }
+  if (page.identity === "exact") return { level: "Medium", reason: "Black type was not verified." };
+  const sibling = page.sectionSources.find((row) => /sibling|dam's page/i.test(row.relative));
+  if (sibling) return { level: "Medium", reason: "Built from a sibling's catalog page." };
+  return { level: "Low", reason: "The shared parent was not fully checked." };
+}
+
+export function siblingCatalogLabel(page: StayblzBuiltPage): string {
+  if (page.identity !== "suggested") return "";
+  if (/Built from (?:a )?sibling/i.test(page.note)) return page.note;
+  const sibling = page.sectionSources.find((row) => row.relative && !/not available/i.test(row.relative));
+  const dam = (page.header.dam || page.bracket.find((row) => row.role === "dam")?.name || "").trim();
+  const sire = (page.header.sire || page.bracket.find((row) => row.role === "sire")?.name || "").trim();
+  if (!sibling) return "";
+  const shared = /maternal|same dam|half sibling/i.test(sibling.relative) && dam ? `same dam ${dam}` : sire ? `same sire ${sire}` : dam ? `same dam ${dam}` : "";
+  const name = sibling.relative.split("·")[0]?.trim() || sibling.relative;
+  return ["Built from a sibling's catalog page", name, shared].filter(Boolean).join(": ");
 }
 
 /** The links a reader can open when Stayblz will not print the pedigree. */
@@ -1615,8 +1648,8 @@ function conflictBuilt(body: unknown): StayblzBuiltPage | undefined {
     title: conflict.name || "Catalog page",
     status: "blocked",
     blockedReason: "conflict",
-    note: "Two catalogs disagree on this page. See the official catalog.",
-    official: conflict.sources,
+    note: "Two catalogs disagree on this page.",
+    official: [],
   });
 }
 
@@ -1629,10 +1662,11 @@ export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSig
     } catch (error) {
       if (signal?.aborted) throw error;
       const timedOut = error instanceof ApiError && error.code === "timeout";
+      const missing = error instanceof ApiError && (error.status === 404 || error.details.code === "catalog_not_on_file");
       return {
         built: null,
-        missing: false,
-        error: timedOut ? "This catalog page is taking too long to open." : error instanceof Error && error.message ? error.message : "This catalog page could not be loaded.",
+        missing,
+        error: missing ? "" : timedOut ? "This catalog page is taking too long to open." : error instanceof Error && error.message ? error.message : "This catalog page could not be loaded.",
         choose: [],
       };
     }

@@ -1,0 +1,306 @@
+.hcp-launch-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.hcp-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong, var(--gx-line, rgba(15, 23, 42, 0.14)));
+  background: var(--gx-field-strong, var(--gx-surface, rgba(255, 255, 255, 0.82)));
+  color: var(--gx-ink, var(--gx-text, #0b1324));
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--gx-highlight, rgba(255, 255, 255, 0.7));
+  -webkit-backdrop-filter: var(--gx-blur, blur(16px));
+  backdrop-filter: var(--gx-blur, blur(16px));
+}
+.hcp-launch:hover { background: var(--gx-hover, rgba(15, 23, 42, 0.05)); }
+.hcp-launch:disabled { opacity: 0.6; cursor: wait; }
+.hcp-on-file {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gx-text-2, #334155);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gx-text-2, #334155) 18%, transparent);
+  flex: none;
+}
+.hcp-launch-status,
+.hcp-launch-error {
+  font-size: 0.78rem;
+  color: var(--gx-muted, #64748b);
+}
+.hcp-launch-error { color: var(--gx-danger, #e11d48); }
+
+.modal.hcp-modal {
+  width: min(980px, 100%);
+  max-width: min(980px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--gx-surface-solid, #fff);
+  color: var(--gx-ink, var(--gx-text, #0b1324));
+}
+.hcp-modal .dlg-close {
+  width: 44px;
+  height: 44px;
+}
+.hcp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--gx-line, var(--gx-border, rgba(15, 23, 42, 0.12)));
+}
+.hcp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  background: var(--gx-field-strong, #fff);
+  color: var(--gx-ink, #0b1324);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.hcp-btn:disabled { opacity: 0.6; cursor: wait; }
+.hcp-btn-primary {
+  border-color: transparent;
+  color: var(--gx-accent-ink, #fff);
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+}
+.hcp-error {
+  margin: 0;
+  padding: 8px 16px 0;
+  color: var(--gx-danger, #e11d48);
+}
+.hcp-stage {
+  overflow: auto;
+  padding: 16px;
+  background: color-mix(in srgb, var(--gx-bg, #eef2f9) 70%, #fff);
+}
+/* The printed book page is the paper. Sales history, sources, source marks, and the reading key stay off this sheet. */
+.hcp-stage .sc-built-sales,
+.hcp-stage .sc-sources,
+.hcp-stage .sc-key,
+.hcp-stage .sc-section-prov,
+.hcp-stage .sc-built sup,
+.hcp-stage .sc-ped-cue,
+.hcp-stage .sc-provenance a {
+  display: none;
+}
+.hcp-stage .sc-provenance {
+  display: block;
+}
+.hcp-stage .sc-id.is-book {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "hip consignor barn"
+    "title title title";
+  align-items: start;
+}
+.hcp-stage .sc-id.is-book .sc-hip-left {
+  display: block;
+  grid-area: hip;
+  justify-self: start;
+  text-align: left;
+}
+.hcp-stage .sc-id.is-book .sc-consignor {
+  align-self: center;
+  padding-top: 0.7em;
+}
+.hcp-stage .sc-id.is-book .sc-barn {
+  grid-area: barn;
+  justify-self: end;
+  text-align: right;
+  align-self: center;
+  font-weight: 700;
+}
+.hcp-stage .sc-built.is-book .sc-ped-leader {
+  display: none;
+}
+@media (min-width: 768px) {
+  .hcp-stage .sc-built.is-book .sc-subject,
+  .hcp-stage .sc-built.is-book .sc-cell {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    overflow: visible;
+  }
+  .hcp-stage .sc-built.is-book .sc-book-ped {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: calc(100% - 0.75em);
+  }
+  .hcp-stage .sc-built.is-book .sc-book-ped > span,
+  .hcp-stage .sc-built.is-book .sc-book-ped > strong {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .hcp-stage .sc-built.is-book .sc-ped-leader {
+    display: block;
+    flex: 1 1 0.7em;
+    min-width: 0.45em;
+    height: 0;
+    margin: 0.72em 0 0 0.28em;
+    border-bottom: 1px dotted #111;
+    align-self: flex-start;
+  }
+}
+
+@media (max-width: 767px) {
+  .modal-overlay:has(.hcp-modal) {
+    padding: 2px;
+  }
+  .modal.hcp-modal {
+    max-width: 100%;
+  }
+  .hcp-stage {
+    padding: 4px 2px;
+  }
+  .hcp-stage .sc-built .sc-paper {
+    padding: 8px 6px 10px;
+  }
+  .hcp-stage .sc-built .sc-ped-scroll {
+    overflow: visible;
+    background: none;
+    margin: 6px 0 10px;
+    padding-bottom: 0;
+  }
+  .hcp-stage .sc-built .sc-ped {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 11px;
+    line-height: 1.2;
+    grid-template-columns: 7.1rem 8px minmax(0, 1.05fr) 8px minmax(0, 1fr) 8px minmax(0, 1.12fr);
+    grid-template-rows: repeat(8, minmax(22px, auto));
+  }
+  /* The book brace is a narrow column. An 8px brace stretched down a tall phone
+     pedigree reads as a slanted divider, and the leftover subject width makes
+     later names wrap. Keep the book columns, whole names, and a readable hook. */
+  .hcp-stage .sc-built.is-book .sc-paper {
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+  .hcp-stage .sc-built.is-book .sc-ped {
+    grid-template-columns: 88px 12px 68px 12px 100px 12px minmax(80px, 1fr);
+    grid-template-rows: repeat(8, minmax(16px, auto));
+    column-gap: 0;
+  }
+  .hcp-stage .sc-built.is-book .sc-subject,
+  .hcp-stage .sc-built.is-book .sc-cell {
+    justify-content: center;
+    overflow: visible;
+  }
+  .hcp-stage .sc-built.is-book .sc-cell > span,
+  .hcp-stage .sc-built.is-book .sc-subject span,
+  .hcp-stage .sc-built.is-book .sc-subject strong {
+    white-space: nowrap;
+  }
+  .hcp-stage .sc-built.is-book .sc-brace.is-curly svg {
+    left: 1px;
+    right: 1px;
+    width: auto;
+  }
+  .hcp-stage .sc-built .sc-cell,
+  .hcp-stage .sc-built .sc-subject {
+    overflow: hidden;
+  }
+  .hcp-stage .sc-built .sc-subject {
+    padding-right: 3px;
+    line-height: 1.2;
+  }
+  .hcp-stage .sc-built .sc-subject span,
+  .hcp-stage .sc-built .sc-subject strong {
+    white-space: nowrap;
+  }
+  .hcp-stage .sc-built .sc-ped-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+  }
+  .hcp-stage .sc-built .sc-ped-line,
+  .hcp-stage .sc-built .sc-ped-horse {
+    height: auto;
+    min-height: 1.2em;
+    overflow: visible;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 900px) {
+  .hcp-stage .sc-built .sc-cell {
+    overflow: hidden;
+  }
+  .hcp-stage .sc-built .sc-ped-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+@media print {
+  @page { size: letter; margin: 0.45in; }
+  html, body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  #root,
+  .gx-ambient,
+  .gx-header,
+  .gx-sidebar,
+  .gx-tabbar,
+  .gx-footer,
+  .hcp-toolbar,
+  .hcp-error,
+  .hcp-modal .dlg-head {
+    display: none !important;
+  }
+  .modal-overlay,
+  .modal.hcp-modal,
+  .hcp-stage {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    overflow: visible !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    width: auto !important;
+    height: auto !important;
+    border: 0 !important;
+  }
+  .hcp-stage .sc-built,
+  .hcp-stage .sc-paper {
+    width: 100%;
+    max-width: none;
+    box-shadow: none;
+    background: #fff !important;
+    color: #000 !important;
+  }
+}
