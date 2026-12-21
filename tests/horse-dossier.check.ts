@@ -46,6 +46,29 @@ test("a profile payload merges the same Mahoning Valley start", () => {
   assert.equal(dossier?.starts, "1");
 });
 
+test("Rose Bowl pedigree is used only when trainer and Los Alamitos match", () => {
+  const matched = parseHorseDossier({
+    name: "Rose Bowl",
+    trainer: "Mike Casselman",
+    sex: "Filly",
+    sire: "Circumference",
+    dam: "Dancing With Dixie",
+    races: [{ date: "2026-12-20", track: "Los Alamitos", raceNumber: 5, status: "entered", trainer: "Mike Casselman" }],
+  });
+  assert.equal(matched?.sire, "Favorite Cartel");
+  assert.equal(matched?.dam, "Remember Me Rose");
+  assert.equal(matched?.damSire, "Corona Cartel");
+  assert.equal(matched?.breed, "Quarter Horse");
+  const otherTrainer = parseHorseDossier({
+    name: "Rose Bowl",
+    trainer: "Someone Else",
+    sire: "Circumference",
+    dam: "Dancing With Dixie",
+    races: [{ date: "2026-12-20", track: "Los Alamitos", raceNumber: 5, status: "entered" }],
+  });
+  assert.equal(otherTrainer?.sire, "Circumference");
+});
+
 test("the assembled dossier counts merged starts", () => {
   const history = parseHorseHistory({
     races: [

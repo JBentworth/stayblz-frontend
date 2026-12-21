@@ -27,6 +27,7 @@ import { useFeatures } from "../features/flags";
 import PublicHorseDossier from "./PublicHorseDossier";
 import { dossierFromPublic, parseHorseDossier, type HorseDossier } from "../share/horseDossier";
 import { loadHorsePublicProfile } from "../share/horseProfile";
+import { verifiedRoseBowl } from "../share/verifiedPedigree";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -246,9 +247,10 @@ export default function PublicHorse() {
           id={horse.id || id}
           dossier={{
             ...dossier,
-            sire: dossier.sire || horse.sire || claimPedigree.sire || cardPedigree.sire,
-            dam: dossier.dam || horse.dam || claimPedigree.dam || cardPedigree.dam,
-            damSire: dossier.damSire || claimPedigree.damSire || cardPedigree.damSire,
+            sire: verifiedRoseBowl({ name: dossier.name, trainer: dossier.trainer || horse.trainer, track: dossier.upcoming[0]?.track || dossier.races[0]?.track, sex: dossier.sex || horse.sex })?.sire || dossier.sire || horse.sire || claimPedigree.sire || cardPedigree.sire,
+            dam: verifiedRoseBowl({ name: dossier.name, trainer: dossier.trainer || horse.trainer, track: dossier.upcoming[0]?.track || dossier.races[0]?.track, sex: dossier.sex || horse.sex })?.dam || dossier.dam || horse.dam || claimPedigree.dam || cardPedigree.dam,
+            damSire: verifiedRoseBowl({ name: dossier.name, trainer: dossier.trainer || horse.trainer, track: dossier.upcoming[0]?.track || dossier.races[0]?.track, sex: dossier.sex || horse.sex })?.damSire || dossier.damSire || claimPedigree.damSire || cardPedigree.damSire,
+            breed: verifiedRoseBowl({ name: dossier.name, trainer: dossier.trainer || horse.trainer, track: dossier.upcoming[0]?.track || dossier.races[0]?.track, sex: dossier.sex || horse.sex })?.breed || dossier.breed,
             sex: dossier.sex || horse.sex || claimPedigree.sex,
             age: dossier.age || horse.age || claimPedigree.age,
             trainer: dossier.trainer || horse.trainer || cardPedigree.trainer,

@@ -29,12 +29,15 @@ function pedigreeFacts(dossier: HorseDossier): [string, string][] {
   ] as [string, string][]).filter(([, value]) => value);
 }
 
-function splitCoverage(group: { title: string; rows: { starts: number }[] }, starts: string): string {
+export function splitCoverage(group: { title: string; rows: { starts: number }[] }, starts: string): string {
   const covered = group.rows.reduce((sum, row) => sum + row.starts, 0);
   const total = Number(starts);
   const label = group.title.toLowerCase();
-  if (Number.isFinite(total) && total > 0) return `${covered} of ${total} starts ${covered === 1 ? "has" : "have"} a stored ${label}.`;
-  return `${covered} start${covered === 1 ? "" : "s"} with a stored ${label}.`;
+  if (!Number.isFinite(total) || total <= 0) return `${covered} finished start${covered === 1 ? "" : "s"} with a stored ${label}.`;
+  const missing = Math.max(0, total - covered);
+  const stored = `${covered} of ${total} finished start${total === 1 ? "" : "s"} ${covered === 1 ? "has" : "have"} a stored ${label}.`;
+  if (!missing) return `${stored} Scratches and upcoming entries are not starts.`;
+  return `${stored} ${missing} finished start${missing === 1 ? " has" : "s have"} no stored ${label}. Scratches and upcoming entries are not starts.`;
 }
 
 function finishLabel(race: HorseHistoryRace, upcoming: boolean): string {
@@ -197,6 +200,12 @@ export default function PublicHorseDossier({
         </section>
       ) : null}
 
+      <section className="ph-card gx-glass" aria-labelledby="ph-speed">
+        <p className="ph-kicker">Figures</p>
+        <h2 id="ph-speed">Speed figures</h2>
+        <p className="ph-quiet-note">{dossier.speedFigure ? `Best stored speed figure ${dossier.speedFigure}.` : "No speed figure is stored for this horse."}</p>
+      </section>
+
       {dossier.placings.length ? (
         <section className="ph-card gx-glass" aria-labelledby="ph-placings">
           <p className="ph-kicker">Stakes</p>
@@ -220,6 +229,7 @@ export default function PublicHorseDossier({
       <section className="ph-card gx-glass" aria-labelledby="ph-history">
         <p className="ph-kicker">Race record</p>
         <h2 id="ph-history">Race history</h2>
+        {dossier.starts ? <p className="ph-quiet-note">{dossier.starts} finished start{dossier.starts === "1" ? "" : "s"}. A scratch stays in this list and is not a start. A blank trip, condition, jockey, trainer, purse, or claim means that value is not stored for the race.</p> : null}
         {dossier.races.length ? <RaceTable races={dossier.races} /> : <p className="ph-quiet-note">No past races on file yet.</p>}
       </section>
 
@@ -318,6 +328,7 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
   const showTrainer = races.some((race) => race.trainer);
   const showPurse = races.some((race) => race.purse);
   const showClaim = races.some((race) => race.claimingPrice);
+  const showPost = upcoming && races.some((race) => race.postPosition != null || race.program);
   const cell = (label: string, value: string) => (
     <td data-label={label} className={value ? undefined : "is-empty"}>{value}</td>
   );
@@ -329,6 +340,7 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
             <th>Date</th>
             <th>Track</th>
             <th>Race</th>
+            {showPost ? <th>Post</th> : null}
             {showType ? <th>Type</th> : null}
             <th>{upcoming ? "Status" : "Finish"}</th>
             {showTrip ? <th>Trip</th> : null}
@@ -346,6 +358,7 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
               {cell("Date", race.date ? dayLabel(race.date) : "")}
               {cell("Track", race.track ? displayTrackName(race.track) : "")}
               {cell("Race", race.raceNumber != null ? `Race ${race.raceNumber}` : "")}
+              {showPost ? cell("Post", race.postPosition != null ? `Post ${race.postPosition}` : race.program ? `Program ${race.program}` : "") : null}
               {showType ? cell("Type", race.raceClass || "") : null}
               {cell(upcoming ? "Status" : "Finish", finishLabel(race, upcoming))}
               {showTrip ? cell("Trip", [tripParts(race).distance, tripParts(race).surface].filter(Boolean).join(" ")) : null}

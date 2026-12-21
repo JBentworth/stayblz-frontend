@@ -65,6 +65,8 @@ export type HorseHistoryRace = {
   purse: string;
   claimingPrice: string;
   earnings: string;
+  postPosition: number | null;
+  program: string;
   video: HorseRaceVideo | null;
 };
 
@@ -332,6 +334,8 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
     purse: moneyField(row, ["purse", "purseAmount", "purseUsd", "purse_usd"], ["purseCents", "purse_cents"]),
     claimingPrice: moneyField(row, ["claimingPrice", "claiming_price", "claim"], ["claimingPriceCents", "claiming_price_cents"]),
     earnings: moneyField(row, ["earnings", "earningsUsd", "earnings_usd"], ["earningsCents", "earnings_cents"]),
+    postPosition: num(pick(row, ["postPosition", "post_position", "barrier"])),
+    program: text(pick(row, ["program", "programNumber", "program_number"])),
     video: parseRaceVideo(row.video ?? row.replay, raceNumber),
   };
 }
@@ -429,6 +433,8 @@ function richerRace(keep: HorseHistoryRace, extra: HorseHistoryRace): HorseHisto
     purse: keep.purse || extra.purse,
     claimingPrice: keep.claimingPrice || extra.claimingPrice,
     earnings: keep.earnings || extra.earnings,
+    postPosition: keep.postPosition ?? extra.postPosition,
+    program: keep.program || extra.program,
     video: keep.video ?? extra.video,
     status: keep.status || extra.status,
   };
@@ -555,18 +561,22 @@ export function resolveHeaderStats(
   const fromRaces = finishedStarts(history);
   const window = history?.statsWindow ?? horse.statsWindow;
   const claimTop3 = claim ? claim.wins + claim.places + claim.shows : null;
+  const raceRecord = fromRaces && (career?.starts == null || career.starts === 0 || career.starts < fromRaces.starts) ? fromRaces : null;
   const starts =
     claim?.starts ??
+    raceRecord?.starts ??
     career?.starts ??
     fromRaces?.starts ??
     (window === "career" || window === "30-day" ? horse.starts : null);
   const wins =
     claim?.wins ??
+    raceRecord?.wins ??
     career?.wins ??
     fromRaces?.wins ??
     (window === "career" || window === "30-day" ? horse.wins : null);
   const places =
     (claim ? claimTop3 : null) ??
+    raceRecord?.places ??
     career?.places ??
     fromRaces?.places ??
     (window === "career" || window === "30-day" ? horse.places ?? null : null);

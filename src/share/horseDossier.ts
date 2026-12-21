@@ -4,6 +4,7 @@
  * Missing routes stay empty so the page can still assemble stored public facts.
  */
 import { displayDistance } from "./horseDisplay";
+import { verifiedRoseBowl } from "./verifiedPedigree";
 import { earningsLabel, parseHorseHistory, parseHorsePhoto, pastRaces, type HorseHistory, type HorseHistoryRace, type HorsePhoto } from "./horseHistory";
 import type { HorseSharePreview } from "./horseLinks";
 
@@ -62,6 +63,7 @@ export type HorseDossier = {
   catalog: HorseCatalogLink | null;
   produce: HorseProduceRow[];
   videoCoverageNote: string;
+  speedFigure: string;
   history: HorseHistory | null;
 };
 
@@ -98,7 +100,7 @@ export function parseHorseDossier(body: unknown): HorseDossier | null {
   const past = pastRaces(history);
   const finished = finishedStarts(past);
   const earnings = money(career.earnings);
-  return {
+  const dossier: HorseDossier = {
     name: text(root.name),
     breed: text(root.breed),
     sex: text(root.sex),
@@ -174,7 +176,29 @@ export function parseHorseDossier(body: unknown): HorseDossier | null {
       return name && href.startsWith("/") ? [{ name, year: text(item?.year), href }] : [];
     }),
     videoCoverageNote: text(root.videoCoverageNote),
+    speedFigure: text(root.speedFigure),
     history,
+  };
+  return applyVerifiedPedigree(dossier);
+}
+
+function applyVerifiedPedigree(dossier: HorseDossier): HorseDossier {
+  const race = dossier.upcoming[0] ?? dossier.races[0];
+  const verified = verifiedRoseBowl({
+    name: dossier.name,
+    trainer: dossier.trainer || race?.trainer,
+    track: race?.track,
+    sex: dossier.sex,
+  });
+  if (!verified) return dossier;
+  return {
+    ...dossier,
+    sire: verified.sire,
+    dam: verified.dam,
+    damSire: verified.damSire,
+    breed: verified.breed,
+    owner: dossier.owner || verified.owner,
+    breeder: dossier.breeder || verified.breeder,
   };
 }
 
@@ -321,7 +345,7 @@ export function dossierFromPublic(input: {
   const photos = [input.history?.photo, input.horse.photo]
     .filter((photo): photo is HorsePhoto => !!photo)
     .filter((photo, index, all) => all.findIndex((item) => item.url === photo.url) === index);
-  return {
+  const dossier: HorseDossier = {
     name: input.horse.name,
     breed: input.horse.breed,
     sex: input.claim?.sex || input.horse.sex,
@@ -358,6 +382,8 @@ export function dossierFromPublic(input: {
     catalog: null,
     produce: [],
     videoCoverageNote: input.history?.videoCoverageNote ?? "",
+    speedFigure: "",
     history: input.history,
   };
+  return applyVerifiedPedigree(dossier);
 }
