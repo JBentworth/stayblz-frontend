@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { auctionApi } from "../components/auction/api";
 import type { AuctionSale, SaleHip } from "../components/auction/types";
@@ -10,12 +10,16 @@ import MissingChips from "./MissingChips";
 import RacePicker from "./RacePicker";
 import { CreateDraftInvoice, HipScoutActions, InvoiceLines, RaceBriefDisclosure, RaceBriefView, StallionMatchCards } from "./ResultActions";
 import { readStallionMatchSession, writeStallionMatchSession } from "./sessionMatch";
-import { raceBriefingBody, raceContext, raceContextLine } from "./raceBrief";
+import { raceBriefingBody, raceContext, raceContextDate, raceContextParts, type RaceContext } from "./raceBrief";
+import StayblzBriefLoader from "./StayblzBriefLoader";
+import { formFav, type RaceDetail } from "../components/stayblz-data/formfavApi";
+import { CODES, COUNTRIES, ZONES } from "../components/stayblz-data/formfavUi";
 import {
   MISSING_WORKFLOW_COPY,
   TOOLS,
   UNCONFIGURED_COPY,
   cleanPrefill,
+  briefingHasVisibleContent,
   isMissingRoute,
   isUnconfigured,
   paymentRequired,
@@ -59,6 +63,295 @@ const FIELDS: Record<ToolId, { key: string; label: string; multiline?: boolean }
 };
 
 const briefPosts = new Map<string, Promise<AiResult | null>>();
+const briefResults = new Map<string, AiResult>();
+
+async function loadStoredRaceCard(context: RaceContext, signal: AbortSignal): Promise<RaceDetail | null> {
+  const list = await formFav.meetings(
+    {
+      from: context.raceDate,
+      to: context.raceDate,
+      codes: CODES.map((item) => item.value),
+      zones: ZONES.map((item) => item.value),
+      countries: COUNTRIES.map((item) => item.value),
+    },
+    signal,
+  );
+  const meeting = (list?.meetings ?? []).find(
+    (row) =>
+      (row.track ?? "").toLowerCase() === context.trackName.toLowerCase() &&
+      row.races.some((race) => race.number === context.raceNumber),
+  );
+  if (!meeting?.track || !meeting.raceCode || !meeting.timezone) return null;
+  return formFav.race(
+    {
+      date: context.raceDate,
+      track: meeting.slug || meeting.track,
+      race: context.raceNumber,
+      code: meeting.raceCode,
+      country: meeting.country || "us",
+      tz: meeting.timezone,
+    },
+    signal,
+  );
+}
+
+export function prefetchRaceBriefing(prefill: Record<string, string>) {
+  const context = raceContext(prefill);
+  if (!context) return;
+  const body = raceBriefingBody(context);
+  const cacheKey = JSON.stringify(body);
+  const factsKey = `facts:${cacheKey}`;
+  if (briefResults.has(cacheKey) || briefPosts.has(factsKey)) return;
+  const promise = aiApi.run("race-briefing", { ...body, factsOnly: true });
+  briefPosts.set(factsKey, promise);
+  void promise
+    .catch(() => undefined)
+    .finally(() => {
+      if (briefPosts.get(factsKey) === promise) briefPosts.delete(factsKey);
+    });
+}
+
+function factsOnlyBriefing(result: AiResult | null): boolean {
+  return Boolean(result?.factsOnly || result?.briefing?.factsOnly);
+}
+
+function briefingHeading(title: string): string {
+  return title.replace(/\s*[—–-]\s*stored-fact briefing\s*$/i, "").trim();
+}
+
+function headerBox(): DOMRect | null {
+  return document.querySelector(".gx-header")?.getBoundingClientRect() ?? null;
+}
+
+function factsStayAboveTabbar() {
+  const facts = [...document.querySelectorAll(".ai-result p, .ai-status")].find((node) => (node.textContent ?? "").includes("Showing stored race facts"));
+  const tabbar = document.querySelector(".gx-tabbar");
+  if (!facts || !tabbar) return true;
+  const tabBox = tabbar.getBoundingClientRect();
+  if (getComputedStyle(tabbar).display === "none" || tabBox.height < 2 || tabBox.top >= window.innerHeight) return true;
+  return facts.getBoundingClientRect().bottom <= tabBox.top - 4;
+}
+
+function briefingCardClear() {
+  const header = headerBox();
+  const card = document.querySelector(".ai-brief-wait:not(.is-leaving)") ?? document.querySelector(".ai-result");
+  if (!header || !card) return true;
+  const box = card.getBoundingClientRect();
+  return box.bottom > header.bottom + 24 && box.top >= header.bottom - 1;
+}
+
+function linePartlyHidden(box: DOMRect, header: DOMRect) {
+  if (box.height < 2 || box.width < 2 || box.bottom <= 0 || box.top >= header.bottom - 1) return false;
+  return !(box.top >= header.top - 0.5 && box.bottom <= header.bottom + 0.5);
+}
+
+function topClippedBriefingLine(): HTMLElement | null {
+  const header = headerBox();
+  if (!header) return null;
+  let found: HTMLElement | null = null;
+  let foundTop = Infinity;
+  for (const node of document.querySelectorAll<HTMLElement>(".gx-pagebar a, .gx-pagebar button, .ai-page h1, .ai-page h2, .ai-page h3, .ai-page p, .ai-page button, .ai-page .ai-pill")) {
+    if (node.closest(".ai-brief-wait, .ai-result")) continue;
+    const box = node.getBoundingClientRect();
+    if (!linePartlyHidden(box, header)) continue;
+    if (box.top < foundTop) {
+      found = node;
+      foundTop = box.top;
+    }
+  }
+  return found;
+}
+
+function clearBriefingClips() {
+  for (let pass = 0; pass < 6; pass += 1) {
+    const header = headerBox();
+    const line = topClippedBriefingLine();
+    if (!header || !line) return;
+    const before = window.scrollY;
+    window.scrollBy(0, line.getBoundingClientRect().top - header.bottom - 8);
+    if (factsStayAboveTabbar() && briefingCardClear() && !linePartlyHidden(line.getBoundingClientRect(), headerBox() ?? header)) continue;
+    window.scrollTo(0, before);
+    window.scrollBy(0, line.getBoundingClientRect().bottom + 1);
+    if (!factsStayAboveTabbar() || !briefingCardClear()) window.scrollTo(0, before);
+    return;
+  }
+}
+
+function settleBriefingScroll() {
+  if (!headerBox() || !document.querySelector(".ai-page")) return;
+  clearBriefingClips();
+  clearBriefingClips();
+  if (briefingRoomTop != null && !topClippedBriefingLine()) keepBriefingPlace(briefingRoomTop);
+  else if (!topClippedBriefingLine()) briefingRoomTop = briefingAnchor()?.getBoundingClientRect().top ?? briefingRoomTop;
+  hideHeaderGapPeek();
+  revealBriefingBackButton();
+}
+
+function revealBriefingBackButton() {
+  const header = headerBox();
+  const back = document.querySelector<HTMLElement>(".gx-pagebar button");
+  if (!header || !back) return;
+  const box = back.getBoundingClientRect();
+  if (box.height < 2 || box.top >= header.bottom - 1) return;
+  const before = window.scrollY;
+  window.scrollBy(0, box.top - header.bottom - 8);
+  const heading = briefingAnchor()?.getBoundingClientRect();
+  const nextHeader = headerBox();
+  if (!nextHeader || (heading && heading.top < nextHeader.bottom - 1) || !factsStayAboveTabbar() || !briefingCardClear()) {
+    window.scrollTo(0, before);
+  }
+}
+
+function hideHeaderGapPeek() {
+  const header = headerBox();
+  if (!header || header.top < 2) return;
+  const peek = [...document.querySelectorAll<HTMLElement>(".gx-pagebar a, .gx-pagebar button, .ai-page h1, .ai-page p, .ai-page button")].find((node) => {
+    if (node.closest(".ai-brief-wait, .ai-result")) return false;
+    const box = node.getBoundingClientRect();
+    return box.height > 2 && box.bottom > 1 && box.top < header.top - 1 && box.bottom > header.top;
+  });
+  if (!peek) return;
+  const before = window.scrollY;
+  const box = peek.getBoundingClientRect();
+  const hideBy = box.bottom + 1;
+  const showBy = box.top - header.bottom - 8;
+  window.scrollBy(0, Math.abs(showBy) < Math.abs(hideBy) ? showBy : hideBy);
+  const title = document.querySelector(".ai-page h1")?.getBoundingClientRect();
+  const nextHeader = headerBox();
+  const heading = briefingAnchor()?.getBoundingClientRect();
+  if (!nextHeader || (title && title.bottom > 1 && title.top < nextHeader.bottom - 1) || (heading && heading.top < nextHeader.bottom - 1) || !factsStayAboveTabbar() || !briefingCardClear()) {
+    window.scrollTo(0, before);
+    return;
+  }
+  briefingRoomTop = heading?.top ?? briefingRoomTop;
+}
+
+let briefingRoomTop: number | null = null;
+
+function clearBriefingScrollReserve() {
+  const page = document.querySelector<HTMLElement>(".ai-page");
+  if (!page) return;
+  const extra = Number.parseFloat(page.style.paddingTop) || 0;
+  if (!extra) return;
+  briefingRoomTop = null;
+  page.style.paddingTop = "";
+  window.scrollBy(0, -extra);
+}
+
+function scrollBriefingIntoView(node: HTMLElement) {
+  const headerBottom = headerBox()?.bottom ?? 0;
+  const top = node.getBoundingClientRect().top + window.scrollY - headerBottom - 12;
+  window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+  settleBriefingScroll();
+}
+
+function briefingAnchor(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".ai-result h3") ?? document.querySelector<HTMLElement>(".ai-result");
+}
+
+function keepBriefingPlace(top: number) {
+  const anchor = briefingAnchor();
+  if (!anchor) return;
+  const delta = anchor.getBoundingClientRect().top - top;
+  if (Math.abs(delta) > 0.5) window.scrollBy(0, delta);
+}
+
+function holdBriefingPlace(top: number) {
+  keepBriefingPlace(top);
+  const anchor = briefingAnchor();
+  const page = document.querySelector<HTMLElement>(".ai-page");
+  if (!anchor || !page) return;
+  const short = top - anchor.getBoundingClientRect().top;
+  if (short <= 0.5) return;
+  const current = Number.parseFloat(page.style.paddingTop) || 0;
+  page.style.paddingTop = `${current + short}px`;
+}
+
+function clearBriefingTabbar() {
+  const tabbar = document.querySelector(".gx-tabbar");
+  if (!tabbar || getComputedStyle(tabbar).display === "none") return;
+  const tabTop = tabbar.getBoundingClientRect().top;
+  if (tabTop >= window.innerHeight) return;
+  const header = headerBox();
+  const title = document.querySelector(".ai-page h1");
+  if (header && title && title.getBoundingClientRect().top < header.bottom + 4) {
+    window.scrollBy(0, title.getBoundingClientRect().top - header.bottom - 8);
+  }
+  const lines = () => [...document.querySelectorAll<HTMLElement>(".ai-result h3, .ai-brief-card, .ai-brief-order li, .ai-brief p, .ai-brief .ai-micro, .ai-brief-disclosure")];
+  const covered = () => lines().find((node) => {
+    const box = node.getBoundingClientRect();
+    const bar = tabbar.getBoundingClientRect();
+    return box.height > 2 && box.top < bar.top - 2 && box.bottom > bar.top + 2;
+  });
+  for (let pass = 0; pass < 6; pass += 1) {
+    const hit = covered();
+    if (!hit) return;
+    const before = window.scrollY;
+    const bar = tabbar.getBoundingClientRect();
+    window.scrollBy(0, hit.getBoundingClientRect().bottom - bar.top + 8);
+    const nextHeader = headerBox();
+    const nextTitle = title?.getBoundingClientRect();
+    if (nextHeader && nextTitle && nextTitle.top < nextHeader.bottom) {
+      window.scrollTo(0, before);
+      const barTop = tabbar.getBoundingClientRect().top;
+      const hitTop = hit.getBoundingClientRect().top;
+      if (hitTop < barTop) window.scrollBy(0, hitTop - barTop);
+      if (covered()) window.scrollTo(0, before);
+      return;
+    }
+  }
+}
+
+function clearBriefingHold() {
+  const page = document.querySelector<HTMLElement>(".ai-page");
+  if (page) page.style.paddingTop = "";
+}
+
+function BriefingWait({ card, compact = false, leaving = false }: { card: RaceDetail | null; compact?: boolean; leaving?: boolean }) {
+  const waitRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = waitRef.current;
+    if (!node || leaving) return;
+    scrollBriefingIntoView(node);
+    const frame = window.requestAnimationFrame(() => settleBriefingScroll());
+    const timer = window.setTimeout(() => settleBriefingScroll(), 360);
+    const onResize = () => settleBriefingScroll();
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [compact, leaving]);
+  return (
+    <>
+      <StayblzBriefLoader waitRef={waitRef} compact={compact} leaving={leaving} />
+      {card?.form ? <StoredRaceCard detail={card} /> : null}
+    </>
+  );
+}
+
+function StoredRaceCard({ detail }: { detail: RaceDetail }) {
+  const form = detail.form;
+  const facts = [form.raceName, form.distance, form.raceClass, form.condition].filter(Boolean).join(" · ");
+  const runners = form.runners.filter((runner) => runner.name).slice(0, 8);
+  return (
+    <section className="ai-brief-card-wait gx-glass" aria-label="Race card">
+      <p className="ai-micro">Race card</p>
+      {facts ? <p className="ai-copy">{facts}</p> : null}
+      {runners.length ? (
+        <ul>
+          {runners.map((runner) => (
+            <li key={`${runner.number}-${runner.name}`} className="ai-copy">
+              {[runner.number != null ? String(runner.number) : "", runner.name, runner.scratched ? "Scratched" : ""].filter(Boolean).join(" · ")}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="ai-status">These are the stored race facts. The briefing is still being prepared.</p>
+    </section>
+  );
+}
 
 function canRun(tool: ToolId, values: Record<string, string>): boolean {
   const has = (key: string) => Boolean(values[key]?.trim());
@@ -88,16 +381,18 @@ function ResultView({
   const [applied, setApplied] = useState("");
   const draft = tool === "note-to-invoice" || tool === "listing";
   const structuredBrief = tool === "race-briefing" && Boolean(result.briefing?.structured);
+  const loadingFacts = tool === "race-briefing" && Boolean(result.factsOnly || result.briefing?.factsOnly);
+  const title = result.title ? briefingHeading(result.title) : "";
 
   return (
     <section className="ai-result gx-glass" aria-live="polite">
       <div className="ai-result-top">
         <p className="ai-micro">{toolById(tool)?.label}</p>
-        <span className="ai-pill">Not checked</span>
+        {tool === "race-briefing" || loadingFacts ? null : <span className="ai-pill">Not checked</span>}
         {draft ? <span className="ai-pill">Draft</span> : null}
       </div>
-      {result.title ? <h3>{result.title}</h3> : null}
-      {tool === "stallion-match" ? <StallionMatchCards matches={result.matches} summary={result.summary} /> : !structuredBrief && result.summary ? <p className="ai-copy">{result.summary}</p> : null}
+      {title ? <h3>{title}</h3> : null}
+      {tool === "stallion-match" ? <StallionMatchCards matches={result.matches} summary={result.summary} /> : !structuredBrief && result.summary && !result.factsOnly ? <p className="ai-copy">{result.summary}</p> : null}
       {tool === "race-briefing" ? <RaceBriefView result={result} /> : null}
       {structuredBrief
         ? null
@@ -288,6 +583,10 @@ export default function ToolPanel({
       : null,
   );
   const [attempt, setAttempt] = useState(0);
+  const [storedCard, setStoredCard] = useState<RaceDetail | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const placeTop = useRef<number | null>(null);
   const seededFields = FIELDS[tool].some((field) => Boolean(prefill[field.key]?.trim()));
   const [editing, setEditing] = useState(tool === "sale-hip" || tool === "stallion-match" ? false : !seededFields || tool === "note-to-invoice" || tool === "barn-copilot");
   const autoSale = tool === "sale-hip" && Boolean(prefill.source) && Boolean(prefill.hip?.trim() || prefill.horse?.trim());
@@ -311,41 +610,154 @@ export default function ToolPanel({
     if (!briefKey) return;
     const body = JSON.parse(briefKey.slice(briefKey.indexOf(":") + 1)) as Record<string, unknown>;
     let gone = false;
+    const cacheKey = JSON.stringify(body);
+    const cached = attempt === 0 ? briefResults.get(cacheKey) : undefined;
+    if (cached) {
+      setBusy(false);
+      setError("");
+      setPending("");
+      setResult(cached);
+      setStoredCard(null);
+      return;
+    }
     setBusy(true);
+    setWriting(true);
+    setLeaving(false);
+    clearBriefingHold();
+    clearBriefingScrollReserve();
     setError("");
     setPending("");
     setResult(null);
-    const existing = briefPosts.get(briefKey);
-    const promise = existing ?? aiApi.run("race-briefing", body);
-    if (!existing) {
-      briefPosts.set(briefKey, promise);
-      window.setTimeout(() => {
-        if (briefPosts.get(briefKey) === promise) briefPosts.delete(briefKey);
-      }, 1500);
-    }
-    promise
-      .then((next) => {
-        if (gone) return;
-        if (!next) setPending("Stayblz AI returned no briefing. Nothing was added.");
-        else {
-          setResult(next);
-          usageRef.current(next.usage);
-        }
-      })
-      .catch((reason: unknown) => {
-        if (gone) return;
-        if (paymentRequired(reason)) payRef.current();
-        else if (isUnconfigured(reason)) setPending(UNCONFIGURED_COPY);
-        else if (isMissingRoute(reason)) setPending(MISSING_WORKFLOW_COPY);
-        else setError(reason instanceof Error ? reason.message : "Stayblz AI could not run.");
-      })
-      .finally(() => {
-        if (!gone) setBusy(false);
+    const factsKey = `facts:${cacheKey}`;
+    const factsPromise = briefPosts.get(factsKey) ?? aiApi.run("race-briefing", { ...body, factsOnly: true });
+    if (!briefPosts.get(factsKey)) {
+      briefPosts.set(factsKey, factsPromise);
+      void factsPromise.finally(() => {
+        if (briefPosts.get(factsKey) === factsPromise) briefPosts.delete(factsKey);
       });
+    }
+    void factsPromise
+      .then((facts) => {
+        if (gone || !facts || !briefingHasVisibleContent(facts)) return;
+        if (factsOnlyBriefing(facts)) {
+          setResult(facts);
+          return;
+        }
+        briefResults.set(cacheKey, facts);
+        setResult(facts);
+        usageRef.current(facts.usage);
+        setBusy(false);
+        setWriting(false);
+      })
+      .catch(() => undefined);
+    const startFull = () => {
+      if (gone) return;
+      const existing = briefPosts.get(briefKey);
+      const promise = existing ?? aiApi.run("race-briefing", body);
+      if (!existing) {
+        briefPosts.set(briefKey, promise);
+        void promise.finally(() => {
+          if (briefPosts.get(briefKey) === promise) briefPosts.delete(briefKey);
+        });
+      }
+      promise
+        .then((next) => {
+          if (gone) return;
+          if (!next || !briefingHasVisibleContent(next)) {
+            setResult((current) => {
+              if (!current) setPending("Stayblz AI returned no briefing. Nothing was added.");
+              return current;
+            });
+          } else {
+            briefResults.set(cacheKey, next);
+            const anchor = briefingAnchor();
+            placeTop.current = anchor ? anchor.getBoundingClientRect().top : null;
+            setLeaving(true);
+            setResult(next);
+            usageRef.current(next.usage);
+          }
+        })
+        .catch((reason: unknown) => {
+          if (gone) return;
+          if (paymentRequired(reason)) payRef.current();
+          else if (isUnconfigured(reason)) setPending(UNCONFIGURED_COPY);
+          else if (isMissingRoute(reason)) setPending(MISSING_WORKFLOW_COPY);
+          else setError(reason instanceof Error ? reason.message : "Stayblz AI could not run.");
+        })
+        .finally(() => {
+          if (!gone) {
+            setBusy(false);
+            setWriting(false);
+          }
+        });
+    };
+    void factsPromise.finally(() => {
+      if (gone) return;
+      if (briefResults.has(cacheKey)) return;
+      startFull();
+    });
     return () => {
       gone = true;
+      clearBriefingHold();
+      clearBriefingScrollReserve();
     };
-  }, [briefKey]);
+  }, [attempt, briefKey]);
+
+  useEffect(() => {
+    if (result && !factsOnlyBriefing(result)) return;
+    document.querySelector(".ai-page")?.classList.remove("is-brief-ready");
+  }, [result]);
+
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => setLeaving(false), 280);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
+
+  useLayoutEffect(() => {
+    if (placeTop.current == null || factsOnlyBriefing(result)) return;
+    document.querySelector(".ai-page")?.classList.add("is-brief-ready");
+    holdBriefingPlace(placeTop.current);
+    if (leaving) return;
+    const clipped = topClippedBriefingLine();
+    if (clipped) {
+      const header = headerBox();
+      if (header) window.scrollBy(0, clipped.getBoundingClientRect().top - header.bottom - 8);
+    } else if (placeTop.current != null) {
+      holdBriefingPlace(placeTop.current);
+    }
+    clearBriefingTabbar();
+    clearBriefingHold();
+    clearBriefingTabbar();
+    placeTop.current = null;
+  }, [result, leaving]);
+
+  useLayoutEffect(() => {
+    if (!leaving || placeTop.current == null) return;
+    let frame = 0;
+    const tick = () => {
+      if (placeTop.current != null) holdBriefingPlace(placeTop.current);
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [leaving]);
+
+  useEffect(() => {
+    if (!context || result) {
+      if (result) setStoredCard(null);
+      return;
+    }
+    const controller = new AbortController();
+    loadStoredRaceCard(context, controller.signal)
+      .then((detail) => {
+        if (!controller.signal.aborted) setStoredCard(detail);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStoredCard(null);
+      });
+    return () => controller.abort();
+  }, [result, context?.raceDate, context?.raceNumber, context?.trackName]);
 
   useEffect(() => {
     if (!autoSale || autoStarted.current || configured === false) return;
@@ -453,7 +865,7 @@ export default function ToolPanel({
       <section className="ai-card gx-glass" aria-labelledby={inDrawer ? undefined : `ai-tool-${tool}`} aria-label={inDrawer ? toolById(tool)?.label : undefined}>
         {inDrawer ? null : <p className="ai-micro">Workflow</p>}
         {inDrawer ? null : <h2 id={`ai-tool-${tool}`}>{toolById(tool)?.label}</h2>}
-        <p className="ai-copy">{toolById(tool)?.summary}</p>
+        {tool === "race-briefing" && (busy || writing || leaving || result) ? null : <p className="ai-copy">{toolById(tool)?.summary}</p>}
         {configured === false ? <p className="ai-status">{UNCONFIGURED_COPY}</p> : null}
         {tool === "listing" ? (
           <div className="ai-kind" role="group" aria-label="Draft kind">
@@ -462,7 +874,14 @@ export default function ToolPanel({
           </div>
         ) : null}
         {tool === "race-briefing" && context ? (
-          <p className="ai-copy">{raceContextLine(context)}</p>
+          <p className="ai-copy ai-brief-context">
+            {raceContextParts(context).map((part, index) => (
+              <span key={`${part}-${index}`}>
+                {index ? " · " : ""}
+                <span className={part === raceContextDate(context) ? "ai-brief-date" : undefined}>{part}</span>
+              </span>
+            ))}
+          </p>
         ) : null}
         {tool === "race-briefing" && !context ? <RacePicker onPick={setPicked} /> : null}
         {scoutHip ? (
@@ -543,9 +962,25 @@ export default function ToolPanel({
           </button>
         ) : null}
         {tool === "race-briefing" ? (
-          busy ? <p className="ai-status" role="status">Writing the race briefing…</p> : context && configured !== false && (error || pending) ? (
-            <button type="button" className="ai-quiet" onClick={() => setAttempt((value) => value + 1)}>Try again</button>
-          ) : null
+          <>
+          {(writing && factsOnlyBriefing(result)) || leaving ? (
+            <BriefingWait card={null} compact leaving={leaving} />
+          ) : busy ? (
+            <BriefingWait card={storedCard} />
+          ) : context && configured !== false && (error || pending) ? (
+            <button
+              type="button"
+              className="ai-quiet"
+              disabled={busy}
+              onClick={() => {
+                if (busy) return;
+                setAttempt((value) => value + 1);
+              }}
+            >
+              Try again
+            </button>
+          ) : null}
+          </>
         ) : (
           <button type="button" className="ai-go" disabled={!ready || busy} onClick={() => void run()}>
             {busy ? "Running…" : result ? "Run Stayblz AI again" : "Run Stayblz AI"}
@@ -554,6 +989,7 @@ export default function ToolPanel({
         {error ? <p className="ai-alert" role="alert">{error}</p> : null}
         {pending ? <p className="ai-status" role="status">{pending}</p> : null}
       </section>
+      {result?.factsOnly && !result.briefing ? <p className="ai-status" role="status">Showing stored race facts while Stayblz AI writes the full briefing</p> : null}
       {result ? <ResultView tool={tool} result={result} onApply={onApply} hip={scoutHip} saleId={scoutSale || prefill.saleId || ""} note={values.note ?? ""} /> : null}
     </div>
   );

@@ -1,5 +1,41 @@
 # Rollback
 
+## AI Race Briefing crest loading and section cards
+
+Updated 2026-12-21 on the same pull request, after merging main `e54d12d50eac7be5a169e51b70ae62c9bd51c118`. Race Briefing loading uses the Stayblz crest, staged labels, and skeleton cards. Stored facts still appear first, with a compact crest pill while the full briefing finishes. The finished briefing shows Race overview, Pace setup, Projected order, Runners, Value angles, Bet structures, Watchouts, and Model track record as separate cards. There is no schema. To take it down, revert this pull request. Main before this update is `e54d12d50eac7be5a169e51b70ae62c9bd51c118`.
+
+## AI Race Briefing finished view
+
+Updated 2026-12-21 on the same pull request. The finished Race Briefing does not show the Not checked badge. Stored early speed and class rating appear when the payload has them. On a phone, the first finished view keeps the visible briefing cards above the bottom bar. Placeholder connection names stay off, Last 20 stops at twenty figures, and post time uses Mountain Time. There is no schema. To take it down, revert this pull request.
+
+## AI Race Briefing loading heading and handoff
+
+Updated 2026-12-21 on the same pull request. While the stored facts are showing, the heading is the race name and the Not checked badge stays off. The stored-facts line stays. When the full briefing arrives, the briefing heading stays in place. Desktop loading keeps the loading card below the sticky header. There is no schema. To take it down, revert this pull request.
+
+## AI Race Briefing loading view on a phone
+
+Updated 2026-12-21 on the same pull request. While Race Briefing is open on a phone, the usage summary is one line and the loading card is brought above the bottom bar. The loading card no longer says the wait may take a while. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
+
+## AI Race Briefing stored facts while the full briefing loads
+
+Updated 2026-12-21 on the same pull request, after merging main `5007bceea0ec374e07a1257b330803ee0485073e`. Race Briefing first asks for the stored-facts view, shows those facts as soon as they arrive, and keeps a compact Stayblz AI animation visible until the full briefing replaces them. If that first call fails, the panel falls back to the waiting animation. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
+
+## AI Race Briefing readable copy and dates
+
+Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. Briefing sentences no longer say "on file". Dates show as Dec 1, 2026. Last starts are a readable line. A Breeding and family section that only repeats the runner card is left off. The sire row is labeled SIRE when no stud fee is stored. Records still print as text, each runner fact still shows once, and a stored-fact fallback is still shown as a briefing. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
+
+## AI Race Briefing runner facts shown once
+
+Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. A runner card shows each stored fact once. A run-on finish string is displayed with middle dots. Ask Stayblz AI stays off `/ai` while Race Briefing is open, so it does not cover the card. Breeding & Family still opens to the stored family lines. Records still print as text, and a stored-fact fallback is still shown as a briefing. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
+
+## AI Race Briefing stored facts and fallback
+
+Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The briefing panel now shows stored runner facts, considerations, and the Pace setup, Horse history, Trainer and jockey, and Breeding and family sections when the payload has them. Records print as text. A stored-fact fallback is shown as a briefing. The header still shows the race number once. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
+
+## AI Race Briefing header, waiting, and retry
+
+Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The Race Briefing context line shows the race number once, including when Virtual Stayblz or another entry point sends `Race 8` as the race name. While the briefing is running, the panel says it is writing the briefing. A timeout or empty answer keeps the failure on screen and offers Try again without starting a second request while one is still in flight. Breeding & Family uses a glass button instead of a native disclosure. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
+
 ## Claim Game hard filters, near misses, and phone layout
 
 Added 2026-12-21 on top of main `f836bdb01b26d2b607245f6fb386a39a3d6d6687`. When Scout Rules are active, Claim Game shows only exact matches, a match count, removable rule chips, and a collapsed near-miss list. Phone cards use the full width, and card text plus footer links stay clear of Ask Stayblz AI. Why-claim prose starts with a capital letter and hides a `$0` sale. There is no schema. To take it down, revert this pull request. Main before this update is `f836bdb01b26d2b607245f6fb386a39a3d6d6687`.

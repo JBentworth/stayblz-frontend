@@ -94,11 +94,12 @@ export default function AiDrawer() {
 
 export function AskStayblz() {
   const ai = useAi();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const hidden = /^\/(messages|team-messages)\/[^/]+$/.test(pathname) || /^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname);
+  const briefingOpen = pathname === "/ai" && new URLSearchParams(search).get("tool") === "race-briefing";
   const chatList = pathname === "/messages" || pathname === "/team-messages" || pathname.startsWith("/auctions/");
-  const compact = chatList || pathname === "/claim-game" || pathname.startsWith("/claim-game/");
-  if (hidden || ai.drawer || ai.live !== true) return null;
+  const compact = chatList || pathname === "/ai" || pathname === "/claim-game" || pathname.startsWith("/claim-game/");
+  if (hidden || briefingOpen || ai.drawer || ai.live !== true) return null;
   return (
     <button type="button" className={`ai-ask gx-glass${compact ? " is-compact" : ""}`} aria-label="Ask Stayblz AI" onClick={ai.openCopilot}>
       <StayblzAiIcon size={28} />

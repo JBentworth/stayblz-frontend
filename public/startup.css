@@ -151,6 +151,10 @@ html[data-theme="dark"] .sb-startup {
   height: 66px;
   animation: sb-stride 0.8s ease-in-out infinite;
 }
+.sb-startup-mark .sb-crest-cut {
+  stroke: #142820;
+  fill: #142820;
+}
 .sb-startup-name {
   display: block;
   font-size: 36px;

@@ -1,5 +1,7 @@
 /** Race Briefing context taken from the page. Blank fields are left off. */
 
+import { fmtDay } from "../appTime";
+
 export type RaceContext = {
   horseName: string;
   trackName: string;
@@ -55,8 +57,31 @@ export function raceBriefingBody(context: RaceContext): Record<string, unknown> 
   return body;
 }
 
+function numberedRace(raceNumber: number): string {
+  return `Race ${raceNumber}`;
+}
+
+/** True when the stored race name is blank or only repeats the race number. */
+export function isBareRaceNumber(name: string, raceNumber: number): boolean {
+  const trimmed = name.trim();
+  if (!trimmed) return true;
+  const n = String(raceNumber);
+  return new RegExp(`^(?:race\\s*#?\\s*|r\\s*)?${n}$`, "i").test(trimmed);
+}
+
+export function raceContextParts(context: RaceContext): string[] {
+  const numbered = numberedRace(context.raceNumber);
+  const raceLabel = isBareRaceNumber(context.raceName, context.raceNumber) ? numbered : context.raceName.trim();
+  const parts = [context.horseName, raceLabel, context.trackName];
+  if (raceLabel !== numbered) parts.push(numbered);
+  parts.push(fmtDay(context.raceDate) || context.raceDate);
+  return parts.filter(Boolean);
+}
+
+export function raceContextDate(context: RaceContext): string {
+  return fmtDay(context.raceDate) || context.raceDate;
+}
+
 export function raceContextLine(context: RaceContext): string {
-  const race = context.raceName || `Race ${context.raceNumber}`;
-  const horse = context.horseName ? `${context.horseName} · ` : "";
-  return `${horse}${race} · ${context.trackName} · Race ${context.raceNumber} · ${context.raceDate}`;
+  return raceContextParts(context).join(" · ");
 }

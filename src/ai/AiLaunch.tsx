@@ -1,7 +1,8 @@
 import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAiOptional } from "./context";
-import { aiHref, cleanPrefill, type AiResult, type ToolId } from "./contract";
+import { aiHref, cleanPrefill, hasSuite, type AiResult, type ToolId } from "./contract";
+import { prefetchRaceBriefing } from "./ToolPanel";
 import StayblzAiIcon from "./StayblzAiIcon";
 
 export default function AiLaunch({
@@ -55,7 +56,9 @@ export default function AiLaunch({
       onPointerDown={stop}
       onClick={(event) => {
         stop(event);
-        ai.openTool(tool, cleanPrefill(prefill), onApply);
+        const next = cleanPrefill(prefill);
+        if (tool === "race-briefing" && hasSuite(ai.status)) prefetchRaceBriefing(next);
+        ai.openTool(tool, next, onApply);
       }}
     >
       {mark}

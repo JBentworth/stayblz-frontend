@@ -31,7 +31,7 @@ export default function AiPage() {
   }
 
   return (
-    <div className="ai-page">
+    <div className={`ai-page${selected === "race-briefing" ? " is-briefing" : ""}`}>
       <header className="ai-head">
         <p className="ai-micro">Stayblz</p>
         <div className="ai-title-row">
@@ -61,7 +61,7 @@ export default function AiPage() {
       ) : null}
       {entitled && status ? (
         <>
-          <UsageMeter status={status} usage={ai.usage} usageState={ai.usageState} />
+          <UsageMeter status={status} usage={ai.usage} usageState={ai.usageState} compact={selected === "race-briefing"} />
           {selected ? (
             <>
               <button type="button" className="ai-quiet" onClick={() => setParams({}, { replace: true })}>All Stayblz AI tools</button>

@@ -295,7 +295,6 @@ function VirtualHorseList({
                 label="AI Race Briefing"
                 prefill={{
                   horse: h.name,
-                  race: h.race?.nextEntry?.raceNumber ? `Race ${h.race.nextEntry.raceNumber}` : "",
                   raceNumber: h.race?.nextEntry?.raceNumber != null ? String(h.race.nextEntry.raceNumber) : "",
                   track: h.race?.nextEntry?.track ?? "",
                   date: h.race?.nextEntry?.date ?? "",

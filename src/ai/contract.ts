@@ -111,6 +111,7 @@ export type AiResult = {
   race: RaceBrief | null;
   briefing: StructuredRaceBriefing | null;
   usage: AiUsage | null;
+  factsOnly: boolean;
 };
 
 export const HUB_TOOLS = ["note-to-invoice", "barn-copilot", "sale-hip", "stallion-match"] as const;
@@ -433,7 +434,16 @@ export function parseResult(value: unknown): AiResult | null {
   const briefing = parseStructuredBriefing(root);
   const usage = parseUsage(root.usage ?? obj.usage);
   if (!title && !summary && !sections.length && !bullets.length && !lines.length && !warnings.length && !matches.length && !actions.length && !race && !briefing?.structured) return null;
-  return { title, summary, sections, bullets, lines, warnings, matches, actions, race, briefing, usage };
+  const factsOnly = root.factsOnly === true || obj.factsOnly === true || root.facts_only === true || obj.facts_only === true || briefing?.factsOnly === true;
+  return { title, summary, sections, bullets, lines, warnings, matches, actions, race, briefing, usage, factsOnly };
+}
+
+/** A race briefing must show a draft, not an empty card with only the disclosure. */
+export function briefingHasVisibleContent(result: AiResult): boolean {
+  if (result.briefing?.structured) return true;
+  if (result.title || result.summary || result.sections.length || result.bullets.length || result.warnings.length) return true;
+  const race = result.race;
+  return Boolean(race && (race.pending || race.paceScenario || race.keyContenders.length || race.valueAngles.length || race.watchouts.length));
 }
 
 export function resultText(result: AiResult): string {
