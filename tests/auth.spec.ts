@@ -355,11 +355,22 @@ test("failed logout reports the error and does not pretend the cookie session en
   await page.route("**/api/auth/logout", (route) =>
     route.fulfill({ json: { ok: true } }),
   );
+  // What the dashboard keeps for this person must not wait here for the next one on the same computer.
+  await page.evaluate(() => {
+    sessionStorage.setItem("stayblz.load.overview-horses", '{"horses":[]}');
+    localStorage.setItem("stayblz.signature", "data:image/png;base64,AA==");
+  });
   await page.getByRole("button", { name: "Log out", exact: true }).first().click();
   await sure.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Log in", exact: true }),
   ).toBeVisible();
+  expect(
+    await page.evaluate(() => [
+      Object.keys(sessionStorage).filter((key) => key.startsWith("stayblz.load.")).length,
+      localStorage.getItem("stayblz.signature"),
+    ]),
+  ).toEqual([0, null]);
 });
 
 test("unauthorized email keeps the signup draft and never shows a sent-email screen", async ({ page }) => {

@@ -125,10 +125,69 @@ const blockedPage = {
   pedigree: { subject: "Anonymity", sire: { name: "Secret Sire" }, dam: { name: "Secret Dam" } },
 };
 
+const firesBracket = [
+  { role: "sire", name: "KVN Corona SI 95", year: "" },
+  { role: "dam", name: "Fires Relentless SI 102", year: "2018" },
+  { role: "ss", name: "Corona Cartel SI 97", year: "" },
+  { role: "sd", name: "Executive Looks SI 113", year: "" },
+  { role: "ds", name: "Hes Relentless SI 107", year: "" },
+  { role: "dd", name: "Separate Fire SI 96", year: "" },
+  { role: "sss", name: "Holland Ease SI 109", year: "" },
+  { role: "ssd", name: "Corona Chick SI 113", year: "" },
+  { role: "sds", name: "Executive Menace SI 105", year: "" },
+  { role: "sdd", name: "Sticky N Picky SI 108", year: "" },
+  { role: "dss", name: "One Famous Eagle SI 101", year: "" },
+  { role: "dsd", name: "This Dreams Flying SI 91", year: "" },
+  { role: "dds", name: "Walk Thru Fire SI 92", year: "" },
+  { role: "ddd", name: "Septacular SI 93", year: "" },
+];
+
+function damSection(id: string, label: string, text: string) {
+  return {
+    id,
+    label,
+    text,
+    lines: [{ text, caps: false, kind: "lead" as const, spans: [{ text, bold: false, italic: false }] }],
+    missing: "",
+    asOf: "",
+    source: { sourceUrl: SOURCE, fetchedAt: "2026-12-15T17:45:17.044Z", from: "Fires Corona Z", citation: "Heritage Place Quarter Horse Yearling Sale · Hip 72" },
+  };
+}
+
+const firesPage = {
+  identity: "exact",
+  note: "",
+  title: "Fires Corona Z",
+  status: "ok",
+  emphasisKnown: true,
+  chargeable: false,
+  header: {
+    name: "Fires Corona Z",
+    sex: "filly",
+    color: "Gray",
+    foaled: "2023",
+    printed: [],
+    bookTitle: "February 3, 2023 Gray Filly",
+    registration: "",
+    breed: "QH",
+    source: { sourceUrl: SOURCE, fetchedAt: "2026-12-15T17:45:17.044Z", from: "", citation: "Heritage Place Quarter Horse Yearling Sale · Hip 72" },
+  },
+  bracket: firesBracket,
+  sections: [
+    damSection("dam-1", "1st dam", "Fires Relentless SI 102, by Hes Relentless. 3 wins at 3, $55,841."),
+    damSection("dam-2", "2nd dam", "SEPARATE FIRE SI 96, by Walk Thru Fire."),
+    damSection("dam-4", "4th dam", "Easy Secret SI 80, by Easy Jet."),
+  ],
+  sectionSources: [],
+  sales: [],
+  hip: "72",
+};
+
 const pages: Record<string, unknown> = {
   "ok-hip": okPage,
   "plain-hip": plainPage,
   "blocked-hip": blockedPage,
+  "fires-hip": firesPage,
 };
 
 async function install(page: Page) {
@@ -443,5 +502,50 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `hip ${width}`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("a Quarter Horse pedigree stays on its bracket arms", async ({ page }) => {
+  await install(page);
+  for (const width of [390, 1280, 1440] as const) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    await page.goto("/auction/catalog/hip/fires-hip");
+    const sheet = page.locator(".sc-built");
+    await expect(sheet.getByRole("heading", { name: "Fires Corona Z", exact: true })).toBeVisible();
+    await expect(sheet.locator(".sc-title-book")).toHaveText("February 3, 2023 Gray Filly");
+    await expect(sheet.getByRole("heading", { name: "4th dam" })).toHaveCount(1);
+    await expect(sheet.getByRole("heading", { name: "1st dam" }).locator("xpath=following-sibling::p[1]")).not.toHaveText("Fires Corona Z");
+    const aligned = await sheet.locator(".sc-ped").evaluate((chart) => {
+      const box = chart.getBoundingClientRect();
+      const subject = chart.querySelector(".sc-subject strong");
+      const subjectBox = subject?.getBoundingClientRect();
+      const subjectGap = subjectBox ? Math.abs(subjectBox.top + subjectBox.height / 2 - (box.top + box.height / 2)) : 99;
+      const cells = [...chart.querySelectorAll(".sc-cell")].map((cell) => {
+        const cellBox = cell.getBoundingClientRect();
+        const kids = [...cell.children].map((child) => child.getBoundingClientRect());
+        const textBox = kids.length
+          ? { top: Math.min(...kids.map((kid) => kid.top)), bottom: Math.max(...kids.map((kid) => kid.bottom)), left: Math.min(...kids.map((kid) => kid.left)), right: Math.max(...kids.map((kid) => kid.right)) }
+          : null;
+        const outside = textBox ? textBox.right > box.right + 1 || textBox.left < box.left - 1 : false;
+        const gap = textBox ? Math.abs((textBox.top + textBox.bottom) / 2 - (cellBox.top + cellBox.height / 2)) : 0;
+        return { empty: cell.getAttribute("data-empty") === "true", gap, outside };
+      });
+      return {
+        subjectGap,
+        named: cells.filter((cell) => !cell.empty).length,
+        worst: Math.max(0, ...cells.filter((cell) => !cell.empty).map((cell) => cell.gap)),
+        outside: cells.some((cell) => cell.outside),
+        chartRight: box.right,
+        view: document.documentElement.clientWidth,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect(aligned.named, `${width} names`).toBe(14);
+    expect(aligned.subjectGap, `${width} subject`).toBeLessThan(10);
+    expect(aligned.worst, `${width} arms`).toBeLessThan(8);
+    expect(aligned.outside, `${width} clip`).toBe(false);
+    expect(aligned.chartRight, `${width} chart`).toBeLessThanOrEqual(aligned.view + 1);
+    expect(aligned.overflow, `${width} overflow`).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: `${ART}/qh-pedigree-${width}.png`, fullPage: false, animations: "disabled" });
   }
 });

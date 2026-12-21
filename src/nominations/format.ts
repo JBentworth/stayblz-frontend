@@ -8,8 +8,14 @@ export function horseLabel(item: Pick<ScheduleItem, "horseName" | "expectedFoal"
 }
 
 export function moneyCents(cents: number | null): string {
-  if (cents === null) return "Amount not stated";
+  if (cents === null) return "Amount not listed";
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
+
+/** Calendar day from an API date or timestamp. */
+export function calendarDay(value: string | null | undefined): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(value ?? "");
+  return match ? match[1] : null;
 }
 
 export function dayLabel(iso: string | null, empty = "Due date not stated"): string {
@@ -135,11 +141,11 @@ const BASIS: Record<string, string> = {
   postmark: "Postmark",
   received: "Received by",
   postmark_or_walk_in: "Postmark or walk-in",
-  unknown: "Basis not stated",
+  unknown: "Basis not listed",
 };
 
 export function basisLabel(basis: string): string {
-  return BASIS[basis] || (basis ? basis.replaceAll("_", " ") : "Basis not stated");
+  return BASIS[basis] || (basis ? basis.replaceAll("_", " ") : "Basis not listed");
 }
 
 export function graceLabel(days: number | null, note: string): string {
@@ -284,11 +290,12 @@ export type TimelineRow<T> = { marker: "today" } | { marker: "step"; step: T };
 
 /** Today sits between steps before today and steps on or after today. */
 export function timelineWithToday<T extends { on: string | null; kind: EventKind }>(steps: T[], today: string): TimelineRow<T>[] {
-  const ordered = orderTimeline(steps);
+  const ordered = orderTimeline(steps.map((step) => ({ ...step, on: calendarDay(step.on) })));
   const rows: TimelineRow<T>[] = [];
   let marked = false;
   for (const step of ordered) {
-    if (!marked && (!step.on || step.on >= today)) {
+    const day = calendarDay(step.on);
+    if (!marked && (!day || day >= today)) {
       rows.push({ marker: "today" });
       marked = true;
     }

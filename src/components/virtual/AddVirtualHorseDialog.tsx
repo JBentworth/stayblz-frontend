@@ -1,3 +1,4 @@
+import { fmtDay } from "../../appTime";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../../api";
 import { formFav, type HorseRow, type IndexCode, type OlderHorse } from "../stayblz-data/formfavApi";
@@ -153,7 +154,7 @@ function StayblzSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: Public
 
 const CODE_LABEL: Record<IndexCode, string> = { gallops: "Gallops", harness: "Harness" };
 const COUNTRY_LABEL: Record<string, string> = { us: "United States", ca: "Canada" };
-const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const shortDay = (iso: string) => fmtDay(iso, { month: "short", day: "numeric" });
 
 /**
  * US and Canada race data (FormFav race cards, about the last 30 days and the next 1–2), the same race horses as
