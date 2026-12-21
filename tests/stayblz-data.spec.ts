@@ -468,9 +468,11 @@ test("FormFav day range: several days or a single day", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "To", exact: true })).toHaveAttribute("max", [shift(today(), 7), shift(from, 6)].sort()[0]);
 
   await page.getByRole("button", { name: "Single day" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "3 meetings" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Single day" })).toHaveCount(0);
   await expect.poll(() => requests.at(-1)).toBe(`/api/stayblz-data/formfav/meetings?from=${from}&to=${from}&${ALL}`);
+  await expect(page.locator(".sd-ff-day")).toHaveCount(1);
+  await expect(page.locator(".sd-ff-day-count")).toHaveText("3 meetings");
+  await expect(page.locator(".sd-count")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Single day" })).toHaveCount(0);
 
   // A range longer than 7 days from the address falls back to a single day.
   await page.goto(`/stayblz-data?from=${shift(today(), -20)}&to=${today()}`);
@@ -637,7 +639,8 @@ test("FormFav tab fits a phone screen", async ({ page, browser, baseURL }) => {
     // Choosing a day and Single day still work.
     await tab.getByRole("button", { name: "Single day" }).click();
     await expect(tab.getByRole("button", { name: "Single day" })).toHaveCount(0);
-    await expect(tab.getByRole("status").filter({ hasText: "3 meetings" })).toBeVisible();
+    await expect(tab.locator(".sd-ff-day")).toHaveCount(1);
+    await expect(tab.locator(".sd-ff-day-count")).toHaveText("3 meetings");
     const day = shift(today(), 1);
     await from.fill(day);
     await expect.poll(() => requests.at(-1), `${width}px`).toBe(`/api/stayblz-data/formfav/meetings?from=${day}&to=${day}&${ALL}`);
@@ -854,6 +857,15 @@ test("Results lists the recent week, shows the winner, and opens that race on it
     await page.setViewportSize({ width, height: 900 });
     expect(await overflow(), `results ${width}`).toBeLessThanOrEqual(0);
   }
+  await page.setViewportSize({ width: 768, height: 900 });
+  const cardRight = () =>
+    page.locator(".sd-ff-meeting").evaluateAll((cards) => Math.max(0, ...cards.map((card) => card.getBoundingClientRect().right)));
+  expect(await cardRight(), "results cards stay full width at 768").toBeGreaterThan(740);
+  await page.getByRole("button", { name: "Entries", exact: true }).click();
+  await expect(page.locator(".sd-ff-meeting").first()).toBeVisible();
+  expect(await cardRight(), "entries cards stay full width at 768").toBeGreaterThan(740);
+  await page.getByRole("button", { name: "Results", exact: true }).click();
+  await expect(page.locator(".sd-ff-meeting").first()).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("switch", { name: "Dark mode" }).click();
   await expect(page.locator(".gx-shell")).toHaveAttribute("data-theme", "dark");
@@ -882,7 +894,10 @@ test("Results lists the recent week, shows the winner, and opens that race on it
     await page.setViewportSize({ width, height: 844 });
     const card = dialog.locator(".sd-result-cards li").filter({ hasText: "Bellarata" });
     await expect(card).toBeVisible();
+    await expect(card).toContainText("Jockey");
     await expect(card).toContainText("Jett Newman");
+    await expect(card).toContainText("Margin");
+    await expect(card).toContainText("0.0");
     await expect(card).toContainText("$2.60");
     const box = await card.boundingBox();
     const sheet = await dialog.boundingBox();

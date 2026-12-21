@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Icon, Skeletons } from "../components/community/ui";
 import "../components/stayblz-data/stayblz-data.css";
@@ -17,6 +17,50 @@ export default function StayblzData() {
   // Older links: ?tab=formfav&ff=stats → Stats; ?tab=races / formfav → Meeting.
   const raw = params.get("tab");
   const tab: Tab = raw === "horses" ? "horses" : raw === "stats" || params.get("ff") === "stats" ? "stats" : "meeting";
+
+  // Between tablet widths the Ask button sits on the right edge of a full-width card.
+  // Hide it only while it would cover a control or text. The page itself stays full width.
+  useEffect(() => {
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      const ask = document.querySelector<HTMLElement>(".ai-ask");
+      if (!ask) return;
+      const width = window.innerWidth;
+      if (width < 600 || width > 980) {
+        ask.classList.remove("is-clear");
+        return;
+      }
+      // Measure the laid-out button even while it is hidden, so a check does not flash it back on.
+      const box = ask.getBoundingClientRect();
+      const nodes = document.querySelectorAll<HTMLElement>(".cm.sd button, .cm.sd a, .cm.sd input, .cm.sd .sd-winner, .cm.sd .sd-time, .cm.sd .sd-title, .cm.sd .sd-facts");
+      let hit = false;
+      for (const node of nodes) {
+        const rect = node.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        if (box.left < rect.right && box.right > rect.left && box.top < rect.bottom && box.bottom > rect.top) {
+          hit = true;
+          break;
+        }
+      }
+      ask.classList.toggle("is-clear", hit);
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(sync);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      observer.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+      document.querySelector(".ai-ask")?.classList.remove("is-clear");
+    };
+  }, []);
 
   const show = (next: Tab) => {
     const p = new URLSearchParams(params);

@@ -222,9 +222,18 @@ export function RaceDialog({
                             <RunnerClaimTag race={form} runner={runnerPrice(p)} />
                           </span>
                           <small>
-                            {person("jockey", p.jockey)}
-                            {p.margin ? ` · ${p.margin}` : ""}
-                            {p.startingPrice !== null ? ` · $${p.startingPrice.toFixed(2)}` : ""}
+                            {p.jockey ? (
+                              <>
+                                <span className="sd-result-k">Jockey</span> {person("jockey", p.jockey)}
+                              </>
+                            ) : null}
+                            {p.margin ? (
+                              <>
+                                {p.jockey ? " · " : ""}
+                                <span className="sd-result-k">Margin</span> {p.margin}
+                              </>
+                            ) : null}
+                            {p.startingPrice !== null ? `${p.jockey || p.margin ? " · " : ""}$${p.startingPrice.toFixed(2)}` : ""}
                           </small>
                         </div>
                       </li>

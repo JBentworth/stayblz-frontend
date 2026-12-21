@@ -80,6 +80,10 @@
 .sd-result-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sd-result-who .sd-runner, .sd-result-who strong { font-weight: 750; overflow-wrap: anywhere; }
 .sd-result-who small { color: var(--gx-muted); font-size: 0.78rem; overflow-wrap: anywhere; }
+.sd-result-who small .sd-result-k { font-weight: 700; letter-spacing: 0.04em; }
+@media (max-width: 430px) {
+  .sd-result-who small { white-space: nowrap; }
+}
 .sd-result-who .cm-link { min-height: 0; }
 @media (max-width: 560px) {
   .sd-result-table { display: none; }
@@ -115,17 +119,15 @@
 .sd-ff-toolbar .cm-seg { min-width: 0; }
 .sd-ff-grid { align-items: start; }
 .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 148px); }
-@media (max-width: 900px) {
+@media (max-width: 980px) {
   /* Last race rows and briefing buttons can scroll above the Ask Stayblz AI button. */
   .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 176px); }
   .sd-ff-race { scroll-margin-bottom: calc(var(--gx-tabbar-space, 0px) + 72px); }
   /* Footer links on this page only. A separate selector from the layout padding in PR #214. */
   .gx-shell:has(.cm.sd) .gx-footer { padding-bottom: 68px; }
 }
-@media (min-width: 600px) and (max-width: 980px) {
-  /* Keep the right-hand meeting card clear of Ask Stayblz AI. */
-  .cm.sd { padding-right: 188px; }
-}
+/* Set while the Ask button would cover a control or text on this page. */
+.gx-shell:has(.cm.sd) .ai-ask.is-clear { visibility: hidden; pointer-events: none; }
 .sd-num { font-variant-numeric: tabular-nums; }
 .sd-micro {
   margin: 0;
