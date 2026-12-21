@@ -10,8 +10,7 @@
 }
 @media (max-width: 880px) {
   .cg-page {
-    padding-right: 56px;
-    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 88px + env(safe-area-inset-bottom, 0px));
   }
   .cg-scout-hint,
   .cg-scout-hint-actions,
@@ -19,8 +18,37 @@
   .cg-scout-reset,
   .cg-scout-panel,
   .cg-scout-field,
-  .cg-scout-pills {
-    scroll-margin-bottom: calc(var(--gx-tabbar-space, 86px) + 64px);
+  .cg-scout-pills,
+  .cg-pick,
+  .cg-target,
+  .cg-why-copy,
+  .cg-pick-actions,
+  .cg-watch,
+  .cg-claim-pill,
+  .cg-rule-chip,
+  .cg-near-toggle,
+  .cg-active-rules,
+  .cg-match-count {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 86px) + 72px);
+  }
+  /* Full-width cards; keep text and controls left of the compact Ask Stayblz AI button. */
+  .cg-pick,
+  .cg-target,
+  .cg-empty,
+  .cg-scout-bar,
+  .cg-scout-panel,
+  .cg-scout-hint,
+  .cg-active-rules,
+  .cg-near-toggle {
+    padding-right: 60px;
+  }
+  .gx-shell:has(.cg-page) .gx-footer-links {
+    padding-right: 60px;
+    padding-bottom: 12px;
+  }
+  .gx-shell:has(.cg-page) .ai-ask.is-compact {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
   }
 }
 .cg-head { display: grid; gap: 6px; min-width: 0; }
@@ -691,17 +719,21 @@
 .cg-pick-meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.45em;
+  align-items: center;
+  gap: 6px;
 }
 .cg-pick-sex,
 .cg-pick-age {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface-strong) 78%, transparent);
   white-space: nowrap;
-}
-.cg-pick-age::before {
-  content: "·";
-  margin-right: 0.45em;
-  color: var(--gx-muted);
+  line-height: 1.2;
 }
 .cg-pick-strip {
   position: relative;
@@ -1108,6 +1140,61 @@
 .cg-pick.is-closest {
   border-color: color-mix(in srgb, var(--gx-border-strong) 80%, var(--gx-muted));
 }
+.cg-active-rules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 18px;
+  border: 1px solid var(--gx-border);
+}
+.cg-match-count {
+  margin: 0;
+  flex: 1 1 140px;
+  color: var(--gx-text);
+  font-weight: 700;
+}
+.cg-rule-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.cg-rule-chip,
+.cg-near-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  background: color-mix(in srgb, var(--gx-surface-strong) 82%, transparent);
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.cg-near-misses {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.cg-near-toggle {
+  width: fit-content;
+  max-width: 100%;
+}
+.cg-empty .cg-go {
+  justify-self: start;
+}
 @media (prefers-reduced-motion: reduce) {
   .cg-scout-panel { animation: none; }
 }
@@ -1115,4 +1202,18 @@
   .cg-pick-list { grid-template-columns: 1fr 1fr; }
   .cg-pick-top { grid-template-columns: auto minmax(0, 1fr); }
   .cg-claim-pill { grid-column: 2; }
+}
+@media (max-width: 880px) {
+  /* These paddings sit after the component rules so cards stay full width
+     while text and controls remain left of Ask Stayblz AI. */
+  .cg-pick,
+  .cg-target,
+  .cg-empty,
+  .cg-scout-bar,
+  .cg-scout-panel,
+  .cg-scout-hint,
+  .cg-active-rules,
+  .cg-near-toggle {
+    padding-right: 60px;
+  }
 }

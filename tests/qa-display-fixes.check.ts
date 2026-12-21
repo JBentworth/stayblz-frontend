@@ -4,7 +4,7 @@ import { dedupeCalendarItems, dedupeScheduleItems, stakeNameKey } from "../src/n
 import type { ScheduleItem } from "../src/nominations/api.ts";
 import type { CalItem } from "../src/nominations/MonthBoard.tsx";
 import { photoCreditName, preferredStallionPhotoUrl, cspSafeImage } from "../src/components/stallions/photo.ts";
-import { whyPillsFor } from "../src/claim-game/picks.ts";
+import { parseWeeklyPicks, scoutProse, sentenceCaseProse, whyPillsFor } from "../src/claim-game/picks.ts";
 import { parseEntry, valueChips } from "../src/claim-game/parse.ts";
 
 const cal = (partial: Partial<CalItem> & Pick<CalItem, "key" | "title" | "detail" | "dueOn">): CalItem => ({
@@ -152,4 +152,36 @@ test("claim pills and sale chips omit a $0 past sale", () => {
   assert.equal(whyPillsFor(entry!).includes("Sold $0"), false);
   assert.equal(whyPillsFor(entry!).includes("Dam black type"), true);
   assert.equal(valueChips(entry!).some((chip) => chip.label.startsWith("Sale")), false);
+});
+
+test("why-claim prose capitalizes sentences and hides a $0 sale", () => {
+  assert.equal(
+    sentenceCaseProse("the dam has a black-type record. a past auction sale was $0. the start is at Belmont Park."),
+    "The dam has a black-type record. The start is at Belmont Park.",
+  );
+  const entry = parseEntry({
+    id: "entry-zero-prose",
+    horseName: "Zero Sale",
+    whySummary: "the horse earned 3× the tag. a past auction sale was $0.",
+    salePriceUsd: 0,
+  });
+  assert.ok(entry);
+  const prose = scoutProse(entry!);
+  assert.equal(prose.some((line) => /\$0/.test(line)), false);
+  assert.equal(prose.some((line) => /^The horse earned/.test(line)), true);
+});
+
+test("weekly picks read generatedAt, exactMatchCount, and missing nearMisses", () => {
+  const parsed = parseWeeklyPicks(
+    {
+      generatedAt: "2026-12-21T14:00:00.000Z",
+      exactMatchCount: 1,
+      picks: [{ id: "exact-1", horseName: "Exact Prospect", matchType: "exact" }],
+    },
+    parseEntry,
+  );
+  assert.ok(parsed);
+  assert.equal(parsed!.updatedAt, "2026-12-21T14:00:00.000Z");
+  assert.equal(parsed!.exactCount, 1);
+  assert.deepEqual(parsed!.nearMisses, []);
 });
