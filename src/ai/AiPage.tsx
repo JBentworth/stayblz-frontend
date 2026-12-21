@@ -53,6 +53,7 @@ export default function AiPage() {
         <section className="ai-card gx-glass" role="alert">
           <h2>Stayblz AI didn't open</h2>
           <p className="ai-copy">{ai.error || "Stayblz AI could not be opened."}</p>
+          <button type="button" className="ai-quiet" onClick={ai.reload}>Try again</button>
         </section>
       ) : null}
       {ai.phase === "ready" && status && !entitled && !showPending ? (

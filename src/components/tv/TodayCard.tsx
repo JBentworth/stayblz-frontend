@@ -396,16 +396,26 @@ function TrackEntries({
     let live = true;
     setDetail(null);
     setDetailError(false);
+    const timer = window.setTimeout(() => {
+      if (live) setDetailError(true);
+    }, 8_000);
     formFav
       .race(where)
       .then((body) => {
-        if (live) setDetail(body);
+        if (live) {
+          window.clearTimeout(timer);
+          setDetail(body);
+        }
       })
       .catch(() => {
-        if (live) setDetailError(true);
+        if (live) {
+          window.clearTimeout(timer);
+          setDetailError(true);
+        }
       });
     return () => {
       live = false;
+      window.clearTimeout(timer);
     };
   }, [where?.date, where?.track, where?.race, where?.code, where?.country, where?.tz]);
 
@@ -526,10 +536,11 @@ function TrackEntries({
                 })
               : (
                 <li className="tvg-today-empty">
-                  {detailError ? "This race card is not available right now." : meeting ? "Loading runners…" : null}
+                  {detailError ? "This race card is not available right now." : detail ? "No runners on this card yet." : "Loading runners…"}
                 </li>
               )}
           </ol>
+
 
           <div className="tvg-today-actions">
             {where ? (

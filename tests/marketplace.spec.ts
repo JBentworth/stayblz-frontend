@@ -137,11 +137,11 @@ async function mockApp(page: Page, { role = "member", listings = [] as Row[], vi
   return state;
 }
 
-test("sidebar has an Explore section with Marketplace and STAYBLZ TV", async ({ page }) => {
+test("sidebar lists Marketplace and Stayblz TV under My barn & sales", async ({ page }) => {
   await mockApp(page);
   await page.goto("/dashboard");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByText("Explore", { exact: true })).toBeVisible();
+  await expect(nav.getByText("My barn & sales", { exact: true })).toBeVisible();
   await nav.getByRole("link", { name: "Stayblz TV", exact: true }).click();
   await expect(page).toHaveURL(/\/tv$/);
   await expect(page.getByRole("heading", { name: /STAYBLZ TV/ })).toBeVisible();

@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TERMS_VERSION } from "../src/content/legal";
 
+/** The button names what this computer has: Windows Hello, Touch ID, or plain "this device" on Linux. */
+const DEVICE = /^Sign in with (this device|Windows Hello|Touch ID)$/;
+
 const user = {
   id: "member-1",
   username: "member@example.test",
@@ -185,8 +188,8 @@ test("a passkey signs in through the API and lands on returnTo", async ({ page }
     await route.fulfill({ json: { user } });
   });
   await page.goto("/login?returnTo=/account");
-  await expect(page.getByRole("button", { name: "Sign in with this device" })).toBeVisible();
-  await page.getByRole("button", { name: "Sign in with this device" }).click();
+  await expect(page.getByRole("button", { name: DEVICE })).toBeVisible();
+  await page.getByRole("button", { name: DEVICE }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/account");
   expect(verified).toMatchObject({ remember: true });
   expect(verified).not.toHaveProperty("challengeId");
@@ -221,7 +224,7 @@ test("cancelling the device prompt stays on the form", async ({ page }) => {
     }),
   );
   await page.goto("/login");
-  await page.getByRole("button", { name: "Sign in with this device" }).click();
+  await page.getByRole("button", { name: DEVICE }).click();
   await expect(page.getByRole("alert")).toHaveText("Device sign-in was cancelled.");
   await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeEnabled();
 });
@@ -303,7 +306,7 @@ test.describe("sign-in screen fit", () => {
     for (const width of [390, 768, 1280, 1440]) {
       await page.setViewportSize({ width, height: width < 800 ? 844 : 1000 });
       const google = await page.getByRole("button", { name: "Continue with Google" }).boundingBox();
-      const passkey = await page.getByRole("button", { name: "Sign in with this device" }).boundingBox();
+      const passkey = await page.getByRole("button", { name: DEVICE }).boundingBox();
       const login = await page.getByRole("button", { name: "Log in", exact: true }).boundingBox();
       expect(google?.height).toBeGreaterThanOrEqual(44);
       expect(passkey?.height).toBeGreaterThanOrEqual(44);
