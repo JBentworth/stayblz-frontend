@@ -621,11 +621,6 @@ function MeetingCard({
           >
             <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
             <strong className="sd-title">{meeting.track ?? meeting.slug}</strong>
-            <span className="sd-facts">
-              {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
-              {code && ` · ${code}`}
-              {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
-            </span>
             {meeting.abandoned && <span className="sd-pill is-off">Abandoned</span>}
           </button>
           {live ? <LiveTvPill broadcast={live} className="sd-ff-live" /> : null}
@@ -645,6 +640,13 @@ function MeetingCard({
             </span>
           </button>
         </div>
+        <button type="button" className="sd-ff-meeting-facts" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded((x) => !x)}>
+          <span className="sd-facts">
+            {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
+            {code && ` · ${code}`}
+            {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
+          </span>
+        </button>
       </div>
       {winners.length > 0 && (
         <button

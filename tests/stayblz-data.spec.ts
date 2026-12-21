@@ -898,6 +898,7 @@ test("Results lists the recent week, shows the winner, and opens that race on it
     await expect(card).toContainText("Jett Newman");
     await expect(card).toContainText("Margin");
     await expect(card).toContainText("0.0");
+    await expect(card).toContainText("SP");
     await expect(card).toContainText("$2.60");
     const box = await card.boundingBox();
     const sheet = await dialog.boundingBox();

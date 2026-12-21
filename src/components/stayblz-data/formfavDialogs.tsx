@@ -233,7 +233,14 @@ export function RaceDialog({
                                 <span className="sd-result-k">Margin</span> {p.margin}
                               </>
                             ) : null}
-                            {p.startingPrice !== null ? `${p.jockey || p.margin ? " · " : ""}$${p.startingPrice.toFixed(2)}` : ""}
+                            {p.startingPrice !== null ? (
+                              <>
+                                {p.jockey || p.margin ? " · " : ""}
+                                <span className="sd-result-sp">
+                                  <span className="sd-result-k">SP</span> ${p.startingPrice.toFixed(2)}
+                                </span>
+                              </>
+                            ) : null}
                           </small>
                         </div>
                       </li>
