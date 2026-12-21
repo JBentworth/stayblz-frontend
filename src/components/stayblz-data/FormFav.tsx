@@ -5,7 +5,7 @@ import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
 import { errorText } from "./detail";
 import LoadNotice from "../load/LoadNotice";
 import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
-import { formFav, type IndexCode, type Meeting, type MeetingRace, type RaceDetail, type RaceWhere } from "./formfavApi";
+import { cachedRaceDetail, formFav, type IndexCode, type Meeting, type MeetingRace, type RaceDetail, type RaceWhere } from "./formfavApi";
 import { useFeatureGate } from "../../features/flags";
 import {
   MEETING_SEARCH_PLACEHOLDER,
@@ -129,6 +129,27 @@ function meetingWord(count: number) {
   return count === 1 ? "meeting" : "meetings";
 }
 
+/** Race cards already opened in this session. Search can use them without requesting the rest of the card. */
+function cachedMeetingCards(meetings: Meeting[]) {
+  const details = new Map<string, RaceDetail>();
+  for (const meeting of meetings) {
+    if (!meeting.slug) continue;
+    for (const race of meeting.races) {
+      if (race.number == null) continue;
+      const detail = cachedRaceDetail({
+        date: meeting.date,
+        code: meeting.raceCode,
+        tz: meeting.timezone,
+        track: meeting.slug,
+        race: race.number,
+        country: meeting.country ?? "us",
+      });
+      if (detail) details.set(raceKey(meeting, race), detail);
+    }
+  }
+  return details;
+}
+
 function MeetingsView({
   params,
   set,
@@ -157,8 +178,6 @@ function MeetingsView({
   const countries = listParam(params.get("country"), COUNTRIES);
   const narrowed = codes.length < CODES.length || zones.length < ZONES.length || countries.length < COUNTRIES.length;
   const [filter, setFilter] = useState("");
-  const [raceCards, setRaceCards] = useState<Map<string, RaceDetail>>(new Map());
-  const [searchingCards, setSearchingCards] = useState(false);
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
@@ -205,57 +224,7 @@ function MeetingsView({
     return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [data, horizon, today]);
 
-  useEffect(() => {
-    const needle = filter.trim();
-    const rows = data?.meetings ?? [];
-    if (needle.length < 2 || !rows.length) {
-      setSearchingCards(false);
-      return;
-    }
-    let gone = false;
-    const missing = rows.flatMap((meeting) =>
-      meeting.races
-        .filter((race) => race.number != null && meeting.slug)
-        .map((race) => ({ meeting, race })),
-    );
-    setSearchingCards(true);
-    const controller = new AbortController();
-    void (async () => {
-      const next = new Map<string, RaceDetail>();
-      for (let i = 0; i < missing.length; i += 4) {
-        const batch = missing.slice(i, i + 4);
-        const loaded = await Promise.all(
-          batch.map(async ({ meeting, race }) => {
-            try {
-              const detail = await formFav.race(
-                {
-                  date: meeting.date,
-                  code: meeting.raceCode,
-                  tz: meeting.timezone,
-                  track: meeting.slug!,
-                  race: race.number!,
-                  country: meeting.country ?? "us",
-                },
-                controller.signal,
-              );
-              return [raceKey(meeting, race), detail] as const;
-            } catch {
-              return null;
-            }
-          }),
-        );
-        if (gone) return;
-        for (const row of loaded) if (row) next.set(row[0], row[1]);
-        setRaceCards(new Map(next));
-      }
-      if (!gone) setSearchingCards(false);
-    })();
-    return () => {
-      gone = true;
-      controller.abort();
-    };
-  }, [data, filter]);
-
+  const raceCards = useMemo(() => cachedMeetingCards(data?.meetings ?? []), [data, filter]);
   const shown = useMemo(() => {
     const q = filter.trim();
     return (data?.meetings ?? []).filter((meeting) => meetingMatches(meeting, q, raceCards));
@@ -362,7 +331,6 @@ function MeetingsView({
               </button>
             </p>
           )}
-          {searchingCards ? <p className="sd-muted" role="status">Searching race cards…</p> : null}
           {!shown.length ? (
             filter.trim() && (data.meetings?.length ?? 0) > 0 ? (
               <Empty title="No matches">

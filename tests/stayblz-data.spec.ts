@@ -347,6 +347,40 @@ test("FormFav tab lists US and Canada meetings, filters them and opens a race wi
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("search and an opened meeting request only the race that was clicked", async ({ page }) => {
+  const requests = await mockFormFav(page);
+  await page.goto("/stayblz-data");
+  await expect(page.getByRole("status").filter({ hasText: "21 meetings" })).toBeVisible();
+  const raceRequests = () => requests.filter((row) => row.startsWith("/api/stayblz-data/formfav/race"));
+
+  await page.getByRole("button", { name: /Del Mar/ }).first().click();
+  await expect(page.getByRole("button", { name: /R1 Del Mar Allowance/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /R2 Del Mar Claiming/ })).toBeVisible();
+  expect(raceRequests()).toEqual([]);
+  await expect(page.getByText("Searching race cards…")).toHaveCount(0);
+
+  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("Del Mar");
+  await expect(page.getByText("Woodbine", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /R1 Del Mar Allowance/ }).first()).toBeVisible();
+  expect(raceRequests()).toEqual([]);
+  await expect(page.getByText("Searching race cards…")).toHaveCount(0);
+
+  await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Del Mar Allowance" })).toBeVisible();
+  await expect(dialog.getByText("Jewels Statement")).toBeVisible();
+  expect(raceRequests()).toHaveLength(1);
+  expect(raceRequests()[0]).toContain("race=1");
+  expect(raceRequests().some((row) => row.includes("race=2"))).toBe(false);
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).first().click();
+  await expect(page.getByRole("dialog").getByText("Jewels Statement")).toBeVisible();
+  expect(raceRequests()).toHaveLength(1);
+  await expect(page.getByText("Searching race cards…")).toHaveCount(0);
+});
+
 // User, 2026-12-01: a horse in a race's details opens that horse, like the Horses tab does.
 test("a runner in a race's details opens the horse; the horse's race opens the race again", async ({ page }) => {
   const requests = await mockFormFav(page);

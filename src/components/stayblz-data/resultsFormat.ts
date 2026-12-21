@@ -56,3 +56,26 @@ export function topThree(race: ResultRaceChart) {
 export function payoutFor(race: ResultRaceChart, horse: string) {
   return (race.wpsPayouts ?? []).find((row) => row.horse === horse) ?? null;
 }
+
+/** Drop a margin already printed beside the name when the chart also has its own margin. */
+export function horseNameWithoutMargin(name: string, margin: string | null | undefined) {
+  const raw = name.trim();
+  const clean = margin?.trim();
+  if (!raw || !clean) return name;
+  if (!raw.toLowerCase().endsWith(clean.toLowerCase())) return name;
+  const cut = raw.slice(0, raw.length - clean.length).replace(/[\s,·-]+$/u, "").trim();
+  return cut || name;
+}
+
+/**
+ * Display-only spaces for chart footnotes glued together, such as StartGood or ButROCKTHESTARS.
+ * All-caps horse names and short acronyms stay as written. McKay and MacKay stay together.
+ */
+export function spaceFootnoteTokens(value: string) {
+  const caps = value.replace(/([a-z])([A-Z]{2,})/g, "$1 $2");
+  return caps.replace(/([a-z])([A-Z][a-z])/g, (full, lower: string, upper: string, offset: number, source: string) => {
+    const before = source.slice(0, offset + 1);
+    if (/(?:^|[^A-Za-z])(?:Mc|Mac)$/.test(before)) return full;
+    return `${lower} ${upper}`;
+  });
+}

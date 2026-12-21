@@ -112,7 +112,18 @@ function archiveDays() {
         trackCount: 2,
         raceCount: 3,
         tracks: [
-          track("Belmont Park", "belmont-park", [chart(1, "Bourbon Madness", "$4.06"), chart(2, "Red State", "$9.46")]),
+          track("Belmont Park", "belmont-park", [
+            chart(1, "Bourbon Madness", "$4.06"),
+            chart(2, "Red State", "$9.46", {
+              tripNote: "StartGood inside, then ButROCKTHESTARS.",
+              finishingOrder: [
+                runner(1, "Red State by ¾"),
+                runner(2, "Place Horse"),
+                runner(3, "Show Horse"),
+                runner(4, "Fourth Horse"),
+              ],
+            }),
+          ]),
           track("Gulfstream Park", "gulfstream-park", [chart(1, "Kalik", "$5.80")]),
         ],
       },
@@ -289,6 +300,14 @@ test("day pills, search, and track drill-down show full charts", async ({ page }
   await expect(page.getByText("Scratched: All Star Leigh").first()).toBeVisible();
   await expect(page.getByText("Antonio Fresu").first()).toBeVisible();
   await expect(page.getByText("Mark Hennig").first()).toBeVisible();
+  await expect(page.getByText("Start Good inside, then But ROCKTHESTARS.")).toBeVisible();
+  await expect(page.getByText("StartGood")).toHaveCount(0);
+  await expect(page.getByText("ButROCKTHESTARS")).toHaveCount(0);
+  const red = page.locator(".sd-results-order-list li", { hasText: "Red State" });
+  await expect(red.locator("strong")).toHaveText("Red State");
+  await expect(red.locator("strong")).not.toContainText("by ¾");
+  await expect(red.locator("small")).toContainText("by ¾");
+  await expect(page.locator(".sd-results-podium li", { hasText: "Red State" })).not.toContainText("by ¾");
   await expect(page.getByText("2 races")).toBeVisible();
   await page.getByRole("button", { name: "Back to results" }).click();
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
@@ -318,6 +337,13 @@ test("Results first page and race charts fit 390, 768, and 1440", async ({ page 
     await page.getByRole("button", { name: /Belmont Park/ }).click();
     await expect(page.getByText("Exacta").first()).toBeVisible();
     await expect(page.getByText("Final 1:48.00").first()).toBeVisible();
+    await expect(page.getByText("Start Good inside, then But ROCKTHESTARS.")).toBeVisible();
+    if (width >= 768) {
+      const row = page.locator(".sd-results-order tbody tr", { hasText: "Red State" }).first();
+      await expect(row.locator("strong")).toHaveText("Red State");
+      await expect(row.locator("td").nth(2)).toHaveText("by ¾");
+      await expect(row.locator("td").nth(1)).not.toContainText("by ¾");
+    }
     await page.locator(".sd-results-exotics").first().scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollBy(0, 120));
     await noOverflow(page);
