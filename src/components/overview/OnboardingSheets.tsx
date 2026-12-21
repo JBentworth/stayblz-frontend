@@ -4,6 +4,7 @@ import { useAuth } from "../../auth";
 import Modal from "../Modal";
 import { TopLayer } from "../community/HorseShare";
 import { useNotifications } from "../../notifications/NotificationsContext";
+import SmsAlertHint from "../../notifications/SmsAlertHint";
 import type { AlertLevel } from "../../notifications/notifyApi";
 import { formFav, type IndexCode, type Overview, type OverviewRace } from "../stayblz-data/formfavApi";
 import { virtualApi } from "../virtual/api";
@@ -496,6 +497,7 @@ export function AlertsSheet({ onClose, onEnabled }: { onClose: () => void; onEna
   return (
     <SheetFrame label="Turn on alerts" kicker="Getting started" title="Turn on alerts" onClose={onClose}>
       <p>Race-day notes and results can bring you back, in the browser and in the bell.</p>
+      <SmsAlertHint />
       <button type="button" className="ob-primary" disabled={!ready || busy === "push"} onClick={() => void turnOn()}>
         {busy === "push" ? "Turning on…" : "Turn on alerts"}
       </button>
