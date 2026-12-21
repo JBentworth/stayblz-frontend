@@ -749,6 +749,103 @@
   line-height: 1.3;
 }
 .cg-claim-pill-tail { white-space: nowrap; }
+.cg-track-trainers-block {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.cg-track-trainers {
+  min-width: 0;
+  border: 1px solid var(--gx-border);
+  border-radius: 14px;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--gx-surface) 80%, transparent);
+}
+.cg-track-trainers summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--gx-text);
+  list-style: none;
+}
+.cg-track-trainers summary::-webkit-details-marker { display: none; }
+.cg-track-trainers-chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--gx-text-2);
+  border-bottom: 2px solid var(--gx-text-2);
+  transform: rotate(-45deg);
+  margin-top: -2px;
+}
+.cg-track-trainers[open] .cg-track-trainers-chevron {
+  transform: rotate(45deg);
+  margin-top: -4px;
+}
+.cg-track-trainers-site,
+.cg-track-trainers ul,
+.cg-track-trainers p {
+  margin: 0 0 10px;
+}
+.cg-track-trainers-scroll {
+  position: relative;
+  min-width: 0;
+}
+.cg-track-trainers ul {
+  list-style: none;
+  padding: 0 16px 0 0;
+  display: grid;
+  gap: 8px;
+  max-height: 248px;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.cg-track-trainers ul::-webkit-scrollbar { display: none; }
+.cg-track-trainers-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--gx-text-2) 28%, transparent);
+  pointer-events: none;
+}
+.cg-track-trainers-bar span {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  background: var(--gx-text-2);
+}
+.cg-track-trainers li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cg-track-trainer-name { font-weight: 650; }
+.cg-track-trainer-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cg-track-trainer-missing,
+.cg-track-trainers-site,
+.cg-track-trainers-more {
+  color: var(--gx-text-2);
+  font-size: 0.82rem;
+}
+.cg-track-trainers-more {
+  font-weight: 650;
+  color: var(--gx-text);
+}
+.cg-track-trainers a { color: var(--gx-text); }
 .cg-why { display: grid; gap: 8px; min-width: 0; }
 .cg-why-pills {
   display: flex;
