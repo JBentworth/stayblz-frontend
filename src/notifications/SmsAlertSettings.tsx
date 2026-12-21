@@ -2,11 +2,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../api";
 import {
+  DEFAULT_CONSENT_TEXT,
   emptySmsAlerts,
   formatPhoneDisplay,
   normalizePhoneE164,
   parseSmsAlerts,
   smsRouteMissing,
+  smsStatusNote,
   type SmsAlertSettings,
 } from "./smsAlerts";
 import { smsAlertsApi } from "./smsAlertsApi";
@@ -20,14 +22,20 @@ const message = (reason: unknown, fallback: string) => (reason instanceof Error 
 export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: boolean; disabled: boolean }) {
   const [saved, setSaved] = useState<SmsAlertSettings>(emptySmsAlerts);
   const [phone, setPhone] = useState("");
+  const [consent, setConsent] = useState(false);
   const [optedIn, setOptedIn] = useState(false);
-  const [enabled, setEnabled] = useState(false);
-  const [types, setTypes] = useState(emptySmsAlerts().types);
   const [ready, setReady] = useState(false);
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  function apply(next: SmsAlertSettings) {
+    setSaved(next);
+    setPhone(formatPhoneDisplay(next.phone, next.phoneDisplay) || next.phone || "");
+    setConsent(next.alertsOptedIn || !!next.consentAcceptedAt);
+    setOptedIn(next.alertsOptedIn);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,12 +43,7 @@ export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: b
       .get(controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
-        const next = parseSmsAlerts(body);
-        setSaved(next);
-        setPhone(formatPhoneDisplay(next.phone, next.phoneDisplay) || next.phone || "");
-        setOptedIn(next.optedIn);
-        setEnabled(next.enabled);
-        setTypes(next.types);
+        apply(parseSmsAlerts(body));
         setMissing(false);
       })
       .catch((reason) => {
@@ -58,7 +61,7 @@ export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: b
   }, []);
 
   const locked = disabled || busy || !accountOn;
-  const canEnable = optedIn && !!normalizePhoneE164(phone);
+  const canEnable = consent && !!normalizePhoneE164(phone) && !saved.carrierOptedOut;
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -69,7 +72,7 @@ export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: b
       setNotice("");
       return;
     }
-    if (enabled && (!e164 || !optedIn)) {
+    if (optedIn && (!e164 || !consent)) {
       setError("Add a mobile number and agree to texts before turning text alerts on.");
       setNotice("");
       return;
@@ -80,26 +83,23 @@ export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: b
     try {
       const body = await smsAlertsApi.save({
         phone: e164 ?? "",
-        optedIn,
-        enabled: enabled && !!e164 && optedIn,
-        types: Object.fromEntries(types.map((item) => [item.key, item.enabled])),
+        alertsOptedIn: optedIn && !!e164 && consent,
+        consentAccepted: consent,
       });
       const next = parseSmsAlerts(body);
-      setSaved(next);
-      setPhone(formatPhoneDisplay(next.phone, next.phoneDisplay) || next.phone || "");
-      setOptedIn(next.optedIn);
-      setEnabled(next.enabled);
-      setTypes(next.types);
+      apply(next);
       setMissing(false);
-      setNotice(next.enabled ? "Text alerts are on. Each text includes a link back to Stayblz." : "Text alert settings saved.");
+      setNotice(next.alertsOptedIn ? "Saved. Text alerts are on." : "Saved. Text alerts are off.");
     } catch (reason) {
       if (smsRouteMissing(reason)) {
         setMissing(true);
         setError("Text alerts aren't connected on this server yet. Nothing was sent.");
       } else if (reason instanceof ApiError && reason.code === "bad_phone") {
         setError("Enter a mobile number with area code.");
-      } else if (reason instanceof ApiError && reason.code === "sms_opt_in_required") {
+      } else if (reason instanceof ApiError && (reason.code === "consent_required" || reason.code === "phone_required")) {
         setError("Add a mobile number and agree to texts before turning text alerts on.");
+      } else if (reason instanceof ApiError && reason.code === "phone_taken") {
+        setError("That mobile number is already used on another Stayblz account.");
       } else {
         setError(message(reason, "Text alert settings could not be saved."));
       }
@@ -108,17 +108,48 @@ export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: b
     }
   }
 
+  async function optOut() {
+    if (locked) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const next = parseSmsAlerts(await smsAlertsApi.optOut());
+      apply(next);
+      setNotice("Text alerts are off. Your mobile number is still saved.");
+    } catch (reason) {
+      setError(message(reason, "Text alerts could not be turned off."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <section className="panel account-profile acct-section" aria-labelledby="nt-sms">
+    <section className="panel account-profile acct-section nt-sms-card" aria-labelledby="nt-sms">
       <h2 id="nt-sms">Text message</h2>
       <p className="nt-small">
-        A text can bring you back to Stayblz when you're away. Each alert includes a link. Message and data rates may
-        apply. Reply STOP to opt out. See the <Link to="/privacy">Privacy Notice</Link>.
+        A text can bring you back to Stayblz when you're away. Each alert includes a link. See the{" "}
+        <Link to="/privacy">Privacy Notice</Link>.
       </p>
       {!ready && <p role="status">Loading text alerts…</p>}
       {ready && missing && (
         <p className="nt-small" role="status">
           Text alerts aren't connected on this server yet. You can still fill this in; nothing is sent from this page.
+        </p>
+      )}
+      {ready && !missing && (
+        <p className="nt-sms-status" role="status">
+          {smsStatusNote(saved)}
+        </p>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="nt-notice" role="status">
+          {notice}
         </p>
       )}
       {ready && (
@@ -136,77 +167,52 @@ export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: b
               onChange={(event) => setPhone(event.target.value)}
             />
           </label>
-          {saved.phone && (
-            <p className="nt-small">Saved as {formatPhoneDisplay(saved.phone, saved.phoneDisplay)}.</p>
-          )}
+          {saved.phone && <p className="nt-small">Saved as {formatPhoneDisplay(saved.phone, saved.phoneDisplay)}.</p>}
           <label className="acct-toggle">
             <input
               type="checkbox"
-              checked={optedIn}
+              checked={consent}
               disabled={locked}
               onChange={(event) => {
                 const next = event.target.checked;
-                setOptedIn(next);
-                if (!next) setEnabled(false);
+                setConsent(next);
+                if (!next) setOptedIn(false);
               }}
             />
             <span>
-              I agree to receive Stayblz text alerts
+              {saved.consentText || DEFAULT_CONSENT_TEXT}
               <small>Stayblz texts this number only after you agree. You can turn texts off here at any time.</small>
             </span>
           </label>
           <label className="acct-toggle">
             <input
               type="checkbox"
-              checked={enabled}
+              checked={optedIn}
               disabled={locked || !canEnable}
-              onChange={(event) => setEnabled(event.target.checked)}
+              onChange={(event) => setOptedIn(event.target.checked)}
             />
             <span>
               Text alerts
               <small>
                 {canEnable
-                  ? "On: chosen alerts can also arrive by text, with a link back into Stayblz."
-                  : "Add your number and agree to texts first."}
+                  ? "On: racing and other alerts can also arrive by text, with a link back into Stayblz."
+                  : saved.carrierOptedOut
+                    ? "Reply START to the Stayblz text before turning alerts back on."
+                    : "Add your number and agree to texts first."}
               </small>
             </span>
           </label>
-          <fieldset className="nt-fieldset nt-sms-types" disabled={locked || !enabled}>
-            <legend>Which alerts can arrive by text</legend>
-            {types.map((item) => (
-              <label className="acct-toggle" key={item.key}>
-                <input
-                  type="checkbox"
-                  checked={item.enabled}
-                  onChange={(event) =>
-                    setTypes((current) =>
-                      current.map((row) => (row.key === item.key ? { ...row, enabled: event.target.checked } : row)),
-                    )
-                  }
-                />
-                <span>
-                  {item.label}
-                  {item.description ? <small>{item.description}</small> : null}
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <div className="nt-actions">
+          <div className="nt-actions nt-sms-save">
             <button type="submit" className="btn btn-primary" disabled={locked}>
               {busy ? "Saving…" : "Save text alerts"}
             </button>
+            {saved.alertsOptedIn && (
+              <button type="button" className="btn btn-quiet" disabled={locked} onClick={() => void optOut()}>
+                Turn off text alerts
+              </button>
+            )}
           </div>
         </form>
-      )}
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p className="nt-notice" role="status">
-          {notice}
-        </p>
       )}
     </section>
   );

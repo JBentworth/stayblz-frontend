@@ -24,9 +24,7 @@ export default function SmsAlertHint() {
       .then((body) => {
         if (controller.signal.aborted) return;
         const sms = parseSmsAlerts(body);
-        const racingOn = sms.types.find((item) => item.key === "racing")?.enabled !== false;
-        const tuneOn = sms.types.find((item) => item.key === "tune_in")?.enabled !== false;
-        setState(sms.enabled && sms.optedIn && sms.phone && (racingOn || tuneOn) ? "on" : "setup");
+        setState(sms.alertsOptedIn && sms.phone && sms.sendingReady ? "on" : "setup");
       })
       .catch((reason) => {
         if (controller.signal.aborted) return;

@@ -1,22 +1,13 @@
-import { api, ApiError } from "../api";
+import { api } from "../api";
 
 export type SmsAlertChange = {
-  phone?: string;
-  optedIn?: boolean;
-  enabled?: boolean;
-  types?: Record<string, boolean>;
+  phone?: string | null;
+  alertsOptedIn?: boolean;
+  consentAccepted?: boolean;
 };
 
 export const smsAlertsApi = {
-  get: (signal?: AbortSignal) => api.get<unknown>("/api/notifications/sms", { signal }),
-  save: async (changes: SmsAlertChange) => {
-    try {
-      return await api.put<unknown>("/api/notifications/sms", changes);
-    } catch (error) {
-      if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
-        return api.post<unknown>("/api/notifications/sms", changes);
-      }
-      throw error;
-    }
-  },
+  get: (signal?: AbortSignal) => api.get<unknown>("/api/sms/alerts", { signal }),
+  save: (changes: SmsAlertChange) => api.put<unknown>("/api/sms/alerts", changes),
+  optOut: () => api.post<unknown>("/api/sms/alerts/opt-out", {}),
 };

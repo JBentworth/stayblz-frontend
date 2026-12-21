@@ -472,11 +472,31 @@
   font-size: 14.5px;
   animation: nt-drop 0.2s var(--gx-ease, ease-out) both;
 }
+.nt-sms-card {
+  scroll-margin-bottom: calc(var(--gx-tabbar-space, 0px) + env(safe-area-inset-bottom, 0px) + 16px);
+}
+.nt-sms-status {
+  margin: 8px 0 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--gx-text, inherit);
+}
 .nt-sms {
   display: grid;
   gap: 12px;
   margin-top: 8px;
-  padding-bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+}
+.nt-sms-save {
+  scroll-margin-bottom: calc(var(--gx-tabbar-space, 0px) + env(safe-area-inset-bottom, 0px) + 16px);
+  padding-bottom: 4px;
+}
+@media (max-width: 900px) {
+  .nt-settings {
+    padding-bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 24px);
+  }
+  .nt-sms-card {
+    padding-bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 8px);
+  }
 }
 .nt-sms-field {
   display: grid;
@@ -496,17 +516,6 @@
   font: inherit;
   font-size: 16px;
   font-weight: 500;
-}
-.nt-sms-types {
-  display: grid;
-  gap: 8px;
-  margin-top: 4px;
-}
-.nt-sms-types legend {
-  padding: 0;
-  margin-bottom: 4px;
-  font-size: 14.5px;
-  font-weight: 700;
 }
 .nt-sms-hint {
   margin: 8px 0 0;
