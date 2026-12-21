@@ -57,6 +57,8 @@ export type FeatureFlags = {
   passkeys: boolean;
   /** Tune-in alerts. On only when /api/features sends raceTuneIn true (the API sets that only if FEATURE_RACE_TUNE_IN is exactly "on"). */
   raceTuneIn: boolean;
+  /** Claim Game track trainers. On only when /api/features sends claimGameTrackTrainers true. A missing key stays off. */
+  claimGameTrackTrainers: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -91,6 +93,7 @@ const OFF: FeatureFlags = {
   googleSignIn: false,
   passkeys: false,
   raceTuneIn: false,
+  claimGameTrackTrainers: false,
 };
 
 function flagOn(value: unknown) {
