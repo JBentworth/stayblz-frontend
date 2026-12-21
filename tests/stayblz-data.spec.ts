@@ -176,7 +176,7 @@ const JOCKEY_ROWS = SURNAMES.map((s, i) => ({ kind: "jockey", name: `${String.fr
 const bySurname = (a: { name: string }, b: { name: string }) => collator.compare(a.name.split(" ").at(-1)!, b.name.split(" ").at(-1)!);
 const listMeta = { building: false, updatedAt: new Date().toISOString(), coverage: { from: shift(today(), -29), to: shift(today(), 2) } };
 
-async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus?: number; withResult?: boolean; partial?: boolean; meetingDays?: number } = {}) {
+async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus?: number; withResult?: boolean; partial?: boolean; meetingDays?: number; overview?: boolean } = {}) {
   const requests: string[] = [];
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
@@ -196,6 +196,59 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
         ? route.fulfill({ status: opts.meetingsStatus, json: { error: "FormFav data isn't available right now." } })
         : route.fulfill({ json: { ...meetings(url, opts.meetingDays), partial: opts.partial ?? false } });
     if (path.endsWith("/race")) return route.fulfill({ json: race(date, opts.withResult ?? true, url.searchParams.get("race") ?? "1") });
+    if (path.endsWith("/overview")) {
+      const day = shift(today(), -1);
+      const overviewResults = opts.overview
+        ? [
+            {
+              date: day,
+              code: "gallops",
+              timezone: "America/New_York",
+              track: "Del Mar",
+              slug: "del-mar",
+              country: "us",
+              raceNumber: 1,
+              raceName: "Del Mar Allowance",
+              raceClass: "BM66",
+              distance: "6f",
+              startTime: `${day}T20:00:00Z`,
+              runners: 3,
+              stakes: false,
+              placings: [{ position: 1, name: "Bellarata", jockey: "Jett Newman", trainer: "Matthew Dunn" }],
+            },
+            {
+              date: day,
+              code: "gallops",
+              timezone: "America/New_York",
+              track: "Woodbine",
+              slug: "woodbine",
+              // Overview can spell the country differently from the meeting list.
+              country: "CAN",
+              raceNumber: 1,
+              raceName: "Woodbine Maiden",
+              raceClass: "MAIDEN SPECIAL WEIGHT",
+              distance: "6f",
+              startTime: `${day}T18:00:00Z`,
+              runners: 10,
+              stakes: false,
+              placings: [{ position: 1, name: "Northern Dancer", jockey: "Avelino Gomez", trainer: null }],
+            },
+          ]
+        : [];
+      return route.fulfill({
+        json: {
+          ...listMeta,
+          today: today(),
+          tracks: [],
+          counts: { meetingsToday: 0, racesToday: 0, resultsToday: overviewResults.length, stakesAhead: 0 },
+          upcoming: [],
+          results: overviewResults,
+          stakes: { upcoming: [], results: [] },
+          leaders: { horses: [], jockeys: [], trainers: [] },
+          inForm: [],
+        },
+      });
+    }
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 20);
     const q = (url.searchParams.get("q") ?? "").toLowerCase();
@@ -415,9 +468,11 @@ test("FormFav day range: several days or a single day", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "To", exact: true })).toHaveAttribute("max", [shift(today(), 7), shift(from, 6)].sort()[0]);
 
   await page.getByRole("button", { name: "Single day" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "3 meetings" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Single day" })).toHaveCount(0);
   await expect.poll(() => requests.at(-1)).toBe(`/api/stayblz-data/formfav/meetings?from=${from}&to=${from}&${ALL}`);
+  await expect(page.locator(".sd-ff-day")).toHaveCount(1);
+  await expect(page.locator(".sd-ff-day-count")).toHaveText("3 meetings");
+  await expect(page.locator(".sd-count")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Single day" })).toHaveCount(0);
 
   // A range longer than 7 days from the address falls back to a single day.
   await page.goto(`/stayblz-data?from=${shift(today(), -20)}&to=${today()}`);
@@ -584,7 +639,8 @@ test("FormFav tab fits a phone screen", async ({ page, browser, baseURL }) => {
     // Choosing a day and Single day still work.
     await tab.getByRole("button", { name: "Single day" }).click();
     await expect(tab.getByRole("button", { name: "Single day" })).toHaveCount(0);
-    await expect(tab.getByRole("status").filter({ hasText: "3 meetings" })).toBeVisible();
+    await expect(tab.locator(".sd-ff-day")).toHaveCount(1);
+    await expect(tab.locator(".sd-ff-day-count")).toHaveText("3 meetings");
     const day = shift(today(), 1);
     await from.fill(day);
     await expect.poll(() => requests.at(-1), `${width}px`).toBe(`/api/stayblz-data/formfav/meetings?from=${day}&to=${day}&${ALL}`);
@@ -770,4 +826,144 @@ test("a custom range with no meetings names the days", async ({ page }) => {
   await expect(page).not.toHaveURL(/[?&]from=/);
   await expect(page.getByRole("heading", { name: "No meetings listed yet" })).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
+});
+
+const longDay = (iso: string) =>
+  new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+test("Ask Stayblz AI stays clear of Entries and Results cards at tablet widths", async ({ page }) => {
+  await mockFormFav(page, { overview: true });
+  await page.route("**/api/ai/status", (route) => route.fulfill({ json: { available: true, complimentary: true } }));
+  const hits = async () =>
+    page.evaluate(() => {
+      const ask = document.querySelector(".ai-ask")?.getBoundingClientRect();
+      const clip = document.querySelector(".gx-main")?.getBoundingClientRect();
+      if (!ask || !clip) return ["missing Ask Stayblz AI"];
+      return [...document.querySelectorAll(".sd-card, .cm.sd button, .cm.sd a, .cm.sd input, .sd-ff-day-head, .gx-footer a")].flatMap((node) => {
+        const rect = node.getBoundingClientRect();
+        const vis = {
+          left: Math.max(rect.left, clip.left),
+          right: Math.min(rect.right, clip.right),
+          top: Math.max(rect.top, clip.top),
+          bottom: Math.min(rect.bottom, clip.bottom),
+        };
+        if (vis.right - vis.left < 1 || vis.bottom - vis.top < 1) return [];
+        const overlap = ask.left < vis.right - 0.5 && ask.right > vis.left + 0.5 && ask.top < vis.bottom - 0.5 && ask.bottom > vis.top + 0.5;
+        return overlap ? [node.className || node.textContent?.trim().slice(0, 40) || node.tagName] : [];
+      });
+    });
+  for (const width of [768, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const mode of ["Entries", "Results"] as const) {
+      await page.goto("/stayblz-data");
+      await page.getByRole("button", { name: mode, exact: true }).click();
+      await expect(page.locator(".sd-ff-meeting").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Ask Stayblz AI" })).toBeVisible();
+      const main = page.locator(".gx-main");
+      const scrollHeight = await main.evaluate((el) => el.scrollHeight);
+      for (let y = 0; y <= scrollHeight; y += 120) {
+        await main.evaluate((el, top) => {
+          el.scrollTop = top;
+        }, y);
+        expect(await hits(), `${mode} ${width} at ${y}`).toEqual([]);
+      }
+      const cardRight = await page.locator(".sd-ff-meeting").evaluateAll((cards) => Math.max(0, ...cards.map((card) => card.getBoundingClientRect().right)));
+      expect(cardRight, `${mode} cards stay full width at ${width}`).toBeGreaterThan(width - 28);
+    }
+  }
+});
+
+test("Results lists the recent week, shows the winner, and opens that race on its result", async ({ page }) => {
+  const requests = await mockFormFav(page, { overview: true });
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await page.goto("/stayblz-data");
+  await expect(page.getByRole("button", { name: "Entries", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Results", exact: true })).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByRole("button", { name: "Results", exact: true }).click();
+  await expect(page).toHaveURL(/mode=results/);
+  await expect(page.locator(".sd-ff-day-head").last()).toContainText(longDay(shift(today(), -6)));
+  // Today has meetings in the mock, but no official result, so it is not offered as a results day.
+  await expect(page.locator(".sd-ff-day-head").first()).toContainText(longDay(shift(today(), -1)));
+  await expect(page.getByRole("button", { name: longDay(today()), exact: true })).toHaveCount(0);
+  expect(requests.some((r) => r.includes("/meetings?") && r.includes(`from=${shift(today(), -6)}`) && r.includes(`to=${today()}`))).toBe(true);
+  await expect(page.getByText("No results")).toHaveCount(0);
+
+  for (const width of [390, 440, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await overflow(), `results ${width}`).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 768, height: 900 });
+  const cardRight = () =>
+    page.locator(".sd-ff-meeting").evaluateAll((cards) => Math.max(0, ...cards.map((card) => card.getBoundingClientRect().right)));
+  expect(await cardRight(), "results cards stay full width at 768").toBeGreaterThan(740);
+  await page.getByRole("button", { name: "Entries", exact: true }).click();
+  await expect(page.locator(".sd-ff-meeting").first()).toBeVisible();
+  expect(await cardRight(), "entries cards stay full width at 768").toBeGreaterThan(740);
+  await page.getByRole("button", { name: "Results", exact: true }).click();
+  await expect(page.locator(".sd-ff-meeting").first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("switch", { name: "Dark mode" }).click();
+  await expect(page.locator(".gx-shell")).toHaveAttribute("data-theme", "dark");
+  expect(await overflow(), "results 390 dark").toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await overflow(), "results 1440 dark").toBeLessThanOrEqual(0);
+  await page.getByRole("switch", { name: "Dark mode" }).click();
+
+  const yesterday = shift(today(), -1);
+  await page.getByRole("button", { name: longDay(yesterday), exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`day=${yesterday}`));
+  await expect(page.locator(".sd-ff-day")).toHaveCount(1);
+  await expect(page.locator(".sd-ff-day-head")).toContainText(longDay(yesterday));
+  await expect(page.locator(".sd-count")).toHaveCount(0);
+  const delMar = page.locator(".sd-ff-meeting").filter({ hasText: "Del Mar" });
+  await expect(delMar).toContainText("Won by Bellarata");
+  await expect(page.locator(".sd-ff-meeting").filter({ hasText: "Woodbine" })).toContainText("Won by Northern Dancer");
+  await delMar.locator(".sd-ff-meeting-toggle").click();
+  await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Result", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByText("Final result")).toBeVisible();
+  await expect(dialog.getByRole("row").nth(1)).toContainText("Bellarata");
+  await expect(dialog.getByText("First-Up Specialist")).toHaveCount(0);
+  for (const width of [390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    const card = dialog.locator(".sd-result-cards li").filter({ hasText: "Bellarata" });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Jockey");
+    await expect(card).toContainText("Jett Newman");
+    await expect(card).toContainText("Margin");
+    await expect(card).toContainText("0.0");
+    await expect(card).toContainText("SP");
+    await expect(card).toContainText("$2.60");
+    const box = await card.boundingBox();
+    const sheet = await dialog.boundingBox();
+    expect(box && sheet && box.x >= sheet.x - 1 && box.x + box.width <= sheet.x + sheet.width + 1, `result fits ${width}`).toBe(true);
+    const lines = (await card.locator(".sd-result-detail").innerText()).split("\n").map((line) => line.trim());
+    expect(lines.every((line) => !line.endsWith("·")), `result line ends cleanly at ${width}`).toBe(true);
+    expect(lines.some((line) => line.includes("SP $2.60")), `SP stays with the price at ${width}`).toBe(true);
+    if (width === 430) expect(lines, "result stays on one line at 430").toHaveLength(1);
+  }
+  await page.keyboard.press("Escape");
+
+  await page.locator(".sd-ff-meeting").filter({ hasText: "Mohawk" }).locator(".sd-ff-meeting-toggle").click();
+  const mohawk = page.getByRole("button", { name: /Mohawk Pace/ });
+  await expect(mohawk).toContainText("Won by Bellarata");
+  await mohawk.click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Result", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Entries", exact: true }).click();
+  await expect(page).not.toHaveURL(/mode=results/);
+  await expect(page.locator(".sd-ff-day-head").first()).toContainText(longDay(today()));
+  await page.getByRole("button", { name: /Del Mar/ }).first().click();
+  await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).click();
+  await expect(page.getByRole("dialog").getByText("First-Up Specialist")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Form", exact: true })).toHaveAttribute("aria-pressed", "true");
 });

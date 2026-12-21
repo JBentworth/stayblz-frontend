@@ -44,8 +44,9 @@
 .sd-time { font-size: 0.78rem; font-weight: 650; color: var(--gx-text-2); white-space: nowrap; }
 .sd-title { font-size: 1rem; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
 .sd-facts { margin: 0; font-size: 0.82rem; color: var(--gx-muted); overflow-wrap: anywhere; }
-.sd-winner { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 0.86rem; font-weight: 650; color: var(--gx-text); flex-wrap: wrap; }
-.sd-winner svg { color: var(--gx-accent-3); flex: none; }
+.sd-winner { display: inline-flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; max-width: 100%; font-size: 0.86rem; font-weight: 650; color: var(--gx-text); flex-wrap: nowrap; }
+.sd-winner svg { color: var(--gx-accent-3); flex: none; margin-top: 2px; }
+.sd-winner-text { min-width: 0; overflow-wrap: anywhere; }
 .sd-winner em { font-style: normal; font-weight: 500; color: var(--gx-muted); }
 .sd-pill { margin-top: 2px; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 650; color: var(--gx-muted); background: var(--gx-field-strong); }
 .sd-pill.is-off { color: var(--gx-danger); }
@@ -71,6 +72,27 @@
 .sd-muted { margin: 0; color: var(--gx-muted); font-size: 0.86rem; }
 
 .sd-table-wrap { overflow-x: auto; border: 1px solid var(--gx-border); border-radius: 12px; }
+.sd-result-cards { display: none; margin: 0; padding: 0; list-style: none; border: 1px solid var(--gx-border); border-radius: 12px; }
+.sd-result-cards li { display: grid; grid-template-columns: 28px 28px minmax(0, 1fr); gap: 8px; align-items: center; min-width: 0; padding: 8px 10px; border-bottom: 1px solid var(--gx-border); }
+.sd-result-cards li:last-child { border-bottom: 0; }
+.sd-result-cards li.is-scratched { color: var(--gx-muted); }
+.sd-result-fin { font-weight: 750; font-variant-numeric: tabular-nums; }
+.sd-result-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sd-result-who .sd-runner, .sd-result-who strong { font-weight: 750; overflow-wrap: anywhere; }
+.sd-result-who small { color: var(--gx-muted); font-size: 0.78rem; overflow-wrap: anywhere; }
+.sd-result-detail { display: inline; }
+.sd-result-who small .sd-result-k { font-weight: 700; letter-spacing: 0.02em; }
+.sd-result-bit, .sd-result-sp { white-space: nowrap; }
+@media (max-width: 430px) {
+  .sd-result-who small { font-size: 0.72rem; }
+  .sd-result-cards li { padding-left: 8px; padding-right: 8px; gap: 6px; }
+  .sd-result-detail .cm-link { padding: 0; }
+}
+.sd-result-who .cm-link { min-height: 0; }
+@media (max-width: 560px) {
+  .sd-result-table { display: none; }
+  .sd-result-cards { display: block; }
+}
 .sd-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 .sd-table th, .sd-table td { padding: 8px 10px; text-align: left; white-space: normal; overflow-wrap: anywhere; border-bottom: 1px solid var(--gx-border); }
 .sd-table td:has(.gx-towel) { height: 44px; }
@@ -97,9 +119,39 @@
 
 /* FormFav tab (components/stayblz-data/FormFav.tsx) */
 .sd-ff { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.sd-ff-toolbar { min-width: 0; max-width: 100%; }
 .sd-ff-toolbar .cm-seg { min-width: 0; }
 .sd-ff-grid { align-items: start; }
 .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 148px); }
+@media (max-width: 980px) {
+  /* Last race rows and briefing buttons can scroll above the Ask Stayblz AI button. */
+  .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 176px); }
+  .sd-ff-race { scroll-margin-bottom: calc(var(--gx-tabbar-space, 0px) + 72px); }
+  /* Footer links on this page only. A separate selector from the layout padding in PR #214. */
+  .gx-shell:has(.cm.sd) .gx-footer { padding-bottom: 68px; }
+}
+@media (min-width: 600px) and (max-width: 980px) {
+  /* Cards stay full width. The list scrolls above Ask Stayblz AI, so the button never sits on a card. */
+  .gx-shell:has(.cm.sd) {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+  .gx-shell:has(.cm.sd) .gx-main {
+    min-height: 0;
+    height: calc(100dvh - 78px - var(--gx-tabbar-space, 0px) - 80px);
+    max-height: calc(100dvh - 78px - var(--gx-tabbar-space, 0px) - 80px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    margin-bottom: 0;
+    padding-bottom: 16px;
+  }
+  .cm.sd { padding-bottom: 20px; }
+  .gx-shell:has(.cm.sd) .gx-footer { padding-bottom: 12px; }
+  .gx-shell:has(.cm.sd) .ai-ask {
+    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+  }
+}
 .sd-num { font-variant-numeric: tabular-nums; }
 .sd-micro {
   margin: 0;
@@ -110,6 +162,57 @@
   text-transform: uppercase;
 }
 .sd-ff-days { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.sd-ff-mode { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+.sd-ff-mode .cm-seg { display: flex; width: 100%; max-width: 100%; }
+.sd-ff-mode .cm-seg button { flex: 1 1 0; justify-content: center; min-width: 0; min-height: 44px; height: 44px; }
+.sd-ff-daystrip {
+  flex: 1 1 100%;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.sd-ff-daystrip::-webkit-scrollbar { display: none; }
+.sd-ff-day-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sd-ff-day-chip[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--gx-accent-2) 55%, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-accent-2) 18%, var(--gx-surface-strong, #fff));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gx-accent-2) 35%, transparent);
+}
+.sd-ff-meeting-winner {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0 14px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sd-ff-meeting-winner:focus-visible { outline: 2px solid var(--gx-accent); outline-offset: -2px; }
+.sd-ff-meeting-winner .sd-winner,
+.sd-ff-rmain .sd-winner { max-width: 100%; margin-top: 0; }
 .sd-ff-filter { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .sd-ff-filter-label { flex: none; padding-left: 4px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gx-muted); }
 .sd-ff-filter .cm-seg button { min-height: 44px; height: 44px; padding: 0 12px; }

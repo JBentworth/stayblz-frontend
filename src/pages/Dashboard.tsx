@@ -140,17 +140,15 @@ export default function Dashboard() {
   const inForm = (data?.inForm ?? []).filter((h) => has(h.name, h.trainer, h.jockey));
   const notes = (notesData?.sections.notes ?? []).filter((r) => has(r.name, r.category, r.summary));
   const featured = stakesUpcoming[0] ?? upcoming[0];
-  // Meetings page: upcoming = today and the next 2 days; results = the last 7 days.
+  // Meetings page: upcoming = today and the next 2 days; results = the last 7 days, on the Results view.
   const dayNow = data?.today ?? localToday();
-  const deskAll =
-    desk === "upcoming"
+  const meetingsHref = (kind: DeskView) =>
+    kind === "upcoming"
       ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}`
-      : `/stayblz-data?from=${shiftDay(dayNow, -6)}&to=${dayNow}`;
+      : `/stayblz-data?mode=results&from=${shiftDay(dayNow, -6)}&to=${dayNow}`;
+  const deskAll = meetingsHref(desk);
   const deskRows = desk === "upcoming" ? upcoming : results;
-  const stakesAll =
-    stakes === "upcoming"
-      ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}`
-      : `/stayblz-data?from=${shiftDay(dayNow, -6)}&to=${dayNow}`;
+  const stakesAll = meetingsHref(stakes);
   const stakesRows = stakes === "upcoming" ? stakesUpcoming : stakesResults;
   /** "Showing 10 …" / "N …" with the See all link under a capped table. */
   const tableFoot = (rows: unknown[], noun: [string, string], all: string, label: string) =>
