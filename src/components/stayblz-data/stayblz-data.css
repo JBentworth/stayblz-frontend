@@ -440,24 +440,15 @@
 }
 .sd-ff-day-count::before { content: "·"; margin-right: 10px; font-weight: 500; }
 
-/* Phone and tablet: keep Country, Code, Day by, and Filter tracks above Ask Stayblz AI. */
+/* Phone and tablet: keep Ask Stayblz AI off Entries text and controls. Hero size stays. */
 @media (max-width: 900px) {
-  .cm.sd .cm-hero {
-    padding: 6px 12px 8px;
-    gap: 8px;
-  }
-  .cm.sd .cm-hero-main { gap: 4px; }
-  .cm.sd .cm-hero h1 { font-size: 1.5rem; }
-  .cm.sd .cm-hero-main p {
-    font-size: 0.84rem;
-    line-height: 1.3;
-  }
-  .cm.sd .sd-ff { gap: 8px; }
-  .cm.sd .sd-ff-toolbar {
-    gap: 4px;
-    padding: 6px;
-  }
-  .cm.sd .sd-ff-filter { gap: 2px; }
+  .cm.sd .sd-ff-day-head { padding-right: 46px; }
+  .cm.sd .sd-ff-credit { padding-right: 58px; }
+  .cm.sd .sd-ff-grid { padding-right: 58px; }
+  .gx-shell:has(.cm.sd) .gx-footer-links { padding-right: 58px; }
+  .cm.sd .sd-ff-day-head,
+  .cm.sd .sd-ff-meeting,
+  .cm.sd .sd-ff-race,
   .cm.sd .sd-ff-filter button,
   .cm.sd .sd-ff-toolbar .cm-search,
   .cm.sd .sd-ff-toolbar input {
@@ -469,8 +460,13 @@
     height: 48px;
     padding: 0;
     gap: 0;
+    overflow: hidden;
     font-size: 0;
     right: max(10px, env(safe-area-inset-right));
     bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
   }
+}
+@media (max-width: 560px) {
+  .cm.sd .sd-ff-filter[aria-label="Country"] { padding-right: 58px; }
+  .cm.sd .sd-ff-toolbar .cm-search { margin-right: 58px; }
 }

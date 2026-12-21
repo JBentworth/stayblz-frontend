@@ -62,7 +62,29 @@ async function install(page: Page) {
     if (path === "/api/tv/rows") return route.fulfill({ json: { rows: [] } });
     if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
     if (path === "/api/stayblz-data/formfav/meetings") {
-      return route.fulfill({ json: { from: "2026-12-21", to: "2026-12-21", partial: false, meetings: [] } });
+      const url = new URL(route.request().url());
+      const from = url.searchParams.get("from") ?? "2026-12-21";
+      const race = (date: string, number: number, name: string, hour: string) => ({
+        number,
+        name,
+        distance: "6f",
+        raceClass: "MCL",
+        abandoned: false,
+        startTime: `${date}T${hour}:00:00Z`,
+        timezone: "America/New_York",
+        runners: 8,
+      });
+      return route.fulfill({
+        json: {
+          from,
+          to: url.searchParams.get("to") ?? from,
+          partial: false,
+          meetings: [
+            { date: from, raceCode: "gallops", timezone: "America/New_York", track: "Woodbine", slug: "woodbine", country: "ca", abandoned: false, races: [race(from, 1, "Woodbine Maiden", "18")] },
+            { date: from, raceCode: "gallops", timezone: "America/New_York", track: "Del Mar", slug: "del-mar", country: "us", abandoned: false, races: [race(from, 1, "Del Mar Allowance", "20"), race(from, 2, "Del Mar Claiming", "21")] },
+          ],
+        },
+      });
     }
     if (path === "/api/community/me") return route.fulfill({ json: { settings: {}, person: null } });
     if (path === "/api/community/feed") return route.fulfill({ json: { posts: [], next: null } });
@@ -122,6 +144,7 @@ test("footer links clear Ask Stayblz AI", async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/community");
     await expect(page.locator(".gx-footer")).toBeVisible();
+    await expect(page.locator(".ai-ask")).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const overlap = await page.evaluate(() => {
       const ask = document.querySelector(".ai-ask")?.getBoundingClientRect();
@@ -136,6 +159,49 @@ test("footer links clear Ask Stayblz AI", async ({ page }) => {
     expect(overlap, `footer links clear Ask at ${width}`).toEqual([]);
   }
 });
+
+async function entriesAskHits(page: Page) {
+  return page.evaluate(() => {
+    const ask = document.querySelector(".ai-ask")?.getBoundingClientRect();
+    if (!ask) return ["missing Ask Stayblz AI"];
+    const hits: string[] = [];
+    const overlaps = (box: DOMRect) =>
+      box.width > 0 &&
+      box.height > 0 &&
+      box.bottom > 0 &&
+      box.top < window.innerHeight &&
+      !(box.right <= ask.left || box.left >= ask.right || box.bottom <= ask.top || box.top >= ask.bottom);
+    const roots = [document.querySelector(".cm.sd"), document.querySelector(".gx-footer")].filter((node): node is Element => !!node);
+    for (const root of roots) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const text = node.textContent?.replace(/\s+/g, " ").trim();
+        if (!text || node.parentElement?.closest(".ai-ask")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          if (overlaps(rect)) hits.push(text.slice(0, 48));
+        }
+      }
+      for (const control of root.querySelectorAll("button, a, input, select, textarea, .cm-search, .sd-ff-race, .sd-ff-day-head, .sd-ff-day-count")) {
+        if (control.closest(".ai-ask")) continue;
+        const box = control.getBoundingClientRect();
+        if (control.matches(".sd-ff-day-head")) {
+          const count = control.querySelector(".sd-ff-day-count")?.getBoundingClientRect();
+          const title = control.querySelector("span")?.getBoundingClientRect();
+          if (title && overlaps(title)) hits.push((title.textContent || "day title").replace(/\s+/g, " ").trim().slice(0, 48));
+          if (count && overlaps(count)) hits.push((count.textContent || "meeting count").replace(/\s+/g, " ").trim().slice(0, 48));
+          continue;
+        }
+        if (overlaps(box)) {
+          hits.push((control.getAttribute("aria-label") || control.textContent || control.className || control.tagName).replace(/\s+/g, " ").trim().slice(0, 48));
+        }
+      }
+    }
+    return [...new Set(hits)];
+  });
+}
 
 test("Canada stays clear of Ask Stayblz AI on Entries at 390", async ({ page }) => {
   await install(page);
@@ -153,4 +219,48 @@ test("Canada stays clear of Ask Stayblz AI on Entries at 390", async ({ page }) 
   expect(overlap, "Canada does not overlap Ask Stayblz AI at 390").toBeFalsy();
   await canada.click();
   await expect(canada).toHaveAttribute("aria-pressed", "false");
+});
+
+test("Entries text and controls stay clear of Ask Stayblz AI", async ({ page }) => {
+  await install(page);
+  for (const width of [390, 430, 768]) {
+    await page.setViewportSize({ width, height: width === 768 ? 1024 : 844 });
+    await page.goto("/stayblz-data");
+    await expect(page.locator(".sd-ff-day-head")).toContainText("2 meetings");
+    await expect(page.locator(".ai-ask")).toBeVisible();
+    const heroSize = await page.locator(".cm.sd .cm-hero h1").evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+    expect(heroSize, `Entries hero keeps its size at ${width}`).toBeGreaterThan(30);
+    const ask = await page.locator(".ai-ask").evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const icon = node.querySelector("svg")?.getBoundingClientRect();
+      return {
+        width: box.width,
+        height: box.height,
+        iconDx: icon ? Math.abs(icon.left + icon.width / 2 - (box.left + box.width / 2)) : 99,
+        iconDy: icon ? Math.abs(icon.top + icon.height / 2 - (box.top + box.height / 2)) : 99,
+      };
+    });
+    expect(ask.width, `Ask target width at ${width}`).toBeGreaterThanOrEqual(48);
+    expect(ask.height, `Ask target height at ${width}`).toBeGreaterThanOrEqual(48);
+    expect(ask.iconDx, `Ask icon centered horizontally at ${width}`).toBeLessThanOrEqual(1.5);
+    expect(ask.iconDy, `Ask icon centered vertically at ${width}`).toBeLessThanOrEqual(1.5);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await entriesAskHits(page), `Entries clear of Ask at the top, ${width}`).toEqual([]);
+
+    await page.getByRole("button", { name: "Show Del Mar races" }).click();
+    await expect(page.getByRole("button", { name: /Del Mar Claiming/ })).toBeVisible();
+    await page.locator(".sd-ff-day-head").scrollIntoViewIfNeeded();
+    expect(await entriesAskHits(page), `Entries clear of Ask on the day heading, ${width}`).toEqual([]);
+
+    const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    for (let y = 0; y <= maxScroll; y += 80) {
+      await page.evaluate((top) => window.scrollTo(0, top), y);
+      expect(await entriesAskHits(page), `Entries clear of Ask at scroll ${y}, ${width}`).toEqual([]);
+    }
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator(".gx-footer")).toBeVisible();
+    expect(await entriesAskHits(page), `Entries clear of Ask when scrolled down, ${width}`).toEqual([]);
+  }
 });
