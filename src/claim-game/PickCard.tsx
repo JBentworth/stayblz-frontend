@@ -83,14 +83,21 @@ export default function PickCard({
         <div className="cg-pick-id">
           {href ? <Link className="cg-pick-name" to={href}>{entry.horseName}</Link> : <strong className="cg-pick-name">{entry.horseName}</strong>}
           <p className="cg-pick-meta">
-            {[sexLine(entry), ageLabel(entry)].filter(Boolean).join(" · ")}
+            {sexLine(entry) ? <span className="cg-pick-sex">{sexLine(entry)}</span> : null}
+            {ageLabel(entry) ? <span className="cg-pick-age">{ageLabel(entry)}</span> : null}
           </p>
           {boardPedigree(entry) ? <p className="cg-pick-ped">{boardPedigree(entry)}</p> : null}
           {closestLabel ? <p className="cg-closest-pill">{closestLabel}</p> : null}
         </div>
         {claimPill(entry) ? <span className="cg-claim-pill">{claimPill(entry)}</span> : null}
       </div>
-      {strip.length ? <p className="cg-pick-strip">{strip.join(" · ")}</p> : null}
+      {strip.length ? (
+        <p className="cg-pick-strip">
+          {strip.map((part, index) => (
+            <span key={`${index}-${part}`}>{part}</span>
+          ))}
+        </p>
+      ) : null}
       <section className="cg-why" aria-label={`Why claim ${entry.horseName}`}>
         <p className="cg-micro">Why claim this horse</p>
         {pills.length ? (
