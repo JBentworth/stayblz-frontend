@@ -1,5 +1,10 @@
 /* Today's card under a live Stayblz TV track broadcast. */
 
+html:has(.tvg) {
+  /* html does not inherit the shell header tokens, so these offsets use the desktop header size. */
+  scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 92px);
+  scroll-padding-bottom: 98px;
+}
 .tvg-stage { min-width: 0; max-width: 100%; }
 .tvg-stage.has-card {
   grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
@@ -29,8 +34,18 @@
   max-width: 100%;
   padding: 16px;
   border-radius: var(--gx-radius);
-  scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + 8px);
+  scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + var(--gx-gap, 14px) + 12px);
   scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 12px);
+}
+.tvg-today-find,
+.tvg-today-chips,
+.tvg-today-races,
+.tvg-today-race,
+.tvg-today-race strong,
+.tvg-today-head,
+.tvg-today-runners li,
+.tvg-today-actions {
+  scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + var(--gx-gap, 14px) + 12px);
 }
 .tvg-today-find,
 .tvg-today-chips,

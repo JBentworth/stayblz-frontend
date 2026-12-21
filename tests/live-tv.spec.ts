@@ -704,13 +704,20 @@ test("phone and tablet entries keep one track and date, and the last runner clea
       await expect(card.getByRole("button", { name: "First Runner" })).toBeVisible();
       await expect(card).toContainText("2G");
       await expect(card).toContainText("PP 1");
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const raceName = card.locator(".tvg-today-race strong");
+      await raceName.scrollIntoViewIfNeeded();
+      const header = (await page.locator(".gx-header").boundingBox())!;
+      const raceBox = (await raceName.boundingBox())!;
+      expect(raceBox.y, `race heading stays below the sticky header at ${width}px ${theme}`).toBeGreaterThanOrEqual(header.y + header.height - 0.5);
+      await card.locator(".tvg-today-actions").scrollIntoViewIfNeeded();
       const last = card.locator(".tvg-today-runners li").last();
       const lastBox = (await last.boundingBox())!;
       const actions = (await card.locator(".tvg-today-actions").boundingBox())!;
       const tabbar = (await page.locator(".gx-tabbar").boundingBox())!;
+      const headerAfter = (await page.locator(".gx-header").boundingBox())!;
       expect(lastBox.y + lastBox.height, `last runner clears the bottom bar at ${width}px ${theme}`).toBeLessThanOrEqual(tabbar.y + 0.5);
       expect(actions.y + actions.height, `Race detail clears the bottom bar at ${width}px ${theme}`).toBeLessThanOrEqual(tabbar.y + 0.5);
+      expect(lastBox.y, `last runner stays below the sticky header at ${width}px ${theme}`).toBeGreaterThanOrEqual(headerAfter.y + headerAfter.height - 0.5);
     }
   }
 });
