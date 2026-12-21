@@ -164,7 +164,7 @@ async function mockApp(page: Page, theme: "light" | "dark" = "light") {
     if (path === "/api/stayblz-data/formfav/meetings") return route.fulfill({ json: meetings() });
     if (path === "/api/stayblz-data/formfav/race") return route.fulfill({ json: raceDetail(url.searchParams.get("race") ?? "1") });
     if (path === "/api/my-racing/race-watch") return route.fulfill({ json: raceWatch() });
-    if (path === "/api/ai/status") return route.fulfill({ json: { available: false } });
+    if (path === "/api/ai/status") return route.fulfill({ json: { available: true, complimentary: true } });
     if (path === "/api/claim-game/status") return route.fulfill({ json: { available: false } });
     return route.fulfill({ status: 403, json: { error: "Private workspace" } });
   });
@@ -299,12 +299,104 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
         expect(todayBox.x).toBeLessThan(sideBox.x);
         expect(Math.abs(todayBox.x - playerBox.x)).toBeLessThan(2);
         expect(sideBox.y).toBeLessThan(playerBox.y + playerBox.height);
+        expect(todayBox.width, `Today's card spans the stage at ${width}px`).toBeGreaterThan(playerBox.width + 40);
+        expect(Math.abs(sideBox.height - playerBox.height), `side panel matches the player at ${width}px`).toBeLessThan(8);
       }
+      if (width === 768) {
+        expect(todayBox.y).toBeGreaterThanOrEqual(sideBox.y + sideBox.height - 1);
+      }
+      await expect(page.locator(".tvg-today-live")).toHaveCount(0);
+      await expect(page.locator(".tvg-side .tvg-now")).toHaveCount(0);
+      const liveBadge = page.locator(".tvg-screen-bar .tvg-onscreen.is-live");
+      const badgeFill = await liveBadge.evaluate((node) => getComputedStyle(node).backgroundColor);
+      expect(badgeFill, `LIVE badge is frosted at ${width}px ${theme}`).not.toMatch(/rgba?\(\s*15,\s*159,\s*120/);
       await noOverflow(page);
       const taps = await page.locator(".live-tv-pill, .tvg-today-races button, .tvg-today-actions .tvg-btn").evaluateAll((nodes) =>
         nodes.map((node) => node.getBoundingClientRect().height),
       );
       expect(taps.every((height) => Math.round(height) >= 44)).toBeTruthy();
+      if (width === 390 || width === 1280 || width === 1440) {
+        const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
+        await expect(ask).toBeVisible();
+        const askBox = (await ask.boundingBox())!;
+        expect(askBox.height).toBeGreaterThanOrEqual(44);
+        const cards = await page.locator(".tvg-today-runners li").evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const box = node.getBoundingClientRect();
+            return { right: box.right, name: node.textContent?.slice(0, 40) ?? "" };
+          }),
+        );
+        for (const card of cards) {
+          expect(card.right, `runner card ${card.name} ends before Ask Stayblz AI at ${width}px ${theme}`).toBeLessThanOrEqual(askBox.x - 4);
+        }
+        await page.locator(".tvg-today-runners li").last().scrollIntoViewIfNeeded();
+        const last = (await page.locator(".tvg-today-runners li").last().boundingBox())!;
+        const askAfter = (await ask.boundingBox())!;
+        const overlap =
+          askAfter.x < last.x + last.width &&
+          askAfter.x + askAfter.width > last.x &&
+          askAfter.y < last.y + last.height &&
+          askAfter.y + askAfter.height > last.y;
+        expect(overlap, `Ask Stayblz AI overlaps the last runner at ${width}px ${theme}`).toBeFalsy();
+        await expect(page.locator("#page-note-slot")).toHaveCount(1);
+        await expect(page.locator("#install-note-slot")).toHaveCount(1);
+      }
+      if (width === 390) {
+        const tabs = page.locator(".tvg-tabs");
+        await expect(page.getByRole("tab", { name: "Live" })).toBeVisible();
+        expect(await tabs.evaluate((node) => node.scrollLeft), "tab row starts at Live").toBeLessThanOrEqual(1);
+        const title = page.locator(".tvg-bar-title");
+        await expect(title).toContainText("Los Alamitos");
+        expect(await title.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), "player title stays fully readable at 390px").toBeTruthy();
+        const titleBox = (await title.boundingBox())!;
+        expect(titleBox.width, "player title is wider than a couple of letters").toBeGreaterThan(120);
+        for (const name of ["Live", "Replays", "Workouts", "Sales", "Shows"] as const) {
+          const tab = page.getByRole("tab", { name });
+          await tab.scrollIntoViewIfNeeded();
+          const box = (await tab.boundingBox())!;
+          expect(box.x, `${name} starts fully visible at 390px`).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width, `${name} stays fully on screen at 390px`).toBeLessThanOrEqual(width + 0.5);
+          expect(await tab.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), `${name} is not clipped mid-letter`).toBeTruthy();
+          expect(box.height).toBeGreaterThanOrEqual(44);
+        }
+        await page.locator(".tvg-tabs-wrap").evaluate((node) => node.scrollIntoView({ block: "center" }));
+        const shows = page.getByRole("tab", { name: "Shows" });
+        const showsBox = (await shows.boundingBox())!;
+        const tabbar = (await page.locator(".gx-tabbar").boundingBox())!;
+        expect(showsBox.y + showsBox.height, "Shows stays above the bottom bar at 390px").toBeLessThanOrEqual(tabbar.y + 0.5);
+      }
+      if (width === 390 || width === 768) {
+        const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
+        if (await ask.count()) {
+          const askBox = (await ask.boundingBox())!;
+          const targets = [
+            page.locator(".tvg-tabs"),
+            page.getByRole("tab", { name: "Sales" }),
+            page.getByRole("region", { name: "Live now" }),
+            page.locator(".tvg-soon-card"),
+            page.getByRole("region", { name: "Replays" }),
+            page.locator(".tvg-toolbar"),
+          ];
+          for (const target of targets) {
+            if (!(await target.count())) continue;
+            await target.first().evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
+            const box = (await target.first().boundingBox())!;
+            const askNow = (await ask.boundingBox())!;
+            const visibleRight = Math.min(box.x + box.width, width);
+            expect(visibleRight, `${await target.first().evaluate((node) => node.className || node.tagName)} ends before Ask at ${width}px`).toBeLessThanOrEqual(askNow.x - 2);
+          }
+          expect(askBox.height).toBeGreaterThanOrEqual(44);
+        }
+      }
+      if (width === 768) {
+        await page.locator(".gx-footer").scrollIntoViewIfNeeded();
+        const footer = (await page.locator(".gx-footer").boundingBox())!;
+        const tabbar = (await page.locator(".gx-tabbar").boundingBox())!;
+        expect(footer.y + footer.height, "768 footer clears the bottom bar").toBeLessThanOrEqual(tabbar.y + 1);
+      }
+      const posters = page.getByRole("region", { name: "Live now" }).locator(".tvg-brand-poster");
+      await expect(posters.first()).toContainText("STAYBLZ.");
+      await expect(posters.filter({ hasText: "Los Alamitos" })).toHaveCount(1);
     }
   }
 });
