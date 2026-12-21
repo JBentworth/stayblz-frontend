@@ -1,9 +1,16 @@
+import { onAccountChange } from "../accountMemory";
 import { nominationsApi, type ScheduleItem } from "./api";
 
 let rows: ScheduleItem[] | null = null;
 let pending: Promise<ScheduleItem[]> | null = null;
 const months = new Map<string, ScheduleItem[]>();
 const monthPending = new Map<string, Promise<ScheduleItem[]>>();
+onAccountChange(() => {
+  rows = null;
+  pending = null;
+  months.clear();
+  monthPending.clear();
+});
 
 export function peekSchedule(): ScheduleItem[] | null {
   return rows;

@@ -35,6 +35,12 @@ export function parentOf(pathname: string, signedIn = true): { to: string; label
   }
   if (pathname.startsWith("/account/")) return { to: "/account", label: "My account" };
   if (pathname.startsWith("/auction/catalog")) return { to: "/auction/catalog/built", label: "Back" };
+  if (pathname.startsWith("/auctions/") || pathname.startsWith("/auction/hips/")) return { to: "/auctions", label: "Auctions & Catalogs" };
+  if (pathname.startsWith("/nominations/")) return { to: "/nominations", label: "Nominations" };
+  if (pathname.startsWith("/admin/nominations/")) return { to: "/admin/nominations", label: "Nominations admin" };
+  if (pathname === "/admin/nominations" || pathname === "/admin/auction") return { to: "/administration", label: "Administration" };
+  if (pathname.startsWith("/tv/")) return { to: "/tv", label: "Stayblz TV" };
+  if (pathname.startsWith("/community/")) return { to: "/community", label: "Feeds" };
   if (pathname.startsWith("/pps/")) return { to: "/pps", label: "Past performances" };
   return home;
 }

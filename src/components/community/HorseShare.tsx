@@ -1,3 +1,4 @@
+import { fmtDay } from "../../appTime";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
@@ -318,7 +319,7 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
                 <span>
                   <strong>{r.raceName || r.track}</strong>
                   <small>
-                    {[r.raceName ? r.track : "", new Date(`${r.raceDate}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }), usDistance(r.distance)]
+                    {[r.raceName ? r.track : "", fmtDay(r.raceDate), usDistance(r.distance)]
                       .filter(Boolean)
                       .join(" · ")}
                   </small>
