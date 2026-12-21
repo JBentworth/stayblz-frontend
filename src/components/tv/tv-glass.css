@@ -584,6 +584,19 @@
 .tvg-horse-head { display: flex; align-items: center; gap: 12px; }
 .tvg-horse-head > div { flex: 1; min-width: 0; }
 .tvg-horse-head h3 { font-size: 1rem; font-weight: 750; }
+.tvg-horse-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  text-align: left;
+  cursor: pointer;
+}
 .tvg-horse-head p { font-size: 0.76rem; color: var(--gx-muted); }
 .tvg-horse-avatar {
   display: grid;

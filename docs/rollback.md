@@ -1,5 +1,9 @@
 # Rollback
 
+## AI Race Briefing stored facts while the full briefing loads
+
+Updated 2026-12-21 on the same pull request, after merging main `5007bceea0ec374e07a1257b330803ee0485073e`. Race Briefing first asks for the stored-facts view, shows those facts as soon as they arrive, and keeps a compact Stayblz AI animation visible until the full briefing replaces them. If that first call fails, the panel falls back to the waiting animation. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
+
 ## AI Race Briefing readable copy and dates
 
 Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. Briefing sentences no longer say "on file". Dates show as Dec 1, 2026. Last starts are a readable line. A Breeding and family section that only repeats the runner card is left off. The sire row is labeled SIRE when no stud fee is stored. Records still print as text, each runner fact still shows once, and a stored-fact fallback is still shown as a briefing. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
@@ -15,6 +19,22 @@ Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c60
 ## AI Race Briefing header, waiting, and retry
 
 Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The Race Briefing context line shows the race number once, including when Virtual Stayblz or another entry point sends `Race 8` as the race name. While the briefing is running, the panel says it is writing the briefing. A timeout or empty answer keeps the failure on screen and offers Try again without starting a second request while one is still in flight. Breeding & Family uses a glass button instead of a native disclosure. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
+
+## Horse popup race-history wrap
+
+Added 2026-12-20 on top of `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`. Race-history titles keep the race number with the word Race, and a trainer name stays together when it fits. Jockey names stay as stored. There is no schema. To take it down, revert this update. The previous popup commit is `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`.
+
+## Horse popup contrast, repeated facts, and empty horse-page states
+
+Added 2026-12-20 on top of `c6f375d4a38f4cc6a670cedc247a8e5e862203cb`. The light horse popup is opaque, pedigree and connections are shown once, and the horse page hides empty stat boxes and the unsaved claiming-value chip. Race and distance phrases stay together on a phone. The signed-out horse-page footer wrap is unchanged from main. There is no schema. To take it down, revert this update. The previous popup commit is `c6f375d4a38f4cc6a670cedc247a8e5e862203cb`.
+
+## Horse popup breed, pedigree, and race-status cleanup
+
+Added 2026-12-20 on top of `6ad5ced1ba5bb8cb63a3c7be40cae96e317e77a3`. The race-data horse popup and `/h/ff_…` read breed from the race, show the same pedigree and US distance, and keep a finished race out of upcoming entries. Sale, sex, and empty-state wording is user-facing. A catalog page link appears only when search finds that horse. There is no schema. To take it down, revert this update. The previous popup commit is `6ad5ced1ba5bb8cb63a3c7be40cae96e317e77a3`.
+
+## Richer race-data horse popup and consistent horse-page stats
+
+Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The FormFav horse dialog used on Stayblz TV Today's card, TV Horse finder, Entries & Results, dashboard, and Virtual Stayblz now shows race-card pedigree and connections first, then career figures, race history, entries, workouts when on file, claiming value, and sales from public Stayblz routes. Empty fields stay hidden. `/h/ff_…` header Starts, Wins, and Earnings use the same career record as Claim Game when that record is on file, and the log count matches the past races listed. Entered races stay under upcoming entries. Unreleased pedigree catalog pages stay off. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
 
 ## Stayblz TV Cast to TV and Live now thumbnails
 

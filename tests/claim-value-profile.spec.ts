@@ -66,7 +66,8 @@ test("a public horse shows saved claiming value and keeps follow account creatio
   await page.goto(`/h/${ID}?promptFollow=1`);
   await expect(page.getByRole("heading", { name: "Guns Loaded" })).toBeVisible();
   await expect(page.getByText("Guns Loaded (Gun Runner × Loaded Smile (Distorted Humor))")).toBeVisible();
-  await expect(page.getByText("GELDING — NO BREEDING FUTURE").first()).toBeVisible();
+  await expect(page.getByText("Gelding").first()).toBeVisible();
+  await expect(page.getByText("GELDING — NO BREEDING FUTURE")).toHaveCount(0);
   await expect(page.getByText("At 4: 3rd a listed stakes")).toBeVisible();
   await expect(page.getByText("Career earnings $180,000 (7.2x the $25,000 tag)")).toBeVisible();
   await expect(page.getByText("Sale price $90,000 (3.6x the $25,000 tag)")).toBeVisible();
@@ -114,7 +115,8 @@ test("a horse with no saved claiming value stays pending", async ({ page }) => {
   await page.goto(`/h/${ID}`);
   await expect(page.getByRole("heading", { name: "Guns Loaded" })).toBeVisible();
   await expect(page.getByText("Claiming value hasn't been saved for Guns Loaded yet.")).toBeVisible();
-  await expect(page.getByText("Nothing is filled in.")).toBeVisible();
+  await expect(page.getByText("Nothing is filled in.")).toHaveCount(0);
+  await expect(page.getByText("claiming value", { exact: true })).toHaveCount(0);
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("$180,000")).toHaveCount(0);
 });

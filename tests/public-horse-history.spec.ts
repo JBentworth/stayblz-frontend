@@ -130,8 +130,8 @@ test("a race-data horse shows career stats, a verified photo, and race clips", a
   await expect(page.getByText("Race clip · 1:24")).toBeVisible();
   await expect(page.getByText("Race replay", { exact: true })).toBeVisible();
   await expect(page.getByText("Full race-day broadcast")).toHaveCount(0);
-  await expect(page.getByText("No individual race replay on file yet")).toBeVisible();
-  await expect(page.getByText("Clips cover stored US races from October 2026.")).toBeVisible();
+  await expect(page.getByText("No replay available")).toBeVisible();
+  await expect(page.getByText("Clips cover stored US races from October 2026.")).toHaveCount(0);
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("Claiming value", { exact: true })).toBeVisible();
 
@@ -160,6 +160,8 @@ test("a race-data horse shows career stats, a verified photo, and race clips", a
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await saveShot(page, "public-horse-history-390.png");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await saveShot(page, "public-horse-history-1280.png");
   await page.setViewportSize({ width: 1440, height: 900 });
   await saveShot(page, "public-horse-history-1440.png");
   await page.getByRole("switch", { name: "Dark mode" }).click();
@@ -180,11 +182,8 @@ test("a missing history route still renders the horse with honest empty stats", 
   await mockHorse(page, "missing");
   await page.goto(`/h/${ID}`);
   await expect(page.getByRole("heading", { name: "Guns Loaded" })).toBeVisible();
-  const stats = page.locator(".ph-stats");
-  await expect(stats.locator("dd").nth(0)).toHaveText("—");
-  await expect(stats.locator("dd").nth(1)).toHaveText("—");
-  await expect(stats.locator("dd").nth(2)).toHaveText("—");
-  await expect(page.getByText("No past races on file yet")).toBeVisible();
-  await expect(page.getByText("No results")).toHaveCount(0);
+  await expect(page.locator(".ph-stats")).toHaveCount(0);
+  await expect(page.getByText("No past races on file yet.")).toBeVisible();
   await expect(page.getByText("0 / 0")).toHaveCount(0);
+  await expect(page.getByText("No results")).toHaveCount(0);
 });
