@@ -53,7 +53,7 @@ function parsePayload(value: unknown, track: string): TrackTrainersPayload | nul
         phone,
         email,
         website,
-        contactOnFile: item.contactOnFile === true && Boolean(phone || email || website),
+        contactOnFile: Boolean(phone || email || website),
       }];
     }),
   };
@@ -87,38 +87,43 @@ export default function TrackTrainers({ track }: { track: string }) {
 
   if (!flags.claimGameTrackTrainers || !name || !payload) return null;
 
+  const anyContact = payload.trainers.some((trainer) => trainer.contactOnFile);
+  const count = payload.trainers.length;
+
   return (
     <div className="cg-track-trainers-block">
-    <details
-      className="cg-track-trainers"
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary>Trainers at {name}</summary>
-      {payload.trainers.length ? (
-        <ul>
-          {payload.trainers.map((trainer) => (
-            <li key={trainer.name}>
-              <span className="cg-track-trainer-name">{trainer.name}</span>
-              {trainer.contactOnFile ? (
-                <span className="cg-track-trainer-contact">
-                  {trainer.phone ? <a href={`tel:${trainer.phone}`}>{trainer.phone}</a> : null}
-                  {trainer.email ? <a href={`mailto:${trainer.email}`}>{trainer.email}</a> : null}
-                  {trainer.website ? <a href={trainer.website} target="_blank" rel="noopener noreferrer">Trainer website</a> : null}
-                </span>
-              ) : (
-                <span className="cg-track-trainer-missing">Contact info is not on file.</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="cg-track-trainer-missing">No trainers for this track are on file.</p>
-      )}
-    </details>
+      <details
+        className="cg-track-trainers"
+        open={open}
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+      >
+        <summary>
+          <span className="cg-track-trainers-chevron" aria-hidden="true" />
+          <span>Trainers at {name} ({count})</span>
+        </summary>
+        {count ? (
+          <ul>
+            {payload.trainers.map((trainer) => (
+              <li key={trainer.name}>
+                <span className="cg-track-trainer-name">{trainer.name}</span>
+                {trainer.contactOnFile ? (
+                  <span className="cg-track-trainer-contact">
+                    {trainer.phone ? <a href={`tel:${trainer.phone}`}>{trainer.phone}</a> : null}
+                    {trainer.email ? <a href={`mailto:${trainer.email}`}>{trainer.email}</a> : null}
+                    {trainer.website ? <a href={trainer.website} target="_blank" rel="noopener noreferrer">Trainer website</a> : null}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="cg-track-trainer-missing">No trainers for this track are on file.</p>
+        )}
+        {count && !anyContact ? <p className="cg-track-trainer-missing">Contact info is not on file.</p> : null}
+      </details>
       {payload.website ? (
         <p className="cg-track-trainers-site">
-          <a href={payload.website} target="_blank" rel="noopener noreferrer">Track website</a>
+          <a href={payload.website} target="_blank" rel="noopener noreferrer">{name} website</a>
         </p>
       ) : null}
     </div>
