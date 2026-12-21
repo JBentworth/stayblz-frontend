@@ -4,9 +4,9 @@ import { useAuth } from "../auth";
 import { community } from "../components/community/api";
 import Modal from "../components/Modal";
 import DialogHead from "../components/ui/DialogHead";
-import { zoneDateInput } from "../appTime";
+import { fmtDay, zoneDateInput } from "../appTime";
 import { createRental, loadBoard, loadRental, recordPayment, updateRental } from "./api";
-import { balanceLine, centsToDollars, dayLabel, dollarsToCents, methodLabel, moneyCents, periodLabel, stallWord } from "./money";
+import { balanceLine, centsToDollars, dollarsToCents, methodLabel, moneyCents, periodLabel, stallWord } from "./money";
 import type { PaymentMethod, StallBoard, StallPerson, StallRental } from "./types";
 import "./stall-rentals.css";
 
@@ -309,17 +309,7 @@ function RentalDetail({
 
   return (
     <section className="sr-detail gx-glass" aria-labelledby="sr-detail-title">
-      <div className="sr-rental-top">
-        <div>
-          <span className="sr-kicker">{view === "landlord" ? "Landlord ledger" : "Renter ledger"}</span>
-          <h2 id="sr-detail-title">{rentalTitle(rental, view)}</h2>
-        </div>
-        <span className={`sr-balance${rental.balanceCents > 0 ? " is-due" : ""}`}>{balanceLine(rental.balanceCents, view)}</span>
-      </div>
-      <p className="sr-muted">
-        {view === "landlord" ? rental.renter.name : renterSubtitle(rental)}
-        {` · ${stallWord(rental.stallCount)} · ${moneyCents(rental.monthlyChargeCents)} this month`}
-      </p>
+      <h2 id="sr-detail-title">Ledger</h2>
 
       {view === "landlord" ? (
         <form className="sr-fields" onSubmit={(event) => void save(event)}>
@@ -346,7 +336,6 @@ function RentalDetail({
         </form>
       ) : (
         <div className="sr-actions">
-          <p className="sr-muted">You owe {moneyCents(rental.monthlyChargeCents)} each month for {stallWord(rental.stallCount)} at {moneyCents(rental.monthlyPricePerStallCents)} a stall.</p>
           <button type="button" className="btn btn-primary" onClick={onPay}>Record a payment</button>
         </div>
       )}
@@ -380,7 +369,7 @@ function RentalDetail({
                 <strong>{moneyCents(row.amountCents)}</strong>
                 <div>
                   <small>
-                    {[dayLabel(row.paidOn), methodLabel(row.method), row.recordedBy.name && row.recordedBy.name !== "Member" ? `Recorded by ${row.recordedBy.name}` : "", row.direction === "landlord_to_renter" ? "Returned to renter" : "", row.note]
+                    {[fmtDay(row.paidOn) || row.paidOn, methodLabel(row.method), row.recordedBy.name && row.recordedBy.name !== "Member" ? `Recorded by ${row.recordedBy.name}` : "", row.direction === "landlord_to_renter" ? "Returned to renter" : "", row.note]
                       .filter(Boolean)
                       .join(" · ")}
                   </small>

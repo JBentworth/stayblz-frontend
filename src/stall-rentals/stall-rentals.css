@@ -1,3 +1,7 @@
+html:has(.sr-page) {
+  scroll-padding-top: calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px) + 12px);
+  scroll-padding-bottom: calc(var(--gx-tabbar-space, 0px) + 16px);
+}
 .sr-page {
   display: grid;
   gap: 14px;
@@ -154,7 +158,16 @@
 .sr-dialog .btn-primary { width: 100%; }
 .sr-balance { font-weight: 800; font-variant-numeric: tabular-nums; }
 .sr-balance.is-due { color: var(--gx-accent); }
-.sr-detail { display: grid; gap: 12px; }
+.sr-detail {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px) + 12px);
+  scroll-margin-bottom: calc(var(--gx-tabbar-space, 0px) + 72px);
+}
+.sr-detail h2 { margin: 0; font-size: 1.15rem; color: var(--gx-text); }
+.sr-page, .sr-rental, .sr-ledger, .sr-fields, .sr-actions {
+  scroll-margin-top: calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px) + 12px);
+}
 .sr-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -155,7 +155,7 @@ test("landlord and renter see the same ledger and can record a payment", async (
   await page.getByRole("link", { name: "Stall rentals" }).first().click();
   await expect(page.getByRole("heading", { name: "Stall rentals" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "As landlord" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { name: "Canales Racing Stables" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Canales Racing Stables" })).toHaveCount(1);
   await expect(page.getByText("$150.00 / stall").first()).toBeVisible();
   await expect(page.getByText("$175.00 / stall")).toBeVisible();
   await expect(page.getByText("Owes you $300.00").first()).toBeVisible();
@@ -169,15 +169,19 @@ test("landlord and renter see the same ledger and can record a payment", async (
   await page.getByRole("button", { name: "Record a payment" }).click();
   await expect(page.getByRole("heading", { name: "Record a payment" })).toBeVisible();
   await page.getByLabel("Amount").fill("400.00");
+  await page.getByLabel("Date paid").fill("2026-12-20");
   await page.getByRole("button", { name: "Record payment" }).click();
   await expect(page.getByText("Payment recorded. Both sides see this ledger.")).toBeVisible();
   await expect(page.getByText("$400.00").first()).toBeVisible();
+  await expect(page.getByText("Dec 20, 2026")).toBeVisible();
+  await expect(page.getByText("2026-12-20")).toHaveCount(0);
 
   await mockApp(page, { user: canales });
   await page.goto("/stall-rentals?view=renter");
   await expect(page.getByRole("tab", { name: "As renter" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Stalls rented from Jason Berry").first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Jason Berry" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jason Berry" })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Ledger" })).toBeVisible();
   await expect(page.getByText("You owe $300.00").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Canales Racing Stables" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add a rental" })).toHaveCount(0);
