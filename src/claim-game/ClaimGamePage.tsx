@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api";
+import StayblzBriefLoader from "../ai/StayblzBriefLoader";
+import "../ai/ai.css";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import Board from "./Board";
 import Gate from "./Gate";
@@ -68,7 +70,7 @@ export default function ClaimGamePage() {
         {comingSoon ? null : <p className="cg-lede">This week's value picks, with the reasons to claim and a place for your targets.</p>}
         {showBoard && status ? <IncludedToggle price={price} complimentary={status.complimentary} /> : null}
       </header>
-      {phase === "loading" ? <p className="cg-status" role="status">Opening Claim Game…</p> : null}
+      {phase === "loading" ? <StayblzBriefLoader label="Opening Claim Game…" /> : null}
       {comingSoon ? (
         <section className="cg-empty gx-glass">
           <p className="cg-micro">Coming soon</p>

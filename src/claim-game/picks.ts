@@ -62,7 +62,7 @@ export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => C
       : null;
   if (!Array.isArray(list)) return null;
   const picks = list.map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null).slice(0, 20);
-  const nearRaw = obj ? obj.nearMisses ?? obj.near_misses : null;
+  const nearRaw = obj ? obj.nearMisses ?? obj.near_misses ?? (Array.isArray(obj.nearMiss) ? obj.nearMiss : null) ?? (Array.isArray(obj.near_miss) ? obj.near_miss : null) : null;
   const nearMisses = Array.isArray(nearRaw)
     ? nearRaw.map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null).slice(0, 20)
     : [];

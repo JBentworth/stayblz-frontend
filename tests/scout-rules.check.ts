@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseEntry } from "../src/claim-game/parse.ts";
+import { parseWeeklyPicks } from "../src/claim-game/picks.ts";
 import {
   DEFAULT_SCOUT_RULES,
   applyScoutRules,
   careerStartsOf,
+  enrichPicksFromApi,
   loosenRule,
   normalizeScoutRules,
   rulesBody,
@@ -251,4 +253,149 @@ test("blackType, maxStarts, and maxAge round trip through the backend rules shap
   assert.match(query, /maxClaimPrice=50000/);
   assert.match(query, /maxAge=6/);
   assert.equal(normalizeScoutRules({ blackType: "own_or_dam" }).blackType, "own_or_dam");
+});
+
+const LIVE_RULES: ScoutRules = {
+  sexes: ["horse_colt", "mare_filly"],
+  blackType: "own_or_dam",
+  maxStarts: null,
+  maxClaimTag: null,
+  maxAge: null,
+};
+
+test("weekly picks confirm black type from text and read single-letter sex", () => {
+  const chiringo = entry({
+    id: "chiringo",
+    horseName: "Chiringo",
+    sex: "C",
+    trackName: "Oaklawn Park",
+    raceNumber: 5,
+    raceDate: "2026-12-27",
+    claimingPrice: 10000,
+    ownBlackTypeText: "At 3: 3rd a stakes",
+    matchType: "exact",
+  });
+  const ashaab = entry({
+    id: "ashaab",
+    horseName: "Ashaab",
+    sex: "F",
+    track: "Tampa Bay Downs",
+    raceNumber: 2,
+    raceDate: "2026-12-23",
+    claimingPrice: 8000,
+    firstDamText: "Dam's record: stakes placed",
+    matchType: "exact",
+  });
+  assert.equal(chiringo.ownBlackType, true);
+  assert.equal(chiringo.damBlackType, false);
+  assert.equal(chiringo.track, "Oaklawn Park");
+  assert.equal(ashaab.damBlackType, true);
+  assert.equal(ashaab.ownBlackType, false);
+  const denied = entry({
+    id: "denied",
+    sex: "colt",
+    ownBlackType: { confirmed: false, text: null },
+    firstDam: { damBlackTypeConfirmed: false },
+    ownBlackTypeText: "should not revive",
+    firstDamText: "should not revive",
+  });
+  assert.equal(denied.ownBlackType, false);
+  assert.equal(denied.damBlackType, false);
+  const board = applyScoutRules([chiringo, ashaab, entry({ id: "g", sex: "G", ownBlackTypeText: "Stakes placed" })], LIVE_RULES, 20);
+  assert.deepEqual(
+    board.picks.map((pick) => pick.id),
+    ["chiringo", "ashaab"],
+  );
+  assert.equal(board.nearMisses[0]?.id, "g");
+  assert.equal(board.exactCount, board.picks.length);
+});
+
+test("three server exact matches stay on the board with the same count", () => {
+  const weekly = parseWeeklyPicks(
+    {
+      count: 3,
+      exactMatchCount: 3,
+      totalEvaluated: 1917,
+      emptyReason: null,
+      picks: [
+        {
+          id: "chiringo",
+          horseName: "Chiringo",
+          sex: "C",
+          trackName: "Oaklawn Park",
+          raceNumber: 5,
+          raceDate: "2026-12-27",
+          claimingPrice: 10000,
+          ownBlackTypeText: "At 3: 3rd a stakes",
+          matchType: "exact",
+          missedRules: [],
+        },
+        {
+          id: "ashaab",
+          horseName: "Ashaab",
+          sex: "F",
+          trackName: "Tampa Bay Downs",
+          raceNumber: 2,
+          raceDate: "2026-12-23",
+          claimingPrice: 8000,
+          firstDamText: "Dam's record: stakes placed",
+          matchType: "exact",
+          missedRules: [],
+        },
+        {
+          id: "third",
+          horseName: "Third Match",
+          sex: "horse",
+          trackName: "Churchill Downs",
+          raceNumber: 4,
+          date: "2026-12-26",
+          claimingPrice: 12500,
+          matchesRules: true,
+          ownBlackTypeText: "Stakes placed",
+        },
+      ],
+      nearMiss: Array.from({ length: 20 }, (_, index) => ({
+        id: `near-${index}`,
+        horseName: `Near ${index}`,
+        sex: "G",
+        claimingPrice: 10000,
+        matchType: "closest",
+        missedRules: ["Gelding"],
+      })),
+    },
+    parseEntry,
+  );
+  assert.ok(weekly);
+  assert.equal(weekly!.exactCount, 3);
+  assert.equal(weekly!.picks.length, 3);
+  assert.equal(weekly!.picks[2]?.matchType, "exact");
+  assert.equal(weekly!.picks[2]?.raceDate, "2026-12-26");
+  assert.equal(weekly!.nearMisses.length, 20);
+  const board = enrichPicksFromApi(weekly!.picks, LIVE_RULES, { exactCount: weekly!.exactCount }, weekly!.pool, 20, weekly!.nearMisses);
+  assert.deepEqual(
+    board.picks.map((pick) => pick.horseName),
+    ["Chiringo", "Ashaab", "Third Match"],
+  );
+  assert.equal(board.exactCount, board.picks.length);
+  assert.equal(board.nearMisses.length, 20);
+  assert.equal(board.hint, "3 match your rules");
+});
+
+test("server exact picks are not dropped when black-type booleans are missing", () => {
+  const picks = [1, 2, 3].map((number) => entry({ id: `e${number}`, horseName: `Horse ${number}`, sex: "colt", matchType: "exact", missedRules: [] }));
+  const near = Array.from({ length: 20 }, (_, index) =>
+    entry({ id: `n${index}`, horseName: `Near ${index}`, sex: "gelding", matchType: "closest", missedRules: ["Gelding"] }),
+  );
+  const board = enrichPicksFromApi(picks, LIVE_RULES, { exactCount: 3 }, [...picks, ...near], 20, near);
+  assert.equal(board.picks.length, 3);
+  assert.equal(board.exactCount, 3);
+  assert.equal(board.nearMisses.length, 20);
+});
+
+test("exactMatchCount cannot disagree with an empty exact list", () => {
+  const picks = [entry({ id: "blank", horseName: "Blank", sex: "colt" })];
+  const board = enrichPicksFromApi(picks, LIVE_RULES, { exactCount: 3 }, picks, 20, []);
+  assert.equal(board.picks.length, 0);
+  assert.equal(board.exactCount, 0);
+  assert.equal(board.nearMisses.length, 1);
 });

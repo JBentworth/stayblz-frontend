@@ -145,10 +145,19 @@ function num(value: unknown): number | null {
   return null;
 }
 
-function sexRuleOf(entry: ClaimEntry): SexRule {
-  if (entry.breeding === "gelding" || /gelding/i.test(entry.sex) || /gelding/i.test(entry.sexLabel)) return "gelding";
-  if (/filly|mare/i.test(entry.sex) || /filly|mare/i.test(entry.sexLabel)) return "mare_filly";
-  return "horse_colt";
+/** Same three buckets as the picks API. A blank or unknown sex stays unknown. */
+export function sexRuleOf(entry: ClaimEntry): SexRule | null {
+  const bits = [entry.sex, entry.sexLabel, entry.breeding].map((part) => part.trim().toLowerCase()).filter(Boolean);
+  const blob = bits.join(" ");
+  if (entry.breeding === "gelding" || bits.some((bit) => bit === "g" || bit === "gelding") || /\bgelding\b/.test(blob)) return "gelding";
+  if (bits.some((bit) => bit === "f" || bit === "m" || bit === "filly" || bit === "mare") || /\b(filly|mare)\b/.test(blob)) return "mare_filly";
+  if (
+    bits.some((bit) => bit === "c" || bit === "h" || bit === "r" || bit === "colt" || bit === "horse" || bit === "ridgling" || bit === "entire" || bit === "rig") ||
+    /\b(colt|horse|ridgling|entire|rig)\b/.test(blob)
+  ) {
+    return "horse_colt";
+  }
+  return null;
 }
 
 /** Career starts from a dedicated field, else from a record line such as `11 sts: 3-5-3`. */
@@ -308,6 +317,7 @@ export function ruleLabel(id: ScoutRuleId, rules: ScoutRules): string {
 function sexMiss(entry: ClaimEntry, rules: ScoutRules): string | null {
   if (!rules.sexes.length || rules.sexes.length >= ALL_SEXES.length) return null;
   const sex = sexRuleOf(entry);
+  if (sex == null) return "Sex not on file";
   if (rules.sexes.includes(sex)) return null;
   if (sex === "gelding") return "Gelding";
   if (sex === "mare_filly") return "Mare / filly";
@@ -545,8 +555,16 @@ export function enrichPicksFromApi(
 
   const sourcePool = uniqueEntries([...(pool.length ? pool : []), ...picks, ...nearMisses]);
   const client = applyScoutRules(sourcePool.length ? sourcePool : picks, rules, limit);
-  const mixedClosest = picks.filter((pick) => pick.matchType === "closest" || !passesScoutRules(pick, rules));
-  const exactFromServer = picks.filter((pick) => pick.matchType !== "closest" && passesScoutRules(pick, rules));
+  // A pick the API already marked exact stays on the board. Re-checking it with
+  // fields the payload does not send (a black-type boolean, a spelled-out sex)
+  // was dropping those horses and leaving the header on exactMatchCount.
+  const exactFromServer = picks.filter((pick) => {
+    if (pick.matchType === "closest") return false;
+    if (pick.matchType === "exact") return true;
+    return passesScoutRules(pick, rules);
+  });
+  const exactIds = new Set(exactFromServer.map((pick) => pick.id));
+  const mixedClosest = picks.filter((pick) => !exactIds.has(pick.id) && (pick.matchType === "closest" || !passesScoutRules(pick, rules)));
   const rankedExact = (exactFromServer.length ? exactFromServer : client.picks).slice(0, limit).map(asExact);
   const seen = new Set(rankedExact.map((pick) => pick.id));
   const nearSource = nearMisses.length
@@ -560,11 +578,10 @@ export function enrichPicksFromApi(
     .map((pick) => asNearMiss(pick, rules));
   const restrictive = mostRestrictiveRule(sourcePool.length ? sourcePool : picks, rules);
   const summary = meta.rulesSummary?.length ? meta.rulesSummary : rulesSummaryChips(rules);
-  const exactCount = meta.exactCount != null && exactFromServer.length === rankedExact.length ? meta.exactCount : rankedExact.length;
   return {
     picks: rankedExact,
     nearMisses: rankedNear,
-    exactCount,
+    exactCount: rankedExact.length,
     closestCount: rankedNear.length,
     rulesSummary: summary,
     mostRestrictiveRule: restrictive?.id ?? null,

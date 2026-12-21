@@ -1203,6 +1203,18 @@
   .cg-pick-top { grid-template-columns: auto minmax(0, 1fr); }
   .cg-claim-pill { grid-column: 2; }
 }
+.cg-page .ai-brief-wait,
+html[data-theme="dark"] .cg-page .ai-brief-wait,
+.gx-shell[data-theme="dark"] .cg-page .ai-brief-wait {
+  --ai-brief-emerald: var(--gx-accent);
+  --ai-brief-gold: var(--gx-accent-2);
+  max-width: 100%;
+  min-width: 0;
+  border-color: color-mix(in srgb, var(--gx-accent) 28%, var(--gx-line, var(--gx-border)));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--gx-accent) 10%, transparent), color-mix(in srgb, var(--gx-accent-2) 12%, transparent)),
+    var(--gx-surface, transparent);
+}
 @media (max-width: 880px) {
   /* These paddings sit after the component rules so cards stay full width
      while text and controls remain left of Ask Stayblz AI. */
@@ -1213,7 +1225,8 @@
   .cg-scout-panel,
   .cg-scout-hint,
   .cg-active-rules,
-  .cg-near-toggle {
+  .cg-near-toggle,
+  .cg-page .ai-brief-wait {
     padding-right: 60px;
   }
 }
