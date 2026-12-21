@@ -221,25 +221,23 @@ export function RaceDialog({
                             {runner(p.name)}
                             <RunnerClaimTag race={form} runner={runnerPrice(p)} />
                           </span>
-                          <small>
+                          <small className="sd-result-detail">
                             {p.jockey ? (
-                              <>
+                              <span className="sd-result-bit">
                                 <span className="sd-result-k">Jockey</span> {person("jockey", p.jockey)}
-                              </>
+                              </span>
                             ) : null}
                             {p.margin ? (
-                              <>
+                              <span className="sd-result-bit">
                                 {p.jockey ? " · " : ""}
                                 <span className="sd-result-k">Margin</span> {p.margin}
-                              </>
+                              </span>
                             ) : null}
                             {p.startingPrice !== null ? (
-                              <>
+                              <span className="sd-result-sp">
                                 {p.jockey || p.margin ? " · " : ""}
-                                <span className="sd-result-sp">
-                                  <span className="sd-result-k">SP</span> ${p.startingPrice.toFixed(2)}
-                                </span>
-                              </>
+                                <span className="sd-result-k">SP</span> ${p.startingPrice.toFixed(2)}
+                              </span>
                             ) : null}
                           </small>
                         </div>

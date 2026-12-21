@@ -80,8 +80,14 @@
 .sd-result-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sd-result-who .sd-runner, .sd-result-who strong { font-weight: 750; overflow-wrap: anywhere; }
 .sd-result-who small { color: var(--gx-muted); font-size: 0.78rem; overflow-wrap: anywhere; }
-.sd-result-who small .sd-result-k { font-weight: 700; letter-spacing: 0.04em; }
-.sd-result-sp { white-space: nowrap; }
+.sd-result-detail { display: inline; }
+.sd-result-who small .sd-result-k { font-weight: 700; letter-spacing: 0.02em; }
+.sd-result-bit, .sd-result-sp { white-space: nowrap; }
+@media (max-width: 430px) {
+  .sd-result-who small { font-size: 0.72rem; }
+  .sd-result-cards li { padding-left: 8px; padding-right: 8px; gap: 6px; }
+  .sd-result-detail .cm-link { padding: 0; }
+}
 .sd-result-who .cm-link { min-height: 0; }
 @media (max-width: 560px) {
   .sd-result-table { display: none; }
@@ -125,26 +131,26 @@
   .gx-shell:has(.cm.sd) .gx-footer { padding-bottom: 68px; }
 }
 @media (min-width: 600px) and (max-width: 980px) {
-  /* The labeled Ask button is wide enough to cover the right-hand card. Keep it visible as the compact control. */
-  .gx-shell:has(.cm.sd) .ai-ask {
-    width: 48px;
-    min-width: 48px;
-    padding: 0;
-    gap: 0;
-    font-size: 0;
+  /* Cards stay full width. The list scrolls above Ask Stayblz AI, so the button never sits on a card. */
+  .gx-shell:has(.cm.sd) {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
   }
-  /* Day counts and the right-edge controls leave a gap for that button. Cards and filters stay full width. */
-  .cm.sd .sd-ff-day-head { padding-right: 60px; }
-  .cm.sd .sd-ff-head-side { margin-right: 52px; }
-  .cm.sd .sd-ff-meeting-facts { padding-right: 60px; }
-  .cm.sd .sd-ff-race-open { padding-right: 52px; }
-  .cm.sd .sd-ff-race-foot { padding-right: 52px; }
-}
-@media (min-width: 638px) and (max-width: 980px) {
-  .cm.sd .sd-ff-grid > div:nth-child(odd) .sd-ff-head-side { margin-right: 0; }
-  .cm.sd .sd-ff-grid > div:nth-child(odd) .sd-ff-meeting-facts { padding-right: 4px; }
-  .cm.sd .sd-ff-grid > div:nth-child(odd) .sd-ff-race-open { padding-right: 8px; }
-  .cm.sd .sd-ff-grid > div:nth-child(odd) .sd-ff-race-foot { padding-right: 8px; }
+  .gx-shell:has(.cm.sd) .gx-main {
+    min-height: 0;
+    height: calc(100dvh - 78px - var(--gx-tabbar-space, 0px) - 80px);
+    max-height: calc(100dvh - 78px - var(--gx-tabbar-space, 0px) - 80px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    margin-bottom: 0;
+    padding-bottom: 16px;
+  }
+  .cm.sd { padding-bottom: 20px; }
+  .gx-shell:has(.cm.sd) .gx-footer { padding-bottom: 12px; }
+  .gx-shell:has(.cm.sd) .ai-ask {
+    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+  }
 }
 .sd-num { font-variant-numeric: tabular-nums; }
 .sd-micro {
@@ -219,9 +225,7 @@
 
 .sd-card.sd-ff-meeting { padding: 0; gap: 0; cursor: default; align-items: stretch; }
 .sd-card.sd-ff-meeting:hover { transform: none; }
-.sd-ff-meeting-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; width: 100%; min-width: 0; padding: 10px 8px 12px 0; }
-.sd-ff-meeting-facts { grid-column: 1 / -1; display: block; width: 100%; margin: 0; padding: 0 4px 0 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.sd-ff-meeting-facts:focus-visible { outline: 2px solid var(--gx-accent); outline-offset: -2px; }
+.sd-ff-meeting-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; padding: 10px 8px 12px 0; }
 .sd-ff-meeting-main { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1 1 auto; min-width: 0; }
 .sd-ff-meeting-toggle { display: flex; flex-direction: column; align-items: stretch; gap: 4px; flex: 1; min-width: 0; width: 100%; min-height: 44px; padding: 4px 4px 0 14px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sd-ff-meeting-toggle:focus-visible { outline: 2px solid var(--gx-accent); outline-offset: -2px; }

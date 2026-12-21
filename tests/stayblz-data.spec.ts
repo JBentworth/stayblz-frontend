@@ -837,6 +837,48 @@ const longDay = (iso: string) =>
     year: "numeric",
   });
 
+test("Ask Stayblz AI stays clear of Entries and Results cards at tablet widths", async ({ page }) => {
+  await mockFormFav(page, { overview: true });
+  await page.route("**/api/ai/status", (route) => route.fulfill({ json: { available: true, complimentary: true } }));
+  const hits = async () =>
+    page.evaluate(() => {
+      const ask = document.querySelector(".ai-ask")?.getBoundingClientRect();
+      const clip = document.querySelector(".gx-main")?.getBoundingClientRect();
+      if (!ask || !clip) return ["missing Ask Stayblz AI"];
+      return [...document.querySelectorAll(".sd-card, .cm.sd button, .cm.sd a, .cm.sd input, .sd-ff-day-head, .gx-footer a")].flatMap((node) => {
+        const rect = node.getBoundingClientRect();
+        const vis = {
+          left: Math.max(rect.left, clip.left),
+          right: Math.min(rect.right, clip.right),
+          top: Math.max(rect.top, clip.top),
+          bottom: Math.min(rect.bottom, clip.bottom),
+        };
+        if (vis.right - vis.left < 1 || vis.bottom - vis.top < 1) return [];
+        const overlap = ask.left < vis.right - 0.5 && ask.right > vis.left + 0.5 && ask.top < vis.bottom - 0.5 && ask.bottom > vis.top + 0.5;
+        return overlap ? [node.className || node.textContent?.trim().slice(0, 40) || node.tagName] : [];
+      });
+    });
+  for (const width of [768, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const mode of ["Entries", "Results"] as const) {
+      await page.goto("/stayblz-data");
+      await page.getByRole("button", { name: mode, exact: true }).click();
+      await expect(page.locator(".sd-ff-meeting").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Ask Stayblz AI" })).toBeVisible();
+      const main = page.locator(".gx-main");
+      const scrollHeight = await main.evaluate((el) => el.scrollHeight);
+      for (let y = 0; y <= scrollHeight; y += 120) {
+        await main.evaluate((el, top) => {
+          el.scrollTop = top;
+        }, y);
+        expect(await hits(), `${mode} ${width} at ${y}`).toEqual([]);
+      }
+      const cardRight = await page.locator(".sd-ff-meeting").evaluateAll((cards) => Math.max(0, ...cards.map((card) => card.getBoundingClientRect().right)));
+      expect(cardRight, `${mode} cards stay full width at ${width}`).toBeGreaterThan(width - 28);
+    }
+  }
+});
+
 test("Results lists the recent week, shows the winner, and opens that race on its result", async ({ page }) => {
   const requests = await mockFormFav(page, { overview: true });
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -903,6 +945,10 @@ test("Results lists the recent week, shows the winner, and opens that race on it
     const box = await card.boundingBox();
     const sheet = await dialog.boundingBox();
     expect(box && sheet && box.x >= sheet.x - 1 && box.x + box.width <= sheet.x + sheet.width + 1, `result fits ${width}`).toBe(true);
+    const lines = (await card.locator(".sd-result-detail").innerText()).split("\n").map((line) => line.trim());
+    expect(lines.every((line) => !line.endsWith("·")), `result line ends cleanly at ${width}`).toBe(true);
+    expect(lines.some((line) => line.includes("SP $2.60")), `SP stays with the price at ${width}`).toBe(true);
+    if (width === 430) expect(lines, "result stays on one line at 430").toHaveLength(1);
   }
   await page.keyboard.press("Escape");
 
