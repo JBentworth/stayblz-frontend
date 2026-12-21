@@ -5,6 +5,7 @@ import { ApiError, nominationsApi, type ScheduleItem } from "./api";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
 import { dayLabel, horseLabel, inWindow, isPaid, moneyCents, todayIso } from "./format";
+import { displayHorseName } from "./horseName";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { loadMonth, loadSchedule, peekSchedule } from "./scheduleCache";
 import StakesDirectory from "./StakesDirectory";
@@ -101,7 +102,7 @@ function legacyRedirect(params: URLSearchParams): URLSearchParams | null {
 
 function hasNomination(items: ScheduleItem[]): boolean {
   return items.some((item) => {
-    if (item.grouped) return item.eligibleHorses.some((horse) => horse.status === "nominated" || horse.status === "paid");
+    if (item.grouped) return item.pointed || item.eligibleHorses.some((horse) => horse.status === "nominated" || horse.status === "paid");
     return Boolean(item.horseId) && item.paymentStatus !== "not_applicable";
   });
 }
@@ -131,7 +132,7 @@ function horseCards(items: ScheduleItem[]): HorseCardModel[] {
   function slot(id: string, name: string) {
     const current = map.get(id);
     if (current) return current;
-    const created: HorseCardModel = { id, name: name || "Horse", races: [], eligible: 0 };
+    const created: HorseCardModel = { id, name: displayHorseName(name), races: [], eligible: 0 };
     map.set(id, created);
     return created;
   }
@@ -454,7 +455,7 @@ function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded:
               <h2>{card.name}</h2>
               <ul className="nom-race-rows">
                 {card.races.map((race) => (
-                  <RaceLine key={`${race.raceId}-${race.deadlineId}-${race.eventKind}`} race={race} />
+                  <RaceLine key={`${race.raceId}-${race.deadlineId}-${race.eventKind}`} race={race} horseName={card.name} />
                 ))}
               </ul>
               {card.eligible > 0 ? (
@@ -470,7 +471,7 @@ function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded:
   );
 }
 
-function RaceLine({ race }: { race: RaceRow }) {
+function RaceLine({ race, horseName }: { race: RaceRow; horseName: string }) {
   const [open, setOpen] = useState(false);
   const thumb = thumbForTrack(race.trackName);
   const due = race.dueOn ? `Next due ${dayLabel(race.dueOn)}${race.amountCents != null ? ` ${moneyCents(race.amountCents)}` : ""}` : "";
@@ -489,9 +490,9 @@ function RaceLine({ race }: { race: RaceRow }) {
               {open ? "Hide copies and reminders" : "Copies and reminders"}
             </button>
           ) : null}
-          {open && race.raceId ? <YourCopies horseId={race.horseId} raceId={race.raceId} /> : null}
+          {open && race.raceId ? <YourCopies horseId={race.horseId} raceId={race.raceId} horseName={horseName} /> : null}
           {open && race.deadlineId ? <DeadlineReminders horseId={race.horseId} deadlineId={race.deadlineId} autoOn /> : null}
-          {race.status !== "paid" && race.payable !== false && !race.closedLabel && !(race.dueOn && race.dueOn < todayIso()) ? (
+          {race.status !== "paid" && race.payable !== false && !race.closedLabel ? (
             <PayActions
               raceId={race.raceId}
               horseId={race.horseId}
@@ -595,7 +596,7 @@ function HorseRows({ horses }: { horses: ScheduleItem["eligibleHorses"] }) {
       <ul>
         {shown.map((horse) => (
           <li key={`${horse.id}-${horse.name}`}>
-            <span className="nom-horse-name">{horse.name}</span>
+            <span className="nom-horse-name">{displayHorseName(horse.name, horse)}</span>
             {horse.status !== usual ? <span className={`nom-pill is-${horse.status}`}>{horse.status === "paid" ? "Paid" : horse.status === "nominated" ? "Nominated" : "Eligible"}</span> : null}
           </li>
         ))}

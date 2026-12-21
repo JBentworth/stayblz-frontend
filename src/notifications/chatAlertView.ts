@@ -1,5 +1,6 @@
 import { firstName } from "../components/messenger/format";
 import { plainText } from "../components/messenger/chatFormat";
+import { maskSecrets } from "./maskSecrets";
 import { isRacingAlert, isServerWordedAlert, type ChatAlert, type ChatAlertKind, type IncomingChat, type NotificationCategory, type NotificationSettings } from "./notifyApi";
 
 /**
@@ -20,7 +21,7 @@ const clip = (text: string, max: number) => (text.length > max ? text.slice(0, m
 
 export function summaryOf(body: string, attachment: ChatAlert["attachment"]) {
   // Chat formatting marks and "@highlight" dropped, spoilers kept hidden, a GIF link reads "GIF".
-  const text = plainText(body).replace(/\s+/g, " ").trim();
+  const text = maskSecrets(plainText(body).replace(/\s+/g, " ").trim());
   if (text) return clip(text, 140);
   const type = attachment?.type ?? "";
   if (type.startsWith("image/")) return "📷 Sent a photo";
@@ -45,11 +46,11 @@ const sameSitePath = (link: string | null | undefined) => (link && /^\/[A-Za-z0-
 
 export function viewOf(a: ChatAlert, previews: boolean): AlertView {
   if (a.kind === "billing")
-    return { title: a.title || "Stayblz Billing", body: a.body, url: a.link && /^\/[A-Za-z0-9]/.test(a.link) ? a.link : "/billing", badge: "$" };
+    return { title: a.title || "Stayblz Billing", body: maskSecrets(a.body), url: a.link && /^\/[A-Za-z0-9]/.test(a.link) ? a.link : "/billing", badge: "$" };
   if (a.kind === "horse")
     return {
       title: a.title || "My horses",
-      body: a.actorName ? `${a.actorName}: ${a.body}` : a.body,
+      body: maskSecrets(a.actorName ? `${a.actorName}: ${a.body}` : a.body),
       url: a.link && /^\/[A-Za-z0-9]/.test(a.link) ? a.link : "/account/horses",
       badge: "🐎",
     };
@@ -61,7 +62,7 @@ export function viewOf(a: ChatAlert, previews: boolean): AlertView {
       badge: "👋",
     };
   if (isRacingAlert(a.kind))
-    return { title: a.title || a.actorName || "Racing update", body: a.body, url: sameSitePath(a.link), badge: RACING_BADGE[a.kind] };
+    return { title: a.title || a.actorName || "Racing update", body: maskSecrets(a.body), url: sameSitePath(a.link), badge: RACING_BADGE[a.kind] };
   // Every other server-worded alert (stables, Community, security, calls, news… and kinds added later): the server
   // wrote the words and the link, so any new kind shows properly without an app update.
   if (isServerWordedAlert(a.kind)) return serverWorded(a);
@@ -138,7 +139,7 @@ function serverWorded(a: ChatAlert): AlertView {
   const category = a.category ?? "";
   return {
     title: a.title || a.actorName || "Stayblz",
-    body: a.body || "Tap to see it.",
+    body: maskSecrets(a.body || "Tap to see it."),
     url: sitePath(a.link) ?? CATEGORY_HOME[category] ?? "/dashboard",
     badge: CATEGORY_BADGE[category] ?? "•",
   };

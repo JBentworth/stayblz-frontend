@@ -19,9 +19,16 @@ export function peekSchedule(): ScheduleItem[] | null {
 export function loadSchedule(force = false): Promise<ScheduleItem[]> {
   if (!force && rows) return Promise.resolve(rows);
   if (!force && pending) return pending;
-  pending = nominationsApi
-    .scheduleBrowse()
-    .then((next) => {
+  pending = Promise.all([nominationsApi.scheduleBrowse(), nominationsApi.mySchedule("unpaid").catch(() => [])])
+    .then(([browse, unpaid]) => {
+      const seen = new Set(browse.map((item) => `${item.raceId}:${item.deadlineId}:${item.dueOn}`));
+      const next = [...browse];
+      for (const item of unpaid) {
+        const key = `${item.raceId}:${item.deadlineId}:${item.dueOn}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        next.push(item);
+      }
       rows = next;
       pending = null;
       return next;

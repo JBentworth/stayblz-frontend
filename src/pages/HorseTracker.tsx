@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useStableApi, useWorkspace } from "../workspace";
-import type { TrackedHorse } from "../types";
+import type { InventoryItem, TrackedHorse } from "../types";
 import HorseEditor from "../components/HorseEditor";
+import { withBarnStatus } from "../barnStatus";
 
 function statusChip(status: string): string {
   switch (status) {
@@ -31,11 +32,13 @@ export default function HorseTracker() {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    api
-      .get<{ horses: TrackedHorse[] }>("/api/horses", { signal: controller.signal })
-      .then((d) => {
+    Promise.all([
+      api.get<{ horses: TrackedHorse[] }>("/api/horses", { signal: controller.signal }),
+      api.get<{ items: InventoryItem[] }>("/api/inventory", { signal: controller.signal }).catch(() => ({ items: [] as InventoryItem[] })),
+    ])
+      .then(([d, barn]) => {
         if (!Array.isArray(d.horses)) throw Error("Horse tracking response was invalid.");
-        if (!controller.signal.aborted) setHorses(d.horses);
+        if (!controller.signal.aborted) setHorses(withBarnStatus(d.horses, Array.isArray(barn.items) ? barn.items : []));
       })
       .catch((e) => {
         if (!controller.signal.aborted)
