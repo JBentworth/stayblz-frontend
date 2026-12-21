@@ -28,6 +28,10 @@ Updated 2026-12-20 on the same pull request, still on top of main `9db2c52ec0c60
 
 Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The Race Briefing context line shows the race number once, including when Virtual Stayblz or another entry point sends `Race 8` as the race name. While the briefing is running, the panel says it is writing the briefing. A timeout or empty answer keeps the failure on screen and offers Try again without starting a second request while one is still in flight. Breeding & Family uses a glass button instead of a native disclosure. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
 
+## Horse popup Close below the iPhone status bar
+
+Added 2026-12-21 on top of main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. The race-data horse popup Close button is 44px, sits below the iPhone status bar, and stays reachable while the popup scrolls. Stayblz Data race and stats dialogs and Inventory horse details use the same Close control. Backdrop tap and Escape still close the popup. There is no schema and no feature flag. To take it down, revert this pull request. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
+
 ## Claim Game long claim badge layout
 
 Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. A Claim Game pick card keeps the claim badge under the horse name, breeding, and pedigree at every width. A long optional-claiming label no longer squeezes those lines into a one-word column, and cards in a row stay the same height. When that badge wraps, `(OPTIONAL CLAIMING)` stays on the next line. The race line wraps on whole pieces and does not leave a `·` at the start or end of a line. My Scout Rules and the Stayblz TV horse popup from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
