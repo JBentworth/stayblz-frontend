@@ -1,5 +1,5 @@
 html:has(.sr-page) {
-  scroll-padding-top: calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px) + 20px);
+  scroll-padding-top: calc(var(--sr-header-edge, 80px) + 12px);
   scroll-padding-bottom: calc(var(--gx-tabbar-space, 0px) + 16px);
 }
 .gx-shell:has(.sr-page)::before {
@@ -8,7 +8,7 @@ html:has(.sr-page) {
   top: 0;
   left: 0;
   right: 0;
-  height: calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px) + 16px);
+  height: calc(var(--sr-header-edge, calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px))) + 1px);
   background-color: var(--gx-bg-solid, #f7f9fc);
   background-image: var(--gx-bg-gradient, none);
   background-attachment: fixed;

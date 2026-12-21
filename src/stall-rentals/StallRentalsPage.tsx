@@ -58,6 +58,128 @@ export default function StallRentalsPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    const page = document.querySelector<HTMLElement>(".sr-page");
+    if (!page) return;
+    let frame = 0;
+    const gap = 12;
+    const blocks = () => [...page.querySelectorAll<HTMLElement>("h1, h2, h3, p, button, strong, small, .sr-kicker, .sr-chip, .sr-balance, .sr-line, .sr-summary dt, .sr-summary dd, .sr-rental, .sr-card, .sr-detail")];
+    const headerEdge = () => {
+      const header = document.querySelector(".gx-header");
+      if (!header) return 0;
+      const edge = Math.ceil(header.getBoundingClientRect().bottom);
+      document.documentElement.style.setProperty("--sr-header-edge", `${edge}px`);
+      return edge;
+    };
+    const shortEnough = (height: number, edge: number) => height > 2 && height < window.innerHeight - edge - gap - 8;
+    const clearEdge = () => {
+      const edge = headerEdge();
+      if (!edge) return;
+      page.style.paddingBottom = "";
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (max <= 1) return;
+      const shift = max - window.scrollY;
+      const nodes = blocks();
+      const crosses = (delta: number) => nodes.some((el) => {
+        const rect = el.getBoundingClientRect();
+        const top = rect.top - shift - delta;
+        const bottom = rect.bottom - shift - delta;
+        return shortEnough(rect.height, edge) && top < edge + gap && bottom > edge;
+      });
+      if (!crosses(0)) return;
+      const base = parseFloat(getComputedStyle(page).paddingBottom) || 0;
+      const shell = document.querySelector(".gx-shell");
+      const tab = shell ? parseFloat(getComputedStyle(shell).getPropertyValue("--gx-tabbar-space")) || 0 : 0;
+      const minPad = tab + 16;
+      for (let cut = 2; cut <= Math.max(0, base - minPad); cut += 2) {
+        if (!crosses(-cut)) {
+          page.style.paddingBottom = `${base - cut}px`;
+          return;
+        }
+      }
+      for (let extra = 2; extra <= 280; extra += 2) {
+        if (!crosses(extra)) {
+          page.style.paddingBottom = `${base + extra}px`;
+          return;
+        }
+      }
+    };
+    let settling = false;
+    let settlePasses = 0;
+    const sliced = (rect: DOMRect, edge: number) => shortEnough(rect.height, edge) && rect.top < edge - 0.5 && rect.bottom > edge + 0.5;
+    const settle = () => {
+      if (settling) return;
+      const edge = headerEdge();
+      if (!edge) return;
+      settling = true;
+      try {
+        for (let step = 0; step < 8; step += 1) {
+          const hit = blocks().find((el) => sliced(el.getBoundingClientRect(), edge))
+            ?? blocks().find((el) => {
+              const rect = el.getBoundingClientRect();
+              return shortEnough(rect.height, edge) && rect.top >= edge - 0.5 && rect.top < edge + gap && rect.bottom > edge + gap;
+            });
+          if (!hit) break;
+          const rect = hit.getBoundingClientRect();
+          const visible = rect.bottom - edge;
+          const max = document.documentElement.scrollHeight - window.innerHeight;
+          const hideDelta = rect.bottom - edge;
+          const cut = sliced(rect, edge);
+          const reveal = !cut || visible >= 36 || visible >= rect.height / 2 || window.scrollY + hideDelta > max + 1;
+          const delta = reveal ? rect.top - (edge + gap) : hideDelta;
+          const before = window.scrollY;
+          window.scrollBy(0, delta);
+          if (Math.abs(window.scrollY - before) < 0.5) {
+            if (!reveal) window.scrollBy(0, rect.top - (edge + gap));
+            break;
+          }
+        }
+      } finally {
+        settling = false;
+      }
+      const edgeNow = headerEdge();
+      const stillTight = blocks().some((el) => {
+        const rect = el.getBoundingClientRect();
+        return sliced(rect, edgeNow) || (shortEnough(rect.height, edgeNow) && rect.top >= edgeNow - 0.5 && rect.top < edgeNow + gap && rect.bottom > edgeNow + gap);
+      });
+      if (settlePasses < 8 && stillTight) {
+        settlePasses += 1;
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(settle, 40);
+      } else {
+        settlePasses = 0;
+      }
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(clearEdge);
+    };
+    let settleTimer = 0;
+    const onScroll = () => {
+      headerEdge();
+      if (settling) return;
+      settlePasses = 0;
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(settle, 90);
+    };
+    const onScrollEnd = () => {
+      if (!settling) settle();
+    };
+    schedule();
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scrollend", onScrollEnd);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(settleTimer);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scrollend", onScrollEnd);
+      page.style.paddingBottom = "";
+      document.documentElement.style.removeProperty("--sr-header-edge");
+    };
+  }, [board, detail, view, selectedId, adding, paying]);
+
   const list = view === "landlord" ? board?.asLandlord ?? [] : board?.asRenter ?? [];
   const selected = detail && detail.id === selectedId ? detail : list.find((row) => row.id === selectedId) ?? null;
 
