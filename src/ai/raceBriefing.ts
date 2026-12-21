@@ -461,6 +461,16 @@ function parseRunner(value: unknown): BriefRunner | null {
   const connections = parseConnections(row);
   const form = firstText(row.form);
   const brief = firstText(row.brief, row.formRead, row.note, row.read, row.analysis, row.summary);
+  const cardFacts = record(row.cardFacts) ?? record(row.speedMap);
+  const speedIndex = num(cardFacts?.earlySpeedIndex ?? row.earlySpeedIndex ?? row.early_speed_index);
+  const classRating = num(cardFacts?.currentRating ?? row.currentRating ?? row.current_rating);
+  const considerations = parseConsiderations(row.considerations);
+  if (speedIndex != null && !considerations.some((item) => /speed/i.test(item.name))) {
+    considerations.push({ name: "Speed", applied: true, note: `Early speed index is ${speedIndex}` });
+  }
+  if (classRating != null && !considerations.some((item) => /^class$/i.test(item.name))) {
+    considerations.push({ name: "Class", applied: true, note: `Current class rating is ${classRating}` });
+  }
   return {
     program: firstText(row.program, row.programNumber, row.postPosition, row.pp, row.number),
     horseName,
@@ -478,7 +488,7 @@ function parseRunner(value: unknown): BriefRunner | null {
     history: parseHistory(row),
     connections,
     bloodstock: parseBloodstock(row),
-    considerations: parseConsiderations(row.considerations),
+    considerations,
     badgeDetails: parseBadges(row.badgeDetails ?? row.badges ?? row.decorators),
   };
 }

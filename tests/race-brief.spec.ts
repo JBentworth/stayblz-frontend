@@ -183,7 +183,7 @@ test("a race already on the page briefs itself, with no fields to fill in", asyn
   await expect(page.getByText("Maiden Claiming · Remington Park · Race 1 · Dec 18, 2026")).toBeVisible();
   await expect(page.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
   await expect(page.getByText("This can take a little while.")).toHaveCount(0);
-  await expect(page.getByText("Not checked").first()).toBeVisible();
+  await expect(page.locator(".ai-result").getByText("Not checked")).toHaveCount(0);
   await expect(page.getByText("no horse was named")).toBeVisible();
   await expect.poll(() => runs.length).toBe(2);
   expect(runs[0].body).toMatchObject({
@@ -572,6 +572,7 @@ test("the briefing heading stays put when the full briefing replaces the stored 
   const headingBefore = await page.locator(".ai-result h3").evaluate((node) => node.getBoundingClientRect().top);
   release?.();
   await expect(page.getByText("Key angle")).toBeVisible();
+  await expect(page.locator(".ai-result").getByText("Not checked")).toHaveCount(0);
   await expect.poll(async () => {
     const headingAfter = await page.locator(".ai-result h3").evaluate((node) => node.getBoundingClientRect().top);
     return Math.abs(headingAfter - headingBefore);

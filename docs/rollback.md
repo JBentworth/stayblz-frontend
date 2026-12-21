@@ -1,5 +1,9 @@
 # Rollback
 
+## AI Race Briefing finished view
+
+Updated 2026-12-21 on the same pull request. The finished Race Briefing does not show the Not checked badge. Stored early speed and class rating appear when the payload has them. On a phone, the finished page keeps the title below the sticky header, and the end of the briefing scrolls clear of the bottom bar. There is no schema. To take it down, revert this pull request.
+
 ## AI Race Briefing loading heading and handoff
 
 Updated 2026-12-21 on the same pull request. While the stored facts are showing, the heading is the race name and the Not checked badge stays off. The stored-facts line stays. When the full briefing arrives, the briefing heading stays in place. Desktop loading keeps the loading card below the sticky header. There is no schema. To take it down, revert this pull request.

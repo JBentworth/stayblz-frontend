@@ -380,7 +380,7 @@ function ResultView({
     <section className="ai-result gx-glass" aria-live="polite">
       <div className="ai-result-top">
         <p className="ai-micro">{toolById(tool)?.label}</p>
-        {loadingFacts ? null : <span className="ai-pill">Not checked</span>}
+        {tool === "race-briefing" || loadingFacts ? null : <span className="ai-pill">Not checked</span>}
         {draft ? <span className="ai-pill">Draft</span> : null}
       </div>
       {title ? <h3>{title}</h3> : null}
@@ -705,12 +705,13 @@ export default function ToolPanel({
     if (placeTop.current == null || factsOnlyBriefing(result)) return;
     holdBriefingPlace(placeTop.current);
     if (leaving) return;
-    if (topClippedBriefingLine()) settleBriefingScroll();
-    hideHeaderGapPeek();
-    revealBriefingBackButton();
-    if (placeTop.current != null) holdBriefingPlace(placeTop.current);
-    revealBriefingBackButton();
-    if (placeTop.current != null) holdBriefingPlace(placeTop.current);
+    const clipped = topClippedBriefingLine();
+    if (clipped) {
+      const header = headerBox();
+      if (header) window.scrollBy(0, clipped.getBoundingClientRect().top - header.bottom - 8);
+    } else if (placeTop.current != null) {
+      holdBriefingPlace(placeTop.current);
+    }
     placeTop.current = null;
   }, [result, leaving]);
 
