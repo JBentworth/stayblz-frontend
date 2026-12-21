@@ -138,3 +138,121 @@
   }
   .pf-pill { grid-column: 2; justify-self: start; }
 }
+
+.pf-lookup,
+.pf-name-block,
+.pf-found,
+.pf-history,
+.pf-links,
+.pf-extra {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.pf-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.cm-editor .cm-field .pf-name-row input,
+.horse-editor .pf-name-row input,
+.mk-form .pf-name-row input,
+.vs-field .pf-name-row input,
+.pf-name-row input {
+  flex: 1 1 160px;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.pf-find {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-surface-strong) 78%, transparent);
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+  cursor: pointer;
+}
+.pf-find:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.pf-found {
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+}
+.pf-found h3,
+.pf-match,
+.pf-filled,
+.pf-races {
+  margin: 0;
+}
+.pf-match { color: var(--gx-text-2); overflow-wrap: anywhere; }
+.pf-filled,
+.pf-races {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.pf-filled li,
+.pf-races li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.pf-races li {
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+}
+.pf-filled strong,
+.pf-races strong,
+.pf-nums {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.pf-nums { color: var(--gx-text-2); }
+.pf-count {
+  min-width: 1.5rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gx-surface-strong) 70%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.pf-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  color: var(--gx-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.horse-editor-fields .pf-name-block,
+.vs-grid .pf-name-block,
+.mk-form .pf-name-block {
+  grid-column: 1 / -1;
+}
+@media (max-width: 520px) {
+  .pf-name-row { flex-direction: column; align-items: stretch; }
+  .pf-find,
+  .pf-name-row input { width: 100%; }
+}

@@ -5,6 +5,10 @@ import { useStableApi, useWorkspace, type Teammate } from "../workspace";
 import type { InventoryItem, TrackedHorse } from "../types";
 import { zoneDateInput } from "../appTime";
 import PublicFactsFillLoader from "../horses/PublicFactsFillLoader";
+import { FindHorseButton, PublicLookupNotice } from "../horses/PublicLookupNotice";
+import { ageFromYear, sexCode } from "../horses/publicProfile";
+import { usePublicHorseLookup } from "../horses/usePublicHorseLookup";
+import { SEX_LABELS, type HorseSex } from "./community/api";
 
 type ClientMode = "name" | "member";
 type Members = { status: "idle" | "loading" | "ready" | "error"; list: Teammate[]; error: string };
@@ -58,6 +62,51 @@ export default function HorseEditor({
   const [members, setMembers] = useState<Members>({ status: "idle", list: [], error: "" });
   const [membersAttempt, setMembersAttempt] = useState(0);
   const memberSelect = useRef<HTMLSelectElement>(null);
+  const breedTouched = useRef(false);
+  const adding = !tracking && !item;
+  const lookup = usePublicHorseLookup({
+    enabled: adding,
+    name: String(values.horseName ?? ""),
+    hints: () => ({
+      breed: breedTouched.current ? String(values.breed ?? "") : "",
+      sex: String(values.sex ?? "") === "Not recorded" ? "" : String(values.sex ?? ""),
+    }),
+    slots: [
+      {
+        id: "breed",
+        label: "Breed",
+        blank: () => {
+          const breed = String(values.breed ?? "");
+          return (!breedTouched.current && (breed === "Thoroughbred" || !breed.trim())) || !breed.trim();
+        },
+        read: () => String(values.breed ?? ""),
+        write: (value) => setValues((current) => ({ ...current, breed: value })),
+        pick: (profile) => profile.fields.breed || "",
+      },
+      {
+        id: "sex",
+        label: "Sex",
+        blank: () => {
+          const sex = String(values.sex ?? "");
+          return !sex.trim() || sex === "Not recorded";
+        },
+        read: () => String(values.sex ?? ""),
+        write: (value) => setValues((current) => ({ ...current, sex: value })),
+        pick: (profile) => {
+          const code = sexCode(profile.fields.sex || "");
+          return code ? SEX_LABELS[code as HorseSex] : profile.fields.sex || "";
+        },
+      },
+      {
+        id: "age",
+        label: "Age",
+        blank: () => !Number(values.age),
+        read: () => (values.age ? String(values.age) : ""),
+        write: (value) => setValues((current) => ({ ...current, age: Number(value) })),
+        pick: (profile) => ageFromYear(profile.fields.foalingYear || profile.fields.foalingDate || ""),
+      },
+    ],
+  });
   const wantsMembers = !mode && values.ownership === "client" && clientMode === "member";
 
   // The team is only loaded once someone picks "Someone on this team" (or the horse is already linked).
@@ -229,6 +278,24 @@ export default function HorseEditor({
               )}
             </fieldset>
           ) : (
+            key === "horseName" && adding ? (
+            <div className="pf-name-block" key={key}>
+              <label htmlFor="inv-horse-name">{labels.horseName}</label>
+              <div className="pf-name-row">
+                <input
+                  id="inv-horse-name"
+                  disabled={busy}
+                  value={value}
+                  required
+                  maxLength={120}
+                  onChange={(e) => setValues((current) => ({ ...current, horseName: e.target.value }))}
+                  onBlur={lookup.onBlur}
+                />
+                <FindHorseButton disabled={lookup.busy || String(value).trim().length < 3} onClick={() => void lookup.run(true)} />
+              </div>
+              <PublicLookupNotice busy={lookup.busy} note={lookup.note} found={lookup.found} onUndo={lookup.undo} />
+            </div>
+          ) : (
             <label key={key}>
               {labels[key]}
               {key === "ownership" ? (
@@ -292,19 +359,20 @@ export default function HorseEditor({
                   maxLength={
                     key === "nextRace" || key === "lastWorkout" ? 200 : 120
                   }
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    if (key === "breed") breedTouched.current = true;
                     setValues((v) => ({
                       ...v,
                       [key]:
                         typeof value === "number"
                           ? Number(e.target.value)
                           : e.target.value,
-                    }))
-                  }
+                    }));
+                  }}
                 />
               )}
             </label>
-          ))}
+          )))}
         </div>
         {error && (
           <p className="form-error" role="alert">

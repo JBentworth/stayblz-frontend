@@ -21,6 +21,10 @@ import {
 import { DocumentManager, MediaManager, savedDocument, savedMedia, type MediaItem } from "./ListingMedia";
 import { getListing, removeUpload } from "./media";
 import MarketDisclaimer from "./MarketDisclaimer";
+import { FindHorseButton, PublicLookupNotice } from "../../horses/PublicLookupNotice";
+import { ageFromYear, matchChoice, sexCode, yearFrom } from "../../horses/publicProfile";
+import { usePublicHorseLookup } from "../../horses/usePublicHorseLookup";
+import { SEX_LABELS, type HorseSex } from "../community/api";
 import "./marketplace-media.css";
 
 /** The listing's details; photos, videos and documents are added separately. */
@@ -191,6 +195,71 @@ export default function ListingForm({
   const [error, setError] = useState("");
   // New listings only: the seller ticks the Marketplace rules (MarketDisclaimer) before publishing. Not saved on the server yet.
   const [agreed, setAgreed] = useState(false);
+  const lookup = usePublicHorseLookup({
+    enabled: !editing,
+    name: fields.name,
+    hints: () => ({
+      breed: fields.breed,
+      sex: fields.gender,
+      color: fields.color,
+    }),
+    slots: [
+      {
+        id: "breed",
+        label: "Breed",
+        blank: () => !fields.breed,
+        read: () => fields.breed,
+        write: set("breed"),
+        pick: (profile) => matchChoice(profile.fields.breed || "", BREEDS),
+        show: (value) => BREEDS.find((option) => option.value === value)?.label || value,
+      },
+      {
+        id: "gender",
+        label: "Gender",
+        blank: () => !fields.gender,
+        read: () => fields.gender,
+        write: set("gender"),
+        pick: (profile) => {
+          const code = sexCode(profile.fields.sex || "");
+          return matchChoice(code ? SEX_LABELS[code as HorseSex] : profile.fields.sex || "", GENDERS);
+        },
+        show: (value) => GENDERS.find((option) => option.value === value)?.label || value,
+      },
+      {
+        id: "color",
+        label: "Color",
+        blank: () => !fields.color,
+        read: () => fields.color,
+        write: set("color"),
+        pick: (profile) => matchChoice(profile.fields.color || "", COLORS),
+        show: (value) => COLORS.find((option) => option.value === value)?.label || value,
+      },
+      {
+        id: "age",
+        label: "Age",
+        blank: () => !fields.age,
+        read: () => fields.age,
+        write: set("age"),
+        pick: (profile) => ageFromYear(yearFrom(profile.fields.foalingYear || profile.fields.foalingDate || "")),
+      },
+      {
+        id: "location",
+        label: "Location",
+        blank: () => !fields.location.trim(),
+        read: () => fields.location,
+        write: set("location"),
+        pick: (profile) => profile.fields.location || "",
+      },
+      {
+        id: "description",
+        label: "Description",
+        blank: () => !fields.description.trim(),
+        read: () => fields.description,
+        write: set("description"),
+        pick: (profile) => profile.suggestedBio,
+      },
+    ],
+  });
 
   // With an in-page dropdown list open, Escape or a tap outside it closes just the list (as the phone's own picker
   // does), not the whole form. Checked as the key or tap starts, while the list is still open.
@@ -322,19 +391,26 @@ export default function ListingForm({
           <MediaManager items={photos} setItems={setPhotos} disabled={busy} layout="buttons" />
         )}
         <div className="mk-form-grid">
-          <label htmlFor="mk-name" className="mk-span">
-            Horse name
-            <input
-              id="mk-name"
-              data-autofocus
-              required
-              maxLength={80}
-              autoComplete="off"
-              value={fields.name}
-              disabled={busy}
-              onChange={(e) => set("name")(e.target.value)}
-            />
-          </label>
+          <div className="mk-span pf-name-block">
+            <label htmlFor="mk-name">Horse name</label>
+            <div className="pf-name-row">
+              <input
+                id="mk-name"
+                data-autofocus
+                required
+                maxLength={80}
+                autoComplete="off"
+                value={fields.name}
+                disabled={busy}
+                onChange={(e) => set("name")(e.target.value)}
+                onBlur={editing ? undefined : lookup.onBlur}
+              />
+              {!editing ? (
+                <FindHorseButton disabled={lookup.busy || fields.name.trim().length < 3} onClick={() => void lookup.run(true)} />
+              ) : null}
+            </div>
+            {!editing ? <PublicLookupNotice busy={lookup.busy} note={lookup.note} found={lookup.found} onUndo={lookup.undo} /> : null}
+          </div>
           <label htmlFor="mk-price">
             Price (USD)
             <span className="mk-money">

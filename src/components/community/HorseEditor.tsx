@@ -29,7 +29,11 @@ import { usDistance } from "../stayblz-data/usDistance";
 import { zoneDateInput, fmtDay } from "../../appTime";
 import { horseFieldDomId } from "./horseField";
 import FoalingStatePicker from "./FoalingStatePicker";
+import { foalingStateLabel } from "./foalingStates";
 import PublicFactsFill from "../../horses/PublicFactsFill";
+import { FindHorseButton, PublicLookupNotice } from "../../horses/PublicLookupNotice";
+import { foalingStateCode, sexCode, yearFrom, type PublicProfile } from "../../horses/publicProfile";
+import { usePublicHorseLookup, type LookupSlot } from "../../horses/usePublicHorseLookup";
 
 type Tab = "details" | "photos" | "records" | "owners";
 
@@ -370,6 +374,17 @@ function forSave(
   return next;
 }
 
+function slot(
+  id: string,
+  label: string,
+  read: () => string,
+  write: (value: string) => void,
+  pick: (profile: PublicProfile) => string,
+  show?: (value: string) => string,
+): LookupSlot {
+  return { id, label, blank: () => !read().trim(), read, write, pick, show };
+}
+
 function DetailsForm({
   horse,
   isNew,
@@ -402,6 +417,30 @@ function DetailsForm({
     setSaved(false);
     setSent(false);
   };
+  const lookup = usePublicHorseLookup({
+    enabled: isNew,
+    name: f.name,
+    hints: () => ({
+      breed: f.breed,
+      sire: f.sire,
+      dam: f.dam,
+      foalingYear: f.foaledYear,
+      sex: f.sex,
+      color: f.color,
+    }),
+    slots: [
+      slot("breed", "Breed", () => f.breed, (value) => set("breed", value), (profile) => profile.fields.breed || ""),
+      slot("color", "Color", () => f.color, (value) => set("color", value), (profile) => profile.fields.color || ""),
+      slot("foaledYear", "Foaling year", () => (f.foaledYear ? String(f.foaledYear) : ""), (value) => set("foaledYear", Number(value)), (profile) => yearFrom(profile.fields.foalingYear || profile.fields.foalingDate || "")),
+      slot("sex", "Sex", () => f.sex, (value) => set("sex", value as HorseSex), (profile) => sexCode(profile.fields.sex || ""), (value) => SEX_LABELS[value as HorseSex] || value),
+      slot("sire", "Sire", () => f.sire, (value) => set("sire", value), (profile) => profile.fields.sire || ""),
+      slot("dam", "Dam", () => f.dam, (value) => set("dam", value), (profile) => profile.fields.dam || ""),
+      slot("damSire", "Dam sire", () => f.damSire ?? "", (value) => set("damSire", value), (profile) => profile.fields.damSire || ""),
+      slot("trainer", "Trainer", () => f.trainer, (value) => set("trainer", value), (profile) => profile.fields.trainer || ""),
+      slot("stateBred", "Foaled in", () => f.stateBred ?? "", (value) => set("stateBred", value), (profile) => foalingStateCode(profile.fields.foaledIn || ""), (value) => foalingStateLabel(value)),
+      slot("description", "About", () => f.description, (value) => set("description", value), (profile) => profile.suggestedBio),
+    ],
+  });
   const thisYear = new Date().getFullYear();
   const had = {
     stateBred: Boolean(horse?.stateBred || horse?.foalingState),
@@ -481,10 +520,26 @@ function DetailsForm({
       )}
       <Section n="01" title="Identity">
         <div className="cm-ed-grid">
-          <label className={`cm-field cm-span-all${focusField === "name" ? " is-target" : ""}`}>
-            <span>Registered name <em>*</em></span>
-            <input id="horse-field-name" value={f.name} maxLength={80} required autoFocus={isNew && !focusField} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Midnight Ledger" />
-          </label>
+          <div className={`cm-field cm-span-all pf-name-block${focusField === "name" ? " is-target" : ""}`}>
+            <span id="horse-name-label">Registered name <em>*</em></span>
+            <div className="pf-name-row">
+              <input
+                id="horse-field-name"
+                aria-labelledby="horse-name-label"
+                value={f.name}
+                maxLength={80}
+                required
+                autoFocus={isNew && !focusField}
+                onChange={(e) => set("name", e.target.value)}
+                onBlur={isNew ? lookup.onBlur : undefined}
+                placeholder="e.g. Midnight Ledger"
+              />
+              {isNew ? (
+                <FindHorseButton disabled={lookup.busy || f.name.trim().length < 3} onClick={() => void lookup.run(true)} />
+              ) : null}
+            </div>
+            {isNew ? <PublicLookupNotice busy={lookup.busy} note={lookup.note} found={lookup.found} onUndo={lookup.undo} /> : null}
+          </div>
           <label className={`cm-field${focusField === "breed" ? " is-target" : ""}`}>
             <span>Breed</span>
             <input id="horse-field-breed" value={f.breed} maxLength={60} list="cm-breeds" disabled={breedLocked} onChange={(e) => set("breed", e.target.value)} placeholder="Thoroughbred" />

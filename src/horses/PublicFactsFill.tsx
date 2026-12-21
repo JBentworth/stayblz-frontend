@@ -7,6 +7,17 @@ import {
   savePublicFacts,
   type PublicFactsAnswer,
 } from "./publicFacts";
+import type { PublicFactField } from "./publicFactsParse";
+
+const ABOUT_NOTE = new Set<PublicFactField>(["breeder", "owner", "jockey", "careerRecord", "careerEarnings", "peakSpeedFigure"]);
+
+function fieldNote(field: PublicFactField): string {
+  if (ABOUT_NOTE.has(field)) return "Blank · saved in About";
+  if (field === "foalingDate") return "Blank · sets the foal year";
+  if (field === "stateBred") return "Blank · sets the foaling state";
+  return "Blank on this horse";
+}
+import { RaceHistoryPreview, ReferenceLinks, SourcePills } from "./PublicLookupNotice";
 import "./publicFacts.css";
 
 export default function PublicFactsFill({
@@ -24,7 +35,9 @@ export default function PublicFactsFill({
   const [answer, setAnswer] = useState<PublicFactsAnswer | null>(null);
   const [picks, setPicks] = useState<Record<string, boolean>>({});
   const selected = useMemo(() => Object.values(picks).filter(Boolean).length, [picks]);
-  const empty = Boolean(answer && !answer.fields.length && !answer.records.length);
+  const empty = Boolean(
+    answer && !answer.fields.length && !answer.records.length && !answer.raceHistory.length && !answer.referenceLinks.length && !answer.suggestedBio,
+  );
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -112,7 +125,7 @@ export default function PublicFactsFill({
                       <span className="pf-copy">
                         <span className="pf-micro">{field.label}</span>
                         <strong>{field.value}</strong>
-                        {field.current ? <small>Already filled: {field.current}</small> : <small>Blank on this horse</small>}
+                        {field.current ? <small>Already filled: {field.current}</small> : <small>{fieldNote(field.field)}</small>}
                       </span>
                       <span className="pf-pill">{field.source}</span>
                     </button>
@@ -136,13 +149,9 @@ export default function PublicFactsFill({
                   </li>
                 ))}
               </ul>
-              {answer.sources.length ? (
-                <div className="pf-sources" aria-label="Sources">
-                  {answer.sources.map((source) => (
-                    <span key={source} className="pf-pill">{source}</span>
-                  ))}
-                </div>
-              ) : null}
+              <SourcePills sources={answer.sources} />
+              <RaceHistoryPreview rows={answer.raceHistory} />
+              <ReferenceLinks links={answer.referenceLinks} />
               <div className="pf-actions">
                 <button type="button" className="cm-btn" onClick={() => { setOpen(false); setAnswer(null); setError(""); }}>
                   Cancel

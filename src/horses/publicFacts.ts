@@ -6,6 +6,7 @@ import {
   type PublicFactField,
   type PublicFactsAnswer,
 } from "./publicFactsParse";
+import { foalingStateCode, yearFrom } from "./publicProfile";
 
 export {
   PUBLIC_FACT_FIELDS,
@@ -64,21 +65,46 @@ export async function savePublicFacts(
 ): Promise<{ horse: HorseDetail; pending: boolean; saved: number }> {
   const next = horseInputFrom(horse);
   let saved = 0;
+  let description = next.description;
+  let descriptionTouched = false;
+  const aboutLines: string[] = [];
+  const aboutFields = new Set<PublicFactField>(["breeder", "owner", "jockey", "careerRecord", "careerEarnings", "peakSpeedFigure"]);
   for (const field of answer.fields) {
     if (!picks[field.id] || lockedField(horse, field.field)) continue;
-    if (field.field === "foaledYear") {
-      const year = Number(field.value);
-      if (Number.isInteger(year)) next.foaledYear = year;
+    if (field.field === "foaledYear" || field.field === "foalingDate") {
+      if (lockedField(horse, "foaledYear")) continue;
+      const year = Number(yearFrom(field.value) || field.value);
+      if (!Number.isInteger(year)) continue;
+      next.foaledYear = year;
     } else if (field.field === "sex") {
       const sex = sexFromPublic(field.value);
-      if (sex) next.sex = sex as HorseSex;
+      if (!sex) continue;
+      next.sex = sex as HorseSex;
     } else if (field.field === "damSire") {
       next.damSire = field.value;
-    } else {
+    } else if (field.field === "stateBred") {
+      const code = foalingStateCode(field.value);
+      if (!code) continue;
+      next.stateBred = code;
+    } else if (field.field === "description") {
+      description = field.value;
+      descriptionTouched = true;
+    } else if (aboutFields.has(field.field)) {
+      const line = `${field.label}: ${field.value}`;
+      if (!description.includes(line) && !aboutLines.includes(line)) aboutLines.push(line);
+    } else if (field.field === "breed" || field.field === "color" || field.field === "sire" || field.field === "dam" || field.field === "trainer" || field.field === "location") {
       next[field.field] = field.value;
+    } else {
+      continue;
     }
     saved += 1;
   }
+  const aboutExtra = aboutLines.filter((line) => line && !description.includes(line));
+  if (aboutExtra.length) {
+    description = [description.trim(), aboutExtra.join("\n")].filter(Boolean).join("\n\n");
+    descriptionTouched = true;
+  }
+  if (descriptionTouched) next.description = description;
   let pending = false;
   let updated = horse;
   if (saved) {

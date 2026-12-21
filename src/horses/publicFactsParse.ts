@@ -1,3 +1,6 @@
+import type { PublicRaceRow, PublicReferenceLink } from "./publicProfile";
+import { parsePublicProfile, yearFrom } from "./publicProfile";
+
 export const PUBLIC_FACT_FIELDS = [
   "breed",
   "sex",
@@ -8,6 +11,15 @@ export const PUBLIC_FACT_FIELDS = [
   "damSire",
   "trainer",
   "location",
+  "stateBred",
+  "description",
+  "foalingDate",
+  "breeder",
+  "owner",
+  "jockey",
+  "careerRecord",
+  "careerEarnings",
+  "peakSpeedFigure",
 ] as const;
 
 export type PublicFactField = (typeof PUBLIC_FACT_FIELDS)[number];
@@ -24,6 +36,9 @@ export type PublicFactHorse = {
   damSire?: string | null;
   trainer: string;
   location: string;
+  description?: string;
+  stateBred?: string | null;
+  foalingState?: string | null;
   records?: { raceDate: string; track: string; raceName: string }[];
 };
 
@@ -61,6 +76,9 @@ export type PublicFactsAnswer = {
   fields: PublicFactSuggestion[];
   records: PublicRaceSuggestion[];
   sources: string[];
+  raceHistory: PublicRaceRow[];
+  referenceLinks: PublicReferenceLink[];
+  suggestedBio: string;
 };
 
 const SEX_LABELS: Record<PublicFactSex, string> = {
@@ -83,12 +101,22 @@ const FIELD_LABEL: Record<PublicFactField, string> = {
   damSire: "Dam sire",
   trainer: "Trainer",
   location: "Location",
+  stateBred: "Foaled in",
+  description: "About",
+  foalingDate: "Foaling date",
+  breeder: "Breeder",
+  owner: "Owner",
+  jockey: "Jockey",
+  careerRecord: "Career record",
+  careerEarnings: "Career earnings",
+  peakSpeedFigure: "Peak speed figure",
 };
 
 const FIELD_ALIASES: Record<string, PublicFactField> = {
   breed: "breed",
   sex: "sex",
   foaledyear: "foaledYear",
+  foalingyear: "foaledYear",
   foalyear: "foaledYear",
   foaled_year: "foaledYear",
   foal_year: "foaledYear",
@@ -102,6 +130,25 @@ const FIELD_ALIASES: Record<string, PublicFactField> = {
   broodmaresire: "damSire",
   trainer: "trainer",
   location: "location",
+  statebred: "stateBred",
+  foaledin: "stateBred",
+  foalingstate: "stateBred",
+  description: "description",
+  about: "description",
+  bio: "description",
+  suggestedbio: "description",
+  foalingdate: "foalingDate",
+  foaleddate: "foalingDate",
+  breeder: "breeder",
+  owner: "owner",
+  jockey: "jockey",
+  careerrecord: "careerRecord",
+  racerecord: "careerRecord",
+  careerearnings: "careerEarnings",
+  earnings: "careerEarnings",
+  careerprize: "careerEarnings",
+  peakspeedfigure: "peakSpeedFigure",
+  speedfigure: "peakSpeedFigure",
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -142,10 +189,15 @@ function surfaceFrom(value: string): PublicFactSurface {
 }
 
 function currentValue(horse: PublicFactHorse, field: PublicFactField): string {
-  if (field === "foaledYear") return horse.foaledYear ? String(horse.foaledYear) : "";
+  if (field === "foaledYear" || field === "foalingDate") return horse.foaledYear ? String(horse.foaledYear) : "";
   if (field === "sex") return horse.sex ? SEX_LABELS[horse.sex as PublicFactSex] || horse.sex : "";
   if (field === "damSire") return (horse.damSire ?? "").trim();
-  return String(horse[field] ?? "").trim();
+  if (field === "stateBred") return (horse.stateBred || horse.foalingState || "").trim();
+  if (field === "description") return (horse.description || "").trim();
+  if (field === "breed" || field === "color" || field === "sire" || field === "dam" || field === "trainer" || field === "location") {
+    return String(horse[field] ?? "").trim();
+  }
+  return "";
 }
 
 function suggestionFrom(row: unknown, horse: PublicFactHorse, index: number): PublicFactSuggestion | null {
@@ -153,7 +205,7 @@ function suggestionFrom(row: unknown, horse: PublicFactHorse, index: number): Pu
   if (!item) return null;
   const field = fieldKey(item.field ?? item.key ?? item.name ?? item.label);
   if (!field) return null;
-  const value = text(item.value ?? item.text ?? item.fact);
+  const value = text(item.value ?? item.suggested ?? item.text ?? item.fact);
   if (!value) return null;
   const current = currentValue(horse, field);
   return {
@@ -184,7 +236,9 @@ function raceFrom(row: unknown, index: number): PublicRaceSuggestion | null {
     : typeof earningsRaw === "number" && Number.isFinite(earningsRaw)
       ? String(earningsRaw)
       : text(earningsRaw).replace(/[$,]/g, "");
-  const raceName = text(item.raceName ?? item.race_name ?? item.name);
+  const raceName = text(item.raceName ?? item.race_name ?? item.race ?? item.name);
+  const speed = text(item.speedFigure ?? item.speed_figure ?? item.speed);
+  const notes = [text(item.notes ?? item.note), speed ? `Speed figure ${speed}` : ""].filter(Boolean).join(" · ");
   const recordInput: PublicRaceInput = {
     raceDate,
     track,
@@ -194,7 +248,7 @@ function raceFrom(row: unknown, index: number): PublicRaceSuggestion | null {
     finish: finish && finish > 0 ? finish : null,
     fieldSize: fieldSize && fieldSize > 0 ? fieldSize : null,
     earnings,
-    notes: text(item.notes ?? item.note),
+    notes,
   };
   const value = [raceDate, track, raceName, finish ? `finished ${finish}` : ""].filter(Boolean).join(" · ");
   return {
@@ -228,11 +282,12 @@ function collectRecords(body: unknown): unknown[] {
   const root = record(body);
   if (!root) return [];
   const nested = record(root.result) ?? root;
-  const lists = [root.records, root.raceRecords, root.race_records, nested.records, nested.raceRecords];
+  const lists = [root.raceHistory, root.race_history, root.records, root.raceRecords, root.race_records, nested.records, nested.raceRecords, nested.raceHistory];
+  const rows: unknown[] = [];
   for (const list of lists) {
-    if (Array.isArray(list)) return list;
+    if (Array.isArray(list)) rows.push(...list);
   }
-  return [];
+  return rows;
 }
 
 function collectSources(body: unknown, fields: PublicFactSuggestion[], records: PublicRaceSuggestion[]): string[] {
@@ -249,7 +304,28 @@ function collectSources(body: unknown, fields: PublicFactSuggestion[], records: 
   return sources;
 }
 
+const PROFILE_TO_FIELD: Partial<Record<string, PublicFactField>> = {
+  breed: "breed",
+  sex: "sex",
+  color: "color",
+  foalingYear: "foaledYear",
+  foalingDate: "foalingDate",
+  foaledIn: "stateBred",
+  breeder: "breeder",
+  sire: "sire",
+  dam: "dam",
+  damSire: "damSire",
+  owner: "owner",
+  trainer: "trainer",
+  jockey: "jockey",
+  careerRecord: "careerRecord",
+  careerEarnings: "careerEarnings",
+  peakSpeedFigure: "peakSpeedFigure",
+  location: "location",
+};
+
 export function parsePublicFacts(body: unknown, horse: PublicFactHorse): PublicFactsAnswer {
+  const profile = parsePublicProfile(body);
   const fields: PublicFactSuggestion[] = [];
   const seen = new Set<string>();
   collectRows(body).forEach((row, index) => {
@@ -258,8 +334,56 @@ export function parsePublicFacts(body: unknown, horse: PublicFactHorse): PublicF
     seen.add(next.field);
     fields.push(next);
   });
-  const records = collectRecords(body).map(raceFrom).filter((row): row is PublicRaceSuggestion => !!row);
-  return { fields, records, sources: collectSources(body, fields, records) };
+  for (const [key, field] of Object.entries(PROFILE_TO_FIELD) as [string, PublicFactField][]) {
+    if (!field || seen.has(field)) continue;
+    const value = field === "foaledYear" ? yearFrom(profile.fields.foalingYear || "") || profile.fields.foalingYear || "" : profile.fields[key as keyof typeof profile.fields] || "";
+    if (!value) continue;
+    const current = currentValue(horse, field);
+    fields.push({
+      id: `${field}-profile`,
+      field,
+      label: FIELD_LABEL[field],
+      value,
+      source: profile.fieldSources[key as keyof typeof profile.fieldSources] || "Public record",
+      current,
+      blank: !current,
+    });
+    seen.add(field);
+  }
+  if (profile.suggestedBio && !seen.has("description")) {
+    const current = currentValue(horse, "description");
+    fields.push({
+      id: "description-profile",
+      field: "description",
+      label: FIELD_LABEL.description,
+      value: profile.suggestedBio,
+      source: profile.sources[0] || "Public record",
+      current,
+      blank: !current,
+    });
+  }
+  const records: PublicRaceSuggestion[] = [];
+  const seenRace = new Set<string>();
+  collectRecords(body).forEach((row, index) => {
+    const next = raceFrom(row, index);
+    if (!next) return;
+    const id = `${next.record.raceDate}|${next.record.track}|${next.record.raceName}`;
+    if (seenRace.has(id)) return;
+    seenRace.add(id);
+    records.push(next);
+  });
+  const sources = collectSources(body, fields, records);
+  for (const source of profile.sources) {
+    if (!sources.includes(source)) sources.push(source);
+  }
+  return {
+    fields,
+    records,
+    sources,
+    raceHistory: profile.raceHistory,
+    referenceLinks: profile.referenceLinks,
+    suggestedBio: profile.suggestedBio,
+  };
 }
 
 export function defaultPublicFactPicks(answer: PublicFactsAnswer, horse?: PublicFactHorse): Record<string, boolean> {
