@@ -239,6 +239,7 @@
   background: var(--gx-field);
 }
 .ph-entry-now p { margin: 0; color: var(--gx-text); overflow-wrap: anywhere; }
+.ph-nowrap { white-space: nowrap; }
 .ph-pill {
   display: inline-flex;
   align-items: center;

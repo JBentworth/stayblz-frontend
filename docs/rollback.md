@@ -2,7 +2,23 @@
 
 ## Claim Game long claim badge layout
 
-Added 2026-12-21 on top of main `42292a0`. A Claim Game pick card keeps the claim badge under the horse name, breeding, and pedigree at every width. A long optional-claiming label no longer squeezes those lines into a one-word column, and cards in a row stay the same height. My Scout Rules from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `42292a0`.
+Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. A Claim Game pick card keeps the claim badge under the horse name, breeding, and pedigree at every width. A long optional-claiming label no longer squeezes those lines into a one-word column, and cards in a row stay the same height. My Scout Rules and the Stayblz TV horse popup from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
+
+## Horse popup race-history wrap
+
+Added 2026-12-20 on top of `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`. Race-history titles keep the race number with the word Race, and a trainer name stays together when it fits. Jockey names stay as stored. There is no schema. To take it down, revert this update. The previous popup commit is `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`.
+
+## Horse popup contrast, repeated facts, and empty horse-page states
+
+Added 2026-12-20 on top of `c6f375d4a38f4cc6a670cedc247a8e5e862203cb`. The light horse popup is opaque, pedigree and connections are shown once, and the horse page hides empty stat boxes and the unsaved claiming-value chip. Race and distance phrases stay together on a phone. The signed-out horse-page footer wrap is unchanged from main. There is no schema. To take it down, revert this update. The previous popup commit is `c6f375d4a38f4cc6a670cedc247a8e5e862203cb`.
+
+## Horse popup breed, pedigree, and race-status cleanup
+
+Added 2026-12-20 on top of `6ad5ced1ba5bb8cb63a3c7be40cae96e317e77a3`. The race-data horse popup and `/h/ff_…` read breed from the race, show the same pedigree and US distance, and keep a finished race out of upcoming entries. Sale, sex, and empty-state wording is user-facing. A catalog page link appears only when search finds that horse. There is no schema. To take it down, revert this update. The previous popup commit is `6ad5ced1ba5bb8cb63a3c7be40cae96e317e77a3`.
+
+## Richer race-data horse popup and consistent horse-page stats
+
+Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The FormFav horse dialog used on Stayblz TV Today's card, TV Horse finder, Entries & Results, dashboard, and Virtual Stayblz now shows race-card pedigree and connections first, then career figures, race history, entries, workouts when on file, claiming value, and sales from public Stayblz routes. Empty fields stay hidden. `/h/ff_…` header Starts, Wins, and Earnings use the same career record as Claim Game when that record is on file, and the log count matches the past races listed. Entered races stay under upcoming entries. Unreleased pedigree catalog pages stay off. There is no schema. To take it down, revert this pull request. Main before this update is `9db2c52ec0c601f09863f2157b61c0caf8efa225`.
 
 ## Stayblz TV Cast to TV and Live now thumbnails
 

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { fmtDay, fmtTime } from "../appTime";
-import { finishField, type HorseHistory, type HorseHistoryRace, type HorsePhoto } from "../share/horseHistory";
+import { enteredRaces, finishField, openUpcoming, pastRaces, raceHasResult, type HorseHistory, type HorseHistoryRace, type HorsePhoto } from "../share/horseHistory";
+import { displayDistance } from "../share/horseDisplay";
 
 export function HorseHeaderPhoto({
   name,
@@ -105,27 +106,61 @@ function PhotoCredit({ photo }: { photo: HorsePhoto }) {
 export default function PublicHorseHistory({
   history,
   loading,
+  card,
 }: {
   history: HorseHistory | null;
   loading: boolean;
+  card?: { distance: string; track: string; raceDate: string; raceNumber: number | null; jockey: string; trainer: string; post: string } | null;
 }) {
   const titleId = useId();
   const [playing, setPlaying] = useState<string | null>(null);
-  const races = history?.races ?? [];
-  const note = history?.videoCoverageNote ?? "";
+  const races = pastRaces(history);
+  const entered = enteredRaces(history);
+  const upcoming = openUpcoming(history);
+  const cardOpen = Boolean(card?.raceNumber) && !raceHasResult(history, card?.raceDate, card?.track, card?.raceNumber ?? null);
 
   return (
     <section className="ph-card gx-glass ph-history" aria-labelledby={titleId}>
       <header className="ph-history-head">
         <p className="ph-kicker">Race record</p>
         <h2 id={titleId}>Past races & replays</h2>
-        {note ? <p className="ph-quiet-note">{note}</p> : null}
       </header>
       {loading ? <p className="ph-quiet-note" role="status">Checking stored races…</p> : null}
-      {history?.upcoming ? <UpcomingEntry entry={history.upcoming} /> : null}
-      {!loading && races.length === 0 ? (
-        <p className="ph-quiet-note">No past races on file yet</p>
-      ) : (
+      {upcoming ? <UpcomingEntry entry={upcoming} /> : null}
+      {!upcoming && entered[0] ? (
+        <UpcomingEntry
+          entry={{
+            status: "Entered",
+            date: entered[0].date,
+            track: entered[0].track,
+            raceNumber: entered[0].raceNumber,
+            distance: entered[0].distance,
+            surface: entered[0].surface,
+            post: "",
+            jockey: entered[0].jockey,
+            trainer: entered[0].trainer,
+          }}
+        />
+      ) : null}
+      {!upcoming && !entered[0] && cardOpen && card ? (
+        <UpcomingEntry
+          entry={{
+            status: "Entered",
+            date: card.raceDate,
+            track: card.track,
+            raceNumber: card.raceNumber,
+            distance: card.distance,
+            surface: "",
+            post: card.post,
+            jockey: card.jockey,
+            trainer: card.trainer,
+          }}
+        />
+      ) : null}
+      {!loading && races.length === 0 && !upcoming && !entered[0] && !cardOpen ? (
+        <p className="ph-quiet-note">No past races on file yet.</p>
+      ) : null}
+      {races.length ? (
         <ol className="ph-races">
           {races.map((race) => (
             <RaceRow
@@ -136,7 +171,7 @@ export default function PublicHorseHistory({
             />
           ))}
         </ol>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -146,13 +181,23 @@ function UpcomingEntry({ entry }: { entry: NonNullable<HorseHistory["upcoming"]>
     entry.date ? dayLabel(entry.date) : "",
     entry.track,
     entry.raceNumber != null ? `Race ${entry.raceNumber}` : "",
-    [entry.distance, surfaceLabel(entry.surface)].filter(Boolean).join(" "),
+    entry.distance ? `Distance ${displayDistance(entry.distance)}` : "",
+    surfaceLabel(entry.surface),
     postLabel(entry.post),
+    entry.jockey ? `Jockey ${entry.jockey}` : "",
+    entry.trainer ? `Trainer ${entry.trainer}` : "",
   ].filter(Boolean);
   return (
     <article className="ph-entry-now">
       <span className={`ph-pill${entry.status === "Scratched" ? " is-scratch" : ""}`}>{entry.status}</span>
-      <p>{bits.join(" · ")}</p>
+      <p>
+        {bits.map((bit, index) => (
+          <span key={bit}>
+            {index ? " · " : ""}
+            <span className={/^Race |^Distance /.test(bit) ? "ph-nowrap" : undefined}>{bit}</span>
+          </span>
+        ))}
+      </p>
     </article>
   );
 }
@@ -167,8 +212,8 @@ function RaceRow({
   onToggle: () => void;
 }) {
   const finish = finishField(race);
-  const trip = [race.distance, surfaceLabel(race.surface)].filter(Boolean).join(" ");
-  const people = [race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean).join(" · ");
+  const trip = [displayDistance(race.distance), surfaceLabel(race.surface)].filter(Boolean).join(" ");
+  const people = [race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean);
   const money = [race.purse && `Purse ${race.purse}`, race.claimingPrice && `Claim ${race.claimingPrice}`].filter(Boolean).join(" · ");
   return (
     <li className="ph-race">
@@ -176,14 +221,23 @@ function RaceRow({
         <p className="ph-race-when">
           <span className="ph-num">{race.date ? dayLabel(race.date) : "Date not on file"}</span>
           {race.track ? <span>{race.track}</span> : null}
-          {race.raceNumber != null ? <span className="ph-num">Race {race.raceNumber}</span> : null}
+          {race.raceNumber != null ? <span className="ph-num ph-nowrap">Race {race.raceNumber}</span> : null}
         </p>
         <p className="ph-race-meta">
           {finish ? <span className="ph-num">{finish}</span> : null}
           {trip ? <span>{trip}</span> : null}
           {race.raceClass ? <span>{race.raceClass}</span> : null}
         </p>
-        {people ? <p className="ph-race-people">{people}</p> : null}
+        {people.length ? (
+          <p className="ph-race-people">
+            {people.map((bit, index) => (
+              <span key={bit}>
+                {index ? " · " : ""}
+                <span className="ph-nowrap">{bit}</span>
+              </span>
+            ))}
+          </p>
+        ) : null}
         {money ? <p className="ph-race-money ph-num">{money}</p> : null}
       </div>
       {race.video ? (
@@ -209,7 +263,7 @@ function RaceRow({
           )}
         </div>
       ) : (
-        <p className="ph-quiet-note">No individual race replay on file yet</p>
+        <p className="ph-quiet-note">No replay available</p>
       )}
     </li>
   );
