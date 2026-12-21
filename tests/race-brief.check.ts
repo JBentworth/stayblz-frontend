@@ -203,12 +203,23 @@ test("stored runner facts, object records, and new sections stay readable", () =
   assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Breeding and family"), false);
   assert.equal(formatFinishSequence("2639X17245X2X31417331X"), "2 · 6 · 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X");
   assert.equal(result?.briefing?.runners[0]?.form, "7 · 3 · 3 · 1 · X");
-  assert.equal(result?.briefing?.runners[0]?.last20, "2 · 6 · 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X");
+  assert.equal(result?.briefing?.runners[0]?.last20, "3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X");
   assert.equal(result?.briefing?.runners[0]?.runningStyle, "On-pace presser");
   assert.equal(result?.briefing?.runners[0]?.morningLine, "5/2");
   assert.equal(result?.briefing?.runners[0]?.considerations.some((item) => item.note === "Early speed index is 82"), true);
   assert.equal(result?.briefing?.runners[0]?.considerations.some((item) => item.note === "Current class rating is 74"), true);
-  assert.equal(result?.briefing?.postTimeLocal, "Sat, Dec 19, 8:05 PM PST");
+  assert.equal(result?.briefing?.postTimeLocal, "Sat, Dec 19, 9:05 PM MST");
+  const placeholders = parseResult({
+    raceOverview: "Allowance at 320m.",
+    runners: [{ horseName: "Got You Figured", jockey: "A Rider", trainer: "B Trainer", brief: "Jockey A Rider. Trainer B Trainer." }],
+    storedRace: { runners: [{ horseName: "Got You Figured", age: 4, sex: "Gelding", morningLine: "5-2", form: "7331X" }, { horseName: "Jo Lee", jockey: "Oscar Andrade Jr", trainer: "Elena Andrade" }] },
+  });
+  assert.equal(placeholders?.briefing?.runners[0]?.jockey, "");
+  assert.equal(placeholders?.briefing?.runners[0]?.trainer, "");
+  assert.equal(placeholders?.briefing?.runners[0]?.formRead.includes("A Rider"), false);
+  assert.equal(placeholders?.briefing?.runners[0]?.age, "4");
+  assert.equal(placeholders?.briefing?.runners[0]?.morningLine, "5/2");
+  assert.equal(placeholders?.briefing?.runners.some((runner) => runner.horseName === "Jo Lee"), true);
   assert.equal(result?.briefing?.fallback, true);
   assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Horse history"), true);
   assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Trainer and jockey"), true);

@@ -610,10 +610,6 @@ const storedFactBrief = {
       runningStyle: "P",
       morningLine: "5-2",
       brief: "Recent form 7331X. Last Start Winner.",
-      history: {
-        record: { starts: 18, wins: 4, seconds: 3, thirds: 2 },
-        starts: [{ raceDate: "2026-12-01", trackName: "Los Alamitos", raceNumber: 1, finish: 1, distance: "320m" }],
-      },
       connections: { trainerWinPct: 18, trainerItmPct: 41, jockeyWinPct: 22, jockeyItmPct: 49 },
       badgeDetails: [{ label: "Last Start Winner", detail: "Won last start" }],
       considerations: [
@@ -621,6 +617,24 @@ const storedFactBrief = {
         { name: "Pace", applied: true, note: "on-pace presser runner" },
       ],
       bloodstock: { sireName: "Valiant Hero", damName: "Cr Sugar N Spice", broodmareSire: "Favorite Cartel", salesData: "Sold as a yearling", blackTypeFamily: "Dam is a winner", firstDamHistory: "Cr Sugar N Spice produced one winner.", secondDamHistory: "", highEarningFamily: "", sireStudFee: "Not on file" },
+      age: 5,
+      sex: "Gelding",
+      history: {
+        record: { starts: 18, wins: 4, seconds: 3, thirds: 2 },
+        earnings: "$42,000",
+        starts: [{ raceDate: "2026-12-01", trackName: "Los Alamitos", raceNumber: 1, finish: 1, distance: "320m" }],
+        workouts: [{ workDate: "2026-12-14", distance: "320m", time: "17.2" }],
+      },
+    },
+    {
+      programNumber: "4",
+      horseName: "Got You Figured",
+      jockey: "A Rider",
+      trainer: "J. Gonzalez",
+      form: "211",
+      morningLine: "8-1",
+      brief: "Jockey A Rider.",
+      history: { record: { starts: 6, wins: 2, seconds: 1, thirds: 0 } },
     },
   ],
   sections: [
@@ -639,7 +653,7 @@ test("stored runner facts, new sections, and a stored-fact fallback render at ea
     await page.goto("/ai?tool=race-briefing&horse=Jo%20Lee&raceNumber=6&track=Los%20Alamitos&date=2026-12-19");
     await expect(page.locator(".ai-brief-context")).toHaveText("Jo Lee · Race 6 · Los Alamitos · Dec 19, 2026");
     await expect(page.getByText("This briefing uses the stored race facts.")).toBeVisible();
-    await expect(page.getByText("Post Sat, Dec 19, 8:05 PM PST")).toBeVisible();
+    await expect(page.getByText("Post Sat, Dec 19, 9:05 PM MST")).toBeVisible();
     await expect(page.getByText("Pace setup", { exact: true })).toBeVisible();
     await expect(page.getByText("Two on-pace runners.")).toBeVisible();
     await expect(page.getByText("Won last start.")).toBeVisible();
@@ -653,10 +667,18 @@ test("stored runner facts, new sections, and a stored-fact fallback render at ea
     await expect(card.getByText("Recent form 7331X. Last Start Winner.")).toBeVisible();
     await expect(card.getByText("Form 7331X", { exact: true })).toHaveCount(0);
     await expect(card.getByText("Last starts Dec 1, 2026, Los Alamitos race 1, finished 1st, 320m")).toBeVisible();
-    await expect(card.getByText("Last 20 2 · 6 · 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X")).toBeVisible();
+    await expect(card.getByText("Last 20 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X")).toBeVisible();
     await expect(card.getByText("Weight 57")).toBeVisible();
     await expect(card.getByText("On-pace presser", { exact: true })).toBeVisible();
     await expect(card.getByText("Morning line 5/2")).toBeVisible();
+    await expect(card.getByText("5yo Gelding")).toBeVisible();
+    await expect(card.getByText("Earnings $42,000")).toBeVisible();
+    await expect(card.getByText("Workouts Dec 14, 2026, 320m, 17.2")).toBeVisible();
+    await expect(page.getByText("A Rider")).toHaveCount(0);
+    const second = page.locator("article.ai-brief-card").filter({ hasText: "Got You Figured" });
+    await expect(second.getByText("J. Gonzalez")).toBeVisible();
+    await expect(second.getByText("Record 6-2-1-0")).toBeVisible();
+    await expect(second.getByText("Morning line 8/1")).toBeVisible();
     await expect(card.getByText("Oscar Andrade Jr · Elena Andrade")).toBeVisible();
     await expect(card.getByText("Last Start Winner: Won last start")).toHaveCount(0);
     await expect(card.getByText("recent form 7331X", { exact: true })).toHaveCount(0);

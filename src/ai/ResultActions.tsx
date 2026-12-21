@@ -384,6 +384,7 @@ function badgeLine(label: string, detail: string): string {
 function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
   const pedigree = pedigreeLine(runner);
   const connections = [runner.jockey, runner.trainer].filter(Boolean).join(" · ");
+  const identity = [runner.age ? `${runner.age}yo` : "", runner.sex].filter(Boolean).join(" ");
   const formShown = Boolean(runner.form && normalizeFact(runner.formRead).includes(normalizeFact(runner.form)));
   const pills = uniqueFacts([
     runner.history.record ? `Record ${runner.history.record}` : "",
@@ -398,6 +399,7 @@ function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
     runner.history.sales,
     runner.history.classDrop,
     runner.history.fitness,
+    runner.history.workouts ? `Workouts ${runner.history.workouts}` : "",
   ]);
   const badges = runner.badgeDetails
     .map((badge) => badgeLine(badge.label, badge.detail))
@@ -409,6 +411,7 @@ function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
       <div className="ai-brief-horse">
         {runner.program ? <SaddleTowel program={runner.program} /> : null}
         <strong>{runner.horseName}</strong>
+        {identity ? <span className="ai-status">{identity}</span> : null}
       </div>
       {pedigree ? <p className="ai-brief-ped">{pedigree}</p> : null}
       {connections ? <p className="ai-status">{connections}</p> : null}

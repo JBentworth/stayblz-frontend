@@ -1,6 +1,6 @@
 /** Structured AI Race Briefing fields. Missing facts stay off the page. */
 
-import { fmtDay } from "../appTime";
+import { fmt, fmtDay, zoneAbbr } from "../appTime";
 
 export const RACE_BRIEF_DISCLOSURE =
   "For entertainment and informational purposes only — not financial, legal, or wagering advice. Verify official track odds, scratches, and program changes before wagering.";
@@ -38,6 +38,7 @@ export type HorseHistory = {
   sales: string;
   classDrop: string;
   fitness: string;
+  workouts: string;
 };
 
 export type Consideration = {
@@ -74,6 +75,8 @@ export type BriefRunner = {
   damSire: string;
   jockey: string;
   trainer: string;
+  age: string;
+  sex: string;
   form: string;
   last20: string;
   weight: string;
@@ -275,11 +278,25 @@ function parseProjected(value: unknown): ProjectedContender[] {
   return list(row.contenders ?? row.order ?? row.horses).map(parseContender).filter((item): item is ProjectedContender => item !== null);
 }
 
+function connectionName(value: string): string {
+  const name = value.trim();
+  if (!name || /^(?:[a-d]\s+)?(?:rider|trainer)$/i.test(name) || /^(unknown|tba|tbd|n\/a|none|not on file\.?)$/i.test(name)) return "";
+  return name;
+}
+
+function withoutPlaceholderConnections(value: string): string {
+  return value
+    .replace(/\b(?:Jockey|Driver)\s+(?:[A-D]\s+)?Rider\.?\s*/gi, "")
+    .replace(/\bTrainer\s+(?:(?:[A-D]\s+)?Trainer|Unknown|TBA|TBD)\.?\s*/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function parseConnections(row: Record<string, unknown>): ConnectionStats {
   const nested = record(row.connections) ?? record(row.connectionStats) ?? {};
   return {
-    trainer: firstText(nested.trainer, row.trainer, row.trainerName),
-    jockey: firstText(nested.jockey, nested.driver, row.jockey, row.driver, row.jockeyName),
+    trainer: connectionName(firstText(nested.trainer, row.trainer, row.trainerName)),
+    jockey: connectionName(firstText(nested.jockey, nested.driver, row.jockey, row.driver, row.jockeyName)),
     trainerWinPct: percentLabel(nested.trainerWinPct ?? nested.trainer_win_pct ?? row.trainerWinPct ?? row.trainer_win_pct),
     trainerItmPct: percentLabel(nested.trainerItmPct ?? nested.trainer_itm_pct ?? row.trainerItmPct ?? row.trainer_itm_pct),
     jockeyWinPct: percentLabel(nested.jockeyWinPct ?? nested.jockey_win_pct ?? row.jockeyWinPct ?? row.jockey_win_pct),
@@ -365,7 +382,22 @@ function parseHistory(row: Record<string, unknown>): HorseHistory {
     sales: salesText(nested.sales ?? nested.salesHistory ?? nested.auction ?? nested.auctionHistory ?? row.sales ?? row.salesHistory ?? row.auctionHistory),
     classDrop: firstText(nested.classDrop, nested.class, row.classDrop, row.classNote),
     fitness: firstText(nested.fitness, nested.fitnessNote, row.fitness, row.fitnessNote),
+    workouts: workoutText(nested.workouts ?? row.workouts),
   };
+}
+
+function workoutText(value: unknown): string {
+  return list(value)
+    .map((item) => {
+      if (typeof item === "string") return readableHistoryLine(item);
+      const row = record(item);
+      if (!row) return "";
+      const date = fmtDay(firstText(row.workDate, row.date)) || firstText(row.workDate, row.date);
+      return [date, firstText(row.distance), firstText(row.time), firstText(row.note)].filter(Boolean).join(", ");
+    })
+    .filter(Boolean)
+    .slice(0, 4)
+    .join("; ");
 }
 
 /** Finish strings stay readable. A run-on of digits and X is split into single figures. */
@@ -375,6 +407,64 @@ export function formatFinishSequence(value: string): string {
   if (/[\s,·•|/]/.test(raw)) return raw.replace(/\s+/g, " ");
   if (/^[0-9xX]+$/.test(raw)) return raw.toUpperCase().split("").join(" · ");
   return raw;
+}
+
+/** Last 20 keeps the most recent twenty figures when the stored string is longer. */
+export function formatLastTwenty(value: string): string {
+  const formatted = formatFinishSequence(value);
+  const parts = formatted.split(/\s*·\s*|\s+/).filter(Boolean);
+  if (parts.length <= 20) return parts.length > 1 ? parts.join(" · ") : formatted;
+  return parts.slice(-20).join(" · ");
+}
+
+const ZONE_OFFSET: Record<string, string> = {
+  PST: "-08:00",
+  PDT: "-07:00",
+  MST: "-07:00",
+  MDT: "-06:00",
+  CST: "-06:00",
+  CDT: "-05:00",
+  EST: "-05:00",
+  EDT: "-04:00",
+};
+
+function yearForWeekday(monthName: string, day: string, labeled: string): string {
+  const weekday = /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)/i.exec(labeled.trim())?.[1];
+  const months: Record<string, number> = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+  const month = months[monthName];
+  if (month == null) return "";
+  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  for (const year of [2025, 2026, 2027, 2028]) {
+    const at = new Date(Date.UTC(year, month, Number(day)));
+    if (!weekday || names[at.getUTCDay()] === weekday) return String(year);
+  }
+  return "";
+}
+
+function mountainPostTime(value: string, storedRace: Record<string, unknown> | null): string {
+  const iso = firstText(storedRace?.postTime, storedRace?.startTime);
+  const instant = iso && Number.isFinite(Date.parse(iso)) ? new Date(iso) : null;
+  const labeled = /^(.*?\d{1,2}:\d{2}\s*[AP]M)\s*([A-Z]{2,4})$/i.exec(value.trim());
+  let at = instant;
+  if (!at && labeled) {
+    const zone = labeled[2].toUpperCase();
+    if (zone === "MST" || zone === "MDT") return value;
+    const offset = ZONE_OFFSET[zone];
+    const parts = /([A-Z][a-z]{2})\s+(\d{1,2})(?:,\s*(\d{4}))?,\s*(\d{1,2}):(\d{2})\s*([AP]M)/i.exec(labeled[1]);
+    if (offset && parts) {
+      const months: Record<string, string> = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
+      const month = months[parts[1]];
+      const year = parts[3] || firstText(storedRace?.raceDate, storedRace?.date).slice(0, 4) || yearForWeekday(parts[1], parts[2], labeled[1]);
+      let hour = Number(parts[4]) % 12;
+      if (/pm/i.test(parts[6])) hour += 12;
+      if (month && year) {
+        const parsed = Date.parse(`${year}-${month}-${parts[2].padStart(2, "0")}T${String(hour).padStart(2, "0")}:${parts[5]}:00${offset}`);
+        if (Number.isFinite(parsed)) at = new Date(parsed);
+      }
+    }
+  }
+  if (!at) return value;
+  return `${fmt(at, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ${zoneAbbr(at)}`;
 }
 
 function styleLabel(value: unknown): string {
@@ -453,6 +543,53 @@ function parseBloodstock(row: Record<string, unknown>): BloodstockFamily | null 
   return hasBloodstock(bloodstock) ? bloodstock : null;
 }
 
+function fillBlank(current: string, stored: string): string {
+  return current || stored;
+}
+
+function mergeStoredRunners(runners: BriefRunner[], storedRace: Record<string, unknown> | null): BriefRunner[] {
+  const stored = list(storedRace?.runners)
+    .map(parseRunner)
+    .filter((row): row is BriefRunner => row !== null);
+  if (!stored.length) return runners;
+  const merged = [...runners];
+  for (const row of stored) {
+    const index = merged.findIndex((item) => item.horseName.toLowerCase() === row.horseName.toLowerCase());
+    if (index < 0) {
+      merged.push(row);
+      continue;
+    }
+    const current = merged[index];
+    merged[index] = {
+      ...current,
+      program: fillBlank(current.program, row.program),
+      age: fillBlank(current.age, row.age),
+      sex: fillBlank(current.sex, row.sex),
+      sire: fillBlank(current.sire, row.sire),
+      dam: fillBlank(current.dam, row.dam),
+      damSire: fillBlank(current.damSire, row.damSire),
+      jockey: fillBlank(current.jockey, row.jockey),
+      trainer: fillBlank(current.trainer, row.trainer),
+      form: fillBlank(current.form, row.form),
+      last20: fillBlank(current.last20, row.last20),
+      weight: fillBlank(current.weight, row.weight),
+      runningStyle: fillBlank(current.runningStyle, row.runningStyle),
+      morningLine: fillBlank(current.morningLine, row.morningLine),
+      history: {
+        earnings: fillBlank(current.history.earnings, row.history.earnings),
+        record: fillBlank(current.history.record, row.history.record),
+        lastStarts: fillBlank(current.history.lastStarts, row.history.lastStarts),
+        blackType: fillBlank(current.history.blackType, row.history.blackType),
+        sales: fillBlank(current.history.sales, row.history.sales),
+        classDrop: fillBlank(current.history.classDrop, row.history.classDrop),
+        fitness: fillBlank(current.history.fitness, row.history.fitness),
+        workouts: fillBlank(current.history.workouts, row.history.workouts),
+      },
+    };
+  }
+  return merged;
+}
+
 function parseRunner(value: unknown): BriefRunner | null {
   const row = record(value);
   if (!row) return null;
@@ -474,17 +611,19 @@ function parseRunner(value: unknown): BriefRunner | null {
   return {
     program: firstText(row.program, row.programNumber, row.postPosition, row.pp, row.number),
     horseName,
+    age: firstText(row.age),
+    sex: firstText(row.sex),
     sire: firstText(row.sire, row.sireName),
     dam: firstText(row.dam, row.damName),
     damSire: firstText(row.damSire, row.damsire, row.broodmareSire),
     jockey: connections.jockey,
     trainer: connections.trainer,
     form: formatFinishSequence(form),
-    last20: formatFinishSequence(firstText(row.last20, row.last20Starts, row.last_20)),
+    last20: formatLastTwenty(firstText(row.last20, row.last20Starts, row.last_20)),
     weight: firstText(row.weight, row.weightLbs, row.weight_lbs),
     runningStyle: styleLabel(row.runningStyle ?? row.running_style ?? record(row.speedMap)?.runningStyle),
     morningLine: morningLineText(row.morningLine ?? row.mlOdds ?? row.ml_odds ?? row.morning_line),
-    formRead: briefCopy(brief && brief !== form ? brief : brief || ""),
+    formRead: withoutPlaceholderConnections(briefCopy(brief && brief !== form ? brief : brief || "")),
     history: parseHistory(row),
     connections,
     bloodstock: parseBloodstock(row),
@@ -538,7 +677,7 @@ function parseTrackRecord(value: unknown): ModelTrackRecord | null {
 }
 
 export function hasHistory(history: HorseHistory): boolean {
-  return Boolean(history.earnings || history.record || history.lastStarts || history.blackType || history.sales || history.classDrop || history.fitness);
+  return Boolean(history.earnings || history.record || history.lastStarts || history.blackType || history.sales || history.classDrop || history.fitness || history.workouts);
 }
 
 const SHOWN_SECTION = /^(race overview|projected order|runners|bet structures|disclosure|model track record)$/i;
@@ -628,14 +767,17 @@ export function parseStructuredBriefing(value: unknown): StructuredRaceBriefing 
   const obj = record(root.result) ?? record(root.draft) ?? root;
   const overview = parseOverview(obj.raceOverview ?? obj.race_overview ?? obj.overview);
   const projectedOrder = parseProjected(obj.projectedOrder ?? obj.projected_order ?? obj.projectedFinish ?? obj.finishOrder);
-  const runners = list(obj.runners ?? obj.field ?? obj.runnerBriefs ?? obj.horses)
-    .map(parseRunner)
-    .filter((row): row is BriefRunner => row !== null);
+  const storedRace = record(obj.storedRace) ?? record(root.storedRace);
+  const runners = mergeStoredRunners(
+    list(obj.runners ?? obj.field ?? obj.runnerBriefs ?? obj.horses)
+      .map(parseRunner)
+      .filter((row): row is BriefRunner => row !== null),
+    storedRace,
+  );
   const betStructures = parseBets(obj.betStructures ?? obj.bet_structures ?? obj.suggestedBets ?? obj.bets);
   const disclosure = firstText(obj.disclosure, root.disclosure) || RACE_BRIEF_DISCLOSURE;
   const trackRecord = parseTrackRecord(obj.modelTrackRecord ?? obj.model_track_record ?? obj.trackRecord ?? root.modelTrackRecord);
-  const storedRace = record(obj.storedRace) ?? record(root.storedRace);
-  const postTimeLocal = firstText(obj.postTimeLocal, root.postTimeLocal, storedRace?.postTimeLocal);
+  const postTimeLocal = mountainPostTime(firstText(obj.postTimeLocal, root.postTimeLocal, storedRace?.postTimeLocal), storedRace);
   const extraSections = parseExtraSections(obj, overview).filter((section) => !breedingOnlyRepeats(section, runners));
   const factsOnly = obj.factsOnly === true || root.factsOnly === true || obj.facts_only === true || root.facts_only === true;
   const note = factsOnly

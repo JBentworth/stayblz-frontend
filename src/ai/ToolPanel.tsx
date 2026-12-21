@@ -269,6 +269,41 @@ function holdBriefingPlace(top: number) {
   page.style.paddingTop = `${current + short}px`;
 }
 
+function clearBriefingTabbar() {
+  const tabbar = document.querySelector(".gx-tabbar");
+  if (!tabbar || getComputedStyle(tabbar).display === "none") return;
+  const tabTop = tabbar.getBoundingClientRect().top;
+  if (tabTop >= window.innerHeight) return;
+  const header = headerBox();
+  const title = document.querySelector(".ai-page h1");
+  if (header && title && title.getBoundingClientRect().top < header.bottom + 4) {
+    window.scrollBy(0, title.getBoundingClientRect().top - header.bottom - 8);
+  }
+  const lines = () => [...document.querySelectorAll<HTMLElement>(".ai-result h3, .ai-brief-card, .ai-brief-order li, .ai-brief p, .ai-brief .ai-micro, .ai-brief-disclosure")];
+  const covered = () => lines().find((node) => {
+    const box = node.getBoundingClientRect();
+    const bar = tabbar.getBoundingClientRect();
+    return box.height > 2 && box.top < bar.top - 2 && box.bottom > bar.top + 2;
+  });
+  for (let pass = 0; pass < 6; pass += 1) {
+    const hit = covered();
+    if (!hit) return;
+    const before = window.scrollY;
+    const bar = tabbar.getBoundingClientRect();
+    window.scrollBy(0, hit.getBoundingClientRect().bottom - bar.top + 8);
+    const nextHeader = headerBox();
+    const nextTitle = title?.getBoundingClientRect();
+    if (nextHeader && nextTitle && nextTitle.top < nextHeader.bottom) {
+      window.scrollTo(0, before);
+      const barTop = tabbar.getBoundingClientRect().top;
+      const hitTop = hit.getBoundingClientRect().top;
+      if (hitTop < barTop) window.scrollBy(0, hitTop - barTop);
+      if (covered()) window.scrollTo(0, before);
+      return;
+    }
+  }
+}
+
 function clearBriefingHold() {
   const page = document.querySelector<HTMLElement>(".ai-page");
   if (page) page.style.paddingTop = "";
@@ -696,6 +731,11 @@ export default function ToolPanel({
   }, [attempt, briefKey]);
 
   useEffect(() => {
+    if (result && !factsOnlyBriefing(result)) return;
+    document.querySelector(".ai-page")?.classList.remove("is-brief-ready");
+  }, [result]);
+
+  useEffect(() => {
     if (!leaving) return;
     const timer = window.setTimeout(() => setLeaving(false), 280);
     return () => window.clearTimeout(timer);
@@ -703,6 +743,7 @@ export default function ToolPanel({
 
   useLayoutEffect(() => {
     if (placeTop.current == null || factsOnlyBriefing(result)) return;
+    document.querySelector(".ai-page")?.classList.add("is-brief-ready");
     holdBriefingPlace(placeTop.current);
     if (leaving) return;
     const clipped = topClippedBriefingLine();
@@ -712,6 +753,9 @@ export default function ToolPanel({
     } else if (placeTop.current != null) {
       holdBriefingPlace(placeTop.current);
     }
+    clearBriefingTabbar();
+    clearBriefingHold();
+    clearBriefingTabbar();
     placeTop.current = null;
   }, [result, leaving]);
 
