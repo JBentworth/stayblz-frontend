@@ -14,6 +14,9 @@ export interface MeetingRace extends RacePurseFields {
   startTime: string | null;
   timezone: string | null;
   runners: number | null;
+  conditions?: string | null;
+  wagers?: string | null;
+  surface?: string | null;
 }
 export interface Meeting {
   /** The day, code and time zone FormFav lists this meeting under (needed to open its races). */
@@ -72,6 +75,11 @@ export interface Runner extends RacePurseFields {
   classProfile: { currentRating?: number | null; peakRating?: number | null; trend?: string | null } | null;
   badges: { label: string | null; sentiment: string | null; detail: string | null }[];
 }
+export interface PersonSeasonStats {
+  starts?: number | null;
+  winPct?: number | null;
+  itmPct?: number | null;
+}
 export interface RaceForm extends RacePurseFields {
   date: string | null;
   track: string | null;
@@ -87,6 +95,9 @@ export interface RaceForm extends RacePurseFields {
   prizeMoney: string | null;
   numberOfRunners: number | null;
   runners: Runner[];
+  conditions?: string | null;
+  wagers?: string | null;
+  surface?: string | null;
 }
 export interface Predictions {
   confidence: string | null;

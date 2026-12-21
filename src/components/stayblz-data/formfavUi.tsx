@@ -23,6 +23,13 @@ export const COUNTRIES: { value: Country; key: string; label: string }[] = [
 export const MAX_SPAN = 7;
 export const MIN_DAYS = -30;
 export const MAX_DAYS = 7;
+/** When /api/features says entriesAhead, Stayblz Data can look this far ahead. */
+export const ENTRIES_AHEAD_DAYS = 28;
+export const ENTRIES_AHEAD_SPAN = 29;
+
+export function meetingWindow(entriesAhead: boolean) {
+  return entriesAhead ? { maxDays: ENTRIES_AHEAD_DAYS, maxSpan: ENTRIES_AHEAD_SPAN } : { maxDays: MAX_DAYS, maxSpan: MAX_SPAN };
+}
 
 export type StatsTarget =
   | { kind: "jockey" | "trainer"; name: string; code?: RaceCode; summary?: PersonRow; older?: boolean }
