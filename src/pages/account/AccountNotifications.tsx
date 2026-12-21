@@ -6,6 +6,8 @@ import { useNotifications } from "../../notifications/NotificationsContext";
 import type { AlertLevel, SettingsChange } from "../../notifications/notifyApi";
 import { withGrowthCategories } from "../../notifications/GrowthAlertRows";
 import CategorySettings from "../../notifications/CategorySettings";
+import SmsAlertSettings from "../../notifications/SmsAlertSettings";
+import { useFeatures } from "../../features/flags";
 import "../../notifications/notifications.css";
 import AccountHeader from "./AccountNav";
 
@@ -17,6 +19,7 @@ const message = (reason: unknown, fallback: string) => (reason instanceof Error 
  */
 export default function AccountNotifications() {
   const n = useNotifications();
+  const flags = useFeatures();
   const { settings, permission, pushState } = n;
   const [error, setError] = useState("");
   const [picked, setPicked] = useState<Record<string, AlertLevel>>({});
@@ -145,6 +148,8 @@ export default function AccountNotifications() {
                 )}
               </div>
             </section>
+
+            {flags.sms && <SmsAlertSettings accountOn={settings.enabled} disabled={busy} />}
 
             <section className="panel account-profile acct-section" aria-labelledby="nt-chat">
               <h2 id="nt-chat">Stayblz Chat</h2>

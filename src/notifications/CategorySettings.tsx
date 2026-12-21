@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useFeatures } from "../features/flags";
 import type { AlertLevel, NotificationCategory } from "./notifyApi";
 
 /**
@@ -28,6 +29,7 @@ export default function CategorySettings({
   disabled: boolean;
   onChange: (key: string, level: AlertLevel) => void;
 }) {
+  const flags = useFeatures();
   const rows = categories.filter((c) => !c.ownSwitches);
   if (!rows.length) return null;
   return (
@@ -50,6 +52,9 @@ export default function CategorySettings({
                   <Link to={more.to} className="nt-cat-link">
                     {more.text}
                   </Link>
+                )}
+                {flags.sms && (c.key === "racing" || c.key === "tune_in") && (
+                  <small>These can also arrive by text when Text message is on.</small>
                 )}
               </div>
               {locked ? (
