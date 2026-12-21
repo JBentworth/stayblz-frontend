@@ -10,7 +10,7 @@ const OWNED = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const FARM = "11111111-1111-4111-8111-111111111111";
 
 const jetPhoto = {
-  url: "https://images.example/easy-jet.webp",
+  url: "https://sxeienenawvnysnrtgyd.supabase.co/storage/v1/object/public/stallion-photos/easy-jet.webp",
   credit: "Jane Photographer",
   licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
   pageUrl: "https://lazy.example/easy-jet",
@@ -100,6 +100,10 @@ const profile = (id: string, name: string, extra: Record<string, unknown> = {}) 
 async function mockApp(page: Page, { role = "member" }: { role?: string } = {}) {
   const state = { claims: [] as unknown[], requests: [] as unknown[], imports: [] as unknown[] };
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("https://sxeienenawvnysnrtgyd.supabase.co/**", async (route) => {
+    const webp = route.request().url().endsWith(".webp");
+    return route.fulfill({ status: 200, contentType: webp ? "image/webp" : "image/png", body: webp ? WEBP : PNG });
+  });
   await page.route("https://images.example/**", async (route) => {
     const webp = route.request().url().endsWith(".webp");
     return route.fulfill({ status: 200, contentType: webp ? "image/webp" : "image/png", body: webp ? WEBP : PNG });
@@ -124,7 +128,7 @@ async function mockApp(page: Page, { role = "member" }: { role?: string } = {}) 
               listedBy: "owner",
               ownerName: "Olive Owner",
               cover: { id: "p9", kind: "photo", poster: false },
-              photo: { url: "https://images.example/dash.png", credit: "Someone", licenseUrl: "https://creativecommons.org/licenses/by/4.0/", pageUrl: "https://example.com/dash", source: "X" },
+              photo: { url: "https://sxeienenawvnysnrtgyd.supabase.co/storage/v1/object/public/stallion-photos/dash.png", credit: "Someone", licenseUrl: "https://creativecommons.org/licenses/by/4.0/", pageUrl: "https://example.com/dash", source: "X" },
               farmContact: { ...contact, id: null },
             }),
           ],
@@ -246,7 +250,7 @@ test("an unclaimed stallion shows the Stayblz badge, farm contact and source, an
   await expect(listed).toContainText("office@lazy.example");
   await expect(listed).toContainText("Info from Lazy E roster, updated Mar 1, 2026");
   await expect(listed.getByRole("link", { name: "Lazy E Ranch" })).toHaveAttribute("href", `/stallions/farms/${FARM}`);
-  await expect(listed.locator("img")).toHaveAttribute("src", "https://images.example/easy-jet.webp");
+  await expect(listed.locator("img")).toHaveAttribute("src", "https://sxeienenawvnysnrtgyd.supabase.co/storage/v1/object/public/stallion-photos/easy-jet.webp");
   await expect(listed.getByRole("link", { name: "Jane Photographer" })).toHaveAttribute("href", "https://lazy.example/easy-jet");
   await expect(listed.getByRole("link", { name: "license" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by-sa/4.0/");
   const owned = page.locator(".st-card").filter({ hasText: "Dash For Cash" });
@@ -264,7 +268,7 @@ test("an unclaimed stallion shows the Stayblz badge, farm contact and source, an
   await expect(page.locator(".st-fee-card")).toContainText("Lazy E roster");
   await expect(page.locator(".st-fee-card")).not.toContainText("Listed by Olive");
   await expect(page.getByRole("button", { name: "Claim this stallion / farm" })).toBeVisible();
-  await expect(page.locator(".st-public-photo img")).toHaveAttribute("src", "https://images.example/easy-jet.webp");
+  await expect(page.locator(".st-public-photo img")).toHaveAttribute("src", "https://sxeienenawvnysnrtgyd.supabase.co/storage/v1/object/public/stallion-photos/easy-jet.webp");
   await expect(page.locator(".st-public-photo").getByRole("link", { name: "Jane Photographer" })).toHaveAttribute("href", "https://lazy.example/easy-jet");
   await expect(page.locator(".st-public-photo").getByRole("link", { name: "license" })).toBeVisible();
 

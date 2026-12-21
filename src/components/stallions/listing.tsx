@@ -3,14 +3,12 @@ import { ApiError } from "../../api";
 import { dateText } from "./options";
 import { stallionPicture } from "./api";
 import type { FarmContact, StallionCard, StallionPhotoCredit, StallionProfile } from "./types";
+import { photoCreditName, preferredStallionPhotoUrl } from "./photo";
+
+export { cspSafeImage, photoCreditName, preferredStallionPhotoUrl, safeImage } from "./photo";
 
 /** A missing `unclaimed` flag is an owned listing (older responses, and claimed horses). */
 export const isUnclaimed = (s: { unclaimed?: boolean }) => s.unclaimed === true;
-
-/** http(s) image address. WebP and PNG are shown like any other picture; the browser decodes them. */
-export function safeImage(value: string | null | undefined): string | null {
-  return safeWeb(value);
-}
 
 /** http(s) only. A bare domain is opened with https://. Anything else is not linked. */
 export function safeWeb(value: string | null | undefined): string | null {
@@ -150,10 +148,14 @@ export function FarmContactBrief({ contact }: { contact?: FarmContact | null }) 
  * The public photo, when this stallion has no owner-uploaded picture. An uploaded cover (photo or video)
  * wins, so a sourced image is never shown in its place.
  */
-export function sourcedStallionPhoto(stallion: Pick<StallionCard, "cover" | "photo">): StallionPhotoCredit | null {
+export function sourcedStallionPhoto(
+  stallion: Pick<StallionCard, "cover" | "photo" | "photoUrl">,
+): StallionPhotoCredit | null {
   if (stallionPicture(stallion.cover)) return null;
-  if (!stallion.photo || !safeImage(stallion.photo.url)) return null;
-  return stallion.photo;
+  const url = preferredStallionPhotoUrl(stallion);
+  if (!url) return null;
+  if (stallion.photo) return { ...stallion.photo, url };
+  return { url, credit: "", licenseUrl: "", pageUrl: "", source: "" };
 }
 
 /**
@@ -163,7 +165,7 @@ export function sourcedStallionPhoto(stallion: Pick<StallionCard, "cover" | "pho
 export function PhotoCredit({ photo }: { photo: StallionPhotoCredit }) {
   const page = safeWeb(photo.pageUrl);
   const license = safeWeb(photo.licenseUrl);
-  const name = photo.credit?.trim() || photo.source?.trim() || "Source";
+  const name = photoCreditName(photo);
   return (
     <p className="st-photo-credit">
       Photo: {page ? <a href={page} target="_blank" rel="noreferrer">{name}</a> : name}
