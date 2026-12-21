@@ -11,7 +11,7 @@ import RacePicker from "./RacePicker";
 import { CreateDraftInvoice, HipScoutActions, InvoiceLines, RaceBriefDisclosure, RaceBriefView, StallionMatchCards } from "./ResultActions";
 import { readStallionMatchSession, writeStallionMatchSession } from "./sessionMatch";
 import { raceBriefingBody, raceContext, raceContextDate, raceContextParts, type RaceContext } from "./raceBrief";
-import StayblzAiIcon from "./StayblzAiIcon";
+import StayblzBriefLoader from "./StayblzBriefLoader";
 import { formFav, type RaceDetail } from "../components/stayblz-data/formfavApi";
 import { CODES, COUNTRIES, ZONES } from "../components/stayblz-data/formfavUi";
 import {
@@ -94,8 +94,6 @@ async function loadStoredRaceCard(context: RaceContext, signal: AbortSignal): Pr
     signal,
   );
 }
-
-const BRIEF_STEPS = ["Reading the field", "Checking recent form", "Writing the briefing"];
 
 export function prefetchRaceBriefing(prefill: Record<string, string>) {
   const context = raceContext(prefill);
@@ -310,12 +308,7 @@ function clearBriefingHold() {
 }
 
 function BriefingWait({ card, compact = false, leaving = false }: { card: RaceDetail | null; compact?: boolean; leaving?: boolean }) {
-  const [step, setStep] = useState(0);
   const waitRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const timer = window.setInterval(() => setStep((value) => Math.min(value + 1, BRIEF_STEPS.length - 1)), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
   useEffect(() => {
     const node = waitRef.current;
     if (!node || leaving) return;
@@ -332,27 +325,7 @@ function BriefingWait({ card, compact = false, leaving = false }: { card: RaceDe
   }, [compact, leaving]);
   return (
     <>
-      <div ref={waitRef} className={`ai-brief-wait gx-glass${compact ? " is-compact" : ""}${leaving ? " is-leaving" : ""}`} role="status" aria-live="polite">
-        <div className="ai-brief-wait-head">
-          <span className="ai-brief-orb" aria-hidden="true">
-            <span className="ai-brief-ring" />
-            <span className="ai-brief-ring is-glow" />
-            <StayblzAiIcon size={compact ? 28 : 34} />
-          </span>
-          <div className="ai-brief-wait-copy">
-            <p className="ai-brief-step" key={BRIEF_STEPS[step]}>{BRIEF_STEPS[step]}</p>
-            <span className="ai-brief-shimmer" aria-hidden="true" />
-          </div>
-        </div>
-        {compact ? null : (
-          <div className="ai-brief-skel" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
-        )}
-      </div>
+      <StayblzBriefLoader waitRef={waitRef} compact={compact} leaving={leaving} />
       {card?.form ? <StoredRaceCard detail={card} /> : null}
     </>
   );

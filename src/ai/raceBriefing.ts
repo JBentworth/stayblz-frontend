@@ -94,6 +94,7 @@ export type BetStructure = {
   kind: string;
   ticket: string;
   rationale: string;
+  riskLevel: string;
 };
 
 export type ModelTrackRecord = {
@@ -112,6 +113,8 @@ export type StructuredRaceBriefing = {
   trackRecord: ModelTrackRecord | null;
   postTimeLocal: string;
   extraSections: BriefSection[];
+  valueAngles: string[];
+  watchouts: string[];
   fallback: boolean;
   fallbackNote: string;
   factsOnly: boolean;
@@ -640,14 +643,28 @@ function betKind(value: unknown, fallback: string): string {
   return raw;
 }
 
+function riskLabel(value: unknown): string {
+  const raw = firstText(value);
+  if (!raw) return "";
+  if (/^low/i.test(raw)) return "Lower risk";
+  if (/^mod/i.test(raw)) return "Moderate risk";
+  if (/^high/i.test(raw)) return "Higher risk";
+  return /risk$/i.test(raw) ? raw : `${raw} risk`;
+}
+
 function parseBet(value: unknown, fallbackKind: string): BetStructure | null {
-  if (typeof value === "string" && value.trim()) return { kind: betKind("", fallbackKind), ticket: value.trim(), rationale: "" };
+  if (typeof value === "string" && value.trim()) return { kind: betKind("", fallbackKind), ticket: value.trim(), rationale: "", riskLevel: "" };
   const row = record(value);
   if (!row) return null;
   const ticket = firstText(row.ticket, row.bet, row.structure, row.play, row.suggestion);
   const rationale = firstText(row.rationale, row.why, row.reason, row.note, row.explanation);
   if (!ticket && !rationale) return null;
-  return { kind: betKind(row.kind ?? row.type ?? row.label ?? row.name, fallbackKind), ticket, rationale: briefCopy(rationale) };
+  return {
+    kind: betKind(row.kind ?? row.type ?? row.label ?? row.name, fallbackKind),
+    ticket,
+    rationale: briefCopy(rationale),
+    riskLevel: riskLabel(row.riskLevel ?? row.risk ?? row.risk_level),
+  };
 }
 
 function parseBets(value: unknown): BetStructure[] {
@@ -680,7 +697,25 @@ export function hasHistory(history: HorseHistory): boolean {
   return Boolean(history.earnings || history.record || history.lastStarts || history.blackType || history.sales || history.classDrop || history.fitness || history.workouts);
 }
 
-const SHOWN_SECTION = /^(race overview|projected order|runners|bet structures|disclosure|model track record)$/i;
+const SHOWN_SECTION = /^(race overview|pace setup|projected order|runners|value angles|bet structures|watchouts|disclosure|model track record)$/i;
+
+function briefList(value: unknown): string[] {
+  if (typeof value === "string" && value.trim()) return [value.trim()];
+  if (!Array.isArray(value)) return [];
+  const lines: string[] = [];
+  for (const item of value) {
+    const row = record(item);
+    const line = (typeof item === "string" ? item : firstText(row?.text, row?.note, row?.body, row?.angle, row?.why)).trim();
+    if (line && !lines.includes(line)) lines.push(line);
+  }
+  return lines;
+}
+
+function sectionLines(sections: BriefSection[], label: RegExp): string[] {
+  const hit = sections.find((section) => label.test(section.label));
+  if (!hit?.body) return [];
+  return hit.body.split(/\n+/).map((line) => line.replace(/^[-*]\s*/, "").trim()).filter(Boolean);
+}
 
 function sectionBody(value: unknown): string {
   if (typeof value === "string") return value.trim();
@@ -779,11 +814,17 @@ export function parseStructuredBriefing(value: unknown): StructuredRaceBriefing 
   const trackRecord = parseTrackRecord(obj.modelTrackRecord ?? obj.model_track_record ?? obj.trackRecord ?? root.modelTrackRecord);
   const postTimeLocal = mountainPostTime(firstText(obj.postTimeLocal, root.postTimeLocal, storedRace?.postTimeLocal), storedRace);
   const extraSections = parseExtraSections(obj, overview).filter((section) => !breedingOnlyRepeats(section, runners));
+  const valueAngles = briefList(obj.valueAngles ?? obj.value_angles ?? obj.keyAngles ?? root.valueAngles).length
+    ? briefList(obj.valueAngles ?? obj.value_angles ?? obj.keyAngles ?? root.valueAngles)
+    : sectionLines(extraSections, /^value angles$/i);
+  const watchouts = briefList(obj.watchouts ?? obj.watchOuts ?? obj.modelWatchouts ?? root.watchouts).length
+    ? briefList(obj.watchouts ?? obj.watchOuts ?? obj.modelWatchouts ?? root.watchouts)
+    : sectionLines(extraSections, /^watchouts$/i);
   const factsOnly = obj.factsOnly === true || root.factsOnly === true || obj.facts_only === true || root.facts_only === true;
   const note = factsOnly
     ? "Showing stored race facts while Stayblz AI writes the full briefing"
     : fallbackNote(root, obj);
-  const structured = Boolean(overview.setup || overview.angle || overview.pace || projectedOrder.length || runners.length || betStructures.length || extraSections.length || postTimeLocal);
+  const structured = Boolean(overview.setup || overview.angle || overview.pace || projectedOrder.length || runners.length || betStructures.length || extraSections.length || postTimeLocal || valueAngles.length || watchouts.length);
   if (!structured && !trackRecord && disclosure === RACE_BRIEF_DISCLOSURE && !firstText(obj.disclosure, root.disclosure)) return null;
-  return { structured, overview, projectedOrder, runners, betStructures, disclosure, trackRecord, postTimeLocal, extraSections, fallback: Boolean(note), fallbackNote: note, factsOnly };
+  return { structured, overview, projectedOrder, runners, betStructures, disclosure, trackRecord, postTimeLocal, extraSections, valueAngles, watchouts, fallback: Boolean(note), fallbackNote: note, factsOnly };
 }

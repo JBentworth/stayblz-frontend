@@ -582,23 +582,27 @@
 .ai-usage-line { display: none; margin: 0; font-weight: 700; }
 .ai-usage-detail { display: grid; gap: 10px; min-width: 0; }
 .ai-brief-wait {
-  --ai-brief-teal: #149eaa;
-  --ai-brief-blue: #3b6cf6;
+  --ai-brief-emerald: #0d9f74;
+  --ai-brief-gold: #c5a468;
   display: grid;
   gap: 14px;
   min-width: 0;
   padding: 14px;
   border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--ai-brief-blue) 22%, var(--gx-line, var(--gx-border)));
+  border: 1px solid color-mix(in srgb, var(--ai-brief-gold) 28%, var(--gx-line, var(--gx-border)));
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--ai-brief-teal) 10%, transparent), color-mix(in srgb, var(--ai-brief-blue) 8%, transparent)),
+    linear-gradient(135deg, color-mix(in srgb, var(--ai-brief-emerald) 10%, transparent), color-mix(in srgb, var(--ai-brief-gold) 10%, transparent)),
     var(--gx-surface, transparent);
   scroll-margin-top: calc(var(--gx-header-h, 64px) + 12px);
   scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 16px);
 }
 .ai-brief-wait.is-compact {
-  padding: 10px 12px;
+  display: inline-grid;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 12px 8px 8px;
   gap: 0;
+  border-radius: 999px;
 }
 .ai-brief-wait.is-leaving {
   opacity: 0;
@@ -615,8 +619,14 @@
   scroll-margin-top: calc(var(--gx-header-h, 64px) + 16px);
 }
 .ai-brief-wait.is-compact .ai-brief-orb {
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
+}
+.ai-brief-wait.is-compact .ai-brief-wait-head {
+  gap: 8px;
+}
+.ai-brief-wait.is-compact .ai-brief-step {
+  font-size: 0.86rem;
 }
 .ai-brief-wait-head {
   display: grid;
@@ -637,7 +647,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0 46%, var(--ai-brief-teal) 62%, var(--ai-brief-blue) 78%, transparent 92%);
+  background: conic-gradient(from 0deg, transparent 0 46%, var(--ai-brief-emerald) 62%, var(--ai-brief-gold) 78%, transparent 92%);
   animation: ai-brief-spin 1.35s linear infinite;
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px));
@@ -649,9 +659,21 @@
   animation-duration: 2.1s;
   animation-direction: reverse;
 }
-.ai-brief-orb .stayblz-ai-icon {
+.ai-brief-crest {
   position: relative;
   z-index: 1;
+  width: 28px;
+  height: 28px;
+  color: var(--gx-ink, var(--gx-text));
+  animation: ai-brief-crest 1.6s ease-in-out infinite;
+}
+.ai-brief-wait.is-compact .ai-brief-crest {
+  width: 18px;
+  height: 18px;
+}
+.ai-brief-crest .sb-crest-cut {
+  stroke: var(--gx-surface-solid, #142820);
+  fill: var(--gx-surface-solid, #142820);
 }
 .ai-brief-wait-copy {
   display: grid;
@@ -668,27 +690,35 @@
   display: block;
   height: 6px;
   border-radius: 999px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--ai-brief-teal) 18%, var(--gx-surface-strong)), var(--ai-brief-teal), var(--ai-brief-blue), color-mix(in srgb, var(--ai-brief-blue) 18%, var(--gx-surface-strong)));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ai-brief-emerald) 18%, var(--gx-surface-strong)), var(--ai-brief-emerald), var(--ai-brief-gold), color-mix(in srgb, var(--ai-brief-gold) 18%, var(--gx-surface-strong)));
   background-size: 220% 100%;
   animation: ai-brief-sweep 1.5s ease-in-out infinite;
 }
 .ai-brief-skel {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
-.ai-brief-skel span {
+.ai-brief-skel-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-surface-strong) 70%, transparent);
+}
+.ai-brief-skel-card span {
   display: block;
   height: 12px;
   border-radius: 999px;
-  background: linear-gradient(90deg, color-mix(in srgb, #149eaa 16%, var(--gx-surface-strong)), color-mix(in srgb, #3b6cf6 28%, var(--gx-surface-strong)), color-mix(in srgb, #149eaa 16%, var(--gx-surface-strong)));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ai-brief-emerald) 16%, var(--gx-surface-strong)), color-mix(in srgb, var(--ai-brief-gold) 34%, var(--gx-surface-strong)), color-mix(in srgb, var(--ai-brief-emerald) 16%, var(--gx-surface-strong)));
   background-size: 220% 100%;
   animation: ai-brief-sweep 1.6s ease-in-out infinite;
 }
-.ai-brief-skel span:nth-child(1) { width: 42%; height: 10px; }
-.ai-brief-skel span:nth-child(2) { width: 100%; }
-.ai-brief-skel span:nth-child(3) { width: 86%; }
-.ai-brief-skel span:nth-child(4) { width: 68%; }
+.ai-brief-skel-card span:nth-child(1) { width: 42%; height: 10px; }
+.ai-brief-skel-card span:nth-child(2) { width: 100%; }
+.ai-brief-skel-card span:nth-child(3) { width: 78%; }
 .ai-brief-card-wait {
   display: grid;
   gap: 6px;
@@ -715,6 +745,10 @@
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes ai-brief-crest {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
 .ai-brief-angle.is-fresh { animation: ai-brief-step-in 0.32s ease; }
 .ai-result-top .ai-pill { animation: ai-brief-step-in 0.28s ease; }
 @media (prefers-reduced-motion: reduce) {
@@ -724,9 +758,10 @@
   .ai-brief-angle,
   .ai-brief-ring,
   .ai-brief-shimmer,
-  .ai-brief-skel span,
+  .ai-brief-skel-card span,
+  .ai-brief-crest,
   .ai-brief-step { animation: none; }
-  .ai-brief-ring { background: conic-gradient(from 40deg, #149eaa, #3b6cf6, #149eaa); }
+  .ai-brief-ring { background: conic-gradient(from 40deg, #0d9f74, #c5a468, #0d9f74); }
 }
 .ai-page.is-briefing .ai-lede { display: none; }
 .ai-page.is-briefing .ai-usage.is-compactable { padding: 10px 12px; gap: 0; }
@@ -734,35 +769,22 @@
 .ai-page.is-briefing .ai-usage.is-compactable .ai-usage-line { display: block; }
 html[data-theme="dark"] .ai-brief-wait,
 .gx-shell[data-theme="dark"] .ai-brief-wait {
-  --ai-brief-teal: #2bb8c4;
-  --ai-brief-blue: #6d8cff;
+  --ai-brief-emerald: #5fe3a9;
+  --ai-brief-gold: #d4b57a;
 }
 .ai-brief-family {
   display: grid;
   gap: 8px;
   min-width: 0;
-  padding: 4px 10px 10px;
+  padding: 10px;
   border-radius: 16px;
   border: 1px solid var(--gx-line, var(--gx-border));
   background: color-mix(in srgb, var(--gx-surface-2, var(--gx-field)) 80%, transparent);
 }
-.ai-brief-family-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--gx-ink, var(--gx-text));
-  font: inherit;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-size: 0.72rem;
-  text-align: left;
-  cursor: pointer;
+.ai-brief-role {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ai-brief-family dl {
   display: grid;

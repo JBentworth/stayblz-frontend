@@ -88,10 +88,12 @@ const structuredBrief = {
     },
   ],
   betStructures: [
-    { kind: "Win / Place", ticket: "$6 Win 3", rationale: "Top pick on the lead." },
-    { kind: "Exacta", ticket: "3-1", rationale: "Speed exacta." },
-    { kind: "Trifecta / Exotics", ticket: "3-1-5", rationale: "Use the closer underneath." },
+    { kind: "Win / Place", ticket: "$6 Win 3", rationale: "Top pick on the lead.", riskLevel: "moderate" },
+    { kind: "Exacta", ticket: "3-1", rationale: "Speed exacta.", riskLevel: "higher" },
+    { kind: "Trifecta / Exotics", ticket: "3-1-5", rationale: "Use the closer underneath.", riskLevel: "higher" },
   ],
+  valueAngles: ["Lone speed inside is the price angle."],
+  watchouts: ["Past performances are not on file yet."],
   modelTrackRecord: { gradedRaces: 12, topPickWinPct: 25, top3ItmPct: 58 },
 };
 
@@ -278,27 +280,35 @@ test("a structured briefing shows overview, order, runners, connections, bets, a
     await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
     await page.getByRole("button", { name: "AI Race Briefing" }).click();
     const dialog = page.getByRole("dialog", { name: "Race Briefing" });
-    await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
+    await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Pace setup", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Lone speed inside.")).toBeVisible();
-    await expect(dialog.getByText("Projected finish order")).toBeVisible();
+    await expect(dialog.getByText("Projected order", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Top Pick", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Primary Threat", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Live longshot", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Papered Mare").first()).toBeVisible();
     await expect(dialog.getByText("Khozan × April Rain")).toBeVisible();
     await expect(dialog.getByText("Trainer win")).toBeVisible();
     await expect(dialog.getByText("18%")).toBeVisible();
     await expect(dialog.getByText("Jockey ITM")).toBeVisible();
     await expect(dialog.getByText("Earnings $42,000")).toBeVisible();
+    await expect(dialog.getByText("Runners", { exact: true })).toBeVisible();
     const family = dialog.getByText("Papered Mare").locator("xpath=ancestor::article[1]").getByText("Breeding & Family");
-    await family.click();
+    await expect(family).toBeVisible();
     await expect(dialog.getByText("Stud fee $7,500")).toBeVisible();
     await expect(dialog.getByText("Dam is stakes placed")).toBeVisible();
     await expect(dialog.getByText("April Rain won twice and produced one winner.")).toBeVisible();
     await expect(dialog.getByText("Night Wire").first()).toBeVisible();
     await expect(dialog.getByText("Night Wire").locator("xpath=ancestor::article[1]")).not.toContainText("Breeding & Family");
-    await expect(dialog.getByText("Suggested bet structures")).toBeVisible();
+    await expect(dialog.getByText("Value angles", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Lone speed inside is the price angle.")).toBeVisible();
+    await expect(dialog.getByText("Bet structures", { exact: true })).toBeVisible();
     await expect(dialog.getByText("$6 Win 3")).toBeVisible();
-    await expect(dialog.getByText("AI track record")).toBeVisible();
+    await expect(dialog.getByText("Moderate risk")).toBeVisible();
+    await expect(dialog.getByText("Watchouts", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Past performances are not on file yet.")).toBeVisible();
+    await expect(dialog.getByText("Model track record")).toBeVisible();
     await expect(dialog.getByText("Graded races")).toBeVisible();
     await expect(dialog.getByText("For entertainment and informational purposes only")).toBeVisible();
     await expect(dialog.getByText("Night Wire").locator("xpath=ancestor::article[1]")).not.toContainText("Trainer win");
@@ -318,12 +328,12 @@ test("a structured briefing stays readable in dark mode at each width", async ({
     await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
     await page.getByRole("button", { name: "AI Race Briefing" }).click();
     const dialog = page.getByRole("dialog", { name: "Race Briefing" });
-    await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
-    await expect(dialog.getByText("Projected finish order")).toBeVisible();
-    await expect(dialog.getByText("Runner-by-runner brief & horse history")).toBeVisible();
-    await expect(dialog.getByText("Suggested bet structures")).toBeVisible();
-    await expect(dialog.getByText("AI track record")).toBeVisible();
-    await dialog.getByRole("button", { name: "Breeding & Family" }).click();
+    await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Pace setup", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Projected order", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Runners", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Bet structures", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Model track record")).toBeVisible();
     await expect(dialog.getByText("Stud fee $7,500")).toBeVisible();
     await drawerFits(page);
     await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -348,7 +358,7 @@ test("the race detail briefing button opens the same structured drawer", async (
   await page.getByRole("button", { name: /Maiden Claiming/ }).click();
   await page.getByRole("dialog", { name: "Remington Park race 1" }).getByRole("button", { name: "AI Race Briefing" }).click();
   const dialog = page.getByRole("dialog", { name: "Race Briefing" });
-  await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
+  await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
   await expect(dialog.getByText("$6 Win 3")).toBeVisible();
   await drawerFits(page);
 });
@@ -427,7 +437,7 @@ test("Virtual Stayblz opens a briefing whose header shows the race number once",
   const dialog = page.getByRole("dialog", { name: "Race Briefing" });
   await expect(dialog.locator(".ai-brief-context")).toHaveText("Got You Figured · Race 8 · Los Alamitos · Dec 20, 2026");
   await expect(dialog.getByText("Race 8 · Los Alamitos · Race 8")).toHaveCount(0);
-  await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
+  await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
   await expect.poll(() => runs.length).toBe(2);
   expect(runs[0].body).toMatchObject({ horseName: "Got You Figured", trackName: "Los Alamitos", raceNumber: 8, raceDate: "2026-12-20", factsOnly: true });
   expect(runs[1].body).toMatchObject({ horseName: "Got You Figured", trackName: "Los Alamitos", raceNumber: 8, raceDate: "2026-12-20" });
@@ -503,7 +513,8 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   await expect(page.getByText("This view uses the stored race facts. The full briefing can follow.")).toHaveCount(0);
   await expect(page.getByText("stored-fact briefing")).toHaveCount(0);
   await expect(page.locator(".ai-result").getByText("Not checked")).toHaveCount(0);
-  await expect(page.getByText("Writing the briefing")).toBeVisible();
+  await expect(page.locator(".ai-brief-crest")).toBeVisible();
+  await expect(page.getByText("Building your race briefing…")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Remington Park, race 1" })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect.poll(async () => page.evaluate(() => {
@@ -527,7 +538,7 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
     if (!waitBox || !factsBox || !tabbar) return false;
     return waitBox.y > 48 && waitBox.y + waitBox.height < tabbar.y && factsBox.y + factsBox.height < tabbar.y;
   }).toBe(true);
-  await expect(page.getByText("Race overview & pace setup")).toBeVisible();
+  await expect(page.getByText("Race overview", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect.poll(() => posts).toBe(2);
   release?.();
@@ -535,7 +546,7 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("Race overview & pace setup")).toBeVisible();
+  await expect(page.getByText("Race overview", { exact: true })).toBeVisible();
   await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toHaveCount(0);
   expect(posts).toBeGreaterThan(2);
 });
@@ -566,7 +577,8 @@ test("the briefing heading stays put when the full briefing replaces the stored 
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
-  await expect(page.getByText("Writing the briefing")).toBeVisible();
+  await expect(page.locator(".ai-brief-crest")).toBeVisible();
+  await expect(page.getByText("Building your race briefing…")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Remington Park, race 1" })).toBeVisible();
   await expect(page.locator(".ai-result").getByText("Not checked")).toHaveCount(0);
   const headingBefore = await page.locator(".ai-result h3").evaluate((node) => node.getBoundingClientRect().top);
@@ -685,12 +697,7 @@ test("stored runner facts, new sections, and a stored-fact fallback render at ea
     await expect(card.getByText("on-pace presser runner", { exact: true })).toHaveCount(0);
     await expect(card.getByText("Considerations", { exact: true })).toHaveCount(0);
     await expect(page.getByText("[object Object]")).toHaveCount(0);
-    const family = card.getByRole("button", { name: "Breeding & Family" });
-    await expect(family).toBeVisible();
-    await expect(family).toHaveAttribute("aria-expanded", "false");
-    await expect(card.getByText("Sold as a yearling")).toHaveCount(0);
-    await family.click();
-    await expect(family).toHaveAttribute("aria-expanded", "true");
+    await expect(card.getByText("Breeding & Family")).toBeVisible();
     await expect(card.getByText("Sold as a yearling")).toBeVisible();
     await expect(card.getByText("Cr Sugar N Spice produced one winner.")).toBeVisible();
     await expect(card.locator(".ai-brief-family dt").filter({ hasText: /^Sire$/ })).toBeVisible();
@@ -739,6 +746,65 @@ test("a stored-fact fallback in an error body is shown as a briefing", async ({ 
   await expect(page.getByText("This briefing uses the stored race facts.")).toBeVisible();
   await expect(page.getByText("Record 18-4-3-2")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("the Stayblz crest loader shows while the briefing is still being written", async ({ page }) => {
+  let releaseFacts: (() => void) | null = null;
+  let releaseFull: (() => void) | null = null;
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") {
+      return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } } });
+    }
+    if (path === "/api/ai/status") return route.fulfill({ json: aiStatus() });
+    if (path === "/api/ai/usage") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/ai/race-briefing" && method === "POST") {
+      const body = route.request().postDataJSON() as { factsOnly?: boolean };
+      if (body.factsOnly === true) {
+        await new Promise<void>((resolve) => {
+          releaseFacts = resolve;
+        });
+        return route.fulfill({
+          json: { ...structuredBrief, factsOnly: true, source: "stored_facts", fallback: true, fallbackNote: "This view uses the stored race facts. The full briefing can follow." },
+        });
+      }
+      await new Promise<void>((resolve) => {
+        releaseFull = resolve;
+      });
+      return route.fulfill({ json: structuredBrief });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
+  const wait = page.locator(".ai-brief-wait:not(.is-compact)");
+  await expect(wait).toBeVisible();
+  await expect(wait.locator(".ai-brief-crest")).toBeVisible();
+  await expect(wait.getByText("Reading race card & stored form…")).toBeVisible();
+  await expect(wait.locator(".ai-brief-skel-card")).toHaveCount(2);
+  await expect(page.getByText("Writing the race briefing")).toHaveCount(0);
+  await page.screenshot({ path: "/opt/cursor/artifacts/race-brief-loading-390.png", fullPage: true });
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect(wait.locator(".ai-brief-crest")).toBeVisible();
+  await drawerFits(page);
+  releaseFacts?.();
+  await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toBeVisible();
+  await expect(page.locator(".ai-brief-wait.is-compact")).toBeVisible();
+  await expect(page.locator(".ai-brief-wait.is-compact .ai-brief-crest")).toBeVisible();
+  await expect(page.getByText("Race overview", { exact: true })).toBeVisible();
+  releaseFull?.();
+  await expect(page.getByText("Value angles", { exact: true })).toBeVisible();
+  await expect(page.getByText("Watchouts", { exact: true })).toBeVisible();
+  await expect(page.getByText("Model track record")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "/opt/cursor/artifacts/race-brief-loaded-390.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByText("Projected order", { exact: true })).toBeVisible();
+  await expect(page.getByText("Bet structures", { exact: true })).toBeVisible();
+  await drawerFits(page);
+  await page.screenshot({ path: "/opt/cursor/artifacts/race-brief-loaded-1440.png", fullPage: true });
 });
 
 test("a member who has not agreed does not get a briefing", async ({ page }) => {

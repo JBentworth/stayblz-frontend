@@ -122,9 +122,11 @@ test("a structured handicapping briefing keeps overview, order, runners, bets, a
       { horseName: "Night Wire", sire: "Into Mischief", dam: "Quiet Night" },
     ],
     betStructures: [
-      { kind: "win", ticket: "$6 Win 3", rationale: "Top pick on the lead." },
-      { kind: "exacta", ticket: "3-1", rationale: "Speed exacta." },
+      { kind: "win", ticket: "$6 Win 3", rationale: "Top pick on the lead.", riskLevel: "moderate" },
+      { kind: "exacta", ticket: "3-1", rationale: "Speed exacta.", riskLevel: "higher" },
     ],
+    valueAngles: ["Lone speed is the price angle."],
+    watchouts: ["Past performances are not on file yet."],
     disclosure: "House disclosure.",
     modelTrackRecord: { gradedRaces: 12, topPickWinPct: 25, top3ItmPct: 58 },
   });
@@ -140,6 +142,9 @@ test("a structured handicapping briefing keeps overview, order, runners, bets, a
   assert.equal(result?.briefing?.runners[0]?.bloodstock?.secondDamHistory, "");
   assert.equal(result?.briefing?.runners[1]?.bloodstock, null);
   assert.equal(result?.briefing?.betStructures[0]?.kind, "Win / Place");
+  assert.equal(result?.briefing?.betStructures[0]?.riskLevel, "Moderate risk");
+  assert.deepEqual(result?.briefing?.valueAngles, ["Lone speed is the price angle."]);
+  assert.deepEqual(result?.briefing?.watchouts, ["Past performances are not on file yet."]);
   assert.equal(result?.briefing?.disclosure, "House disclosure.");
   assert.equal(result?.briefing?.trackRecord?.gradedRaces, 12);
 });
