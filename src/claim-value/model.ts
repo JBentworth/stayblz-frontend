@@ -3,6 +3,7 @@
  * The server owns the record. Ratios are not calculated here.
  * See docs/claim-value.md and backend docs/claim-value-profile.md.
  */
+import { formatSales } from "../share/horseDisplay";
 
 export type ClaimFact = { label: string; value: string; unchecked: boolean };
 export type ClaimRisk = { label: string; tone: "caution" | "muted" };
@@ -99,7 +100,7 @@ function salesLine(node: Record<string, unknown> | null): string {
   const note = [text(node.salesPq), text(node.catalogSales)].filter(Boolean).join(" · ");
   const price = num(node.maxSalePriceUsd);
   const amount = price == null ? "" : money(price);
-  return [note, amount].filter(Boolean).join(" · ");
+  return formatSales([note, amount].filter(Boolean).join(" · "));
 }
 
 function layoffRisk(value: unknown, days: number | null): ClaimRisk {

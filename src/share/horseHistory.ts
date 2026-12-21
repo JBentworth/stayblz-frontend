@@ -42,13 +42,18 @@ export type HorseHistoryEntry = {
   distance: string;
   surface: string;
   post: string;
+  jockey: string;
+  trainer: string;
 };
+
+export type HorseRaceStatus = "finished" | "entered" | "scratched" | "";
 
 export type HorseHistoryRace = {
   id: string;
   date: string;
   track: string;
   raceNumber: number | null;
+  status: HorseRaceStatus;
   finish: number | null;
   field: number | null;
   distance: string;
@@ -68,6 +73,15 @@ export type HorseHistory = {
   upcoming: HorseHistoryEntry | null;
   races: HorseHistoryRace[];
   videoCoverageNote: string;
+};
+
+export type ClaimCareerRecord = {
+  starts: number;
+  wins: number;
+  places: number;
+  shows: number;
+  earnings: string | null;
+  record: string;
 };
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -275,7 +289,19 @@ export function parseHistoryEntry(value: unknown): HorseHistoryEntry | null {
     distance: text(pick(row, ["distance", "distanceLabel", "distance_label"])),
     surface: text(pick(row, ["surface"])),
     post: postLabel(row),
+    jockey: text(pick(row, ["jockey", "jockeyName", "jockey_name"])),
+    trainer: text(pick(row, ["trainer", "trainerName", "trainer_name"])),
   };
+}
+
+function raceStatus(row: Record<string, unknown>, finish: number | null): HorseRaceStatus {
+  if (row.scratched === true || row.scratch === true) return "scratched";
+  const status = text(pick(row, ["status", "raceStatus", "race_status"])).toLowerCase();
+  if (status.includes("scratch")) return "scratched";
+  if (finish != null) return "finished";
+  if (status.includes("enter") || status === "pending") return "entered";
+  if (status.includes("finish") || status === "final" || status === "result") return "finished";
+  return "";
 }
 
 export function parseHistoryRace(value: unknown, index: number): HorseHistoryRace | null {
@@ -285,12 +311,14 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
   const track = text(pick(row, ["track", "trackName", "track_name"]));
   const raceNumber = num(pick(row, ["raceNumber", "race_number", "race"]));
   if (!date && !track && raceNumber == null) return null;
+  const finish = num(pick(row, ["finish", "position", "finishPosition", "finish_position", "place"]));
   return {
     id: text(pick(row, ["id", "raceId", "race_id"])) || `${date}-${track}-${raceNumber ?? index}`,
     date,
     track,
     raceNumber,
-    finish: num(pick(row, ["finish", "position", "finishPosition", "finish_position", "place"])),
+    status: raceStatus(row, finish),
+    finish,
     field: num(pick(row, ["field", "fieldSize", "field_size", "runners"])),
     distance: text(pick(row, ["distance", "distanceLabel", "distance_label"])),
     surface: text(pick(row, ["surface"])),
@@ -314,10 +342,29 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
   const races = list(root.races ?? root.pastRaces ?? root.past_races ?? root.history ?? root.starts ?? horse.races)
     .map((row, index) => parseHistoryRace(row, index))
     .filter((row): row is HorseHistoryRace => !!row);
-  const upcoming =
+  const upcomingFromField =
     parseHistoryEntry(root.upcoming ?? root.nextEntry ?? root.next_entry ?? root.today ?? root.entry ?? horse.upcoming ?? horse.nextEntry) ||
     list(root.entries ?? horse.entries).map(parseHistoryEntry).find((row) => !!row) ||
     null;
+  const entered = races.find((race) => race.status === "entered") ?? null;
+  const finished = new Set(races.filter((race) => race.status !== "entered").map(raceIdentity));
+  const openEntered = entered && !finished.has(raceIdentity(entered)) ? entered : null;
+  const upcomingCandidate =
+    upcomingFromField ||
+    (openEntered
+      ? {
+          status: "Entered" as const,
+          date: openEntered.date,
+          track: openEntered.track,
+          raceNumber: openEntered.raceNumber,
+          distance: openEntered.distance,
+          surface: openEntered.surface,
+          post: "",
+          jockey: openEntered.jockey,
+          trainer: openEntered.trainer,
+        }
+      : null);
+  const upcoming = upcomingCandidate && !finished.has(raceIdentity(upcomingCandidate)) ? upcomingCandidate : null;
   return {
     statsWindow: parseStatsWindow(root.statsWindow ?? horse.statsWindow),
     careerStats: parseCareerStats(root.careerStats ?? root.career_stats ?? horse.careerStats),
@@ -328,8 +375,78 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
   };
 }
 
-function emptyCount(value: number | null): boolean {
-  return value == null || value === 0;
+function raceIdentity(race: { date: string; track: string; raceNumber: number | null }): string {
+  return `${race.date.slice(0, 10)}|${race.track.trim().replace(/\s+/g, " ").toLowerCase()}|${race.raceNumber ?? ""}`;
+}
+
+export function pastRaces(history: HorseHistory | null): HorseHistoryRace[] {
+  const seen = new Set<string>();
+  const rows: HorseHistoryRace[] = [];
+  for (const race of history?.races ?? []) {
+    if (race.status === "entered") continue;
+    const key = raceIdentity(race);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push(race);
+  }
+  return rows;
+}
+
+export function enteredRaces(history: HorseHistory | null): HorseHistoryRace[] {
+  const finished = new Set(pastRaces(history).map(raceIdentity));
+  return (history?.races ?? []).filter((race) => race.status === "entered" && !finished.has(raceIdentity(race)));
+}
+
+export function openUpcoming(history: HorseHistory | null): HorseHistory["upcoming"] {
+  const upcoming = history?.upcoming ?? null;
+  if (!upcoming) return null;
+  const finished = new Set(pastRaces(history).map(raceIdentity));
+  if (finished.has(raceIdentity(upcoming))) return null;
+  return upcoming;
+}
+
+export function raceHasResult(
+  history: HorseHistory | null,
+  date: string | null | undefined,
+  track: string | null | undefined,
+  raceNumber: number | null | undefined,
+): boolean {
+  const key = `${(date ?? "").slice(0, 10)}|${(track ?? "").trim().replace(/\s+/g, " ").toLowerCase()}|${raceNumber ?? ""}`;
+  return pastRaces(history).some((race) => raceIdentity(race) === key);
+}
+
+export function logLabel(count: number | null): string {
+  if (count == null || count === 0) return "";
+  return `${count} ${count === 1 ? "race" : "races"} in the log`;
+}
+
+/** Claim Game stores career as `17 sts: 3-1-2`. */
+export function parseClaimCareerRecord(value: unknown, earningsUsd?: unknown): ClaimCareerRecord | null {
+  const record = text(value);
+  const match = record.match(/(\d+)\s*(?:sts?|starts?)\s*:?\s*(\d+)\s*-\s*(\d+)\s*-\s*(\d+)/i);
+  if (!match) return null;
+  const earnings = earningsLabel({ earningsUsd, earnings: earningsUsd });
+  return {
+    starts: Number(match[1]),
+    wins: Number(match[2]),
+    places: Number(match[3]),
+    shows: Number(match[4]),
+    earnings,
+    record,
+  };
+}
+
+export function parseClaimCareerFromBody(body: unknown): ClaimCareerRecord | null {
+  const root = rec(body);
+  if (!root || root.stored !== true) return null;
+  const entries = list(root.entries);
+  for (const entry of entries) {
+    const row = rec(entry);
+    if (!row) continue;
+    const parsed = parseClaimCareerRecord(row.record, row.earningsUsd ?? row.earnings_usd);
+    if (parsed) return parsed;
+  }
+  return parseClaimCareerRecord(root.record, root.earningsUsd ?? root.earnings_usd);
 }
 
 function emptyEarnings(value: string | null): boolean {
@@ -337,35 +454,70 @@ function emptyEarnings(value: string | null): boolean {
   return /^\$?0(?:\.0+)?$/.test(value.replace(/,/g, ""));
 }
 
-/** Header Starts / Wins / Earnings: career figures when the window is empty, otherwise an em dash instead of a fake 0. */
+function finishedStarts(history: HorseHistory | null): { starts: number; wins: number; places: number } | null {
+  const ran = pastRaces(history).filter((race) => race.status !== "scratched" && race.finish != null);
+  if (!ran.length) return null;
+  return {
+    starts: ran.length,
+    wins: ran.filter((race) => race.finish === 1).length,
+    places: ran.filter((race) => race.finish != null && race.finish <= 3).length,
+  };
+}
+
+function shownCount(value: number | null): string {
+  return value == null ? "Not on file" : value.toLocaleString("en-US");
+}
+
+function shownMoney(value: string | null): string {
+  return !value || emptyEarnings(value) ? "Not on file" : value;
+}
+
+/**
+ * Header Starts / Wins / Places / Earnings.
+ * Prefer the fullest career record on file: Claim Game career, then stored history career,
+ * then finished races in that same history, then the share window. Missing figures say Not on file.
+ */
 export function resolveHeaderStats(
   horse: {
     starts: number | null;
     wins: number | null;
+    places?: number | null;
     earnings: string | null;
     statsWindow: StatsWindow | null;
     careerStats: HorseCareerStats | null;
   },
   history: HorseHistory | null,
-): { starts: string; wins: string; earnings: string } {
-  const window = history?.statsWindow ?? horse.statsWindow;
+  claim: ClaimCareerRecord | null = null,
+): { starts: string; wins: string; places: string; earnings: string; logCount: number | null } {
   const career = history?.careerStats ?? horse.careerStats;
-  const preferCareer = window === "none" || emptyCount(horse.starts) || emptyCount(horse.wins) || emptyEarnings(horse.earnings);
-  const starts = preferCareer && career?.starts != null ? career.starts : horse.starts;
-  const wins = preferCareer && career?.wins != null ? career.wins : horse.wins;
-  const earnings = preferCareer && career?.earnings ? career.earnings : horse.earnings;
-  const unknown = (value: number | null, fallback: number | null | undefined) => {
-    if (value == null) return "—";
-    if (window === "none" && fallback == null) return "—";
-    if (value === 0 && fallback == null && window !== "career" && window !== "30-day") return "—";
-    return value.toLocaleString("en-US");
-  };
+  const fromRaces = finishedStarts(history);
+  const window = history?.statsWindow ?? horse.statsWindow;
+  const claimTop3 = claim ? claim.wins + claim.places + claim.shows : null;
+  const starts =
+    claim?.starts ??
+    career?.starts ??
+    fromRaces?.starts ??
+    (window === "career" || window === "30-day" ? horse.starts : null);
+  const wins =
+    claim?.wins ??
+    career?.wins ??
+    fromRaces?.wins ??
+    (window === "career" || window === "30-day" ? horse.wins : null);
+  const places =
+    (claim ? claimTop3 : null) ??
+    career?.places ??
+    fromRaces?.places ??
+    (window === "career" || window === "30-day" ? horse.places ?? null : null);
+  const earnings = claim?.earnings ?? career?.earnings ?? horse.earnings;
+  const logCount = history ? pastRaces(history).length : null;
+  const usableStarts = starts === 0 && !claim && !career && !fromRaces && window !== "career" && window !== "30-day" ? null : starts;
+  const usableWins = wins === 0 && usableStarts == null ? null : wins;
   return {
-    starts: unknown(starts, career?.starts),
-    wins: unknown(wins, career?.wins),
-    earnings: !earnings || (emptyEarnings(earnings) && window === "none" && !career?.earnings) || (emptyEarnings(earnings) && window == null && !career?.earnings)
-      ? "—"
-      : earnings,
+    starts: shownCount(usableStarts),
+    wins: shownCount(usableWins),
+    places: shownCount(places === 0 && usableStarts == null ? null : places),
+    earnings: shownMoney(earnings),
+    logCount,
   };
 }
 

@@ -76,6 +76,9 @@ type RacePayload = {
   name?: string;
   breed?: string;
   trainer?: string;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
   starts?: number | null;
   wins?: number | null;
   places?: number | null;
@@ -140,8 +143,10 @@ function ageLabel(year: number | null | undefined): string {
 }
 
 function breedFromCode(code: "gallops" | "harness", breed: string): string {
-  if (breed.trim()) return breed.trim();
-  return code === "harness" ? "Harness" : "Thoroughbred";
+  const named = breed.trim();
+  if (named && named.toLowerCase() !== "thoroughbred") return named;
+  if (code === "harness") return "Harness";
+  return named;
 }
 
 function num(value: unknown): number | null {
@@ -157,6 +162,9 @@ export function formfavShareId(input: {
   name: string;
   breed?: string;
   trainer?: string;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
   starts?: number | null;
   wins?: number | null;
   places?: number | null;
@@ -167,6 +175,9 @@ export function formfavShareId(input: {
     name: input.name.trim().slice(0, 80),
     breed: (input.breed ?? "").trim().slice(0, 40),
     trainer: (input.trainer ?? "").trim().slice(0, 80),
+    sire: (input.sire ?? "").trim().slice(0, 80),
+    dam: (input.dam ?? "").trim().slice(0, 80),
+    damSire: (input.damSire ?? "").trim().slice(0, 80),
     starts: input.starts ?? null,
     wins: input.wins ?? null,
     places: input.places ?? null,
@@ -225,6 +236,8 @@ export function previewFromShareId(id: string): HorseSharePreview | null {
       name,
       breed: breedFromCode(code, text(body?.breed)),
       trainer: text(body?.trainer),
+      sire: text(body?.sire),
+      dam: text(body?.dam),
       raceData: true,
       code,
       starts: num(body?.starts),
@@ -265,7 +278,7 @@ export function previewFromHorse(input: HorseShareInput): HorseSharePreview {
   const photo = input.photoUrl || (input.coverImageId ? horseImageUrl(input.coverImageId) : null);
   const shared = {
     name,
-    breed: input.breed?.trim() || (code ? breedFromCode(code, "") : ""),
+    breed: input.breed?.trim() || (code === "harness" ? "Harness" : ""),
     sex: sex === "—" ? "" : sex,
     age: ageLabel(years),
     color: input.color?.trim() || "",
@@ -300,6 +313,8 @@ export function previewFromHorse(input: HorseShareInput): HorseSharePreview {
       name,
       breed: shared.breed,
       trainer: shared.trainer,
+      sire: shared.sire,
+      dam: shared.dam,
       starts: shared.starts,
       wins: shared.wins,
       places: shared.places,
@@ -368,7 +383,7 @@ export function parseHorseSharePayload(id: string, body: unknown): HorseSharePre
   return {
     id: text(horse.id) || id,
     name,
-    breed: text(horse.breed) || (code ? breedFromCode(code, "") : ""),
+    breed: breedFromCode(code ?? "gallops", text(horse.breed)),
     sex: sex === "—" ? "" : sex,
     age,
     color: text(horse.color),

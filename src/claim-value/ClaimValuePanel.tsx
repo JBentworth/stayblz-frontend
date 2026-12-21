@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { parseClaimValue, type ClaimValueView } from "./model";
+import { displaySex } from "../share/horseDisplay";
 
 type Phase = { kind: "loading" } | { kind: "pending"; message: string; notes: string[] } | { kind: "ready"; value: ClaimValueView };
 
-const PENDING = "Claiming value hasn't been saved for this horse yet. It will show here when Stayblz stores the record. Nothing is filled in.";
-const UNAVAILABLE = "Claiming value isn't available on this server yet. Nothing is filled in.";
-const MISSING = "Claiming value isn't available for this link. Nothing is filled in.";
-const FAILED = "Claiming value couldn't be loaded. Nothing is filled in.";
+const PENDING = "Claiming value hasn't been saved for this horse yet.";
+const UNAVAILABLE = "Claiming value isn't available on this server yet.";
+const MISSING = "Claiming value isn't available for this link.";
+const FAILED = "Claiming value couldn't be loaded.";
 
 export default function ClaimValuePanel({ id }: { id: string }) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
@@ -28,9 +29,9 @@ export default function ClaimValuePanel({ id }: { id: string }) {
         if (!parsed || parsed.kind === "empty") {
           const name = parsed?.kind === "empty" ? parsed.horseName : "";
           const message = name
-            ? `Claiming value hasn't been saved for ${name} yet. It will show here when Stayblz stores the record. Nothing is filled in.`
+            ? `Claiming value hasn't been saved for ${name} yet.`
             : PENDING;
-          setPhase({ kind: "pending", message, notes: parsed?.kind === "empty" ? parsed.notChecked : [] });
+          setPhase({ kind: "pending", message, notes: [] });
           return;
         }
         if (parsed.kind === "unavailable") {
@@ -79,8 +80,9 @@ function ValueBody({ value }: { value: ClaimValueView }) {
       {value.reportGenerated ? <p className="ph-quiet-note">{value.reportGenerated}</p> : null}
       {title ? <p className="ph-ped">{title}</p> : null}
       {value.pedigree && value.pedigree !== title && !title.includes(value.pedigree) ? <p className="ph-ped">{value.pedigree}</p> : null}
-      <p className={value.gelding ? "ph-gelding" : "ph-sex"}>{value.breedingFutureLabel}</p>
-      {value.sexLine && value.sexLine !== value.breedingFutureLabel ? <p className="ph-sex">{value.sexLine}</p> : null}
+      {displaySex(value.sexLine || value.breedingFutureLabel) ? (
+        <p className={value.gelding ? "ph-gelding" : "ph-sex"}>{displaySex(value.sexLine || value.breedingFutureLabel)}</p>
+      ) : null}
       {value.age ? <p className="ph-sex"><span className="ph-kicker">Age</span> <span className="ph-num">{value.age}</span></p> : <p className="ph-quiet-note">Age not checked</p>}
       {value.entries.map((entry) => (
         <article className="ph-entry" key={entry.id}>

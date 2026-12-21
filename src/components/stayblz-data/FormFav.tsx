@@ -147,7 +147,7 @@ function MeetingsView({
   const [filter, setFilter] = useState("");
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
-  const [horse, setHorse] = useState<{ name: string; code: IndexCode } | null>(null);
+  const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
   const openRace = (meeting: Meeting, r: MeetingRace) => {
     if (!meeting.slug || r.number === null) return;
     setHorse(null);
@@ -338,6 +338,7 @@ function MeetingsView({
         <HorseDialog
           name={horse.name}
           code={horse.code}
+          card={horse.card}
           onClose={() => setHorse(null)}
           onRace={(where) => {
             setHorse(null);

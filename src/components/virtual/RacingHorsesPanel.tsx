@@ -45,7 +45,7 @@ export default function RacingHorsesPanel({
   const [attempt, setAttempt] = useState(0);
   // Tracked in this page's own list from here since the list loaded (the list itself isn't reloaded for that).
   const [added, setAdded] = useState<Record<string, string>>({});
-  const [open, setOpen] = useState<{ name: string; code: IndexCode } | null>(null);
+  const [open, setOpen] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
   const [race, setRace] = useState<RaceWhere | null>(null);
   const [stats, setStats] = useState<StatsTarget | null>(null);
   // Hidden filters never narrow the list.
@@ -165,6 +165,7 @@ export default function RacingHorsesPanel({
         <HorseDialog
           name={open.name}
           code={open.code}
+          card={open.card}
           onClose={() => setOpen(null)}
           onRace={(where) => {
             setOpen(null);
