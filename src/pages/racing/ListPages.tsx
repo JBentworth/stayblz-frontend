@@ -1,3 +1,4 @@
+import { fmtDay } from "../../appTime";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Empty, LoadNotice, RacingHead, useRacing } from "../../components/racing/RacingParts";
@@ -96,7 +97,7 @@ export function StakesPage() {
       {months.map(([month, list]) => (
         <section key={month} className="rc-month" aria-label={month}>
           <h2 className="rc-section-title">
-            {new Date(month + "-15T12:00:00Z").toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" })}
+            {fmtDay(month + "-15", { month: "long", year: "numeric" })}
           </h2>
           <div className="table-wrap rc-table-wrap">
             <table className="data rc-table">

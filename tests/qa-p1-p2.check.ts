@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { horseBreedLabel } from "../src/components/virtual/breedLabel.ts";
 import { savedRacingNote, savedRacingWarns } from "../src/components/stayblz-data/formfavUi.tsx";
-import { copilotError, followUpPrompt, horseBriefPrompt, looksLikeHorseName } from "../src/ai/barnCopilot.ts";
+import { copilotError, followUpPrompt, horseBriefPrompt, looksLikeHorseName } from "../src/ai/copilotText.ts";
 import { uniqueSales } from "../src/components/auction/format.ts";
 
 test("a stored breed is shown, and gallops is not printed as Thoroughbred", () => {
@@ -13,7 +13,8 @@ test("a stored breed is shown, and gallops is not printed as Thoroughbred", () =
 
 test("a fresh saved race card stays a quiet timestamp", () => {
   const note = savedRacingNote({ saved: true, stale: false, savedAt: "2026-12-19T18:00:00Z" });
-  assert.match(note ?? "", /Showing racing data saved at/);
+  // 18:00 UTC is 11:00 AM in Utah, whatever this device is set to.
+  assert.equal(note, "Showing racing data saved at Dec 19, 2026, 11:00 AM MST.");
   assert.equal(savedRacingWarns({ saved: true, stale: false }), false);
   assert.equal(savedRacingWarns({ saved: true, stale: true }), true);
   assert.doesNotMatch(savedRacingNote({ saved: true, stale: true }) ?? "", /FormFav/);
