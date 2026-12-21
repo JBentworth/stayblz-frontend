@@ -816,7 +816,7 @@ export default function StayblzTV() {
           )}
         </section>
         {live && !watching && current && current.id !== FEATURED ? (
-          <TodayCard track={current.track || current.name} title={current.title} />
+          <TodayCard track={current.track || current.name} name={current.name} title={current.title} />
         ) : null}
         </div>
 
@@ -886,7 +886,7 @@ export default function StayblzTV() {
                   return (
                     <li key={name} className={hit ? "is-hit" : undefined}>
                       <SaddleTowel program={i + 1} />
-                      <button type="button" onClick={() => runHorseSearch(name)}>
+                      <button type="button" onClick={() => setFinderHorse({ name })}>
                         {name}
                       </button>
                     </li>
@@ -1286,7 +1286,17 @@ export default function StayblzTV() {
       {tab === "sales" && <WorkoutShelf pane="sales" />}
       {tab === "shows" && <WorkoutShelf pane="shows" />}
 
-      {open && <ReplayDialog replay={open} query={q} onClose={() => setOpen(null)} />}
+      {open && (
+        <ReplayDialog
+          replay={open}
+          query={q}
+          onClose={() => setOpen(null)}
+          onHorse={(horseName) => {
+            setOpen(null);
+            setFinderHorse({ name: horseName });
+          }}
+        />
+      )}
       {finderHorse ? (
         <HorseDialog
           name={finderHorse.name}
@@ -1539,7 +1549,7 @@ function ReplayCard({ replay: r, query, onOpen }: { replay: Replay; query: strin
   );
 }
 
-function ReplayDialog({ replay: r, query, onClose }: { replay: Replay; query: string; onClose: () => void }) {
+function ReplayDialog({ replay: r, query, onClose, onHorse }: { replay: Replay; query: string; onClose: () => void; onHorse: (name: string) => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -1613,7 +1623,11 @@ function ReplayDialog({ replay: r, query, onClose }: { replay: Replay; query: st
                           {x.pos ? ordinal(x.pos) : "DNF"}
                         </span>
                       </td>
-                      <th scope="row">{x.horse}</th>
+                      <th scope="row">
+                        <button type="button" className="tvg-horse-open" onClick={() => onHorse(x.horse)}>
+                          {x.horse}
+                        </button>
+                      </th>
                       <td className="tvg-mono">{x.post ?? "—"}</td>
                       <td>{x.jockey ?? "—"}</td>
                       <td>{x.trainer ?? "—"}</td>

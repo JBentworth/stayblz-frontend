@@ -21,6 +21,32 @@ function meetingMatches(meeting: Meeting, track: string) {
   return tracksMatch(track, meeting.track) || tracksMatch(track, (meeting.slug ?? "").replace(/-/g, " "));
 }
 
+function meetingKey(meeting: Meeting) {
+  return `${meeting.date}|${meeting.raceCode}|${meeting.slug ?? meeting.track ?? ""}`;
+}
+
+/** Prefer the meeting that is racing now, then the one whose next race is soonest. */
+function racingRank(meeting: Meeting, now = Date.now()) {
+  const times = meeting.races
+    .map((race) => (race.startTime ? Date.parse(race.startTime) : NaN))
+    .filter((at) => Number.isFinite(at))
+    .sort((a, b) => a - b);
+  if (!times.length) return { live: 1, distance: Number.POSITIVE_INFINITY };
+  const current = [...times].reverse().find((at) => at <= now && now - at <= 20 * 60_000);
+  if (current != null) return { live: 0, distance: now - current };
+  const next = times.find((at) => at >= now);
+  if (next != null) return { live: 1, distance: next - now };
+  return { live: 1, distance: now - times[times.length - 1]! + 86_400_000 };
+}
+
+function pickRacingMeeting(meetings: Meeting[]) {
+  return [...meetings].sort((a, b) => {
+    const left = racingRank(a);
+    const right = racingRank(b);
+    return left.live - right.live || left.distance - right.distance || b.races.length - a.races.length;
+  })[0] ?? null;
+}
+
 function raceWhere(meeting: Meeting, race: number): RaceWhere | null {
   if (!meeting.slug) return null;
   return {
@@ -39,35 +65,45 @@ function pedigree(sire: string | null, dam: string | null) {
 }
 
 /** Today's Entries & Results card for the live track. Hidden when that track has no meeting on file. */
-export default function TodayCard({ track, title }: { track: string; title?: string | null }) {
+export default function TodayCard({ track, name, title }: { track: string; name?: string | null; title?: string | null }) {
   const day = todayISO();
-  const [meeting, setMeeting] = useState<Meeting | null>(null);
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [meetingId, setMeetingId] = useState<string | null>(null);
   const [raceNo, setRaceNo] = useState<number | null>(null);
   const [detail, setDetail] = useState<RaceDetail | null>(null);
   const [detailError, setDetailError] = useState(false);
   const [openRace, setOpenRace] = useState(false);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: HorseCardFacts } | null>(null);
-
   useEffect(() => {
     const controller = new AbortController();
-    setMeeting(null);
+    const labels = [track, name].map((value) => (value ?? "").trim()).filter(Boolean);
+    setMeetings([]);
+    setMeetingId(null);
     setRaceNo(null);
     setDetail(null);
     formFav
       .meetings({ from: day, to: day, codes: [...CODES], zones: [...ZONES], countries: [...COUNTRIES] }, controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
-        const hits = (body.meetings ?? []).filter((row) => row.date === day && meetingMatches(row, track) && row.races.length > 0);
-        const picked = hits.sort((a, b) => b.races.length - a.races.length)[0] ?? null;
-        setMeeting(picked);
+        const hits = (body.meetings ?? []).filter(
+          (row) => row.date === day && row.races.length > 0 && labels.some((label) => meetingMatches(row, label)),
+        );
+        const unique = hits.filter((row, index) => hits.findIndex((other) => meetingKey(other) === meetingKey(row)) === index);
+        const picked = pickRacingMeeting(unique);
+        setMeetings(unique);
+        setMeetingId(picked ? meetingKey(picked) : null);
         setRaceNo(picked ? defaultRaceNumber(picked.races) : null);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setMeeting(null);
+        if (!controller.signal.aborted) {
+          setMeetings([]);
+          setMeetingId(null);
+        }
       });
     return () => controller.abort();
-  }, [day, track]);
+  }, [day, track, name]);
 
+  const meeting = meetings.find((row) => meetingKey(row) === meetingId) ?? null;
   const selected = meeting?.races.find((race) => race.number === raceNo) ?? null;
   const where = meeting && raceNo != null ? raceWhere(meeting, raceNo) : null;
   const horseCode: IndexCode | null = meeting?.raceCode === "gallops" || meeting?.raceCode === "harness" ? meeting.raceCode : null;
@@ -140,6 +176,30 @@ export default function TodayCard({ track, title }: { track: string; title?: str
         <h2 id="tvg-today-title">{meeting.track ?? track}</h2>
         {title ? <p className="tvg-today-live">{title}</p> : null}
       </header>
+
+      {meetings.length > 1 ? (
+        <div className="tvg-today-tracks" role="tablist" aria-label="Tracks racing on this broadcast">
+          {meetings.map((row) => {
+            const id = meetingKey(row);
+            const label = row.track || row.slug || "Track";
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={id === meetingId}
+                className={id === meetingId ? "is-on" : undefined}
+                onClick={() => {
+                  setMeetingId(id);
+                  setRaceNo(defaultRaceNumber(row.races));
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       <div className="tvg-today-races" role="tablist" aria-label="Races on today's card">
         {raceButtons.map((race) => (

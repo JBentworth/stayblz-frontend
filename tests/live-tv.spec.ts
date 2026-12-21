@@ -301,10 +301,152 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
         expect(sideBox.y).toBeLessThan(playerBox.y + playerBox.height);
       }
       await noOverflow(page);
-      const taps = await page.locator(".live-tv-pill, .tvg-today-races button, .tvg-today-actions .tvg-btn").evaluateAll((nodes) =>
+      const taps = await page.locator(".live-tv-pill, .tvg-today-tracks button, .tvg-today-races button, .tvg-today-actions .tvg-btn").evaluateAll((nodes) =>
         nodes.map((node) => node.getBoundingClientRect().height),
       );
       expect(taps.every((height) => Math.round(height) >= 44)).toBeTruthy();
     }
   }
+});
+
+const CH_NYRA = "UCnyraLive000000000001";
+const NYRA_TRACK = "Aqueduct · Belmont · Saratoga";
+
+function belmontMeeting(startTime: string) {
+  const day = today();
+  return {
+    date: day,
+    raceCode: "gallops",
+    timezone: "America/New_York",
+    track: "Belmont Park",
+    slug: "belmont-park",
+    country: "us",
+    abandoned: false,
+    races: [
+      { number: 1, name: "Belmont Maiden", distance: "6f", raceClass: "MAIDEN", abandoned: false, startTime, timezone: "America/New_York", runners: 2, purse: 80000 },
+      { number: 2, name: "Belmont Allowance", distance: "1m", raceClass: "ALLOWANCE", abandoned: false, startTime: new Date(Date.parse(startTime) + 30 * 60_000).toISOString(), timezone: "America/New_York", runners: 2, purse: 90000 },
+    ],
+  };
+}
+
+function aqueductMeeting(startTime: string) {
+  const day = today();
+  return {
+    date: day,
+    raceCode: "gallops",
+    timezone: "America/New_York",
+    track: "Aqueduct",
+    slug: "aqueduct",
+    country: "us",
+    abandoned: false,
+    races: [{ number: 1, name: "Aqueduct Claiming", distance: "6f", raceClass: "CLAIMING", abandoned: false, startTime, timezone: "America/New_York", runners: 2, purse: 40000 }],
+  };
+}
+
+async function mockNyra(page: Page, meetings: unknown[], runners: string[] = ["Belmont Runner"]) {
+  await mockApp(page);
+  await page.route("**/api/tv/status", (route) =>
+    route.fulfill({
+      json: {
+        state: "live",
+        title: "Race 1",
+        startsAt: null,
+        featured: false,
+        runners,
+        live: [
+          {
+            channelId: CH_NYRA,
+            channelName: "America's Day at the Races",
+            track: NYRA_TRACK,
+            videoId: "NYRAlive001",
+            title: "Race 1",
+            startedAt: "2026-12-20T17:00:00Z",
+            viewers: 1200,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/tv/playback**", (route) =>
+    route.fulfill({ json: { url: "https://www.youtube-nocookie.com/embed/NYRAlive001?autoplay=1", title: "Live", kind: "embed", embeddable: true } }),
+  );
+  await page.route("**/api/stayblz-data/formfav/meetings**", (route) =>
+    route.fulfill({ json: { from: today(), to: today(), partial: false, meetings } }),
+  );
+  await page.route("**/api/stayblz-data/formfav/race**", (route) => {
+    const url = new URL(route.request().url());
+    const track = url.searchParams.get("track") ?? "";
+    const belmont = track.includes("belmont");
+    return route.fulfill({
+      json: {
+        form: {
+          date: today(),
+          track: belmont ? "Belmont Park" : "Aqueduct",
+          raceNumber: Number(url.searchParams.get("race") ?? "1"),
+          raceName: belmont ? "Belmont Maiden" : "Aqueduct Claiming",
+          distance: "1207m",
+          condition: "Fast",
+          weather: "Clear",
+          raceClass: belmont ? "MAIDEN" : "CLAIMING",
+          abandoned: false,
+          startTime: new Date(Date.now() - 5 * 60_000).toISOString(),
+          timezone: "America/New_York",
+          purse: belmont ? 80000 : 40000,
+          numberOfRunners: 1,
+          runners: [
+            {
+              number: 1,
+              name: belmont ? "Belmont Runner" : "Aqueduct Runner",
+              jockey: "A. Rider",
+              trainer: "B. Trainer",
+              sire: "Sire One",
+              dam: "Dam One",
+              form: "1-2-3",
+              mlOdds: "5-2",
+              scratched: false,
+              badges: [],
+            },
+          ],
+        },
+        predictions: null,
+        results: null,
+      },
+    });
+  });
+  await page.route("**/api/stayblz-data/formfav/horse**", (route) => route.fulfill({ status: 404, json: { error: "Not found." } }));
+  await page.route("**/api/stayblz-data/formfav/search**", (route) => route.fulfill({ json: { results: [] } }));
+}
+
+test("NYRA multi-track label shows Belmont Park and opens a runner", async ({ page }) => {
+  const racing = new Date(Date.now() - 5 * 60_000).toISOString();
+  await mockNyra(page, [belmontMeeting(racing), meetings().meetings[0]]);
+  await page.goto("/tv");
+  const card = page.locator(".tvg-today");
+  await expect(card.getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Los Alamitos", exact: true })).toHaveCount(0);
+  await expect(card.getByRole("tab", { name: "Aqueduct" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Belmont Runner" }).click();
+  const dialog = page.getByRole("dialog", { name: "Belmont Runner" });
+  await expect(dialog.getByRole("heading", { name: "Belmont Runner", level: 2 })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.locator(".tvg-runners").getByRole("button", { name: "Belmont Runner" }).click();
+  await expect(page.getByRole("dialog", { name: "Belmont Runner" })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.locator("form.tvg-search").getByRole("searchbox").fill("Belmont Runner");
+  await page.locator("form.tvg-search").getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("region", { name: "Horse finder" }).getByRole("button", { name: "Belmont Runner" }).click();
+  await expect(page.getByRole("dialog", { name: "Belmont Runner" })).toBeVisible();
+});
+
+test("two NYRA meetings show a track switch and keep the racing card first", async ({ page }) => {
+  const racing = new Date(Date.now() - 5 * 60_000).toISOString();
+  const later = new Date(Date.now() + 90 * 60_000).toISOString();
+  await mockNyra(page, [aqueductMeeting(later), belmontMeeting(racing)]);
+  await page.goto("/tv");
+  const card = page.locator(".tvg-today");
+  await expect(card.getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible();
+  await expect(card.getByRole("tab", { name: "Belmont Park" })).toHaveAttribute("aria-selected", "true");
+  await card.getByRole("tab", { name: "Aqueduct" }).click();
+  await expect(card.getByRole("heading", { name: "Aqueduct", exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Aqueduct Runner" })).toBeVisible();
 });

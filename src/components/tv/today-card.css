@@ -38,6 +38,7 @@
   color: var(--gx-muted);
   font-size: 0.78rem;
 }
+.tvg-today-tracks,
 .tvg-today-races {
   display: flex;
   flex-wrap: wrap;
@@ -47,6 +48,7 @@
   overflow: visible;
   padding-bottom: 2px;
 }
+.tvg-today-tracks button,
 .tvg-today-races button {
   flex: none;
   min-width: 44px;
@@ -62,6 +64,7 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
+.tvg-today-tracks button.is-on,
 .tvg-today-races button.is-on {
   border-color: var(--gx-border-strong);
   background: color-mix(in srgb, var(--gx-text) 8%, transparent);

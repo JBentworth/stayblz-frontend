@@ -7,6 +7,7 @@ import {
   matchLiveBroadcast,
   defaultRaceNumber,
   pickLiveSource,
+  trackLabelParts,
   tracksMatch,
 } from "../src/tv/liveMatch.ts";
 
@@ -52,6 +53,31 @@ test("a featured Stayblz TV broadcast does not badge every race track", () => {
   assert.equal(broadcasts.length, 1);
   assert.equal(broadcasts[0]?.id, "featured");
   assert.equal(matchLiveBroadcast("Del Mar", broadcasts), null);
+});
+
+test("a multi-track live label matches any listed track after the same normalization", () => {
+  const nyra = "Aqueduct · Belmont · Saratoga";
+  assert.deepEqual(trackLabelParts(nyra), ["Aqueduct", "Belmont", "Saratoga"]);
+  assert.deepEqual(trackLabelParts("Aqueduct / Belmont / Saratoga"), ["Aqueduct", "Belmont", "Saratoga"]);
+  assert.deepEqual(trackLabelParts("Aqueduct, Belmont, and Saratoga"), ["Aqueduct", "Belmont", "Saratoga"]);
+  assert.equal(tracksMatch(nyra, "Belmont Park"), true);
+  assert.equal(tracksMatch(nyra, "Aqueduct"), true);
+  assert.equal(tracksMatch(nyra, "Saratoga Race Course"), true);
+  assert.equal(tracksMatch("Belmont Park", nyra), true);
+  assert.equal(tracksMatch(nyra, "Los Alamitos"), false);
+  assert.equal(tracksMatch("Los Alamitos Race Course", "Los Alamitos"), true);
+  assert.equal(tracksMatch("Woodbine", "Woodbine Mohawk Park"), false);
+  const broadcasts = broadcastsFromStatus({
+    state: "live",
+    featured: false,
+    live: [{ channelId: "UCnyra", channelName: "America's Day at the Races", track: nyra, title: "Live", videoId: "NYRAlive001" }],
+  });
+  assert.equal(matchLiveBroadcast("Belmont Park", broadcasts)?.id, "UCnyra");
+  assert.equal(matchLiveBroadcast("Aqueduct", broadcasts)?.id, "UCnyra");
+  assert.equal(pickLiveSource(
+    [{ id: "featured", track: null, name: "Stayblz TV" }, { id: "UCnyra", track: nyra, name: "America's Day at the Races" }],
+    { track: "Belmont Park" },
+  )?.id, "UCnyra");
 });
 
 test("today's card defaults to the current or next race by post time", () => {
