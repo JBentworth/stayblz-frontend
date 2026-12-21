@@ -780,22 +780,26 @@ export default function StayblzTV() {
                   // The site sends no referrer; YouTube's player refuses to start without one.
                   referrerPolicy="strict-origin-when-cross-origin"
                 />
+                <LivePoster hold title={watching?.heading || preview?.title || "Replay"} track={watching ? broadcastDate(watching) : preview?.channelName || TV_NAME} videoId={watching?.id ?? preview?.videoId} />
               </div>
           ) : live && current && !passNeeded ? (
             <div className="tvg-player">
               <TvPlayer key={current.id} channel={current.id === FEATURED ? undefined : current.id} onOffAir={load} />
-              <LivePoster title={current.title} track={current.track || current.name} />
+              <LivePoster title={current.title} track={current.track || current.name} videoId={current.videoId} />
             </div>
           ) : (
             <div className="tvg-screen-inner">
               {status?.latest?.videoId && isVideoId(status.latest.videoId) && (
-                <iframe
-                  className="tvg-preview"
-                  title="Muted preview"
-                  src={`https://www.youtube-nocookie.com/embed/${status.latest.videoId}?autoplay=1&mute=1&playsinline=1&rel=0`}
-                  allow="autoplay; encrypted-media"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                />
+                <>
+                  <iframe
+                    className="tvg-preview"
+                    title="Muted preview"
+                    src={`https://www.youtube-nocookie.com/embed/${status.latest.videoId}?autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1`}
+                    allow="autoplay; encrypted-media"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                  <LivePoster hold title={status.latest.title || "Latest broadcast"} track={status.latest.channelName || TV_NAME} videoId={status.latest.videoId} />
+                </>
               )}
               {!status && !error && (
                 <div className="tvg-load" role="status" aria-label="Checking what's on">
@@ -1401,18 +1405,41 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
   );
 }
 
-function LivePoster({ title, track }: { title: string; track: string }) {
+function LivePoster({ title, track, videoId, hold = false }: { title: string; track: string; videoId?: string | null; hold?: boolean }) {
   const [ready, setReady] = useState(false);
+  const [held, setHeld] = useState(hold);
+  const [quality, setQuality] = useState<"max" | "hq" | "none">(videoId && isVideoId(videoId) ? "max" : "none");
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (String(event.origin).includes("youtube")) setReady(true);
+      if (!String(event.origin).includes("youtube")) return;
+      let data: { event?: string; info?: number | { playerState?: number } } | null = null;
+      try {
+        data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+      } catch {
+        return;
+      }
+      const state = typeof data?.info === "number" ? data.info : data?.info?.playerState;
+      if (data?.event === "onStateChange" && (state === 1 || state === 3)) setReady(true);
+      if (data?.event === "infoDelivery" && (state === 1 || state === 3)) setReady(true);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
-  if (ready) return null;
+  if (ready && !held) return null;
   return (
-    <div className="tvg-live-poster">
+    <div
+      className="tvg-live-poster"
+      onClick={held ? () => setHeld(false) : undefined}
+      style={held ? { pointerEvents: "auto", cursor: "pointer" } : undefined}
+    >
+      {quality !== "none" && videoId ? (
+        <img
+          className="tvg-live-thumb"
+          src={quality === "max" ? thumbnailMaxUrl(videoId) : thumbnailUrl(videoId)}
+          alt=""
+          onError={() => setQuality((current) => (current === "max" ? "hq" : "none"))}
+        />
+      ) : null}
       <strong>{track}</strong>
       <span>{title}</span>
       <span className="tvg-play" aria-hidden="true"><PlayIcon /></span>

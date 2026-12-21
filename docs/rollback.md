@@ -2,7 +2,11 @@
 
 ## Stayblz TV multi-track Today's card
 
-Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. Stayblz TV lists entries under the video with track and date. A multi-track channel label does not hide other tracks the broadcast can show, including Oaklawn Park. When the covered tracks cannot be told from the channel label, title, or description, the page lists that day's meetings. The featured player and an ended broadcast keep those entries. There is no schema. To take it down, revert this update. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
+Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`, then brought up to main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. Stayblz TV lists entries under the video with track and date. A multi-track channel label does not hide other tracks the broadcast can show, including Oaklawn Park. When the covered tracks cannot be told from the channel label, title, or description, the page lists that day's meetings. A search box and track chips show one track's full race card at a time. The featured player and an ended broadcast keep those entries. Claim Game pick cards from main stay in place. There is no schema. To take it down, revert this update. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
+
+## Claim Game long claim badge layout
+
+Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. A Claim Game pick card keeps the claim badge under the horse name, breeding, and pedigree at every width. A long optional-claiming label no longer squeezes those lines into a one-word column, and cards in a row stay the same height. When that badge wraps, `(OPTIONAL CLAIMING)` stays on the next line. The race line wraps on whole pieces and does not leave a `·` at the start or end of a line. My Scout Rules and the Stayblz TV horse popup from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
 
 ## Horse popup race-history wrap
 

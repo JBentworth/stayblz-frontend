@@ -212,11 +212,11 @@ test("Entries track cards show Live TV in the header without toggling the card",
   await expect(page.locator(".tvg-bar-title")).toContainText("Los Alamitos");
   await expect(page.locator(".tvg-today").getByRole("heading", { name: "Los Alamitos", exact: true })).toBeVisible();
   await expect(page.locator(".tvg-today").getByRole("heading", { name: "Today's entries" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Race 1/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Race 1" })).toBeVisible();
   const cardPanel = page.locator(".tvg-today");
   await expect(cardPanel.getByRole("button", { name: "First Runner" })).toBeVisible();
   await expect(cardPanel).toContainText("Sire One × Dam One");
-  await cardPanel.getByRole("button", { name: /Race 2/ }).click();
+  await cardPanel.getByRole("tab", { name: "Race 2" }).click();
   await expect(cardPanel.locator(".tvg-today-race")).toContainText("Allowance");
 });
 
@@ -299,20 +299,22 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
       await noOverflow(page);
       await page.goto("/tv?track=Los%20Alamitos");
       await expect(page.locator(".tvg-today")).toBeVisible();
-      await expect(page.getByRole("button", { name: /Race 8/ })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Race 8" })).toBeVisible();
       const playerBox = (await page.locator(".tvg-screen").boundingBox())!;
       const todayBox = (await page.locator(".tvg-today").boundingBox())!;
       const sideBox = (await page.locator(".tvg-side").boundingBox())!;
-      const r8 = (await page.getByRole("button", { name: /Race 8/ }).boundingBox())!;
+      const r8 = page.getByRole("tab", { name: "Race 8" });
+      await r8.scrollIntoViewIfNeeded();
+      const r8box = (await r8.boundingBox())!;
       expect(todayBox.y, `Today's card sits under the player at ${width}px`).toBeGreaterThanOrEqual(playerBox.y + playerBox.height - 1);
-      expect(r8.x + r8.width, `R8 stays inside Today's card at ${width}px`).toBeLessThanOrEqual(todayBox.x + todayBox.width + 0.5);
+      expect(r8box.x + r8box.width, `R8 stays inside Today's card at ${width}px`).toBeLessThanOrEqual(todayBox.x + todayBox.width + 0.5);
       if (width >= 1280) {
         expect(todayBox.x).toBeLessThan(sideBox.x);
         expect(Math.abs(todayBox.x - playerBox.x)).toBeLessThan(2);
         expect(sideBox.y).toBeLessThan(playerBox.y + playerBox.height);
       }
       await noOverflow(page);
-      const taps = await page.locator(".live-tv-pill, .tvg-today-race-list button, .tvg-today-actions .tvg-btn").evaluateAll((nodes) =>
+      const taps = await page.locator(".live-tv-pill, .tvg-today-races button, .tvg-today-chips button, .tvg-today-actions .tvg-btn").evaluateAll((nodes) =>
         nodes.map((node) => node.getBoundingClientRect().height),
       );
       expect(taps.every((height) => Math.round(height) >= 44)).toBeTruthy();
@@ -460,6 +462,11 @@ test("NYRA multi-track label shows Belmont Park and opens a runner", async ({ pa
   await card.getByRole("searchbox", { name: "Find a track or horse" }).fill("");
   await card.getByRole("option", { name: /Belmont Park/ }).click();
   await expect(card.getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible();
+  await expect(card.getByRole("tab", { name: "Race 1" })).toBeVisible();
+  await expect(card.getByRole("tab", { name: "Race 2" })).toBeVisible();
+  await expect(card.getByText("On screen now")).toHaveCount(0);
+  await expect(card.getByRole("link", { name: "Entries & Results", exact: true })).toHaveCount(1);
+  await expect(card.getByText("The broadcast does not name every track")).toHaveCount(0);
   await expect(card.getByText("No racing at Aqueduct")).toHaveCount(0);
   await card.getByRole("option", { name: /Aqueduct/ }).click();
   await expect(card.getByText("No racing at Aqueduct")).toBeVisible();

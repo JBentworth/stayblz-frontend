@@ -933,6 +933,7 @@
 .tvg-track-tile { position: relative; display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .tvg-track-tile .tv-bell { position: absolute; top: 8px; right: 8px; border: 0; box-shadow: none; }
 .tvg-preview { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.tvg-screen.is-billboard .tvg-live-poster { z-index: 4; }
 .tvg-screen.is-billboard {
   background: linear-gradient(165deg, #f7fffb 0%, #d7f3e6 55%, #e7eef8 100%);
   color: #14332c;
@@ -1187,6 +1188,13 @@
   background: linear-gradient(165deg, #f7fffb 0%, #d7f3e6 55%, #e7eef8 100%);
   color: #14332c;
   pointer-events: none;
+}
+.tvg-live-poster .tvg-live-thumb { z-index: 0; }
+.tvg-live-poster strong,
+.tvg-live-poster span { position: relative; z-index: 1; }
+.tvg-live-poster:has(.tvg-live-thumb) {
+  color: #fff;
+  background: linear-gradient(180deg, transparent 35%, rgba(5, 12, 8, 0.78));
 }
 .tvg-live-poster strong { font-size: 1.25rem; }
 .tvg-live-poster .tvg-play { right: 12px; top: 12px; left: auto; margin: 0; box-shadow: none; }

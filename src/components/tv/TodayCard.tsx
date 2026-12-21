@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import AiLaunch from "../../ai/AiLaunch";
 import { fmtDate } from "../../appTime";
@@ -82,7 +82,6 @@ export default function TodayCard({
   date,
   title,
   description,
-  runners,
   ended = false,
 }: {
   tracksLabel: string;
@@ -103,6 +102,7 @@ export default function TodayCard({
   const [userPicked, setUserPicked] = useState(false);
   const [horseHits, setHorseHits] = useState<{ name: string; track: string; race: number; code: IndexCode }[]>([]);
   const [horseSearch, setHorseSearch] = useState<"idle" | "loading" | "ready">("idle");
+  const chipsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -153,6 +153,18 @@ export default function TodayCard({
       if (userPicked && current && tracks.some((track) => track === current)) return current;
       const live = onScreenTrack && tracks.find((track) => tracksMatch(track, onScreenTrack));
       if (live) return live;
+      const namedRacing = labelTracks.find((label) => {
+        const meeting = meetings.find((row) => meetingMatches(row, label));
+        if (!meeting) return false;
+        const raceNo = defaultRaceNumber(meeting.races);
+        const at = Date.parse(meeting.races.find((race) => race.number === raceNo)?.startTime ?? "");
+        return Number.isFinite(at) && at <= Date.now() && Date.now() - at <= 20 * 60_000;
+      });
+      const named = namedRacing ?? labelTracks.find((label) => meetings.some((meeting) => meetingMatches(meeting, label)));
+      if (named) {
+        const match = tracks.find((track) => tracksMatch(track, named));
+        if (match) return match;
+      }
       const racingMeeting = [...meetings].sort((a, b) => {
         const left = defaultRaceNumber(a.races);
         const right = defaultRaceNumber(b.races);
@@ -219,6 +231,11 @@ export default function TodayCard({
   const activeTrack = selectedTrack && visibleTracks.some((track) => track === selectedTrack) ? selectedTrack : visibleTracks[0] ?? selectedTrack;
   const activeMeeting = activeTrack ? meetings.find((row) => meetingMatches(row, activeTrack)) ?? null : null;
 
+  useEffect(() => {
+    const chip = chipsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    chip?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [activeTrack, visibleTracks.length]);
+
   return (
     <section className="tvg-today gx-glass" aria-labelledby="tvg-today-title" id="tvg-entries">
       <header className="tvg-today-head">
@@ -226,11 +243,7 @@ export default function TodayCard({
         <h2 id="tvg-today-title">{showDayMeetings ? "Today's meetings" : "Today's entries"}</h2>
         <p className="tvg-today-date">{dateLabel(date)}</p>
         {title ? <p className="tvg-today-live">{title}</p> : null}
-        {showDayMeetings ? (
-          <p className="tvg-today-live">
-            The broadcast does not name every track it covers. These are the meetings on {dateLabel(date)}.
-          </p>
-        ) : null}
+        {showDayMeetings ? <p className="tvg-today-live">Choose a track to see its races.</p> : null}
       </header>
 
       {loadState === "loading" ? <p className="tvg-today-live">Loading entries for {dateLabel(date)}…</p> : null}
@@ -250,7 +263,7 @@ export default function TodayCard({
               aria-label="Find a track or horse"
             />
           </label>
-          <div className="tvg-today-chips" role="listbox" aria-label="Tracks on this card">
+          <div className="tvg-today-chips" role="listbox" aria-label="Tracks on this card" ref={chipsRef}>
             {(trackQuery ? visibleTracks : tracks).map((track) => {
               const meeting = meetings.find((row) => meetingMatches(row, track));
               const current = !!onScreenTrack && tracksMatch(onScreenTrack, track);
@@ -306,7 +319,6 @@ export default function TodayCard({
           date={date}
           meeting={activeMeeting}
           ready={loadState === "ready"}
-          currentRunners={runners ?? []}
           onScreen={!!onScreenTrack && tracksMatch(onScreenTrack, activeTrack)}
           onScreenRace={onScreenTrack && tracksMatch(onScreenTrack, activeTrack) ? onScreenRace : null}
           onRace={setOpenRace}
@@ -352,7 +364,6 @@ function TrackEntries({
   date,
   meeting,
   ready,
-  currentRunners,
   onScreen,
   onScreenRace,
   onRace,
@@ -362,7 +373,6 @@ function TrackEntries({
   date: string;
   meeting: Meeting | null;
   ready: boolean;
-  currentRunners: string[];
   onScreen: boolean;
   onScreenRace: number | null;
   onRace: (where: RaceWhere) => void;
@@ -408,10 +418,7 @@ function TrackEntries({
 
   const runners = detail?.form?.runners ?? [];
   const shownDate = meeting?.date || date;
-  const runnerHit = currentRunners.some((runner) =>
-    runners.some((row) => (readRunnerCard(row).name || row.name || "").trim().toLocaleLowerCase() === runner.trim().toLocaleLowerCase()),
-  );
-  const current = onScreen || runnerHit;
+  const current = onScreen;
 
   return (
     <section className={`tvg-today-track${current ? " is-current" : ""}`} aria-label={`${meeting?.track || track} entries`}>
@@ -427,21 +434,21 @@ function TrackEntries({
 
       {meeting ? (
         <>
-          <ol className="tvg-today-race-list">
+          <div className="tvg-today-races" role="tablist" aria-label={`${meeting.track || track} races`}>
             {races.map((race) => (
-              <li key={race.number}>
-                <button
-                  type="button"
-                  className={race.number === raceNo ? "is-on" : undefined}
-                  aria-pressed={race.number === raceNo}
-                  onClick={() => setRaceNo(race.number)}
-                >
-                  <strong>Race {race.number}</strong>
-                  <span>{[clock(race.startTime), race.raceClass || race.name].filter(Boolean).join(" · ")}</span>
-                </button>
-              </li>
+              <button
+                key={race.number}
+                type="button"
+                role="tab"
+                className={race.number === raceNo ? "is-on" : undefined}
+                aria-selected={race.number === raceNo}
+                aria-label={`Race ${race.number}`}
+                onClick={() => setRaceNo(race.number)}
+              >
+                {race.number}
+              </button>
             ))}
-          </ol>
+          </div>
 
           {selected && raceNo != null ? (
             <div className="tvg-today-race">
@@ -550,9 +557,6 @@ function TrackEntries({
         </>
       ) : null}
 
-      <Link className="tvg-today-entries-link" to={entriesHref(shownDate)}>
-        Entries & Results for {meeting?.track || track} on {dateLabel(shownDate)}
-      </Link>
     </section>
   );
 }

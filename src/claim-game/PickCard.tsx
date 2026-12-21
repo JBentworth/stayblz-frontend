@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import {
@@ -18,6 +19,82 @@ function claimPill(entry: ClaimEntry): string {
   const tag = claimTag(entry);
   if (!tag) return "";
   return /^claim\b/i.test(tag) ? tag.toUpperCase() : `CLAIM ${tag}`;
+}
+
+function claimPillParts(label: string): { lead: string; tail: string } {
+  const match = label.match(/^(.*\S)\s+(\([^)]+\))$/);
+  if (!match) return { lead: label, tail: "" };
+  return { lead: match[1], tail: match[2] };
+}
+
+function packStrip(parts: string[], widths: number[], sepWidth: number, maxWidth: number): string[][] {
+  const lines: string[][] = [];
+  let current: string[] = [];
+  let used = 0;
+  parts.forEach((part, index) => {
+    const width = widths[index] ?? 0;
+    const next = current.length ? used + sepWidth + width : width;
+    if (current.length && next > maxWidth + 0.5) {
+      lines.push(current);
+      current = [part];
+      used = width;
+      return;
+    }
+    current.push(part);
+    used = next;
+  });
+  if (current.length) lines.push(current);
+  return lines.length ? lines : [parts];
+}
+
+function PickStrip({ parts }: { parts: string[] }) {
+  const rootRef = useRef<HTMLParagraphElement>(null);
+  const probeRef = useRef<HTMLSpanElement>(null);
+  const [lines, setLines] = useState<string[][]>([parts]);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const probe = probeRef.current;
+    if (!root || !probe) return;
+
+    const layout = () => {
+      if (!root.isConnected || !probe.isConnected) return;
+      const maxWidth = root.clientWidth;
+      if (maxWidth <= 0) return;
+      const widths = parts.map((part) => {
+        probe.textContent = part;
+        return probe.getBoundingClientRect().width;
+      });
+      probe.textContent = "·";
+      const dot = probe.getBoundingClientRect().width;
+      const gap = 0.45 * Number.parseFloat(getComputedStyle(root).fontSize || "16");
+      const next = packStrip(parts, widths, gap + dot + gap, maxWidth);
+      setLines((prev) => (
+        prev.length === next.length && prev.every((line, index) => line.join("\u0001") === next[index].join("\u0001"))
+          ? prev
+          : next
+      ));
+    };
+
+    layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(root);
+    void document.fonts?.ready.then(layout);
+    return () => observer.disconnect();
+  }, [parts.join("\u0001")]);
+
+  return (
+    <p ref={rootRef} className="cg-pick-strip">
+      <span ref={probeRef} className="cg-pick-strip-probe" aria-hidden="true" />
+      {lines.map((line, lineIndex) => (
+        <span key={`line-${lineIndex}`} className="cg-pick-strip-line">
+          {line.map((part, partIndex) => (
+            <span key={`${lineIndex}-${partIndex}-${part}`}>{part}</span>
+          ))}
+        </span>
+      ))}
+    </p>
+  );
 }
 
 function postLine(entry: ClaimEntry): string {
@@ -57,6 +134,8 @@ export default function PickCard({
     unchecked,
   ].filter(Boolean).join(" · ");
   const watching = Boolean(watch);
+  const pill = claimPill(entry);
+  const pillParts = claimPillParts(pill);
   const day = entry.raceDate ? fmtDayOrDate(entry.raceDate) : "";
   const purse = entry.purseLabel || (entry.purseUsd != null ? money(entry.purseUsd) : "");
   const strip = [
@@ -89,15 +168,14 @@ export default function PickCard({
           {boardPedigree(entry) ? <p className="cg-pick-ped">{boardPedigree(entry)}</p> : null}
           {closestLabel ? <p className="cg-closest-pill">{closestLabel}</p> : null}
         </div>
-        {claimPill(entry) ? <span className="cg-claim-pill">{claimPill(entry)}</span> : null}
+        {pill ? (
+          <span className="cg-claim-pill">
+            <span>{pillParts.lead}</span>
+            {pillParts.tail ? <>{" "}<span className="cg-claim-pill-tail">{pillParts.tail}</span></> : null}
+          </span>
+        ) : null}
       </div>
-      {strip.length ? (
-        <p className="cg-pick-strip">
-          {strip.map((part, index) => (
-            <span key={`${index}-${part}`}>{part}</span>
-          ))}
-        </p>
-      ) : null}
+      {strip.length ? <PickStrip parts={strip} /> : null}
       <section className="cg-why" aria-label={`Why claim ${entry.horseName}`}>
         <p className="cg-micro">Why claim this horse</p>
         {pills.length ? (
