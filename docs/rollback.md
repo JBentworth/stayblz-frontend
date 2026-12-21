@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game long claim badge layout
+
+Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. A Claim Game pick card keeps the claim badge under the horse name, breeding, and pedigree at every width. A long optional-claiming label no longer squeezes those lines into a one-word column, and cards in a row stay the same height. When that badge wraps, `(OPTIONAL CLAIMING)` stays on the next line. The race line wraps on whole pieces and does not leave a `·` at the start or end of a line. My Scout Rules and the Stayblz TV horse popup from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
+
 ## Horse popup race-history wrap
 
 Added 2026-12-20 on top of `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`. Race-history titles keep the race number with the word Race, and a trainer name stays together when it fits. Jockey names stay as stored. There is no schema. To take it down, revert this update. The previous popup commit is `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`.

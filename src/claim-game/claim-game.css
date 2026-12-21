@@ -639,11 +639,14 @@
   padding: 0;
   display: grid;
   gap: 12px;
+  align-items: stretch;
 }
 .cg-pick, .cg-target {
   display: grid;
   gap: 12px;
   min-width: 0;
+  height: 100%;
+  align-content: start;
   padding: 16px;
   border-radius: 20px;
   border: 1px solid var(--gx-border);
@@ -668,17 +671,22 @@
 .cg-pick-name {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   min-height: 44px;
   color: var(--gx-text);
   font-size: 1.15rem;
   font-weight: 750;
   text-decoration: underline;
   text-underline-offset: 3px;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .cg-pick-meta, .cg-pick-ped, .cg-pick-strip, .cg-why-copy, .cg-risk-line {
   margin: 0;
   color: var(--gx-text-2);
   overflow-wrap: break-word;
+  word-break: normal;
 }
 .cg-pick-meta {
   display: flex;
@@ -696,31 +704,51 @@
   color: var(--gx-muted);
 }
 .cg-pick-strip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cg-pick-strip-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cg-pick-strip-line {
   display: flex;
   flex-wrap: wrap;
   gap: 0 0.45em;
-  font-variant-numeric: tabular-nums;
+  max-width: 100%;
 }
-.cg-pick-strip span { white-space: nowrap; }
-.cg-pick-strip span:not(:last-child)::after {
+.cg-pick-strip-line span { white-space: nowrap; }
+.cg-pick-strip-line span:not(:last-child)::after {
   content: "·";
   margin-left: 0.45em;
   color: var(--gx-muted);
 }
 .cg-claim-pill {
-  grid-column: 1 / -1;
+  grid-column: 2;
   justify-self: start;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  column-gap: 0.35em;
+  max-width: 100%;
   min-height: 32px;
-  padding: 0 10px;
+  padding: 6px 10px;
   border-radius: 999px;
   border: 1px solid var(--gx-border-strong);
   font-size: 0.78rem;
   font-weight: 750;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
+  white-space: normal;
+  line-height: 1.3;
 }
+.cg-claim-pill-tail { white-space: nowrap; }
 .cg-why { display: grid; gap: 8px; min-width: 0; }
 .cg-why-pills {
   display: flex;
@@ -988,12 +1016,6 @@
 }
 @media (min-width: 768px) {
   .cg-pick-list { grid-template-columns: 1fr 1fr; }
-}
-@media (min-width: 768px) and (max-width: 1099px) {
   .cg-pick-top { grid-template-columns: auto minmax(0, 1fr); }
   .cg-claim-pill { grid-column: 2; }
-}
-@media (min-width: 1100px) {
-  .cg-pick-top { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .cg-claim-pill { grid-column: auto; }
 }
