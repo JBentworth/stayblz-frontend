@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import PickCard from "./PickCard";
+import TrackTrainers from "./TrackTrainers";
 import ScoutRulesBar from "./ScoutRulesBar";
 import {
   attachWatchPicks,
@@ -379,6 +380,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                         entry.postTimeLocal || entry.postTime,
                       ].filter(Boolean).join(" · ")}
                     </p>
+                    {entry.track ? <TrackTrainers track={entry.track} /> : null}
                     <button
                       type="button"
                       className={`cg-watch${item.postTimeAlert ? " is-on" : ""}`}

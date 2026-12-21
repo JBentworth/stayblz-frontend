@@ -1,5 +1,9 @@
 # Rollback
 
+## Claim Game track trainers
+
+Added 2026-12-21 on top of main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. Claim Game pick cards and targets can show a collapsed Trainers at [track] section. Expanding it lists trainers stored for that track and says when contact info is not on file. A Track website link appears only when the nominations hub already stores an official `https` URL. The section stays hidden unless `/api/features` sends `claimGameTrackTrainers` true, which the API sets only when `FEATURE_CLAIM_GAME_TRACK_TRAINERS` is exactly `on`. Signed-out visitors cannot read the trainer route. There is no schema. To take it down, turn that flag off or revert this pull request. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
+
 ## Claim Game long claim badge layout
 
 Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. A Claim Game pick card keeps the claim badge under the horse name, breeding, and pedigree at every width. A long optional-claiming label no longer squeezes those lines into a one-word column, and cards in a row stay the same height. When that badge wraps, `(OPTIONAL CLAIMING)` stays on the next line. The race line wraps on whole pieces and does not leave a `·` at the start or end of a line. My Scout Rules and the Stayblz TV horse popup from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
