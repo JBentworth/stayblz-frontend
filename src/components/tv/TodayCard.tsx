@@ -235,9 +235,8 @@ export default function TodayCard({
     <section className="tvg-today gx-glass" aria-labelledby="tvg-today-title" id="tvg-entries">
       <header className="tvg-today-head">
         <p className="tvg-label">{ended ? "Entries and results" : "Entries"}</p>
-        <h2 id="tvg-today-title">{showDayMeetings ? "Today's meetings" : "Today's entries"}</h2>
+        <h2 id="tvg-today-title">{showDayMeetings ? "Today's meetings" : activeTrack || "Today's entries"}</h2>
         <p className="tvg-today-date">{dateLabel(date)}</p>
-        {title ? <p className="tvg-today-live">{title}</p> : null}
         {showDayMeetings ? <p className="tvg-today-live">Choose a track to see its races.</p> : null}
       </header>
 
@@ -316,6 +315,7 @@ export default function TodayCard({
           ready={loadState === "ready"}
           onScreen={!!onScreenTrack && tracksMatch(onScreenTrack, activeTrack)}
           onScreenRace={onScreenTrack && tracksMatch(onScreenTrack, activeTrack) ? onScreenRace : null}
+          showTrackName={tracks.length > 1}
           onRace={setOpenRace}
           onHorse={setHorse}
         />
@@ -355,6 +355,7 @@ function TrackEntries({
   ready,
   onScreen,
   onScreenRace,
+  showTrackName,
   onRace,
   onHorse,
 }: {
@@ -364,6 +365,7 @@ function TrackEntries({
   ready: boolean;
   onScreen: boolean;
   onScreenRace: number | null;
+  showTrackName: boolean;
   onRace: (where: RaceWhere) => void;
   onHorse: (horse: { name: string; code: IndexCode; card?: HorseCardFacts }) => void;
 }) {
@@ -406,17 +408,17 @@ function TrackEntries({
   }, [where?.date, where?.track, where?.race, where?.code, where?.country, where?.tz]);
 
   const runners = detail?.form?.runners ?? [];
-  const shownDate = meeting?.date || date;
   const current = onScreen;
   const hasResults = (detail?.results?.placings ?? []).some((row) => row.position != null);
 
   return (
     <section className={`tvg-today-track${current ? " is-current" : ""}`} aria-label={`${meeting?.track || track} entries`}>
-      <header className="tvg-today-head">
-        <h3>{meeting?.track || track}</h3>
-        <p className="tvg-today-date">{dateLabel(shownDate)}</p>
-        {current ? <p className="tvg-today-live">On screen now{raceNo != null ? ` · Race ${raceNo}` : ""}</p> : null}
-      </header>
+      {showTrackName || current ? (
+        <header className="tvg-today-head">
+          {showTrackName ? <h3>{meeting?.track || track}</h3> : null}
+          {current ? <p className="tvg-today-live">On screen now{raceNo != null ? ` · Race ${raceNo}` : ""}</p> : null}
+        </header>
+      ) : null}
 
       {ready && !meeting ? (
         <p className="tvg-today-live">No racing at {track} on {dateLabel(date)}.</p>
