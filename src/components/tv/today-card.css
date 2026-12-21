@@ -1,20 +1,25 @@
 /* Today's card under a live Stayblz TV track broadcast. */
 
 .tvg-stage { min-width: 0; max-width: 100%; }
-.tvg-main-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gx-gap, 14px);
-  min-width: 0;
-  max-width: 100%;
-}
 .tvg-stage.has-card {
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+  align-items: stretch;
 }
-.tvg-stage.has-card .tvg-side {
+.tvg-stage.has-card .tvg-today {
+  grid-column: 1 / -1;
+}
+.tvg-stage.has-card .tvg-side,
+.tvg-stage.is-live-side .tvg-side {
   position: sticky;
   top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + 12px);
+  align-self: stretch;
+  min-height: 100%;
+}
+.tvg-side.is-compact {
+  justify-content: flex-start;
+}
+.tvg-side.is-compact .tvg-side-foot {
+  margin-top: auto;
 }
 .tvg-today {
   display: flex;
@@ -128,10 +133,39 @@
 .tvg-today-actions .ai-launch {
   min-height: 44px;
 }
+.tvg .tvg-today-runners,
+.tvg .tvg-today-actions {
+  padding-right: 188px;
+}
 
 @media (max-width: 1100px) {
   .tvg-stage.has-card { grid-template-columns: minmax(0, 1fr); }
-  .tvg-stage.has-card .tvg-side { position: static; }
-  .tvg-main-col { order: 1; }
+  .tvg-stage.has-card .tvg-side,
+  .tvg-stage.is-live-side .tvg-side {
+    position: static;
+    min-height: 0;
+  }
+  .tvg-stage.has-card .tvg-today { grid-column: 1; }
+  .tvg-screen { order: 1; }
   .tvg-side { order: 2; }
+  .tvg-today { order: 3; }
+}
+@media (max-width: 900px) {
+  .tvg {
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 96px + env(safe-area-inset-bottom, 0px));
+  }
+  .tvg .tvg-today-runners,
+  .tvg .tvg-today-actions {
+    padding-right: 0;
+  }
+  .gx-shell:has(.tvg) .ai-ask {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+  }
 }

@@ -39,7 +39,7 @@ function pedigree(sire: string | null, dam: string | null) {
 }
 
 /** Today's Entries & Results card for the live track. Hidden when that track has no meeting on file. */
-export default function TodayCard({ track, title, race, horseName }: { track: string; title?: string | null; race?: number | null; horseName?: string | null }) {
+export default function TodayCard({ track, race, horseName }: { track: string; race?: number | null; horseName?: string | null }) {
   const day = todayISO();
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [raceNo, setRaceNo] = useState<number | null>(null);
@@ -139,7 +139,6 @@ export default function TodayCard({ track, title, race, horseName }: { track: st
       <header className="tvg-today-head">
         <p className="tvg-label">Today's card</p>
         <h2 id="tvg-today-title">{meeting.track ?? track}</h2>
-        {title ? <p className="tvg-today-live">{title}</p> : null}
       </header>
 
       <div className="tvg-today-races" role="tablist" aria-label="Races on today's card">
