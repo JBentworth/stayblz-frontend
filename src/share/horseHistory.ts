@@ -375,21 +375,53 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
   };
 }
 
+function raceTrackKey(track: string): string {
+  return track
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\b(race course|racecourse|racing course|race track|racetrack)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function raceIdentity(race: { date: string; track: string; raceNumber: number | null }): string {
-  return `${race.date.slice(0, 10)}|${race.track.trim().replace(/\s+/g, " ").toLowerCase()}|${race.raceNumber ?? ""}`;
+  return `${race.date.slice(0, 10)}|${raceTrackKey(race.track)}|${race.raceNumber ?? ""}`;
+}
+
+function richerRace(keep: HorseHistoryRace, extra: HorseHistoryRace): HorseHistoryRace {
+  return {
+    ...keep,
+    track: keep.track.length <= extra.track.length ? keep.track || extra.track : extra.track || keep.track,
+    finish: keep.finish ?? extra.finish,
+    field: keep.field ?? extra.field,
+    distance: keep.distance || extra.distance,
+    surface: keep.surface || extra.surface,
+    raceClass: keep.raceClass || extra.raceClass,
+    jockey: keep.jockey || extra.jockey,
+    trainer: keep.trainer || extra.trainer,
+    purse: keep.purse || extra.purse,
+    claimingPrice: keep.claimingPrice || extra.claimingPrice,
+    video: keep.video ?? extra.video,
+    status: keep.status || extra.status,
+  };
 }
 
 export function pastRaces(history: HorseHistory | null): HorseHistoryRace[] {
-  const seen = new Set<string>();
-  const rows: HorseHistoryRace[] = [];
+  const byKey = new Map<string, HorseHistoryRace>();
+  const order: string[] = [];
   for (const race of history?.races ?? []) {
     if (race.status === "entered") continue;
     const key = raceIdentity(race);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    rows.push(race);
+    const current = byKey.get(key);
+    if (!current) {
+      byKey.set(key, race);
+      order.push(key);
+      continue;
+    }
+    byKey.set(key, richerRace(current, race));
   }
-  return rows;
+  return order.map((key) => byKey.get(key)!);
 }
 
 export function enteredRaces(history: HorseHistory | null): HorseHistoryRace[] {

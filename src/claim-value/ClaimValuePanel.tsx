@@ -11,7 +11,7 @@ const UNAVAILABLE = "Claiming value isn't available on this server yet.";
 const MISSING = "Claiming value isn't available for this link.";
 const FAILED = "Claiming value couldn't be loaded.";
 
-export default function ClaimValuePanel({ id }: { id: string }) {
+export default function ClaimValuePanel({ id, summary = false }: { id: string; summary?: boolean }) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
 
   useEffect(() => {
@@ -67,13 +67,62 @@ export default function ClaimValuePanel({ id }: { id: string }) {
           ) : null}
         </>
       ) : null}
-      {phase.kind === "ready" ? <ValueBody value={phase.value} /> : null}
+      {phase.kind === "ready" ? <ValueBody value={phase.value} summary={summary} /> : null}
     </section>
   );
 }
 
-function ValueBody({ value }: { value: ClaimValueView }) {
+function knownFact(item: { label: string; value: string; unchecked: boolean }) {
+  return !item.unchecked && item.value && !/^not checked$/i.test(item.value);
+}
+
+function ValueBody({ value, summary }: { value: ClaimValueView; summary: boolean }) {
   const title = value.nameLine || value.horseName;
+  if (summary) {
+    return (
+      <>
+        {value.savedLabel ? <p className="ph-quiet-note">{value.savedLabel}</p> : null}
+        {value.entries.map((entry) => {
+          const facts = entry.facts.filter(knownFact);
+          const risks = entry.risks.filter((risk) => !/not checked/i.test(risk.label));
+          const notes = [...entry.notChecked, ...value.notChecked]
+            .filter((note, index, all) => note && all.indexOf(note) === index)
+            .filter((note) => note.length <= 80 && !/not checked/i.test(note) && !/^claiming value$/i.test(note));
+          return (
+            <article className="ph-entry" key={entry.id}>
+              {entry.when ? <p className="ph-claim-when">{entry.when}</p> : null}
+              {facts.length ? (
+                <dl className="ph-claim-grid">
+                  {facts.map((item) => (
+                    <div className="ph-fact" key={item.label}>
+                      <dt>{item.label}</dt>
+                      <dd className="ph-num">{item.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+              {entry.whyValue ? <p className="ph-why">{entry.whyValue}</p> : null}
+              {risks.length ? (
+                <ul className="ph-risks">
+                  {risks.map((risk) => (
+                    <li className={risk.tone === "caution" ? "is-caution" : ""} key={risk.label}>{risk.label}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {notes.length ? (
+                <details className="ph-claim-more">
+                  <summary>Source notes</summary>
+                  <ul>
+                    {notes.map((note) => <li key={note}>{note}</li>)}
+                  </ul>
+                </details>
+              ) : null}
+            </article>
+          );
+        })}
+      </>
+    );
+  }
   return (
     <>
       {value.savedLabel ? <p className="ph-quiet-note">{value.savedLabel}</p> : null}

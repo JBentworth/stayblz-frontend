@@ -347,9 +347,7 @@ export default function HorseProfileBody({
                       <span>{race.video.badge}</span>
                     </button>
                   )
-                ) : (
-                  <p className="hp-note">No replay available</p>
-                )}
+                ) : null}
               </li>
             ))}
           </ol>

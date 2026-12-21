@@ -55,6 +55,8 @@ export type FeatureFlags = {
   googleSignIn: boolean;
   /** Device passkeys. On only when /api/features sends passkeys true. A missing key stays off. */
   passkeys: boolean;
+  /** Comprehensive public horse page. On only when the API flag FEATURE_HORSE_PROFILE is exactly "on". */
+  horseProfile: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -88,6 +90,7 @@ const OFF: FeatureFlags = {
   sms: false,
   googleSignIn: false,
   passkeys: false,
+  horseProfile: false,
 };
 
 function flagOn(value: unknown) {

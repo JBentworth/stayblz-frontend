@@ -73,7 +73,7 @@ export function TopTable({ horses, caption }: { horses: TopHorse[]; caption: str
           {horses.map((h) => (
             <tr key={h.id}>
               <th scope="row">
-                <Link to={`/racing/horses/${h.id}`}>{h.name}</Link>
+                <Link to={`/h/${h.id}`}>{h.name}</Link>
                 {h.foaled && <small> {h.foaled}</small>}
                 <CatalogEntry show={h.catalog} horse={{ name: h.name, sire: h.sire, dam: h.dam, year: h.foaled }} from={loc.pathname} />
               </th>

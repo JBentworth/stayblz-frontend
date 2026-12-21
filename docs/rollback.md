@@ -1,5 +1,9 @@
 # Rollback
 
+## Comprehensive public horse page
+
+Added 2026-12-21. `/h/:id` shows the wide horse profile only when `GET /api/features` sends `horseProfile: true`. The API sets that only when `FEATURE_HORSE_PROFILE` is exactly `on`. A missing key keeps the current narrow preview. Race history merges the same date, folded track, and race number. Claiming value is a short labeled summary, with source notes collapsed. A race row shows a play button only when a stored single-race replay or chapter clip exists. There is no schema in this app. To take the wide page down, turn `FEATURE_HORSE_PROFILE` off on the API or revert this pull request.
+
 ## Horse popup race-history wrap
 
 Added 2026-12-20 on top of `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`. Race-history titles keep the race number with the word Race, and a trainer name stays together when it fits. Jockey names stay as stored. There is no schema. To take it down, revert this update. The previous popup commit is `a7c0cdfed77fd0d57d0525694da73ce077df4fc3`.

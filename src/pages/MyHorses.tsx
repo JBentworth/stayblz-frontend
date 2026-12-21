@@ -194,6 +194,7 @@ export default function MyHorses() {
                 <HorseCard
                   key={h.id}
                   horse={h}
+                  profileTo={flags.horseProfile ? `/h/${h.id}` : undefined}
                   showOwnerTools
                   onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
                   onShare={() => setSharing(h)}
