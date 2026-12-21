@@ -186,6 +186,23 @@ export function formfavShareId(input: {
   return `ff_${toB64Url(JSON.stringify(payload))}`;
 }
 
+/**
+ * Saved horse-follow notifications still open /formfav/horse?name=&code=.
+ * Send that address to /h/<ff_id>, keeping promptFollow and the other /h query params.
+ * A missing name or code goes to horse search when signed in, otherwise home.
+ */
+export function formfavHorseRedirectTo(search: string, signedIn: boolean): string {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const name = (params.get("name") ?? "").trim();
+  const raw = (params.get("code") ?? "").trim().toLowerCase();
+  const code = raw === "harness" || raw === "gallops" ? raw : null;
+  if (!name || !code) return signedIn ? "/stayblz-data?tab=horses" : "/";
+  params.delete("name");
+  params.delete("code");
+  const query = params.toString();
+  return `/h/${formfavShareId({ code, name })}${query ? `?${query}` : ""}`;
+}
+
 function manualShareId(input: { name: string; breed?: string; trainer?: string; sire?: string; dam?: string }): string {
   const payload: ManualPayload = {
     name: input.name.trim().slice(0, 80),

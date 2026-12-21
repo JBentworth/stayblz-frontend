@@ -19,6 +19,7 @@ import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nomination
 import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
 import { page, preloadPages } from "./lazyPages";
 import { sessionHint } from "./sessionHint";
+import { formfavHorseRedirectTo } from "./share/horseLinks";
 
 // Only the frame of the app (the layout, the log in card, error pages) is in the first download. Every page
 // below is its own small file: the one being opened is fetched first, the rest quietly a moment later
@@ -154,6 +155,13 @@ function SignedOutFallback() {
   return isAppPath(pathname) ? <AskToLogIn /> : <StatusPage kind="not-found" standalone />;
 }
 
+/** Old /formfav/horse notification links open the public /h/ff_… page. */
+function FormFavHorseRedirect() {
+  const { user } = useAuth();
+  const { search } = useLocation();
+  return <Navigate to={formfavHorseRedirectTo(search, !!user)} replace />;
+}
+
 export default function App() {
   const { user, loading } = useAuth();
   const { pathname } = useLocation();
@@ -223,6 +231,7 @@ export default function App() {
         {/* A feed post shared outside Stayblz. Logged-out visitors can read it. */}
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/h/:id" element={<PublicHorse />} />
+        <Route path="/formfav/horse" element={<FormFavHorseRedirect />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
@@ -252,6 +261,7 @@ export default function App() {
       <Route path="/legal" element={<Legal kind="all" />} />
       <Route path="/auth/confirm" element={<AuthConfirm />} />
       <Route path="/auth/not-me" element={<NotMe />} />
+      <Route path="/formfav/horse" element={<FormFavHorseRedirect />} />
       <Route path="/welcome" element={<Welcome />} />
       <Route
         element={
@@ -279,6 +289,7 @@ export default function App() {
         <Route path="/account/preferences" element={<AccountPreferences />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
         <Route path="/notifications" element={<Navigate to="/account/notifications" replace />} />
+        <Route path="/account/registry-memberships" element={<Navigate to="/account/preferences" replace />} />
         <Route path="/account/horses" element={<MyHorses />} />
         <Route path="/nominations" element={<NominationsOn><MySchedule /></NominationsOn>} />
         <Route path="/nominations/tracks/:slug" element={<NominationsOn><NominationTrack /></NominationsOn>} />
@@ -455,6 +466,7 @@ export default function App() {
           <>
             <Route path="/admin/updates" element={<Navigate to="/updates/manage" replace />} />
             <Route path="/admin/updates/:id" element={<OldUpdatesAdminLink />} />
+            <Route path="/admin/care" element={<Navigate to="/administration" replace />} />
             <Route path="/admin/racing" element={<RacingAdmin />} />
             <Route path="/admin/racing/days/:id" element={<RaceDayEditor />} />
             <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
