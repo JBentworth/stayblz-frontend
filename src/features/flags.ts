@@ -59,6 +59,8 @@ export type FeatureFlags = {
   claimGameTrackTrainers: boolean;
   /** Entries as far as 28 days ahead. On only when /api/features sends entriesAhead true. A missing key stays off. */
   entriesAhead: boolean;
+  /** Stored Stayblz Data Results archive. On only when /api/features sends resultsArchive true. A missing key stays off. */
+  resultsArchive: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -94,6 +96,7 @@ const OFF: FeatureFlags = {
   passkeys: false,
   claimGameTrackTrainers: false,
   entriesAhead: false,
+  resultsArchive: false,
 };
 
 function flagOn(value: unknown) {

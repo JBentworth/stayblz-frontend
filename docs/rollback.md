@@ -1,5 +1,9 @@
 # Rollback
 
+## Stayblz Data Results archive
+
+Added 2026-12-21 on top of main `0784d4cbd0984207ed7cc629e13344a31dd850de`. `/stayblz-data` has an Entries | Results switch. Entries keeps the Meetings list from main. Results lists every track for the latest days and opens a track chart. The stored archive view turns on only when `/api/features` sends `resultsArchive` true, which the API sets only if `FEATURE_RESULTS_ARCHIVE` is exactly `on`. A missing flag keeps Results on FormFav meetings. There is no schema. To take it down, revert this pull request. Main before this update is `0784d4cbd0984207ed7cc629e13344a31dd850de`.
+
 ## Stayblz Data 28-day entries and race cards
 
 Added 2026-12-21 on top of main `54223439159aa44ef4064087c5d55d2f29d05e9d`. When `/api/features` sends `entriesAhead`, Meetings lists cards up to 28 days ahead and shows day pills. Search covers tracks, horses, jockeys, and trainers. Race and runner cards show conditions, the wager menu, and the extra runner facts when the payload has them. A missing `entriesAhead` flag keeps the earlier 7-day window. There is no schema. To take it down, revert this pull request. Main before this update is `54223439159aa44ef4064087c5d55d2f29d05e9d`.
