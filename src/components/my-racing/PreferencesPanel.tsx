@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import GrowthAlertRows from "../../notifications/GrowthAlertRows";
+import SmsAlertHint from "../../notifications/SmsAlertHint";
 import "../../notifications/notifications.css";
 type Preferences = {
   entry_alerts: boolean;
@@ -86,6 +87,7 @@ export default function PreferencesPanel() {
             <Link to="/account/notifications">notifications</Link> are on.
             Email alerts aren't sent yet.
           </p>
+          <SmsAlertHint />
         </div>
         {error && (
           <p className="form-error" role="alert">

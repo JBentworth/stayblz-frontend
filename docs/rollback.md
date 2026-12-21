@@ -346,7 +346,7 @@ To roll back, deploy the previous website. The horse list and the old profile re
 
 ## Texting
 
-Texting stays hidden unless `GET /api/features` sends `sms: true`. The API sends that only when `FEATURE_SMS` is exactly `on`. The barn office then shows the texting number, or that none is assigned, and the Stayblz per-segment price. Turning the flag off hides the buttons. Saved messages stay in the API database.
+Texting stays hidden unless `GET /api/features` sends `sms: true`. The API sends that only when `FEATURE_SMS` is exactly `on`. The barn office then shows the texting number, or that none is assigned, and the Stayblz per-segment price. Account → Notifications then shows Text message: a mobile number, the consent line, and an on/off switch. Racing alert settings say those alerts can also arrive by text. Turning the flag off hides those controls. Saved messages and member numbers stay in the API database. The member text-alert routes are in `docs/sms-alerts.md`. This website never sends a text from the settings page.
 
 ## Collections assistant
 
