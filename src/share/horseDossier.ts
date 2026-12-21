@@ -95,7 +95,7 @@ export function parseHorseDossier(body: unknown): HorseDossier | null {
     photo: Array.isArray(root.photos) ? root.photos[0] : root.photo,
     videoCoverageNote: root.videoCoverageNote,
   });
-  const past = history?.races.filter((race) => race.status !== "entered") ?? [];
+  const past = pastRaces(history);
   const finished = finishedStarts(past);
   const earnings = money(career.earnings);
   return {

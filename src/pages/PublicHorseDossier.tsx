@@ -29,6 +29,14 @@ function pedigreeFacts(dossier: HorseDossier): [string, string][] {
   ] as [string, string][]).filter(([, value]) => value);
 }
 
+function splitCoverage(group: { title: string; rows: { starts: number }[] }, starts: string): string {
+  const covered = group.rows.reduce((sum, row) => sum + row.starts, 0);
+  const total = Number(starts);
+  const label = group.title.toLowerCase();
+  if (Number.isFinite(total) && total > 0) return `${covered} of ${total} starts ${covered === 1 ? "has" : "have"} a stored ${label}.`;
+  return `${covered} start${covered === 1 ? "" : "s"} with a stored ${label}.`;
+}
+
 function finishLabel(race: HorseHistoryRace, upcoming: boolean): string {
   if (race.status === "scratched") return "Scratched";
   if (upcoming) return "Entered";
@@ -165,6 +173,7 @@ export default function PublicHorseDossier({
           {dossier.splits.map((group) => (
             <div key={group.title}>
               <h3 className="ph-split-title">{group.title}</h3>
+              <p className="ph-quiet-note">{splitCoverage(group, dossier.starts)}</p>
               <div className="ph-table-wrap">
                 <table className="ph-table ph-year-table">
                   <thead>
@@ -351,7 +360,7 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
                     playing === race.id ? (
                       <button type="button" className="ph-quiet" onClick={() => setPlaying(null)}>Close</button>
                     ) : (
-                      <button type="button" className="ph-quiet" onClick={() => setPlaying(race.id)}>{race.video.badge}</button>
+                      <button type="button" className="ph-quiet" onClick={() => setPlaying(race.id)}>Replay</button>
                     )
                   ) : null}
                 </td>

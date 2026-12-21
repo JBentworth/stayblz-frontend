@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { finishField, parseHorseHistory, pastRaces } from "../src/share/horseHistory.ts";
-import { dossierFromPublic } from "../src/share/horseDossier.ts";
+import { dossierFromPublic, parseHorseDossier } from "../src/share/horseDossier.ts";
 
 test("Mahoning Valley and Mahoning Valley Race Course merge into one start", () => {
   const history = parseHorseHistory({
@@ -30,6 +30,20 @@ test("a lone Mahoning Valley Race Course start uses one display name", () => {
     races: [{ date: "2026-10-26", track: "Mahoning Valley Race Course", raceNumber: 5, status: "finished", finishPosition: 6, fieldSize: 0 }],
   });
   assert.equal(pastRaces(history)[0].track, "Mahoning Valley");
+});
+
+test("a profile payload merges the same Mahoning Valley start", () => {
+  const dossier = parseHorseDossier({
+    name: "Be Kozy",
+    races: [
+      { date: "2026-11-18", track: "Mahoning Valley", raceNumber: 4, status: "finished", finishPosition: 4, fieldSize: 6, distance: "1106m" },
+      { date: "2026-11-18", track: "Mahoning Valley Race Course", raceNumber: 4, status: "finished", finishPosition: 4, fieldSize: 0, raceClass: "Claiming" },
+    ],
+  });
+  assert.equal(dossier?.races.length, 1);
+  assert.equal(dossier?.races[0]?.distance, "1106m");
+  assert.equal(dossier?.races[0]?.raceClass, "Claiming");
+  assert.equal(dossier?.starts, "1");
 });
 
 test("the assembled dossier counts merged starts", () => {

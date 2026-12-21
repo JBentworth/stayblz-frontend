@@ -106,7 +106,7 @@ test("the flagged horse page is wide, merges duplicate starts, and keeps claimin
   await expect(page.getByRole("heading", { name: "Upcoming entries" })).toBeVisible();
   await expect(page.locator("section", { has: page.getByRole("heading", { name: "Upcoming entries" }) }).getByRole("columnheader", { name: "Replay" })).toHaveCount(0);
   await expect(page.locator("section", { has: page.getByRole("heading", { name: "Year by year" }) }).getByRole("columnheader", { name: "Earnings" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Race replay" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replay" })).toBeVisible();
   await expect(page.getByText("CLAIMING PRICE", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Claiming price")).toBeVisible();
   await expect(page.locator(".ph-stats").getByText("4", { exact: true })).toBeVisible();

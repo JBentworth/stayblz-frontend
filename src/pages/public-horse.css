@@ -432,8 +432,10 @@
   background: var(--gx-field);
 }
 .ph-gallery figcaption { color: var(--gx-muted); font-size: 0.78rem; }
-.ph-race-table td, .ph-race-table th { white-space: nowrap; }
-.ph-race-table td:nth-child(4) { white-space: normal; min-width: 8rem; }
+.ph-race-table { width: 100%; }
+.ph-race-table td, .ph-race-table th { white-space: normal; padding: 8px 6px; }
+.ph-race-table td:nth-child(4) { min-width: 6rem; }
+.ph-race-table .ph-quiet { white-space: nowrap; }
 .ph-split-title { margin: 8px 0 0; font-size: 0.95rem; }
 @media (max-width: 900px) {
   .ph-grid, .ph-claim-grid { grid-template-columns: 1fr; }
