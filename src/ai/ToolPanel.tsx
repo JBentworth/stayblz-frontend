@@ -23,6 +23,7 @@ import {
   isMissingRoute,
   isUnconfigured,
   paymentRequired,
+  resultText,
   toolById,
   type AiResult,
   type AiUsage,
@@ -379,10 +380,24 @@ function ResultView({
   note?: string;
 }) {
   const [applied, setApplied] = useState("");
+  const [copied, setCopied] = useState("");
   const draft = tool === "note-to-invoice" || tool === "listing";
   const structuredBrief = tool === "race-briefing" && Boolean(result.briefing?.structured);
   const loadingFacts = tool === "race-briefing" && Boolean(result.factsOnly || result.briefing?.factsOnly);
   const title = result.title ? briefingHeading(result.title) : "";
+  const highlights = result.highlights ?? [];
+  const facts = result.facts ?? [];
+  const sources = result.sources ?? [];
+
+  async function copyDraft() {
+    const text = resultText(result);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied("Draft copied.");
+    } catch {
+      setCopied("The draft could not be copied.");
+    }
+  }
 
   return (
     <section className="ai-result gx-glass" aria-live="polite">
@@ -392,8 +407,41 @@ function ResultView({
         {draft ? <span className="ai-pill">Draft</span> : null}
       </div>
       {title ? <h3>{title}</h3> : null}
-      {tool === "stallion-match" ? <StallionMatchCards matches={result.matches} summary={result.summary} /> : !structuredBrief && result.summary && !result.factsOnly ? <p className="ai-copy">{result.summary}</p> : null}
+      {tool === "stallion-match" ? <StallionMatchCards matches={result.matches} summary={result.summary} /> : !structuredBrief && result.summary && !result.factsOnly ? <p className="ai-copy ai-keep-lines">{result.summary}</p> : null}
       {tool === "race-briefing" ? <RaceBriefView result={result} /> : null}
+      {tool === "listing" && highlights.length ? (
+        <div className="ai-highlights">
+          <p className="ai-micro">Highlights</p>
+          <ul className="ai-points">
+            {highlights.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {tool === "listing" && (facts.length || sources.length) ? (
+        <div className="ai-facts" aria-label="Public facts found">
+          <p className="ai-micro">Public facts found</p>
+          {facts.length ? (
+            <ul className="ai-fact-list">
+              {facts.map((fact) => (
+                <li key={`${fact.label}-${fact.value}-${fact.source}`}>
+                  <span className="ai-micro">{fact.label}</span>
+                  <strong>{fact.value}</strong>
+                  {fact.source ? <span className="ai-pill ai-source">{fact.source}</span> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {sources.length ? (
+            <div className="ai-source-row">
+              {sources.map((source) => (
+                <span key={source} className="ai-pill ai-source">{source}</span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {structuredBrief
         ? null
         : result.sections.map((section) => (
@@ -423,7 +471,14 @@ function ResultView({
           )}
         </div>
       ) : null}
+      {tool === "listing" ? (
+        <div className="ai-result-actions">
+          <button type="button" className="ai-quiet" onClick={() => void copyDraft()}>Copy</button>
+        </div>
+      ) : null}
+      {copied ? <p className="ai-status" role="status">{copied}</p> : null}
       {draft ? <p className="ai-status">Draft only. Review it before you save, send, or publish.</p> : null}
+      {result.warnings.length ? <p className="ai-micro">Not checked</p> : null}
       <MissingChips items={result.warnings} />
       {onApply && tool === "note-to-invoice" && result.lines.length ? (
         <button

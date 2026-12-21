@@ -199,7 +199,7 @@ test("a dropped catalog search keeps checking instead of an empty match", async 
   await page.goto(`/community/horses/${HORSE}`);
   const catalog = page.locator(".sc-catalog-block");
   await expect(catalog.getByText("Checking sale catalogs…")).toBeVisible();
-  await expect(catalog.getByText("No catalog page matched this horse.")).toHaveCount(0);
+  await expect(catalog.getByText("No catalog page found yet")).toHaveCount(0);
   await page.screenshot({ path: `${ART}/catalog-retest-checking-390.png`, animations: "disabled" });
 });
 

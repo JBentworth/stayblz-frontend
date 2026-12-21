@@ -37,6 +37,7 @@ import { displayBreed } from "../displayBreed";
 import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
 import AiLaunch from "../ai/AiLaunch";
+import PublicFactsFill from "../horses/PublicFactsFill";
 
 function cleanRaceNote(note: string | null | undefined): string {
   const text = (note ?? "").trim();
@@ -286,6 +287,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             label="AI Listing & Update"
             prefill={{ horse: horse.name, horseId: horse.id, sire: horse.sire, dam: horse.dam, source: "horse-profile" }}
           />
+          {horse.mine ? <PublicFactsFill horse={horse} onSaved={(next) => setHorse((cur) => (cur ? { ...cur, ...next } : next))} /> : null}
           {trainer && barn && (
             <div className="sg-stable-summary gx-glass">
               <StatusBadge status={horse.status} label={barn.status || undefined} />

@@ -1182,7 +1182,15 @@ export async function searchCatalog(q: string, signal?: AbortSignal): Promise<Ca
   return found.results;
 }
 
-export type CatalogQuery = { q?: string; name?: string; sire?: string; dam?: string; year?: string };
+export type CatalogQuery = { q?: string; name?: string; sire?: string; dam?: string; year?: string; breed?: string };
+
+/** Catalog search reads TB or QH. Other breed text is still sent so the server can map it. */
+export function catalogSearchBreed(breed: string): string {
+  const known = catalogBreed(breed);
+  if (known === "quarter_horse") return "QH";
+  if (known === "thoroughbred") return "TB";
+  return breed.trim();
+}
 
 /** Name, sire, and dam travel as their own fields. A mashed line matches nothing useful. */
 export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSignal): Promise<CatalogSearchAnswer> {

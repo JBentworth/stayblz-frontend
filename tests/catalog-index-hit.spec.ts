@@ -70,7 +70,7 @@ test("an index hit with an empty catalog page id is kept and opens that hip", as
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/community/horses/${HORSE}`);
   const catalog = page.locator(".sc-catalog-block");
-  await expect(catalog.getByText("No catalog page matched this horse.")).toHaveCount(0);
+  await expect(catalog.getByText("No catalog page found yet")).toHaveCount(0);
   await expect(catalog.getByText("Hip 155")).toBeVisible();
   await expect(catalog.getByText("Omaha Beach × Blenheim Palace").first()).toBeVisible();
   const link = catalog.getByRole("link", { name: "Open catalog page" });

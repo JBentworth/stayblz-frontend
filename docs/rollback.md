@@ -1,5 +1,9 @@
 # Rollback
 
+## Listing writer, public facts, and horse catalog search
+
+Added 2026-12-21 on top of main `3f7dd19906bc7d34a001c4539e6d94ba603600a5`. Listing & Syndicate Writer shows highlights, public facts, Copy, and Not checked. A missing horse is no longer treated as a missing workflow. Horse owners can fill blank public facts. Horse catalog search sends breed. There is no schema. To take it down, revert this pull request. Main before this update is `3f7dd19906bc7d34a001c4539e6d94ba603600a5`.
+
 ## Stayblz Data Results archive
 
 Added 2026-12-21 on top of main `0784d4cbd0984207ed7cc629e13344a31dd850de`. `/stayblz-data` has an Entries | Results switch. Entries keeps the Meetings list from main. Results lists every track for the latest days and opens a track chart. The stored archive view turns on only when `/api/features` sends `resultsArchive` true, which the API sets only if `FEATURE_RESULTS_ARCHIVE` is exactly `on`. A missing flag keeps Results on FormFav meetings. There is no schema. To take it down, revert this pull request. Main before this update is `0784d4cbd0984207ed7cc629e13344a31dd850de`.
