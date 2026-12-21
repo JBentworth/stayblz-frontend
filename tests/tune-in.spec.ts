@@ -160,6 +160,7 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
     await expect(page.getByRole("dialog", { name: "Notifications" }).getByText(`${FOLLOWED} runs in 10 minutes`)).toBeVisible();
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.evaluate(() => window.scrollTo(0, 0));
       if (!(await page.getByRole("dialog", { name: "Notifications" }).isVisible())) {
         await page.getByRole("button", { name: /Notifications/ }).click();
       }
@@ -178,6 +179,22 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
         expect(panelBox && descriptionBox && descriptionBox.y >= panelBox.y + panelBox.height - 1).toBeTruthy();
       }
       await shot(page, "tune-in-notification", width, theme);
+      if (width === 390) {
+        const card = page.locator(".tune-in-card").filter({ hasText: FOLLOWED });
+        const see = card.getByRole("link", { name: "See entries" });
+        await see.evaluate((el) => el.scrollIntoView({ block: "center", inline: "nearest" }));
+        await expect(see).toBeVisible();
+        await expect(card.getByText("9:40 AM MT")).toBeVisible();
+        const bar = page.locator(".gx-tabbar");
+        const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
+        const seeBox = await see.boundingBox();
+        const cardBox = await card.boundingBox();
+        const barBox = await bar.boundingBox();
+        const askBox = await ask.boundingBox();
+        expect(seeBox && barBox && seeBox.y + seeBox.height <= barBox.y + 1).toBeTruthy();
+        expect(cardBox && askBox && (cardBox.x + cardBox.width <= askBox.x + 1 || cardBox.y + cardBox.height <= askBox.y + 1 || askBox.y + askBox.height <= cardBox.y + 1)).toBeTruthy();
+        await shot(page, "tune-in-notification-card", width, theme);
+      }
     }
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Tune in" })).toBeVisible();
@@ -200,6 +217,7 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
     await page.getByRole("button", { name: /Notifications/ }).click();
     await page.getByRole("dialog", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${FOLLOWED} runs in 10 minutes`) }).click();
     await expect(page).toHaveURL(/\/tv\?/);
+    await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
     await settleWatch(page);
     for (const width of WIDTHS) {
       await page.goto(`/tv?live=${CHANNEL_ID}&stream=${CHANNEL_ID}&track=${encodeURIComponent(TRACK)}&race=${RACE_NUMBER}&highlight=${encodeURIComponent(FOLLOWED)}`);
@@ -211,18 +229,30 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
       await page.waitForTimeout(2000);
       await shot(page, "tune-in-watch", width, theme);
       if (width === 390 || width === 768) {
+        await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
         await page.evaluate(() => {
           const main = document.querySelector(".gx-main");
           window.scrollTo(0, document.documentElement.scrollHeight);
           if (main) main.scrollTo(0, main.scrollHeight);
         });
-        const end = page.locator(".gx-footer").or(page.locator(".tvg-live-now")).last();
-        await expect(end).toBeVisible();
+        const privacy = page.getByRole("link", { name: "Privacy" });
+        await expect(privacy).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Live now" })).toBeAttached();
+        await page.getByRole("heading", { name: "Live now" }).scrollIntoViewIfNeeded();
+        await shot(page, "tune-in-watch-live", width, theme);
+        await page.evaluate(() => {
+          const main = document.querySelector(".gx-main");
+          window.scrollTo(0, document.documentElement.scrollHeight);
+          if (main) main.scrollTo(0, main.scrollHeight);
+        });
         const bar = page.locator(".gx-tabbar");
+        const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
         if (await bar.isVisible()) {
-          const endBox = await end.boundingBox();
+          const privacyBox = await privacy.boundingBox();
           const barBox = await bar.boundingBox();
-          expect(endBox && barBox && endBox.y + endBox.height <= barBox.y + 1).toBeTruthy();
+          const askBox = await ask.boundingBox();
+          expect(privacyBox && barBox && privacyBox.y + privacyBox.height <= barBox.y + 1).toBeTruthy();
+          expect(privacyBox && askBox && privacyBox.x + privacyBox.width <= askBox.x + 1).toBeTruthy();
         }
         await shot(page, "tune-in-watch-bottom", width, theme);
       }

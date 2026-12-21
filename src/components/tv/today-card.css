@@ -165,6 +165,9 @@
   .tvg .tvg-today-actions {
     padding-right: 0;
   }
+  .gx-shell:has(.tvg) .gx-footer-links {
+    padding-right: 56px;
+  }
   .gx-shell:has(.tvg) .ai-ask {
     width: 48px;
     min-width: 48px;
