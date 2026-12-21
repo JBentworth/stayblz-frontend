@@ -18,14 +18,18 @@ import {
 import { weekLabel, type WeeklyPicks } from "./picks";
 import {
   DEFAULT_SCOUT_RULES,
+  activeRuleChips,
   applyScoutRules,
   enrichPicksFromApi,
   loosenRule,
+  matchCountLabel,
   readStoredScoutRules,
+  removeScoutRule,
   scoutRulesActive,
   writeStoredScoutRules,
   type RankedPick,
   type ScoutBoard,
+  type ScoutRuleId,
   type ScoutRules,
 } from "./scoutRules";
 
@@ -51,6 +55,7 @@ function countdown(entry: ClaimEntry): string {
 function blankBoard(picks: ClaimEntry[]): ScoutBoard {
   return {
     picks: picks.map((entry) => ({ ...entry, matchType: "exact" as const, missedRules: [] })),
+    nearMisses: [],
     exactCount: picks.length,
     closestCount: 0,
     rulesSummary: [],
@@ -61,10 +66,10 @@ function blankBoard(picks: ClaimEntry[]): ScoutBoard {
 }
 
 function boardFromWeekly(weekly: WeeklyPicks, rules: ScoutRules): ScoutBoard {
-  const pool = weekly.pool.length ? weekly.pool : weekly.picks;
+  const nearMisses = weekly.nearMisses ?? [];
+  const pool = weekly.pool.length ? weekly.pool : [...weekly.picks, ...nearMisses];
   if (!scoutRulesActive(rules)) return blankBoard(weekly.picks.slice(0, 20));
-  // Prefer a larger candidate pool for closest-match backfill when the server did not mark matches.
-  const hasServerMatch = weekly.picks.some((pick) => pick.matchType === "exact" || pick.matchType === "closest");
+  const hasServerMatch = weekly.picks.some((pick) => pick.matchType === "exact" || pick.matchType === "closest") || nearMisses.length > 0;
   if (!hasServerMatch && pool.length) return applyScoutRules(pool, rules, 20);
   return enrichPicksFromApi(
     weekly.picks,
@@ -79,6 +84,7 @@ function boardFromWeekly(weekly: WeeklyPicks, rules: ScoutRules): ScoutBoard {
     },
     pool,
     20,
+    nearMisses,
   );
 }
 
@@ -99,6 +105,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [actionError, setActionError] = useState("");
   const [openNotes, setOpenNotes] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [nearOpen, setNearOpen] = useState(false);
 
   function withPicks(list: WatchItem[] | null): WatchItem[] | null {
     if (!list) return list;
@@ -302,8 +309,26 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   const rows: RankedPick[] = board.picks;
+  const nearMisses: RankedPick[] = board.nearMisses ?? [];
+  const rulesOn = scoutRulesActive(rules);
+  const ruleChips = activeRuleChips(rules);
+  const matchCount = rulesOn ? (board.exactCount ?? rows.length) : rows.length;
   const updated = picks?.updatedAt ? publishedLabel(picks.updatedAt) : "";
   const range = weekLabel(picks);
+
+  function resetRules() {
+    const blank = { ...DEFAULT_SCOUT_RULES, sexes: DEFAULT_SCOUT_RULES.sexes.slice() };
+    setDraft(blank);
+    setNearOpen(false);
+    void commitRules(blank);
+  }
+
+  function dropRule(id: ScoutRuleId) {
+    const next = removeScoutRule(rules, id);
+    setDraft(next);
+    setNearOpen(false);
+    void commitRules(next);
+  }
 
   return (
     <div className="cg-picks">
@@ -333,15 +358,11 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
           open={rulesOpen}
           onOpen={setRulesOpen}
           busy={rulesBusy || loading}
-          hint={tab === "picks" ? board.hint : ""}
+          hint={tab === "picks" && rulesOn && board.mostRestrictiveLabel ? `Relaxing '${board.mostRestrictiveLabel}' opens up more picks.` : ""}
           mostRestrictiveId={board.mostRestrictiveRule}
           mostRestrictiveLabel={board.mostRestrictiveLabel}
           onApply={() => void commitRules(draft)}
-          onReset={() => {
-            const blank = { ...DEFAULT_SCOUT_RULES, sexes: DEFAULT_SCOUT_RULES.sexes.slice() };
-            setDraft(blank);
-            void commitRules(blank);
-          }}
+          onReset={resetRules}
           onLoosen={() => {
             if (!board.mostRestrictiveRule) return;
             const next = loosenRule(rules, board.mostRestrictiveRule);
@@ -436,27 +457,97 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
         <p className="cg-status" role="status">Loading this week's picks…</p>
       ) : error ? (
         <p className="cg-copy" role="alert">{error}</p>
-      ) : rows.length === 0 ? (
-        <section className="cg-empty gx-glass">
-          <h3>No picks published yet</h3>
-          <p className="cg-copy">{picks?.emptyReason || "This week's value picks will appear here once they are published."}</p>
-        </section>
       ) : (
-        <ol className="cg-pick-list">
-          {rows.map((entry, index) => (
-            <li key={entry.id}>
-              <PickCard
-                entry={entry}
-                rank={entry.standoutRank ?? index + 1}
-                watch={watchFor(entry, watch ?? [])}
-                busy={busy === entry.id}
-                matchType={entry.matchType}
-                missedRules={entry.missedRules}
-                onWatch={(on) => void onWatch(entry, on)}
-              />
-            </li>
-          ))}
-        </ol>
+        <>
+          {rulesOn ? (
+            <div className="cg-active-rules gx-glass" aria-label="Active scout rules">
+              <p className="cg-match-count" role="status">{matchCountLabel(matchCount)}</p>
+              <ul className="cg-rule-chips">
+                {ruleChips.map((chip) => (
+                  <li key={chip.id}>
+                    <button
+                      type="button"
+                      className="cg-rule-chip"
+                      aria-label={`Remove ${chip.label}`}
+                      disabled={rulesBusy || loading}
+                      onClick={() => dropRule(chip.id)}
+                    >
+                      <span>{chip.label}</span>
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="cg-scout-reset" disabled={rulesBusy || loading} onClick={resetRules}>
+                Reset
+              </button>
+            </div>
+          ) : null}
+
+          {rows.length === 0 ? (
+            <section className="cg-empty gx-glass">
+              <h3>{rulesOn ? "0 match your rules" : "No picks published yet"}</h3>
+              <p className="cg-copy">
+                {rulesOn
+                  ? "No horse on this week's board matches every Scout Rule. Reset the rules to see the full list."
+                  : picks?.emptyReason || "This week's value picks will appear here once they are published."}
+              </p>
+              {rulesOn ? (
+                <button type="button" className="cg-go" disabled={rulesBusy || loading} onClick={resetRules}>
+                  Reset rules
+                </button>
+              ) : null}
+            </section>
+          ) : (
+            <ol className="cg-pick-list">
+              {rows.map((entry, index) => (
+                <li key={entry.id}>
+                  <PickCard
+                    entry={entry}
+                    rank={entry.standoutRank ?? index + 1}
+                    watch={watchFor(entry, watch ?? [])}
+                    busy={busy === entry.id}
+                    matchType={entry.matchType}
+                    missedRules={entry.missedRules}
+                    onWatch={(on) => void onWatch(entry, on)}
+                  />
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {rulesOn && nearMisses.length ? (
+            <section className="cg-near-misses">
+              <button
+                type="button"
+                className="cg-near-toggle"
+                aria-expanded={nearOpen}
+                onClick={() => setNearOpen((open) => !open)}
+              >
+                {nearOpen
+                  ? `Hide ${nearMisses.length} near miss${nearMisses.length === 1 ? "" : "es"}`
+                  : `Show ${nearMisses.length} near miss${nearMisses.length === 1 ? "" : "es"}`}
+              </button>
+              {nearOpen ? (
+                <ol className="cg-pick-list cg-near-list">
+                  {nearMisses.map((entry, index) => (
+                    <li key={entry.id}>
+                      <PickCard
+                        entry={entry}
+                        rank={entry.standoutRank ?? index + 1}
+                        watch={watchFor(entry, watch ?? [])}
+                        busy={busy === entry.id}
+                        matchType="closest"
+                        missedRules={entry.missedRules}
+                        onWatch={(on) => void onWatch(entry, on)}
+                      />
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+            </section>
+          ) : null}
+        </>
       )}
     </div>
   );

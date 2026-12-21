@@ -3,6 +3,8 @@ import { pooledEntries, type ClaimBoard, type ClaimEntry } from "./parse";
 
 export type WeeklyPicks = {
   picks: ClaimEntry[];
+  /** Rule-breaking closest matches. Empty when the API omits the field or no rules are active. */
+  nearMisses: ClaimEntry[];
   weekStart: string;
   weekEnd: string;
   updatedAt: string;
@@ -60,24 +62,29 @@ export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => C
       : null;
   if (!Array.isArray(list)) return null;
   const picks = list.map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null).slice(0, 20);
+  const nearRaw = obj ? obj.nearMisses ?? obj.near_misses : null;
+  const nearMisses = Array.isArray(nearRaw)
+    ? nearRaw.map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null).slice(0, 20)
+    : [];
   const poolRaw = obj ? obj.pool ?? obj.candidates ?? obj.boardPicks ?? obj.board_picks : null;
   const pool = Array.isArray(poolRaw)
     ? poolRaw.map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null)
     : [];
-  const rules = obj ? record(obj.rules) ?? record(obj.rulesMeta) ?? record(obj.rules_meta) ?? obj : null;
+  const rules = obj ? record(obj.rules) ?? record(obj.rulesMeta) ?? record(obj.rules_meta) ?? record(obj.rulesSummary) ?? record(obj.rules_summary) ?? obj : null;
   return {
     picks,
+    nearMisses,
     weekStart: obj ? text(obj.weekStart ?? obj.week_start ?? obj.from) : "",
     weekEnd: obj ? text(obj.weekEnd ?? obj.week_end ?? obj.to) : "",
-    updatedAt: obj ? text(obj.updatedAt ?? obj.updated_at ?? obj.publishedAt ?? obj.published_at) : "",
+    updatedAt: obj ? text(obj.updatedAt ?? obj.updated_at ?? obj.generatedAt ?? obj.generated_at ?? obj.publishedAt ?? obj.published_at) : "",
     emptyReason: obj ? text(obj.emptyReason ?? obj.empty_reason) : "",
     rulesSummary: textList(obj?.rulesSummary ?? obj?.rules_summary ?? rules?.rulesSummary ?? rules?.summary),
     exactCount: (() => {
-      const n = obj?.exactCount ?? obj?.exact_count ?? rules?.exactCount ?? rules?.exact_count;
+      const n = obj?.exactMatchCount ?? obj?.exact_match_count ?? obj?.exactCount ?? obj?.exact_count ?? rules?.exactMatchCount ?? rules?.exact_match_count ?? rules?.exactCount ?? rules?.exact_count;
       return typeof n === "number" && Number.isFinite(n) ? n : null;
     })(),
     closestCount: (() => {
-      const n = obj?.closestCount ?? obj?.closest_count ?? rules?.closestCount ?? rules?.closest_count;
+      const n = obj?.closestCount ?? obj?.closest_count ?? obj?.nearMissCount ?? rules?.closestMatchCount ?? rules?.closestCount ?? rules?.closest_count;
       return typeof n === "number" && Number.isFinite(n) ? n : null;
     })(),
     mostRestrictiveRule: obj ? text(obj.mostRestrictiveRule ?? obj.most_restrictive_rule ?? rules?.mostRestrictiveRule) : "",
@@ -144,6 +151,21 @@ export function whyPillsFor(entry: ClaimEntry): string[] {
     .slice(0, 4);
 }
 
+function hideZeroSaleCopy(textValue: string): string {
+  return textValue
+    .split(/(?<=[.!?])\s+/)
+    .map((part) => part.trim())
+    .filter((part) => part && !(/\$0(?:\.0+)?\b/.test(part) && /sale|sold|auction/i.test(part)))
+    .join(" ");
+}
+
+/** Capitalize the first letter of each sentence in why-claim prose. */
+export function sentenceCaseProse(textValue: string): string {
+  const cleaned = hideZeroSaleCopy(textValue);
+  if (!cleaned) return "";
+  return cleaned.replace(/(^|[.!?]\s+)([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+}
+
 export function scoutProse(entry: ClaimEntry): string[] {
   const brief = entry.scoutBrief;
   const dam = damRecord(entry);
@@ -162,10 +184,11 @@ export function scoutProse(entry: ClaimEntry): string[] {
   ];
   const seen = new Set<string>();
   return parts.flatMap((part) => {
-    const textValue = part.trim();
+    const textValue = sentenceCaseProse(part);
     if (!textValue || seen.has(textValue)) return [];
-    if (dam && textValue === (entry.firstDamText || entry.damBlackTypeText).trim()) return [];
-    if (own && textValue === entry.ownBlackTypeText.trim()) return [];
+    if (/\$0(?:\.0+)?\b/.test(textValue) && /sale|sold|auction/i.test(textValue)) return [];
+    if (dam && textValue === sentenceCaseProse(entry.firstDamText || entry.damBlackTypeText)) return [];
+    if (own && textValue === sentenceCaseProse(entry.ownBlackTypeText)) return [];
     seen.add(textValue);
     return [textValue];
   });

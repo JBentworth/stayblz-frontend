@@ -96,7 +96,9 @@ export const claimApi = {
     } catch (error) {
       if (!isMissingRoute(error)) throw error;
     }
-    const hasServerMatch = Boolean(parsed?.picks.some((pick) => pick.matchType === "exact" || pick.matchType === "closest"));
+    const hasServerMatch = Boolean(
+      parsed?.picks.some((pick) => pick.matchType === "exact" || pick.matchType === "closest") || parsed?.nearMisses.length,
+    );
     const needsPool = scoutRulesActive(rules) && !hasServerMatch && !(parsed?.pool.length);
     let pool = parsed?.pool ?? [];
     if (!parsed || needsPool) {
@@ -108,6 +110,7 @@ export const claimApi = {
           if (!parsed) {
             return {
               picks: ranked.slice(0, limit),
+              nearMisses: [],
               weekStart: "",
               weekEnd: "",
               updatedAt: "",
@@ -127,7 +130,12 @@ export const claimApi = {
       }
     }
     if (!parsed) return null;
-    return { ...parsed, picks: parsed.picks.slice(0, limit), pool: pool.length ? pool : parsed.picks };
+    return {
+      ...parsed,
+      picks: parsed.picks.slice(0, limit),
+      nearMisses: parsed.nearMisses.slice(0, limit),
+      pool: pool.length ? pool : parsed.picks,
+    };
   },
   preferences: async (): Promise<ScoutRules | null> => {
     try {
