@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AI_OVERAGE, AI_PRICE, parseResult, parseStatus, parseUsage, paymentRequired, priceLabel } from "../src/ai/contract.ts";
+import { AI_OVERAGE, AI_PRICE, isMissingRoute, parseResult, parseStatus, parseUsage, paymentRequired, priceLabel } from "../src/ai/contract.ts";
+import { defaultPublicFactPicks, parsePublicFacts } from "../src/horses/publicFactsParse.ts";
 import { humanizeAiLabel } from "../src/ai/labels.ts";
 import { cleanMatchMares } from "../src/ai/matchMares.ts";
 
@@ -96,6 +97,74 @@ test("run usage reads creditsUsed so the meter keeps a real count", () => {
   assert.deepEqual(history?.features.map((row) => row.label), ["Note-to-Invoice", "Sale Hip Scout", "Barn Copilot", "Stallion Match"]);
   const status = parseStatus({ creditsUsed: 13, creditsRemaining: 87, includedRuns: 100, overageRuns: 0 });
   assert.equal(status?.usage?.used, 13);
+});
+
+test("a missing workflow is 501 or route_not_found, not every 404", () => {
+  assert.equal(isMissingRoute({ status: 501 }), true);
+  assert.equal(isMissingRoute({ status: 404, code: "route_not_found" }), true);
+  assert.equal(isMissingRoute({ status: 404, details: { code: "route_not_found" } }), true);
+  assert.equal(isMissingRoute({ status: 404, code: "horse_not_found" }), false);
+  assert.equal(isMissingRoute({ status: 404 }), false);
+});
+
+test("a listing draft keeps highlights, public facts, and notChecked", () => {
+  const result = parseResult({
+    title: "Sale listing",
+    body: "A bay mare with two wins.",
+    highlights: ["Two wins on file"],
+    facts: [{ label: "Sire", value: "Into Mischief", source: "Equibase" }],
+    sources: ["Equibase"],
+    notChecked: ["vet"],
+  });
+  assert.ok(result);
+  assert.equal(result.summary, "A bay mare with two wins.");
+  assert.deepEqual(result.highlights, ["Two wins on file"]);
+  assert.equal(result.facts[0]?.value, "Into Mischief");
+  assert.equal(result.facts[0]?.source, "Equibase");
+  assert.deepEqual(result.warnings, ["Vet"]);
+});
+
+test("public facts preselect blank fields and leave filled fields off", () => {
+  const horse = {
+    id: "h1",
+    ownerId: "o1",
+    name: "Sample Mare",
+    breed: "Thoroughbred",
+    sex: "" as const,
+    foaledYear: null,
+    color: "",
+    sire: "Into Mischief",
+    dam: "",
+    status: "racing" as const,
+    trainer: "",
+    location: "",
+    description: "",
+    coverImageId: null,
+    stats: { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: null, lastRace: null },
+    mine: true,
+    createdAt: "",
+    updatedAt: "",
+    images: [],
+    records: [],
+    owner: { id: "o1", name: "Owner", headline: "", isFollowing: false, me: true },
+  };
+  const answer = parsePublicFacts(
+    {
+      facts: [
+        { field: "sire", label: "Sire", value: "Into Mischief", source: "Equibase" },
+        { field: "dam", label: "Dam", value: "Leslie's Lady", source: "Equibase" },
+        { field: "foalYear", value: 2018, source: "Catalog" },
+      ],
+      raceRecords: [{ raceDate: "2024-06-01", track: "Churchill Downs", raceName: "Allowance", source: "Chart" }],
+    },
+    horse,
+  );
+  assert.equal(answer.fields.find((row) => row.field === "sire")?.blank, false);
+  assert.equal(answer.fields.find((row) => row.field === "dam")?.blank, true);
+  const picks = defaultPublicFactPicks(answer, horse);
+  assert.equal(picks[answer.fields.find((row) => row.field === "sire")!.id], false);
+  assert.equal(picks[answer.fields.find((row) => row.field === "dam")!.id], true);
+  assert.equal(answer.records.length, 1);
 });
 
 test("stallion match mares drop Pending and keep one row per name", () => {

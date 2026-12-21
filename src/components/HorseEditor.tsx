@@ -4,6 +4,7 @@ import Modal from "./Modal";
 import { useStableApi, useWorkspace, type Teammate } from "../workspace";
 import type { InventoryItem, TrackedHorse } from "../types";
 import { zoneDateInput } from "../appTime";
+import PublicFactsFillLoader from "../horses/PublicFactsFillLoader";
 
 type ClientMode = "name" | "member";
 type Members = { status: "idle" | "loading" | "ready" | "error"; list: Teammate[]; error: string };
@@ -145,6 +146,7 @@ export default function HorseEditor({
           {mode ? "Update tracking" : item ? "Edit horse" : "Add a horse"}
         </h2>
         <p>Saved to {active?.name}. Stable members can view these records.</p>
+        {item?.ownerHorseId ? <PublicFactsFillLoader horseId={item.ownerHorseId} /> : null}
         <div className="horse-editor-fields">
           {Object.entries(values)
             .filter(([key]) => key !== "clientUserId" && (key !== "clientName" || values.ownership === "client"))

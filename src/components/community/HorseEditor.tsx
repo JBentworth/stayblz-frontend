@@ -29,6 +29,7 @@ import { usDistance } from "../stayblz-data/usDistance";
 import { zoneDateInput, fmtDay } from "../../appTime";
 import { horseFieldDomId } from "./horseField";
 import FoalingStatePicker from "./FoalingStatePicker";
+import PublicFactsFill from "../../horses/PublicFactsFill";
 
 type Tab = "details" | "photos" | "records" | "owners";
 
@@ -462,6 +463,17 @@ function DetailsForm({
   const breedLocked = locked || papersLocked;
   return (
     <form className="cm-ed-form" onSubmit={submit} noValidate>
+      {horse?.mine ? (
+        <PublicFactsFill
+          horse={horse}
+          onSaved={(saved) => {
+            const next = toInput(saved);
+            setBase(next);
+            setF(next);
+            onSaved(saved, false);
+          }}
+        />
+      ) : null}
       {locked && (
         <p className="cm-muted cm-ed-locked" role="note">
           Linked to race data ({horse!.raceData!.name}): breed, year foaled, sex, sire, dam and trainer update from it.

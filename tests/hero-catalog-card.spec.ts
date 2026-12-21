@@ -122,12 +122,13 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
     ["Blenheim Palace", "Perfect Pitch", "Practical Joke"],
     ["Perfect Practice", "Golden Boi", "Jess Mas"],
   )).toEqual(["Perfect Pitch"]);
-  await expect(catalog.getByText("No catalog page matched this horse.")).toBeVisible();
+  await expect(catalog.getByText("No catalog page found yet")).toBeVisible();
   const asked = new URL(catalogUrl);
   expect(asked.searchParams.get("name")).toBe("Perfect Practice");
   expect(asked.searchParams.get("sire")).toBe("Golden Boi");
   expect(asked.searchParams.get("dam")).toBe("Jess Mas");
   expect(asked.searchParams.get("year")).toBe("2019");
+  expect(asked.searchParams.get("breed")).toBe("QH");
   expect(asked.searchParams.get("q")).toBeNull();
   await expect(catalog.getByRole("button", { name: "Blenheim Palace" })).toHaveCount(0);
   await expect(catalog.getByRole("button", { name: "Perfect Pitch" })).toHaveCount(0);

@@ -11,6 +11,7 @@ import {
   catalogHousesForBreed,
   catalogMatchTitle,
   catalogNamesSelf,
+  catalogSearchBreed,
   confirmCatalogHip,
   dollars,
   followCatalogSearch,
@@ -161,7 +162,7 @@ function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: s
     setTrouble(false);
     setAlerted("");
     try {
-      await followCatalogSearch({ ...next, year }, signal, (found) => {
+      await followCatalogSearch({ ...next, year, breed: catalogSearchBreed(breed) }, signal, (found) => {
         if (signal?.aborted) return;
         const waiting = found.resolveStatus === "pending" || found.resolveStatus === "error";
         setChecking(waiting);
@@ -186,7 +187,7 @@ function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: s
     return () => controller.abort();
     // Looks up this horse as soon as the profile shows the card.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, sire, dam, year]);
+  }, [name, sire, dam, year, breed]);
 
   async function watch() {
     const q = (manual ? draftName : name).trim() || [sire, dam].filter(Boolean).join(" x ");
@@ -232,7 +233,8 @@ function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: s
       )}
       {hits && !best && !busy && !checking && !trouble && (
         <div className="sc-find-empty">
-          <p>No catalog page matched this horse.</p>
+          <p>No catalog page found yet</p>
+          <p>Stayblz hasn't matched a sale catalog page for this horse. Open a sale company's catalogs, or ask to be told when a page shows up.</p>
           {!qhCatalogs && catalogBreed(breed) === "quarter_horse" && (
             <p>Quarter Horse catalog pages aren't available. These open the sale company's site.</p>
           )}

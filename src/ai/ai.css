@@ -92,6 +92,43 @@
   gap: 10px;
 }
 .ai-status { margin: 0; color: var(--gx-muted); overflow-wrap: anywhere; }
+.ai-highlights,
+.ai-facts {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ai-fact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ai-fact-list li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--gx-surface-strong) 70%, transparent);
+}
+.ai-fact-list strong {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ai-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.ai-pill.ai-source {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-weight: 650;
+}
 .ai-alert { margin: 0; color: var(--gx-danger); overflow-wrap: anywhere; }
 .ai-pill {
   display: inline-flex;
