@@ -2,7 +2,7 @@
 
 ## Stayblz TV multi-track Today's card
 
-Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`, then brought up to main `66b502eda26e79456edd4847aa6167cd019b3ed5`. Stayblz TV lists entries under the video with track and date. A multi-track channel label does not hide other tracks the broadcast can show, including Oaklawn Park. When the covered tracks cannot be told from the channel label, title, or description, the page lists that day's meetings. A search box and track chips show one track's full race card at a time. Each runner card shows stored age, sex, and post position, and the post time matches Race detail. The featured player and an ended broadcast keep those entries. The horse popup Close fix from main stays in place. There is no schema. To take it down, revert this update. Main before this update is `66b502eda26e79456edd4847aa6167cd019b3ed5`.
+Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`, then brought up to main `f0d584c244fb2d0344dd0d37fbf03a0827401eb8`. Stayblz TV lists entries under the video with track and date. A multi-track channel label does not hide other tracks the broadcast can show, including Oaklawn Park. When the covered tracks cannot be told from the channel label, title, or description, the page lists that day's meetings. A search box and track chips show one track's full race card at a time. Each runner card shows stored age, sex, and post position, and the post time matches Race detail. The featured player and an ended broadcast keep those entries. The horse popup Close fix and text alert settings from main stay in place. There is no schema. To take it down, revert this update. Main before this update is `f0d584c244fb2d0344dd0d37fbf03a0827401eb8`.
 
 ## Horse popup Close below the iPhone status bar
 
@@ -340,7 +340,7 @@ To roll back, deploy the previous website. The horse list and the old profile re
 
 ## Texting
 
-Texting stays hidden unless `GET /api/features` sends `sms: true`. The API sends that only when `FEATURE_SMS` is exactly `on`. The barn office then shows the texting number, or that none is assigned, and the Stayblz per-segment price. Turning the flag off hides the buttons. Saved messages stay in the API database.
+Texting stays hidden unless `GET /api/features` sends `sms: true`. The API sends that only when `FEATURE_SMS` is exactly `on`. The barn office then shows the texting number, or that none is assigned, and the Stayblz per-segment price. Account → Notifications then shows Text message: a mobile number, the consent line, and an on/off switch. Racing alert settings say those alerts can also arrive by text. Turning the flag off hides those controls. Saved messages and member numbers stay in the API database. The member text-alert routes are in `docs/sms-alerts.md`. This website never sends a text from the settings page.
 
 ## Collections assistant
 
