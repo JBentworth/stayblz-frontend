@@ -444,7 +444,7 @@ function TrackEntries({
             <div className="tvg-today-race">
               <strong>{selected.name || detail?.form?.raceName || `Race ${raceNo}`}</strong>
               <p className="tvg-today-meta sd-num">
-                {[clock(selected.startTime ?? detail?.form?.startTime ?? null), usDistance(selected.distance ?? detail?.form?.distance ?? null), selected.raceClass || detail?.form?.raceClass, detail?.form?.condition]
+                {[clock(detail?.form?.startTime ?? selected.startTime ?? null), usDistance(detail?.form?.distance ?? selected.distance ?? null), detail?.form?.raceClass || selected.raceClass, detail?.form?.condition]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
@@ -463,6 +463,8 @@ function TrackEntries({
                   const connections = [card.jockey || runner.jockey, card.trainer || runner.trainer].filter(Boolean).join(" · ");
                   const ml = morningLineLabel(card.odds);
                   const form = card.form || runner.form;
+                  const ageSex = card.age && card.sex ? `${card.age}${card.sex.slice(0, 1)}` : [card.age, card.sex].filter(Boolean).join(" ");
+                  const facts = [ageSex, card.post ? `PP ${card.post}` : ""].filter(Boolean).join(" · ");
                   const place = detail?.results?.placings?.find(
                     (row) => (card.number != null && row.number === card.number) || (name && row.name === name),
                   )?.position;
@@ -511,6 +513,7 @@ function TrackEntries({
                         )}
                         {line ? <small>{line}</small> : null}
                         {connections ? <small>{connections}</small> : null}
+                        {facts ? <small className="sd-num">{facts}</small> : null}
                         <small className="sd-num">{[ml !== "—" ? `ML ${ml}` : "", form ? `Form ${form}` : ""].filter(Boolean).join(" · ")}</small>
                         {runner.scratched ? <span className="sd-pill is-off">Scratched</span> : null}
                       </div>

@@ -58,9 +58,12 @@
 
 /* Detail dialogs */
 .modal.sd-modal { position: relative; max-width: 820px; background: var(--gx-surface-solid, var(--surface)); color: var(--gx-text); border: 1px solid var(--gx-border); }
+.modal-overlay:has(.sd-modal) {
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+}
 .sd-modal-body { display: flex; flex-direction: column; gap: 12px; padding: 22px; }
 .sd-modal-body h3 { margin: 8px 0 0; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gx-muted); }
-.sd-detail-head { display: flex; flex-direction: column; gap: 6px; padding-right: 40px; }
+.sd-detail-head { display: flex; flex-direction: column; gap: 6px; padding-right: 56px; }
 .sd-detail-head h2 { margin: 0; font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
 .sd-horse-head { flex-direction: row; align-items: center; gap: 14px; }
 .sd-horse-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

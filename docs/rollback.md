@@ -2,7 +2,11 @@
 
 ## Stayblz TV multi-track Today's card
 
-Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`, then brought up to main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. Stayblz TV lists entries under the video with track and date. A multi-track channel label does not hide other tracks the broadcast can show, including Oaklawn Park. When the covered tracks cannot be told from the channel label, title, or description, the page lists that day's meetings. A search box and track chips show one track's full race card at a time. The featured player and an ended broadcast keep those entries. Claim Game pick cards from main stay in place. There is no schema. To take it down, revert this update. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
+Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`, then brought up to main `66b502eda26e79456edd4847aa6167cd019b3ed5`. Stayblz TV lists entries under the video with track and date. A multi-track channel label does not hide other tracks the broadcast can show, including Oaklawn Park. When the covered tracks cannot be told from the channel label, title, or description, the page lists that day's meetings. A search box and track chips show one track's full race card at a time. Each runner card shows stored age, sex, and post position, and the post time matches Race detail. The featured player and an ended broadcast keep those entries. The horse popup Close fix from main stays in place. There is no schema. To take it down, revert this update. Main before this update is `66b502eda26e79456edd4847aa6167cd019b3ed5`.
+
+## Horse popup Close below the iPhone status bar
+
+Added 2026-12-21 on top of main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. The race-data horse popup Close button is 44px, sits below the iPhone status bar, and stays reachable while the popup scrolls. Stayblz Data race and stats dialogs and Inventory horse details use the same Close control. Backdrop tap and Escape still close the popup. There is no schema and no feature flag. To take it down, revert this pull request. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
 
 ## Claim Game long claim badge layout
 

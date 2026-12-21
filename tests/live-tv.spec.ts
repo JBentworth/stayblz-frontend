@@ -134,7 +134,7 @@ const raceDetail = (race: string) => ({
     claimingPrice: race === "2" ? null : 16000,
     numberOfRunners: 2,
     runners: [
-      { number: 1, name: "First Runner", jockey: "A. Rider", trainer: "B. Trainer", sire: "Sire One", dam: "Dam One", form: "1-2-3", mlOdds: "5-2", scratched: false, badges: [{ label: "Blinkers", sentiment: null, detail: null }] },
+      { number: 1, name: "First Runner", jockey: "A. Rider", trainer: "B. Trainer", sire: "Sire One", dam: "Dam One", age: 2, sex: "Gelding", barrier: 1, form: "1-2-3", mlOdds: "5-2", scratched: false, badges: [{ label: "Blinkers", sentiment: null, detail: null }] },
       { number: 2, name: "Second Runner", jockey: "C. Rider", trainer: "D. Trainer", sire: "Sire Two", dam: "Dam Two", form: "4-5", mlOdds: "8-1", scratched: false, badges: [] },
     ],
   },
@@ -216,6 +216,8 @@ test("Entries track cards show Live TV in the header without toggling the card",
   const cardPanel = page.locator(".tvg-today");
   await expect(cardPanel.getByRole("button", { name: "First Runner" })).toBeVisible();
   await expect(cardPanel).toContainText("Sire One × Dam One");
+  await expect(cardPanel).toContainText("2G");
+  await expect(cardPanel).toContainText("PP 1");
   await cardPanel.getByRole("tab", { name: "Race 2" }).click();
   await expect(cardPanel.locator(".tvg-today-race")).toContainText("Allowance");
 });
