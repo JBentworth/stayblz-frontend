@@ -1,5 +1,5 @@
 import type { Race, Surface } from "./types";
-import { zoneDateInput } from "../../appTime";
+import { zoneDateInput, APP_LOCALE } from "../../appTime";
 
 export const surfaceLabels: Record<Surface, string> = {
   dirt: "Dirt",
@@ -52,7 +52,7 @@ export const isISODate = (value: string | null): value is string =>
   !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T12:00:00Z"));
 
 export function dateLabel(iso: string, style: "long" | "short" = "long") {
-  return new Date(iso + "T12:00:00Z").toLocaleDateString(undefined, {
+  return new Date(iso + "T12:00:00Z").toLocaleDateString(APP_LOCALE, {
     timeZone: "UTC",
     weekday: style === "long" ? "long" : "short",
     day: "numeric",

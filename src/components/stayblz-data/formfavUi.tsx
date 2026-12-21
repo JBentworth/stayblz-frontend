@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { dateLabel } from "../racing/format";
 import type { Country, IndexCode, OlderHorse, PersonRow, RaceCode, StatRow, Zone } from "./formfavApi";
-import { fmtTime } from "../../appTime";
+import { fmtDateTime, fmtTime, zoneAbbr } from "../../appTime";
 
 /** Shared pieces of Stayblz Data → FormFav: filter options, formatting, on/off toggles and small tables. */
 
@@ -38,7 +38,7 @@ export function savedRacingWarns(data: { saved?: boolean; stale?: boolean } | nu
 export function savedRacingNote(data: { saved?: boolean; stale?: boolean; savedAt?: string | null } | null | undefined) {
   if (!data?.saved && !data?.stale) return null;
   const when = data.savedAt ? new Date(data.savedAt) : null;
-  const label = when && !Number.isNaN(when.getTime()) ? when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : null;
+  const label = when && !Number.isNaN(when.getTime()) ? `${fmtDateTime(when)} ${zoneAbbr(when)}` : null;
   if (data.saved && !data.stale) {
     return label ? `Showing racing data saved at ${label}.` : "Showing racing data Stayblz already saved.";
   }

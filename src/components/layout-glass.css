@@ -871,7 +871,8 @@ html[data-theme="dark"] .gx-layer,
   min-height: 44px;
   display: inline-flex;
   align-items: center;
-  color: var(--gx-accent-ink, var(--gx-text));
+  /* Not --gx-accent-ink: that is the text colour on top of a green button (white in the light theme). */
+  color: color-mix(in srgb, var(--gx-accent) 72%, var(--gx-text));
   font-size: 0.84rem;
   font-weight: 650;
   letter-spacing: normal;
@@ -1169,7 +1170,6 @@ html[data-theme="dark"] .gx-layer,
   font-size: 0.82rem;
 }
 .gx-nav-sub .gx-nav-icon { width: 28px; height: 28px; }
-.is-collapsed .gx-sidebar .gx-nav-sub { display: none; }
 .gx-side-bottom { display: grid; gap: 4px; }
 .gx-pill {
   display: inline-flex;
@@ -1236,7 +1236,8 @@ html[data-theme="dark"] .gx-layer,
 @media (max-width: 1200px) {
   .gx-shell:not(.is-collapsed) { --gx-side-w: 236px; }
   .gx-account { padding-right: 4px; }
-  .gx-account-text { display: none; }
+  /* Header only: the phone menu's account card keeps the name. */
+  .gx-header .gx-account-text { display: none; }
   .gx-version { display: none; }
 }
 

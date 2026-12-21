@@ -534,7 +534,7 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
   };
   await asUser(
     { id: "qa", displayName: "QA", role: "member", teamTasks: true },
-    ["Admin", "Team tasks"],
+    ["Team", "Team tasks"],
   );
   await asUser(
     { id: "admin", displayName: "Admin", role: "admin", platformRole: "admin" },
