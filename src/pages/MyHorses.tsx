@@ -118,6 +118,7 @@ export default function MyHorses() {
       <AccountHeader title="My horses" intro="Your horse inventory: profiles, photos and race records, shared the way you choose." />
       <p className="cm-related">
         <Link to="/my-racing">Virtual Stayblz &amp; notes</Link>
+        {flags.stallRentals && <Link to="/stall-rentals">Stall rentals</Link>}
       </p>
 
       <section className="cm-summary gx-glass">

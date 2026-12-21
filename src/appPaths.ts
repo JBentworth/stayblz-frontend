@@ -42,6 +42,7 @@ const prefixes = [
   "/claim-game",
   "/ai",
   "/notifications",
+  "/stall-rentals",
 ];
 
 export const isAppPath = (pathname: string) =>

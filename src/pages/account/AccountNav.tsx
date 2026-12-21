@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import SectionNav from "../../components/SectionNav";
 import { useAuth } from "../../auth";
 import { roleLabel } from "../../components/account/roles";
+import { useFeatures } from "../../features/flags";
 import "../../components/account/account.css";
 
 const links = [
@@ -14,6 +15,7 @@ const links = [
 /** Shared heading and section bar for the three account pages. */
 export default function AccountHeader({ title, intro }: { title: string; intro: string }) {
   const { user } = useAuth();
+  const stallRentals = useFeatures().stallRentals;
   return (
     <>
       <header className="page-head">
@@ -28,6 +30,7 @@ export default function AccountHeader({ title, intro }: { title: string; intro: 
       <SectionNav label="Account sections" links={links} />
       <p className="acct-related">
         <Link to="/billing">Billing</Link>
+        {stallRentals && <Link to="/stall-rentals">Stall rentals</Link>}
         <Link to="/updates">Updates</Link>
         <Link to="/faq">Help &amp; FAQ</Link>
       </p>

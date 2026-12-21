@@ -1129,7 +1129,8 @@ html[data-theme="dark"] .gx-layer,
   color: var(--gx-warn);
   background: color-mix(in srgb, var(--gx-warn) 12%, transparent);
 }
-.gx-footer-links { display: flex; flex-wrap: wrap; gap: 4px; }
+.gx-footer-links { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; min-width: 0; }
+.gx-footer-links a { white-space: nowrap; }
 .gx-footer-links a {
   display: inline-flex;
   align-items: center;
