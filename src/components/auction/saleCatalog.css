@@ -1642,6 +1642,15 @@ a.sc-entry-name {
   text-decoration: none;
   vertical-align: super;
 }
+.sc-built .sc-trust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  margin: 10px 0 0;
+  color: #333;
+  font-size: 11px;
+  line-height: 1.35;
+}
 .sc-built .sc-sheet-note {
   margin: 8px 0 10px;
   padding: 10px 12px;

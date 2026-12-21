@@ -151,7 +151,8 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       await expect(sheet.getByText("black type from all-caps names; no font weight in the file")).toHaveCount(0);
       const payload = pages[horse.id] as { note?: string; page?: { note?: string } };
       const pageNote = (payload.page?.note || payload.note || "").trim();
-      if (pageNote) await expect(sheet.getByText(pageNote).first()).toBeVisible();
+      const shownNote = pageNote.replace(/,?\s*see official catalog\.?/gi, ".").replace(/\.\./g, ".").trim();
+      if (shownNote) await expect(sheet.getByText(shownNote).first()).toBeVisible();
       const sourceText = await sheet.locator(".sc-sources").innerText();
       expect(sourceText).not.toMatch(/\d{4}-\d{2}-\d{2}/);
       const sourceLinks = sheet.locator(".sc-sources a");

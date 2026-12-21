@@ -1,5 +1,9 @@
 # Rollback
 
+## Built catalog sibling pages and confidence
+
+Added 2026-12-21 on `cursor/horse-catalog-page-6d98`. A built-catalog search shows the horse's own page, or a page rebuilt from a sibling that shares the dam or sire. Misses, conflicts, and withheld pages stay in the app and do not list official catalogs. Every built page includes "Verify this information at your own risk." Medium or Low confidence shows when the page is not a checked own page. There is no schema in this app. To take this down, revert the frontend change. Name-only sibling rebuilds also need the API flag `FEATURE_CATALOG_SIRE_DAM_BLOCKS` exactly `on`.
+
 ## Horse catalog pedigree page
 
 Added 2026-12-20 on top of main `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`, then merged with main `9db2c52ec0c601f09863f2157b61c0caf8efa225`, `42292a04533548419672c106892c6f75db3bcd7f`, `5007bceea0ec374e07a1257b330803ee0485073e`, and `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. Horse profiles show a frosted Catalog Page button only when `/api/features` sends `catalogAnyHorse` on. `GET /api/horses/:horseId/catalog-page` reports whether a saved sales-catalog pedigree page is on file. If it is not, tapping the button calls `POST /api/horses/:horseId/catalog-page` and attaches the generated page. The sheet reuses the printed catalog page renderer and prints as a black-ink catalog pedigree. Refresh posts `{ refresh: true }`. Public horse past races, the fuller Stayblz TV runner profile, Stayblz TV Cast, Hip Detail Analyze, and the Virtual Stayblz entered-next dossier from main stay in place. There is no schema in this app. To hide the button, leave `FEATURE_CATALOG_ANY_HORSE` off. To take the page down, revert this pull request. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.

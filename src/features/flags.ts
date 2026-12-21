@@ -27,6 +27,8 @@ export type FeatureFlags = {
   catalogAnyHorse: boolean;
   /** Quarter Horse sale catalogs. A missing key stays off. */
   qhCatalogs: boolean;
+  /** Name-only sibling catalog pages. On only when /api/features sends true or "on". */
+  catalogSireDamBlocks: boolean;
   aiMarkings: boolean;
   filingWizard: boolean;
   /** Nominations calendar. On only when /api/features says true or "on". A missing key stays off. */
@@ -73,6 +75,7 @@ const OFF: FeatureFlags = {
   catalogPaywall: false,
   catalogAnyHorse: false,
   qhCatalogs: false,
+  catalogSireDamBlocks: false,
   aiMarkings: false,
   filingWizard: false,
   nominationsCalendar: false,
@@ -129,6 +132,10 @@ function readFlags(body: unknown): FeatureFlags {
   next.qhCatalogs =
     flagOn(source.qhCatalogs) ||
     flagOn(source.FEATURE_QH_CATALOGS);
+  next.catalogSireDamBlocks =
+    source.catalogSireDamBlocks === true ||
+    source.catalogSireDamBlocks === "on" ||
+    source.FEATURE_CATALOG_SIRE_DAM_BLOCKS === "on";
   next.nominationsCalendar =
     source.nominationsCalendar === true ||
     source.nominationsCalendar === "on" ||

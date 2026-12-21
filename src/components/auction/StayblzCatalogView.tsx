@@ -5,7 +5,7 @@ import Brand from "../Brand";
 import CatalogLanding from "./CatalogLanding";
 import HorseChooser from "./HorseChooser";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { catalogCompanyFromUrl, loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import { CATALOG_RISK_NOTE, catalogCompanyFromUrl, catalogConfidence, loadBuiltCatalog, readProvenance, siblingCatalogLabel, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -206,26 +206,6 @@ function SectionProvenance({ section, links = true }: { section: StayblzBuiltPag
   );
 }
 
-function OfficialActions({ built, allPrimary = false }: { built: StayblzBuiltPage; allPrimary?: boolean }) {
-  const links = officialCatalogLinks(built);
-  if (!links.length) {
-    return (
-      <div className="sc-official">
-        {THOROUGHBRED_HOUSES.map((sale) => (
-          <a key={sale.name} className="sc-tap" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className="sc-official">
-      {links.map((link, index) => (
-        <a key={link.url} className={allPrimary || index === 0 ? "sc-tap" : "sc-tap is-quiet"} href={link.url} target="_blank" rel="noreferrer">{officialLinkLabel(link)}</a>
-      ))}
-    </div>
-  );
-}
-
 /** Catalog date for a source line. A fetch time is not a catalog date. */
 function catalogDateText(value: string): string {
   const raw = value.trim();
@@ -252,6 +232,16 @@ function saleBit(value: string | undefined): string {
   return text;
 }
 
+function CatalogTrust({ built }: { built: StayblzBuiltPage }) {
+  const score = catalogConfidence(built);
+  return (
+    <p className="sc-trust">
+      {score.level !== "High" ? <span data-confidence={score.level}>Confidence {score.level}. {score.reason}</span> : null}
+      <span data-risk="true">{CATALOG_RISK_NOTE}</span>
+    </p>
+  );
+}
+
 function sheetBarn(built: StayblzBuiltPage): string {
   const bag = built as StayblzBuiltPage & { barn?: string; header: StayblzBuiltPage["header"] & { barn?: string } };
   const sale = built.sales[0] as (StayblzBuiltPage["sales"][number] & { barn?: string }) | undefined;
@@ -264,7 +254,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
   const found = built.identity === "exact";
   const status = built.status === "blocked" || built.status === "emphasis-unknown" ? built.status : built.emphasisKnown === false ? "emphasis-unknown" : "ok";
   const plain = status === "emphasis-unknown";
-  const sheetNote = built.note.replace(/\s*\b\d{4}-\d{2}-\d{2}T[0-9:.Z+-]*/g, " ").replace(/\s+/g, " ").trim();
+  const sheetNote = built.note.replace(/\s*\b\d{4}-\d{2}-\d{2}T[0-9:.Z+-]*/g, " ").replace(/,?\s*see official catalog\.?/gi, ".").replace(/\s+/g, " ").replace(/\.\./g, ".").trim();
   const sale = built.sales[0];
   const hip = sale?.hip ?? "";
   const ownNames = [built.header.name, built.title].map((name) => name.trim().toLowerCase()).filter(Boolean);
@@ -328,8 +318,8 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
             </header>
             <section className="sc-withheld" aria-labelledby="sc-withheld-title">
               <h2 id="sc-withheld-title">This page can't be shown accurately</h2>
-              <p>{sheetNote || "The pedigree is withheld. The official catalog is the place to read this horse."}</p>
-              {links ? <OfficialActions built={built} allPrimary /> : null}
+              <p>{sheetNote || "Stayblz could not build this catalog page."}</p>
+              <CatalogTrust built={built} />
             </section>
           </div>
         </div>
@@ -388,7 +378,7 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
             </div>
           </header>
           {!bookSheet && sheetNote ? <p className="sc-sheet-note" data-note="true">{sheetNote}</p> : null}
-          {plain && links ? <OfficialActions built={built} /> : null}
+          {siblingCatalogLabel(built) && !sheetNote.includes(siblingCatalogLabel(built)) ? <p className="sc-sheet-note" data-sibling="true">{siblingCatalogLabel(built)}</p> : null}
           {!found && <p className="sc-suggest-flag">Suggested match · Not verified</p>}
           {idLine && !(pedigreeNamed && printed.length) ? <p className="sc-built-id">{idLine}</p> : null}
           {!pedigreeNamed && (fallbackSire || fallbackDam) ? (
@@ -473,9 +463,10 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
             sale={provenance.sale || sale?.sale}
             hip={provenance.hip || hip}
             sourceDate={sheetCatalogDate(built)}
-            url={links ? sourceUrl : ""}
+            url=""
             separator={bookLine ? " - " : " · "}
           />
+          <CatalogTrust built={built} />
           <section id="catalog-sources" className="sc-sources">
             <h2>Sources</h2>
             <ol>
@@ -506,7 +497,6 @@ export function StayblzCatalogSheet({ built, sire = "", dam = "", links = true, 
             return (
               <p key={`${row.hip}-${row.sale}-${row.sourceUrl}`}>
                 {bits.join(" · ")}
-                {links && row.sourceUrl ? <>{bits.length ? " · " : ""}<a className="sc-hit" href={row.sourceUrl} target="_blank" rel="noreferrer">Source</a></> : null}
               </p>
             );
           })}
@@ -610,20 +600,15 @@ export default function StayblzCatalogRoute() {
 
   return (
     <div className="sc-page sc-built-page">
-      {built ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} /> : choose.length ? (
+      {built ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} links={false} /> : choose.length ? (
         <HorseChooser name={name} choices={choose} from={from} />
       ) : error ? (
         <CatalogGiveUp message={error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : missing ? (
         <section className="sc-lookup gx-glass">
           <h1>Sale catalog</h1>
-          <p>That catalog page isn't on file.</p>
+          <p>Stayblz could not build this catalog page.</p>
           <Link className="sc-tap" to="/auction/catalog/built">Search catalog pages</Link>
-          <div className="sc-official">
-            {THOROUGHBRED_HOUSES.map((sale) => (
-              <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
-            ))}
-          </div>
         </section>
       ) : (
         <CatalogWait slow={slow} detail={name ? `Looking up ${name}.` : ""} />

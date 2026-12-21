@@ -229,7 +229,7 @@ test("the notification note pads the page by the space it covers", async ({ page
     expect(covered.pad).toBeGreaterThanOrEqual(covered.need - 1);
     const clear = await page.evaluate(() => {
       const host = document.getElementById("corner-notes");
-      const last = document.querySelector(".sc-home-houses");
+      const last = document.querySelector(".sc-home-recent") || document.querySelector(".sc-home");
       const scroller = document.scrollingElement;
       if (!host || !last || !scroller) return false;
       scroller.scrollTop = scroller.scrollHeight;

@@ -223,6 +223,7 @@ test("a horse profile generates, opens, refreshes, and prints a saved catalog pa
   await expect(sheet.getByText("Breeders' Cup nominated.")).toBeVisible();
   await expect(sheet.getByText("KTDF.")).toBeVisible();
   await expect(sheet.getByText("Fasig-Tipton - Kentucky October Yearlings - Hip 98 - Oct 26, 2020")).toBeVisible();
+  await expect(sheet.getByText("Verify this information at your own risk.")).toBeVisible();
   await expect(sheet.locator(".sc-section-prov").first()).toBeHidden();
   await expect(sheet.locator("sup").first()).toBeHidden();
   await expect(sheet.getByRole("heading", { name: "Sources" })).toBeHidden();
