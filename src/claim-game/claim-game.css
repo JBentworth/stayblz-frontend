@@ -10,8 +10,7 @@
 }
 @media (max-width: 880px) {
   .cg-page {
-    padding-right: 56px;
-    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 80px + env(safe-area-inset-bottom, 0px));
   }
   .cg-scout-hint,
   .cg-scout-hint-actions,
@@ -19,8 +18,14 @@
   .cg-scout-reset,
   .cg-scout-panel,
   .cg-scout-field,
-  .cg-scout-pills {
-    scroll-margin-bottom: calc(var(--gx-tabbar-space, 86px) + 64px);
+  .cg-scout-pills,
+  .cg-pick,
+  .cg-target,
+  .cg-why-copy,
+  .cg-pick-actions,
+  .cg-watch,
+  .cg-claim-pill {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 86px) + 72px);
   }
 }
 .cg-head { display: grid; gap: 6px; min-width: 0; }

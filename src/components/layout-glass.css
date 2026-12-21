@@ -1141,6 +1141,9 @@ html[data-theme="dark"] .gx-layer,
   text-decoration: none;
 }
 .gx-footer-links a:hover { background: var(--gx-hover); color: var(--gx-accent); }
+/* Ask Stayblz AI sits in the lower-right corner. Extra space under the page
+   lets Status, Terms, and Privacy scroll clear of that button. */
+.gx-shell:has(.ai-ask) .gx-main:not(.is-app) { padding-bottom: 72px; }
 
 /* ---------- Drawer (mobile menu) ---------- */
 .gx-drawer {
@@ -1332,6 +1335,9 @@ html[data-theme="dark"] .gx-layer,
     grid-column: 1;
     /* Extra room past the tab bar so the footer links clear it after the page is scrolled to the end. */
     padding: 14px 12px calc(var(--gx-tabbar-space) + 16px);
+  }
+  .gx-shell:has(.ai-ask) .gx-main:not(.is-app) {
+    padding-bottom: calc(var(--gx-tabbar-space) + 16px + 64px);
   }
   .gx-main.is-app {
     height: calc(100dvh - var(--gx-header-h) - 8px - env(safe-area-inset-top));
