@@ -30,15 +30,18 @@ export function RaceDialog({
   onClose,
   onStats,
   onHorse,
+  initialView = "form",
 }: {
   where: RaceWhere;
   onClose: () => void;
   onStats: (t: StatsTarget) => void;
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
   onHorse?: (horse: HorseOpen) => void;
+  /** Finished races open on the result. An upcoming race stays on form. */
+  initialView?: RaceView;
 }) {
   const { data, error, retry } = useDetail(() => formFav.race(where));
-  const [view, setView] = useState<RaceView>("form");
+  const [view, setView] = useState<RaceView>(initialView);
   const form = data?.form;
   const money = form ? raceMoneyView(form) : null;
   const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
@@ -185,6 +188,7 @@ export function RaceDialog({
                   {label(data.results.status)} result{data.results.revised && " (revised)"}
                 </p>
                 <Table
+                  scroll
                   head={["Fin", "#", "Runner", "Margin", "SP", "Jockey"]}
                   rows={[...data.results.placings]
                     .sort((a, b) => (a.scratched ? 1 : 0) - (b.scratched ? 1 : 0) || (a.position ?? 99) - (b.position ?? 99))

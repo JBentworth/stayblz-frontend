@@ -452,9 +452,9 @@ test("Entries & results shows 10 rows and See all opens the meetings for those d
   await desk.getByRole("button", { name: "Results", exact: true }).click();
   await expect(desk.locator("tbody tr")).toHaveCount(10);
   const allResults = desk.getByRole("link", { name: "See all results" });
-  await expect(allResults).toHaveAttribute("href", `/stayblz-data?from=${dayOffset(-6)}&to=${TODAY}`);
+  await expect(allResults).toHaveAttribute("href", `/stayblz-data?mode=results&from=${dayOffset(-6)}&to=${TODAY}`);
   await allResults.click();
-  await expect(page).toHaveURL(new RegExp(`/stayblz-data\\?from=${dayOffset(-6)}&to=${TODAY}$`));
+  await expect(page).toHaveURL(new RegExp(`/stayblz-data\\?mode=results&from=${dayOffset(-6)}&to=${TODAY}$`));
 });
 
 test("Your horses shows an empty state with where to start, and its own error", async ({ page }) => {

@@ -71,6 +71,9 @@
 .sd-muted { margin: 0; color: var(--gx-muted); font-size: 0.86rem; }
 
 .sd-table-wrap { overflow-x: auto; border: 1px solid var(--gx-border); border-radius: 12px; }
+.sd-table-wrap.is-scroll .sd-table { min-width: 520px; }
+.sd-table-wrap.is-scroll .sd-table th,
+.sd-table-wrap.is-scroll .sd-table td { white-space: nowrap; overflow-wrap: normal; }
 .sd-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 .sd-table th, .sd-table td { padding: 8px 10px; text-align: left; white-space: normal; overflow-wrap: anywhere; border-bottom: 1px solid var(--gx-border); }
 .sd-table td:has(.gx-towel) { height: 44px; }
@@ -97,6 +100,7 @@
 
 /* FormFav tab (components/stayblz-data/FormFav.tsx) */
 .sd-ff { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.sd-ff-toolbar { min-width: 0; max-width: 100%; }
 .sd-ff-toolbar .cm-seg { min-width: 0; }
 .sd-ff-grid { align-items: start; }
 .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 148px); }
@@ -110,6 +114,44 @@
   text-transform: uppercase;
 }
 .sd-ff-days { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.sd-ff-mode { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+.sd-ff-mode .cm-seg { display: flex; width: 100%; max-width: 100%; }
+.sd-ff-mode .cm-seg button { flex: 1 1 0; justify-content: center; min-width: 0; min-height: 44px; height: 44px; }
+.sd-ff-daystrip {
+  flex: 1 1 100%;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.sd-ff-daystrip::-webkit-scrollbar { display: none; }
+.sd-ff-day-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sd-ff-day-chip[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--gx-accent-2) 55%, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-accent-2) 18%, var(--gx-surface-strong, #fff));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gx-accent-2) 35%, transparent);
+}
+.sd-ff-meeting-toggle .sd-winner,
+.sd-ff-rmain .sd-winner { max-width: 100%; margin-top: 2px; }
 .sd-ff-filter { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .sd-ff-filter-label { flex: none; padding-left: 4px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gx-muted); }
 .sd-ff-filter .cm-seg button { min-height: 44px; height: 44px; padding: 0 12px; }

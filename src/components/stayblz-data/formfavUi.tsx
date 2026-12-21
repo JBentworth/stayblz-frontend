@@ -143,14 +143,17 @@ export function Table({
   head,
   rows,
   empty = "Nothing to show.",
+  scroll = false,
 }: {
   head: string[];
   rows: { key: string; cells: ReactNode[]; scratched?: boolean }[];
   empty?: string;
+  /** Keep columns on one line and scroll sideways when the sheet is narrow. */
+  scroll?: boolean;
 }) {
   if (!rows.length) return <p className="sd-muted">{empty}</p>;
   return (
-    <div className="sd-table-wrap">
+    <div className={`sd-table-wrap${scroll ? " is-scroll" : ""}`}>
       <table className="sd-table">
         <thead>
           <tr>
