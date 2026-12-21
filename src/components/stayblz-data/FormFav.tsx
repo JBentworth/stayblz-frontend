@@ -190,7 +190,7 @@ function WinnerMark({ name, count }: { name?: string | null; count: number }) {
     return (
       <span className="sd-winner">
         <Icon.Trophy />
-        {count} winners
+        <span className="sd-winner-text">{count} winners</span>
       </span>
     );
   }
@@ -198,7 +198,7 @@ function WinnerMark({ name, count }: { name?: string | null; count: number }) {
   return (
     <span className="sd-winner">
       <Icon.Trophy />
-      Won by {name}
+      <span className="sd-winner-text">Won by {name}</span>
     </span>
   );
 }
@@ -626,7 +626,6 @@ function MeetingCard({
               {code && ` · ${code}`}
               {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
             </span>
-            {winners.length > 0 && <WinnerMark name={winners[0].name} count={winners.length} />}
             {meeting.abandoned && <span className="sd-pill is-off">Abandoned</span>}
           </button>
           {live ? <LiveTvPill broadcast={live} className="sd-ff-live" /> : null}
@@ -647,6 +646,17 @@ function MeetingCard({
           </button>
         </div>
       </div>
+      {winners.length > 0 && (
+        <button
+          type="button"
+          className="sd-ff-meeting-winner"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded((x) => !x)}
+        >
+          <WinnerMark name={winners[0].name} count={winners.length} />
+        </button>
+      )}
       {expanded && (
         <ul className="sd-ff-races" id={listId}>
           {meeting.races.map((r) => {

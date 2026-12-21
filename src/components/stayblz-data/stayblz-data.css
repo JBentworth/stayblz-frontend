@@ -44,8 +44,9 @@
 .sd-time { font-size: 0.78rem; font-weight: 650; color: var(--gx-text-2); white-space: nowrap; }
 .sd-title { font-size: 1rem; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
 .sd-facts { margin: 0; font-size: 0.82rem; color: var(--gx-muted); overflow-wrap: anywhere; }
-.sd-winner { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 0.86rem; font-weight: 650; color: var(--gx-text); flex-wrap: wrap; }
-.sd-winner svg { color: var(--gx-accent-3); flex: none; }
+.sd-winner { display: inline-flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; max-width: 100%; font-size: 0.86rem; font-weight: 650; color: var(--gx-text); flex-wrap: nowrap; }
+.sd-winner svg { color: var(--gx-accent-3); flex: none; margin-top: 2px; }
+.sd-winner-text { min-width: 0; overflow-wrap: anywhere; }
 .sd-winner em { font-style: normal; font-weight: 500; color: var(--gx-muted); }
 .sd-pill { margin-top: 2px; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 650; color: var(--gx-muted); background: var(--gx-field-strong); }
 .sd-pill.is-off { color: var(--gx-danger); }
@@ -118,6 +119,12 @@
   /* Last race rows and briefing buttons can scroll above the Ask Stayblz AI button. */
   .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 176px); }
   .sd-ff-race { scroll-margin-bottom: calc(var(--gx-tabbar-space, 0px) + 72px); }
+  /* Footer links on this page only. A separate selector from the layout padding in PR #214. */
+  .gx-shell:has(.cm.sd) .gx-footer { padding-bottom: 68px; }
+}
+@media (min-width: 600px) and (max-width: 980px) {
+  /* Keep the right-hand meeting card clear of Ask Stayblz AI. */
+  .cm.sd { padding-right: 188px; }
 }
 .sd-num { font-variant-numeric: tabular-nums; }
 .sd-micro {
@@ -165,8 +172,21 @@
   background: color-mix(in srgb, var(--gx-accent-2) 18%, var(--gx-surface-strong, #fff));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gx-accent-2) 35%, transparent);
 }
-.sd-ff-meeting-toggle .sd-winner,
-.sd-ff-rmain .sd-winner { max-width: 100%; margin-top: 2px; }
+.sd-ff-meeting-winner {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0 14px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sd-ff-meeting-winner:focus-visible { outline: 2px solid var(--gx-accent); outline-offset: -2px; }
+.sd-ff-meeting-winner .sd-winner,
+.sd-ff-rmain .sd-winner { max-width: 100%; margin-top: 0; }
 .sd-ff-filter { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .sd-ff-filter-label { flex: none; padding-left: 4px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gx-muted); }
 .sd-ff-filter .cm-seg button { min-height: 44px; height: 44px; padding: 0 12px; }

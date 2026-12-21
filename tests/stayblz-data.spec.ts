@@ -868,10 +868,10 @@ test("Results lists the recent week, shows the winner, and opens that race on it
   await expect(page.locator(".sd-ff-day")).toHaveCount(1);
   await expect(page.locator(".sd-ff-day-head")).toContainText(longDay(yesterday));
   await expect(page.locator(".sd-count")).toHaveCount(0);
-  const delMar = page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Del Mar" });
+  const delMar = page.locator(".sd-ff-meeting").filter({ hasText: "Del Mar" });
   await expect(delMar).toContainText("Won by Bellarata");
-  await expect(page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Woodbine" })).toContainText("Won by Northern Dancer");
-  await delMar.click();
+  await expect(page.locator(".sd-ff-meeting").filter({ hasText: "Woodbine" })).toContainText("Won by Northern Dancer");
+  await delMar.locator(".sd-ff-meeting-toggle").click();
   await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Result", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -890,7 +890,7 @@ test("Results lists the recent week, shows the winner, and opens that race on it
   }
   await page.keyboard.press("Escape");
 
-  await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Mohawk" }).click();
+  await page.locator(".sd-ff-meeting").filter({ hasText: "Mohawk" }).locator(".sd-ff-meeting-toggle").click();
   const mohawk = page.getByRole("button", { name: /Mohawk Pace/ });
   await expect(mohawk).toContainText("Won by Bellarata");
   await mohawk.click();
