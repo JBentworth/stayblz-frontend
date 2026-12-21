@@ -181,6 +181,14 @@ const FeedIcon = () => (
     <path d="M7 6.5h6M7 17.5h4" />
   </svg>
 );
+const MembersIcon = () => (
+  <svg {...ICON_PROPS}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+    <path d="M16 4.5a3.5 3.5 0 0 1 0 7" />
+    <path d="M18 14a6 6 0 0 1 3.5 6" />
+  </svg>
+);
 const HorseIcon = () => (
   <svg {...ICON_PROPS}>
     <path d="M4 20c0-6 2-10 7-12l3-4 1 3c3 1 5 4 5 7l-3 1-2-2-1 7" />
@@ -306,6 +314,7 @@ const GROUPS = [
     label: "Community",
     items: [
       { to: "/community", label: "Feeds", icon: <FeedIcon /> },
+      { to: "/community?tab=members", label: "Members", icon: <MembersIcon /> },
       { to: "/messages", label: CHAT_NAME, icon: <MessagesIcon /> },
       { to: "/paddock", label: PADDOCK_NAME, icon: <PaddockIcon /> },
     ],
@@ -421,6 +430,8 @@ function LayoutFrame() {
   const navigate = useNavigate();
   const location = useLocation();
   const path = location.pathname;
+  const search = location.search;
+  const navActive = (to: string) => isNavActive(to, path, search);
   const liveTv = useLiveBroadcasts();
   const [open, setOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -624,7 +635,7 @@ function LayoutFrame() {
             <span className="gx-label">{g.label}</span>
           </div>
           {g.items.map((item) => {
-            const active = isNavActive(item.to, path);
+            const active = navActive(item.to);
             const extras = relatedLinks[item.to] ?? [];
             return (
             <Fragment key={item.to}>
@@ -654,7 +665,7 @@ function LayoutFrame() {
               {item.to === "/updates" ? badge(unreadCount) : badge(navBadge[item.to])}
             </Link>
             {extras.map((extra) => {
-              const extraActive = isNavActive(extra.to, path);
+              const extraActive = navActive(extra.to);
               return (
                 <Link
                   key={extra.to}
@@ -681,8 +692,8 @@ function LayoutFrame() {
             <span className="gx-label">{canUse(user, "admin") ? "Admin" : "Team"}</span>
           </div>
           <Link
-            className={itemClass({ isActive: isNavActive("/tasks", path) })}
-            aria-current={isNavActive("/tasks", path) ? "page" : undefined}
+            className={itemClass({ isActive: navActive("/tasks") })}
+            aria-current={navActive("/tasks") ? "page" : undefined}
             to="/tasks"
             aria-label="Team tasks"
             title="Team tasks"
@@ -694,8 +705,8 @@ function LayoutFrame() {
           {canUse(user, "admin") && (
             <>
               <Link
-                className={itemClass({ isActive: isNavActive("/admin/racing", path) })}
-                aria-current={isNavActive("/admin/racing", path) ? "page" : undefined}
+                className={itemClass({ isActive: navActive("/admin/racing") })}
+                aria-current={navActive("/admin/racing") ? "page" : undefined}
                 to="/admin/racing"
                 aria-label="Publish racing"
                 title="Publish racing"
@@ -705,8 +716,8 @@ function LayoutFrame() {
                 <span className="gx-label">Publish racing</span>
               </Link>
               <Link
-                className={itemClass({ isActive: isNavActive("/administration", path) })}
-                aria-current={isNavActive("/administration", path) ? "page" : undefined}
+                className={itemClass({ isActive: navActive("/administration") })}
+                aria-current={navActive("/administration") ? "page" : undefined}
                 to="/administration"
                 aria-label="Administration"
                 title="Administration"

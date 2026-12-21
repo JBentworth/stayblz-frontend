@@ -44,7 +44,11 @@ export default function Feeds() {
     };
   }, []);
 
-  const setTab = (t: "feed" | "members") => setParams(t === "feed" ? {} : { tab: t });
+  const setTab = (t: "feed" | "members") => {
+    if (t === tab) return;
+    // Push a history entry so Back and Forward move between Feed and Members.
+    setParams(t === "feed" ? {} : { tab: t });
+  };
   const setScope = (s: Scope) => setParams(s === "all" ? {} : { scope: s }, { replace: true });
 
   return (
