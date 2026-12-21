@@ -1,9 +1,10 @@
 /**
- * Compact Claim Game trainer lists. Fixture horses, with trainer counts matching
- * the stored Belmont Park and Mahoning Valley entry totals.
+ * Compact Claim Game trainer lists. The preview cannot read production, so the
+ * trainer names are the stored race-card names from a 2026-12-21 production read.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { copyFile, mkdir } from "node:fs/promises";
+import storedTrainers from "./fixtures/claim-game-track-trainers.json" with { type: "json" };
 
 const member = { id: "member", username: "member", displayName: "Racing Member", role: "member" };
 
@@ -56,27 +57,27 @@ const board = {
   totalEntries: 2,
 };
 
-function trainerRows(first: string, count: number, prefix: string) {
-  return [
-    { name: first, phone: null, email: null, website: null, contactOnFile: false },
-    ...Array.from({ length: count - 1 }, (_, index) => ({
-      name: `${prefix} Trainer ${String(index + 2).padStart(3, "0")}`,
-      phone: null,
-      email: null,
-      website: null,
-      contactOnFile: false,
-    })),
-  ];
+function trainerRows(names: string[]) {
+  return names.map((name) => ({
+    name,
+    phone: null,
+    email: null,
+    website: null,
+    contactOnFile: false,
+  }));
 }
+
+const belmontNames = storedTrainers["Belmont Park"];
+const mahoningNames = storedTrainers["Mahoning Valley"];
 
 const trainersByTrack: Record<string, { website: string | null; trainers: ReturnType<typeof trainerRows> }> = {
   "Mahoning Valley": {
     website: "https://www.pennentertainment.com/hollywood-mahoning/",
-    trainers: trainerRows("Jeffrey A. Radosevich", 101, "Mahoning"),
+    trainers: trainerRows(mahoningNames),
   },
   "Belmont Park": {
     website: "https://www.nyra.com/belmont/",
-    trainers: trainerRows("Jeremiah C. Englehart", 176, "Belmont"),
+    trainers: trainerRows(belmontNames),
   },
 };
 
@@ -162,8 +163,10 @@ test("a missing trainer flag keeps the compact trainer section off the board", a
 test("signed-in Claim Game shows compact track trainers collapsed and expanded", async ({ page }) => {
   await install(page, true);
   await openBoard(page);
-  await expect(page.getByText("Trainers at Mahoning Valley (101)")).toBeVisible();
-  await expect(page.getByText("Trainers at Belmont Park (176)")).toBeVisible();
+  expect(mahoningNames).toHaveLength(101);
+  expect(belmontNames).toHaveLength(176);
+  await expect(page.getByText(`Trainers at Mahoning Valley (${mahoningNames.length})`)).toBeVisible();
+  await expect(page.getByText(`Trainers at Belmont Park (${belmontNames.length})`)).toBeVisible();
   await expect(page.locator(".cg-track-trainers[open]")).toHaveCount(0);
   await expect(page.locator(".cg-track-trainers-chevron").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Belmont Park website" })).toHaveAttribute("href", "https://www.nyra.com/belmont/");
@@ -176,12 +179,20 @@ test("signed-in Claim Game shows compact track trainers collapsed and expanded",
 
   const belmontCard = page.locator(".cg-pick").filter({ hasText: "Party In The Army" });
   const collapsedHeight = (await belmontCard.boundingBox())?.height ?? 0;
-  for (const summary of ["Trainers at Mahoning Valley (101)", "Trainers at Belmont Park (176)"]) {
+  for (const summary of [`Trainers at Mahoning Valley (${mahoningNames.length})`, `Trainers at Belmont Park (${belmontNames.length})`]) {
     await page.locator(".cg-track-trainers summary").filter({ hasText: summary }).click();
   }
-  await expect(page.locator(".cg-track-trainer-name").filter({ hasText: "Jeffrey A. Radosevich" })).toBeVisible();
-  await expect(page.locator(".cg-track-trainer-name").filter({ hasText: "Jeremiah C. Englehart" })).toBeVisible();
-  await expect(page.locator(".cg-track-trainers").filter({ hasText: "Belmont Park" }).getByText("Contact info is not on file.")).toHaveCount(1);
+  const mahoningList = page.locator(".cg-pick").filter({ hasText: "Driven for Success" }).locator(".cg-track-trainers");
+  const belmontList = page.locator(".cg-pick").filter({ hasText: "Party In The Army" }).locator(".cg-track-trainers");
+  await expect(mahoningList.locator(".cg-track-trainer-name")).toHaveCount(mahoningNames.length);
+  await expect(belmontList.locator(".cg-track-trainer-name")).toHaveCount(belmontNames.length);
+  await expect(mahoningList.locator(".cg-track-trainer-name").first()).toHaveText(mahoningNames[0]);
+  await expect(belmontList.locator(".cg-track-trainer-name").first()).toHaveText(belmontNames[0]);
+  await expect(mahoningList.getByText("Jeffrey A Radosevich", { exact: true })).toHaveCount(1);
+  await expect(belmontList.getByText("Jeremiah C Englehart", { exact: true })).toHaveCount(1);
+  await expect(page.getByText(/Trainer 00\d/)).toHaveCount(0);
+  await expect(belmontList.getByText("Contact info is not on file.")).toHaveCount(1);
+  await expect(mahoningList.getByText("Contact info is not on file.")).toHaveCount(1);
   const list = belmontCard.locator(".cg-track-trainers ul");
   const scroll = await list.evaluate((node) => ({ scroll: node.scrollHeight, client: node.clientHeight }));
   expect(scroll.scroll).toBeGreaterThan(scroll.client + 20);
@@ -199,7 +210,7 @@ test("signed-in Claim Game shows compact track trainers collapsed and expanded",
     await saveShot(page, `claim-game-track-trainers-expanded-${width}-dark.png`);
   }
 
-  for (const summary of ["Trainers at Mahoning Valley (101)", "Trainers at Belmont Park (176)"]) {
+  for (const summary of [`Trainers at Mahoning Valley (${mahoningNames.length})`, `Trainers at Belmont Park (${belmontNames.length})`]) {
     await page.locator(".cg-track-trainers summary").filter({ hasText: summary }).click();
   }
   await expect(page.locator(".cg-track-trainers[open]")).toHaveCount(0);
@@ -208,9 +219,10 @@ test("signed-in Claim Game shows compact track trainers collapsed and expanded",
     await saveShot(page, `claim-game-track-trainers-collapsed-${width}-dark.png`);
   }
 
+  await page.getByRole("switch", { name: "Dark mode" }).click();
   await page.getByRole("tab", { name: /My Targets/ }).click();
   await expect(page.getByRole("heading", { name: "My Targets" })).toBeVisible();
-  await expect(page.locator(".cg-target").getByText("Trainers at Belmont Park (176)")).toBeVisible();
+  await expect(page.locator(".cg-target").getByText(`Trainers at Belmont Park (${belmontNames.length})`)).toBeVisible();
   await expect(page.locator(".cg-target").getByRole("link", { name: "Belmont Park website" })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
   await saveShot(page, "claim-game-track-trainers-targets-1280.png");
