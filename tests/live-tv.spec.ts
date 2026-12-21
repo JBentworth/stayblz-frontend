@@ -210,8 +210,9 @@ test("Entries track cards show Live TV in the header without toggling the card",
   await expect(page).toHaveURL(/\/tv\?/);
   await expect(page).toHaveURL(/track=Los/);
   await expect(page.locator(".tvg-bar-title")).toContainText("Los Alamitos");
-  await expect(page.locator(".tvg-today").getByRole("heading", { name: "Los Alamitos", exact: true })).toHaveCount(1);
-  await expect(page.locator(".tvg-today .tvg-today-date")).toHaveCount(1);
+  await expect(page.locator(".tvg-side-time")).toContainText("Los Alamitos");
+  await expect(page.locator(".tvg-today").getByRole("heading", { name: "Los Alamitos", exact: true })).toHaveCount(0);
+  await expect(page.locator(".tvg-today #tvg-today-title")).toContainText("2026");
   await expect(page.locator(".tvg-today").getByRole("heading", { name: "Today's entries" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Race 1" })).toBeVisible();
   const cardPanel = page.locator(".tvg-today");
@@ -336,8 +337,9 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
       }
       await expect(page.locator(".tvg-today")).not.toContainText("Race 4");
       await expect(page.locator(".tvg-side .tvg-now")).toHaveCount(0);
-      await expect(page.locator(".tvg-today").getByRole("heading", { name: "Los Alamitos", exact: true })).toHaveCount(1);
-      await expect(page.locator(".tvg-today .tvg-today-date")).toHaveCount(1);
+      await expect(page.locator(".tvg-side-time")).toContainText("Los Alamitos");
+      await expect(page.locator(".tvg-today").getByRole("heading", { name: "Los Alamitos", exact: true })).toHaveCount(0);
+      await expect(page.locator(".tvg-today #tvg-today-title")).toContainText("2026");
       const liveBadge = page.locator(".tvg-screen-bar .tvg-onscreen.is-live");
       const badgeFill = await liveBadge.evaluate((node) => getComputedStyle(node).backgroundColor);
       expect(badgeFill, `LIVE badge is frosted at ${width}px ${theme}`).not.toMatch(/rgba?\(\s*15,\s*159,\s*120/);
@@ -725,8 +727,9 @@ test("phone and tablet entries keep one track and date, and the last runner clea
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.goto("/tv?track=Los%20Alamitos");
       const card = page.locator(".tvg-today");
-      await expect(card.getByRole("heading", { name: "Los Alamitos", exact: true })).toHaveCount(1);
-      await expect(card.locator(".tvg-today-date")).toHaveCount(1);
+      await expect(page.locator(".tvg-side-time")).toContainText("Los Alamitos");
+      await expect(card.getByRole("heading", { name: "Los Alamitos", exact: true })).toHaveCount(0);
+      await expect(card.locator("#tvg-today-title")).toContainText("2026");
       await expect(card.getByRole("heading", { name: "Today's entries" })).toHaveCount(0);
       await expect(card.getByRole("button", { name: "First Runner" })).toBeVisible();
       await expect(card).toContainText("2G");

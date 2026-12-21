@@ -78,6 +78,7 @@ export default function TodayCard({
   title,
   description,
   ended = false,
+  namedUnderPlayer = "",
 }: {
   tracksLabel: string;
   date: string;
@@ -85,6 +86,7 @@ export default function TodayCard({
   description?: string | null;
   runners?: string[] | null;
   ended?: boolean;
+  namedUnderPlayer?: string;
 }) {
   const namedTracks = useMemo(() => trackLabelParts(tracksLabel), [tracksLabel]);
   const broadcastText = `${title ?? ""} ${description ?? ""}`;
@@ -235,8 +237,8 @@ export default function TodayCard({
     <section className="tvg-today gx-glass" aria-labelledby="tvg-today-title" id="tvg-entries">
       <header className="tvg-today-head">
         <p className="tvg-label">{ended ? "Entries and results" : "Entries"}</p>
-        <h2 id="tvg-today-title">{showDayMeetings ? "Today's meetings" : activeTrack || "Today's entries"}</h2>
-        <p className="tvg-today-date">{dateLabel(date)}</p>
+        <h2 id="tvg-today-title">{showDayMeetings ? "Today's meetings" : tracksMatch(activeTrack || "", namedUnderPlayer) ? dateLabel(date) : activeTrack || "Today's entries"}</h2>
+        {showDayMeetings || !tracksMatch(activeTrack || "", namedUnderPlayer) ? <p className="tvg-today-date">{dateLabel(date)}</p> : null}
         {showDayMeetings ? <p className="tvg-today-live">Choose a track to see its races.</p> : null}
       </header>
 

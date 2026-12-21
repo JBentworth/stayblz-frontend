@@ -521,7 +521,7 @@
 .tvg-live-list button[aria-pressed="true"] { background: var(--gx-accent-soft); border-color: color-mix(in srgb, var(--gx-accent) 40%, transparent); }
 .tvg-live-list .tvg-dot { flex: none; background: var(--tvg-live-ink); }
 .tvg-live-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.tvg-live-text strong { font-size: 0.86rem; font-weight: 700; white-space: normal; overflow-wrap: normal; }
+.tvg-live-text strong { font-size: 0.86rem; font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
 .tvg-live-line { display: block; white-space: nowrap; }
 .tvg-live-text small { font-size: 0.74rem; color: var(--gx-muted); white-space: normal; overflow: visible; text-overflow: unset; overflow-wrap: break-word; }
 .tvg-nowrap { white-space: nowrap; }
@@ -1296,6 +1296,10 @@
   height: 100%;
   object-fit: cover;
 }
+.tvg-live-poster {
+  overflow: hidden;
+  padding: 0;
+}
 .tvg-live-now .tvg-thumb:has(.tvg-live-thumb) { background: #0b1220; }
 .tvg-live-now .tvg-thumb:has(.tvg-live-thumb)::before,
 .tvg-live-now .tvg-thumb:has(.tvg-live-thumb)::after {
@@ -1573,8 +1577,9 @@
     flex-wrap: wrap;
     overflow: visible;
     width: 100%;
+    gap: 6px;
   }
-  .tvg-seg button { flex: 0 0 auto; }
+  .tvg-seg button { flex: 0 0 auto; min-height: 44px; }
   .tvg-tabs {
     flex-wrap: wrap;
     overflow: visible;

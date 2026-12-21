@@ -101,17 +101,12 @@ function different(value: string | null | undefined, other: string | null | unde
   return text;
 }
 
-/** Break a long track name so a wrap does not leave one word alone. */
-function wrapTrackName(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length < 4) return name;
-  const split = Math.max(2, Math.min(words.length - 2, Math.floor(words.length / 2)));
-  return (
-    <>
-      <span className="tvg-live-line">{words.slice(0, split).join(" ")}</span>{" "}
-      <span className="tvg-live-line">{words.slice(split).join(" ")}</span>
-    </>
-  );
+/** True when one label already names the same track as the other. */
+function sameTrack(value: string | null | undefined, other: string | null | undefined) {
+  const left = (value ?? "").trim().toLowerCase();
+  const right = (other ?? "").trim().toLowerCase();
+  if (!left || !right) return false;
+  return left === right || left.includes(right) || right.includes(left);
 }
 
 /** Keep a track name or race label together when a Live now line wraps. */
@@ -981,8 +976,13 @@ export default function StayblzTV() {
                     <button type="button" aria-pressed={x.id === current?.id} onClick={() => setParam({ live: x.id, watch: "" })}>
                       <span className="tvg-dot" aria-hidden="true" />
                       <span className="tvg-live-text">
-                        <strong>{wrapTrackName(x.name)}</strong>
-                        <small>{keepPlaceTogether(different(x.track, x.name) || different(x.title, x.name), x.track || x.name)}</small>
+                        <strong>{x.name}</strong>
+                        {(() => {
+                          const detail = different(x.title, x.name) || different(x.track, x.name);
+                          const labels = [x.track, x.name].map((value) => (value ?? "").trim().toLowerCase());
+                          if (!detail || labels.includes(detail.trim().toLowerCase())) return null;
+                          return <small>{keepPlaceTogether(detail, x.track || x.name)}</small>;
+                        })()}
                       </span>
                       {x.viewers !== null && <small className="tvg-live-viewers">{watchers(x.viewers)}</small>}
                     </button>
@@ -1033,6 +1033,7 @@ export default function StayblzTV() {
             description={entriesSource.description}
             runners={entriesSource.runners}
             ended={entriesSource.ended}
+            namedUnderPlayer={live && current && current.id !== FEATURED ? (current.track || current.name) : ""}
           />
         ) : null}
       </div>
@@ -1171,7 +1172,7 @@ export default function StayblzTV() {
                       </div>
                       <p className="tvg-meta">
                         {[
-                          different(x.track, x.name) || different(x.name, heading),
+                          sameTrack(x.track, tracksLive.length === 1 ? (x.track || x.name) : heading) ? "" : different(x.track, x.name) || different(x.name, heading),
                           x.startedAt ? startTime(x.startedAt) : "",
                           x.viewers !== null ? watchers(x.viewers) : "",
                         ].filter(Boolean).join(" · ")}
@@ -1477,6 +1478,47 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
   );
 }
 
+/** Scale a thumbnail so baked-in black side bars fall outside the player. */
+function cropLetterbox(img: HTMLImageElement) {
+  const width = img.naturalWidth;
+  const height = img.naturalHeight;
+  if (!width || !height) return;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0);
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    const darkCol = (x: number) => {
+      let dark = 0;
+      let samples = 0;
+      for (let y = 0; y < height; y += 4) {
+        const i = (y * width + x) * 4;
+        samples += 1;
+        if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 48) dark += 1;
+      }
+      return dark > samples * 0.92;
+    };
+    let left = 0;
+    let right = width - 1;
+    while (left < width && darkCol(left)) left += 1;
+    while (right > left && darkCol(right)) right -= 1;
+    const content = right - left + 1;
+    if ((left < 8 && width - 1 - right < 8) || content < width * 0.7) return;
+    const scale = width / content;
+    img.style.width = `${scale * 100}%`;
+    img.style.height = `${scale * 100}%`;
+    img.style.left = `${((width / 2 - (left + content / 2)) / width) * scale * 100}%`;
+    img.style.top = `${-((scale - 1) * 50)}%`;
+    img.style.right = "auto";
+    img.style.bottom = "auto";
+  } catch {
+    // A thumbnail the canvas cannot read stays uncropped.
+  }
+}
+
 function LivePoster({ videoId }: { videoId?: string | null }) {
   const [ready, setReady] = useState(false);
   const [quality, setQuality] = useState<"max" | "hq" | "none">(videoId && isVideoId(videoId) ? "max" : "none");
@@ -1507,7 +1549,9 @@ function LivePoster({ videoId }: { videoId?: string | null }) {
           className="tvg-live-thumb"
           src={quality === "max" ? thumbnailMaxUrl(videoId) : thumbnailUrl(videoId)}
           alt=""
+          crossOrigin="anonymous"
           onError={() => setQuality((current) => (current === "max" ? "hq" : "none"))}
+          onLoad={(event) => cropLetterbox(event.currentTarget)}
         />
       ) : null}
       <span className="tvg-play"><PlayIcon /></span>

@@ -346,7 +346,7 @@ html:has(.tvg) {
     pointer-events: none;
   }
   .tvg {
-    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 104px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 56px + env(safe-area-inset-bottom, 0px));
   }
   .tvg-today {
     padding: 12px;
@@ -360,7 +360,16 @@ html:has(.tvg) {
   .tvg .tvg-today-actions,
   .tvg .tvg-today-race,
   .tvg .tvg-today-live {
-    padding-right: 56px;
+    padding-right: 68px;
+  }
+  .tvg-side-time {
+    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--gx-header-h, 58px) + 10px);
+  }
+  .tvg-shelf,
+  .tvg-shelf h2,
+  .tvg > .tvg-replays,
+  .tvg > .tvg-replays .tvg-card {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 16px);
   }
   .tvg-live-now,
   .tvg-live-now h2,
