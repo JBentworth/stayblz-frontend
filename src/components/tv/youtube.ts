@@ -64,6 +64,8 @@ export const replayEmbedUrl = (id: string) =>
   `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0`;
 export const thumbnailUrl = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 export const thumbnailMaxUrl = (id: string) => `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
+
+export { isYoutubePlaceholderFrame, isYoutubePlaceholderSize } from "./youtubeThumb";
 export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 export const channelLiveUrl = (channelId: string) => `https://www.youtube.com/channel/${encodeURIComponent(channelId)}/live`;
 
