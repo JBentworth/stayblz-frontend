@@ -152,7 +152,11 @@
 }
 @media (max-width: 900px) {
   .tvg {
-    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 96px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 28px + env(safe-area-inset-bottom, 0px));
+  }
+  .tvg-today-runners li:last-child,
+  .tvg-today-actions {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 86px) + 20px);
   }
   .tvg .tvg-today-runners,
   .tvg .tvg-today-actions {

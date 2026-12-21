@@ -91,7 +91,15 @@ async function mock(page: Page, opts: { live?: boolean; flag?: boolean; theme?: 
             }
           : { state: "off_air", live: [] },
       });
-    if (pathName === "/api/tv/playback") return route.fulfill({ json: { kind: "embed", embedUrl: "https://www.youtube.com/embed/BPlive00001" } });
+    if (pathName === "/api/tv/playback")
+      return route.fulfill({
+        json: {
+          url: "https://www.youtube-nocookie.com/embed/jNQXAC9IVRw?autoplay=1&mute=1",
+          title: `${TRACK} Race ${RACE_NUMBER}`,
+          kind: "embed",
+          embeddable: true,
+        },
+      });
     if (pathName === "/api/tv/youtube") return route.fulfill({ json: { channels: [], videos: [] } });
     if (pathName === "/api/my-racing/tune-in")
       return route.fulfill({
@@ -124,6 +132,7 @@ async function settleWatch(page: Page) {
   await expect(page.locator(".tvg-today")).toHaveCount(1);
   await expect(page.getByText("Your horse")).toBeVisible();
   await expect(page.getByText("Authentic Gal")).toBeVisible();
+  await expect(page.locator(".tvg-player iframe")).toHaveAttribute("src", /youtube/);
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
@@ -139,7 +148,7 @@ async function settleEntries(page: Page) {
 }
 
 test("tune-in notification, My racing, watch, and entries fallback", async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   for (const theme of THEMES) {
     await mock(page, { live: false, flag: true, theme });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -154,10 +163,18 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
       if (!(await page.getByRole("dialog", { name: "Notifications" }).isVisible())) {
         await page.getByRole("button", { name: /Notifications/ }).click();
       }
-      await expect(page.getByRole("dialog", { name: "Notifications" }).getByText(`${FOLLOWED} runs in 10 minutes`)).toBeVisible();
+      const panel = page.getByRole("dialog", { name: "Notifications" });
+      await expect(panel.getByText(`${FOLLOWED} runs in 10 minutes`)).toBeVisible();
+      await expect(panel.getByText("Tap for the entries.")).toBeVisible();
       await shot(page, "tune-in-notification", width, theme);
     }
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "Tune in" })).toBeVisible();
+    await expect(page.getByText("Horses you follow that are entered to race.")).toBeVisible();
+    await page.setViewportSize({ width: 768, height: 900 });
+    await shot(page, "tune-in-notification-closed", 768, theme);
 
+    await page.getByRole("button", { name: /Notifications/ }).click();
     await page.getByRole("dialog", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${FOLLOWED} runs in 10 minutes`) }).click();
     await expect(page).toHaveURL(/\/stayblz-data/);
     await settleEntries(page);
@@ -176,7 +193,23 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
     for (const width of WIDTHS) {
       await page.goto(`/tv?live=${CHANNEL_ID}&stream=${CHANNEL_ID}&track=${encodeURIComponent(TRACK)}&race=${RACE_NUMBER}&highlight=${encodeURIComponent(FOLLOWED)}`);
       await settleWatch(page);
+      if (await page.locator(".tvg-live-poster").count()) {
+        await shot(page, "tune-in-watch-poster", width, theme);
+      }
+      await expect(page.locator(".tvg-live-poster")).toHaveCount(0, { timeout: 15_000 });
       await shot(page, "tune-in-watch", width, theme);
+      if (width === 390 || width === 768) {
+        const last = page.locator(".tvg-today-runners li").last();
+        await last.scrollIntoViewIfNeeded();
+        await expect(last.getByText("Bourbon Madness")).toBeVisible();
+        const bar = page.locator(".gx-tabbar");
+        if (await bar.isVisible()) {
+          const runnerBox = await last.boundingBox();
+          const barBox = await bar.boundingBox();
+          expect(runnerBox && barBox && runnerBox.y + runnerBox.height <= barBox.y + 1).toBeTruthy();
+        }
+        await shot(page, "tune-in-watch-bottom", width, theme);
+      }
     }
   }
 });
