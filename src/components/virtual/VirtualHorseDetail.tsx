@@ -80,7 +80,7 @@ export default function VirtualHorseDetail({
   const [race, setRace] = useState<RaceWhere | null>(null);
   const [stats, setStats] = useState<StatsTarget | null>(null);
   // A runner opened from one of this horse's races (its own races open the race again).
-  const [runner, setRunner] = useState<{ name: string; code: IndexCode } | null>(null);
+  const [runner, setRunner] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
   const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
@@ -401,6 +401,7 @@ export default function VirtualHorseDetail({
           <HorseDialog
             name={runner.name}
             code={runner.code}
+            card={runner.card}
             onClose={() => setRunner(null)}
             onRace={(where) => {
               setRunner(null);
