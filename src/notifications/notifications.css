@@ -282,12 +282,18 @@
     top: calc(100% + 8px);
     right: 0;
     left: auto;
-    width: min(340px, calc(100vw - 24px));
+    width: min(420px, calc(100vw - 24px));
     max-width: calc(100vw - 24px);
     max-height: min(62vh, 460px);
   }
   html[data-notifications-open="true"] .mrg {
     padding-top: calc(var(--nt-panel-h, 220px) + 12px);
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .nt-panel-row.is-tune-in strong,
+  .nt-panel-row.is-tune-in small {
+    white-space: nowrap;
   }
 }
 @media (max-width: 600px) {

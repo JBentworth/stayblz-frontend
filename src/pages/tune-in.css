@@ -65,6 +65,11 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 600px) {
+  html[data-notifications-open="true"] .mrg-hero h1,
+  html[data-notifications-open="true"] .mrg-hero p,
+  html[data-notifications-open="true"] .mrg-kicker {
+    visibility: hidden;
+  }
   .mrg {
     padding-bottom: calc(var(--gx-tabbar-space, 86px) + 88px);
   }

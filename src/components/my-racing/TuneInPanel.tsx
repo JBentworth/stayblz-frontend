@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { tuneInPath, type TuneInRace } from "../../racing/tuneIn";
+import { fmtTime } from "../../appTime";
 import "../../pages/tune-in.css";
 
 type Item = {
@@ -35,7 +36,7 @@ function asRace(item: Item): TuneInRace {
 function postLabel(iso: string) {
   const at = Date.parse(iso);
   if (!Number.isFinite(at)) return "Post time not on file";
-  return new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", hour: "numeric", minute: "2-digit" }).format(new Date(at)) + " MT";
+  return fmtTime(at, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 }
 
 /** Upcoming races for horses this member follows. Hidden while the server flag is off. */

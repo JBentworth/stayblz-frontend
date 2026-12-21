@@ -1278,6 +1278,9 @@ html[data-theme="dark"] .gx-layer,
     border-radius: 18px;
     flex-wrap: nowrap;
   }
+  .gx-header.is-scrolled {
+    background: var(--gx-surface-solid, var(--gx-bg-solid, #fff));
+  }
   .gx-header.is-searching { flex-wrap: wrap; }
   .gx-brand { margin-left: 2px; gap: 8px; flex: 0 1 auto; overflow: hidden; }
   .gx-brand-text { font-size: 0.9rem; letter-spacing: 0.16em; }

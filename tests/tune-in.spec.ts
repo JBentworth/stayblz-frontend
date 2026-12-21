@@ -45,7 +45,7 @@ const alert = {
   actorName: "Stayblz",
   group: false,
   title: `${FOLLOWED} runs in 10 minutes`,
-  body: `${TRACK} Race ${RACE_NUMBER} · post 9:40 AM MT. Tap for the entries.`,
+  body: `${TRACK} Race ${RACE_NUMBER} · post 9:40\u00a0AM\u00a0MST. Tap for the entries.`,
   emoji: null,
   attachment: null,
   count: 1,
@@ -133,6 +133,7 @@ async function settleWatch(page: Page) {
   await expect(page.getByText("Your horse")).toBeVisible();
   await expect(page.getByText("Authentic Gal")).toBeVisible();
   await expect(page.locator(".tvg-player iframe")).toHaveAttribute("src", /youtube/);
+  await expect(page.getByRole("link", { name: "Watch on YouTube" })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
@@ -183,8 +184,31 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
         const card = page.locator(".tune-in-card").filter({ hasText: FOLLOWED });
         const see = card.getByRole("link", { name: "See entries" });
         await see.evaluate((el) => el.scrollIntoView({ block: "center", inline: "nearest" }));
+        const tuneHeading = page.getByRole("heading", { name: "Tune in" });
+        const tuneCopy = page.getByText("Horses you follow that are entered to race.");
+        const panelNow = page.getByRole("dialog", { name: "Notifications" });
+        const headingNow = await tuneHeading.boundingBox();
+        const panelNowBox = await panelNow.boundingBox();
+        if (headingNow && panelNowBox && headingNow.y < panelNowBox.y + panelNowBox.height) {
+          await page.evaluate((delta) => window.scrollBy(0, -delta), panelNowBox.y + panelNowBox.height - headingNow.y + 8);
+        }
         await expect(see).toBeVisible();
-        await expect(card.getByText("9:40 AM MT")).toBeVisible();
+        await expect(tuneHeading).toBeVisible();
+        await expect(tuneCopy).toBeVisible();
+        const headingAfter = await tuneHeading.boundingBox();
+        const copyAfter = await tuneCopy.boundingBox();
+        const panelAfter = await panelNow.boundingBox();
+        expect(headingAfter && panelAfter && headingAfter.y >= panelAfter.y + panelAfter.height - 1).toBeTruthy();
+        expect(copyAfter && panelAfter && copyAfter.y >= panelAfter.y + panelAfter.height - 1).toBeTruthy();
+        await expect(card.getByText("9:40 AM MST")).toBeVisible();
+        const hero = page.getByRole("heading", { name: "My racing." });
+        if (await hero.isVisible()) {
+          const heroBox = await hero.boundingBox();
+          const headerBox = await page.locator(".gx-header").boundingBox();
+          expect(heroBox && headerBox && heroBox.y >= headerBox.y + headerBox.height - 1).toBeTruthy();
+        } else {
+          await expect(hero).toBeHidden();
+        }
         const bar = page.locator(".gx-tabbar");
         const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
         const seeBox = await see.boundingBox();
@@ -193,6 +217,7 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
         const askBox = await ask.boundingBox();
         expect(seeBox && barBox && seeBox.y + seeBox.height <= barBox.y + 1).toBeTruthy();
         expect(cardBox && askBox && (cardBox.x + cardBox.width <= askBox.x + 1 || cardBox.y + cardBox.height <= askBox.y + 1 || askBox.y + askBox.height <= cardBox.y + 1)).toBeTruthy();
+        await expect(page.getByRole("dialog", { name: "Notifications" })).toBeVisible();
         await shot(page, "tune-in-notification", width, theme);
       }
     }
@@ -222,11 +247,9 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
     for (const width of WIDTHS) {
       await page.goto(`/tv?live=${CHANNEL_ID}&stream=${CHANNEL_ID}&track=${encodeURIComponent(TRACK)}&race=${RACE_NUMBER}&highlight=${encodeURIComponent(FOLLOWED)}`);
       await settleWatch(page);
-      if (await page.locator(".tvg-live-poster").count()) {
-        await shot(page, "tune-in-watch-poster", width, theme);
-      }
-      await expect(page.locator(".tvg-live-poster")).toHaveCount(0, { timeout: 15_000 });
-      await page.waitForTimeout(2000);
+      await expect(page.locator(".tvg-live-poster")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Watch on YouTube" })).toBeVisible();
+      await expect(page.getByText("Sign in to confirm you’re not a bot")).toHaveCount(0);
       await shot(page, "tune-in-watch", width, theme);
       if (width === 390 || width === 768) {
         await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
@@ -248,21 +271,17 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
         }
         await shot(page, "tune-in-watch-footer", width, theme);
         const liveNow = page.getByRole("heading", { name: "Live now" });
-        await liveNow.evaluate((el) => el.scrollIntoView({ block: "start", inline: "nearest" }));
+        await page.locator(".tvg-live-now").evaluate((el) => el.scrollIntoView({ block: "start", inline: "nearest" }));
         await expect(liveNow).toBeVisible();
+        const intro = page.getByText("Pick one to watch it in the screen above.");
+        await expect(intro).toBeVisible();
+        const introBox = await intro.boundingBox();
+        const headerNow = await page.locator(".gx-header").boundingBox();
+        expect(introBox && headerNow && introBox.y >= headerNow.y + headerNow.height - 1).toBeTruthy();
+        await expect(page.getByText("Nothing scheduled")).toHaveCount(0);
+        await expect(page.locator(".tvg-live-now .tvg-brand-poster b")).toHaveCount(0);
         const liveCard = page.locator(".tvg-live-now .tvg-card").first();
         await expect(liveCard).toBeVisible();
-        const liveBar = page.locator(".gx-tabbar");
-        if (await liveBar.isVisible()) {
-          const cardBox = await liveCard.boundingBox();
-          const barBox = await liveBar.boundingBox();
-          if (cardBox && barBox && cardBox.y + cardBox.height > barBox.y) {
-            await page.evaluate((delta) => window.scrollBy(0, delta), cardBox.y + cardBox.height - barBox.y + 8);
-          }
-          const after = await liveCard.boundingBox();
-          const barAfter = await liveBar.boundingBox();
-          expect(after && barAfter && after.y + after.height <= barAfter.y + 1).toBeTruthy();
-        }
         await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
         await shot(page, "tune-in-watch-bottom", width, theme);
       }
