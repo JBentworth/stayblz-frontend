@@ -151,12 +151,18 @@ export default function RaceSheet() {
           ) : null}
           <RacePaperwork raceId={raceId} />
           {mine.flatMap((item) =>
-            scheduleHorses(item).map((horse) => (
-              <div key={`${horse.id}-${item.deadlineId}`}>
-                <YourCopies horseId={horse.id} raceId={raceId} />
-                <DeadlineReminders horseId={horse.id} deadlineId={item.deadlineId} />
-              </div>
-            )),
+            scheduleHorses(item)
+              .filter((horse) => {
+                const mark = item.eligibleHorses.find((row) => row.id === horse.id);
+                if (mark) return mark.status === "nominated" || mark.status === "paid";
+                return Boolean(item.horseId) && item.paymentStatus !== "not_applicable";
+              })
+              .map((horse) => (
+                <div key={`${horse.id}-${item.deadlineId}`}>
+                  <YourCopies horseId={horse.id} raceId={raceId} horseName={horse.name} />
+                  <DeadlineReminders horseId={horse.id} deadlineId={item.deadlineId} />
+                </div>
+              )),
           )}
           <ol className="nom-list">
             {race.deadlines.map((deadline, index) => (
