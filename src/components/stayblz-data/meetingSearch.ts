@@ -30,17 +30,17 @@ export function raceMatches(race: MeetingRace, query: string, detail?: RaceDetai
   return Boolean(detail?.form.runners.some((runner) => runnerText(runner).some((value) => includes(value, needle))));
 }
 
-export function meetingMatches(meeting: Meeting, query: string, details: Map<string, RaceDetail>) {
+export function meetingMatches(meeting: Meeting, query: string, details?: Map<string, RaceDetail>) {
   const needle = fold(query);
   if (!needle) return true;
   if (includes(meeting.track, needle) || includes(meeting.slug, needle)) return true;
-  return meeting.races.some((race) => raceMatches(race, needle, details.get(raceKey(meeting, race))));
+  return meeting.races.some((race) => raceMatches(race, needle, details?.get(raceKey(meeting, race))));
 }
 
-export function filterMeetingRaces(meeting: Meeting, query: string, details: Map<string, RaceDetail>) {
+export function filterMeetingRaces(meeting: Meeting, query: string, details?: Map<string, RaceDetail>) {
   const needle = fold(query);
   if (!needle || includes(meeting.track, needle) || includes(meeting.slug, needle)) return meeting.races;
-  return meeting.races.filter((race) => raceMatches(race, needle, details.get(raceKey(meeting, race))));
+  return meeting.races.filter((race) => raceMatches(race, needle, details?.get(raceKey(meeting, race))));
 }
 
 export function dayPillLabel(date: string, today: string, tracks: number) {

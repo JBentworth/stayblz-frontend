@@ -21,10 +21,12 @@ import {
 import {
   breedLabel,
   countryLabel,
+  horseNameWithoutMargin,
   payoutFor,
   raceFacts,
   resultsDayHeading,
   resultsDayPill,
+  spaceFootnoteTokens,
   topThree,
   winnerStripText,
 } from "./resultsFormat";
@@ -433,8 +435,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
               <li key={`${row.finish}-${row.name}`}>
                 <span className="sd-results-fin">{row.finish}</span>
                 <span>
-                  <strong>{row.name}</strong>
-                  {row.margin ? <em> {row.margin}</em> : null}
+                  <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
                   <small>
                     {[pay?.win && `Win ${pay.win}`, pay?.place && `Place ${pay.place}`, pay?.show && `Show ${pay.show}`]
                       .filter(Boolean)
@@ -487,7 +488,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
               <li key={`${row.finish}-${row.name}`}>
                 <span className="sd-results-fin">{row.finish ?? "—"}</span>
                 <span>
-                  <strong>{row.name}</strong>
+                  <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
                   <small>
                     {[row.margin, row.odds, row.jockey, row.trainer].filter(Boolean).join(" · ")}
                   </small>
@@ -513,7 +514,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
                   <tr key={`${row.finish}-${row.name}`}>
                     <td className="sd-num">{row.finish ?? "—"}</td>
                     <td>
-                      <strong>{row.name}</strong>
+                      <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
                       {row.owner ? <small> {row.owner}</small> : null}
                     </td>
                     <td>{row.margin ?? "—"}</td>
@@ -527,7 +528,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
           </div>
         </>
       ) : null}
-      {race.tripNote ? <p className="sd-results-trip">{race.tripNote}</p> : null}
+      {race.tripNote ? <p className="sd-results-trip">{spaceFootnoteTokens(race.tripNote)}</p> : null}
     </article>
   );
 }

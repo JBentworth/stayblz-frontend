@@ -383,6 +383,51 @@ const qs = (o: Record<string, string | number | undefined>) => {
   return p.toString();
 };
 
+/** One successful card per race for this page session. A miss or a rate limit is not stored. */
+const raceDetails = new Map<string, RaceDetail>();
+const raceLoads = new Map<string, Promise<RaceDetail>>();
+
+export function raceDetailKey(where: RaceWhere) {
+  return `${where.date}|${where.track}|${where.code}|${where.race}|${where.country}|${where.tz}`;
+}
+
+export function cachedRaceDetail(where: RaceWhere): RaceDetail | null {
+  return raceDetails.get(raceDetailKey(where)) ?? null;
+}
+
+function racePath(where: RaceWhere) {
+  return `${base}/race?${qs({ date: where.date, track: where.track, race: where.race, race_code: where.code, country: where.country, timezone: where.tz })}`;
+}
+
+function loadRaceDetail(where: RaceWhere): Promise<RaceDetail> {
+  const key = raceDetailKey(where);
+  const saved = raceDetails.get(key);
+  if (saved) return Promise.resolve(saved);
+  const pending = raceLoads.get(key);
+  if (pending) return pending;
+  const load = api
+    .get<RaceDetail>(racePath(where))
+    .then((detail) => {
+      raceDetails.set(key, detail);
+      return detail;
+    })
+    .finally(() => {
+      if (raceLoads.get(key) === load) raceLoads.delete(key);
+    });
+  raceLoads.set(key, load);
+  return load;
+}
+
+function withSignal<T>(load: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return load;
+  if (signal.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    load.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
 export const formFav = {
   status: () => api.get<{ enabled: boolean }>(`${base}/status`),
   meetings: (q: MeetingsQuery, signal?: AbortSignal) =>
@@ -390,11 +435,10 @@ export const formFav = {
       `${base}/meetings?${qs({ from: q.from, to: q.to, race_codes: q.codes.join(","), timezones: q.zones.join(","), countries: q.countries.join(",") })}`,
       { signal },
     ),
-  race: (w: RaceWhere, signal?: AbortSignal) =>
-    api.get<RaceDetail>(
-      `${base}/race?${qs({ date: w.date, track: w.track, race: w.race, race_code: w.code, country: w.country, timezone: w.tz })}`,
-      { signal },
-    ),
+  race: (w: RaceWhere, signal?: AbortSignal) => {
+    if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+    return withSignal(loadRaceDetail(w), signal);
+  },
   searchRunners: (q: string, code: RaceCode, signal?: AbortSignal) =>
     api.get<SearchResults<RunnerHit>>(`${base}/search?${qs({ kind: "runner", q, race_code: code })}`, { signal }),
   person: (kind: "jockey" | "trainer", name: string, code?: RaceCode, older?: boolean) =>

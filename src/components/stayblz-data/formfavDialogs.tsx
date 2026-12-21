@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { dateLabel } from "../racing/format";
 import { DetailShell, DetailState, useDetail } from "./detail";
-import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
+import { cachedRaceDetail, formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
 import { Bar, Facts, Table, clock, label, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
@@ -38,7 +38,9 @@ export function RaceDialog({
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
   onHorse?: (horse: HorseOpen) => void;
 }) {
-  const { data, error, retry } = useDetail(() => formFav.race(where));
+  const cached = cachedRaceDetail(where);
+  const { data: loaded, error, retry } = useDetail(() => formFav.race(where));
+  const data = loaded ?? cached;
   const [view, setView] = useState<RaceView>("form");
   const form = data?.form;
   const money = form ? raceMoneyView(form) : null;
