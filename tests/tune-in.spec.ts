@@ -197,6 +197,7 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
         await shot(page, "tune-in-watch-poster", width, theme);
       }
       await expect(page.locator(".tvg-live-poster")).toHaveCount(0, { timeout: 15_000 });
+      await page.waitForTimeout(2000);
       await shot(page, "tune-in-watch", width, theme);
       if (width === 390 || width === 768) {
         const last = page.locator(".tvg-today-runners li").last();
