@@ -57,6 +57,8 @@ export type FeatureFlags = {
   passkeys: boolean;
   /** Comprehensive public horse page. On only when the API flag FEATURE_HORSE_PROFILE is exactly "on". */
   horseProfile: boolean;
+  /** Claim Game track trainers. On only when /api/features sends claimGameTrackTrainers true. A missing key stays off. */
+  claimGameTrackTrainers: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -91,6 +93,7 @@ const OFF: FeatureFlags = {
   googleSignIn: false,
   passkeys: false,
   horseProfile: false,
+  claimGameTrackTrainers: false,
 };
 
 function flagOn(value: unknown) {

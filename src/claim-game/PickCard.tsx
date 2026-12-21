@@ -14,6 +14,7 @@ import {
   type WatchItem,
 } from "./parse";
 import { scoutProse, whyPillsFor } from "./picks";
+import TrackTrainers from "./TrackTrainers";
 
 function claimPill(entry: ClaimEntry): string {
   const tag = claimTag(entry);
@@ -176,6 +177,7 @@ export default function PickCard({
         ) : null}
       </div>
       {strip.length ? <PickStrip parts={strip} /> : null}
+      {entry.track ? <TrackTrainers track={entry.track} /> : null}
       <section className="cg-why" aria-label={`Why claim ${entry.horseName}`}>
         <p className="cg-micro">Why claim this horse</p>
         {pills.length ? (
