@@ -1287,9 +1287,6 @@
   }
 }
 @media (max-width: 900px) {
-  .tvg {
-    padding-right: 68px;
-  }
   .tvg-tabs-wrap {
     position: relative;
     min-width: 0;
@@ -1356,7 +1353,15 @@
 @media (max-width: 880px) {
   /* Room so Ask Stayblz AI never covers Horse finder actions or Did you mean pills. */
   .tvg {
-    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+  .tvg-tabs,
+  .tvg-tabs button,
+  .tvg-replays,
+  .tvg-toolbar,
+  .tvg-soon-card,
+  .tvg-live-now {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 72px);
   }
   /* Narrow the finder so the compact Ask button sits beside it, not on its actions. */
   .tvg-finder {

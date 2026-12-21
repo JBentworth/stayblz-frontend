@@ -1,5 +1,9 @@
 # Rollback
 
+## Phone layout gutters and footer clearance
+
+Added 2026-12-21 on top of main `fd699a1f354a2da31ff66aa76596d851b9c0ff97`. Claim Game and Stayblz TV no longer keep a wide right gutter on phones and tablets. Footer links sit above Ask Stayblz AI. There is no schema. To take it down, revert this pull request. Main before this update is `fd699a1f354a2da31ff66aa76596d851b9c0ff97`.
+
 ## Claim Game track trainers
 
 Added 2026-12-21 on top of main `320d76744aebcae838e3bdc8182ed2f403595b6a`. Claim Game pick cards and My Targets can show a collapsed Trainers at [track] (count) section with a chevron. Expanding it lists trainers stored for that track in a scrolling box. If no listed trainer has a stored contact, one line says contact info is not on file. Belmont Park links `https://www.nyra.com/belmont/`. Mahoning Valley links `https://www.pennentertainment.com/hollywood-mahoning/`. The section stays hidden unless `/api/features` sends `claimGameTrackTrainers` true, which the API sets only when `FEATURE_CLAIM_GAME_TRACK_TRAINERS` is exactly `on`. Signed-out visitors cannot read the trainer route. There is no schema. To take it down, turn that flag off or revert this pull request. Main before this update is `320d76744aebcae838e3bdc8182ed2f403595b6a`.

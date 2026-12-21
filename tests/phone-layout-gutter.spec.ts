@@ -1,0 +1,134 @@
+/**
+ * Phone and tablet pages keep equal side margins. Ask Stayblz AI must not
+ * cover footer links. Fixture data only.
+ */
+import { expect, test, type Page } from "@playwright/test";
+
+const member = { id: "member", username: "member", displayName: "Racing Member", role: "member" };
+
+const pick = {
+  id: "driven",
+  horseName: "Driven for Success",
+  sex: "mare",
+  age: 6,
+  claimingPrice: 5000,
+  claimingLabel: "CLAIM FOR $5,000",
+  sire: "Cowtown Cat",
+  dam: "Kimchi",
+  damSire: "Langfuhr",
+  track: "Mahoning Valley",
+  raceNumber: 5,
+  raceDate: "2026-12-20",
+  postTimeLocal: "2:07 PM",
+  postTimeZone: "track local",
+  trainer: "Jeffrey A. Radosevich",
+  valueScore: 110,
+};
+
+async function install(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/ai/status") {
+      return route.fulfill({ json: { available: true, configured: true, complimentary: true, hasConsent: true, subscribed: true } });
+    }
+    if (path === "/api/features") return route.fulfill({ json: { claimGameTrackTrainers: true } });
+    if (path === "/api/claim-game/status") {
+      return route.fulfill({
+        json: { available: true, hasAccess: true, hasConsent: true, complimentary: true, hasPaymentMethod: true },
+      });
+    }
+    if (path === "/api/claim-game/picks") {
+      return route.fulfill({ json: { weekStart: "2026-12-20", weekEnd: "2026-12-26", picks: [pick] } });
+    }
+    if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { items: [] } });
+    if (path === "/api/claim-game/profile") return route.fulfill({ json: { profile: {} } });
+    if (path === "/api/claim-game/track-trainers") {
+      return route.fulfill({
+        json: {
+          track: "Mahoning Valley",
+          website: "https://www.pennentertainment.com/hollywood-mahoning/",
+          trainers: [{ name: "Jeffrey A. Radosevich", phone: null, email: null, website: null, contactOnFile: false }],
+        },
+      });
+    }
+    if (path === "/api/tv/status") {
+      return route.fulfill({
+        json: { state: "upcoming", title: "Santa Anita preview", startsAt: "2026-12-26T18:00:00Z", featured: false, live: [] },
+      });
+    }
+    if (path === "/api/tv/youtube") return route.fulfill({ json: { channels: [], videos: [] } });
+    if (path === "/api/tv/rows") return route.fulfill({ json: { rows: [] } });
+    if (path === "/api/community/me") return route.fulfill({ json: { settings: {}, person: null } });
+    if (path === "/api/community/feed") return route.fulfill({ json: { posts: [], next: null } });
+    if (path === "/api/community/people") return route.fulfill({ json: { people: [], page: 1, hasNext: false } });
+    return route.fulfill({ json: {} });
+  });
+}
+
+async function gaps(page: Page, selector: string) {
+  return page.locator(selector).first().evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    return { left: box.left, right: width - box.right, width: box.width };
+  });
+}
+
+test("Claim Game and TV content keep matching side margins on phones and tablets", async ({ page }) => {
+  await install(page);
+  for (const width of [390, 430, 440, 768]) {
+    await page.setViewportSize({ width, height: width === 768 ? 1024 : 844 });
+    await page.goto("/claim-game");
+    await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
+    for (const selector of [".cg-included-btn", ".cg-tabs", ".cg-scout", ".cg-pick-list"]) {
+      const box = await gaps(page, selector);
+      expect(Math.abs(box.left - box.right), `${selector} side margins match at ${width}`).toBeLessThanOrEqual(2);
+    }
+    await page.goto("/tv");
+    await expect(page.locator(".tvg")).toBeVisible();
+    for (const selector of [".tvg-screen", ".tvg-hero", ".tvg-tabs-wrap"]) {
+      if (!(await page.locator(selector).count())) continue;
+      const box = await gaps(page, selector);
+      expect(Math.abs(box.left - box.right), `${selector} side margins match at ${width}`).toBeLessThanOrEqual(2);
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  }
+});
+
+test("desktop Claim Game and TV widths stay the same", async ({ page }) => {
+  await install(page);
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/claim-game");
+    await expect(page.locator(".cg-page")).toBeVisible();
+    const claim = await page.locator(".cg-page").evaluate((node) => node.getBoundingClientRect().width);
+    expect(claim).toBeLessThanOrEqual(1080);
+    await page.goto("/tv");
+    await expect(page.locator(".tvg")).toBeVisible();
+    const tvPad = await page.locator(".tvg").evaluate((node) => getComputedStyle(node).paddingRight);
+    expect(tvPad).toBe("0px");
+  }
+});
+
+test("footer links clear Ask Stayblz AI", async ({ page }) => {
+  await install(page);
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/community");
+    await expect(page.locator(".gx-footer")).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const overlap = await page.evaluate(() => {
+      const ask = document.querySelector(".ai-ask")?.getBoundingClientRect();
+      if (!ask) return ["missing Ask Stayblz AI"];
+      return [...document.querySelectorAll(".gx-footer-links a")]
+        .filter((link) => {
+          const box = link.getBoundingClientRect();
+          return !(box.right < ask.left || box.left > ask.right || box.bottom < ask.top || box.top > ask.bottom);
+        })
+        .map((link) => link.textContent ?? "");
+    });
+    expect(overlap, `footer links clear Ask at ${width}`).toEqual([]);
+  }
+});
