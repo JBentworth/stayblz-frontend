@@ -152,6 +152,35 @@ async function expectPedigreeFits(dialog: ReturnType<Page["getByRole"]>) {
   const deputyBox = await deputy.boundingBox();
   const cellBox = await deputy.locator("xpath=ancestor::*[contains(@class,'sc-cell')]").boundingBox();
   expect(deputyBox && cellBox && deputyBox.x >= cellBox.x - 1 && deputyBox.x + deputyBox.width <= cellBox.x + cellBox.width + 1).toBe(true);
+  const lines = await ped.evaluate((el) => {
+    const height = (text: string) => {
+      const node = [...el.querySelectorAll(".sc-cell span")].find((span) => span.textContent === text);
+      return node ? node.getBoundingClientRect().height : 99;
+    };
+    const braces = [...el.querySelectorAll(".sc-brace")].map((brace) => brace.getBoundingClientRect().width);
+    return { deputy: height("Deputy Cures Blues"), awesome: height("Awesome Again"), braces };
+  });
+  expect(lines.deputy, "Deputy Cures Blues stays on one line").toBeLessThan(18);
+  expect(lines.awesome, "Awesome Again stays on one line").toBeLessThan(18);
+  expect(Math.min(...lines.braces), "phone brace column").toBeGreaterThanOrEqual(10);
+  const trace = await ped.evaluate((el) => {
+    const paper = el.closest(".sc-paper")!.getBoundingClientRect();
+    const nameBox = (text: string) => {
+      const node = [...el.querySelectorAll(".sc-cell span, .sc-subject span")].find((span) => span.textContent === text);
+      const box = node!.getBoundingClientRect();
+      return { top: box.top, right: box.right, left: box.left };
+    };
+    return {
+      sireAboveDam: nameBox("Speightstown").top < nameBox("Holiday Blues").top,
+      grandsireAboveGranddam: nameBox("Gone West").top < nameBox("Silken Cat").top,
+      damSireAboveDamDam: nameBox("Ghostzapper").top < nameBox("Deputy Cures Blues").top,
+      clipped: ["Mr. Prospector", "Awesome Again", "Deputy Cures Blues", "Speightstown", "Holiday Blues"].some((text) => nameBox(text).right > paper.right - 1),
+    };
+  });
+  expect(trace.sireAboveDam, "sire sits above dam").toBe(true);
+  expect(trace.grandsireAboveGranddam, "sire's sire sits above sire's dam").toBe(true);
+  expect(trace.damSireAboveDamDam, "dam's sire sits above dam's dam").toBe(true);
+  expect(trace.clipped, "pedigree names stay inside the sheet").toBe(false);
 }
 
 test("a horse profile generates, opens, refreshes, and prints a saved catalog page", async ({ page }) => {

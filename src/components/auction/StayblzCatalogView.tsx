@@ -125,7 +125,7 @@ function sectionLines(section: StayblzBuiltPage["sections"][number], built: Stay
 
 function Brace({ row, col, curly = false }: { row: string; col: number; curly?: boolean }) {
   return (
-    <div className="sc-brace" style={{ gridRow: row, gridColumn: col }} aria-hidden="true">
+    <div className={`sc-brace${curly ? " is-curly" : ""}`} style={{ gridRow: row, gridColumn: col }} aria-hidden="true">
       <svg viewBox="0 0 20 100" preserveAspectRatio="none">
         <path
           d={curly ? "M16 4 C16 28 6 28 6 50 C6 72 16 72 16 96" : "M0 50 H10 M10 25 V75 M10 25 H20 M10 75 H20"}
