@@ -253,7 +253,7 @@ function StructuredBrief({ briefing }: { briefing: StructuredRaceBriefing }) {
           <p className="ai-micro" id="ai-brief-overview">Race overview & pace setup</p>
           {overview.setup ? <p className="ai-copy">{overview.setup}</p> : null}
           {overview.angle ? (
-            <p className="ai-brief-angle">
+            <p className="ai-brief-angle is-fresh">
               <span className="ai-micro">Key angle</span>
               {overview.angle}
             </p>

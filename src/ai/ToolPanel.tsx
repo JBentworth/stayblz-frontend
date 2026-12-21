@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { auctionApi } from "../components/auction/api";
 import type { AuctionSale, SaleHip } from "../components/auction/types";
@@ -117,22 +117,187 @@ function factsOnlyBriefing(result: AiResult | null): boolean {
   return Boolean(result?.factsOnly || result?.briefing?.factsOnly);
 }
 
-function BriefingWait({ card, compact = false }: { card: RaceDetail | null; compact?: boolean }) {
+function briefingHeading(title: string): string {
+  return title.replace(/\s*[—–-]\s*stored-fact briefing\s*$/i, "").trim();
+}
+
+function headerBox(): DOMRect | null {
+  return document.querySelector(".gx-header")?.getBoundingClientRect() ?? null;
+}
+
+function factsStayAboveTabbar() {
+  const facts = [...document.querySelectorAll(".ai-result p, .ai-status")].find((node) => (node.textContent ?? "").includes("Showing stored race facts"));
+  const tabbar = document.querySelector(".gx-tabbar");
+  if (!facts || !tabbar) return true;
+  const tabBox = tabbar.getBoundingClientRect();
+  if (getComputedStyle(tabbar).display === "none" || tabBox.height < 2 || tabBox.top >= window.innerHeight) return true;
+  return facts.getBoundingClientRect().bottom <= tabBox.top - 4;
+}
+
+function briefingCardClear() {
+  const header = headerBox();
+  const card = document.querySelector(".ai-brief-wait:not(.is-leaving)") ?? document.querySelector(".ai-result");
+  if (!header || !card) return true;
+  const box = card.getBoundingClientRect();
+  return box.bottom > header.bottom + 24 && box.top >= header.bottom - 1;
+}
+
+function linePartlyHidden(box: DOMRect, header: DOMRect) {
+  if (box.height < 2 || box.width < 2 || box.bottom <= 0 || box.top >= header.bottom - 1) return false;
+  return !(box.top >= header.top - 0.5 && box.bottom <= header.bottom + 0.5);
+}
+
+function topClippedBriefingLine(): HTMLElement | null {
+  const header = headerBox();
+  if (!header) return null;
+  let found: HTMLElement | null = null;
+  let foundTop = Infinity;
+  for (const node of document.querySelectorAll<HTMLElement>(".gx-pagebar a, .gx-pagebar button, .ai-page h1, .ai-page h2, .ai-page h3, .ai-page p, .ai-page button, .ai-page .ai-pill")) {
+    if (node.closest(".ai-brief-wait, .ai-result")) continue;
+    const box = node.getBoundingClientRect();
+    if (!linePartlyHidden(box, header)) continue;
+    if (box.top < foundTop) {
+      found = node;
+      foundTop = box.top;
+    }
+  }
+  return found;
+}
+
+function clearBriefingClips() {
+  for (let pass = 0; pass < 6; pass += 1) {
+    const header = headerBox();
+    const line = topClippedBriefingLine();
+    if (!header || !line) return;
+    const before = window.scrollY;
+    window.scrollBy(0, line.getBoundingClientRect().top - header.bottom - 8);
+    if (factsStayAboveTabbar() && briefingCardClear() && !linePartlyHidden(line.getBoundingClientRect(), headerBox() ?? header)) continue;
+    window.scrollTo(0, before);
+    window.scrollBy(0, line.getBoundingClientRect().bottom + 1);
+    if (!factsStayAboveTabbar() || !briefingCardClear()) window.scrollTo(0, before);
+    return;
+  }
+}
+
+function settleBriefingScroll() {
+  if (!headerBox() || !document.querySelector(".ai-page")) return;
+  clearBriefingClips();
+  clearBriefingClips();
+  if (briefingRoomTop != null && !topClippedBriefingLine()) keepBriefingPlace(briefingRoomTop);
+  else if (!topClippedBriefingLine()) briefingRoomTop = briefingAnchor()?.getBoundingClientRect().top ?? briefingRoomTop;
+  hideHeaderGapPeek();
+  revealBriefingBackButton();
+}
+
+function revealBriefingBackButton() {
+  const header = headerBox();
+  const back = document.querySelector<HTMLElement>(".gx-pagebar button");
+  if (!header || !back) return;
+  const box = back.getBoundingClientRect();
+  if (box.height < 2 || box.top >= header.bottom - 1) return;
+  const before = window.scrollY;
+  window.scrollBy(0, box.top - header.bottom - 8);
+  const heading = briefingAnchor()?.getBoundingClientRect();
+  const nextHeader = headerBox();
+  if (!nextHeader || (heading && heading.top < nextHeader.bottom - 1) || !factsStayAboveTabbar() || !briefingCardClear()) {
+    window.scrollTo(0, before);
+  }
+}
+
+function hideHeaderGapPeek() {
+  const header = headerBox();
+  if (!header || header.top < 2) return;
+  const peek = [...document.querySelectorAll<HTMLElement>(".gx-pagebar a, .gx-pagebar button, .ai-page h1, .ai-page p, .ai-page button")].find((node) => {
+    if (node.closest(".ai-brief-wait, .ai-result")) return false;
+    const box = node.getBoundingClientRect();
+    return box.height > 2 && box.bottom > 1 && box.top < header.top - 1 && box.bottom > header.top;
+  });
+  if (!peek) return;
+  const before = window.scrollY;
+  const box = peek.getBoundingClientRect();
+  const hideBy = box.bottom + 1;
+  const showBy = box.top - header.bottom - 8;
+  window.scrollBy(0, Math.abs(showBy) < Math.abs(hideBy) ? showBy : hideBy);
+  const title = document.querySelector(".ai-page h1")?.getBoundingClientRect();
+  const nextHeader = headerBox();
+  const heading = briefingAnchor()?.getBoundingClientRect();
+  if (!nextHeader || (title && title.bottom > 1 && title.top < nextHeader.bottom - 1) || (heading && heading.top < nextHeader.bottom - 1) || !factsStayAboveTabbar() || !briefingCardClear()) {
+    window.scrollTo(0, before);
+    return;
+  }
+  briefingRoomTop = heading?.top ?? briefingRoomTop;
+}
+
+let briefingRoomTop: number | null = null;
+
+function clearBriefingScrollReserve() {
+  const page = document.querySelector<HTMLElement>(".ai-page");
+  if (!page) return;
+  const extra = Number.parseFloat(page.style.paddingTop) || 0;
+  if (!extra) return;
+  briefingRoomTop = null;
+  page.style.paddingTop = "";
+  window.scrollBy(0, -extra);
+}
+
+function scrollBriefingIntoView(node: HTMLElement) {
+  const headerBottom = headerBox()?.bottom ?? 0;
+  const top = node.getBoundingClientRect().top + window.scrollY - headerBottom - 12;
+  window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+  settleBriefingScroll();
+}
+
+function briefingAnchor(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".ai-result h3") ?? document.querySelector<HTMLElement>(".ai-result");
+}
+
+function keepBriefingPlace(top: number) {
+  const anchor = briefingAnchor();
+  if (!anchor) return;
+  const delta = anchor.getBoundingClientRect().top - top;
+  if (Math.abs(delta) > 0.5) window.scrollBy(0, delta);
+}
+
+function holdBriefingPlace(top: number) {
+  keepBriefingPlace(top);
+  const anchor = briefingAnchor();
+  const page = document.querySelector<HTMLElement>(".ai-page");
+  if (!anchor || !page) return;
+  const short = top - anchor.getBoundingClientRect().top;
+  if (short <= 0.5) return;
+  const current = Number.parseFloat(page.style.paddingTop) || 0;
+  page.style.paddingTop = `${current + short}px`;
+}
+
+function clearBriefingHold() {
+  const page = document.querySelector<HTMLElement>(".ai-page");
+  if (page) page.style.paddingTop = "";
+}
+
+function BriefingWait({ card, compact = false, leaving = false }: { card: RaceDetail | null; compact?: boolean; leaving?: boolean }) {
   const [step, setStep] = useState(0);
   const waitRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const timer = window.setInterval(() => setStep((value) => (value + 1) % BRIEF_STEPS.length), 2200);
+    const timer = window.setInterval(() => setStep((value) => Math.min(value + 1, BRIEF_STEPS.length - 1)), 1000);
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
     const node = waitRef.current;
-    if (!node) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    node.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
-  }, [compact]);
+    if (!node || leaving) return;
+    scrollBriefingIntoView(node);
+    const frame = window.requestAnimationFrame(() => settleBriefingScroll());
+    const timer = window.setTimeout(() => settleBriefingScroll(), 360);
+    const onResize = () => settleBriefingScroll();
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [compact, leaving]);
   return (
     <>
-      <div ref={waitRef} className={`ai-brief-wait gx-glass${compact ? " is-compact" : ""}`} role="status" aria-live="polite">
+      <div ref={waitRef} className={`ai-brief-wait gx-glass${compact ? " is-compact" : ""}${leaving ? " is-leaving" : ""}`} role="status" aria-live="polite">
         <div className="ai-brief-wait-head">
           <span className="ai-brief-orb" aria-hidden="true">
             <span className="ai-brief-ring" />
@@ -208,15 +373,17 @@ function ResultView({
   const [applied, setApplied] = useState("");
   const draft = tool === "note-to-invoice" || tool === "listing";
   const structuredBrief = tool === "race-briefing" && Boolean(result.briefing?.structured);
+  const loadingFacts = tool === "race-briefing" && Boolean(result.factsOnly || result.briefing?.factsOnly);
+  const title = result.title ? briefingHeading(result.title) : "";
 
   return (
     <section className="ai-result gx-glass" aria-live="polite">
       <div className="ai-result-top">
         <p className="ai-micro">{toolById(tool)?.label}</p>
-        <span className="ai-pill">Not checked</span>
+        {loadingFacts ? null : <span className="ai-pill">Not checked</span>}
         {draft ? <span className="ai-pill">Draft</span> : null}
       </div>
-      {result.title ? <h3>{result.title}</h3> : null}
+      {title ? <h3>{title}</h3> : null}
       {tool === "stallion-match" ? <StallionMatchCards matches={result.matches} summary={result.summary} /> : !structuredBrief && result.summary && !result.factsOnly ? <p className="ai-copy">{result.summary}</p> : null}
       {tool === "race-briefing" ? <RaceBriefView result={result} /> : null}
       {structuredBrief
@@ -410,6 +577,8 @@ export default function ToolPanel({
   const [attempt, setAttempt] = useState(0);
   const [storedCard, setStoredCard] = useState<RaceDetail | null>(null);
   const [writing, setWriting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const placeTop = useRef<number | null>(null);
   const seededFields = FIELDS[tool].some((field) => Boolean(prefill[field.key]?.trim()));
   const [editing, setEditing] = useState(tool === "sale-hip" || tool === "stallion-match" ? false : !seededFields || tool === "note-to-invoice" || tool === "barn-copilot");
   const autoSale = tool === "sale-hip" && Boolean(prefill.source) && Boolean(prefill.hip?.trim() || prefill.horse?.trim());
@@ -445,6 +614,9 @@ export default function ToolPanel({
     }
     setBusy(true);
     setWriting(true);
+    setLeaving(false);
+    clearBriefingHold();
+    clearBriefingScrollReserve();
     setError("");
     setPending("");
     setResult(null);
@@ -490,6 +662,9 @@ export default function ToolPanel({
             });
           } else {
             briefResults.set(cacheKey, next);
+            const anchor = briefingAnchor();
+            placeTop.current = anchor ? anchor.getBoundingClientRect().top : null;
+            setLeaving(true);
             setResult(next);
             usageRef.current(next.usage);
           }
@@ -515,8 +690,40 @@ export default function ToolPanel({
     });
     return () => {
       gone = true;
+      clearBriefingHold();
+      clearBriefingScrollReserve();
     };
   }, [attempt, briefKey]);
+
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => setLeaving(false), 280);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
+
+  useLayoutEffect(() => {
+    if (placeTop.current == null || factsOnlyBriefing(result)) return;
+    holdBriefingPlace(placeTop.current);
+    if (leaving) return;
+    if (topClippedBriefingLine()) settleBriefingScroll();
+    hideHeaderGapPeek();
+    revealBriefingBackButton();
+    if (placeTop.current != null) holdBriefingPlace(placeTop.current);
+    revealBriefingBackButton();
+    if (placeTop.current != null) holdBriefingPlace(placeTop.current);
+    placeTop.current = null;
+  }, [result, leaving]);
+
+  useLayoutEffect(() => {
+    if (!leaving || placeTop.current == null) return;
+    let frame = 0;
+    const tick = () => {
+      if (placeTop.current != null) holdBriefingPlace(placeTop.current);
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [leaving]);
 
   useEffect(() => {
     if (!context || result) {
@@ -640,7 +847,7 @@ export default function ToolPanel({
       <section className="ai-card gx-glass" aria-labelledby={inDrawer ? undefined : `ai-tool-${tool}`} aria-label={inDrawer ? toolById(tool)?.label : undefined}>
         {inDrawer ? null : <p className="ai-micro">Workflow</p>}
         {inDrawer ? null : <h2 id={`ai-tool-${tool}`}>{toolById(tool)?.label}</h2>}
-        <p className="ai-copy">{toolById(tool)?.summary}</p>
+        {tool === "race-briefing" && (busy || writing || leaving || result) ? null : <p className="ai-copy">{toolById(tool)?.summary}</p>}
         {configured === false ? <p className="ai-status">{UNCONFIGURED_COPY}</p> : null}
         {tool === "listing" ? (
           <div className="ai-kind" role="group" aria-label="Draft kind">
@@ -737,8 +944,9 @@ export default function ToolPanel({
           </button>
         ) : null}
         {tool === "race-briefing" ? (
-          writing && factsOnlyBriefing(result) ? (
-            <BriefingWait card={null} compact />
+          <>
+          {(writing && factsOnlyBriefing(result)) || leaving ? (
+            <BriefingWait card={null} compact leaving={leaving} />
           ) : busy ? (
             <BriefingWait card={storedCard} />
           ) : context && configured !== false && (error || pending) ? (
@@ -753,7 +961,8 @@ export default function ToolPanel({
             >
               Try again
             </button>
-          ) : null
+          ) : null}
+          </>
         ) : (
           <button type="button" className="ai-go" disabled={!ready || busy} onClick={() => void run()}>
             {busy ? "Running…" : result ? "Run Stayblz AI again" : "Run Stayblz AI"}

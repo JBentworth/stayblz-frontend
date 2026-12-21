@@ -1,5 +1,9 @@
 # Rollback
 
+## AI Race Briefing loading heading and handoff
+
+Updated 2026-12-21 on the same pull request. While the stored facts are showing, the heading is the race name and the Not checked badge stays off. The stored-facts line stays. When the full briefing arrives, the briefing heading stays in place. Desktop loading keeps the loading card below the sticky header. There is no schema. To take it down, revert this pull request.
+
 ## AI Race Briefing loading view on a phone
 
 Updated 2026-12-21 on the same pull request. While Race Briefing is open on a phone, the usage summary is one line and the loading card is brought above the bottom bar. The loading card no longer says the wait may take a while. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.

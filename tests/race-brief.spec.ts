@@ -501,6 +501,22 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   await page.goto("/ai?tool=race-briefing&horse=Got%20You%20Figured&raceNumber=8&track=Los%20Alamitos&date=2026-12-20");
   await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toBeVisible();
   await expect(page.getByText("This view uses the stored race facts. The full briefing can follow.")).toHaveCount(0);
+  await expect(page.getByText("stored-fact briefing")).toHaveCount(0);
+  await expect(page.locator(".ai-result").getByText("Not checked")).toHaveCount(0);
+  await expect(page.getByText("Writing the briefing")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Remington Park, race 1" })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(async () => page.evaluate(() => {
+    const header = document.querySelector(".gx-header")?.getBoundingClientRect();
+    const wait = document.querySelector(".ai-brief-wait")?.getBoundingClientRect();
+    if (!header || !wait || wait.top < header.bottom) return false;
+    return ![...document.querySelectorAll(".gx-pagebar a, .gx-pagebar button, .ai-page h1, .ai-page p, .ai-page h2, .ai-page h3, .ai-page button, .ai-page span")].some((node) => {
+      const box = node.getBoundingClientRect();
+      if (box.height < 2 || box.bottom <= 1 || box.top >= header.bottom - 1) return false;
+      return !(box.top >= header.top && box.bottom <= header.bottom);
+    });
+  })).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".ai-brief-wait.is-compact")).toBeVisible();
   await expect(page.locator(".ai-brief-orb")).toBeVisible();
   await expect(page.getByText("This can take a little while.")).toHaveCount(0);
@@ -522,6 +538,44 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   await expect(page.getByText("Race overview & pace setup")).toBeVisible();
   await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toHaveCount(0);
   expect(posts).toBeGreaterThan(2);
+});
+
+test("the briefing heading stays put when the full briefing replaces the stored facts", async ({ page }) => {
+  let release: (() => void) | null = null;
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+    if (path === "/api/auth/me" || path === "/api/auth/refresh") {
+      return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } } });
+    }
+    if (path === "/api/ai/status") return route.fulfill({ json: aiStatus() });
+    if (path === "/api/ai/usage") return route.fulfill({ json: aiStatus().usage });
+    if (path === "/api/ai/race-briefing" && method === "POST") {
+      const body = route.request().postDataJSON() as { factsOnly?: boolean };
+      if (body.factsOnly === true) {
+        return route.fulfill({
+          json: { ...structuredBrief, factsOnly: true, source: "stored_facts", fallback: true, fallbackNote: "This view uses the stored race facts. The full briefing can follow." },
+        });
+      }
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.fulfill({ json: structuredBrief });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
+  await expect(page.getByText("Writing the briefing")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Remington Park, race 1" })).toBeVisible();
+  await expect(page.locator(".ai-result").getByText("Not checked")).toHaveCount(0);
+  const headingBefore = await page.locator(".ai-result h3").evaluate((node) => node.getBoundingClientRect().top);
+  release?.();
+  await expect(page.getByText("Key angle")).toBeVisible();
+  await expect.poll(async () => {
+    const headingAfter = await page.locator(".ai-result h3").evaluate((node) => node.getBoundingClientRect().top);
+    return Math.abs(headingAfter - headingBefore);
+  }).toBeLessThan(4);
 });
 
 test("an empty briefing response is shown as a miss, not a blank card", async ({ page }) => {
