@@ -82,15 +82,29 @@ function savedDay(label: string): string {
   return label.replace(/^Saved\s+/i, "");
 }
 
+function readableTier(tier: string): string {
+  const raw = tier.trim();
+  const under = raw.match(/^under\s*\$?\s*(\d+(?:\.\d+)?)\s*k$/i);
+  if (under) return `Claiming under $${(Number(under[1]) * 1000).toLocaleString("en-US")}`;
+  const plus = raw.match(/^\$?\s*(\d+(?:\.\d+)?)\s*k\+$/i);
+  if (plus) return `Claiming $${(Number(plus[1]) * 1000).toLocaleString("en-US")} and up`;
+  const range = raw.match(/^\$?\s*(\d+(?:\.\d+)?)\s*k\s*[-–]\s*\$?\s*(\d+(?:\.\d+)?)\s*k$/i);
+  if (range) return `Claiming $${(Number(range[1]) * 1000).toLocaleString("en-US")} to $${(Number(range[2]) * 1000).toLocaleString("en-US")}`;
+  return raw;
+}
+
 function claimWhen(entry: ClaimEntryView): string {
   const parts = entry.when.split(" · ").map((part) => part.trim()).filter(Boolean);
-  return parts
-    .map((part) => {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(part)) return fmtDay(part, { month: "short", day: "numeric", year: "numeric" });
-      if (!/^Race\s+\d+/i.test(part) && !/^\$/.test(part)) return displayTrackName(part);
-      return part;
-    })
-    .join(" · ");
+  const track = parts.find((part) => !/^\d{4}-\d{2}-\d{2}$/.test(part) && !/^Race\s+\d+/i.test(part) && !/^\$/.test(part) && !/^under\s*\$/i.test(part));
+  const race = parts.find((part) => /^Race\s+\d+/i.test(part));
+  const date = parts.find((part) => /^\d{4}-\d{2}-\d{2}$/.test(part));
+  const tier = parts.find((part) => /^\$/.test(part) || /^under\s*\$/i.test(part));
+  return [
+    track ? displayTrackName(track) : "",
+    race || "",
+    date ? fmtDay(date, { month: "short", day: "numeric", year: "numeric" }) : "",
+    tier ? readableTier(tier) : "",
+  ].filter(Boolean).join(" · ");
 }
 
 function recordWhenSaved(record: string, saved: string): string {
@@ -167,7 +181,7 @@ function ValueBody({ value, summary, latestStart }: { value: ClaimValueView; sum
       {value.age ? <p className="ph-sex"><span className="ph-kicker">Age</span> <span className="ph-num">{value.age}</span></p> : <p className="ph-quiet-note">Age not checked</p>}
       {value.entries.map((entry) => (
         <article className="ph-entry" key={entry.id}>
-          {entry.when ? <p className="ph-kicker">{entry.when}</p> : null}
+          {entry.when ? <p className="ph-kicker">{claimWhen(entry)}</p> : null}
           <dl className="ph-facts">
             {entry.facts.map((item) => (
               <div className="ph-fact" key={item.label}>

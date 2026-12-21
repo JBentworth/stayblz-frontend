@@ -98,7 +98,11 @@ test("the flagged horse page is wide, merges duplicate starts, and keeps claimin
   await expect(page.getByText("No public auction sale is on file.")).toHaveCount(0);
   await expect(page.getByText("No workouts from the last stored period are on file.")).toHaveCount(0);
   await expect(page.getByText("No verified photo is on file for this horse.")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Sire, dam, and dam sire" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pedigree" })).toBeVisible();
+  await expect(page.getByText("Stored race history lists")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const orphanLabels = await page.locator(".ph-race-table td.is-empty").evaluateAll((cells) => cells.filter((cell) => getComputedStyle(cell).display !== "none").length);
+  expect(orphanLabels).toBe(0);
   await expect(page.getByRole("heading", { name: "Upcoming entries" })).toBeVisible();
   await expect(page.locator("section", { has: page.getByRole("heading", { name: "Upcoming entries" }) }).getByRole("columnheader", { name: "Replay" })).toHaveCount(0);
   await expect(page.locator("section", { has: page.getByRole("heading", { name: "Year by year" }) }).getByRole("columnheader", { name: "Earnings" })).toHaveCount(0);

@@ -434,26 +434,29 @@
 .ph-gallery figcaption { color: var(--gx-muted); font-size: 0.78rem; }
 .ph-race-table td, .ph-race-table th { white-space: nowrap; }
 .ph-race-table td:nth-child(4) { white-space: normal; min-width: 8rem; }
+.ph-split-title { margin: 8px 0 0; font-size: 0.95rem; }
 @media (max-width: 900px) {
   .ph-grid, .ph-claim-grid { grid-template-columns: 1fr; }
   .ph-stats-wide { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ph-hero-wide .ph-hero { grid-template-columns: 96px minmax(0, 1fr); }
   .ph-hero-wide .ph-photo { width: 96px; height: 96px; }
   .ph-race-table thead { display: none; }
-  .ph-race-table, .ph-race-table tbody, .ph-race-table tr, .ph-race-table td { display: block; width: 100%; }
+  .ph-race-table, .ph-race-table tbody, .ph-race-table tr { display: block; width: 100%; }
   .ph-race-table tr {
     display: grid;
-    grid-template-columns: 5.5rem minmax(0, 1fr);
-    gap: 2px 10px;
+    gap: 4px;
     padding: 12px 0;
     border-bottom: 1px solid var(--gx-border);
   }
   .ph-race-table td {
-    display: contents;
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 2px 10px;
     border: 0;
     padding: 0;
     white-space: normal;
   }
+  .ph-race-table td.is-empty { display: none; }
   .ph-race-table td::before {
     content: attr(data-label);
     color: var(--gx-muted);

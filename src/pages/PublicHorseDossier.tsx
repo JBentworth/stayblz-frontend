@@ -4,8 +4,9 @@ import { fmtDay } from "../appTime";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import HorseCatalogLink from "../share/HorseCatalogLink";
 import { displayDistance, displaySex, resolveBreed } from "../share/horseDisplay";
+
 import { displayTrackName, finishField, type HorseHistoryRace, type HorsePhoto } from "../share/horseHistory";
-import type { HorseDossier } from "../share/horseDossier";
+import { tripParts, type HorseDossier } from "../share/horseDossier";
 import { HorseHeaderPhoto } from "./PublicHorseHistory";
 
 function dayLabel(value: string): string {
@@ -17,12 +18,22 @@ function moneyOrBlank(value: string): string {
   return value && value !== "$0" ? value : "";
 }
 
-function pedigreeHeading(dossier: HorseDossier): string {
-  const parts = [dossier.sire && "Sire", dossier.dam && "Dam", dossier.damSire && "Dam sire"].filter(Boolean);
-  if (parts.length === 3) return "Sire, dam, and dam sire";
-  if (parts.length === 2) return `${parts[0]} and ${parts[1].toLowerCase()}`;
-  if (parts.length === 1) return parts[0];
-  return "Pedigree";
+function pedigreeFacts(dossier: HorseDossier): [string, string][] {
+  return ([
+    ["Sire", dossier.sire],
+    ["Dam", dossier.dam],
+    ["Dam sire", dossier.damSire],
+    ["Sire's sire", dossier.sireSire],
+    ["Sire's dam", dossier.sireDam],
+    ["Dam's dam", dossier.damDam],
+  ] as [string, string][]).filter(([, value]) => value);
+}
+
+function finishLabel(race: HorseHistoryRace, upcoming: boolean): string {
+  if (race.status === "scratched") return "Scratched";
+  if (upcoming) return "Entered";
+  if (race.status === "unplaced" || (race.finish == null && race.status !== "finished")) return "Result not on file";
+  return finishField(race) || "";
 }
 
 export default function PublicHorseDossier({
@@ -41,7 +52,8 @@ export default function PublicHorseDossier({
     track: dossier.upcoming[0]?.track || dossier.races[0]?.track,
     sire: dossier.sire,
   }) || dossier.breed;
-  const facts = [breed, displaySex(dossier.sex), dossier.age ? `${dossier.age} yrs` : dossier.foalYear ? `Foaled ${dossier.foalYear}` : "", dossier.color]
+  const ageLabel = dossier.age ? `${String(dossier.age).replace(/yo$/i, "")} yrs` : "";
+  const facts = [breed, displaySex(dossier.sex), ageLabel, dossier.foalYear ? `Foaled ${dossier.foalYear}` : "", dossier.color]
     .filter(Boolean)
     .join(" · ");
   const pedigree = [dossier.sire, dossier.dam && `× ${dossier.dam}`, dossier.damSire && `(${dossier.damSire})`].filter(Boolean).join(" ");
@@ -85,19 +97,18 @@ export default function PublicHorseDossier({
             ))}
           </dl>
         ) : null}
-        {dossier.statsNote ? <p className="ph-quiet-note">{dossier.statsNote}</p> : null}
       </article>
 
       <div className="ph-grid">
         <div className="ph-stack">
-          {dossier.sire || dossier.dam || dossier.damSire ? (
+          {pedigreeFacts(dossier).length ? (
             <section className="ph-card gx-glass" aria-labelledby="ph-pedigree">
               <p className="ph-kicker">Pedigree</p>
-              <h2 id="ph-pedigree">{pedigreeHeading(dossier)}</h2>
+              <h2 id="ph-pedigree">Pedigree</h2>
               <dl className="ph-claim-grid">
-                {dossier.sire ? <div className="ph-fact"><dt>Sire</dt><dd>{dossier.sire}</dd></div> : null}
-                {dossier.dam ? <div className="ph-fact"><dt>Dam</dt><dd>{dossier.dam}</dd></div> : null}
-                {dossier.damSire ? <div className="ph-fact"><dt>Dam sire</dt><dd>{dossier.damSire}</dd></div> : null}
+                {pedigreeFacts(dossier).map(([label, value]) => (
+                  <div className="ph-fact" key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                ))}
               </dl>
             </section>
           ) : null}
@@ -150,25 +161,30 @@ export default function PublicHorseDossier({
       {dossier.splits.length ? (
         <section className="ph-card gx-glass" aria-labelledby="ph-splits">
           <p className="ph-kicker">Record</p>
-          <h2 id="ph-splits">Surface and distance</h2>
-          <div className="ph-table-wrap">
-            <table className="ph-table ph-year-table">
-              <thead>
-                <tr><th>Split</th><th>Starts</th><th>1st</th><th>2nd</th><th>3rd</th></tr>
-              </thead>
-              <tbody>
-                {dossier.splits.map((row) => (
-                  <tr key={row.label}>
-                    <td>{displayDistance(row.label) || row.label}</td>
-                    <td>{row.starts}</td>
-                    <td>{row.wins}</td>
-                    <td>{row.places}</td>
-                    <td>{row.shows}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <h2 id="ph-splits">Surface, track condition, and distance</h2>
+          {dossier.splits.map((group) => (
+            <div key={group.title}>
+              <h3 className="ph-split-title">{group.title}</h3>
+              <div className="ph-table-wrap">
+                <table className="ph-table ph-year-table">
+                  <thead>
+                    <tr><th>{group.title}</th><th>Starts</th><th>1st</th><th>2nd</th><th>3rd</th></tr>
+                  </thead>
+                  <tbody>
+                    {group.rows.map((row) => (
+                      <tr key={row.label}>
+                        <td>{row.label}</td>
+                        <td>{row.starts}</td>
+                        <td>{row.wins}</td>
+                        <td>{row.places}</td>
+                        <td>{row.shows}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
         </section>
       ) : null}
 
@@ -287,11 +303,15 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
   const [playing, setPlaying] = useState<string | null>(null);
   const showReplay = !upcoming && races.some((race) => race.video);
   const showType = races.some((race) => race.raceClass);
-  const showTrip = races.some((race) => race.distance || race.surface);
+  const showTrip = races.some((race) => tripParts(race).distance || tripParts(race).surface);
+  const showCondition = races.some((race) => tripParts(race).condition);
   const showJockey = races.some((race) => race.jockey);
   const showTrainer = races.some((race) => race.trainer);
   const showPurse = races.some((race) => race.purse);
   const showClaim = races.some((race) => race.claimingPrice);
+  const cell = (label: string, value: string) => (
+    <td data-label={label} className={value ? undefined : "is-empty"}>{value}</td>
+  );
   return (
     <div className="ph-table-wrap">
       <table className="ph-table ph-race-table">
@@ -303,6 +323,7 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
             {showType ? <th>Type</th> : null}
             <th>{upcoming ? "Status" : "Finish"}</th>
             {showTrip ? <th>Trip</th> : null}
+            {showCondition ? <th>Condition</th> : null}
             {showJockey ? <th>Jockey</th> : null}
             {showTrainer ? <th>Trainer</th> : null}
             {showPurse ? <th>Purse</th> : null}
@@ -313,18 +334,19 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
         <tbody>
           {races.map((race) => (
             <tr key={race.id}>
-              <td data-label="Date">{race.date ? dayLabel(race.date) : ""}</td>
-              <td data-label="Track">{race.track ? displayTrackName(race.track) : ""}</td>
-              <td data-label="Race">{race.raceNumber != null ? `Race ${race.raceNumber}` : ""}</td>
-              {showType ? <td data-label="Type">{race.raceClass || ""}</td> : null}
-              <td data-label={upcoming ? "Status" : "Finish"}>{race.status === "scratched" ? "Scratched" : upcoming ? "Entered" : finishField(race) || ""}</td>
-              {showTrip ? <td data-label="Trip">{[displayDistance(race.distance), race.surface].filter(Boolean).join(" ")}</td> : null}
-              {showJockey ? <td data-label="Jockey">{race.jockey || ""}</td> : null}
-              {showTrainer ? <td data-label="Trainer">{race.trainer || ""}</td> : null}
-              {showPurse ? <td data-label="Purse">{race.purse || ""}</td> : null}
-              {showClaim ? <td data-label="Claim">{race.claimingPrice || ""}</td> : null}
+              {cell("Date", race.date ? dayLabel(race.date) : "")}
+              {cell("Track", race.track ? displayTrackName(race.track) : "")}
+              {cell("Race", race.raceNumber != null ? `Race ${race.raceNumber}` : "")}
+              {showType ? cell("Type", race.raceClass || "") : null}
+              {cell(upcoming ? "Status" : "Finish", finishLabel(race, upcoming))}
+              {showTrip ? cell("Trip", [tripParts(race).distance, tripParts(race).surface].filter(Boolean).join(" ")) : null}
+              {showCondition ? cell("Condition", tripParts(race).condition) : null}
+              {showJockey ? cell("Jockey", race.jockey || "") : null}
+              {showTrainer ? cell("Trainer", race.trainer || "") : null}
+              {showPurse ? cell("Purse", race.purse || "") : null}
+              {showClaim ? cell("Claim", race.claimingPrice || "") : null}
               {showReplay ? (
-                <td data-label="Replay">
+                <td data-label="Replay" className={race.video ? undefined : "is-empty"}>
                   {race.video ? (
                     playing === race.id ? (
                       <button type="button" className="ph-quiet" onClick={() => setPlaying(null)}>Close</button>

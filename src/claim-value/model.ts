@@ -124,13 +124,19 @@ function entryView(value: unknown, index: number): ClaimEntryView | null {
   const vet = record(row.vetsList);
   const price = num(row.claimingPrice);
   const when = [text(row.trackName), text(row.raceDate), num(row.raceNumber) != null ? `Race ${num(row.raceNumber)}` : "", text(row.tier)].filter(Boolean).join(" · ");
-  const risks: ClaimRisk[] = lines(row.riskFlags).map((label) => ({ label, tone: "caution" as const }));
-  if (row.scratched === true) risks.push({ label: "Scratched", tone: "caution" });
-  if (row.alsoEligible === true) risks.push({ label: "Also eligible", tone: "caution" });
-  risks.push(layoffRisk(row.longLayoff, num(row.layoffDays)));
+  const risks: ClaimRisk[] = [];
+  const addRisk = (risk: ClaimRisk) => {
+    const label = /^also[\s-]*eligible$/i.test(risk.label.trim()) ? "Also eligible" : risk.label.trim();
+    if (!label || risks.some((item) => item.label.toLowerCase() === label.toLowerCase())) return;
+    risks.push({ ...risk, label });
+  };
+  lines(row.riskFlags).forEach((label) => addRisk({ label, tone: "caution" }));
+  if (row.scratched === true) addRisk({ label: "Scratched", tone: "caution" });
+  if (row.alsoEligible === true) addRisk({ label: "Also eligible", tone: "caution" });
+  addRisk(layoffRisk(row.longLayoff, num(row.layoffDays)));
   const vetStatus = text(vet?.status);
-  if (vetStatus) risks.push({ label: /^not checked$/i.test(vetStatus) ? "Vet's list: Not checked" : `Vet's list: ${vetStatus}`, tone: vet?.onList === true ? "caution" : "muted" });
-  else risks.push({ label: "Vet's list: Not checked", tone: "muted" });
+  if (vetStatus) addRisk({ label: /^not checked$/i.test(vetStatus) ? "Vet's list: Not checked" : `Vet's list: ${vetStatus}`, tone: vet?.onList === true ? "caution" : "muted" });
+  else addRisk({ label: "Vet's list: Not checked", tone: "muted" });
   return {
     id: text(row.id) || `entry-${index}`,
     when,

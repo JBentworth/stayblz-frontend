@@ -46,7 +46,7 @@ export type HorseHistoryEntry = {
   trainer: string;
 };
 
-export type HorseRaceStatus = "finished" | "entered" | "scratched" | "";
+export type HorseRaceStatus = "finished" | "entered" | "scratched" | "unplaced" | "";
 
 export type HorseHistoryRace = {
   id: string;
@@ -58,11 +58,13 @@ export type HorseHistoryRace = {
   field: number | null;
   distance: string;
   surface: string;
+  condition: string;
   raceClass: string;
   jockey: string;
   trainer: string;
   purse: string;
   claimingPrice: string;
+  earnings: string;
   video: HorseRaceVideo | null;
 };
 
@@ -298,6 +300,7 @@ function raceStatus(row: Record<string, unknown>, finish: number | null): HorseR
   if (row.scratched === true || row.scratch === true) return "scratched";
   const status = text(pick(row, ["status", "raceStatus", "race_status"])).toLowerCase();
   if (status.includes("scratch")) return "scratched";
+  if (status.includes("unplaced")) return "unplaced";
   if (finish != null) return "finished";
   if (status.includes("enter") || status === "pending") return "entered";
   if (status.includes("finish") || status === "final" || status === "result") return "finished";
@@ -322,11 +325,13 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
     field: knownField(num(pick(row, ["field", "fieldSize", "field_size", "runners"]))),
     distance: text(pick(row, ["distance", "distanceLabel", "distance_label"])),
     surface: text(pick(row, ["surface"])),
+    condition: text(pick(row, ["condition", "trackCondition", "track_condition"])),
     raceClass: text(pick(row, ["class", "raceClass", "race_class", "raceName", "race_name"])),
     jockey: text(pick(row, ["jockey", "jockeyName", "jockey_name"])),
     trainer: text(pick(row, ["trainer", "trainerName", "trainer_name"])),
     purse: moneyField(row, ["purse", "purseAmount", "purseUsd", "purse_usd"], ["purseCents", "purse_cents"]),
     claimingPrice: moneyField(row, ["claimingPrice", "claiming_price", "claim"], ["claimingPriceCents", "claiming_price_cents"]),
+    earnings: moneyField(row, ["earnings", "earningsUsd", "earnings_usd"], ["earningsCents", "earnings_cents"]),
     video: parseRaceVideo(row.video ?? row.replay, raceNumber),
   };
 }
@@ -417,11 +422,13 @@ function richerRace(keep: HorseHistoryRace, extra: HorseHistoryRace): HorseHisto
     field: knownField(keep.field) ?? knownField(extra.field),
     distance: keep.distance || extra.distance,
     surface: keep.surface || extra.surface,
+    condition: keep.condition || extra.condition,
     raceClass: keep.raceClass || extra.raceClass,
     jockey: keep.jockey || extra.jockey,
     trainer: keep.trainer || extra.trainer,
     purse: keep.purse || extra.purse,
     claimingPrice: keep.claimingPrice || extra.claimingPrice,
+    earnings: keep.earnings || extra.earnings,
     video: keep.video ?? extra.video,
     status: keep.status || extra.status,
   };

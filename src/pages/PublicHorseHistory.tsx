@@ -211,7 +211,7 @@ function RaceRow({
   playing: boolean;
   onToggle: () => void;
 }) {
-  const finish = finishField(race);
+  const finish = race.status === "unplaced" ? "Result not on file" : finishField(race);
   const trip = [displayDistance(race.distance), surfaceLabel(race.surface)].filter(Boolean).join(" ");
   const people = [race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean);
   const money = [race.purse && `Purse ${race.purse}`, race.claimingPrice && `Claim ${race.claimingPrice}`].filter(Boolean).join(" · ");

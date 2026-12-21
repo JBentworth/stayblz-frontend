@@ -49,7 +49,7 @@ export default function PublicHorse() {
   const [history, setHistory] = useState<HorseHistory | null>(null);
   const [historyLoading, setHistoryLoading] = useState(id.startsWith("ff_"));
   const [claimCareer, setClaimCareer] = useState<ClaimCareerRecord | null>(null);
-  const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "" });
+  const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "", sex: "", age: "" });
   const [cardPedigree, setCardPedigree] = useState({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null as number | null, jockey: "", trainer: "", post: "" });
 
   useEffect(() => {
@@ -149,12 +149,14 @@ export default function PublicHorse() {
           sire: typeof root?.sire === "string" ? root.sire.trim() : "",
           dam: typeof root?.dam === "string" ? root.dam.trim() : "",
           damSire: typeof root?.damSire === "string" ? root.damSire.trim() : "",
+          sex: typeof root?.sex === "string" ? root.sex.trim() : "",
+          age: typeof root?.age === "number" ? String(root.age) : typeof root?.age === "string" ? root.age.trim() : "",
         });
       })
       .catch(() => {
         if (controller.signal.aborted) return;
         setClaimCareer(null);
-        setClaimPedigree({ sire: "", dam: "", damSire: "" });
+        setClaimPedigree({ sire: "", dam: "", damSire: "", sex: "", age: "" });
       });
     return () => controller.abort();
   }, [id]);
@@ -203,7 +205,7 @@ export default function PublicHorse() {
           setDossier(parsed);
           return;
         }
-        setDossier(dossierFromPublic({ horse, history, claim: { sire: claimPedigree.sire, dam: claimPedigree.dam, damSire: claimPedigree.damSire, earnings: claimCareer?.earnings, starts: claimCareer?.starts } }));
+        setDossier(dossierFromPublic({ horse, history, claim: { sire: claimPedigree.sire, dam: claimPedigree.dam, damSire: claimPedigree.damSire, sex: claimPedigree.sex, age: claimPedigree.age, earnings: claimCareer?.earnings, starts: claimCareer?.starts } }));
       })
       .catch(async () => {
         if (controller.signal.aborted) return;
@@ -216,13 +218,13 @@ export default function PublicHorse() {
           setDossier(dossierFromPublic({
             horse,
             history,
-            claim: { sire: claimPedigree.sire, dam: claimPedigree.dam, damSire: claimPedigree.damSire, earnings: claimCareer?.earnings, starts: claimCareer?.starts },
+            claim: { sire: claimPedigree.sire, dam: claimPedigree.dam, damSire: claimPedigree.damSire, sex: claimPedigree.sex, age: claimPedigree.age, earnings: claimCareer?.earnings, starts: claimCareer?.starts },
             workouts,
           }));
         }
       });
     return () => controller.abort();
-  }, [claimCareer?.earnings, claimCareer?.starts, claimPedigree.dam, claimPedigree.damSire, claimPedigree.sire, flags.horseProfile, history, horse, id]);
+  }, [claimCareer?.earnings, claimCareer?.starts, claimPedigree.age, claimPedigree.dam, claimPedigree.damSire, claimPedigree.sex, claimPedigree.sire, flags.horseProfile, history, horse, id]);
 
   const destination = horseReturn(id, location.search, horse);
   if (!flags.horseProfile && user && horse && isHorseProfilePath(horse.profilePath)) {
@@ -247,6 +249,8 @@ export default function PublicHorse() {
             sire: dossier.sire || horse.sire || claimPedigree.sire || cardPedigree.sire,
             dam: dossier.dam || horse.dam || claimPedigree.dam || cardPedigree.dam,
             damSire: dossier.damSire || claimPedigree.damSire || cardPedigree.damSire,
+            sex: dossier.sex || horse.sex || claimPedigree.sex,
+            age: dossier.age || horse.age || claimPedigree.age,
             trainer: dossier.trainer || horse.trainer || cardPedigree.trainer,
             jockey: dossier.jockey || cardPedigree.jockey,
           }}

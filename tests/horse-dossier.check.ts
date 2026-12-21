@@ -117,6 +117,47 @@ test("a scratch stays in the race list and is not counted as a start", () => {
   assert.equal(dossier.shows, "1");
   assert.equal(dossier.years[0].starts, 2);
   assert.equal(dossier.earningsPerStart, "");
-  assert.match(dossier.statsNote, /2 starts/);
-  assert.match(dossier.statsNote, /15 starts/);
+  assert.equal(dossier.statsNote, "");
+});
+
+test("surface, track condition, and distance stay in separate groups", () => {
+  const history = parseHorseHistory({
+    races: [
+      { date: "2026-12-20", track: "Mahoning Valley", raceNumber: 5, status: "finished", finishPosition: 8, distance: "1207m", surface: "Slow" },
+      { date: "2026-12-03", track: "Mahoning Valley", raceNumber: 6, status: "finished", finishPosition: 6, distance: "1106m", surface: "Dirt" },
+      { date: "2026-10-27", track: "Fairmount Park", raceNumber: 5, status: "finished", finishPosition: 3 },
+    ],
+  });
+  const dossier = dossierFromPublic({
+    horse: {
+      id: "ff_test",
+      name: "Be Kozy",
+      breed: "",
+      sex: "filly",
+      age: "4",
+      color: "",
+      sire: "Tenkoz",
+      dam: "Be Playful",
+      trainer: "Johanna Urieta",
+      photoUrl: null,
+      photo: null,
+      initials: "BK",
+      raceData: true,
+      starts: null,
+      wins: null,
+      places: null,
+      earnings: null,
+      logCount: null,
+      statsWindow: null,
+      careerStats: null,
+      profilePath: "/h/ff_test",
+      code: "gallops",
+    },
+    history,
+  });
+  assert.deepEqual(dossier.splits.map((group) => group.title), ["Surface", "Track condition", "Distance"]);
+  assert.equal(dossier.splits.find((group) => group.title === "Distance")?.rows.reduce((sum, row) => sum + row.starts, 0), 2);
+  assert.equal(dossier.splits.find((group) => group.title === "Track condition")?.rows[0]?.label, "Slow");
+  assert.equal(dossier.splits.find((group) => group.title === "Surface")?.rows[0]?.label, "Dirt");
+  assert.equal(dossier.years[0]?.earnings, "");
 });

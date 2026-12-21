@@ -3,6 +3,7 @@
  * GET /api/public/horses/:id/profile when FEATURE_HORSE_PROFILE is on.
  * Missing routes stay empty so the page can still assemble stored public facts.
  */
+import { displayDistance } from "./horseDisplay";
 import { earningsLabel, parseHorseHistory, parseHorsePhoto, pastRaces, type HorseHistory, type HorseHistoryRace, type HorsePhoto } from "./horseHistory";
 import type { HorseSharePreview } from "./horseLinks";
 
@@ -21,6 +22,7 @@ export type HorseCatalogLink = { href: string; title: string; sale: string; hip:
 export type HorseProduceRow = { name: string; year: string; href: string };
 export type HorseRaceImage = { url: string; title: string; credit: string };
 export type HorseSplitRow = { label: string; starts: number; wins: number; places: number; shows: number };
+export type HorseSplitGroup = { title: string; rows: HorseSplitRow[] };
 export type HorsePlacingRow = { date: string; track: string; raceClass: string; finish: string };
 
 export type HorseDossier = {
@@ -33,6 +35,9 @@ export type HorseDossier = {
   sire: string;
   dam: string;
   damSire: string;
+  sireSire: string;
+  sireDam: string;
+  damDam: string;
   trainer: string;
   jockey: string;
   owner: string;
@@ -45,7 +50,7 @@ export type HorseDossier = {
   earningsPerStart: string;
   bestClass: string;
   years: HorseYearStats[];
-  splits: HorseSplitRow[];
+  splits: HorseSplitGroup[];
   placings: HorsePlacingRow[];
   statsNote: string;
   upcoming: HorseHistoryRace[];
@@ -103,21 +108,24 @@ export function parseHorseDossier(body: unknown): HorseDossier | null {
     sire: text(root.sire),
     dam: text(root.dam),
     damSire: text(root.damSire),
+    sireSire: text(root.sireSire),
+    sireDam: text(root.sireDam),
+    damDam: text(root.damDam),
     trainer: text(root.trainer),
     jockey: text(root.jockey),
     owner: text(root.owner),
     breeder: text(root.breeder),
-    starts: finished.length ? String(finished.length) : count(career.starts),
-    wins: finished.length ? String(finished.filter((race) => race.finish === 1).length) : count(career.wins),
-    places: finished.length ? String(finished.filter((race) => race.finish === 2).length) : count(career.places),
-    shows: finished.length ? String(finished.filter((race) => race.finish === 3).length) : count(career.shows),
+    starts: finished.length ? String(finished.length) : career.starts ? count(career.starts) : "",
+    wins: finished.length ? String(finished.filter((race) => race.finish === 1).length) : career.starts ? count(career.wins) : "",
+    places: finished.length ? String(finished.filter((race) => race.finish === 2).length) : career.starts ? count(career.places) : "",
+    shows: finished.length ? String(finished.filter((race) => race.finish === 3).length) : career.starts ? count(career.shows) : "",
     earnings,
     earningsPerStart: money(career.earningsPerStart),
     bestClass: text(career.bestClass),
-    splits: splitRows(finished),
+    splits: splitGroups(finished),
     placings: placingRows(finished),
     statsNote: "",
-    years: finished.length ? yearRows(finished) : (Array.isArray(root.years) ? root.years : []).flatMap((row) => {
+    years: finished.length ? withStoredYearEarnings(yearRows(finished), root.years) : (Array.isArray(root.years) ? root.years : []).flatMap((row) => {
       const item = rec(row);
       if (!item || !text(item.year)) return [];
       return [{
@@ -170,25 +178,81 @@ export function parseHorseDossier(body: unknown): HorseDossier | null {
   };
 }
 
+function withStoredYearEarnings(rows: HorseYearStats[], stored: unknown): HorseYearStats[] {
+  if (rows.some((row) => row.earnings) || !Array.isArray(stored)) return rows;
+  const byYear = new Map(stored.flatMap((row) => {
+    const item = rec(row);
+    const year = text(item?.year);
+    const earnings = money(item?.earnings);
+    return year && earnings ? [[year, earnings] as const] : [];
+  }));
+  if (!byYear.size || rows.some((row) => !byYear.get(row.year))) return rows;
+  return rows.map((row) => ({ ...row, earnings: byYear.get(row.year) || "" }));
+}
+
 function finishedStarts(races: HorseHistoryRace[]): HorseHistoryRace[] {
   return races.filter((race) => race.status !== "scratched" && race.finish != null);
 }
 
-function splitRows(races: HorseHistoryRace[]): HorseSplitRow[] {
-  const groups = new Map<string, HorseSplitRow>();
-  const add = (label: string, race: HorseHistoryRace) => {
-    const row = groups.get(label) ?? { label, starts: 0, wins: 0, places: 0, shows: 0 };
+const CONDITIONS = /^(fast|good|slow|muddy|sloppy|firm|yielding|soft|heavy|wet fast|sealed|frozen|good to firm|good to soft|yielding to soft)$/i;
+const SURFACES = /^(dirt|turf|synthetic|all weather|tapeta|inner turf|awt)$/i;
+
+function titleCase(value: string): string {
+  return value.trim().replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
+}
+
+export function tripParts(race: Pick<HorseHistoryRace, "distance" | "surface" | "condition">) {
+  let distance = race.distance.trim();
+  let surface = race.surface.trim();
+  let condition = race.condition.trim();
+  const take = (value: string) => {
+    if (!value) return;
+    if (CONDITIONS.test(value)) condition = condition || value;
+    else if (SURFACES.test(value)) surface = SURFACES.test(surface) ? surface : value;
+  };
+  if (distance.includes(",")) {
+    const [head, ...rest] = distance.split(",").map((part) => part.trim()).filter(Boolean);
+    distance = head || "";
+    rest.forEach(take);
+  }
+  if (CONDITIONS.test(surface)) {
+    condition = condition || surface;
+    surface = "";
+  } else if (surface && !SURFACES.test(surface) && !distance) {
+    distance = surface;
+    surface = "";
+  }
+  if (surface && CONDITIONS.test(surface)) surface = "";
+  return {
+    distance: displayDistance(distance) || distance,
+    surface: surface ? titleCase(surface) : "",
+    condition: condition ? titleCase(condition) : "",
+  };
+}
+
+function splitGroups(races: HorseHistoryRace[]): HorseSplitGroup[] {
+  const groups = {
+    Surface: new Map<string, HorseSplitRow>(),
+    "Track condition": new Map<string, HorseSplitRow>(),
+    Distance: new Map<string, HorseSplitRow>(),
+  };
+  const add = (group: Map<string, HorseSplitRow>, label: string, race: HorseHistoryRace) => {
+    const row = group.get(label) ?? { label, starts: 0, wins: 0, places: 0, shows: 0 };
     row.starts += 1;
     if (race.finish === 1) row.wins += 1;
     else if (race.finish === 2) row.places += 1;
     else if (race.finish === 3) row.shows += 1;
-    groups.set(label, row);
+    group.set(label, row);
   };
   for (const race of races) {
-    if (race.surface) add(race.surface, race);
-    if (race.distance) add(race.distance, race);
+    const trip = tripParts(race);
+    if (trip.surface) add(groups.Surface, trip.surface, race);
+    if (trip.condition) add(groups["Track condition"], trip.condition, race);
+    if (trip.distance) add(groups.Distance, trip.distance, race);
   }
-  return [...groups.values()];
+  return (Object.entries(groups) as [string, Map<string, HorseSplitRow>][])
+    .map(([title, rows]) => ({ title, rows: [...rows.values()] }))
+    .filter((group) => group.rows.length);
 }
 
 function placingRows(races: HorseHistoryRace[]): HorsePlacingRow[] {
@@ -214,7 +278,24 @@ function yearRows(races: HorseHistoryRace[]): HorseYearStats[] {
     else if (race.finish === 3) row.shows += 1;
     byYear.set(year, row);
   }
-  return [...byYear.values()].sort((a, b) => b.year.localeCompare(a.year));
+  const earned = new Map<string, { total: number; complete: boolean }>();
+  for (const race of races) {
+    const year = race.date.slice(0, 4);
+    const current = earned.get(year) ?? { total: 0, complete: true };
+    const amount = Number(String(race.earnings).replace(/[^0-9.]/g, ""));
+    if (race.earnings && Number.isFinite(amount) && amount > 0) current.total += amount;
+    else current.complete = false;
+    earned.set(year, current);
+  }
+  return [...byYear.values()]
+    .map((row) => {
+      const year = earned.get(row.year);
+      const earnings = year?.complete && year.total > 0
+        ? year.total.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+        : "";
+      return { ...row, earnings };
+    })
+    .sort((a, b) => b.year.localeCompare(a.year));
 }
 
 /** Build the wide page from the public routes that already exist when /profile is not live yet. */
@@ -233,9 +314,6 @@ export function dossierFromPublic(input: {
   const startCount = starts.length || input.history?.careerStats?.starts || null;
   const winCount = starts.length ? starts.filter((race) => race.finish === 1).length : input.history?.careerStats?.wins ?? null;
   const claimStarts = input.claim?.starts ?? null;
-  const statsNote = claimStarts != null && starts.length && claimStarts !== starts.length
-    ? `Stored race history lists ${starts.length} start${starts.length === 1 ? "" : "s"}. The claiming record${input.claim?.savedLabel ? ` saved ${input.claim.savedLabel}` : ""} lists ${claimStarts} starts.`
-    : "";
   const earningsNumber = Number(String(earnings).replace(/[^0-9.]/g, ""));
   const earningsPerStart = starts.length && claimStarts == null && Number.isFinite(earningsNumber) && earningsNumber > 0
     ? earningsNumber / starts.length
@@ -253,6 +331,9 @@ export function dossierFromPublic(input: {
     sire: input.horse.sire || input.claim?.sire || "",
     dam: input.horse.dam || input.claim?.dam || "",
     damSire: input.claim?.damSire || "",
+    sireSire: "",
+    sireDam: "",
+    damDam: "",
     trainer: input.horse.trainer || races[0]?.trainer || upcoming[0]?.trainer || "",
     jockey: upcoming[0]?.jockey || races[0]?.jockey || "",
     owner: "",
@@ -265,9 +346,9 @@ export function dossierFromPublic(input: {
     earningsPerStart: earningsPerStart == null ? "" : earningsPerStart.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }),
     bestClass: starts.find((race) => race.finish === 1 && /stake|derby|futurity|oaks/i.test(race.raceClass))?.raceClass || "",
     years: yearRows(starts),
-    splits: splitRows(starts),
+    splits: splitGroups(starts),
     placings: placingRows(starts),
-    statsNote,
+    statsNote: "",
     upcoming,
     races,
     workouts: input.workouts ?? [],
