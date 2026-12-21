@@ -2,7 +2,7 @@
 
 ## Claim Game track trainers
 
-Added 2026-12-21 on top of main `66b502eda26e79456edd4847aa6167cd019b3ed5`. Claim Game pick cards and My Targets can show a collapsed Trainers at [track] (count) section with a chevron. Expanding it lists trainers stored for that track in a scrolling box. If no listed trainer has a stored contact, one line says contact info is not on file. Belmont Park links `https://www.nyra.com/belmont/`. Mahoning Valley links `https://www.pennentertainment.com/hollywood-mahoning/`. The section stays hidden unless `/api/features` sends `claimGameTrackTrainers` true, which the API sets only when `FEATURE_CLAIM_GAME_TRACK_TRAINERS` is exactly `on`. Signed-out visitors cannot read the trainer route. There is no schema. To take it down, turn that flag off or revert this pull request. Main before this update is `66b502eda26e79456edd4847aa6167cd019b3ed5`.
+Added 2026-12-21 on top of main `f0d584c244fb2d0344dd0d37fbf03a0827401eb8`. Claim Game pick cards and My Targets can show a collapsed Trainers at [track] (count) section with a chevron. Expanding it lists trainers stored for that track in a scrolling box. If no listed trainer has a stored contact, one line says contact info is not on file. Belmont Park links `https://www.nyra.com/belmont/`. Mahoning Valley links `https://www.pennentertainment.com/hollywood-mahoning/`. The section stays hidden unless `/api/features` sends `claimGameTrackTrainers` true, which the API sets only when `FEATURE_CLAIM_GAME_TRACK_TRAINERS` is exactly `on`. Signed-out visitors cannot read the trainer route. There is no schema. To take it down, turn that flag off or revert this pull request. Main before this update is `f0d584c244fb2d0344dd0d37fbf03a0827401eb8`.
 
 ## Horse popup Close below the iPhone status bar
 
@@ -340,7 +340,7 @@ To roll back, deploy the previous website. The horse list and the old profile re
 
 ## Texting
 
-Texting stays hidden unless `GET /api/features` sends `sms: true`. The API sends that only when `FEATURE_SMS` is exactly `on`. The barn office then shows the texting number, or that none is assigned, and the Stayblz per-segment price. Turning the flag off hides the buttons. Saved messages stay in the API database.
+Texting stays hidden unless `GET /api/features` sends `sms: true`. The API sends that only when `FEATURE_SMS` is exactly `on`. The barn office then shows the texting number, or that none is assigned, and the Stayblz per-segment price. Account → Notifications then shows Text message: a mobile number, the consent line, and an on/off switch. Racing alert settings say those alerts can also arrive by text. Turning the flag off hides those controls. Saved messages and member numbers stay in the API database. The member text-alert routes are in `docs/sms-alerts.md`. This website never sends a text from the settings page.
 
 ## Collections assistant
 
