@@ -163,6 +163,8 @@ test("landlord and renter see the same ledger and can record a payment", async (
   await expect(page.getByRole("heading", { name: "Monthly charges" })).toBeVisible();
   await expect(page.getByText("Partial December")).toBeVisible();
   await expect(page.getByText("Dec 5, 2026")).toBeVisible();
+  await expect(page.getByLabel("Monthly price per stall")).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit rental" }).click();
   await page.getByLabel("Monthly price per stall").fill("180.00");
   await page.getByRole("button", { name: "Save rental" }).click();
   await expect(page.getByText("$180.00 / stall").first()).toBeVisible();
@@ -179,8 +181,8 @@ test("landlord and renter see the same ledger and can record a payment", async (
   await mockApp(page, { user: canales });
   await page.goto("/stall-rentals?view=renter");
   await expect(page.getByRole("tab", { name: "As renter" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Stalls rented from Jason Berry").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Jason Berry" })).toHaveCount(1);
+  await expect(page.getByText("Stalls rented from Jason Berry")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Ledger" })).toBeVisible();
   await expect(page.getByText("You owe $300.00").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Canales Racing Stables" })).toHaveCount(0);

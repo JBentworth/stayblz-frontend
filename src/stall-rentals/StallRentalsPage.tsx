@@ -26,7 +26,7 @@ function rentalTitle(rental: StallRental, view: View) {
 function renterSubtitle(rental: StallRental) {
   const title = rentalTitle(rental, "renter");
   if (title !== rental.landlord.name && rental.landlord.name) return `Landlord: ${rental.landlord.name}`;
-  return rental.landlord.name ? `Stalls rented from ${rental.landlord.name}` : "Stalls you rent";
+  return "";
 }
 
 export default function StallRentalsPage() {
@@ -194,9 +194,11 @@ export default function StallRentalsPage() {
                     <h2>{rentalTitle(rental, view)}</h2>
                     <span className={`sr-balance${rental.balanceCents > 0 ? " is-due" : ""}`}>{balanceLine(rental.balanceCents, view)}</span>
                   </div>
-                  <p className="sr-muted">
-                    {view === "landlord" ? `${stallWord(rental.stallCount)} rented` : renterSubtitle(rental)}
-                  </p>
+                  {(view === "landlord" || renterSubtitle(rental)) && (
+                    <p className="sr-muted">
+                      {view === "landlord" ? `${stallWord(rental.stallCount)} rented` : renterSubtitle(rental)}
+                    </p>
+                  )}
                   <div className="sr-meta">
                     <span className="sr-chip">{stallWord(rental.stallCount)}</span>
                     <span className="sr-chip">{moneyCents(rental.monthlyPricePerStallCents)} / stall</span>
@@ -270,7 +272,9 @@ function RentalDetail({
   const [note, setNote] = useState(rental.note);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
   useEffect(() => {
+    setEditing(false);
     setStallCount(String(rental.stallCount));
     setPrice(centsToDollars(rental.monthlyPricePerStallCents));
     setBarnName(rental.barnName);
@@ -300,6 +304,7 @@ function RentalDetail({
         note: note.trim(),
       });
       await onSaved(next);
+      setEditing(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The rental couldn't be saved.");
     } finally {
@@ -311,7 +316,14 @@ function RentalDetail({
     <section className="sr-detail gx-glass" aria-labelledby="sr-detail-title">
       <h2 id="sr-detail-title">Ledger</h2>
 
-      {view === "landlord" ? (
+      <div className="sr-actions">
+        <button type="button" className="btn btn-primary sr-pay" onClick={onPay}>Record a payment</button>
+        {view === "landlord" && !editing && (
+          <button type="button" className="btn" onClick={() => setEditing(true)}>Edit rental</button>
+        )}
+      </div>
+
+      {view === "landlord" && editing && (
         <form className="sr-fields" onSubmit={(event) => void save(event)}>
           <label>
             Stalls
@@ -331,13 +343,9 @@ function RentalDetail({
           </label>
           <div className="sr-actions">
             <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save rental"}</button>
-            <button type="button" className="btn" onClick={onPay}>Record a payment</button>
+            <button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </form>
-      ) : (
-        <div className="sr-actions">
-          <button type="button" className="btn btn-primary" onClick={onPay}>Record a payment</button>
-        </div>
       )}
       {error && <p className="sr-error" role="alert">{error}</p>}
 
