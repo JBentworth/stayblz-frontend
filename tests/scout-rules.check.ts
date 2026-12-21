@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseEntry } from "../src/claim-game/parse.ts";
+import { parseWeeklyPicks } from "../src/claim-game/picks.ts";
 import {
   DEFAULT_SCOUT_RULES,
   applyScoutRules,
+  enrichPicksFromApi,
   careerStartsOf,
   loosenRule,
   normalizeScoutRules,
@@ -251,4 +253,83 @@ test("blackType, maxStarts, and maxAge round trip through the backend rules shap
   assert.match(query, /maxClaimPrice=50000/);
   assert.match(query, /maxAge=6/);
   assert.equal(normalizeScoutRules({ blackType: "own_or_dam" }).blackType, "own_or_dam");
+});
+
+test("server exact picks stay on the board when black type is only text", () => {
+  const live = (name: string, track: string, race: number, date: string, price: number, sex: string) => ({
+    id: name.toLowerCase(),
+    horseName: name,
+    sex,
+    age: 4,
+    trackName: track,
+    raceNumber: race,
+    raceDate: date,
+    claimingPrice: price,
+    claimingLabel: `CLAIM FOR $${price.toLocaleString("en-US")}`,
+    ownBlackTypeText: "At 3: stakes-placed",
+    firstDamText: "Dam's record: stakes winner",
+    record: "8 sts: 2-1-1",
+    matchType: "exact",
+    missedRules: [],
+    whySummary: `${name} is entered for a claiming tag.`,
+  });
+  const near = Array.from({ length: 20 }, (_, index) => ({
+    id: `near-${index}`,
+    horseName: `Near ${index}`,
+    sex: "G",
+    trackName: "Oaklawn Park",
+    raceNumber: 8,
+    raceDate: "2026-12-27",
+    claimingPrice: 10000,
+    matchType: "closest",
+    missedRules: ["Gelding"],
+  }));
+  const parsed = parseWeeklyPicks(
+    {
+      totalEvaluated: 1917,
+      count: 3,
+      exactMatchCount: 3,
+      emptyReason: null,
+      updatedAt: "2026-12-21T18:00:00.000Z",
+      picks: [
+        live("Chiringo", "Oaklawn Park", 5, "2026-12-27", 10000, "F"),
+        live("Ashaab", "Tampa Bay Downs", 2, "2026-12-23", 8000, "C"),
+        live("Third Horse", "Gulfstream Park", 4, "2026-12-26", 12000, "M"),
+      ],
+      nearMisses: near,
+    },
+    parseEntry,
+  );
+  assert.ok(parsed);
+  assert.equal(parsed?.picks.length, 3);
+  assert.equal(parsed?.exactCount, 3);
+  assert.equal(parsed?.picks[0]?.ownBlackType, true);
+  assert.equal(parsed?.picks[0]?.damBlackType, true);
+  assert.equal(parsed?.picks[0]?.track, "Oaklawn Park");
+  const rules = normalizeScoutRules({ allowedSexes: ["colt_horse", "filly_mare"], blackType: "own_or_dam" });
+  const board = enrichPicksFromApi(
+    parsed!.picks,
+    rules,
+    { exactCount: parsed!.exactCount },
+    parsed!.pool.length ? parsed!.pool : parsed!.picks,
+    20,
+    parsed!.nearMisses,
+  );
+  assert.equal(board.picks.length, 3);
+  assert.equal(board.exactCount, board.picks.length);
+  assert.deepEqual(board.picks.map((pick) => pick.horseName), ["Chiringo", "Ashaab", "Third Horse"]);
+  assert.equal(board.nearMisses.length, 20);
+  assert.equal(board.picks.some((pick) => pick.horseName.startsWith("Near")), false);
+
+  const flagged = parseWeeklyPicks(
+    {
+      exactMatchCount: 1,
+      picks: [{ id: "flagged", horseName: "Flagged Horse", sex: "H", matchesRules: true, isExactMatch: true }],
+    },
+    parseEntry,
+  );
+  const flaggedBoard = enrichPicksFromApi(flagged!.picks, rules, { exactCount: 1 }, flagged!.picks, 20, []);
+  assert.equal(flagged?.picks[0]?.matchType, "exact");
+  assert.equal(flaggedBoard.picks.length, 1);
+  assert.equal(flaggedBoard.exactCount, 1);
 });

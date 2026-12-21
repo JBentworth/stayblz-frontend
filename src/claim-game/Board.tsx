@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
+import { StayblzLoading } from "../components/StartupLoader";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import PickCard from "./PickCard";
+import RaceEntries from "./RaceEntries";
 import TrackTrainers from "./TrackTrainers";
 import ScoutRulesBar from "./ScoutRulesBar";
 import {
@@ -90,7 +92,8 @@ function boardFromWeekly(weekly: WeeklyPicks, rules: ScoutRules): ScoutBoard {
 
 export default function Board({ onPayment }: { onPayment: (href: string) => void }) {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "targets" || params.get("tab") === "watchlist" ? "targets" : "picks";
+  const rawTab = params.get("tab");
+  const tab = rawTab === "targets" || rawTab === "watchlist" ? "targets" : rawTab === "entries" ? "entries" : "picks";
   const [picks, setPicks] = useState<WeeklyPicks | null>(null);
   const [board, setBoard] = useState<ScoutBoard>(blankBoard([]));
   const [rules, setRules] = useState<ScoutRules>(() => readStoredScoutRules());
@@ -176,10 +179,10 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     setWatch((current) => (current ? attachWatchPicks(current, board.picks) : current));
   }, [board.picks]);
 
-  function setTab(next: "picks" | "targets") {
+  function setTab(next: "picks" | "entries" | "targets") {
     const copy = new URLSearchParams(params);
-    if (next === "targets") copy.set("tab", "targets");
-    else copy.delete("tab");
+    if (next === "picks") copy.delete("tab");
+    else copy.set("tab", next);
     setParams(copy, { replace: true });
   }
 
@@ -312,7 +315,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const nearMisses: RankedPick[] = board.nearMisses ?? [];
   const rulesOn = scoutRulesActive(rules);
   const ruleChips = activeRuleChips(rules);
-  const matchCount = rulesOn ? (board.exactCount ?? rows.length) : rows.length;
+  const matchCount = rows.length;
   const updated = picks?.updatedAt ? publishedLabel(picks.updatedAt) : "";
   const range = weekLabel(picks);
 
@@ -343,6 +346,9 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       <div className="cg-tabs" role="tablist" aria-label="Claim Game">
         <button type="button" className="cg-tab" role="tab" aria-selected={tab === "picks"} onClick={() => setTab("picks")}>
           Top 20 Picks
+        </button>
+        <button type="button" className="cg-tab" role="tab" aria-selected={tab === "entries"} onClick={() => setTab("entries")}>
+          Race Entries
         </button>
         <button type="button" className="cg-tab" role="tab" aria-selected={tab === "targets"} onClick={() => setTab("targets")}>
           My Targets
@@ -453,8 +459,10 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
             </ol>
           )}
         </section>
+      ) : tab === "entries" ? (
+        <RaceEntries watch={watch} busy={busy} onWatch={onWatch} onPayment={onPayment} />
       ) : loading ? (
-        <p className="cg-status" role="status">Loading this week's picks…</p>
+        <StayblzLoading label="Loading this week's picks…" />
       ) : error ? (
         <p className="cg-copy" role="alert">{error}</p>
       ) : (
@@ -486,7 +494,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
 
           {rows.length === 0 ? (
             <section className="cg-empty gx-glass">
-              <h3>{rulesOn ? "0 match your rules" : "No picks published yet"}</h3>
+              <h3>{rulesOn ? matchCountLabel(matchCount) : "No picks published yet"}</h3>
               <p className="cg-copy">
                 {rulesOn
                   ? "No horse on this week's board matches every Scout Rule. Reset the rules to see the full list."

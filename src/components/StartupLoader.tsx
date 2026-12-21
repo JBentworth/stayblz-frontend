@@ -3,6 +3,23 @@ import { Link } from "react-router-dom";
 import StayblzCrest from "./StayblzCrest";
 
 /**
+ * The crest, ring, and progress line from the first-load screen, sized for a page that is already open.
+ */
+export function StayblzLoading({ label }: { label: string }) {
+  return (
+    <div className="sb-startup is-inline gx-glass" role="status" aria-live="polite" aria-label={label}>
+      <div className="sb-startup-content">
+        <div className="sb-startup-mark">
+          <StayblzCrest />
+        </div>
+        <div className="sb-startup-line" aria-hidden="true" />
+        <p className="sb-startup-message">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
  * First-load screen, shown only while Stayblz checks the sign-in on this device. It normally lasts well under
  * a second, so it says almost nothing. If the answer is late it says so plainly and offers the status page,
  * which tells whether it's this device's internet or Stayblz.
