@@ -10,7 +10,10 @@ import MissingChips from "./MissingChips";
 import RacePicker from "./RacePicker";
 import { CreateDraftInvoice, HipScoutActions, InvoiceLines, RaceBriefDisclosure, RaceBriefView, StallionMatchCards } from "./ResultActions";
 import { readStallionMatchSession, writeStallionMatchSession } from "./sessionMatch";
-import { raceBriefingBody, raceContext, raceContextDate, raceContextParts } from "./raceBrief";
+import { raceBriefingBody, raceContext, raceContextDate, raceContextParts, type RaceContext } from "./raceBrief";
+import StayblzAiIcon from "./StayblzAiIcon";
+import { formFav, type RaceDetail } from "../components/stayblz-data/formfavApi";
+import { CODES, COUNTRIES, ZONES } from "../components/stayblz-data/formfavUi";
 import {
   MISSING_WORKFLOW_COPY,
   TOOLS,
@@ -60,6 +63,115 @@ const FIELDS: Record<ToolId, { key: string; label: string; multiline?: boolean }
 };
 
 const briefPosts = new Map<string, Promise<AiResult | null>>();
+const briefResults = new Map<string, AiResult>();
+
+async function loadStoredRaceCard(context: RaceContext, signal: AbortSignal): Promise<RaceDetail | null> {
+  const list = await formFav.meetings(
+    {
+      from: context.raceDate,
+      to: context.raceDate,
+      codes: CODES.map((item) => item.value),
+      zones: ZONES.map((item) => item.value),
+      countries: COUNTRIES.map((item) => item.value),
+    },
+    signal,
+  );
+  const meeting = (list?.meetings ?? []).find(
+    (row) =>
+      (row.track ?? "").toLowerCase() === context.trackName.toLowerCase() &&
+      row.races.some((race) => race.number === context.raceNumber),
+  );
+  if (!meeting?.track || !meeting.raceCode || !meeting.timezone) return null;
+  return formFav.race(
+    {
+      date: context.raceDate,
+      track: meeting.slug || meeting.track,
+      race: context.raceNumber,
+      code: meeting.raceCode,
+      country: meeting.country || "us",
+      tz: meeting.timezone,
+    },
+    signal,
+  );
+}
+
+const BRIEF_STEPS = ["Reading the field", "Checking recent form", "Writing the briefing"];
+
+export function prefetchRaceBriefing(prefill: Record<string, string>) {
+  const context = raceContext(prefill);
+  if (!context) return;
+  const body = raceBriefingBody(context);
+  const cacheKey = JSON.stringify(body);
+  const factsKey = `facts:${cacheKey}`;
+  if (briefResults.has(cacheKey) || briefPosts.has(factsKey)) return;
+  const promise = aiApi.run("race-briefing", { ...body, factsOnly: true });
+  briefPosts.set(factsKey, promise);
+  void promise
+    .catch(() => undefined)
+    .finally(() => {
+      if (briefPosts.get(factsKey) === promise) briefPosts.delete(factsKey);
+    });
+}
+
+function factsOnlyBriefing(result: AiResult | null): boolean {
+  return Boolean(result?.factsOnly || result?.briefing?.factsOnly);
+}
+
+function BriefingWait({ card, compact = false }: { card: RaceDetail | null; compact?: boolean }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setStep((value) => Math.min(value + 1, BRIEF_STEPS.length - 1)), 2400);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <>
+      <div className={`ai-brief-wait gx-glass${compact ? " is-compact" : ""}`} role="status" aria-live="polite">
+        <div className="ai-brief-wait-head">
+          <span className="ai-brief-orb" aria-hidden="true">
+            <span className="ai-brief-halo" />
+            <span className="ai-brief-halo is-late" />
+            <StayblzAiIcon size={36} />
+          </span>
+          <div className="ai-brief-wait-copy">
+            <p className="ai-brief-step">{BRIEF_STEPS[step]}</p>
+            <p className="ai-copy">Stayblz AI is preparing this race briefing. This can take a little while.</p>
+          </div>
+        </div>
+        {compact ? null : (
+          <div className="ai-brief-skel" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+        )}
+      </div>
+      {card?.form ? <StoredRaceCard detail={card} /> : null}
+    </>
+  );
+}
+
+function StoredRaceCard({ detail }: { detail: RaceDetail }) {
+  const form = detail.form;
+  const facts = [form.raceName, form.distance, form.raceClass, form.condition].filter(Boolean).join(" · ");
+  const runners = form.runners.filter((runner) => runner.name).slice(0, 8);
+  return (
+    <section className="ai-brief-card-wait gx-glass" aria-label="Race card">
+      <p className="ai-micro">Race card</p>
+      {facts ? <p className="ai-copy">{facts}</p> : null}
+      {runners.length ? (
+        <ul>
+          {runners.map((runner) => (
+            <li key={`${runner.number}-${runner.name}`} className="ai-copy">
+              {[runner.number != null ? String(runner.number) : "", runner.name, runner.scratched ? "Scratched" : ""].filter(Boolean).join(" · ")}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="ai-status">These are the stored race facts. The briefing is still being prepared.</p>
+    </section>
+  );
+}
 
 function canRun(tool: ToolId, values: Record<string, string>): boolean {
   const has = (key: string) => Boolean(values[key]?.trim());
@@ -98,7 +210,7 @@ function ResultView({
         {draft ? <span className="ai-pill">Draft</span> : null}
       </div>
       {result.title ? <h3>{result.title}</h3> : null}
-      {tool === "stallion-match" ? <StallionMatchCards matches={result.matches} summary={result.summary} /> : !structuredBrief && result.summary ? <p className="ai-copy">{result.summary}</p> : null}
+      {tool === "stallion-match" ? <StallionMatchCards matches={result.matches} summary={result.summary} /> : !structuredBrief && result.summary && !result.factsOnly ? <p className="ai-copy">{result.summary}</p> : null}
       {tool === "race-briefing" ? <RaceBriefView result={result} /> : null}
       {structuredBrief
         ? null
@@ -289,6 +401,8 @@ export default function ToolPanel({
       : null,
   );
   const [attempt, setAttempt] = useState(0);
+  const [storedCard, setStoredCard] = useState<RaceDetail | null>(null);
+  const [writing, setWriting] = useState(false);
   const seededFields = FIELDS[tool].some((field) => Boolean(prefill[field.key]?.trim()));
   const [editing, setEditing] = useState(tool === "sale-hip" || tool === "stallion-match" ? false : !seededFields || tool === "note-to-invoice" || tool === "barn-copilot");
   const autoSale = tool === "sale-hip" && Boolean(prefill.source) && Boolean(prefill.hip?.trim() || prefill.horse?.trim());
@@ -312,41 +426,106 @@ export default function ToolPanel({
     if (!briefKey) return;
     const body = JSON.parse(briefKey.slice(briefKey.indexOf(":") + 1)) as Record<string, unknown>;
     let gone = false;
+    const cacheKey = JSON.stringify(body);
+    const cached = attempt === 0 ? briefResults.get(cacheKey) : undefined;
+    if (cached) {
+      setBusy(false);
+      setError("");
+      setPending("");
+      setResult(cached);
+      setStoredCard(null);
+      return;
+    }
     setBusy(true);
+    setWriting(true);
     setError("");
     setPending("");
     setResult(null);
-    const existing = briefPosts.get(briefKey);
-    const promise = existing ?? aiApi.run("race-briefing", body);
-    if (!existing) {
-      briefPosts.set(briefKey, promise);
-      void promise.finally(() => {
-        if (briefPosts.get(briefKey) === promise) briefPosts.delete(briefKey);
+    const factsKey = `facts:${cacheKey}`;
+    const factsPromise = briefPosts.get(factsKey) ?? aiApi.run("race-briefing", { ...body, factsOnly: true });
+    if (!briefPosts.get(factsKey)) {
+      briefPosts.set(factsKey, factsPromise);
+      void factsPromise.finally(() => {
+        if (briefPosts.get(factsKey) === factsPromise) briefPosts.delete(factsKey);
       });
     }
-    promise
-      .then((next) => {
-        if (gone) return;
-        if (!next || !briefingHasVisibleContent(next)) setPending("Stayblz AI returned no briefing. Nothing was added.");
-        else {
-          setResult(next);
-          usageRef.current(next.usage);
+    void factsPromise
+      .then((facts) => {
+        if (gone || !facts || !briefingHasVisibleContent(facts)) return;
+        if (factsOnlyBriefing(facts)) {
+          setResult(facts);
+          return;
         }
+        briefResults.set(cacheKey, facts);
+        setResult(facts);
+        usageRef.current(facts.usage);
+        setBusy(false);
+        setWriting(false);
       })
-      .catch((reason: unknown) => {
-        if (gone) return;
-        if (paymentRequired(reason)) payRef.current();
-        else if (isUnconfigured(reason)) setPending(UNCONFIGURED_COPY);
-        else if (isMissingRoute(reason)) setPending(MISSING_WORKFLOW_COPY);
-        else setError(reason instanceof Error ? reason.message : "Stayblz AI could not run.");
-      })
-      .finally(() => {
-        if (!gone) setBusy(false);
-      });
+      .catch(() => undefined);
+    const startFull = () => {
+      if (gone) return;
+      const existing = briefPosts.get(briefKey);
+      const promise = existing ?? aiApi.run("race-briefing", body);
+      if (!existing) {
+        briefPosts.set(briefKey, promise);
+        void promise.finally(() => {
+          if (briefPosts.get(briefKey) === promise) briefPosts.delete(briefKey);
+        });
+      }
+      promise
+        .then((next) => {
+          if (gone) return;
+          if (!next || !briefingHasVisibleContent(next)) {
+            setResult((current) => {
+              if (!current) setPending("Stayblz AI returned no briefing. Nothing was added.");
+              return current;
+            });
+          } else {
+            briefResults.set(cacheKey, next);
+            setResult(next);
+            usageRef.current(next.usage);
+          }
+        })
+        .catch((reason: unknown) => {
+          if (gone) return;
+          if (paymentRequired(reason)) payRef.current();
+          else if (isUnconfigured(reason)) setPending(UNCONFIGURED_COPY);
+          else if (isMissingRoute(reason)) setPending(MISSING_WORKFLOW_COPY);
+          else setError(reason instanceof Error ? reason.message : "Stayblz AI could not run.");
+        })
+        .finally(() => {
+          if (!gone) {
+            setBusy(false);
+            setWriting(false);
+          }
+        });
+    };
+    void factsPromise.finally(() => {
+      if (gone) return;
+      if (briefResults.has(cacheKey)) return;
+      startFull();
+    });
     return () => {
       gone = true;
     };
-  }, [briefKey]);
+  }, [attempt, briefKey]);
+
+  useEffect(() => {
+    if (!context || result) {
+      if (result) setStoredCard(null);
+      return;
+    }
+    const controller = new AbortController();
+    loadStoredRaceCard(context, controller.signal)
+      .then((detail) => {
+        if (!controller.signal.aborted) setStoredCard(detail);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStoredCard(null);
+      });
+    return () => controller.abort();
+  }, [result, context?.raceDate, context?.raceNumber, context?.trackName]);
 
   useEffect(() => {
     if (!autoSale || autoStarted.current || configured === false) return;
@@ -551,11 +730,10 @@ export default function ToolPanel({
           </button>
         ) : null}
         {tool === "race-briefing" ? (
-          busy ? (
-            <div className="ai-brief-wait gx-glass" role="status" aria-live="polite">
-              <p className="ai-status">Writing the race briefing…</p>
-              <p className="ai-copy">Stayblz is reading this race. This can take a little while.</p>
-            </div>
+          writing && factsOnlyBriefing(result) ? (
+            <BriefingWait card={null} compact />
+          ) : busy ? (
+            <BriefingWait card={storedCard} />
           ) : context && configured !== false && (error || pending) ? (
             <button
               type="button"
@@ -577,6 +755,7 @@ export default function ToolPanel({
         {error ? <p className="ai-alert" role="alert">{error}</p> : null}
         {pending ? <p className="ai-status" role="status">{pending}</p> : null}
       </section>
+      {result?.factsOnly && !result.briefing ? <p className="ai-status" role="status">Showing stored race facts while Stayblz AI writes the full briefing</p> : null}
       {result ? <ResultView tool={tool} result={result} onApply={onApply} hip={scoutHip} saleId={scoutSale || prefill.saleId || ""} note={values.note ?? ""} /> : null}
     </div>
   );

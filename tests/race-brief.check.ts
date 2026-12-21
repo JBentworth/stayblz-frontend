@@ -198,7 +198,7 @@ test("stored runner facts, object records, and new sections stay readable", () =
   assert.equal(result?.briefing?.runners[0]?.history.lastStarts, "Dec 1, 2026, Los Alamitos race 1, finished 1st");
   assert.equal(result?.briefing?.extraSections.find((section) => section.label === "Pace setup")?.body ?? result?.briefing?.overview.pace, "Two on-pace runners.");
   assert.equal(result?.briefing?.projectedOrder[0]?.why, "Won last start.");
-  assert.match(result?.briefing?.extraSections.find((section) => section.label === "Horse history")?.body ?? "", /Dec 1, 2026/);
+  assert.equal(result?.briefing?.extraSections.find((section) => section.label === "Horse history")?.body, "Jo Lee: Form 7331X. Dec 1, 2026, Los Alamitos, finished 1st");
   assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Breeding and family"), false);
   assert.equal(formatFinishSequence("2639X17245X2X31417331X"), "2 · 6 · 3 · 9 · X · 1 · 7 · 2 · 4 · 5 · X · 2 · X · 3 · 1 · 4 · 1 · 7 · 3 · 3 · 1 · X");
   assert.equal(result?.briefing?.runners[0]?.form, "7 · 3 · 3 · 1 · X");
@@ -209,6 +209,18 @@ test("stored runner facts, object records, and new sections stay readable", () =
   assert.equal(result?.briefing?.fallback, true);
   assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Horse history"), true);
   assert.equal(result?.briefing?.extraSections.some((section) => section.label === "Trainer and jockey"), true);
+});
+
+test("a facts-only briefing shows the stored-facts line instead of the backend note", () => {
+  const result = parseResult({
+    raceOverview: "Allowance at 320m.",
+    factsOnly: true,
+    fallback: true,
+    source: "stored_facts",
+    fallbackNote: "This view uses the stored race facts. The full briefing can follow.",
+  });
+  assert.equal(result?.briefing?.factsOnly, true);
+  assert.equal(result?.briefing?.fallbackNote, "Showing stored race facts while Stayblz AI writes the full briefing");
 });
 
 test("a track record with no graded races stays off, and a missing disclosure uses the fallback", () => {

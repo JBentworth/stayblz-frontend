@@ -136,15 +136,20 @@ async function install(page: Page, entitled: boolean, briefing: Record<string, u
       });
     }
     if (path === "/api/ai/race-briefing" && method === "POST") {
-      runs.push({ path, body: route.request().postDataJSON() });
-      return route.fulfill({
-        json: briefing ?? {
-          headline: "Remington Park, race 1",
-          briefing: "Maiden Claiming is the race on the card.",
-          angles: ["Eight runners were on the card"],
-          notChecked: ["no horse was named"],
-        },
-      });
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      runs.push({ path, body });
+      const payload = briefing ?? {
+        headline: "Remington Park, race 1",
+        briefing: "Maiden Claiming is the race on the card.",
+        angles: ["Eight runners were on the card"],
+        notChecked: ["no horse was named"],
+      };
+      if (body.factsOnly === true) {
+        return route.fulfill({
+          json: { ...payload, factsOnly: true, source: "stored_facts", fallback: true, fallbackNote: "This view uses the stored race facts. The full briefing can follow." },
+        });
+      }
+      return route.fulfill({ json: payload });
     }
     return route.fulfill({ json: {} });
   });
@@ -179,13 +184,21 @@ test("a race already on the page briefs itself, with no fields to fill in", asyn
   await expect(page.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
   await expect(page.getByText("Not checked").first()).toBeVisible();
   await expect(page.getByText("no horse was named")).toBeVisible();
-  await expect.poll(() => runs.length).toBe(1);
+  await expect.poll(() => runs.length).toBe(2);
   expect(runs[0].body).toMatchObject({
     trackName: "Remington Park",
     raceDate: "2026-12-18",
     raceNumber: 1,
     mode: "pre_race",
+    factsOnly: true,
   });
+  expect(runs[1].body).toMatchObject({
+    trackName: "Remington Park",
+    raceDate: "2026-12-18",
+    raceNumber: 1,
+    mode: "pre_race",
+  });
+  expect(runs[1].body).not.toHaveProperty("factsOnly");
   expect(JSON.stringify(runs[0].body)).not.toContain("horseName");
   await expect(page.locator(".ai-page")).not.toContainText("$");
   await drawerFits(page);
@@ -204,7 +217,7 @@ test("the race briefing page lists published races when nothing was opened from 
     if (width === 1440) {
       await race.click();
       await expect(page.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
-      await expect.poll(() => runs.length).toBe(1);
+      await expect.poll(() => runs.length).toBe(2);
       expect(runs[0].body).toMatchObject({ trackName: "Remington Park", raceNumber: 1, raceDate: "2026-12-18", mode: "pre_race" });
     }
   }
@@ -245,8 +258,9 @@ test("entries and results opens the brief from the race already on the row", asy
   await expect(dialog.getByText("Maiden Claiming · Remington Park · Race 1 · Dec 18, 2026")).toBeVisible();
   await expect(dialog.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
   await expect(dialog).not.toContainText("$");
-  await expect.poll(() => runs.length).toBe(1);
-  expect(runs[0].body).toMatchObject({
+  await expect.poll(() => runs.length).toBe(2);
+  expect(runs[0].body).toMatchObject({ factsOnly: true });
+  expect(runs[1].body).toMatchObject({
     trackName: "Remington Park",
     raceDate: "2026-12-18",
     raceNumber: 1,
@@ -398,8 +412,9 @@ test("Virtual Stayblz opens a briefing whose header shows the race number once",
     }
     if (path === "/api/my-racing/follows") return route.fulfill({ json: { follows: [] } });
     if (path === "/api/ai/race-briefing" && method === "POST") {
-      runs.push({ path, body: route.request().postDataJSON() });
-      return route.fulfill({ json: structuredBrief });
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      runs.push({ path, body });
+      return route.fulfill({ json: body.factsOnly === true ? { ...structuredBrief, factsOnly: true, source: "stored_facts", fallback: true } : structuredBrief });
     }
     return route.fulfill({ json: {} });
   });
@@ -412,8 +427,9 @@ test("Virtual Stayblz opens a briefing whose header shows the race number once",
   await expect(dialog.locator(".ai-brief-context")).toHaveText("Got You Figured · Race 8 · Los Alamitos · Dec 20, 2026");
   await expect(dialog.getByText("Race 8 · Los Alamitos · Race 8")).toHaveCount(0);
   await expect(dialog.getByText("Race overview & pace setup")).toBeVisible();
-  await expect.poll(() => runs.length).toBe(1);
-  expect(runs[0].body).toMatchObject({ horseName: "Got You Figured", trackName: "Los Alamitos", raceNumber: 8, raceDate: "2026-12-20" });
+  await expect.poll(() => runs.length).toBe(2);
+  expect(runs[0].body).toMatchObject({ horseName: "Got You Figured", trackName: "Los Alamitos", raceNumber: 8, raceDate: "2026-12-20", factsOnly: true });
+  expect(runs[1].body).toMatchObject({ horseName: "Got You Figured", trackName: "Los Alamitos", raceNumber: 8, raceDate: "2026-12-20" });
 });
 
 test("a slow briefing keeps a waiting state, then Try again after a timeout sends one more request", async ({ page }) => {
@@ -428,9 +444,49 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
     }
     if (path === "/api/ai/status") return route.fulfill({ json: aiStatus() });
     if (path === "/api/ai/usage") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/stayblz-data/formfav/meetings") {
+      return route.fulfill({
+        json: {
+          from: "2026-12-20",
+          to: "2026-12-20",
+          partial: false,
+          meetings: [{ date: "2026-12-20", raceCode: "gallops", timezone: "America/Los_Angeles", track: "Los Alamitos", slug: "los-alamitos", country: "us", abandoned: false, races: [{ number: 8, name: "Allowance", distance: "320m", raceClass: "Allowance", abandoned: false, startTime: null, timezone: "America/Los_Angeles", runners: 2 }] }],
+        },
+      });
+    }
+    if (path === "/api/stayblz-data/formfav/race") {
+      return route.fulfill({
+        json: {
+          form: {
+            date: "2026-12-20",
+            track: "Los Alamitos",
+            raceNumber: 8,
+            raceName: "Allowance",
+            distance: "320m",
+            raceClass: "Allowance",
+            surface: "Dirt",
+            numberOfRunners: 2,
+            startTime: null,
+            timezone: "America/Los_Angeles",
+            runners: [
+              { number: 1, name: "Jo Lee", jockey: "Oscar Andrade Jr", trainer: "Elena Andrade", scratched: false },
+              { number: 4, name: "Got You Figured", jockey: "A Rider", trainer: "J. Gonzalez", scratched: false },
+            ],
+          },
+          predictions: null,
+          results: null,
+        },
+      });
+    }
     if (path === "/api/ai/race-briefing" && method === "POST") {
+      const body = route.request().postDataJSON() as { factsOnly?: boolean };
       posts += 1;
-      if (posts === 1) {
+      if (body.factsOnly === true) {
+        return route.fulfill({
+          json: { ...structuredBrief, factsOnly: true, source: "stored_facts", fallback: true, fallbackNote: "This view uses the stored race facts. The full briefing can follow." },
+        });
+      }
+      if (posts === 2) {
         await new Promise<void>((resolve) => {
           release = resolve;
         });
@@ -442,17 +498,21 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ai?tool=race-briefing&horse=Got%20You%20Figured&raceNumber=8&track=Los%20Alamitos&date=2026-12-20");
-  await expect(page.getByText("Writing the race briefing…")).toBeVisible();
-  await expect(page.getByText("Stayblz is reading this race. This can take a little while.")).toBeVisible();
+  await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toBeVisible();
+  await expect(page.getByText("This view uses the stored race facts. The full briefing can follow.")).toHaveCount(0);
+  await expect(page.locator(".ai-brief-wait.is-compact")).toBeVisible();
+  await expect(page.locator(".ai-brief-orb")).toBeVisible();
+  await expect(page.getByText("Race overview & pace setup")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
-  await expect.poll(() => posts).toBe(1);
+  await expect.poll(() => posts).toBe(2);
   release?.();
   await expect(page.getByRole("alert")).toContainText("taking too long");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(page.getByText("Race overview & pace setup")).toHaveCount(0);
+  await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Race overview & pace setup")).toBeVisible();
-  expect(posts).toBe(2);
+  await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toHaveCount(0);
+  expect(posts).toBeGreaterThan(2);
 });
 
 test("an empty briefing response is shown as a miss, not a blank card", async ({ page }) => {
@@ -521,7 +581,7 @@ test("stored runner facts, new sections, and a stored-fact fallback render at ea
     await expect(page.getByText("Won last start.")).toBeVisible();
     await expect(page.getByText("on file")).toHaveCount(0);
     await expect(page.getByText("Horse history", { exact: true })).toBeVisible();
-    await expect(page.getByText("Dec 1, 2026 Los Alamitos race 1 finished 1st")).toBeVisible();
+    await expect(page.getByText("Jo Lee: Form 7331X. Dec 1, 2026, Los Alamitos race 1, finished 1st")).toBeVisible();
     await expect(page.getByText("Trainer and jockey", { exact: true })).toBeVisible();
     await expect(page.getByText("Breeding and family", { exact: true })).toHaveCount(0);
     const card = page.locator("article.ai-brief-card").filter({ hasText: "Jo Lee" }).filter({ hasText: "Record 18-4-3-2" });

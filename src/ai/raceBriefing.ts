@@ -111,6 +111,7 @@ export type StructuredRaceBriefing = {
   extraSections: BriefSection[];
   fallback: boolean;
   fallbackNote: string;
+  factsOnly: boolean;
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -229,7 +230,11 @@ function finishOrdinal(value: string): string {
 }
 
 function readableHistoryLine(value: string): string {
-  return briefCopy(value).replace(/\bfinish\s+(\d+)(st|nd|rd|th)?\b/gi, (_, finish: string) => `finished ${finishOrdinal(finish)}`);
+  return briefCopy(value)
+    .replace(/\bfinish\s+(\d+)(st|nd|rd|th)?\b/gi, (_, finish: string) => `finished ${finishOrdinal(finish)}`)
+    .replace(/\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}) (?!,)/g, "$1, ")
+    .replace(/\b(race \d+) (?!,)(finished )/gi, "$1, $2")
+    .replace(/([A-Za-z]) (finished )/g, "$1, $2");
 }
 
 function parseOverview(value: unknown): RaceOverview {
@@ -622,8 +627,11 @@ export function parseStructuredBriefing(value: unknown): StructuredRaceBriefing 
   const storedRace = record(obj.storedRace) ?? record(root.storedRace);
   const postTimeLocal = firstText(obj.postTimeLocal, root.postTimeLocal, storedRace?.postTimeLocal);
   const extraSections = parseExtraSections(obj, overview).filter((section) => !breedingOnlyRepeats(section, runners));
-  const note = fallbackNote(root, obj);
+  const factsOnly = obj.factsOnly === true || root.factsOnly === true || obj.facts_only === true || root.facts_only === true;
+  const note = factsOnly
+    ? "Showing stored race facts while Stayblz AI writes the full briefing"
+    : fallbackNote(root, obj);
   const structured = Boolean(overview.setup || overview.angle || overview.pace || projectedOrder.length || runners.length || betStructures.length || extraSections.length || postTimeLocal);
   if (!structured && !trackRecord && disclosure === RACE_BRIEF_DISCLOSURE && !firstText(obj.disclosure, root.disclosure)) return null;
-  return { structured, overview, projectedOrder, runners, betStructures, disclosure, trackRecord, postTimeLocal, extraSections, fallback: Boolean(note), fallbackNote: note };
+  return { structured, overview, projectedOrder, runners, betStructures, disclosure, trackRecord, postTimeLocal, extraSections, fallback: Boolean(note), fallbackNote: note, factsOnly };
 }
