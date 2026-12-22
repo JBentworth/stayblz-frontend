@@ -59,10 +59,20 @@ export type HorseHistoryRace = {
   distance: string;
   surface: string;
   raceClass: string;
+  raceType: string;
+  breed: string;
+  condition: string;
   jockey: string;
   trainer: string;
   purse: string;
   claimingPrice: string;
+  odds: string;
+  rating: string;
+  winnerTime: string;
+  finalTime: string;
+  chartUrl: string;
+  replayUrl: string;
+  source: string;
   video: HorseRaceVideo | null;
 };
 
@@ -73,6 +83,7 @@ export type HorseHistory = {
   upcoming: HorseHistoryEntry | null;
   races: HorseHistoryRace[];
   videoCoverageNote: string;
+  historyRefreshing: boolean;
 };
 
 export type ClaimCareerRecord = {
@@ -262,6 +273,29 @@ function moneyField(row: Record<string, unknown>, keys: string[], centKeys: stri
   return label && label !== "0" ? label : "";
 }
 
+function figureField(value: unknown): string {
+  const label = text(value);
+  if (label) return label;
+  const n = num(value);
+  return n == null ? "" : String(n);
+}
+
+function oddsField(value: unknown): string {
+  const label = text(value);
+  if (label) return label;
+  const n = num(value);
+  return n == null ? "" : String(n);
+}
+
+const TRACK_CONDITIONS = /^(fast|good|firm|yielding|soft|heavy|muddy|sloppy|frozen|slow|wet(?:\s+fast)?|sealed)$/i;
+
+function surfaceAndCondition(row: Record<string, unknown>): { surface: string; condition: string } {
+  const surface = text(pick(row, ["surface", "trackSurface", "track_surface"]));
+  const condition = text(pick(row, ["condition", "trackCondition", "track_condition", "going"]));
+  if (!condition && surface && TRACK_CONDITIONS.test(surface)) return { surface, condition: surface };
+  return { surface, condition };
+}
+
 function postLabel(row: Record<string, unknown>): string {
   const raw = text(pick(row, ["post", "postTime", "post_time", "startTime", "start_time", "postTimeUtc", "post_time_utc"]));
   return raw;
@@ -312,6 +346,11 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
   const raceNumber = num(pick(row, ["raceNumber", "race_number", "race"]));
   if (!date && !track && raceNumber == null) return null;
   const finish = num(pick(row, ["finish", "position", "finishPosition", "finish_position", "place"]));
+  const raceClass = text(pick(row, ["class", "raceClass", "race_class", "raceName", "race_name"]));
+  const raceType = text(pick(row, ["raceType", "race_type"])) || raceClass;
+  const trip = surfaceAndCondition(row);
+  const replayUrl = httpsUrl(pick(row, ["replayUrl", "replay_url"]));
+  const video = parseRaceVideo(row.video ?? row.replay, raceNumber) || (replayUrl ? parseRaceVideo({ url: replayUrl }, raceNumber) : null);
   return {
     id: text(pick(row, ["id", "raceId", "race_id"])) || `${date}-${track}-${raceNumber ?? index}`,
     date,
@@ -321,13 +360,23 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
     finish,
     field: num(pick(row, ["field", "fieldSize", "field_size", "runners"])),
     distance: text(pick(row, ["distance", "distanceLabel", "distance_label"])),
-    surface: text(pick(row, ["surface"])),
-    raceClass: text(pick(row, ["class", "raceClass", "race_class", "raceName", "race_name"])),
+    surface: trip.surface,
+    raceClass,
+    raceType,
+    breed: text(pick(row, ["breed"])),
+    condition: trip.condition,
     jockey: text(pick(row, ["jockey", "jockeyName", "jockey_name"])),
     trainer: text(pick(row, ["trainer", "trainerName", "trainer_name"])),
     purse: moneyField(row, ["purse", "purseAmount", "purseUsd", "purse_usd"], ["purseCents", "purse_cents"]),
     claimingPrice: moneyField(row, ["claimingPrice", "claiming_price", "claim"], ["claimingPriceCents", "claiming_price_cents"]),
-    video: parseRaceVideo(row.video ?? row.replay, raceNumber),
+    odds: oddsField(pick(row, ["odds", "finalOdds", "final_odds", "oddsDecimal", "odds_decimal"])),
+    rating: figureField(pick(row, ["rating", "speed", "speedFigure", "speed_figure", "officialRating", "official_rating", "fig"])),
+    winnerTime: figureField(pick(row, ["winnerTime", "winner_time", "winningTime", "winning_time"])),
+    finalTime: figureField(pick(row, ["finalTime", "final_time", "time"])),
+    chartUrl: httpsUrl(pick(row, ["chartUrl", "chart_url", "chart"])),
+    replayUrl,
+    source: text(pick(row, ["source"])),
+    video,
   };
 }
 
@@ -372,6 +421,7 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
     upcoming,
     races,
     videoCoverageNote: text(root.videoCoverageNote ?? root.video_coverage_note ?? horse.videoCoverageNote),
+    historyRefreshing: root.historyRefreshing === true || root.history_refreshing === true || horse.historyRefreshing === true,
   };
 }
 
@@ -418,6 +468,10 @@ export function raceHasResult(
 export function logLabel(count: number | null): string {
   if (count == null || count === 0) return "";
   return `${count} ${count === 1 ? "race" : "races"} in the log`;
+}
+
+export function careerRaceCount(history: HorseHistory | null): number {
+  return pastRaces(history).length;
 }
 
 /** Claim Game stores career as `17 sts: 3-1-2`. */
@@ -527,3 +581,33 @@ export function finishField(race: HorseHistoryRace): string {
   if (race.finish != null) return String(race.finish);
   return `Field ${race.field}`;
 }
+
+/** Compact Equibase-style finish, such as `3/12`. Missing pieces stay blank so the table can show —. */
+export function finishCompact(race: HorseHistoryRace): string {
+  if (race.status === "scratched") return "SCR";
+  if (race.finish != null && race.field != null) return `${race.finish}/${race.field}`;
+  if (race.finish != null) return String(race.finish);
+  if (race.field != null) return `—/${race.field}`;
+  return "";
+}
+
+export function raceTypeLabel(race: HorseHistoryRace): string {
+  return race.raceType || race.raceClass;
+}
+
+export function tripLabel(race: HorseHistoryRace, distance = race.distance): string {
+  const dist = distance.trim();
+  const surface = race.surface.trim();
+  const condition = race.condition.trim();
+  const surfaceShown = surface && surface.toLowerCase() !== condition.toLowerCase() ? surface.charAt(0).toUpperCase() + surface.slice(1) : "";
+  const head = [dist, surfaceShown].filter(Boolean).join(" ");
+  return [head, condition ? condition.charAt(0).toUpperCase() + condition.slice(1) : ""].filter(Boolean).join(" · ");
+}
+
+export function timeFigLabel(race: HorseHistoryRace): string {
+  const time = race.finalTime || race.winnerTime;
+  const fig = race.rating;
+  if (time && fig) return `${time} · ${fig}`;
+  return time || fig;
+}
+

@@ -1,7 +1,21 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { fmtDay, fmtTime } from "../appTime";
-import { enteredRaces, finishField, openUpcoming, pastRaces, raceHasResult, type HorseHistory, type HorseHistoryRace, type HorsePhoto } from "../share/horseHistory";
+import {
+  enteredRaces,
+  finishCompact,
+  openUpcoming,
+  pastRaces,
+  raceHasResult,
+  raceTypeLabel,
+  timeFigLabel,
+  tripLabel,
+  type HorseHistory,
+  type HorseHistoryRace,
+  type HorsePhoto,
+} from "../share/horseHistory";
 import { displayDistance } from "../share/horseDisplay";
+
+const PREVIEW_RACES = 10;
 
 export function HorseHeaderPhoto({
   name,
@@ -113,19 +127,32 @@ export default function PublicHorseHistory({
   card?: { distance: string; track: string; raceDate: string; raceNumber: number | null; jockey: string; trainer: string; post: string } | null;
 }) {
   const titleId = useId();
+  const playerRef = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState<string | null>(null);
-  const races = pastRaces(history);
+  const [showAll, setShowAll] = useState(false);
+  const races = [...pastRaces(history)].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.raceNumber ?? 0) - (a.raceNumber ?? 0));
+  const visible = showAll ? races : races.slice(0, PREVIEW_RACES);
   const entered = enteredRaces(history);
   const upcoming = openUpcoming(history);
   const cardOpen = Boolean(card?.raceNumber) && !raceHasResult(history, card?.raceDate, card?.track, card?.raceNumber ?? null);
+  const playingRace = visible.find((race) => race.id === playing) ?? races.find((race) => race.id === playing) ?? null;
+
+  useEffect(() => {
+    if (!playing) return;
+    playerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [playing]);
 
   return (
     <section className="ph-card gx-glass ph-history" aria-labelledby={titleId}>
       <header className="ph-history-head">
         <p className="ph-kicker">Race record</p>
-        <h2 id={titleId}>Past races & replays</h2>
+        <h2 id={titleId}>Race history</h2>
+        {races.length ? <p className="ph-history-count ph-num">{races.length} {races.length === 1 ? "start" : "starts"}</p> : null}
       </header>
       {loading ? <p className="ph-quiet-note" role="status">Checking stored races…</p> : null}
+      {history?.historyRefreshing ? (
+        <p className="ph-refresh-pill" role="status">Loading full career history…</p>
+      ) : null}
       {upcoming ? <UpcomingEntry entry={upcoming} /> : null}
       {!upcoming && entered[0] ? (
         <UpcomingEntry
@@ -160,17 +187,63 @@ export default function PublicHorseHistory({
       {!loading && races.length === 0 && !upcoming && !entered[0] && !cardOpen ? (
         <p className="ph-quiet-note">No past races on file yet.</p>
       ) : null}
-      {races.length ? (
-        <ol className="ph-races">
-          {races.map((race) => (
-            <RaceRow
-              key={race.id}
-              race={race}
-              playing={playing === race.id}
-              onToggle={() => setPlaying((current) => (current === race.id ? null : race.id))}
-            />
-          ))}
-        </ol>
+      {visible.length ? (
+        <>
+          <div className="ph-rh-table-wrap">
+            <table className="ph-rh-table">
+              <thead>
+                <tr>
+                  <th scope="col">Track</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Race</th>
+                  <th scope="col">Race Type</th>
+                  <th scope="col">Finish</th>
+                  <th scope="col">Time / Fig</th>
+                  <th scope="col">Chart</th>
+                  <th scope="col">Video</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((race) => (
+                  <RaceTableRow
+                    key={race.id}
+                    race={race}
+                    playing={playing === race.id}
+                    onToggle={() => setPlaying((current) => (current === race.id ? null : race.id))}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ol className="ph-rh-cards">
+            {visible.map((race) => (
+              <RaceCard
+                key={race.id}
+                race={race}
+                playing={playing === race.id}
+                onToggle={() => setPlaying((current) => (current === race.id ? null : race.id))}
+              />
+            ))}
+          </ol>
+        </>
+      ) : null}
+      {races.length > PREVIEW_RACES ? (
+        <button type="button" className="ph-quiet ph-rh-more" onClick={() => setShowAll((value) => !value)}>
+          {showAll ? "Show fewer" : `Show all ${races.length} races`}
+        </button>
+      ) : null}
+      {playingRace?.video ? (
+        <div className="ph-player" ref={playerRef}>
+          <iframe
+            src={playingRace.video.embedUrl}
+            title={playingRace.video.title}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+          <button type="button" className="ph-quiet ph-video-close" onClick={() => setPlaying(null)}>
+            Close video
+          </button>
+        </div>
       ) : null}
     </section>
   );
@@ -202,7 +275,7 @@ function UpcomingEntry({ entry }: { entry: NonNullable<HorseHistory["upcoming"]>
   );
 }
 
-function RaceRow({
+function RaceTableRow({
   race,
   playing,
   onToggle,
@@ -211,62 +284,163 @@ function RaceRow({
   playing: boolean;
   onToggle: () => void;
 }) {
-  const finish = finishField(race);
-  const trip = [displayDistance(race.distance), surfaceLabel(race.surface)].filter(Boolean).join(" ");
-  const people = [race.jockey && `Jockey ${race.jockey}`, race.trainer && `Trainer ${race.trainer}`].filter(Boolean);
-  const money = [race.purse && `Purse ${race.purse}`, race.claimingPrice && `Claim ${race.claimingPrice}`].filter(Boolean).join(" · ");
+  const trip = tripLabel(race, compactDistance(race.distance));
+  const details = [race.jockey, race.odds ? `Odds ${race.odds}` : "", race.purse, race.claimingPrice ? `Claim ${race.claimingPrice}` : ""].filter(Boolean);
+  const finish = finishCompact(race);
+  const timeFig = timeFigLabel(race);
   return (
-    <li className="ph-race">
-      <div className="ph-race-main">
-        <p className="ph-race-when">
-          <span className="ph-num">{race.date ? dayLabel(race.date) : "Date not on file"}</span>
-          {race.track ? <span>{race.track}</span> : null}
-          {race.raceNumber != null ? <span className="ph-num ph-nowrap">Race {race.raceNumber}</span> : null}
-        </p>
-        <p className="ph-race-meta">
-          {finish ? <span className="ph-num">{finish}</span> : null}
-          {trip ? <span>{trip}</span> : null}
-          {race.raceClass ? <span>{race.raceClass}</span> : null}
-        </p>
-        {people.length ? (
-          <p className="ph-race-people">
-            {people.map((bit, index) => (
-              <span key={bit}>
-                {index ? " · " : ""}
-                <span className="ph-nowrap">{bit}</span>
-              </span>
-            ))}
-          </p>
-        ) : null}
-        {money ? <p className="ph-race-money ph-num">{money}</p> : null}
+    <tr className={race.status === "scratched" ? "is-scratch" : undefined}>
+      <td>
+        <span className="ph-rh-track">{race.track || "—"}</span>
+        {details.length ? <small>{details.join(" · ")}</small> : null}
+      </td>
+      <td className="ph-num ph-rh-nowrap">{race.date ? compactDay(race.date) : "—"}</td>
+      <td className="ph-num ph-rh-nowrap">{race.raceNumber != null ? race.raceNumber : "—"}</td>
+      <td>
+        <span>{raceTypeLabel(race) || "—"}</span>
+        {trip || race.breed ? <small>{[trip, race.breed].filter(Boolean).join(" · ")}</small> : null}
+      </td>
+      <td className="ph-rh-nowrap">
+        <FinishMark race={race} label={finish} />
+      </td>
+      <td className="ph-num ph-rh-nowrap">{timeFig || "—"}</td>
+      <td>
+        <ChartLink race={race} />
+      </td>
+      <td>
+        <VideoAction race={race} playing={playing} onToggle={onToggle} compact />
+      </td>
+    </tr>
+  );
+}
+
+function RaceCard({
+  race,
+  playing,
+  onToggle,
+}: {
+  race: HorseHistoryRace;
+  playing: boolean;
+  onToggle: () => void;
+}) {
+  const trip = tripLabel(race, compactDistance(race.distance));
+  const finish = finishCompact(race);
+  const timeFig = timeFigLabel(race);
+  return (
+    <li className="ph-rh-card">
+      <div className="ph-rh-card-top">
+        <strong>{race.track || "Track not on file"}</strong>
+        <FinishMark race={race} label={finish} />
       </div>
-      {race.video ? (
-        <div className="ph-video">
-          {playing ? (
-            <div className="ph-player">
-              <iframe
-                src={race.video.embedUrl}
-                title={race.video.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-              <button type="button" className="ph-quiet ph-video-close" onClick={onToggle}>
-                Close video
-              </button>
-            </div>
-          ) : (
-            <button type="button" className="ph-thumb" onClick={onToggle} aria-label={`Play ${race.video.badge}`}>
-              <img src={race.video.thumbnailUrl} alt="" />
-              <span className="ph-play" aria-hidden="true">▶</span>
-              <span className="ph-video-badge">{race.video.badge}</span>
-            </button>
-          )}
-        </div>
-      ) : (
-        <p className="ph-quiet-note">No replay available</p>
-      )}
+      <p className="ph-rh-card-when ph-num">
+        {[race.date ? compactDay(race.date) : "", race.raceNumber != null ? `Race ${race.raceNumber}` : ""].filter(Boolean).join(" · ") || "Date not on file"}
+      </p>
+      <p className="ph-rh-card-type">
+        {[raceTypeLabel(race), trip, race.breed].filter(Boolean).join(" · ") || "—"}
+      </p>
+      <p className="ph-rh-card-fig ph-num">{timeFig ? `Time / Fig ${timeFig}` : "Time / Fig —"}</p>
+      {race.jockey ? <p className="ph-rh-card-jock">Jockey {race.jockey}</p> : null}
+      {race.odds || race.purse || race.claimingPrice ? (
+        <p className="ph-rh-card-jock ph-num">
+          {[race.odds ? `Odds ${race.odds}` : "", race.purse ? `Purse ${race.purse}` : "", race.claimingPrice ? `Claim ${race.claimingPrice}` : ""].filter(Boolean).join(" · ")}
+        </p>
+      ) : null}
+      <div className="ph-rh-card-actions">
+        <ChartLink race={race} labeled />
+        <VideoAction race={race} playing={playing} onToggle={onToggle} />
+      </div>
     </li>
   );
+}
+
+function FinishMark({ race, label }: { race: HorseHistoryRace; label: string }) {
+  const place = race.finish;
+  const podium = place === 1 || place === 2 || place === 3 ? ` is-p${place}` : "";
+  return <span className={`ph-rh-finish ph-num${podium}`}>{label || "—"}</span>;
+}
+
+function ChartLink({ race, labeled = false }: { race: HorseHistoryRace; labeled?: boolean }) {
+  if (!race.chartUrl) return labeled ? null : <span className="ph-rh-empty">—</span>;
+  return (
+    <a
+      className={`ph-rh-icon${labeled ? " is-label" : ""}`}
+      href={race.chartUrl}
+      target="_blank" rel="noopener noreferrer"
+      aria-label={`Chart for ${race.track || "race"}${race.raceNumber != null ? ` race ${race.raceNumber}` : ""}`}
+    >
+      <ChartIcon />
+      {labeled ? <span>Chart</span> : null}
+    </a>
+  );
+}
+
+function VideoAction({
+  race,
+  playing,
+  onToggle,
+  compact = false,
+}: {
+  race: HorseHistoryRace;
+  playing: boolean;
+  onToggle: () => void;
+  compact?: boolean;
+}) {
+  if (race.video) {
+    return (
+      <button
+        type="button"
+        className={`ph-rh-icon${compact ? "" : " is-label"}`}
+        onClick={onToggle}
+        aria-pressed={playing}
+        aria-label={`Play ${race.video.badge}`}
+      >
+        <PlayIcon />
+        {compact ? null : <span>{playing ? "Close" : "Replay"}</span>}
+      </button>
+    );
+  }
+  if (race.replayUrl) {
+    return (
+      <a
+        className={`ph-rh-icon${compact ? "" : " is-label"}`}
+        href={race.replayUrl}
+        target="_blank" rel="noopener noreferrer"
+        aria-label={`Replay for ${race.track || "race"}${race.raceNumber != null ? ` race ${race.raceNumber}` : ""}`}
+      >
+        <PlayIcon />
+        {compact ? null : <span>Replay</span>}
+      </a>
+    );
+  }
+  return compact ? <span className="ph-rh-empty">—</span> : null;
+}
+
+function ChartIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path fill="currentColor" d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 1.5V9h4.5L14 4.5zM8 12h8v1.5H8V12zm0 3.5h8V17H8v-1.5z" />
+    </svg>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path fill="currentColor" d="M8 6.8v10.4L18 12 8 6.8z" />
+    </svg>
+  );
+}
+
+function compactDistance(value: string): string {
+  const shown = displayDistance(value);
+  return shown
+    .replace(/^(\d+(?:½)?)\s*furlongs?$/i, "$1f")
+    .replace(/^(\d+(?:\s+\d+\/\d+)?)\s*miles?$/i, "$1m");
+}
+
+function compactDay(value: string): string {
+  if (/^\d{4}-\d{2}-\d{2}/.test(value)) return fmtDay(value, { month: "short", day: "numeric", year: "numeric" });
+  return value;
 }
 
 function dayLabel(value: string): string {

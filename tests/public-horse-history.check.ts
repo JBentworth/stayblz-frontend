@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { enteredRaces, parseClaimCareerRecord, parseHorseHistory, parseRaceVideo, pastRaces, resolveHeaderStats } from "../src/share/horseHistory.ts";
+import { careerRaceCount, enteredRaces, finishCompact, logLabel, parseClaimCareerRecord, parseHorseHistory, parseRaceVideo, pastRaces, resolveHeaderStats, timeFigLabel, tripLabel } from "../src/share/horseHistory.ts";
 import { displayDistance, displaySex, formatSales, resolveBreed } from "../src/share/horseDisplay.ts";
 
 test("history parser keeps race clips, career stats, and verified photos", () => {
@@ -127,4 +127,70 @@ test("a finished race is not also an entry, and labels stay user-facing", () => 
   assert.equal(displayDistance("320m"), "350y");
   assert.equal(displaySex("Sex: GELDING — NO BREEDING FUTURE."), "Gelding");
   assert.equal(formatSales("OBSAPR'20 $550K · $550,000"), "OBS April 2020 · $550,000");
+});
+
+test("career history parser keeps additive Equibase fields and stays quiet on the live shape", () => {
+  const live = parseHorseHistory({
+    races: [
+      {
+        date: "2026-12-18",
+        track: "Oaklawn Park",
+        raceNumber: 10,
+        status: "finished",
+        finishPosition: 3,
+        fieldSize: 12,
+        distance: "1207m",
+        surface: "Good",
+        raceClass: "CLAIMING",
+        jockey: "Amir Mendoza",
+        trainer: "Genaro Garcia",
+        purse: 30000,
+        claimingPrice: 12500,
+        finalTime: null,
+        video: null,
+      },
+    ],
+  });
+  assert.equal(live?.historyRefreshing, false);
+  assert.equal(live?.races[0]?.raceType, "CLAIMING");
+  assert.equal(live?.races[0]?.condition, "Good");
+  assert.equal(live?.races[0]?.chartUrl, "");
+  assert.equal(live?.races[0]?.finalTime, "");
+  assert.equal(finishCompact(live!.races[0]!), "3/12");
+  assert.equal(tripLabel(live!.races[0]!, "6f"), "6f · Good");
+  assert.equal(timeFigLabel(live!.races[0]!), "");
+  assert.equal(logLabel(careerRaceCount(live)), "1 race in the log");
+
+  const full = parseHorseHistory({
+    historyRefreshing: true,
+    races: Array.from({ length: 12 }, (_, index) => ({
+      date: `2026-11-${String(20 - index).padStart(2, "0")}`,
+      track: "Churchill Downs",
+      raceNumber: index + 1,
+      raceType: "Allowance",
+      breed: "Thoroughbred",
+      distance: "6 furlongs",
+      surface: "dirt",
+      condition: "Fast",
+      finish: 1,
+      fieldSize: 8,
+      odds: "5/2",
+      rating: 88,
+      winnerTime: "1:10.12",
+      finalTime: "1:10.24",
+      chartUrl: "https://www.equibase.com/static/chart/example.html",
+      replayUrl: "https://www.youtube.com/watch?v=abcdefghijk",
+      source: "equibase",
+    })),
+  });
+  assert.equal(full?.historyRefreshing, true);
+  assert.equal(careerRaceCount(full), 12);
+  assert.equal(logLabel(careerRaceCount(full)), "12 races in the log");
+  assert.equal(full?.races[0]?.breed, "Thoroughbred");
+  assert.equal(full?.races[0]?.odds, "5/2");
+  assert.equal(full?.races[0]?.rating, "88");
+  assert.equal(full?.races[0]?.chartUrl, "https://www.equibase.com/static/chart/example.html");
+  assert.equal(full?.races[0]?.video?.youtubeId, "abcdefghijk");
+  assert.equal(timeFigLabel(full!.races[0]!), "1:10.24 · 88");
+  assert.equal(tripLabel(full!.races[0]!), "6 furlongs Dirt · Fast");
 });

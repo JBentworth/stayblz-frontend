@@ -21,7 +21,7 @@ import {
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
-import { logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
+import { careerRaceCount, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
 import { displaySex, resolveBreed } from "../share/horseDisplay";
 import HorseCatalogLink from "../share/HorseCatalogLink";
@@ -116,22 +116,33 @@ export default function PublicHorse() {
       return;
     }
     const controller = new AbortController();
+    let refreshTimer = 0;
     setHistory(null);
     setHistoryLoading(true);
     const params = new URLSearchParams({ code, name: horse.name });
-    api
-      .get<unknown>(`/api/public/racing-horses/history?${params.toString()}`, { signal: controller.signal })
-      .then((body) => {
-        if (controller.signal.aborted) return;
-        setHistory(parseHorseHistory(body));
-        setHistoryLoading(false);
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return;
-        setHistory(null);
-        setHistoryLoading(false);
-      });
-    return () => controller.abort();
+    const load = (again: boolean) => {
+      api
+        .get<unknown>(`/api/public/racing-horses/history?${params.toString()}`, { signal: controller.signal })
+        .then((body) => {
+          if (controller.signal.aborted) return;
+          const parsed = parseHorseHistory(body);
+          setHistory(parsed);
+          setHistoryLoading(false);
+          if (!again && parsed?.historyRefreshing) {
+            refreshTimer = window.setTimeout(() => load(true), 4000);
+          }
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          if (!again) setHistory(null);
+          setHistoryLoading(false);
+        });
+    };
+    load(false);
+    return () => {
+      controller.abort();
+      window.clearTimeout(refreshTimer);
+    };
   }, [horse?.code, horse?.name, id]);
 
   useEffect(() => {
@@ -273,7 +284,7 @@ function HorseCard({
   const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
   const stats = resolveHeaderStats(horse, history, claimCareer);
   const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");
-  const logCount = history ? pastRaces(history).length : horse.logCount;
+  const logCount = history ? careerRaceCount(history) : horse.logCount;
   const photo = history?.photo ?? horse.photo ?? (horse.photoUrl ? { url: horse.photoUrl, credit: "", sourceUrl: "", verifiedMatch: true } : null);
   const raceFollow = signedIn && !!horse.code;
   const card = (
