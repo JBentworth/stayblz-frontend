@@ -223,6 +223,12 @@ const SubscriptionIcon = () => (
     <path d="M2.5 10h19M6.5 15h4" />
   </svg>
 );
+const AlertsIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+  </svg>
+);
 const HelpIcon = () => (
   <svg {...ICON_PROPS}>
     <circle cx="12" cy="12" r="9" />
@@ -412,6 +418,9 @@ function LayoutFrame() {
       items = [...items];
       const at = items.findIndex((item) => item.to === "/claim-game");
       items.splice(at + 1, 0, { to: "/nominations", label: "Nominations", icon: <NomIcon /> });
+    }
+    if (group.label === "Account" && featureFlags.uxPolish1222 && featureFlags.alertSettings) {
+      items = [...items, { to: "/settings/notifications", label: "Alert settings", icon: <AlertsIcon /> }];
     }
     return { ...group, items };
   });
@@ -735,6 +744,7 @@ function LayoutFrame() {
         PP_PAGE(path) && "ws-pp-page",
         showTabbar && "has-tabbar",
         isApp && "is-app-page",
+        featureFlags.uxPolish1222 && "is-ux-polish",
       ]
         .filter(Boolean)
         .join(" ")}

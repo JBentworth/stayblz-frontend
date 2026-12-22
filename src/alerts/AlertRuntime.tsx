@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { raceWatch } from "../components/overview/raceWatch";
+import { horseNameMissing, raceWatch } from "../components/overview/raceWatch";
 import { useFeatureGate } from "../features/flags";
 import { useNotifications } from "../notifications/NotificationsContext";
 import {
@@ -100,7 +100,8 @@ export function PushOptInPrompt() {
       .then((body) => {
         const entered = body.horses?.find((horse) => horse.race?.nextEntry);
         const entry = entered?.race?.nextEntry;
-        if (!entered || !entry || !promptAllowed()) return;
+        const horseName = entered?.name ?? "";
+        if (!entered || !entry || !promptAllowed() || (flags.uxPolish1222 && horseNameMissing(entered.name))) return;
         const key = `stayblz.alerts.entryAsked.${entered.key}.${entry.date ?? ""}.${entry.raceNumber ?? ""}`;
         try {
           if (sessionStorage.getItem(key)) return;
@@ -108,11 +109,11 @@ export function PushOptInPrompt() {
         } catch {
           /* Ask once for this visit even if storage is blocked. */
         }
-        offerPushPrompt({ reason: "entry", horseName: entered.name });
+        offerPushPrompt({ reason: "entry", horseName });
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [features.ready, flags.alertSettings, user, n.pushState, n.permission]);
+  }, [features.ready, flags.alertSettings, flags.uxPolish1222, user, n.pushState, n.permission]);
 
   if (!request) return null;
 

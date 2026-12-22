@@ -69,6 +69,8 @@ export type FeatureFlags = {
   auctionListReadable: boolean;
   /** Gemini hip analysis extras. On when /api/features says hipAnalysisGemini, or VITE_FLAG_HIP_ANALYSIS_GEMINI is on. */
   hipAnalysisGemini: boolean;
+  /** December 2026 phone usability fixes. Off unless /api/features says uxPolish1222, or VITE_FLAG_UX_POLISH_1222 is on. */
+  uxPolish1222: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -109,6 +111,7 @@ const OFF: FeatureFlags = {
   auctionCatalogReadable: false,
   auctionListReadable: false,
   hipAnalysisGemini: false,
+  uxPolish1222: false,
 };
 
 function flagOn(value: unknown) {
@@ -181,6 +184,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.auctionCatalogReadable = flagOn(source.auctionCatalogReadable) || viteAuctionCatalogReadableOn();
   next.auctionListReadable = flagOn(source.auctionListReadable) || viteAuctionListReadableOn();
   next.hipAnalysisGemini = flagOn(source.hipAnalysisGemini) || viteHipAnalysisGeminiOn();
+  next.uxPolish1222 = flagOn(source.uxPolish1222) || viteUxPolish1222On();
   return next;
 }
 
@@ -208,6 +212,12 @@ function viteHipAnalysisGeminiOn() {
   return raw === "on" || raw === "true" || raw === "1";
 }
 
+/** Preview switch for the December 2026 phone usability fixes. A missing value stays off. */
+function viteUxPolish1222On() {
+  const raw = String(import.meta.env.VITE_FLAG_UX_POLISH_1222 ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
 /** One request for the whole app. Later callers share the same result. A failed request is not stored. */
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);
@@ -222,7 +232,7 @@ export function loadFeatures(): Promise<FeatureFlags> {
         alertsOnServer = false;
         failed = true;
         pending = null;
-        return { ...OFF, alertSettings: viteAlertSettingsOn(), auctionCatalogReadable: viteAuctionCatalogReadableOn(), auctionListReadable: viteAuctionListReadableOn(), hipAnalysisGemini: viteHipAnalysisGeminiOn() };
+        return { ...OFF, alertSettings: viteAlertSettingsOn(), auctionCatalogReadable: viteAuctionCatalogReadableOn(), auctionListReadable: viteAuctionListReadableOn(), hipAnalysisGemini: viteHipAnalysisGeminiOn(), uxPolish1222: viteUxPolish1222On() };
       });
   }
   return pending;
