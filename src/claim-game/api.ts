@@ -25,6 +25,7 @@ import {
   type WatchItem,
 } from "./parse";
 import { parseWeeklyPicks, rankBoardPicks, type WeeklyPicks } from "./picks";
+import { raceEntriesQuery, type RaceEntriesQuery } from "./raceEntries";
 import {
   DEFAULT_SCOUT_RULES,
   normalizeScoutRules,
@@ -87,6 +88,9 @@ export const claimApi = {
     const query = boardQuery(filters, reportId, page);
     return parseBoard(await api.get<unknown>(query ? `/api/claim-game/board?${query}` : "/api/claim-game/board"));
   },
+  /** One page of the 14-day race window. Never walks days=60 across a page loop. */
+  raceEntries: async (query: RaceEntriesQuery, signal?: AbortSignal): Promise<ClaimBoard | null> =>
+    parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal })),
   /** Weekly picks. Optional scout rules ride as query params when customized. */
   picks: async (limit = 20, rules: ScoutRules = DEFAULT_SCOUT_RULES): Promise<WeeklyPicks | null> => {
     const query = rulesQuery(rules, limit);
