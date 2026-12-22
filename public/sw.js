@@ -3,8 +3,8 @@
    Stayblz Paddock: calls and meetings; "alert": every other feature — stables, Community, security, news… — worded by
    the server, so new kinds need no change here), opens the exact chat/message when one is tapped, and keeps this device
    registered when the browser renews its push address. A ringing call stays until answered (Join / Decline). */
-/* v11: the splash fills the iPhone home-indicator strip, and care network pages are in this shell. A /p/ page is still not saved as the offline shell. */
-const VERSION = "stayblz-v11";
+/* v12: /h/ horse pages keep their own link-preview HTML and are not saved as the offline shell. */
+const VERSION = "stayblz-v12";
 /* Each page is its own small file since v0.32, so one release is about 90 files. Room for two releases. */
 const MAX_ASSETS = 220;
 const SHELL = ["/", "/startup.css", "/boot.js", "/fonts/archivo-latin.woff2", "/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-96.png"];
@@ -253,7 +253,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok && !url.pathname.startsWith("/p/")) {
+          if (response.ok && !url.pathname.startsWith("/p/") && !url.pathname.startsWith("/h/")) {
             const copy = response.clone();
             caches.open(VERSION).then((cache) => cache.put("/", copy));
           }

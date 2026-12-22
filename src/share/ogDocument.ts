@@ -37,6 +37,8 @@ export type ShareMeta = {
   imageHeight?: number;
   /** og:image:type, when the card image has a known format. */
   imageType?: string;
+  /** og:type. Posts stay "article". Horse pages use "website". */
+  ogType?: "article" | "website";
 };
 
 const str = (value: unknown, max = 4000) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -226,7 +228,7 @@ function escapeAttr(value: string): string {
 
 function metaTags(meta: ShareMeta): string {
   const rows = [
-    `<meta property="og:type" content="article" />`,
+    `<meta property="og:type" content="${meta.ogType === "website" ? "website" : "article"}" />`,
     `<meta property="og:site_name" content="Stayblz" />`,
     `<meta property="og:title" content="${escapeAttr(meta.title)}" />`,
     `<meta property="og:description" content="${escapeAttr(meta.description)}" />`,
