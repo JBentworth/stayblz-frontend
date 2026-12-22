@@ -872,6 +872,14 @@
 .cg-req svg { flex: none; }
 .cg-req span { overflow-wrap: anywhere; }
 .cg-req-detail { margin: 0; color: var(--gx-text-2); line-height: 1.45; overflow-wrap: anywhere; }
+.cg-bt-lines { display: grid; gap: 4px; min-width: 0; }
+.cg-bt-lines p {
+  margin: 0;
+  color: var(--gx-text-2);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.cg-bt-lines .cg-micro { margin-right: 6px; }
 .cg-page .sb-startup.is-inline,
 html[data-theme="dark"] .cg-page .sb-startup.is-inline,
 .gx-shell[data-theme="dark"] .cg-page .sb-startup.is-inline {
@@ -1338,6 +1346,8 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 8px;
   align-items: stretch;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
 }
 .cg-entries-filters-btn,
@@ -1610,7 +1620,8 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
   text-align: left;
 }
 .cg-choice:first-child { border-top: 0; }
-.cg-choice[aria-checked="true"] { background: var(--gx-hover); }
+.cg-choice[aria-checked="true"],
+.cg-choice[aria-pressed="true"] { background: var(--gx-hover); }
 .cg-choice-mark {
   width: 18px;
   height: 18px;
@@ -1619,8 +1630,11 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
   display: grid;
   place-items: center;
 }
-.cg-choice[aria-checked="true"] .cg-choice-mark { border-color: var(--gx-text); }
-.cg-choice[aria-checked="true"] .cg-choice-mark::after {
+.cg-choice.is-toggle .cg-choice-mark { border-radius: 6px; }
+.cg-choice[aria-checked="true"] .cg-choice-mark,
+.cg-choice[aria-pressed="true"] .cg-choice-mark { border-color: var(--gx-text); }
+.cg-choice[aria-checked="true"] .cg-choice-mark::after,
+.cg-choice[aria-pressed="true"] .cg-choice-mark::after {
   content: "";
   width: 8px;
   height: 8px;
@@ -1671,9 +1685,10 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
       "filters page"
       "sort sort";
   }
-  .cg-entries-filters-btn { grid-area: filters; width: 100%; }
-  .cg-entries-page { grid-area: page; }
-  .cg-entries-sort { grid-area: sort; }
+  .cg-entries-filters-btn { grid-area: filters; width: 100%; min-width: 0; }
+  .cg-entries-page { grid-area: page; min-width: 0; max-width: 100%; }
+  .cg-entries-page .cg-bar-btn { min-width: 0; }
+  .cg-entries-sort { grid-area: sort; min-width: 0; }
 }
 @media (min-width: 768px) {
   .cg-filter-drawer {

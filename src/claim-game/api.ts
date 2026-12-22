@@ -1,4 +1,4 @@
-import { ApiError, api } from "../api";
+import { ApiError, api, apiRaw } from "../api";
 import {
   billingHref,
   boardQuery,
@@ -173,7 +173,16 @@ export const claimApi = {
   addWatch: async (body: Record<string, unknown>): Promise<WatchItem | null> => parseWatchItem(await api.post<unknown>("/api/claim-game/watchlist", body)),
   patchWatch: async (id: string, body: Record<string, unknown>): Promise<WatchItem | null> =>
     parseWatchItem(await api.patch<unknown>(`/api/claim-game/watchlist/${encodeURIComponent(id)}`, body)),
-  removeWatch: (id: string) => api.delete<unknown>(`/api/claim-game/watchlist/${encodeURIComponent(id)}`),
+  removeWatch: async (id: string) => {
+    const response = await apiRaw(`/api/claim-game/watchlist/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const text = await response.text();
+    if (!text.trim()) return null;
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return null;
+    }
+  },
   virtualList: async (): Promise<TrackedHorse[] | null> => parseVirtualList(await api.get<unknown>("/api/my-racing/virtual")),
   track: async (entry: ClaimEntry): Promise<{ id: string; alertsOn: boolean }> => {
     const body = virtualAddBody(entry);

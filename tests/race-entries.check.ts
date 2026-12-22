@@ -34,7 +34,6 @@ test("race entries ask for one 14-day page, hottest first", () => {
     offset: 0,
     sort: "hottest",
     sire: "Into Mischief",
-    search: "Jane",
     track: "Saratoga",
     claimingOnly: true,
   });
@@ -45,7 +44,7 @@ test("race entries ask for one 14-day page, hottest first", () => {
   assert.equal(params.get("offset"), "0");
   assert.equal(params.get("sort"), "hottest");
   assert.equal(params.get("sire"), "Into Mischief");
-  assert.equal(params.get("q"), "Jane");
+  assert.equal(params.get("q"), null);
   assert.equal(params.get("track"), "Saratoga");
   assert.equal(params.get("claimingOnly"), "1");
   assert.equal(query.includes("days=60"), false);
@@ -114,19 +113,20 @@ test("price, sex, signal, and race type narrow a whole window", () => {
   assert.deepEqual(presentRacePage(board!, { ...base, sex: "fm" }).entries.map((entry) => entry.horseName).sort(), ["Bay Mare", "Hot Filly"]);
   assert.deepEqual(presentRacePage(board!, { ...base, sex: "ce" }).entries.map((entry) => entry.horseName).sort(), ["Allowance Star", "Cool Colt"]);
   assert.deepEqual(presentRacePage(board!, { ...base, sex: "gelding" }).entries.map((entry) => entry.horseName), ["Old Gelding"]);
-  assert.deepEqual(presentRacePage(board!, { ...base, signal: "own" }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
-  assert.deepEqual(presentRacePage(board!, { ...base, signal: "dam" }).entries.map((entry) => entry.horseName), ["Cool Colt"]);
-  assert.deepEqual(presentRacePage(board!, { ...base, signal: "drop" }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
-  assert.deepEqual(presentRacePage(board!, { ...base, signal: "breeding" }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signals: ["own"] }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signals: ["dam"] }).entries.map((entry) => entry.horseName), ["Cool Colt"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signals: ["drop"] }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signals: ["breeding"] }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signals: ["own", "dam"] }).entries.map((entry) => entry.horseName).sort(), ["Cool Colt", "Hot Filly"]);
   assert.deepEqual(presentRacePage(board!, { ...base, race: "open" }).entries.map((entry) => entry.horseName), ["Allowance Star"]);
   assert.deepEqual(presentRacePage(board!, base).raceCounts, { any: 5, claiming: 4, open: 1 });
   assert.deepEqual(presentRacePage(board!, { ...base, minClaim: 40000 }).raceCounts, { any: 1, claiming: 1, open: 0 });
-  const priced = raceEntriesQuery({ ...base, race: "open", sex: "fm", signal: "drop", minClaim: 5000, maxClaim: 50000, date: "2026-12-22" });
+  const priced = raceEntriesQuery({ ...base, race: "open", sex: "fm", signals: ["drop", "own"], minClaim: 5000, maxClaim: 50000, date: "2026-12-22" });
   const params = new URLSearchParams(priced);
   assert.equal(params.get("nonClaiming"), "1");
   assert.equal(params.get("claimingOnly"), null);
   assert.equal(params.get("sex"), "fm");
-  assert.equal(params.get("signal"), "drop");
+  assert.equal(params.get("signal"), "drop,own");
   assert.equal(params.get("minClaim"), "5000");
   assert.equal(params.get("maxClaim"), "50000");
   assert.equal(params.get("sort"), "price");
@@ -145,6 +145,36 @@ test("availableSires from the board wins over the current page", () => {
   assert.equal(page.raceCounts, null);
   assert.deepEqual(page.sires, ["Curlin", "Gun Runner", "Into Mischief"]);
   assert.equal(page.total, 40);
+  assert.equal(board!.dates, null);
+});
+
+test("board dates come from the API list when it is present", () => {
+  const board = parseBoard({
+    entries: [horse({ id: "a", horseName: "Alpha", raceDate: "2026-12-23" })],
+    totalEntries: 40,
+    hasMore: true,
+    dates: ["2026-12-24", "2026-12-22", "2026-12-22"],
+  });
+  assert.ok(board);
+  assert.deepEqual(board!.dates, ["2026-12-22", "2026-12-24"]);
+});
+
+test("own and dam signals match the stored booleans only", () => {
+  const board = parseBoard({
+    entries: [
+      horse({ id: "flag", horseName: "Flag Horse", ownBlackType: true, damBlackType: false }),
+      horse({ id: "text", horseName: "Text Only", ownBlackType: false, ownBlackTypeText: "At 2: 1st Spinaway S.", damBlackType: false, damBlackTypeText: "1st Frizette S.", firstDamText: "1st Frizette S." }),
+      horse({ id: "unknown", horseName: "Unknown Flag", ownBlackType: null, ownBlackTypeText: "At 3: 3rd Mike Lee S", damBlackType: null, damBlackTypeText: "Dam won the Test S." }),
+      horse({ id: "dam", horseName: "Dam Flag", ownBlackType: false, damBlackType: true }),
+    ],
+    totalEntries: 4,
+  });
+  assert.ok(board);
+  const base: RaceEntriesQuery = { limit: 15, offset: 0, sort: "hottest" };
+  assert.deepEqual(presentRacePage(board!, { ...base, signals: ["own"] }).entries.map((entry) => entry.horseName), ["Flag Horse"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signals: ["dam"] }).entries.map((entry) => entry.horseName), ["Dam Flag"]);
+  assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Unknown Flag")?.ownBlackTypeText, "At 3: 3rd Mike Lee S");
+  assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Text Only")?.damBlackTypeText, "1st Frizette S.");
 });
 
 test("date and claim price sorts", () => {
