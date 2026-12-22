@@ -810,6 +810,10 @@
   .lc-hip-ai-card { padding: 10px; }
   .lc-hip-ai-table th.lc-hip-ai-relation,
   .lc-hip-ai-table td.lc-hip-ai-relation { display: none; }
+  .lc-hip-ai-table th:nth-child(4),
+  .lc-hip-ai-table td:nth-child(4),
+  .lc-hip-ai-table th:nth-child(5),
+  .lc-hip-ai-table td:nth-child(5) { white-space: nowrap; }
   .lc-hip-ai-table { font-size: 0.84rem; }
   .lc-hip-ai-table th,
   .lc-hip-ai-table td { padding: 6px 4px; }
