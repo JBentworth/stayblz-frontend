@@ -106,6 +106,14 @@
   background: var(--gx-field-strong);
 }
 .pf-field :is(input, select, textarea):disabled { opacity: 0.6; cursor: not-allowed; }
+.pf-field input[aria-invalid="true"] { border-color: var(--gx-danger); }
+.pf-name-error {
+  grid-column: 1 / -1;
+  margin: -4px 0 0;
+  color: var(--gx-danger);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
 .pf-field select option { background: var(--gx-bg-solid); color: var(--gx-text); }
 .pf-field input::placeholder,
 .pf-field textarea::placeholder { color: var(--gx-muted); }

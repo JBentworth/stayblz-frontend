@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { api } from "../api";
+import { isInvalidPersonName, personNameApiMessage, validateRealPersonName } from "../realPersonName";
 import AuthLayout from "../components/auth/AuthLayout";
 import CommunityRoleFields from "../components/account/CommunityRoleFields";
 import { countries } from "../components/landing/countries";
@@ -32,6 +33,8 @@ function WelcomeSteps() {
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2>(user && profileComplete(user) ? 2 : 1);
   const profile = user?.profile;
+  const [firstName, setFirstName] = useState(profile?.firstName ?? "");
+  const [lastName, setLastName] = useState(profile?.lastName ?? "");
   const [country, setCountry] = useState(profile?.country ?? "");
   const [city, setCity] = useState(profile?.city ?? "");
   const [racingRole, setRacingRole] = useState(profile?.racingRole ?? "");
@@ -39,17 +42,25 @@ function WelcomeSteps() {
   const [organisation, setOrganisation] = useState(profile?.organisation ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const first = profile?.firstName?.trim();
+  const [nameError, setNameError] = useState("");
+  const first = firstName.trim() || profile?.firstName?.trim();
 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy || !user) return;
+    const nameProblem = validateRealPersonName(firstName, lastName);
+    if (nameProblem) {
+      setNameError(nameProblem);
+      setError("");
+      return;
+    }
     setBusy(true);
     setError("");
+    setNameError("");
     try {
       const result = await api.patch<{ user: User }>("/api/auth/profile", {
-        firstName: profile?.firstName ?? "",
-        lastName: profile?.lastName ?? "",
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
         country,
         city: city.trim(),
         racingRole,
@@ -60,7 +71,13 @@ function WelcomeSteps() {
       acceptUser(result.user);
       setStep(2);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Your details couldn't be saved. Try again.");
+      const message = personNameApiMessage(reason, "Your details couldn't be saved. Try again.");
+      if (isInvalidPersonName(reason)) {
+        setNameError(message);
+        setError("");
+      } else {
+        setError(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -78,6 +95,45 @@ function WelcomeSteps() {
               {error && (
                 <p className="au-msg is-error" role="alert">
                   {error}
+                </p>
+              )}
+              <div className="au-pair">
+                <label className="au-field">
+                  <span>First name</span>
+                  <input
+                    name="firstName"
+                    autoComplete="given-name"
+                    value={firstName}
+                    onChange={(e) => {
+                      setFirstName(e.target.value);
+                      if (nameError) setNameError("");
+                    }}
+                    maxLength={60}
+                    required
+                    aria-invalid={!!nameError || undefined}
+                    aria-describedby={nameError ? "welcome-name-error" : undefined}
+                  />
+                </label>
+                <label className="au-field">
+                  <span>Last name</span>
+                  <input
+                    name="lastName"
+                    autoComplete="family-name"
+                    value={lastName}
+                    onChange={(e) => {
+                      setLastName(e.target.value);
+                      if (nameError) setNameError("");
+                    }}
+                    maxLength={60}
+                    required
+                    aria-invalid={!!nameError || undefined}
+                    aria-describedby={nameError ? "welcome-name-error" : undefined}
+                  />
+                </label>
+              </div>
+              {nameError && (
+                <p className="au-name-error" id="welcome-name-error" role="alert">
+                  {nameError}
                 </p>
               )}
               <div className="au-pair">

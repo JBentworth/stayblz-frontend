@@ -3,6 +3,7 @@ import { useTheme } from "../../theme";
 import { api, ApiError } from "../../api";
 import { TERMS_VERSION } from "../../content/legal";
 import { attributionFromSearch } from "../../share/links";
+import { REAL_PERSON_NAME_MESSAGE, isInvalidPersonName, personNameApiMessage, validateRealPersonName } from "../../realPersonName";
 import type { User } from "../../types";
 import { googleButtonWidth } from "./googleButton";
 import { loadAuthProviders, loadGoogleClientId, loadGoogleIdentity } from "./providers";
@@ -47,6 +48,9 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
   const [googleProblem, setGoogleProblem] = useState("");
   const [pending, setPending] = useState<"" | "passkey">("");
   const [finish, setFinish] = useState<{ idToken: string; firstName: string; lastName: string; agree: boolean } | null>(null);
+  const [nameError, setNameError] = useState("");
+  const finishOpen = useRef(false);
+  finishOpen.current = !!finish;
   const lock = useRef(false);
   const googleSlot = useRef<HTMLDivElement>(null);
   const latest = useRef({ mode, remember, agreed, firstName, lastName, search });
@@ -76,6 +80,17 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
 
   async function completeGoogle(idToken: string, extra: Record<string, unknown> = {}) {
     const current = latest.current;
+    const typedFirst = (typeof extra.firstName === "string" ? extra.firstName : current.firstName).trim();
+    const typedLast = (typeof extra.lastName === "string" ? extra.lastName : current.lastName).trim();
+    if (current.mode === "signup" && typedFirst && typedLast) {
+      const nameProblem = validateRealPersonName(typedFirst, typedLast);
+      if (nameProblem) {
+        setNameError(nameProblem);
+        if (!finishOpen.current) onError(nameProblem);
+        return;
+      }
+    }
+    setNameError("");
     const account =
       current.mode === "signup" && current.agreed
         ? {
@@ -83,8 +98,8 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
             ageConfirmed: true,
             termsVersion: TERMS_VERSION,
             marketingOptIn: false,
-            firstName: current.firstName.trim(),
-            lastName: current.lastName.trim(),
+            firstName: typedFirst,
+            lastName: typedLast,
           }
         : {};
     try {
@@ -107,7 +122,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
           lastName: typeof details.lastName === "string" ? details.lastName : current.lastName,
           agree: false,
         });
-        onError(reason.message);
+        onError(personNameApiMessage(reason, "Enter your name to create your Stayblz account."));
         return;
       }
       if (reason instanceof ApiError && (reason.status === 404 || reason.code === "google_not_configured" || reason.code === "google_unconfigured")) {
@@ -116,7 +131,13 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
         onError("Google sign-in isn't available right now.");
         return;
       }
-      onError(reason instanceof Error ? reason.message : "Google sign-in didn't finish. Try again.");
+      const message = personNameApiMessage(reason, "Google sign-in didn't finish. Try again.");
+      if (isInvalidPersonName(reason)) {
+        setNameError(REAL_PERSON_NAME_MESSAGE);
+        if (!finishOpen.current) onError(message);
+        return;
+      }
+      onError(message);
     }
   }
 
@@ -143,6 +164,14 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
             if (latest.current.mode === "signup" && !latest.current.agreed) {
               onError("Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.");
               return;
+            }
+            if (latest.current.mode === "signup") {
+              const nameProblem = validateRealPersonName(latest.current.firstName, latest.current.lastName);
+              if (nameProblem) {
+                setNameError(nameProblem);
+                onError(nameProblem);
+                return;
+              }
             }
             void completeGoogle(response.credential);
           },
@@ -218,8 +247,14 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
               onError("Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.");
               return;
             }
+            const nameProblem = validateRealPersonName(finish.firstName, finish.lastName);
+            if (nameProblem) {
+              setNameError(nameProblem);
+              return;
+            }
             onBusy(true);
             onError("");
+            setNameError("");
             void completeGoogle(finish.idToken, {
               acceptTerms: true,
               ageConfirmed: true,
@@ -233,12 +268,37 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
           <p className="au-alt-note">Google confirmed the email. Add your name and agreement to create the account.</p>
           <label className="au-field">
             <span>First name</span>
-            <input value={finish.firstName} onChange={(event) => setFinish({ ...finish, firstName: event.target.value })} maxLength={60} required />
+            <input
+              value={finish.firstName}
+              onChange={(event) => {
+                setFinish({ ...finish, firstName: event.target.value });
+                if (nameError) setNameError("");
+              }}
+              maxLength={60}
+              required
+              aria-invalid={!!nameError || undefined}
+              aria-describedby={nameError ? "au-google-name-error" : undefined}
+            />
           </label>
           <label className="au-field">
             <span>Last name</span>
-            <input value={finish.lastName} onChange={(event) => setFinish({ ...finish, lastName: event.target.value })} maxLength={60} required />
+            <input
+              value={finish.lastName}
+              onChange={(event) => {
+                setFinish({ ...finish, lastName: event.target.value });
+                if (nameError) setNameError("");
+              }}
+              maxLength={60}
+              required
+              aria-invalid={!!nameError || undefined}
+              aria-describedby={nameError ? "au-google-name-error" : undefined}
+            />
           </label>
+          {nameError && (
+            <p className="au-name-error" id="au-google-name-error" role="alert">
+              {nameError}
+            </p>
+          )}
           <label className="au-check">
             <input type="checkbox" checked={finish.agree} onChange={(event) => setFinish({ ...finish, agree: event.target.checked })} />
             <span>I'm 18 or older and I agree to the Terms of Use and Privacy Notice.</span>
