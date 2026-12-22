@@ -808,7 +808,8 @@
 @media (max-width: 767px) {
   .lc-hip-ai { padding: 12px; gap: 10px; }
   .lc-hip-ai-card { padding: 10px; }
-  .lc-hip-ai-relation { display: none; }
+  .lc-hip-ai-table th.lc-hip-ai-relation,
+  .lc-hip-ai-table td.lc-hip-ai-relation { display: none; }
   .lc-hip-ai-table { font-size: 0.84rem; }
   .lc-hip-ai-table th,
   .lc-hip-ai-table td { padding: 6px 4px; }
