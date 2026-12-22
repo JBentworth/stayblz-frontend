@@ -13,6 +13,7 @@ import {
   type ClaimEntry,
   type WatchItem,
 } from "./parse";
+import { blackTypeRows, flagWord, hasBlackTypeCopy, uniqueRaceLabels } from "./cardDisplay";
 import { scoutProse, whyPillsFor } from "./picks";
 import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntries";
 import TrackTrainers from "./TrackTrainers";
@@ -154,6 +155,32 @@ export function BlackTypeLines({ entry }: { entry: ClaimEntry }) {
   );
 }
 
+export function BlackTypeTable({ entry }: { entry: ClaimEntry }) {
+  const rows = blackTypeRows(entry);
+  return (
+    <table className="cg-bt-table">
+      <caption className="cg-micro">Black type</caption>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.id}>
+            <th scope="row">{row.label}</th>
+            <td className={row.value == null ? "is-unknown" : undefined}>{flagWord(row.value)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export function BlackTypeBlock({ entry }: { entry: ClaimEntry }) {
+  return (
+    <div className="cg-bt-block">
+      <BlackTypeTable entry={entry} />
+      <BlackTypeLines entry={entry} />
+    </div>
+  );
+}
+
 function RequirementRow({ entry }: { entry: ClaimEntry }) {
   const badges = requirementBadges(entry);
   const [open, setOpen] = useState("");
@@ -234,8 +261,7 @@ export default function PickCard({
     postLine(entry),
     openRace ? "" : entry.claimBoxNote || "Drop claim ~15 min before post",
     [entry.distance, entry.surface].filter(Boolean).join(" "),
-    entry.raceType,
-    entry.conditions,
+    ...uniqueRaceLabels(entry.raceType, entry.conditions),
     purse ? `Purse ${purse}` : "",
     entry.trainer ? `Trainer ${entry.trainer}` : "",
     entry.jockey ? `Jockey ${entry.jockey}` : "",
@@ -270,7 +296,7 @@ export default function PickCard({
         ) : null}
       </div>
       {showRequirements ? <RequirementRow entry={entry} /> : null}
-      <BlackTypeLines entry={entry} />
+      <BlackTypeBlock entry={entry} />
       {strip.length ? <PickStrip parts={strip} /> : null}
       {entry.track ? <TrackTrainers track={entry.track} /> : null}
       <section className="cg-why" aria-label={`Why claim ${entry.horseName}`}>
@@ -280,7 +306,11 @@ export default function PickCard({
             {pills.map((pill) => <li key={pill}>{pill}</li>)}
           </ul>
         ) : null}
-        {prose.length ? prose.map((line) => <p key={line} className="cg-why-copy">{line}</p>) : <p className="cg-why-copy">No scout brief is published for this horse yet.</p>}
+        {prose.length
+          ? prose.map((line) => <p key={line} className="cg-why-copy">{line}</p>)
+          : hasBlackTypeCopy(entry)
+            ? null
+            : <p className="cg-why-copy">No scout brief is published for this horse yet.</p>}
         {riskLine ? <p className="cg-risk-line">{riskLine}</p> : null}
         {entry.managerNotes ? <p className="cg-why-copy"><span className="cg-micro">Barn / manager</span> {entry.managerNotes}</p> : null}
       </section>
