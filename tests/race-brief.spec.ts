@@ -248,7 +248,7 @@ test("entries and results opens the brief from the race already on the row", asy
       };
     });
     expect(box.overflow).toBeLessThanOrEqual(1);
-    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(40);
     expect(box.inside).toBeTruthy();
   }
   await page.setViewportSize({ width: 390, height: 844 });
