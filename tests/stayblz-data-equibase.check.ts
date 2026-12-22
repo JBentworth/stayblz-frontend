@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { meetingWindow } from "../src/components/stayblz-data/formfavUi.tsx";
-import { dayPillLabel, meetingMatches, raceConditions, raceWagers, wagerParts } from "../src/components/stayblz-data/meetingSearch.ts";
+import { dayPillLabel, meetingHasRaces, meetingMatches, raceConditions, raceRowMeta, raceWagers, titleCaseLabel, wagerParts } from "../src/components/stayblz-data/meetingSearch.ts";
 import { medicationLabel, pedigreeLine, seasonStatsLabel, weightLabel } from "../src/components/stayblz-data/runnerSheet.tsx";
 import type { Meeting, RaceDetail } from "../src/components/stayblz-data/formfavApi.ts";
 
@@ -54,4 +54,23 @@ test("race conditions, wager menus, and runner lines stay readable", () => {
   assert.equal(medicationLabel("L"), "L Lasix");
   assert.equal(medicationLabel("L1"), "L1 Lasix");
   assert.equal(seasonStatsLabel({ starts: "229", winPct: "9", itmPct: "27" }), "229 starts / 9% win / 27% ITM");
+});
+
+test("race rows drop a class the title already names and title-case any class that remains", () => {
+  assert.equal(titleCaseLabel("MAIDEN CLAIMING"), "Maiden Claiming");
+  assert.equal(
+    raceRowMeta(
+      { number: 1, name: "Maiden Claiming", distance: "6f", raceClass: "MAIDEN CLAIMING", abandoned: false, startTime: null, timezone: null, runners: 8 },
+      { clock: "12:15 PM MST", distance: "1m", surface: "Dirt" },
+    ),
+    "12:15 PM MST · 1m · Dirt",
+  );
+  assert.equal(
+    raceRowMeta(
+      { number: 8, name: "Delta Downs Gold Cup", distance: "1m", raceClass: "STAKES", abandoned: false, startTime: null, timezone: null, runners: 8 },
+      { clock: "5:00 PM MST", distance: "1m", surface: "Dirt" },
+    ),
+    "5:00 PM MST · 1m · Dirt · Stakes",
+  );
+  assert.equal(meetingHasRaces({ date: "2026-12-24", raceCode: "gallops", timezone: "America/New_York", track: "Tampa Bay Downs", slug: "tampa-bay-downs", country: "us", abandoned: false, races: [] }), false);
 });

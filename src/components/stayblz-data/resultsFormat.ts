@@ -1,12 +1,32 @@
 import { APP_LOCALE } from "../../appTime";
-import { shiftDate } from "../racing/format";
-import type { ResultRaceChart, ResultWinner } from "./resultsApi";
+import { isISODate, shiftDate } from "../racing/format";
+import type { ResultDay, ResultRaceChart, ResultWinner } from "./resultsApi";
+
+/** Calendar day from an archive date, including values that also carry a time. */
+export function normalizeResultDate(value: string) {
+  const iso = value.trim().slice(0, 10);
+  return isISODate(iso) ? iso : "";
+}
+
+/** One pill per calendar day. Today, Yesterday, then weekday labels, with no repeated date. */
+export function uniqueResultDays(days: ResultDay[]) {
+  const seen = new Set<string>();
+  const unique: ResultDay[] = [];
+  for (const day of days) {
+    const date = normalizeResultDate(day.date);
+    if (!date || seen.has(date)) continue;
+    seen.add(date);
+    unique.push(date === day.date ? day : { ...day, date });
+  }
+  return unique;
+}
 
 /** Day heading: Today, Yesterday, or Sat, Dec 19. */
 export function resultsDayHeading(iso: string, today: string) {
-  if (iso === today) return "Today";
-  if (iso === shiftDate(today, -1)) return "Yesterday";
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(APP_LOCALE, {
+  const day = normalizeResultDate(iso) || iso;
+  if (day === today) return "Today";
+  if (day === shiftDate(today, -1)) return "Yesterday";
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString(APP_LOCALE, {
     timeZone: "UTC",
     weekday: "short",
     day: "numeric",
@@ -16,9 +36,10 @@ export function resultsDayHeading(iso: string, today: string) {
 
 /** Pill label: Today, Yesterday, or Sat Dec 19. */
 export function resultsDayPill(iso: string, today: string) {
-  if (iso === today) return "Today";
-  if (iso === shiftDate(today, -1)) return "Yesterday";
-  return new Date(`${iso}T12:00:00Z`)
+  const day = normalizeResultDate(iso) || iso;
+  if (day === today) return "Today";
+  if (day === shiftDate(today, -1)) return "Yesterday";
+  return new Date(`${day}T12:00:00Z`)
     .toLocaleDateString(APP_LOCALE, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })
     .replace(",", "");
 }

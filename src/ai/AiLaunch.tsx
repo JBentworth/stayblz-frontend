@@ -12,6 +12,7 @@ export default function AiLaunch({
   signedIn = true,
   chip = false,
   briefing = false,
+  row = false,
   onApply,
 }: {
   tool: ToolId;
@@ -22,13 +23,15 @@ export default function AiLaunch({
   chip?: boolean;
   /** Compact labeled pill for a race row. */
   briefing?: boolean;
+  /** Icon, plus a short AI label from tablet width. The accessible name stays `label`. */
+  row?: boolean;
   onApply?: (result: AiResult) => void;
 }) {
   const ai = useAiOptional();
   const destination = aiHref(tool, prefill);
-  const mark = <StayblzAiIcon size={chip ? 34 : briefing ? 22 : 28} />;
-  const className = chip ? "ai-launch is-chip" : briefing ? "ai-launch is-brief" : "ai-launch";
-  const visible = briefing ? "AI Briefing" : label;
+  const mark = <StayblzAiIcon size={chip || row ? 22 : briefing ? 22 : 28} />;
+  const className = chip ? "ai-launch is-chip" : row ? "ai-launch is-brief is-row" : briefing ? "ai-launch is-brief" : "ai-launch";
+  const visible = row ? "AI" : briefing ? "AI Briefing" : label;
   const stop = (event: MouseEvent) => {
     event.stopPropagation();
   };
@@ -39,12 +42,12 @@ export default function AiLaunch({
         className={className}
         to={signedIn ? destination : "/login"}
         state={signedIn ? undefined : { destination }}
-        aria-label={chip || briefing ? label : undefined}
+        aria-label={chip || briefing || row ? label : undefined}
         onClick={stop}
         onPointerDown={stop}
       >
         {mark}
-        {chip ? null : visible}
+        {chip ? null : row ? <span className="ai-row-label">{visible}</span> : visible}
       </Link>
     );
   }
@@ -52,7 +55,7 @@ export default function AiLaunch({
     <button
       type="button"
       className={className}
-      aria-label={chip || briefing ? label : undefined}
+      aria-label={chip || briefing || row ? label : undefined}
       onPointerDown={stop}
       onClick={(event) => {
         stop(event);
@@ -62,7 +65,7 @@ export default function AiLaunch({
       }}
     >
       {mark}
-      {chip ? null : visible}
+      {chip ? null : row ? <span className="ai-row-label">{visible}</span> : visible}
     </button>
   );
 }

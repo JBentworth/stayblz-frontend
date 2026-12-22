@@ -700,14 +700,18 @@ test("purse and claiming price show on race rows and the race card", async ({ pa
     const allowance = page.locator(".sd-ff-race-card").filter({ has: page.getByRole("button", { name: /R1 Del Mar Allowance/ }) });
     await expect(allowance).not.toContainText("Purse");
     await expect(allowance).not.toContainText("Claim");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.getByRole("button", { name: /Woodbine/ }).first().click();
     const special = page.getByRole("button", { name: /Woodbine Maiden/ });
-    await expect(special).toContainText("MAIDEN SPECIAL WEIGHT");
+    await expect(special).toContainText("Maiden Special Weight");
+    await expect(special).not.toContainText("MAIDEN SPECIAL WEIGHT");
     await expect(special).not.toContainText("Purse");
     await expect(special).not.toContainText("Claim");
     await expect(special).not.toContainText("$0");
     expect(await overflow(), `list ${width}`).toBeLessThanOrEqual(0);
 
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: /Del Mar/ }).first().click();
     await claiming.getByRole("button", { name: /R2 Del Mar Claiming/ }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "Del Mar Claiming" })).toBeVisible();
