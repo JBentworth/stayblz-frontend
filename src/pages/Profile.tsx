@@ -146,6 +146,10 @@ export default function Profile() {
   const countryName = countries.find((c) => c.code === country)?.name ?? "";
   const place = [city.trim(), countryName].filter(Boolean).join(", ");
   const bioLeft = 280 - bio.length;
+  const typedNameError =
+    firstName.trim() && lastName.trim() ? validateRealPersonName(firstName, lastName) ?? "" : "";
+  const shownNameError = typedNameError || nameError;
+  const nameBlocked = !!typedNameError;
 
   function discard() {
     setFirstName(saved.firstName);
@@ -240,8 +244,8 @@ export default function Profile() {
                   }}
                   maxLength={60}
                   required
-                  aria-invalid={!!nameError || undefined}
-                  aria-describedby={nameError ? "pf-name-error" : undefined}
+                  aria-invalid={!!shownNameError || undefined}
+                  aria-describedby={shownNameError ? "pf-name-error" : undefined}
                 />
               </label>
               <label className="pf-field">
@@ -255,13 +259,13 @@ export default function Profile() {
                   }}
                   maxLength={60}
                   required
-                  aria-invalid={!!nameError || undefined}
-                  aria-describedby={nameError ? "pf-name-error" : undefined}
+                  aria-invalid={!!shownNameError || undefined}
+                  aria-describedby={shownNameError ? "pf-name-error" : undefined}
                 />
               </label>
-              {nameError && (
+              {shownNameError && (
                 <p className="pf-name-error" id="pf-name-error" role="alert">
-                  {nameError}
+                  {shownNameError}
                 </p>
               )}
               <label className="pf-field">
@@ -361,7 +365,7 @@ export default function Profile() {
                     Discard
                   </button>
                 )}
-                <button type="submit" className="pf-btn pf-btn-primary" disabled={busy || !dirty}>
+                <button type="submit" className="pf-btn pf-btn-primary" disabled={busy || !dirty || nameBlocked}>
                   {busy ? "Saving…" : "Save profile"}
                 </button>
               </span>

@@ -117,6 +117,43 @@ test("ff_ horse Open Graph tags are website cards a crawler can read", () => {
   expect(readFileSync("middleware.ts", "utf8")).toContain('"/h/:id"');
 });
 
+test("the share email summary uses the horse page career starts and wins", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") return route.fulfill({ status: 401, json: { error: "Sign in" } });
+    if (path === `/api/public/horses/${ID}/share`) {
+      return route.fulfill({
+        json: { id: ID, name: "Chiringo", source: "race_data", breed: "", trainer: "", starts: 2, wins: 0, code: "gallops", statsWindow: "none" },
+      });
+    }
+    if (path === "/api/public/racing-horses/history") {
+      return route.fulfill({
+        json: {
+          statsWindow: "none",
+          careerStats: { starts: 24, wins: 5, earningsUsd: 180000 },
+          races: [
+            { date: "2026-12-12", track: "Fair Grounds", raceNumber: 7, finish: 1, fieldSize: 8 },
+            { date: "2026-11-02", track: "Churchill Downs", raceNumber: 4, finish: 6, fieldSize: 9 },
+          ],
+        },
+      });
+    }
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+  await page.goto(`/h/${ID}?promptFollow=1`);
+  await expect(page.getByRole("heading", { name: "Chiringo" })).toBeVisible();
+  await expect(page.locator(".ph-stats")).toContainText("24");
+  await expect(page.locator(".ph-stats")).toContainText("5");
+  await page.getByRole("button", { name: "Share Chiringo" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share Chiringo" });
+  const mail = decodeURIComponent((await dialog.getByRole("link", { name: "Email" }).getAttribute("href")) ?? "");
+  expect(mail).toContain("24 starts, 5 wins");
+  expect(mail).not.toContain("2 starts, 0 wins");
+  expect(mail).toContain(CLEAN);
+  expect(mail).not.toContain("promptFollow");
+});
+
 test("a signed-out ff_ horse page shares by text, email, Facebook, and copy", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await mockGuest(page);

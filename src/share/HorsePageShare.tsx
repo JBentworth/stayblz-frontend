@@ -8,8 +8,10 @@ import type { ChatPreview, Person } from "../components/messenger/types";
 import { TopLayer } from "../components/community/HorseShare";
 import { createRequestId } from "../requestId";
 import type { HorseSharePreview } from "./horseLinks";
+import type { ClaimCareerRecord, HorseHistory } from "./horseHistory";
 import {
   canonicalHorseShareUrl,
+  horseForShareSummary,
   horseShareChatBody,
   horseShareEmailHref,
   horseShareFacebookHref,
@@ -28,14 +30,23 @@ type Pick =
  * Share on /h/:id. Copy link is the only gradient action.
  * Stayblz Chat uses the existing /api/messages routes.
  */
-export default function HorsePageShare({ horse }: { horse: HorseSharePreview }) {
+export default function HorsePageShare({
+  horse,
+  history = null,
+  claimCareer = null,
+}: {
+  horse: HorseSharePreview;
+  history?: HorseHistory | null;
+  claimCareer?: ClaimCareerRecord | null;
+}) {
   const [open, setOpen] = useState(false);
+  const shareHorse = horseForShareSummary(horse, history, claimCareer);
   return (
     <>
       <button type="button" className="ph-share" aria-label={`Share ${horse.name}`} onClick={() => setOpen(true)}>
         Share
       </button>
-      {open && <HorsePageShareSheet horse={horse} onClose={() => setOpen(false)} />}
+      {open && <HorsePageShareSheet horse={shareHorse} onClose={() => setOpen(false)} />}
     </>
   );
 }

@@ -264,7 +264,7 @@ function HorseCard({
         </div>
       </div>
       <div className="ph-bar">
-        <HorsePageShare horse={horse} />
+        <HorsePageShare horse={horse} history={history} claimCareer={claimCareer} />
       </div>
       {statsKnown ? (
         <dl className="ph-stats">
