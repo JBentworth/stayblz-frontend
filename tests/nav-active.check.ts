@@ -4,14 +4,21 @@ import { isNavActive } from "../src/components/navActive.ts";
 
 const MENU = [
   "/dashboard", "/stayblz-data", "/claim-game", "/nominations", "/ai", "/account/horses", "/my-racing", "/marketplace", "/stallions",
-  "/auctions", "/auction/catalog/built", "/tv", "/community", "/messages", "/paddock", "/account", "/billing", "/updates", "/faq",
+  "/auctions", "/auction/catalog/built", "/tv", "/community", "/community?tab=members", "/messages", "/paddock", "/account", "/billing", "/updates", "/faq",
   "/tasks", "/admin/racing", "/administration", "/workspace", "/inventory", "/tracker", "/workspace/virtual", "/team-messages", "/stables",
   "/workspace/billing",
 ];
-const lit = (path: string) => MENU.filter((to) => isNavActive(to, path));
+const dest = (to: string) => {
+  const cut = to.indexOf("?");
+  return cut === -1 ? { path: to, search: "" } : { path: to.slice(0, cut), search: to.slice(cut) };
+};
+const lit = (path: string, search = "") => MENU.filter((to) => isNavActive(to, path, search));
 
 test("every menu item lights itself and nothing else", () => {
-  for (const to of MENU) assert.deepEqual(lit(to), [to]);
+  for (const to of MENU) {
+    const { path, search } = dest(to);
+    assert.deepEqual(lit(path, search), [to]);
+  }
 });
 
 test("a page inside a section lights that section only", () => {
@@ -44,4 +51,12 @@ test("a page inside a section lights that section only", () => {
 test("a page that only starts with the same letters does not light the item", () => {
   assert.deepEqual(lit("/aim"), []);
   assert.deepEqual(lit("/tvs"), []);
+});
+
+test("Members lights on the directory and Feeds stays on the feed", () => {
+  assert.deepEqual(lit("/community"), ["/community"]);
+  assert.deepEqual(lit("/community", "?tab=members"), ["/community?tab=members"]);
+  assert.deepEqual(lit("/community", "?tab=members&sort=new"), ["/community?tab=members"]);
+  assert.deepEqual(lit("/community", "tab=members"), ["/community?tab=members"]);
+  assert.deepEqual(lit("/community/people/1"), ["/community"]);
 });

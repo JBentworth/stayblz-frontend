@@ -494,6 +494,7 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Stayblz TV",
     "Community",
     "Feeds",
+    "Members",
     "Stayblz Chat",
     "Stayblz Paddock",
     "Account",
