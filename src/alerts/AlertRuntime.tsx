@@ -112,26 +112,29 @@ export function PushOptInPrompt() {
   }
 
   return (
-    <div className="as-prompt" role="dialog" aria-labelledby="as-prompt-title">
-      <h2 id="as-prompt-title">{promptTitle(request)}</h2>
-      <p className="as-hint">Stayblz can tell you on this device. You can change this later in alert settings.</p>
-      {note && <p role="status">{note}</p>}
-      <div className="as-actions">
-        {!fallback && (
-          <button type="button" className="btn btn-primary" onClick={() => void turnOnPush()}>
-            Turn on push
+    <>
+      <button type="button" className="as-backdrop" aria-label="Dismiss alert prompt" onClick={dismiss} />
+      <div className="as-prompt" role="dialog" aria-modal="true" aria-labelledby="as-prompt-title">
+        <h2 id="as-prompt-title">{promptTitle(request)}</h2>
+        <p className="as-hint">Stayblz can tell you on this device. You can change this later in alert settings.</p>
+        {note && <p role="status">{note}</p>}
+        <div className="as-actions">
+          {!fallback && (
+            <button type="button" className="btn btn-primary" onClick={() => void turnOnPush()}>
+              Turn on push
+            </button>
+          )}
+          {fallback && (
+            <button type="button" className="btn btn-primary" onClick={() => void turnOnEmail()}>
+              Use email instead
+            </button>
+          )}
+          <button type="button" className="as-later" onClick={dismiss}>
+            Not now
           </button>
-        )}
-        {fallback && (
-          <button type="button" className="btn btn-primary" onClick={() => void turnOnEmail()}>
-            Use email instead
-          </button>
-        )}
-        <button type="button" className="btn btn-quiet" onClick={dismiss}>
-          Not now
-        </button>
+        </div>
+        {fallback && <p className="as-hint">Text alerts need a verified phone. That check is coming soon.</p>}
       </div>
-      {fallback && <p className="as-hint">Text alerts need a verified phone. That check is coming soon.</p>}
-    </div>
+    </>
   );
 }

@@ -1041,6 +1041,7 @@ function LayoutFrame() {
             <div className="ws-page gx-page">
               {/* A page whose file is still arriving: the menu stays, a quiet placeholder holds its place. */}
               <Suspense fallback={<PageLoading />}>
+                <PushOptInPrompt />
                 <Outlet />
               </Suspense>
             </div>
@@ -1122,7 +1123,6 @@ function LayoutFrame() {
       <PaddockAlerts />
       <NotificationPrompt />
       <AlertOpenTracker />
-      <PushOptInPrompt />
       {activeCall && (
         <Suspense fallback={null}>
           <MiniCall />

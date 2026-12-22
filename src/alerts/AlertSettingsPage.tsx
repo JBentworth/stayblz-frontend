@@ -23,6 +23,14 @@ function hourLabel(hour: number) {
   return `${shown}:00 ${suffix}`;
 }
 
+function Toggle({ label, on, disabled, onChange }: { label: string; on: boolean; disabled?: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <button type="button" className="as-toggle" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}>
+      <span className="as-knob" aria-hidden="true" />
+    </button>
+  );
+}
+
 /** /settings/notifications — category toggles, quiet hours, and the push, email, and SMS channels. */
 export default function AlertSettingsPage() {
   const features = useFeatureGate();
@@ -150,23 +158,61 @@ export default function AlertSettingsPage() {
         <p className="sub">Choose what Stayblz tells you about, and how it reaches you.</p>
       </header>
 
+      <section className="as-hero" aria-labelledby="as-push-hero">
+        <div className="as-hero-row">
+          <div>
+            <h2 id="as-push-hero">{n.pushState === "on" ? "Push alerts are on" : "Turn on push alerts"}</h2>
+            <p>{n.pushState === "on" ? "This device can get alerts even when Stayblz is closed." : "One tap asks this browser to allow alerts."}</p>
+          </div>
+          {n.pushState === "on" ? <span className="as-chip">On</span> : (
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void togglePush(true)}>
+              Turn on push alerts
+            </button>
+          )}
+        </div>
+      </section>
+
+      <div className="as-grid">
+      <div className="as-col">
       <section className="as-card" aria-labelledby="as-cats">
         <h2 id="as-cats">What to send</h2>
         {ALERT_CATEGORIES.map((category) => (
-          <label key={category.key} className="as-row">
+          <div key={category.key} className="as-row">
             <span>
               <strong>{category.label}</strong>
               <small>{category.hint}</small>
             </span>
-            <input
-              className="as-switch"
-              type="checkbox"
-              checked={levels[category.key] !== false}
-              disabled={busy}
-              onChange={(event) => void toggleCategory(category.key, event.target.checked)}
-            />
-          </label>
+            <Toggle label={category.label} on={levels[category.key] !== false} disabled={busy} onChange={(next) => void toggleCategory(category.key, next)} />
+          </div>
         ))}
+      </section>
+      </div>
+
+      <div className="as-col">
+      <section className="as-card" aria-labelledby="as-channels">
+        <h2 id="as-channels">How alerts reach you</h2>
+        <div className="as-row">
+          <span>
+            <strong>Push</strong>
+            <small>{n.pushState === "on" ? "On for this device." : "Off. Stayblz can still use the bell, email, or a text."}</small>
+          </span>
+          <Toggle label="Push" on={n.pushState === "on"} disabled={busy} onChange={(next) => void togglePush(next)} />
+        </div>
+        <div className="as-row">
+          <span>
+            <strong>Email</strong>
+            <small>Used when push is off, so an alert can still reach you.</small>
+          </span>
+          <Toggle label="Email" on={emailOn} disabled={busy} onChange={(next) => void toggleEmail(next)} />
+        </div>
+        <div className="as-soon">
+          <strong>SMS</strong>
+          <p>Phone verification is coming soon. Texts stay off until a number can be verified.</p>
+          <label className="as-fields">
+            Mobile number
+            <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" placeholder="Coming soon" disabled />
+          </label>
+        </div>
       </section>
 
       <section className="as-card" aria-labelledby="as-quiet">
@@ -205,32 +251,8 @@ export default function AlertSettingsPage() {
           </label>
         </div>
       </section>
-
-      <section className="as-card" aria-labelledby="as-channels">
-        <h2 id="as-channels">How alerts reach you</h2>
-        <label className="as-row">
-          <span>
-            <strong>Push</strong>
-            <small>{n.pushState === "on" ? "On for this device." : "Off. Stayblz can still use the bell, email, or a text."}</small>
-          </span>
-          <input className="as-switch" type="checkbox" checked={n.pushState === "on"} disabled={busy} onChange={(event) => void togglePush(event.target.checked)} />
-        </label>
-        <label className="as-row">
-          <span>
-            <strong>Email</strong>
-            <small>Used when push is off, so an alert can still reach you.</small>
-          </span>
-          <input className="as-switch" type="checkbox" checked={emailOn} disabled={busy} onChange={(event) => void toggleEmail(event.target.checked)} />
-        </label>
-        <div className="as-soon">
-          <strong>SMS</strong>
-          <p>Phone verification is coming soon. Texts stay off until a number can be verified.</p>
-          <label className="as-fields">
-            Mobile number
-            <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" placeholder="Coming soon" disabled />
-          </label>
-        </div>
-      </section>
+      </div>
+      </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
