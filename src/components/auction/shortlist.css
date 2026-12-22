@@ -756,6 +756,87 @@
   cursor: pointer;
 }
 .lc-hip-ai a { color: var(--gx-text); font-weight: 700; }
+.lc-hip-ai-confidence,
+.lc-hip-ai-unsourced {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+.lc-hip-ai-unsourced { color: #9a5b12; }
+.lc-hip-ai-card.is-sales { grid-column: 1 / -1; }
+.lc-hip-ai-table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+}
+.lc-hip-ai-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.lc-hip-ai-table th,
+.lc-hip-ai-table td {
+  padding: 8px 6px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--gx-border);
+  overflow-wrap: anywhere;
+}
+.lc-hip-ai-table th {
+  color: var(--gx-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.lc-hip-ai-table td:last-child,
+.lc-hip-ai-table th:last-child {
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .lc-hip-ai-table thead { display: none; }
+  .lc-hip-ai-table,
+  .lc-hip-ai-table tbody,
+  .lc-hip-ai-table tr,
+  .lc-hip-ai-table td {
+    display: block;
+    width: 100%;
+  }
+  .lc-hip-ai-table tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gx-border);
+  }
+  .lc-hip-ai-table td {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 8px;
+    border: 0;
+    padding: 3px 0;
+    white-space: normal;
+  }
+  .lc-hip-ai-table td::before {
+    content: attr(data-label);
+    color: var(--gx-muted);
+    font-size: 0.72rem;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+.lc-hip-ai-sources {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.lc-hip-ai-sources a {
+  font-weight: 650;
+  font-size: 0.78rem;
+}
+.lc-hip-ai .ai-brief-wait.is-compact {
+  width: 100%;
+  max-width: 100%;
+}
 .lc-hip-sheet .sl-dialog-body { overflow-x: hidden; }
 .lc-pdf-full {
   position: fixed;
@@ -1004,7 +1085,8 @@ body:has(.lc-photo-full) .gx-shell.has-tabbar::after { display: none; }
 }
 @media (min-width: 1100px) {
   .lc-hip-ai-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lc-hip-ai-card.is-value { grid-column: 1 / -1; }
+  .lc-hip-ai-card.is-value,
+  .lc-hip-ai-card.is-sales { grid-column: 1 / -1; }
 }
 @media (min-width: 1280px) {
   .sl-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }

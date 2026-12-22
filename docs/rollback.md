@@ -1,5 +1,9 @@
 # Rollback
 
+## Gemini hip analysis panel
+
+Added 2026-12-22. Analyze Hip with AI can show family sales, a short estimated-value range, confidence, and source links when `/api/features` sends `hipAnalysisGemini` or `VITE_FLAG_HIP_ANALYSIS_GEMINI` is on. Loading uses the Stayblz crest ring pill. Leave the flag off to keep the earlier five-section panel. There is no schema.
+
 ## Listing writer, public facts, and horse catalog search
 
 Added 2026-12-21 on top of main `3f7dd19906bc7d34a001c4539e6d94ba603600a5`. Listing & Syndicate Writer shows highlights, public facts, Copy, and Not checked. A missing horse is no longer treated as a missing workflow. Horse owners can fill blank public facts. Horse catalog search sends breed. There is no schema. To take it down, revert this pull request. Main before this update is `3f7dd19906bc7d34a001c4539e6d94ba603600a5`.

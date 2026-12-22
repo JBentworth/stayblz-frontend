@@ -106,6 +106,7 @@ export function LightCatalog({
   const flags = useFeatures();
   const readable = flags.auctionCatalogReadable;
   const listReadable = flags.auctionListReadable;
+  const hipGemini = flags.hipAnalysisGemini;
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches);
   const navigate = useNavigate();
   const ai = useAiOptional();
@@ -336,7 +337,7 @@ export function LightCatalog({
         catalogPageNumber: catalogPageRef.current.pageNumber || textOf(open.catalog_page_number),
         catalogPageText: pageText,
         saleName: textOf(saleName),
-      });
+      }, { longWait: hipGemini });
       if (openIdRef.current !== hipId) return;
       if (!next) setAnalysisPending("Stayblz AI returned no hip analysis. Nothing was added.");
       else {
@@ -509,6 +510,7 @@ export function LightCatalog({
                     pending={analysisPending}
                     locked={analysisLocked}
                     result={analysis}
+                    geminiUi={hipGemini}
                     onRetry={() => void analyzeOpenHip()}
                   />
                 ) : null}
@@ -566,6 +568,7 @@ export function LightCatalog({
                         pending={analysisPending}
                         locked={analysisLocked}
                         result={analysis}
+                        geminiUi={hipGemini}
                         onRetry={() => void analyzeOpenHip()}
                       />
                     ) : null}
@@ -606,6 +609,7 @@ export function LightCatalog({
                       pending={analysisPending}
                       locked={analysisLocked}
                       result={analysis}
+                      geminiUi={hipGemini}
                       onRetry={() => void analyzeOpenHip()}
                     />
                   ) : null}
