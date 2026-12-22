@@ -218,6 +218,9 @@
   border-style: dashed;
   color: var(--gx-muted);
 }
+.bl-pill.is-live {
+  color: var(--gx-text);
+}
 
 /* Stats */
 .bl-stats {

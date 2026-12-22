@@ -138,6 +138,7 @@ test.describe("iPhone", () => {
         await open(page, where, { inv: invoice(over) });
         const sheet = page.locator(".bl-invoice");
         await expect(sheet.getByText("Test", { exact: true }), name).toHaveCount(says ? 1 : 0);
+        await expect(sheet.getByText("Live", { exact: true }), name).toHaveCount(says ? 0 : 1);
         await expect(sheet.getByText("No real money moved"), name).toHaveCount(says ? 1 : 0);
 
         await button(page).click();
