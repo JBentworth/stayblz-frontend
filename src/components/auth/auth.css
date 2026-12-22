@@ -351,8 +351,16 @@
   border-color: var(--gx-accent);
   box-shadow: 0 0 0 4px var(--gx-accent-soft);
 }
-.au-page :is(.au-field, .ld-field) input:user-invalid {
+.au-page :is(.au-field, .ld-field) input:user-invalid,
+.au-page :is(.au-field, .ld-field) input[aria-invalid="true"] {
   border-color: var(--gx-danger);
+}
+.au-name-error {
+  grid-column: 1 / -1;
+  margin: -4px 0 0;
+  color: var(--gx-danger);
+  font-size: 13.5px;
+  line-height: 1.45;
 }
 .au-page .ld-password {
   position: relative;

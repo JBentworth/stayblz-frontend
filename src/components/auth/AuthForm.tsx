@@ -12,6 +12,7 @@ import { useDraft } from "../ui/useDraft";
 import { useQuickTransition } from "../usePublicMotion";
 import { inboxFor, passwordRules } from "./inbox";
 import { attributionFromSearch } from "../../share/links";
+import { REAL_PERSON_NAME_MESSAGE, isInvalidPersonName, personNameApiMessage, validateRealPersonName } from "../../realPersonName";
 import OtherSignIn from "./OtherSignIn";
 import "../../pages/legal.css";
 
@@ -54,6 +55,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
   const [inbox, setInbox] = useState<{ kind: InboxKind; email: string }>({ kind: "verify", email: "" });
   const [resetEmail, setResetEmail] = useState("");
   const [error, setError] = useState("");
+  const [nameError, setNameError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [altBusy, setAltBusy] = useState(false);
@@ -70,6 +72,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     ++operation.current;
     setView(mode);
     setError("");
+    setNameError("");
     setNotice("");
     setPassword("");
     setConfirmPassword("");
@@ -107,6 +110,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     ++operation.current;
     moved.current = true;
     setError("");
+    setNameError("");
     setNotice("");
     setPassword("");
     setConfirmPassword("");
@@ -116,7 +120,14 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
   }
   function report(reason: unknown, fallback: string) {
     setNotice("");
-    setError(reason instanceof Error ? reason.message : fallback);
+    const message = personNameApiMessage(reason, fallback);
+    if (isInvalidPersonName(reason)) {
+      setNameError(message);
+      setError("");
+    } else {
+      setNameError("");
+      setError(message);
+    }
     if (reason instanceof ApiError && reason.status === 429) {
       const seconds = Math.max(1, reason.retryAfterSeconds);
       setRetrySeconds(seconds);
@@ -161,7 +172,10 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     event.preventDefault();
     if (held || waiting) return;
     setError("");
+    setNameError("");
     setNotice("");
+    const nameProblem = validateRealPersonName(signup.firstName, signup.lastName);
+    if (nameProblem) return setNameError(nameProblem);
     if (password !== confirmPassword) return setError("Passwords do not match.");
     if (!agreed) return setError("Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.");
     setBusy(true);
@@ -302,6 +316,11 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
             onError={(message) => {
               if (viewRef.current !== "login" && viewRef.current !== "signup") return;
               setNotice("");
+              if (message === REAL_PERSON_NAME_MESSAGE) {
+                setNameError(message);
+                setError("");
+                return;
+              }
               setError(message);
             }}
             onSignedIn={(user, token) => {
@@ -390,13 +409,42 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
             <div className="au-pair">
               <label className="au-field">
                 <span>First name</span>
-                <input name="firstName" autoComplete="given-name" value={signup.firstName} onChange={(e) => set("firstName")(e.target.value)} maxLength={60} required />
+                <input
+                  name="firstName"
+                  autoComplete="given-name"
+                  value={signup.firstName}
+                  onChange={(e) => {
+                    set("firstName")(e.target.value);
+                    if (nameError) setNameError("");
+                  }}
+                  maxLength={60}
+                  required
+                  aria-invalid={!!nameError || undefined}
+                  aria-describedby={nameError ? "au-name-error" : undefined}
+                />
               </label>
               <label className="au-field">
                 <span>Last name</span>
-                <input name="lastName" autoComplete="family-name" value={signup.lastName} onChange={(e) => set("lastName")(e.target.value)} maxLength={60} required />
+                <input
+                  name="lastName"
+                  autoComplete="family-name"
+                  value={signup.lastName}
+                  onChange={(e) => {
+                    set("lastName")(e.target.value);
+                    if (nameError) setNameError("");
+                  }}
+                  maxLength={60}
+                  required
+                  aria-invalid={!!nameError || undefined}
+                  aria-describedby={nameError ? "au-name-error" : undefined}
+                />
               </label>
             </div>
+            {nameError && (
+              <p className="au-name-error" id="au-name-error" role="alert">
+                {nameError}
+              </p>
+            )}
             <label className="au-field">
               <span>Email address</span>
               <input

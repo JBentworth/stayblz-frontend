@@ -1,12 +1,32 @@
 import { APP_LOCALE } from "../../appTime";
-import { shiftDate } from "../racing/format";
-import type { ResultRaceChart, ResultWinner } from "./resultsApi";
+import { isISODate, shiftDate } from "../racing/format";
+import type { ResultDay, ResultRaceChart, ResultWinner } from "./resultsApi";
+
+/** Calendar day from an archive date, including values that also carry a time. */
+export function normalizeResultDate(value: string) {
+  const iso = value.trim().slice(0, 10);
+  return isISODate(iso) ? iso : "";
+}
+
+/** One pill per calendar day. Today, Yesterday, then weekday labels, with no repeated date. */
+export function uniqueResultDays(days: ResultDay[]) {
+  const seen = new Set<string>();
+  const unique: ResultDay[] = [];
+  for (const day of days) {
+    const date = normalizeResultDate(day.date);
+    if (!date || seen.has(date)) continue;
+    seen.add(date);
+    unique.push(date === day.date ? day : { ...day, date });
+  }
+  return unique;
+}
 
 /** Day heading: Today, Yesterday, or Sat, Dec 19. */
 export function resultsDayHeading(iso: string, today: string) {
-  if (iso === today) return "Today";
-  if (iso === shiftDate(today, -1)) return "Yesterday";
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(APP_LOCALE, {
+  const day = normalizeResultDate(iso) || iso;
+  if (day === today) return "Today";
+  if (day === shiftDate(today, -1)) return "Yesterday";
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString(APP_LOCALE, {
     timeZone: "UTC",
     weekday: "short",
     day: "numeric",
@@ -16,9 +36,10 @@ export function resultsDayHeading(iso: string, today: string) {
 
 /** Pill label: Today, Yesterday, or Sat Dec 19. */
 export function resultsDayPill(iso: string, today: string) {
-  if (iso === today) return "Today";
-  if (iso === shiftDate(today, -1)) return "Yesterday";
-  return new Date(`${iso}T12:00:00Z`)
+  const day = normalizeResultDate(iso) || iso;
+  if (day === today) return "Today";
+  if (day === shiftDate(today, -1)) return "Yesterday";
+  return new Date(`${day}T12:00:00Z`)
     .toLocaleDateString(APP_LOCALE, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })
     .replace(",", "");
 }
@@ -55,4 +76,27 @@ export function topThree(race: ResultRaceChart) {
 
 export function payoutFor(race: ResultRaceChart, horse: string) {
   return (race.wpsPayouts ?? []).find((row) => row.horse === horse) ?? null;
+}
+
+/** Drop a margin already printed beside the name when the chart also has its own margin. */
+export function horseNameWithoutMargin(name: string, margin: string | null | undefined) {
+  const raw = name.trim();
+  const clean = margin?.trim();
+  if (!raw || !clean) return name;
+  if (!raw.toLowerCase().endsWith(clean.toLowerCase())) return name;
+  const cut = raw.slice(0, raw.length - clean.length).replace(/[\s,·-]+$/u, "").trim();
+  return cut || name;
+}
+
+/**
+ * Display-only spaces for chart footnotes glued together, such as StartGood or ButROCKTHESTARS.
+ * All-caps horse names and short acronyms stay as written. McKay and MacKay stay together.
+ */
+export function spaceFootnoteTokens(value: string) {
+  const caps = value.replace(/([a-z])([A-Z]{2,})/g, "$1 $2");
+  return caps.replace(/([a-z])([A-Z][a-z])/g, (full, lower: string, upper: string, offset: number, source: string) => {
+    const before = source.slice(0, offset + 1);
+    if (/(?:^|[^A-Za-z])(?:Mc|Mac)$/.test(before)) return full;
+    return `${lower} ${upper}`;
+  });
 }

@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
+import { StayblzLoading } from "../components/StartupLoader";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
-import PickCard from "./PickCard";
+import { isAbortError } from "./cardDisplay";
+import PickCard, { BlackTypeBlock } from "./PickCard";
+import RaceEntries from "./RaceEntries";
 import TrackTrainers from "./TrackTrainers";
 import ScoutRulesBar from "./ScoutRulesBar";
 import {
@@ -90,7 +93,8 @@ function boardFromWeekly(weekly: WeeklyPicks, rules: ScoutRules): ScoutBoard {
 
 export default function Board({ onPayment }: { onPayment: (href: string) => void }) {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "targets" || params.get("tab") === "watchlist" ? "targets" : "picks";
+  const rawTab = params.get("tab");
+  const tab = rawTab === "targets" || rawTab === "watchlist" ? "targets" : rawTab === "entries" ? "entries" : "picks";
   const [picks, setPicks] = useState<WeeklyPicks | null>(null);
   const [board, setBoard] = useState<ScoutBoard>(blankBoard([]));
   const [rules, setRules] = useState<ScoutRules>(() => readStoredScoutRules());
@@ -106,6 +110,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [openNotes, setOpenNotes] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [nearOpen, setNearOpen] = useState(false);
+  const picksAbort = useRef<AbortController | null>(null);
 
   function withPicks(list: WatchItem[] | null): WatchItem[] | null {
     if (!list) return list;
@@ -125,10 +130,14 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   async function loadPicks(nextRules: ScoutRules) {
+    picksAbort.current?.abort();
+    const controller = new AbortController();
+    picksAbort.current = controller;
     setLoading(true);
     setError("");
     try {
-      const weekly = await claimApi.picks(20, nextRules);
+      const weekly = await claimApi.picks(20, nextRules, controller.signal);
+      if (controller.signal.aborted) return;
       if (!weekly) {
         setPicks(null);
         setBoard(blankBoard([]));
@@ -137,6 +146,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       setPicks(weekly);
       setBoard(boardFromWeekly(weekly, nextRules));
     } catch (reason: unknown) {
+      if (isAbortError(reason, controller.signal)) return;
       const href = paymentRequired(reason);
       if (href) {
         onPayment(href);
@@ -144,12 +154,13 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       }
       setError(reason instanceof Error ? reason.message : "This week's picks could not be loaded.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }
 
   useEffect(() => {
     let gone = false;
+    const boot = new AbortController();
     (async () => {
       let next = readStoredScoutRules();
       try {
@@ -161,14 +172,17 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       } catch {
         /* Keep local rules when preferences are unavailable. */
       }
-      if (gone) return;
+      if (gone || boot.signal.aborted) return;
       setRules(next);
       setDraft(next);
       await loadPicks(next);
+      if (gone || boot.signal.aborted) return;
       await reloadWatch();
     })();
     return () => {
       gone = true;
+      boot.abort();
+      picksAbort.current?.abort();
     };
   }, [onPayment]);
 
@@ -176,10 +190,10 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     setWatch((current) => (current ? attachWatchPicks(current, board.picks) : current));
   }, [board.picks]);
 
-  function setTab(next: "picks" | "targets") {
+  function setTab(next: "picks" | "entries" | "targets") {
     const copy = new URLSearchParams(params);
-    if (next === "targets") copy.set("tab", "targets");
-    else copy.delete("tab");
+    if (next === "picks") copy.delete("tab");
+    else copy.set("tab", next);
     setParams(copy, { replace: true });
   }
 
@@ -239,15 +253,13 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   async function onRemove(item: WatchItem) {
-    setBusy(item.id);
     setActionError("");
+    setWatch((current) => (current ?? []).filter((row) => row.id !== item.id));
     try {
       await claimApi.removeWatch(item.id);
-      setWatch((current) => (current ?? []).filter((row) => row.id !== item.id));
     } catch (reason) {
+      setWatch((current) => (current ?? []).some((row) => row.id === item.id) ? current : [...(current ?? []), item]);
       setActionError(reason instanceof Error ? reason.message : "That target could not be removed.");
-    } finally {
-      setBusy("");
     }
   }
 
@@ -312,7 +324,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const nearMisses: RankedPick[] = board.nearMisses ?? [];
   const rulesOn = scoutRulesActive(rules);
   const ruleChips = activeRuleChips(rules);
-  const matchCount = rulesOn ? (board.exactCount ?? rows.length) : rows.length;
+  const matchCount = rows.length;
   const updated = picks?.updatedAt ? publishedLabel(picks.updatedAt) : "";
   const range = weekLabel(picks);
 
@@ -343,6 +355,9 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       <div className="cg-tabs" role="tablist" aria-label="Claim Game">
         <button type="button" className="cg-tab" role="tab" aria-selected={tab === "picks"} onClick={() => setTab("picks")}>
           Top 20 Picks
+        </button>
+        <button type="button" className="cg-tab" role="tab" aria-selected={tab === "entries"} onClick={() => setTab("entries")}>
+          Race Entries
         </button>
         <button type="button" className="cg-tab" role="tab" aria-selected={tab === "targets"} onClick={() => setTab("targets")}>
           My Targets
@@ -401,6 +416,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                         entry.postTimeLocal || entry.postTime,
                       ].filter(Boolean).join(" · ")}
                     </p>
+                    <BlackTypeBlock entry={entry} />
                     {entry.track ? <TrackTrainers track={entry.track} /> : null}
                     <button
                       type="button"
@@ -453,10 +469,15 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
             </ol>
           )}
         </section>
+      ) : tab === "entries" ? (
+        <RaceEntries watch={watch} busy={busy} onWatch={onWatch} onPayment={onPayment} />
       ) : loading ? (
-        <p className="cg-status" role="status">Loading this week's picks…</p>
+        <StayblzLoading label="Loading this week's picks…" />
       ) : error ? (
-        <p className="cg-copy" role="alert">{error}</p>
+        <section className="cg-empty gx-glass cg-error" role="alert">
+          <p className="cg-copy">{error}</p>
+          <button type="button" className="cg-go" onClick={() => void loadPicks(rules)}>Retry</button>
+        </section>
       ) : (
         <>
           {rulesOn ? (
@@ -486,7 +507,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
 
           {rows.length === 0 ? (
             <section className="cg-empty gx-glass">
-              <h3>{rulesOn ? "0 match your rules" : "No picks published yet"}</h3>
+              <h3>{rulesOn ? matchCountLabel(matchCount) : "No picks published yet"}</h3>
               <p className="cg-copy">
                 {rulesOn
                   ? "No horse on this week's board matches every Scout Rule. Reset the rules to see the full list."

@@ -41,8 +41,8 @@ test.beforeEach(async ({ page }) => {
 });
 /** The one sign-up page: name, email, password and the one agreement, ready for "Create account". */
 async function fillSignup(page: import("@playwright/test").Page, confirm = "TestOnlyPassword123") {
-  await page.getByLabel("First name", { exact: true }).fill("Member");
-  await page.getByLabel("Last name", { exact: true }).fill("User");
+  await page.getByLabel("First name", { exact: true }).fill("Mia");
+  await page.getByLabel("Last name", { exact: true }).fill("Archer");
   await page.getByLabel("Email address", { exact: true }).fill("member@example.test");
   await page.getByLabel("Password", { exact: true }).fill("TestOnlyPassword123");
   await page.getByLabel("Confirm password", { exact: true }).fill(confirm);
@@ -69,7 +69,7 @@ test("sign-up asks only for name, email, password and one agreement, then says t
   // Link only: no box for a code.
   await expect(page.getByLabel(/code/i)).toHaveCount(0);
   expect(calls).toBe(1);
-  expect(saved).toMatchObject({ firstName: "Member", lastName: "User", email: "member@example.test" });
+  expect(saved).toMatchObject({ firstName: "Mia", lastName: "Archer", email: "member@example.test" });
   expect(saved).not.toHaveProperty("country");
   expect(saved).not.toHaveProperty("role");
   expect(saved).toMatchObject({ acceptTerms: true, ageConfirmed: true, termsVersion: TERMS_VERSION });
@@ -85,7 +85,7 @@ test("password mismatch stays in the form without a signup request", async ({ pa
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Passwords do not match.");
   expect(posts).toBe(0);
-  await expect(page.getByLabel("First name")).toHaveValue("Member");
+  await expect(page.getByLabel("First name")).toHaveValue("Mia");
 });
 test("logo Easter egg toggles a persistent shared dark theme with keyboard support", async ({
   page,
@@ -229,7 +229,7 @@ test("confirmation layout stays readable across phone, tablet and wide desktop",
   await page.screenshot({ path: "test-results/confirmation-mobile.png", fullPage: true });
 });
 test("a new account's verified page leads to Finish your profile, which saves country and role", async ({ page }) => {
-  const fresh = { ...user, profile: { firstName: "Member", lastName: "User", country: "", racingRole: "" } };
+  const fresh = { ...user, displayName: "Mia Archer", profile: { firstName: "Mia", lastName: "Archer", country: "", racingRole: "" } };
   await page.route("**/api/auth/confirm", (route) => route.fulfill({ json: { user: fresh } }));
   let saved: Record<string, unknown> | null = null;
   await page.route("**/api/auth/profile", (route) => {
@@ -238,15 +238,15 @@ test("a new account's verified page leads to Finish your profile, which saves co
   });
   await page.goto("/auth/confirm?token_hash=fixture-signup-token-hash&type=email");
   await expect(page.getByRole("heading", { name: "You're verified", exact: true })).toBeVisible();
-  await expect(page.getByText("Welcome to Stayblz, Member.")).toBeVisible();
+  await expect(page.getByText("Welcome to Stayblz, Mia.")).toBeVisible();
   await page.getByRole("link", { name: "Finish your profile" }).click();
   await expect(page).toHaveURL(/\/welcome$/);
-  await expect(page.getByRole("heading", { name: "Finish your profile, Member" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Finish your profile, Mia" })).toBeVisible();
   await page.getByRole("combobox", { name: "Country", exact: true }).selectOption("PH");
   await page.getByRole("combobox", { name: "Your main role in racing", exact: true }).selectOption("trainer");
   await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page.getByRole("heading", { name: "Get Stayblz on this device" })).toBeVisible();
-  expect(saved).toMatchObject({ firstName: "Member", lastName: "User", country: "PH", racingRole: "trainer" });
+  expect(saved).toMatchObject({ firstName: "Mia", lastName: "Archer", country: "PH", racingRole: "trainer" });
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -257,8 +257,13 @@ test("a new account's verified page leads to Finish your profile, which saves co
 test("member profile persists through the API with shared stable navigation", async ({
   page,
 }) => {
+  const member = {
+    ...user,
+    displayName: "Mia Archer",
+    profile: { ...user.profile, firstName: "Mia", lastName: "Archer" },
+  };
   await page.route("**/api/auth/me", (route) =>
-    route.fulfill({ json: { user } }),
+    route.fulfill({ json: { user: member } }),
   );
   let profileBody: unknown;
   await page.route("**/api/auth/profile", (route) => {
@@ -266,9 +271,9 @@ test("member profile persists through the API with shared stable navigation", as
     return route.fulfill({
       json: {
         user: {
-          ...user,
-          displayName: "Updated User",
-          profile: { ...user.profile, firstName: "Updated" },
+          ...member,
+          displayName: "Updated Archer",
+          profile: { ...member.profile, firstName: "Updated" },
         },
       },
     });
@@ -284,7 +289,7 @@ test("member profile persists through the API with shared stable navigation", as
   await page.getByRole("textbox", { name: /^First name/ }).fill("Updated");
   await page.getByRole("button", { name: "Save profile", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Profile saved.");
-  expect(profileBody).toMatchObject({ firstName: "Updated", lastName: "User" });
+  expect(profileBody).toMatchObject({ firstName: "Updated", lastName: "Archer" });
   expect(profileBody).not.toHaveProperty("role");
 });
 
@@ -751,4 +756,67 @@ test("the password box stays readable while typing, even after a public page loa
   });
   expect(look.background).not.toBe("rgb(27, 48, 35)"); // the retired dark-green focus colour
   expect(look.color).toBe("rgb(11, 19, 36)");
+});
+
+test("sign-up rejects a fake name immediately and does not send the account request", async ({ page }) => {
+  let posts = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/auth/signup")) posts++;
+  });
+  await page.goto("/signup");
+  await page.getByLabel("First name", { exact: true }).fill("Hip");
+  await page.getByLabel("Last name", { exact: true }).fill("Check");
+  await page.getByLabel("Email address", { exact: true }).fill("member@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("TestOnlyPassword123");
+  await page.getByLabel("Confirm password", { exact: true }).fill("TestOnlyPassword123");
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Use/ }).check();
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Please enter your real first and last name.");
+  expect(posts).toBe(0);
+  await expect(page.getByRole("heading", { name: "Check your inbox", exact: true })).toHaveCount(0);
+});
+
+test("a signup 400 INVALID_PERSON_NAME stays on the form as the real-name message", async ({ page }) => {
+  await page.route("**/api/auth/signup", (route) =>
+    route.fulfill({
+      status: 400,
+      json: { code: "INVALID_PERSON_NAME", error: "Blocked name Hip Check is not allowed." },
+    }),
+  );
+  await page.goto("/signup");
+  await fillSignup(page);
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Please enter your real first and last name.");
+  await expect(page.getByText("Blocked name")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Create your account", exact: true })).toBeVisible();
+});
+
+test("profile save shows a fake-name error and a backend 400 without crashing", async ({ page }) => {
+  const member = {
+    ...user,
+    displayName: "Mia Archer",
+    profile: { ...user.profile, firstName: "Mia", lastName: "Archer" },
+  };
+  await page.route("**/api/auth/me", (route) => route.fulfill({ json: { user: member } }));
+  let posts = 0;
+  await page.route("**/api/auth/profile", (route) => {
+    posts++;
+    return route.fulfill({
+      status: 400,
+      json: { error: "Check your name, country, and racing role." },
+    });
+  });
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: "Profile", exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: /^First name/ }).fill("Hip");
+  await page.getByRole("textbox", { name: /^Last name/ }).fill("Check");
+  await page.getByRole("button", { name: "Save profile", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Please enter your real first and last name.");
+  expect(posts).toBe(0);
+  await page.getByRole("textbox", { name: /^First name/ }).fill("Mia");
+  await page.getByRole("textbox", { name: /^Last name/ }).fill("Archer");
+  await page.getByRole("textbox", { name: /^Town or city/ }).fill("Lexington");
+  await page.getByRole("button", { name: "Save profile", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Check your name, country, and racing role.");
+  expect(posts).toBe(1);
 });

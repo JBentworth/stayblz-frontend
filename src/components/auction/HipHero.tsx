@@ -1,4 +1,5 @@
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
+import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import { displayFact, resultPhrase, sexLabel, textOf } from "./format";
 import type { SaleHip } from "./types";
 
@@ -66,6 +67,7 @@ export function HipHero({
               {analyzing ? "Analyzing…" : "Analyze Hip with AI"}
             </button>
           ) : null}
+          {analyzing ? <StayblzBriefLoader compact compactLabel="Reading the catalog page…" /> : null}
           <button type="button" className="lc-hip-star" aria-pressed={starred} onClick={onStar}>
             <span className="lc-hip-star-icon" aria-hidden="true">{starred ? "★" : "☆"}</span>
             {starred ? "Starred" : "Star"}

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { followsApi, type FollowKind, type FollowState } from "./follows";
+import { noteFollow } from "../../alerts/alertContract";
+import { offerPushPrompt } from "../../alerts/alertPrompt";
 
 const Star = ({ on }: { on: boolean }) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
@@ -65,6 +67,10 @@ export default function FollowButtons({ target, id, name }: { target: "horse" | 
       const d = await followsApi.set(kind, id, on);
       if (current.current !== id) return;
       setState(d.state);
+      if (on && target === "horse" && kind === "horse") {
+        noteFollow();
+        offerPushPrompt({ reason: "follow", horseName: name });
+      }
       setMessage(
         on
           ? kind === "family"

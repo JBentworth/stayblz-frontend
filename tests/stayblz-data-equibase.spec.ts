@@ -224,13 +224,16 @@ test("without entriesAhead the meetings window stays at the current week", async
 });
 
 test("search finds a horse, jockey, or trainer and an HRN card shows the full runner line", async ({ page }) => {
-  await mock(page, true);
+  const requests = await mock(page, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/stayblz-data");
   await expect(page.getByPlaceholder("Search tracks, horses, jockeys, trainers...")).toBeVisible();
-  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("Jackson Road");
+  const raceRequests = () => requests.filter((row) => row.includes("/formfav/race"));
+  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("Santa");
   await expect(page.getByText("Santa Anita", { exact: true })).toBeVisible();
   await expect(page.getByText("Del Mar", { exact: true })).toHaveCount(0);
+  expect(raceRequests()).toEqual([]);
+  await expect(page.getByText("Searching race cards…")).toHaveCount(0);
   await page.getByRole("button", { name: /R1 Santa Anita Allowance/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Open | 3 Year Olds And Up")).toBeVisible();
@@ -245,6 +248,9 @@ test("search finds a horse, jockey, or trainer and an HRN card shows the full ru
   await expect(runner).toContainText("229 starts / 9% win / 27% ITM");
   await expect(runner).toContainText("208 starts / 19% win / 53% ITM");
   await expect(runner).toContainText("4/1");
+  const opened = raceRequests().length;
+  expect(opened).toBeGreaterThan(0);
+  expect(raceRequests().every((row) => row.includes("track=santa-anita") && row.includes("race=1"))).toBe(true);
   await expect(dialog.getByRole("row", { name: /Also Ready/ })).toContainText("AE");
   await expect(dialog.getByRole("row", { name: /Also Ready/ })).toContainText("L1 Lasix");
   await expect(dialog.getByRole("row", { name: /Turf Only/ })).toContainText("Scratched");
@@ -263,10 +269,15 @@ test("search finds a horse, jockey, or trainer and an HRN card shows the full ru
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
   await page.keyboard.press("Escape");
+  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("Jackson Road");
+  await expect(page.getByText("Santa Anita", { exact: true })).toBeVisible();
+  await expect(page.getByText("Del Mar", { exact: true })).toHaveCount(0);
   await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("Orellana");
   await expect(page.getByText("Santa Anita", { exact: true })).toBeVisible();
   await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("Penaloza");
   await expect(page.getByText("Santa Anita", { exact: true })).toBeVisible();
+  expect(raceRequests()).toHaveLength(opened);
+  await expect(page.getByText("Searching race cards…")).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

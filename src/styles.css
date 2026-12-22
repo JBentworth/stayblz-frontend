@@ -115,6 +115,15 @@ html, body, #root {
   min-height: -webkit-fill-available;
   min-height: 100dvh;
 }
+/* iPhone Safari traps position:sticky inside a containing block that is only one
+   viewport tall. Hip detail is a long page, so these boxes grow with the content
+   and the Hip Detail bar can stay under the site header instead of riding up
+   over the Hip analysis cards. Chat and other app pages keep height: 100%. */
+html:has(.lc-hip-page.is-readable),
+html:has(.lc-hip-page.is-readable) body,
+html:has(.lc-hip-page.is-readable) #root {
+  height: auto;
+}
 /* Same colour as the splash, so the home-indicator strip is never the browser's white. */
 html { background-color: #08170f; font-size: 106.25%; }
 html[data-theme="light"] { background-color: #eef2f9; }

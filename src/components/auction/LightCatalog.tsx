@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
+import { useFeatures } from "../../features/flags";
 import { useAiOptional } from "../../ai/context";
 import {
   MISSING_WORKFLOW_COPY,
@@ -13,9 +14,12 @@ import {
 } from "../../ai/contract";
 import { extractCatalogPageText } from "./catalogPageExtract";
 import { HipAnalysisPanel } from "./HipAnalysisPanel";
+import HipAiPaywall, { HipAiCardPrompt, freeLookLabel, type HipAiOffer } from "./HipAiPaywall";
+import HipAiCheckoutSheet from "./HipAiCheckoutSheet";
+import { approveHipAiPack, confirmHipAiCheckout, dismissHipAiCardPrompt, loadHipAiOffer, startHipAiCheckout, startHipAiSetup, unlockHipAi } from "./hipAiPaywallApi";
 import { HipHero } from "./HipHero";
 import { type HipAnalysisResult } from "./hipAnalysis";
-import { runHipAnalysis } from "./hipAnalysisApi";
+import { hipAnalysisWaitError, runHipAnalysis } from "./hipAnalysisApi";
 import { textOf } from "./format";
 import { CatalogEntry } from "./CatalogEntry";
 import { CatalogFilterChips, CatalogFilterSheet, CatalogToolbar } from "./CatalogFilterBar";
@@ -102,10 +106,16 @@ export function LightCatalog({
   onQueryChange?: (query: string) => void;
 }) {
   const { user } = useAuth();
+  const flags = useFeatures();
+  const readable = flags.auctionCatalogReadable;
+  const listReadable = flags.auctionListReadable;
+  const hipGemini = flags.hipAnalysisGemini;
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches);
   const navigate = useNavigate();
   const ai = useAiOptional();
   const userId = user?.id ?? null;
   const catalogRef = useRef<HTMLElement>(null);
+  const listScroll = useRef(0);
   const [picks, setPicks] = useState<LightPick[]>([]);
   const [onlyStars, setOnlyStars] = useState(false);
   const [filters, setFilters] = useState<CatalogFilterState>(() => ({ ...EMPTY_CATALOG_FILTERS, q: initialQuery }));
@@ -121,6 +131,10 @@ export function LightCatalog({
   const [analysisPending, setAnalysisPending] = useState("");
   const [analysisLocked, setAnalysisLocked] = useState(false);
   const [analysis, setAnalysis] = useState<HipAnalysisResult | null>(null);
+  const [hipOffer, setHipOffer] = useState<HipAiOffer | null>(null);
+  const [hipPayBusy, setHipPayBusy] = useState(false);
+  const [hipUndo, setHipUndo] = useState(false);
+  const [hipCheckout, setHipCheckout] = useState<{ publishableKey: string; clientSecret: string; stripeRef: string; label: string; savedWhere: string } | null>(null);
   const [pageSize, setPageSize] = useState<CatalogPageSize>(() => readCatalogPageSize());
   const [page, setPage] = useState(1);
   const catalogPageRef = useRef(catalogPage);
@@ -140,18 +154,35 @@ export function LightCatalog({
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    const media = window.matchMedia("(max-width: 767px)");
+    const sync = () => setPhone(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!open || (readable && phone)) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const previousHtml = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !document.querySelector(".lc-pdf-full, .lc-photo-full")) setOpen(null);
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = previous;
+      document.documentElement.style.overflow = previousHtml;
       document.removeEventListener("keydown", onKey);
+      if (!(readable && phone)) window.scrollTo(0, listScroll.current);
     };
-  }, [open]);
+  }, [open, readable, phone]);
+
+  useEffect(() => {
+    if (open || !readable || !phone) return;
+    window.scrollTo(0, listScroll.current);
+  }, [open, readable, phone]);
 
   useEffect(() => {
     if (!open) {
@@ -268,12 +299,80 @@ export function LightCatalog({
   const originalPdf = textOf(open?.catalog_url) || textOf(openDetail?.source_url);
   const showAnalyze = Boolean(user) && ai?.live === true;
 
+  async function buyPackAndOpen() {
+    if (!open) return;
+    setHipPayBusy(true);
+    try {
+      const started = await startHipAiCheckout("pack");
+      setHipCheckout({ publishableKey: started.publishableKey, clientSecret: started.clientSecret, stripeRef: started.paymentIntentId, label: "Pay for 10 hips", savedWhere: "wall" });
+    } catch (reason) {
+      setAnalysisError(reason instanceof Error ? reason.message : "The hip pack could not be bought.");
+    } finally {
+      setHipPayBusy(false);
+    }
+  }
+
+  async function buyPassAndOpen() {
+    if (!open) return;
+    setHipPayBusy(true);
+    try {
+      const started = await startHipAiCheckout("month_pass");
+      setHipCheckout({ publishableKey: started.publishableKey, clientSecret: started.clientSecret, stripeRef: started.paymentIntentId, label: "Pay for the monthly pass", savedWhere: "wall" });
+    } catch (reason) {
+      setAnalysisError(reason instanceof Error ? reason.message : "The sale pass could not be bought.");
+    } finally {
+      setHipPayBusy(false);
+    }
+  }
+
+  async function approveSavedPack() {
+    if (!open) return;
+    setHipPayBusy(true);
+    try {
+      await approveHipAiPack();
+      await unlockHipAi(open.id, saleId);
+      setHipOffer(null);
+      await analyzeOpenHip();
+      setHipUndo(true);
+    } catch (reason) {
+      setAnalysisError(reason instanceof Error ? reason.message : "The saved card could not be charged.");
+    } finally {
+      setHipPayBusy(false);
+    }
+  }
+
+  async function finishHipCheckout() {
+    if (!open || !hipCheckout) return;
+    await confirmHipAiCheckout(hipCheckout.stripeRef, hipCheckout.savedWhere);
+    const paid = hipCheckout.label.startsWith("Pay");
+    setHipCheckout(null);
+    if (!paid) return;
+    await unlockHipAi(open.id, saleId);
+    setHipOffer(null);
+    await analyzeOpenHip();
+    setHipUndo(true);
+  }
+
+  async function saveHipCard(where: "after_third" | "near_end") {
+    setHipPayBusy(true);
+    try {
+      const started = await startHipAiSetup(where);
+      setHipCheckout({ publishableKey: started.publishableKey, clientSecret: started.clientSecret, stripeRef: started.setupIntentId, label: "Save card", savedWhere: where });
+    } catch (reason) {
+      setAnalysisError(reason instanceof Error ? reason.message : "The card could not be saved.");
+    } finally {
+      setHipPayBusy(false);
+    }
+  }
+
   async function analyzeOpenHip() {
     if (!open || analysisBusy) return;
     setAnalysisOpen(true);
     setAnalysisError("");
     setAnalysisPending("");
     setAnalysis(null);
+    setHipOffer(null);
+    setHipUndo(false);
     if (!user) {
       setAnalysisLocked(true);
       return;
@@ -290,6 +389,18 @@ export function LightCatalog({
     setAnalysisBusy(true);
     const hipId = open.id;
     try {
+      if (flags.hipAiPaywall) {
+        const offer = await loadHipAiOffer(open.id, saleId);
+        if (openIdRef.current !== hipId) return;
+        setHipOffer(offer);
+        if (offer.paywall && offer.balanceCents >= offer.priceCents) {
+          await unlockHipAi(open.id, saleId);
+          setHipUndo(true);
+        } else if (offer.paywall) {
+          setAnalysisBusy(false);
+          return;
+        }
+      }
       let pageText = catalogPageRef.current.text;
       if (!pageText && catalogPageRef.current.bytes) {
         pageText = await extractCatalogPageText(catalogPageRef.current.bytes);
@@ -313,19 +424,29 @@ export function LightCatalog({
         catalogPageNumber: catalogPageRef.current.pageNumber || textOf(open.catalog_page_number),
         catalogPageText: pageText,
         saleName: textOf(saleName),
+      }, {
+        longWait: hipGemini,
+        onUpdate: (partial) => {
+          if (openIdRef.current !== hipId) return;
+          setAnalysis(partial);
+        },
       });
       if (openIdRef.current !== hipId) return;
       if (!next) setAnalysisPending("Stayblz AI returned no hip analysis. Nothing was added.");
       else {
         setAnalysis(next);
         ai?.noteUsage(next.usage);
+        if (flags.hipAiPaywall) {
+          const latest = await loadHipAiOffer(open.id, saleId).catch(() => null);
+          if (latest && openIdRef.current === hipId) setHipOffer(latest);
+        }
       }
     } catch (reason) {
       if (openIdRef.current !== hipId) return;
       if (paymentRequired(reason)) ai?.goToBilling();
       else if (isUnconfigured(reason)) setAnalysisPending(UNCONFIGURED_COPY);
       else if (isMissingRoute(reason)) setAnalysisPending(MISSING_WORKFLOW_COPY);
-      else setAnalysisError(reason instanceof Error ? reason.message : "Stayblz AI could not run.");
+      else setAnalysisError(hipAnalysisWaitError(reason));
     } finally {
       if (openIdRef.current === hipId) setAnalysisBusy(false);
     }
@@ -336,10 +457,10 @@ export function LightCatalog({
   }
 
   return (
-    <section className="lc" aria-label="Sale catalog" ref={catalogRef}>
+    <section className={`${listReadable ? "lc is-list-readable" : "lc"}${readable && phone && open ? " is-detail-open" : ""}`} aria-label="Sale catalog" ref={catalogRef}>
       <div className="lc-layout">
         <div className="lc-main">
-          <p className="sl-kicker">Cataloged horses</p>
+          {listReadable ? null : <p className="sl-kicker">Cataloged horses</p>}
           <CatalogToolbar
             query={filters.q}
             onQuery={(value) => applyFilters({ ...filters, q: value })}
@@ -384,15 +505,31 @@ export function LightCatalog({
               {pageRows.map((hip) => {
                 const named = textOf(hip.horse_name);
                 const facts = [hip.foaling_year ? String(hip.foaling_year) : "", textOf(hip.sex), textOf(hip.color)].filter(Boolean).join(" · ");
+                const chips = [textOf(hip.sex), hip.foaling_year ? String(hip.foaling_year) : "", textOf(hip.color)].filter(Boolean);
                 const on = starred.has(hip.id);
                 return (
                   <li key={hip.id} className="lc-hip gx-glass">
-                    <button type="button" className="lc-hip-main" onClick={() => setOpen(hip)}>
+                    <button type="button" className="lc-hip-main" onClick={() => { listScroll.current = window.scrollY; setOpen(hip); }}>
                       <span className="lc-hip-num">Hip {textOf(hip.hip) || "—"}</span>
                       <strong>{hipTitle(hip)}</strong>
-                      {named && facts ? <small>{facts}</small> : null}
-                      <span>{pedigree(hip) || "Parentage not on file"}</span>
-                      <small>{[textOf(hip.consignor) || "Consignor not on file", textOf(hip.session)].filter(Boolean).join(" · ")}</small>
+                      {listReadable ? (
+                        <>
+                          {chips.length ? (
+                            <span className="lc-hip-chips">
+                              {chips.map((chip) => <span key={chip}>{chip}</span>)}
+                            </span>
+                          ) : null}
+                          <span className="lc-hip-line"><em>Sire</em><span>{textOf(hip.sire) || "Not on file"}</span></span>
+                          <span className="lc-hip-line"><em>Dam</em><span>{textOf(hip.dam) || "Not on file"}</span></span>
+                          <small className="lc-hip-consignor">{textOf(hip.consignor) || "Consignor not on file"}</small>
+                        </>
+                      ) : (
+                        <>
+                          {named && facts ? <small>{facts}</small> : null}
+                          <span>{pedigree(hip) || "Parentage not on file"}</span>
+                          <small>{[textOf(hip.consignor) || "Consignor not on file", textOf(hip.session)].filter(Boolean).join(" · ")}</small>
+                        </>
+                      )}
                     </button>
                     <span className="lc-hip-actions">
                       <CatalogEntry
@@ -435,10 +572,89 @@ export function LightCatalog({
         loading={!catalogComplete}
         onChange={applyFilters}
         onClose={() => setFiltersOpen(false)}
+        readable={listReadable}
       />
-      {open && createPortal(
+      {open && readable && phone ? (
+        <div className="lc-hip-page is-readable" role="dialog" aria-modal="true" aria-labelledby="lc-hip-title">
+          <header className="sl-dialog-head lc-hip-head">
+            <p className="sl-kicker" id="lc-hip-title">Hip Detail</p>
+            <button type="button" className="sl-close" onClick={() => setOpen(null)}>Close</button>
+          </header>
+          <div className="lc-hip-page-body">
+            <div className="lc-hip-split">
+              <div className="lc-hip-info">
+                <HipHero
+                  hip={open}
+                  horseName={hipTitle(open)}
+                  coveringSire={coveringSire}
+                  starred={starred.has(open.id)}
+                  analyzing={analysisBusy}
+                  showAnalyze={showAnalyze || !user}
+                  originalUrl={originalPdf}
+                  onStar={() => toggle(open)}
+                  onAnalyze={() => {
+                    if (!user) {
+                      navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
+                      return;
+                    }
+                    void analyzeOpenHip();
+                  }}
+                />
+                {analysisOpen ? (
+                  <HipAnalysisPanel
+                    busy={analysisBusy}
+                    error={analysisError}
+                    pending={analysisPending}
+                    locked={analysisLocked}
+                    result={analysis}
+                    geminiUi={hipGemini}
+                    onRetry={() => void analyzeOpenHip()}
+                  />
+                ) : null}
+                {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}</p> : null}
+                {hipOffer?.cardPrompt && analysis ? (
+                  <HipAiCardPrompt busy={hipPayBusy} onSave={() => void saveHipCard(hipOffer.cardPrompt!)} onDismiss={() => void dismissHipAiCardPrompt(hipOffer.cardPrompt!)} />
+                ) : null}
+                {hipCheckout ? (
+                  <HipAiCheckoutSheet
+                    publishableKey={hipCheckout.publishableKey}
+                    clientSecret={hipCheckout.clientSecret}
+                    label={hipCheckout.label}
+                    onPaid={() => void finishHipCheckout()}
+                    onClose={() => setHipCheckout(null)}
+                    onError={(message) => setAnalysisError(message)}
+                  />
+                ) : null}
+                {hipOffer?.paywall && !analysis ? (
+                  <HipAiPaywall
+                    offer={hipOffer}
+                    busy={hipPayBusy}
+                    onBuyPack={() => void buyPackAndOpen()}
+                    onBuyPass={() => void buyPassAndOpen()}
+                    onApprove={() => void approveSavedPack()}
+                  />
+                ) : null}
+                {hipUndo ? (
+                  <p className="lc-hip-undo" role="status">Hip unlocked.</p>
+                ) : null}
+              </div>
+              <CatalogPdfCard
+                hipId={open.id}
+                originalUrl={originalPdf}
+                facts={[]}
+                hideFacts
+                hideOriginal
+                fitPage
+                onCatalogReady={onCatalogReady}
+              />
+            </div>
+            <SalePhotos media={openMedia} />
+          </div>
+        </div>
+      ) : null}
+      {open && !(readable && phone) && createPortal(
         <div
-          className="sl-backdrop lc-hip-sheet gx-layer"
+          className={readable ? "sl-backdrop lc-hip-sheet gx-layer is-readable" : "sl-backdrop lc-hip-sheet gx-layer"}
           data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"}
           onMouseDown={() => setOpen(null)}
         >
@@ -448,42 +664,117 @@ export function LightCatalog({
               <button type="button" className="sl-close" onClick={() => setOpen(null)}>Close</button>
             </header>
             <div className="sl-dialog-body">
-              <HipHero
-                hip={open}
-                horseName={hipTitle(open)}
-                coveringSire={coveringSire}
-                starred={starred.has(open.id)}
-                analyzing={analysisBusy}
-                showAnalyze={showAnalyze || !user}
-                originalUrl={originalPdf}
-                onStar={() => toggle(open)}
-                onAnalyze={() => {
-                  if (!user) {
-                    navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
-                    return;
-                  }
-                  void analyzeOpenHip();
-                }}
-              />
-              {analysisOpen ? (
-                <HipAnalysisPanel
-                  busy={analysisBusy}
-                  error={analysisError}
-                  pending={analysisPending}
-                  locked={analysisLocked}
-                  result={analysis}
-                  onRetry={() => void analyzeOpenHip()}
-                />
-              ) : null}
+              {readable ? (
+                <div className="lc-hip-split">
+                  <div className="lc-hip-info">
+                    <HipHero
+                      hip={open}
+                      horseName={hipTitle(open)}
+                      coveringSire={coveringSire}
+                      starred={starred.has(open.id)}
+                      analyzing={analysisBusy}
+                      showAnalyze={showAnalyze || !user}
+                      originalUrl={originalPdf}
+                      onStar={() => toggle(open)}
+                      onAnalyze={() => {
+                        if (!user) {
+                          navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
+                          return;
+                        }
+                        void analyzeOpenHip();
+                      }}
+                    />
+                    {analysisOpen ? (
+                      <HipAnalysisPanel
+                        busy={analysisBusy}
+                        error={analysisError}
+                        pending={analysisPending}
+                        locked={analysisLocked}
+                        result={analysis}
+                        geminiUi={hipGemini}
+                        onRetry={() => void analyzeOpenHip()}
+                      />
+                    ) : null}
+                    {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}</p> : null}
+                    {hipOffer?.cardPrompt && analysis ? (
+                      <HipAiCardPrompt busy={hipPayBusy} onSave={() => void saveHipCard(hipOffer.cardPrompt!)} onDismiss={() => void dismissHipAiCardPrompt(hipOffer.cardPrompt!)} />
+                    ) : null}
+                    {hipCheckout ? (
+                      <HipAiCheckoutSheet publishableKey={hipCheckout.publishableKey} clientSecret={hipCheckout.clientSecret} label={hipCheckout.label} onPaid={() => void finishHipCheckout()} onClose={() => setHipCheckout(null)} onError={(message) => setAnalysisError(message)} />
+                    ) : null}
+                    {hipOffer?.paywall && !analysis ? (
+                      <HipAiPaywall offer={hipOffer} busy={hipPayBusy} onBuyPack={() => void buyPackAndOpen()} onBuyPass={() => void buyPassAndOpen()} onApprove={() => void approveSavedPack()} />
+                    ) : null}
+                    {hipUndo ? (
+                      <p className="lc-hip-undo" role="status">Hip unlocked.</p>
+                    ) : null}
+                  </div>
+                  <CatalogPdfCard
+                    hipId={open.id}
+                    originalUrl={originalPdf}
+                    facts={[]}
+                    hideFacts
+                    hideOriginal
+                    fitPage
+                    onCatalogReady={onCatalogReady}
+                  />
+                </div>
+              ) : (
+                <>
+                  <HipHero
+                    hip={open}
+                    horseName={hipTitle(open)}
+                    coveringSire={coveringSire}
+                    starred={starred.has(open.id)}
+                    analyzing={analysisBusy}
+                    showAnalyze={showAnalyze || !user}
+                    originalUrl={originalPdf}
+                    onStar={() => toggle(open)}
+                    onAnalyze={() => {
+                      if (!user) {
+                        navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
+                        return;
+                      }
+                      void analyzeOpenHip();
+                    }}
+                  />
+                  {analysisOpen ? (
+                    <HipAnalysisPanel
+                      busy={analysisBusy}
+                      error={analysisError}
+                      pending={analysisPending}
+                      locked={analysisLocked}
+                      result={analysis}
+                      geminiUi={hipGemini}
+                      onRetry={() => void analyzeOpenHip()}
+                    />
+                  ) : null}
+                  {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}</p> : null}
+                  {hipOffer?.cardPrompt && analysis ? (
+                    <HipAiCardPrompt busy={hipPayBusy} onSave={() => void saveHipCard(hipOffer.cardPrompt!)} onDismiss={() => void dismissHipAiCardPrompt(hipOffer.cardPrompt!)} />
+                  ) : null}
+                  {hipCheckout ? (
+                    <HipAiCheckoutSheet publishableKey={hipCheckout.publishableKey} clientSecret={hipCheckout.clientSecret} label={hipCheckout.label} onPaid={() => void finishHipCheckout()} onClose={() => setHipCheckout(null)} onError={(message) => setAnalysisError(message)} />
+                  ) : null}
+                  {hipOffer?.paywall && !analysis ? (
+                    <HipAiPaywall offer={hipOffer} busy={hipPayBusy} onBuyPack={() => void buyPackAndOpen()} onBuyPass={() => void buyPassAndOpen()} onApprove={() => void approveSavedPack()} />
+                  ) : null}
+                  {hipUndo ? (
+                    <p className="lc-hip-undo" role="status">Hip unlocked.</p>
+                  ) : null}
+                </>
+              )}
               <SalePhotos media={openMedia} />
-              <CatalogPdfCard
-                hipId={open.id}
-                originalUrl={originalPdf}
-                facts={[]}
-                hideFacts
-                hideOriginal
-                onCatalogReady={onCatalogReady}
-              />
+              {readable ? null : (
+                <CatalogPdfCard
+                  hipId={open.id}
+                  originalUrl={originalPdf}
+                  facts={[]}
+                  hideFacts
+                  hideOriginal
+                  onCatalogReady={onCatalogReady}
+                />
+              )}
             </div>
           </div>
         </div>,

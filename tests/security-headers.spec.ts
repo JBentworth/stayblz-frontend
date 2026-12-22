@@ -38,7 +38,7 @@ test("every page is sent with the protective headers", () => {
   // Calls need camera/mic/screen for Stayblz itself. Catalog checkout may use the browser Payment Request API
   // for Apple Pay and Google Pay (Billing's card fields keep wallets off). Card numbers still stay inside Stripe's frame.
   expect(h["permissions-policy"]).toContain("camera=(self)");
-  expect(h["permissions-policy"]).toContain("payment=(self)");
+  expect(h["permissions-policy"]).toContain('payment=(self "https://js.stripe.com" "https://*.stripe.com")');
   // Stayblz talks to its own /api, Stripe for the catalog Payment Element, X's embed, and Google Identity Services.
   expect(h["content-security-policy"]).toMatch(/connect-src 'self' https:\/\/api\.stripe\.com https:\/\/js\.stripe\.com https:\/\/syndication\.twitter\.com https:\/\/cdn\.syndication\.twimg\.com https:\/\/accounts\.google\.com\/gsi\/(;|$)/);
   expect(h["content-security-policy"]).toContain("https://js.stripe.com");

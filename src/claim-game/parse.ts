@@ -169,6 +169,14 @@ export type ClaimEntry = {
   ownBlackTypeText: string;
   damBlackType: boolean;
   damBlackTypeText: string;
+  /** Null when the board did not say whether the horse is a stakes winner. */
+  ownStakesWinner: boolean | null;
+  /** Null when the board did not say whether the horse is stakes-placed. */
+  ownStakesPlaced: boolean | null;
+  /** Null when the board did not say whether the dam is a stakes winner. */
+  damStakesWinner: boolean | null;
+  /** Null when the board did not say whether the dam is stakes-placed. */
+  damStakesPlaced: boolean | null;
   earningsUsd: number | null;
   /** The report's earnings multiple. A stated ratio is kept as sent. Null when the report did not state one. */
   earningsRatio: number | null;
@@ -191,6 +199,16 @@ export type ClaimEntry = {
   /** False when the report says the layoff was not checked. */
   layoffChecked: boolean | null;
   trainer: string;
+  jockey: string;
+  owner: string;
+  morningLine: string;
+  postPosition: string;
+  raceType: string;
+  /** False when the board says this is not a claiming race. Null when the payload did not say. */
+  isClaiming: boolean | null;
+  classDrop: boolean;
+  /** True when the report marks breeding upside. A filly or mare still gets that badge from sex. */
+  breedingUpside: boolean;
   /** Value-report tier label, such as `$50k+`. */
   tierLabel: string;
   /** The value-row id used to save status and barn notes. Blank on a horse that is not in a value report. */
@@ -260,6 +278,12 @@ export type ClaimBoard = {
   hasMore: boolean;
   /** Price-band counts from a paginated board. Empty when the board did not send them. */
   tierCounts: TierCount[];
+  /** Sire names for the race-entries filter. Empty when the board did not send `availableSires`. */
+  availableSires: string[];
+  /** Race dates for the filtered board. Null when the board did not send `dates`. */
+  dates: string[] | null;
+  /** Horses in payload order, before price-tier regrouping. */
+  orderedEntries: ClaimEntry[];
 };
 
 export type BoardPage = {
@@ -381,6 +405,34 @@ export function money(amount: number): string {
   return amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits });
 }
 
+/**
+ * "a" or "an" before a dollar amount.
+ * Eight, eighty, eleven, and eighteen take "an" ($8,000, $80,000, $11,000, $18,000).
+ */
+export function moneyArticle(amount: number): "a" | "an" {
+  if (!Number.isFinite(amount)) return "a";
+  let rest = Math.abs(Math.trunc(amount));
+  if (rest === 0) return "a";
+  while (rest >= 1000 && rest % 1000 === 0) rest = Math.floor(rest / 1000);
+  if (rest >= 1000) rest = Math.floor(rest / 1000);
+  if (rest >= 100) rest = Math.floor(rest / 100);
+  if (rest === 8 || rest === 11 || rest === 18) return "an";
+  if (rest >= 80 && rest <= 89) return "an";
+  return "a";
+}
+
+/** Rewrite "a $8,000" to "an $8,000" (and the reverse) without touching the amount. */
+export function fixMoneyArticles(text: string): string {
+  return text.replace(/\b([Aa]n?)(\s+)(\$[\d,]+(?:\.\d+)?)/g, (full, article: string, space: string, amount: string) => {
+    const value = Number(amount.replace(/[$,]/g, ""));
+    if (!Number.isFinite(value)) return full;
+    const next = moneyArticle(value);
+    const word = article[0] === "A" ? (next === "an" ? "An" : "A") : next;
+    if (article.toLowerCase() === next) return full;
+    return `${word}${space}${amount}`;
+  });
+}
+
 export function isDanny(brief: ScoutBrief | null): boolean {
   return brief?.scoutAgentName.trim().toLowerCase() === "danny";
 }
@@ -474,6 +526,17 @@ function explicitBool(value: unknown): boolean | null {
   return null;
 }
 
+/** First key that is actually present, including an explicit null. */
+function firstPresent(sources: Array<Record<string, unknown> | null>, keys: string[]): unknown {
+  for (const source of sources) {
+    if (!source) continue;
+    for (const key of keys) {
+      if (Object.prototype.hasOwnProperty.call(source, key)) return source[key];
+    }
+  }
+  return undefined;
+}
+
 /** Claim Game Profile opens the horse page. Drop the follow prompt so the page is not interrupted. */
 export function plainProfilePath(path: string): string {
   if (!path) return "";
@@ -517,14 +580,14 @@ function ageOf(value: unknown): number | null {
 }
 
 function sexWord(sex: string): string {
-  const value = sex.toLowerCase();
+  const value = sex.trim().toLowerCase();
   if (!value) return "";
-  if (value.includes("gelding")) return "Gelding";
-  if (value.includes("ridgling")) return "Ridgling";
-  if (value.includes("filly")) return "Filly";
-  if (value.includes("mare")) return "Mare";
-  if (value.includes("colt")) return "Colt";
-  if (value.includes("entire") || value === "horse") return "Entire horse";
+  if (value === "g" || value.includes("gelding")) return "Gelding";
+  if (value === "r" || value.includes("ridgling")) return "Ridgling";
+  if (value === "f" || value.includes("filly")) return "Filly";
+  if (value === "m" || value.includes("mare")) return "Mare";
+  if (value === "c" || value.includes("colt")) return "Colt";
+  if (value === "h" || value.includes("entire") || value === "horse") return "Entire horse";
   return sex.trim();
 }
 
@@ -534,9 +597,10 @@ function breedingOf(category: string, sex: string, geldingFlag: boolean | null):
   if (token === "gelding") return "gelding";
   if (token === "ridgling") return "ridgling";
   if (token === "unverified" || token === "unknown") return "unverified";
-  if (geldingFlag === true || /gelding/.test(sex.toLowerCase())) return "gelding";
-  if (/ridgling/.test(sex.toLowerCase())) return "ridgling";
-  if (/filly|mare|colt|entire|\bhorse\b/.test(sex.toLowerCase())) return "breeding";
+  const sexToken = sex.trim().toLowerCase();
+  if (geldingFlag === true || sexToken === "g" || /gelding/.test(sexToken)) return "gelding";
+  if (sexToken === "r" || /ridgling/.test(sexToken)) return "ridgling";
+  if (/^[cfhm]$/.test(sexToken) || /filly|mare|colt|entire|\bhorse\b/.test(sexToken)) return "breeding";
   if (sex.trim()) return "unverified";
   return "";
 }
@@ -553,6 +617,13 @@ type Evidence = {
   confirmed: boolean;
   text: string;
 };
+
+function evidenceDenied(value: unknown): boolean {
+  if (explicitBool(value) === false) return true;
+  const obj = record(value);
+  if (!obj) return false;
+  return explicitBool(obj.confirmed ?? obj.ownBlackType ?? obj.damBlackTypeConfirmed ?? obj.dam_black_type_confirmed) === false;
+}
 
 function evidenceOf(value: unknown, confirmedKeys: string[], textKeys: string[]): Evidence {
   const obj = record(value);
@@ -593,6 +664,10 @@ type ValueFields = Pick<
   | "ownBlackTypeText"
   | "damBlackType"
   | "damBlackTypeText"
+  | "ownStakesWinner"
+  | "ownStakesPlaced"
+  | "damStakesWinner"
+  | "damStakesPlaced"
   | "earningsUsd"
   | "earningsRatio"
   | "recordLine"
@@ -622,6 +697,12 @@ type ValueFields = Pick<
   | "pedigree"
 > & { formfavFromValue: "" | "gallops" | "harness"; optionalFromValue: boolean };
 
+function triFlag(sources: Array<Record<string, unknown> | null>, keys: string[]): boolean | null {
+  const value = firstPresent(sources, keys);
+  if (value === undefined) return null;
+  return explicitBool(value);
+}
+
 /** A ratio the report wrote down. Present and null stays null. Absent falls back to amount / tag. */
 function statedMultiple(sources: Record<string, unknown>[], keys: string[], amount: number | null, price: number | null): number | null {
   for (const source of sources) {
@@ -639,20 +720,35 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const ped = record(nested?.pedigree) ?? (typeof obj.pedigree === "object" ? record(obj.pedigree) : null) ?? record(source.pedigree);
   const stay = record(nested?.stayblz) ?? record(obj.stayblz) ?? record(source.stayblz);
   const evidence = record(obj.valueEvidence) ?? record(obj.value_evidence) ?? record(source.valueEvidence) ?? record(source.value_evidence);
+  const ownFlag = firstPresent([nested, evidence, obj], ["ownBlackType", "own_black_type"]);
   const own = evidenceOf(
-    nested?.ownBlackType ?? nested?.own_black_type ?? evidence?.ownBlackType ?? evidence?.own_black_type ?? obj.ownBlackType ?? obj.own_black_type,
+    ownFlag,
     ["confirmed", "ownBlackType"],
     ["text", "note", "line"],
   );
+  const damSource = firstPresent([nested, evidence, obj], ["firstDam", "first_dam"]);
+  const damFlag = firstPresent([obj, nested], ["damBlackType", "dam_black_type", "firstDamBlackType", "first_dam_black_type"]);
   const damEvidence = evidenceOf(
-    nested?.firstDam ?? nested?.first_dam ?? evidence?.firstDam ?? evidence?.first_dam ?? obj.firstDam ?? obj.first_dam ?? obj.damBlackType ?? obj.dam_black_type ?? obj.firstDamBlackType ?? obj.first_dam_black_type,
+    damSource !== undefined ? damSource : damFlag,
     ["damBlackTypeConfirmed", "dam_black_type_confirmed"],
     ["damBlackTypeText", "dam_black_type_text", "text", "note"],
   );
-  if (own.confirmed && !own.text) own.text = pick(nested ?? {}, ["ownBlackTypeText", "own_black_type_text"]) || pick(obj, ["ownBlackTypeText", "own_black_type_text"]);
-  if (damEvidence.confirmed && !damEvidence.text) {
-    damEvidence.text = pick(nested ?? {}, ["damBlackTypeText", "firstDamBlackTypeText", "dam_black_type_text", "first_dam_black_type_text"]) || pick(obj, ["damBlackTypeText", "firstDamBlackTypeText", "dam_black_type_text", "first_dam_black_type_text"]);
+  const ownText = pick(nested ?? {}, ["ownBlackTypeText", "own_black_type_text"]) || pick(obj, ["ownBlackTypeText", "own_black_type_text"]);
+  if (own.confirmed && !own.text) own.text = ownText;
+  if (!own.confirmed && ownText && ownFlag !== null && !evidenceDenied(ownFlag)) {
+    own.confirmed = true;
+    own.text = ownText;
   }
+  if (!own.text && ownText) own.text = ownText;
+  const damText =
+    pick(obj, ["firstDamText", "first_dam_text", "damBlackTypeText", "dam_black_type_text", "firstDamBlackTypeText", "first_dam_black_type_text"]) ||
+    pick(nested ?? {}, ["firstDamText", "first_dam_text", "damBlackTypeText", "dam_black_type_text", "firstDamBlackTypeText", "first_dam_black_type_text"]);
+  if (damEvidence.confirmed && !damEvidence.text) damEvidence.text = damText;
+  if (!damEvidence.confirmed && damText && damFlag !== null && damSource !== null && !evidenceDenied(damSource !== undefined ? damSource : damFlag)) {
+    damEvidence.confirmed = true;
+    damEvidence.text = damText;
+  }
+  if (!damEvidence.text && damText) damEvidence.text = damText;
   const earningsRecord = evidence ? record(evidence.recordAndEarnings) ?? record(evidence.record_and_earnings) : null;
   const salesRecord = record(nested?.salesHistory) ?? record(nested?.sales_history) ?? (evidence ? record(evidence.salesHistory) ?? record(evidence.sales_history) : null);
   const race = record(nested?.race);
@@ -697,6 +793,10 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
     ownBlackTypeText: own.text,
     damBlackType: damEvidence.confirmed,
     damBlackTypeText: damEvidence.text,
+    ownStakesWinner: triFlag([obj, nested, evidence], ["ownStakesWinner", "own_stakes_winner"]),
+    ownStakesPlaced: triFlag([obj, nested, evidence], ["ownStakesPlaced", "own_stakes_placed"]),
+    damStakesWinner: triFlag([obj, nested, evidence], ["damStakesWinner", "dam_stakes_winner"]),
+    damStakesPlaced: triFlag([obj, nested, evidence], ["damStakesPlaced", "dam_stakes_placed"]),
     earningsUsd,
     earningsRatio,
     recordLine,
@@ -767,7 +867,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     optionalClaimNote: optional ? note || OPTIONAL_CAUTION : "",
     track: pick(flat, ["track", "trackName", "track_name"]),
     raceNumber: pick(flat, ["raceNumber", "race_number", "race"]),
-    raceDate: pick(flat, ["raceDate", "race_date", "date"]),
+    raceDate: raceDateOf(flat),
     postTime: pick(flat, ["postTime", "post_time"]),
     postTimeLocal: pick(flat, ["postTimeLocal", "post_time_local", "localPostTime", "local_post_time", "post_mt", "postMt"]),
     postTimeZone: pick(flat, ["postTimeZone", "post_time_zone", "timezone", "timeZone"]),
@@ -790,6 +890,10 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     ownBlackTypeText: facts.ownBlackTypeText,
     damBlackType: facts.damBlackType,
     damBlackTypeText: facts.damBlackTypeText,
+    ownStakesWinner: facts.ownStakesWinner,
+    ownStakesPlaced: facts.ownStakesPlaced,
+    damStakesWinner: facts.damStakesWinner,
+    damStakesPlaced: facts.damStakesPlaced,
     earningsUsd: facts.earningsUsd,
     earningsRatio: facts.earningsRatio,
     recordLine: facts.recordLine,
@@ -812,7 +916,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     valueEntryId,
     standoutRank: facts.standoutRank,
     sortIndex: facts.sortIndex,
-    matchType: matchTypeOf(flat.matchType ?? flat.match_type ?? obj.matchType ?? obj.match_type),
+    matchType: matchTypeFromRow(flat, obj),
     missedRules: textList(flat.missedRules ?? flat.missed_rules ?? obj.missedRules ?? obj.missed_rules),
     ...raceExtras(flat, record(flat.value) ?? record(obj.value)),
   };
@@ -821,8 +925,35 @@ export function parseEntry(value: unknown): ClaimEntry | null {
 function matchTypeOf(value: unknown): "" | "exact" | "closest" {
   const token = str(value).toLowerCase();
   if (token === "exact") return "exact";
-  if (token === "closest" || token === "closest_match" || token === "near") return "closest";
+  if (token === "closest" || token === "closest_match" || token === "near" || token === "near_miss") return "closest";
   return "";
+}
+
+function matchTypeFromRow(flat: Record<string, unknown>, obj: Record<string, unknown>): "" | "exact" | "closest" {
+  const labeled = matchTypeOf(flat.matchType ?? flat.match_type ?? obj.matchType ?? obj.match_type);
+  if (labeled) return labeled;
+  const near = explicitBool(flat.nearMiss ?? flat.near_miss ?? flat.isNearMiss ?? flat.is_near_miss ?? obj.nearMiss ?? obj.near_miss ?? obj.isNearMiss ?? obj.is_near_miss);
+  if (near === true) return "closest";
+  const matches = explicitBool(
+    flat.matchesRules ?? flat.matches_rules ?? flat.isExactMatch ?? flat.is_exact_match ?? obj.matchesRules ?? obj.matches_rules ?? obj.isExactMatch ?? obj.is_exact_match,
+  );
+  if (matches === true) return "exact";
+  if (matches === false) return "closest";
+  return "";
+}
+
+function raceDateOf(flat: Record<string, unknown>): string {
+  const direct = pick(flat, ["raceDate", "race_date", "date"]);
+  if (direct) return direct;
+  const race = record(flat.race) ?? record(record(flat.value)?.race);
+  return race ? pick(race, ["raceDate", "race_date", "date"]) : "";
+}
+
+function personName(value: unknown): string {
+  const direct = str(value);
+  if (direct) return direct;
+  const obj = record(value);
+  return obj ? pick(obj, ["name", "ownerName", "owner_name", "jockeyName", "jockey_name"]) : "";
 }
 
 function textList(value: unknown): string[] {
@@ -830,18 +961,42 @@ function textList(value: unknown): string[] {
   return value.map((item) => str(item)).filter(Boolean);
 }
 
+function classDropOf(flat: Record<string, unknown>, value: Record<string, unknown> | null, pills: string[]): boolean {
+  const explicit = explicitBool(flat.classDrop ?? flat.class_drop ?? value?.classDrop ?? value?.class_drop);
+  if (explicit != null) return explicit;
+  return /class drop/i.test([pick(flat, ["whyValue", "why_value", "whySummary", "why_summary"]), ...pills].join("\n"));
+}
+
+function breedingUpsideOf(flat: Record<string, unknown>, value: Record<string, unknown> | null, pills: string[]): boolean {
+  const explicit = explicitBool(flat.breedingUpside ?? flat.breeding_upside ?? value?.breedingUpside ?? value?.breeding_upside);
+  if (explicit != null) return explicit;
+  return /breeding upside/i.test([pick(flat, ["whyValue", "why_value", "whySummary", "why_summary"]), ...pills].join("\n"));
+}
+
 function raceExtras(flat: Record<string, unknown>, value: Record<string, unknown> | null) {
   const race = record(value?.race) ?? record(flat.race);
   const sales = record(value?.salesHistory) ?? record(value?.sales_history);
   const pills = textList(flat.whyPills ?? flat.why_pills ?? value?.whyPills ?? value?.why_pills);
+  const distanceSurface = pick(flat, ["distanceSurface", "distance_surface"]) || (race ? pick(race, ["distanceSurface", "distance_surface"]) : "");
+  const post = num(flat.postPosition ?? flat.post_position ?? race?.postPosition ?? race?.post_position ?? race?.post);
+  const claimingLabel = pick(flat, ["claimingLabel", "claiming_label", "claimTag", "claim_tag"]);
+  const claimingFlag = explicitBool(flat.isClaiming ?? flat.is_claiming ?? value?.isClaiming ?? value?.is_claiming);
   return {
-    distance: pick(flat, ["distance", "distanceText", "distance_text"]) || (race ? pick(race, ["distance", "distanceText"]) : ""),
+    distance: pick(flat, ["distance", "distanceText", "distance_text"]) || (race ? pick(race, ["distance", "distanceText", "distance_text"]) : "") || distanceSurface,
     surface: pick(flat, ["surface"]) || (race ? pick(race, ["surface"]) : ""),
-    conditions: pick(flat, ["conditions", "raceConditions", "race_conditions", "raceClass", "race_class"]) || (race ? pick(race, ["conditions", "raceClass"]) : ""),
-    purseUsd: num(flat.purseUsd ?? flat.purse_usd ?? flat.purse ?? race?.purseUsd ?? race?.purse),
-    purseLabel: pick(flat, ["purseLabel", "purse_label"]) || (race ? pick(race, ["purseLabel", "purse"]) : ""),
-    programNumber: pick(flat, ["programNumber", "program_number", "program", "postPosition", "post_position"]),
-    claimBoxNote: pick(flat, ["claimBoxNote", "claim_box_note", "claimCutoff", "claim_cutoff"]),
+    conditions: pick(flat, ["conditions", "raceConditions", "race_conditions", "raceClass", "race_class"]) || (race ? pick(race, ["conditions", "raceConditions", "race_conditions", "raceClass", "race_class"]) : ""),
+    purseUsd: num(flat.purseUsd ?? flat.purse_usd ?? flat.purse ?? race?.purseUsd ?? race?.purse_usd ?? race?.purse),
+    purseLabel: pick(flat, ["purseLabel", "purse_label"]) || (race ? pick(race, ["purseLabel", "purse_label"]) : ""),
+    programNumber: pick(flat, ["programNumber", "program_number", "program"]) || (race ? pick(race, ["programNumber", "program_number", "program"]) : ""),
+    postPosition: post != null ? String(post) : pick(flat, ["postPosition", "post_position"]) || (race ? pick(race, ["postPosition", "post_position"]) : ""),
+    jockey: personName(flat.jockey) || (race ? personName(race.jockey) : ""),
+    owner: personName(flat.owner) || (race ? personName(race.owner) : ""),
+    morningLine: pick(flat, ["morningLine", "morning_line", "mlOdds", "ml_odds", "ml"]) || (race ? pick(race, ["morningLine", "morning_line", "mlOdds", "ml_odds", "ml"]) : ""),
+    raceType: pick(flat, ["raceType", "race_type"]) || (race ? pick(race, ["raceType", "race_type"]) : ""),
+    isClaiming: claimingFlag === null && /not a claiming race/i.test(claimingLabel) ? false : claimingFlag,
+    classDrop: classDropOf(flat, value, pills),
+    breedingUpside: breedingUpsideOf(flat, value, pills),
+    claimBoxNote: pick(flat, ["claimBoxNote", "claim_box_note", "claimBoxCutoffNote", "claim_box_cutoff_note", "claimCutoff", "claim_cutoff"]),
     whyPills: pills,
     whySummary: pick(flat, ["whySummary", "why_summary"]) || (value ? pick(value, ["whySummary", "why_summary"]) : ""),
     firstDamText: pick(flat, ["firstDamText", "first_dam_text"]) || (value ? pick(value, ["firstDamText", "first_dam_text"]) : ""),
@@ -907,6 +1062,28 @@ function sameHorse(entryId: string, horseName: string, entry: ClaimEntry): boole
   if (entryId && entry.id && entryId === entry.id) return true;
   if (entryId && entry.id && entryId !== entry.id) return false;
   return Boolean(horseName && entry.horseName && horseName.toLowerCase() === entry.horseName.toLowerCase());
+}
+
+function readDates(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const days = value.flatMap((item) => {
+    if (typeof item !== "string") return [];
+    const day = item.trim().slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? [day] : [];
+  });
+  return [...new Set(days)].sort();
+}
+
+function readNameList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const names = value
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      const row = record(item);
+      return row ? pick(row, ["name", "sire", "label"]) : "";
+    })
+    .filter(Boolean);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }
 
 function readTierCounts(value: unknown): TierCount[] {
@@ -1027,6 +1204,9 @@ export function parseBoard(value: unknown): ClaimBoard | null {
     standouts,
     hasMore: obj.hasMore === true || obj.has_more === true,
     tierCounts,
+    availableSires: readNameList(obj.availableSires ?? obj.available_sires),
+    dates: readDates(obj.dates),
+    orderedEntries: loose.length ? loose : (valueTiers.length ? valueTiers : tiers).flatMap((tier) => tier.entries),
   };
 }
 
@@ -1062,6 +1242,16 @@ export function mergeBoards(current: ClaimBoard | null, next: ClaimBoard): Claim
     standouts,
     hasMore: next.hasMore,
     tierCounts: next.tierCounts.length ? next.tierCounts : current.tierCounts,
+    availableSires: next.availableSires.length ? next.availableSires : current.availableSires,
+    dates: next.dates ?? current.dates,
+    orderedEntries: (() => {
+      const seen = new Set<string>();
+      return [...current.orderedEntries, ...next.orderedEntries].filter((entry) => {
+        if (seen.has(entry.id)) return false;
+        seen.add(entry.id);
+        return true;
+      });
+    })(),
   };
 }
 
@@ -1100,6 +1290,10 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
     next.damBlackType = true;
     next.damBlackTypeText = extra.damBlackTypeText;
   }
+  if (next.ownStakesWinner == null) next.ownStakesWinner = extra.ownStakesWinner;
+  if (next.ownStakesPlaced == null) next.ownStakesPlaced = extra.ownStakesPlaced;
+  if (next.damStakesWinner == null) next.damStakesWinner = extra.damStakesWinner;
+  if (next.damStakesPlaced == null) next.damStakesPlaced = extra.damStakesPlaced;
   if (next.earningsUsd == null) next.earningsUsd = extra.earningsUsd;
   if (next.earningsRatio == null) next.earningsRatio = extra.earningsRatio;
   if (!next.recordLine) next.recordLine = extra.recordLine;
@@ -1327,10 +1521,80 @@ export function displayTierLabel(id: TierId): string {
 
 export type DisplayTier = { id: TierId; label: string; entries: ClaimEntry[] };
 
+export function entryIsOpenRace(entry: ClaimEntry): boolean {
+  return entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel);
+}
+
+export function entryIsClaiming(entry: ClaimEntry): boolean {
+  return !entryIsOpenRace(entry);
+}
+
+export type RaceGroup = {
+  key: string;
+  track: string;
+  raceNumber: string;
+  raceDate: string;
+  conditions: string;
+  distance: string;
+  surface: string;
+  purseUsd: number | null;
+  purseLabel: string;
+  raceType: string;
+  entries: ClaimEntry[];
+};
+
+function programOrder(entry: ClaimEntry): number {
+  const raw = entry.programNumber || entry.postPosition;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) ? parsed : 999;
+}
+
+export function groupByRace(entries: ClaimEntry[]): RaceGroup[] {
+  const groups = new Map<string, RaceGroup>();
+  entries.forEach((entry) => {
+    const key = `${entry.track.toLowerCase()}|${entry.raceDate}|${entry.raceNumber}`;
+    const current = groups.get(key);
+    if (!current) {
+      groups.set(key, {
+        key,
+        track: entry.track,
+        raceNumber: entry.raceNumber,
+        raceDate: entry.raceDate,
+        conditions: entry.conditions,
+        distance: entry.distance,
+        surface: entry.surface,
+        purseUsd: entry.purseUsd,
+        purseLabel: entry.purseLabel,
+        raceType: entry.raceType,
+        entries: [entry],
+      });
+      return;
+    }
+    current.entries.push(entry);
+    if (!current.conditions) current.conditions = entry.conditions;
+    if (!current.distance) current.distance = entry.distance;
+    if (!current.surface) current.surface = entry.surface;
+    if (current.purseUsd == null) current.purseUsd = entry.purseUsd;
+    if (!current.purseLabel) current.purseLabel = entry.purseLabel;
+    if (!current.raceType) current.raceType = entry.raceType;
+  });
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      entries: group.entries.slice().sort((left, right) => programOrder(left) - programOrder(right) || left.horseName.localeCompare(right.horseName)),
+    }))
+    .sort((left, right) => left.raceDate.localeCompare(right.raceDate) || left.track.localeCompare(right.track) || left.raceNumber.localeCompare(right.raceNumber, undefined, { numeric: true }));
+}
+
 export function groupByDisplayTier(entries: ClaimEntry[]): DisplayTier[] {
   const buckets = new Map<TierId, ClaimEntry[]>();
   const loose: ClaimEntry[] = [];
+  const open: ClaimEntry[] = [];
   entries.forEach((entry) => {
+    if (entryIsOpenRace(entry)) {
+      open.push(entry);
+      return;
+    }
     const id = tierIdForPrice(entry.claimingPrice);
     if (!id) {
       loose.push(entry);
@@ -1340,6 +1604,7 @@ export function groupByDisplayTier(entries: ClaimEntry[]): DisplayTier[] {
   });
   const tiers = DISPLAY_TIERS.filter((id) => buckets.has(id)).map((id) => ({ id, label: displayTierLabel(id), entries: buckets.get(id) ?? [] }));
   if (loose.length) tiers.push({ id: "all", label: "Claiming entries", entries: loose });
+  if (open.length) tiers.push({ id: "all", label: "Not a claiming race", entries: open });
   return tiers;
 }
 
@@ -1710,6 +1975,10 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     ownBlackTypeText: "",
     damBlackType: false,
     damBlackTypeText: "",
+    ownStakesWinner: null,
+    ownStakesPlaced: null,
+    damStakesWinner: null,
+    damStakesPlaced: null,
     earningsUsd: null,
     earningsRatio: null,
     recordLine: "",
@@ -1728,6 +1997,14 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     vetListChecked: null,
     layoffChecked: null,
     trainer: "",
+    jockey: "",
+    owner: "",
+    morningLine: "",
+    postPosition: "",
+    raceType: "",
+    isClaiming: null,
+    classDrop: false,
+    breedingUpside: false,
     tierLabel: "",
     valueEntryId: "",
     standoutRank: null,

@@ -1,5 +1,5 @@
 import { addZoneDays, fmtDay, zoneDateInput } from "../appTime";
-import { pooledEntries, type ClaimBoard, type ClaimEntry } from "./parse";
+import { fixMoneyArticles, pooledEntries, type ClaimBoard, type ClaimEntry } from "./parse";
 
 export type WeeklyPicks = {
   picks: ClaimEntry[];
@@ -148,6 +148,7 @@ export function whyPillsFor(entry: ClaimEntry): string[] {
   return source
     .map((pill) => (/^black-type dam$/i.test(pill.trim()) ? "Dam black type" : pill.trim()))
     .filter((pill) => pill && !/^sold \$0(?:\.0+)?$/i.test(pill) && !/past auction sale was \$0\b/i.test(pill))
+    .map((pill) => fixMoneyArticles(pill))
     .slice(0, 4);
 }
 
@@ -163,7 +164,8 @@ function hideZeroSaleCopy(textValue: string): string {
 export function sentenceCaseProse(textValue: string): string {
   const cleaned = hideZeroSaleCopy(textValue);
   if (!cleaned) return "";
-  return cleaned.replace(/(^|[.!?]\s+)([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+  const cased = cleaned.replace(/(^|[.!?]\s+)([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+  return fixMoneyArticles(cased);
 }
 
 export function scoutProse(entry: ClaimEntry): string[] {

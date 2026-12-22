@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { textFromPdfContent } from "../src/components/auction/catalogPageText.ts";
 import { displayFact } from "../src/components/auction/format.ts";
 import {
+  formatDamNotes,
   hipAnalysisFallbackPrompt,
   hipAnalysisPayload,
   hipAnalysisRouteMissing,
@@ -59,7 +60,7 @@ test("structured hip analysis keeps the five bloodstock sections", () => {
     sireAndFee: "Sample Sire stands for $25,000.",
     dams: "1st dam Sample Dam. 2nd dam Sample Second.",
     estimatedValue: "$40,000–$60,000",
-    estimatedValueWhy: ["Sire fee supports the range.", "Dam has a winner."],
+    estimatedValueWhy: ["Sire fee supports the range.", "Dam has a winner.", "Third reason.", "Fourth reason.", "Fifth reason stays off."],
     usage: { used: 4, included: 100, remaining: 96 },
   });
   assert.ok(parsed);
@@ -68,8 +69,56 @@ test("structured hip analysis keeps the five bloodstock sections", () => {
   assert.equal(parsed.sireAndFee, "Sample Sire stands for $25,000.");
   assert.equal(parsed.dams, "1st dam Sample Dam. 2nd dam Sample Second.");
   assert.equal(parsed.estimatedValue, "$40,000–$60,000");
-  assert.deepEqual(parsed.estimatedValueWhy, ["Sire fee supports the range.", "Dam has a winner."]);
+  assert.deepEqual(parsed.estimatedValueWhy, ["Sire fee supports the range.", "Dam has a winner.", "Third reason.", "Fourth reason."]);
   assert.equal(parsed.usage?.used, 4);
+  assert.equal(parsed.familySalesHistory.length, 0);
+});
+
+test("gemini hip analysis keeps a short range, family sales, and https sources", () => {
+  const parsed = parseHipAnalysis({
+    source: "gemini",
+    pedigreeRundown: "Hip 6 by Jackie's Warrior.",
+    raceRecord: "Weanling.",
+    sireAndFee: "Jackie's Warrior.",
+    dams: "Heavenly Tap.",
+    estimatedValue: {
+      range: "$150K–$250K",
+      confidence: "med",
+      why: ["Sire yearling averages.", "Tapit broodmare sire.", "Family sales."],
+      text: "A long paragraph that should not become the headline because it keeps going.",
+    },
+    familySalesHistory: [
+      { horse: "Heavenly Tap", relation: "dam", sale: "Keeneland November", year: 2022, price: "$180,000", sourced: true },
+    ],
+    sources: [
+      { label: "Keeneland", url: "https://www.keeneland.com/sales" },
+      { label: "Bad", url: "http://example.com" },
+    ],
+    unsourced: [],
+  });
+  assert.ok(parsed);
+  assert.equal(parsed.estimatedValue, "$150K–$250K");
+  assert.equal(parsed.estimatedValueConfidence, "Medium");
+  assert.equal(parsed.familySalesHistory[0]?.horse, "Heavenly Tap");
+  assert.equal(parsed.sources.length, 1);
+  assert.equal(parsed.gemini, true);
+  assert.deepEqual(parsed.pendingSections, []);
+});
+
+test("a running hip analysis keeps the job id and pending sections", () => {
+  const parsed = parseHipAnalysis({
+    source: "gemini",
+    jobId: "job-1",
+    jobStatus: "running",
+    pendingSections: ["familySales", "estimatedValue"],
+    pedigreeRundown: "Hip 3 by Dornoch.",
+    sireAndFee: "Dornoch fee on file.",
+    raceRecord: "Unraced (2026 foal).",
+  });
+  assert.ok(parsed);
+  assert.equal(parsed.jobId, "job-1");
+  assert.equal(parsed.jobStatus, "running");
+  assert.deepEqual(parsed.pendingSections, ["familySales", "estimatedValue"]);
 });
 
 test("a fallback barn note is split into the five sections", () => {
@@ -97,6 +146,30 @@ test("fallback prompt asks for the five sections and stays within the copilot li
   assert.match(prompt, /Pedigree Page Rundown/);
   assert.match(prompt, /Estimated Value & Why/);
   assert.match(prompt, /catalogPageText/);
+});
+
+test("dam notes keep one 1st dam label when the text already starts with it", () => {
+  assert.equal(formatDamNotes("1st dam: 1st dam BH INXS SI 108. 2nd dam Sample Second."), "1st dam BH INXS SI 108. 2nd dam Sample Second.");
+  assert.equal(formatDamNotes("1st dam BH INXS SI 108."), "1st dam BH INXS SI 108.");
+  const doubled = parseHipAnalysis({
+    pedigreePageRundown: "Yearling.",
+    dams: "1st dam: 1st dam BH INXS SI 108. 2nd dam: 2nd dam Sample Second.",
+  });
+  assert.ok(doubled);
+  assert.equal(doubled.dams, "1st dam BH INXS SI 108. 2nd dam Sample Second.");
+  const structured = parseHipAnalysis({
+    pedigreePageRundown: "Yearling.",
+    dams: { firstDam: "1st dam BH INXS SI 108", secondDam: "Sample Second" },
+  });
+  assert.ok(structured);
+  assert.equal(structured.dams, "1st dam BH INXS SI 108 2nd dam: Sample Second");
+  const bare = parseHipAnalysis({
+    pedigreePageRundown: "Yearling.",
+    firstDam: "BH INXS SI 108",
+    secondDam: "Sample Second",
+  });
+  assert.ok(bare);
+  assert.equal(bare.dams, "1st dam: BH INXS SI 108 2nd dam: Sample Second");
 });
 
 test("a missing hip-analysis route falls back, including the current workflow 400", () => {

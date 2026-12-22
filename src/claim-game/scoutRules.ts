@@ -145,10 +145,25 @@ function num(value: unknown): number | null {
   return null;
 }
 
-function sexRuleOf(entry: ClaimEntry): SexRule {
-  if (entry.breeding === "gelding" || /gelding/i.test(entry.sex) || /gelding/i.test(entry.sexLabel)) return "gelding";
-  if (/filly|mare/i.test(entry.sex) || /filly|mare/i.test(entry.sexLabel)) return "mare_filly";
-  return "horse_colt";
+function sexRuleOf(entry: ClaimEntry): SexRule | null {
+  if (entry.breeding === "gelding") return "gelding";
+  const raw = `${entry.sex} ${entry.sexLabel}`.trim().toLowerCase();
+  if (!raw) return null;
+  const tokens = raw.split(/[^a-z]+/).filter(Boolean);
+  if (tokens.includes("gelding") || tokens.includes("g")) return "gelding";
+  if (tokens.includes("filly") || tokens.includes("mare") || tokens.includes("f") || tokens.includes("m")) return "mare_filly";
+  if (
+    tokens.includes("colt") ||
+    tokens.includes("horse") ||
+    tokens.includes("entire") ||
+    tokens.includes("ridgling") ||
+    tokens.includes("c") ||
+    tokens.includes("h") ||
+    tokens.includes("r")
+  ) {
+    return "horse_colt";
+  }
+  return null;
 }
 
 /** Career starts from a dedicated field, else from a record line such as `11 sts: 3-5-3`. */
@@ -308,6 +323,7 @@ export function ruleLabel(id: ScoutRuleId, rules: ScoutRules): string {
 function sexMiss(entry: ClaimEntry, rules: ScoutRules): string | null {
   if (!rules.sexes.length || rules.sexes.length >= ALL_SEXES.length) return null;
   const sex = sexRuleOf(entry);
+  if (sex == null) return "Sex not on file";
   if (rules.sexes.includes(sex)) return null;
   if (sex === "gelding") return "Gelding";
   if (sex === "mare_filly") return "Mare / filly";
@@ -327,10 +343,18 @@ export function scoutBoardHint(exactCount: number, closestCount: number, restric
   return restrictiveLabel ? `${shown} Relaxing '${restrictiveLabel}' opens up more picks.` : shown;
 }
 
+function hasOwnBlack(entry: ClaimEntry): boolean {
+  return entry.ownBlackType || Boolean(entry.ownBlackTypeText.trim());
+}
+
+function hasDamBlack(entry: ClaimEntry): boolean {
+  return entry.damBlackType || Boolean(entry.damBlackTypeText.trim() || entry.firstDamText.trim());
+}
+
 function blackMiss(entry: ClaimEntry, rules: ScoutRules): string | null {
   if (rules.blackType === "any") return null;
-  if (rules.blackType === "own_only") return entry.ownBlackType ? null : "No own black type";
-  return entry.ownBlackType || entry.damBlackType ? null : "No black type";
+  if (rules.blackType === "own_only") return hasOwnBlack(entry) ? null : "No own black type";
+  return hasOwnBlack(entry) || hasDamBlack(entry) ? null : "No black type";
 }
 
 function startsMiss(entry: ClaimEntry, rules: ScoutRules): string | null {
@@ -545,8 +569,12 @@ export function enrichPicksFromApi(
 
   const sourcePool = uniqueEntries([...(pool.length ? pool : []), ...picks, ...nearMisses]);
   const client = applyScoutRules(sourcePool.length ? sourcePool : picks, rules, limit);
-  const mixedClosest = picks.filter((pick) => pick.matchType === "closest" || !passesScoutRules(pick, rules));
-  const exactFromServer = picks.filter((pick) => pick.matchType !== "closest" && passesScoutRules(pick, rules));
+  const mixedClosest = picks.filter((pick) => pick.matchType === "closest" || (pick.matchType !== "exact" && !passesScoutRules(pick, rules)));
+  const exactFromServer = picks.filter((pick) => {
+    if (pick.matchType === "closest") return false;
+    if (pick.matchType === "exact") return true;
+    return passesScoutRules(pick, rules);
+  });
   const rankedExact = (exactFromServer.length ? exactFromServer : client.picks).slice(0, limit).map(asExact);
   const seen = new Set(rankedExact.map((pick) => pick.id));
   const nearSource = nearMisses.length
@@ -560,7 +588,7 @@ export function enrichPicksFromApi(
     .map((pick) => asNearMiss(pick, rules));
   const restrictive = mostRestrictiveRule(sourcePool.length ? sourcePool : picks, rules);
   const summary = meta.rulesSummary?.length ? meta.rulesSummary : rulesSummaryChips(rules);
-  const exactCount = meta.exactCount != null && exactFromServer.length === rankedExact.length ? meta.exactCount : rankedExact.length;
+  const exactCount = rankedExact.length;
   return {
     picks: rankedExact,
     nearMisses: rankedNear,

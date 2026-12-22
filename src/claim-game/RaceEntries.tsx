@@ -1,0 +1,356 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { fmtDayOrDate } from "../appTime";
+import { StayblzLoading } from "../components/StartupLoader";
+import { claimApi, paymentRequired } from "./api";
+import { isAbortError } from "./cardDisplay";
+import { EntriesToolbar, FiltersDrawer } from "./EntryFilters";
+import PickCard from "./PickCard";
+import { watchFor, type ClaimBoard, type ClaimEntry, type WatchItem } from "./parse";
+import {
+  DEFAULT_RACE_PAGE_SIZE,
+  RACE_PAGE_SIZES,
+  describeRaceFilters,
+  isWholeWindow,
+  presentRacePage,
+  raceFilterCount,
+  racePageCount,
+  type RaceKind,
+  type RaceKindCounts,
+  type RacePageSize,
+  type RaceSex,
+  type RaceSignal,
+  type RaceSort,
+} from "./raceEntries";
+
+type EntryChoice = {
+  track: string;
+  date: string;
+  sire: string;
+  race: RaceKind;
+  sex: RaceSex;
+  signals: RaceSignal[];
+  minClaim: number | null;
+  maxClaim: number | null;
+};
+
+const EMPTY_CHOICE: EntryChoice = {
+  track: "",
+  date: "",
+  sire: "",
+  race: "",
+  sex: "",
+  signals: [],
+  minClaim: null,
+  maxClaim: null,
+};
+
+function datesOn(board: ClaimBoard | null): string[] {
+  if (!board) return [];
+  if (board.dates) return board.dates;
+  const rows = board.orderedEntries.length
+    ? board.orderedEntries
+    : (board.valueTiers.length ? board.valueTiers : board.tiers).flatMap((tier) => tier.entries);
+  return [...new Set(rows.map((entry) => entry.raceDate).filter(Boolean))].sort();
+}
+
+function unionNames(current: string[], next: string[]): string[] {
+  const seen = new Set(current.map((name) => name.toLowerCase()));
+  const merged = current.slice();
+  next.forEach((name) => {
+    const trimmed = name.trim();
+    const key = trimmed.toLowerCase();
+    if (!trimmed || seen.has(key)) return;
+    seen.add(key);
+    merged.push(trimmed);
+  });
+  merged.sort((left, right) => left.localeCompare(right));
+  return merged.join("\0") === current.join("\0") ? current : merged;
+}
+
+function sameChoice(left: EntryChoice, right: EntryChoice): boolean {
+  return left.track === right.track
+    && left.date === right.date
+    && left.sire === right.sire
+    && left.race === right.race
+    && left.sex === right.sex
+    && left.minClaim === right.minClaim
+    && left.maxClaim === right.maxClaim
+    && left.signals.join(",") === right.signals.join(",");
+}
+
+function readPageSize(raw: string | null): RacePageSize {
+  const size = Number(raw);
+  return (RACE_PAGE_SIZES as readonly number[]).includes(size) ? (size as RacePageSize) : DEFAULT_RACE_PAGE_SIZE;
+}
+
+function readPage(raw: string | null): number {
+  const page = Number.parseInt(raw || "1", 10);
+  return Number.isFinite(page) && page > 0 ? page : 1;
+}
+
+export default function RaceEntries({
+  watch,
+  busy,
+  onWatch,
+  onPayment,
+}: {
+  watch: WatchItem[] | null;
+  busy: string;
+  onWatch: (entry: ClaimEntry, on: boolean) => void;
+  onPayment: (href: string) => void;
+}) {
+  const [params, setParams] = useSearchParams();
+  const pageSize = readPageSize(params.get("perPage"));
+  const page = readPage(params.get("page"));
+  const [sort, setSort] = useState<RaceSort>("hottest");
+  const [attempt, setAttempt] = useState(0);
+  const [applied, setApplied] = useState<EntryChoice>(EMPTY_CHOICE);
+  const [draft, setDraft] = useState<EntryChoice>(EMPTY_CHOICE);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [knownTracks, setKnownTracks] = useState<string[]>([]);
+  const [knownSires, setKnownSires] = useState<string[]>([]);
+  const [knownDates, setKnownDates] = useState<string[]>([]);
+  const [board, setBoard] = useState<ClaimBoard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [previewTotal, setPreviewTotal] = useState<number | null>(null);
+  const [previewCounts, setPreviewCounts] = useState<RaceKindCounts | null>(null);
+  const [counting, setCounting] = useState(false);
+  const localRef = useRef(false);
+  const boardRef = useRef(board);
+  boardRef.current = board;
+  const payRef = useRef(onPayment);
+  payRef.current = onPayment;
+
+  const query = useMemo(() => ({
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+    sort,
+    ...applied,
+  }), [page, pageSize, sort, applied]);
+
+  const writePaging = useCallback((nextPage: number, nextSize: RacePageSize) => {
+    setParams((current) => {
+      const copy = new URLSearchParams(current);
+      if (nextPage <= 1) copy.delete("page");
+      else copy.set("page", String(nextPage));
+      if (nextSize === DEFAULT_RACE_PAGE_SIZE) copy.delete("perPage");
+      else copy.set("perPage", String(nextSize));
+      return copy;
+    }, { replace: true });
+  }, [setParams]);
+
+  useEffect(() => {
+    if (localRef.current) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    claimApi
+      .raceEntries(query, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted) return;
+        if (raceFilterCount(query) === 0 && next && isWholeWindow(next, pageSize)) localRef.current = true;
+        setBoard(next);
+      })
+      .catch((reason: unknown) => {
+        if (isAbortError(reason, controller.signal)) return;
+        const href = paymentRequired(reason);
+        if (href) {
+          payRef.current(href);
+          return;
+        }
+        setBoard(null);
+        localRef.current = false;
+        setError(reason instanceof Error ? reason.message : "Race entries could not be loaded.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [query, pageSize, attempt]);
+
+  const view = board ? presentRacePage(board, query) : null;
+  const pageCount = view ? racePageCount(view.total, pageSize) : 1;
+  const pages = view && view.hasMore && page >= pageCount ? page + 1 : pageCount;
+  const filtered = raceFilterCount(query) > 0;
+  const summary = describeRaceFilters(query, (day) => fmtDayOrDate(day) || day);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const preview = { limit: pageSize, offset: 0, sort, ...draft };
+    const cached = boardRef.current;
+    if (localRef.current && cached) {
+      const next = presentRacePage(cached, preview);
+      setPreviewTotal(next.total);
+      setPreviewCounts(next.raceCounts);
+      setCounting(false);
+      return;
+    }
+    const controller = new AbortController();
+    setCounting(true);
+    claimApi
+      .raceEntries(preview, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted || !next) return;
+        const counted = presentRacePage(next, preview);
+        setPreviewTotal(counted.total);
+        setPreviewCounts(counted.raceCounts);
+      })
+      .catch((reason: unknown) => {
+        if (isAbortError(reason, controller.signal)) return;
+        const href = paymentRequired(reason);
+        if (href) payRef.current(href);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCounting(false);
+      });
+    return () => controller.abort();
+  }, [filtersOpen, draft, pageSize, sort]);
+
+  useEffect(() => {
+    if (!view) return;
+    setKnownTracks((current) => unionNames(current, view.tracks));
+    setKnownSires((current) => unionNames(current, view.sires));
+  }, [view]);
+
+  useEffect(() => {
+    const found = datesOn(board);
+    if (!found.length) return;
+    setKnownDates((current) => {
+      const merged = [...new Set([...current, ...found])].sort();
+      return merged.join("\0") === current.join("\0") ? current : merged;
+    });
+  }, [board]);
+
+  const chooseSize = useCallback((size: RacePageSize) => {
+    writePaging(1, size);
+  }, [writePaging]);
+
+  const clearFilters = useCallback(() => {
+    setApplied(EMPTY_CHOICE);
+    setDraft(EMPTY_CHOICE);
+    writePaging(1, pageSize);
+  }, [pageSize, writePaging]);
+
+  const applyDraft = useCallback(() => {
+    setApplied((current) => (sameChoice(current, draft) ? current : draft));
+    writePaging(1, pageSize);
+    setFiltersOpen(false);
+  }, [draft, pageSize, writePaging]);
+
+  const retry = useCallback(() => {
+    localRef.current = false;
+    setAttempt((current) => current + 1);
+  }, []);
+
+  const dateChoices = knownDates.map((day) => ({ value: day, label: fmtDayOrDate(day) || day }));
+  const shownTotal = filtersOpen ? (previewTotal ?? view?.total ?? 0) : (view?.total ?? 0);
+
+  return (
+    <section className="cg-entries" aria-labelledby="cg-entries-title">
+      <header className="cg-entries-head">
+        <p className="cg-micro">Next 14 days</p>
+        <h3 id="cg-entries-title">Race Entries</h3>
+        {!loading && view ? (
+          <p className="cg-copy">
+            {view.total} horse{view.total === 1 ? "" : "s"}
+            {sort === "hottest" ? " · hottest claims first" : sort === "date" ? " · by race date" : " · by claim price"}
+          </p>
+        ) : null}
+      </header>
+
+      <EntriesToolbar
+        activeCount={summary.length}
+        sort={sort}
+        pageSize={pageSize}
+        summary={summary}
+        filtersOpen={filtersOpen}
+        onOpen={() => {
+          setDraft(applied);
+          setPreviewTotal(view?.total ?? null);
+          setPreviewCounts(view?.raceCounts ?? null);
+          setFiltersOpen(true);
+        }}
+        onSort={(next) => {
+          setSort(next);
+          writePaging(1, pageSize);
+        }}
+        onPageSize={chooseSize}
+        onClear={clearFilters}
+      />
+      <FiltersDrawer
+        open={filtersOpen}
+        counting={counting}
+        total={shownTotal}
+        track={draft.track}
+        date={draft.date}
+        race={draft.race}
+        minClaim={draft.minClaim}
+        maxClaim={draft.maxClaim}
+        sire={draft.sire}
+        sex={draft.sex}
+        signals={draft.signals}
+        tracks={knownTracks}
+        dates={dateChoices}
+        sires={knownSires}
+        raceCounts={filtersOpen ? previewCounts : (view?.raceCounts ?? null)}
+        onTrack={(track) => setDraft((current) => ({ ...current, track }))}
+        onDate={(date) => setDraft((current) => ({ ...current, date }))}
+        onRace={(race) => setDraft((current) => ({ ...current, race }))}
+        onMinClaim={(minClaim) => setDraft((current) => ({ ...current, minClaim }))}
+        onMaxClaim={(maxClaim) => setDraft((current) => ({ ...current, maxClaim }))}
+        onSire={(sire) => setDraft((current) => ({ ...current, sire }))}
+        onSex={(sex) => setDraft((current) => ({ ...current, sex }))}
+        onSignals={(signals) => setDraft((current) => ({ ...current, signals }))}
+        onClear={clearFilters}
+        onApply={applyDraft}
+      />
+
+      {loading ? <StayblzLoading label="Loading race entries…" /> : null}
+      {!loading && error ? (
+        <section className="cg-empty gx-glass cg-error" role="alert">
+          <p className="cg-copy">{error}</p>
+          <button type="button" className="cg-go" onClick={retry}>Retry</button>
+        </section>
+      ) : null}
+      {!loading && !error && view && view.entries.length === 0 ? (
+        <section className="cg-empty gx-glass">
+          <h3>{filtered ? "No horses match" : "No horses on this board"}</h3>
+          <p className="cg-copy">
+            {filtered
+              ? "Nothing in the next 14 days matches these filters."
+              : board?.emptyReason || "Upcoming races will appear here once they are on the board."}
+          </p>
+        </section>
+      ) : null}
+      {!loading && !error && view && view.entries.length > 0 ? (
+        <ol className="cg-pick-list">
+          {view.entries.map((entry, index) => (
+            <li key={entry.id}>
+              <PickCard
+                entry={entry}
+                rank={(page - 1) * pageSize + index + 1}
+                watch={watchFor(entry, watch ?? [])}
+                busy={busy === entry.id}
+                showRequirements
+                onWatch={(on) => onWatch(entry, on)}
+              />
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {!loading && !error && view && view.total > 0 ? (
+        <nav className="cg-entries-pages" aria-label="Race entry pages">
+          <button type="button" className="cg-race-prev" disabled={page <= 1} onClick={() => writePaging(Math.max(1, page - 1), pageSize)}>
+            Prev
+          </button>
+          <p>Page {Math.min(page, pages)} of {pages}</p>
+          <button type="button" className="cg-race-next" disabled={page >= pages} onClick={() => writePaging(page + 1, pageSize)}>
+            Next
+          </button>
+        </nav>
+      ) : null}
+    </section>
+  );
+}

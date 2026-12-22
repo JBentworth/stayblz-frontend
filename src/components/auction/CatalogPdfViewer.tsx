@@ -163,8 +163,8 @@ export function CatalogPdfToolbar({
       <button type="button" className="lc-pdf-tool" onClick={onZoomOut} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out">
         −
       </button>
-      <button type="button" className="lc-pdf-tool lc-pdf-zoom" onClick={onFit} aria-label={`Catalog page zoom ${percent}. Fit page`}>
-        {percent}
+      <button type="button" className="lc-pdf-tool lc-pdf-zoom" onClick={onFit} aria-label={zoom <= 1 ? "Catalog page zoom Fit. Fit page" : `Catalog page zoom ${percent}. Fit page`}>
+        {zoom <= 1 ? "Fit" : percent}
       </button>
       <button type="button" className="lc-pdf-tool" onClick={onZoomIn} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in">
         +
@@ -183,11 +183,17 @@ export function CatalogPdfReader({
   label,
   onExpand,
   onText,
+  fitPage = false,
+  zoomOpensExpand = false,
 }: {
   bytes: Uint8Array;
   label: string;
   onExpand?: () => void;
   onText?: (text: string) => void;
+  /** Draw the page at the column width and its full height, with no inner scroll box. */
+  fitPage?: boolean;
+  /** Phone and tablet: + opens the full-screen viewer instead of zooming inside the card. */
+  zoomOpensExpand?: boolean;
 }) {
   const readerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -197,20 +203,26 @@ export function CatalogPdfReader({
   const pinch = useRef<{ dist: number; zoom: number } | null>(null);
   const lastTap = useRef(0);
   zoomRef.current = zoom;
+  const openOnZoom = zoomOpensExpand && Boolean(onExpand);
 
   useEffect(() => {
     const reader = readerRef.current;
+    const viewport = viewportRef.current;
     if (!reader) return;
-    const measure = () => setFitWidth(Math.max(0, Math.floor(reader.clientWidth)));
+    const measure = () => {
+      const width = viewport?.clientWidth || reader.clientWidth;
+      setFitWidth(Math.max(0, Math.floor(width)));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(reader);
+    if (viewport) observer.observe(viewport);
     return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (!viewport) return;
+    if (!viewport || fitPage) return;
 
     const onTouchStart = (event: TouchEvent) => {
       if (event.touches.length === 2) {
@@ -246,23 +258,31 @@ export function CatalogPdfReader({
       viewport.removeEventListener("touchmove", onTouchMove);
       viewport.removeEventListener("touchend", onTouchEnd);
     };
-  }, []);
+  }, [fitPage]);
+
+  const shownZoom = fitPage && openOnZoom ? 1 : zoom;
 
   return (
-    <div className="lc-pdf-reader" ref={readerRef}>
+    <div className={`lc-pdf-reader${fitPage ? " is-fit" : ""}`} ref={readerRef}>
       <CatalogPdfToolbar
-        zoom={zoom}
+        zoom={shownZoom}
         onZoomOut={() => setZoom((current) => stepZoom(current, -1))}
-        onZoomIn={() => setZoom((current) => stepZoom(current, 1))}
+        onZoomIn={() => {
+          if (openOnZoom) {
+            onExpand?.();
+            return;
+          }
+          setZoom((current) => stepZoom(current, 1));
+        }}
         onFit={() => setZoom(1)}
         onExpand={onExpand}
       />
       <div
-        className={`lc-pdf-viewport${zoom > 1 ? " is-zoomed" : ""}`}
+        className={`lc-pdf-viewport${shownZoom > 1 ? " is-zoomed" : ""}`}
         ref={viewportRef}
       >
-        <div className="lc-pdf-sizer" style={{ width: `${Math.round(Math.max(fitWidth, 1) * zoom)}px` }}>
-          {fitWidth > 0 ? <CatalogPdfCanvas bytes={bytes} label={label} zoom={zoom} fitWidth={fitWidth} onText={onText} /> : null}
+        <div className="lc-pdf-sizer" style={{ width: `${Math.round(Math.max(fitWidth, 1) * shownZoom)}px` }}>
+          {fitWidth > 0 ? <CatalogPdfCanvas bytes={bytes} label={label} zoom={shownZoom} fitWidth={fitWidth} onText={onText} /> : null}
         </div>
       </div>
     </div>

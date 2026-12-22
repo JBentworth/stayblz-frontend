@@ -11,17 +11,21 @@ export default function StayblzBriefLoader({
   compact = false,
   leaving = false,
   waitRef,
+  steps = BRIEF_STEPS,
+  compactLabel,
 }: {
   compact?: boolean;
   leaving?: boolean;
   waitRef?: Ref<HTMLDivElement>;
+  steps?: readonly string[];
+  compactLabel?: string;
 }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
-    const timer = window.setInterval(() => setStep((value) => Math.min(value + 1, BRIEF_STEPS.length - 1)), 1000);
+    const timer = window.setInterval(() => setStep((value) => Math.min(value + 1, steps.length - 1)), 1000);
     return () => window.clearInterval(timer);
-  }, []);
-  const label = compact ? "Building your race briefing…" : BRIEF_STEPS[step];
+  }, [steps.length]);
+  const label = compact ? compactLabel || steps[steps.length - 1] || "Building your race briefing…" : steps[step] || BRIEF_STEPS[0];
   return (
     <div
       ref={waitRef}

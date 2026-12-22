@@ -99,11 +99,16 @@ export type RaceBrief = {
   pending: string;
 };
 
+export type AiFact = { label: string; value: string; source: string };
+
 export type AiResult = {
   title: string;
   summary: string;
   sections: { label: string; body: string }[];
   bullets: string[];
+  highlights: string[];
+  facts: AiFact[];
+  sources: string[];
   lines: AiLine[];
   warnings: string[];
   matches: StallionMatch[];
@@ -142,9 +147,18 @@ export function paymentRequired(error: unknown): boolean {
   return code === "PAYMENT_METHOD_REQUIRED";
 }
 
+function errorCode(error: unknown): string {
+  const err = httpError(error);
+  if (!err) return "";
+  return String(err.code ?? err.details?.code ?? "").trim().toLowerCase();
+}
+
+/** A workflow route is absent. A 404 for a missing horse or another real miss is not this. */
 export function isMissingRoute(error: unknown): boolean {
-  const status = httpError(error)?.status;
-  return status === 404 || status === 501;
+  const err = httpError(error);
+  if (!err) return false;
+  if (err.status === 501) return true;
+  return errorCode(error) === "route_not_found";
 }
 
 /** The feature route is absent or not serving yet. One quiet check is enough. */
@@ -405,6 +419,24 @@ export function parseResult(value: unknown): AiResult | null {
       if (line && !bullets.includes(line)) bullets.push(line);
     }
   }
+  const highlights = stringList(obj.highlights);
+  const facts: AiFact[] = [];
+  const rawFacts = obj.facts ?? obj.publicFacts ?? obj.public_facts;
+  if (Array.isArray(rawFacts)) {
+    for (const row of rawFacts) {
+      const item = record(row);
+      if (!item) continue;
+      const label = humanizeAiLabel(text(item.label ?? item.field ?? item.name));
+      const value = text(item.value ?? item.text ?? item.fact);
+      const source = text(item.source ?? item.from ?? item.origin);
+      if (!label && !value) continue;
+      facts.push({ label: label || "Fact", value, source });
+    }
+  }
+  const sources = stringList(obj.sources);
+  for (const fact of facts) {
+    if (fact.source && !sources.includes(fact.source)) sources.push(fact.source);
+  }
   const lines: AiLine[] = [];
   const rawLines = obj.lines ?? obj.items;
   if (Array.isArray(rawLines)) {
@@ -433,9 +465,9 @@ export function parseResult(value: unknown): AiResult | null {
   const race = parseRace(obj) ?? parseRace(root);
   const briefing = parseStructuredBriefing(root);
   const usage = parseUsage(root.usage ?? obj.usage);
-  if (!title && !summary && !sections.length && !bullets.length && !lines.length && !warnings.length && !matches.length && !actions.length && !race && !briefing?.structured) return null;
+  if (!title && !summary && !sections.length && !bullets.length && !highlights.length && !facts.length && !lines.length && !warnings.length && !matches.length && !actions.length && !race && !briefing?.structured) return null;
   const factsOnly = root.factsOnly === true || obj.factsOnly === true || root.facts_only === true || obj.facts_only === true || briefing?.factsOnly === true;
-  return { title, summary, sections, bullets, lines, warnings, matches, actions, race, briefing, usage, factsOnly };
+  return { title, summary, sections, bullets, highlights, facts, sources, lines, warnings, matches, actions, race, briefing, usage, factsOnly };
 }
 
 /** A race briefing must show a draft, not an empty card with only the disclosure. */
@@ -451,6 +483,9 @@ export function resultText(result: AiResult): string {
     result.title,
     result.summary,
     ...result.sections.map((section) => (section.label ? `${section.label}\n${section.body}` : section.body)),
+    ...result.highlights,
+    ...result.facts.map((fact) => [fact.label, fact.value, fact.source].filter(Boolean).join(" · ")),
+    ...result.sources,
     ...result.bullets,
     ...result.matches.map((match) => [match.name, match.farm, match.studFee, match.fitScore, ...match.reasoning].filter(Boolean).join(" · ")),
     ...result.lines.map((line) => [line.description, line.quantity ? `qty ${line.quantity}` : "", line.price ? `$${line.price}` : ""].filter(Boolean).join(" · ")),

@@ -1,4 +1,4 @@
-import { ApiError, api } from "../api";
+import { ApiError, api, apiRaw } from "../api";
 import {
   billingHref,
   boardQuery,
@@ -25,6 +25,7 @@ import {
   type WatchItem,
 } from "./parse";
 import { parseWeeklyPicks, rankBoardPicks, type WeeklyPicks } from "./picks";
+import { raceEntriesQuery, type RaceEntriesQuery } from "./raceEntries";
 import {
   DEFAULT_SCOUT_RULES,
   normalizeScoutRules,
@@ -71,7 +72,8 @@ async function existingVirtualId(entry: ClaimEntry): Promise<string> {
 }
 
 export const claimApi = {
-  status: async (): Promise<ClaimStatus | null> => parseStatus(await api.get<unknown>("/api/claim-game/status", { background: true })),
+  status: async (signal?: AbortSignal): Promise<ClaimStatus | null> =>
+    parseStatus(await api.get<unknown>("/api/claim-game/status", { background: true, signal })),
   consent: async (consentVersion = ""): Promise<ClaimStatus | null> =>
     parseStatus(await api.post<unknown>("/api/claim-game/consent", consentVersion ? { accepted: true, consentVersion } : { accepted: true })),
   reports: async () => {
@@ -87,13 +89,17 @@ export const claimApi = {
     const query = boardQuery(filters, reportId, page);
     return parseBoard(await api.get<unknown>(query ? `/api/claim-game/board?${query}` : "/api/claim-game/board"));
   },
+  /** One page of the 14-day race window. Never walks days=60 across a page loop. */
+  raceEntries: async (query: RaceEntriesQuery, signal?: AbortSignal): Promise<ClaimBoard | null> =>
+    parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal })),
   /** Weekly picks. Optional scout rules ride as query params when customized. */
-  picks: async (limit = 20, rules: ScoutRules = DEFAULT_SCOUT_RULES): Promise<WeeklyPicks | null> => {
+  picks: async (limit = 20, rules: ScoutRules = DEFAULT_SCOUT_RULES, signal?: AbortSignal): Promise<WeeklyPicks | null> => {
     const query = rulesQuery(rules, limit);
     let parsed: WeeklyPicks | null = null;
     try {
-      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`), parseEntry);
+      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`, { signal }), parseEntry);
     } catch (error) {
+      if (signal?.aborted) throw error;
       if (!isMissingRoute(error)) throw error;
     }
     const hasServerMatch = Boolean(
@@ -103,7 +109,7 @@ export const claimApi = {
     let pool = parsed?.pool ?? [];
     if (!parsed || needsPool) {
       try {
-        const board = parseBoard(await api.get<unknown>("/api/claim-game/board?limit=60&offset=0"));
+        const board = parseBoard(await api.get<unknown>("/api/claim-game/board?limit=60&offset=0", { signal }));
         if (board) {
           const ranked = rankBoardPicks(board, 60);
           pool = ranked;
@@ -126,6 +132,7 @@ export const claimApi = {
           }
         }
       } catch (error) {
+        if (signal?.aborted) throw error;
         if (!parsed) throw error;
       }
     }
@@ -169,7 +176,16 @@ export const claimApi = {
   addWatch: async (body: Record<string, unknown>): Promise<WatchItem | null> => parseWatchItem(await api.post<unknown>("/api/claim-game/watchlist", body)),
   patchWatch: async (id: string, body: Record<string, unknown>): Promise<WatchItem | null> =>
     parseWatchItem(await api.patch<unknown>(`/api/claim-game/watchlist/${encodeURIComponent(id)}`, body)),
-  removeWatch: (id: string) => api.delete<unknown>(`/api/claim-game/watchlist/${encodeURIComponent(id)}`),
+  removeWatch: async (id: string) => {
+    const response = await apiRaw(`/api/claim-game/watchlist/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const text = await response.text();
+    if (!text.trim()) return null;
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return null;
+    }
+  },
   virtualList: async (): Promise<TrackedHorse[] | null> => parseVirtualList(await api.get<unknown>("/api/my-racing/virtual")),
   track: async (entry: ClaimEntry): Promise<{ id: string; alertsOn: boolean }> => {
     const body = virtualAddBody(entry);

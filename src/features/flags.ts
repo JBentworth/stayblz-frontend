@@ -61,6 +61,18 @@ export type FeatureFlags = {
   entriesAhead: boolean;
   /** Stored Stayblz Data Results archive. On only when /api/features sends resultsArchive true. A missing key stays off. */
   resultsArchive: boolean;
+  /** Alert settings, deep-link prompts, and open tracking. On when /api/features says alertSettings, or VITE_FLAG_ALERT_SETTINGS is on. */
+  alertSettings: boolean;
+  /** Readable auction hip detail. On when /api/features says auctionCatalogReadable, or VITE_FLAG_AUCTION_CATALOG_READABLE is on. */
+  auctionCatalogReadable: boolean;
+  /** Readable auction hip list. Off unless /api/features says auctionListReadable, or VITE_FLAG_AUCTION_LIST_READABLE is on. */
+  auctionListReadable: boolean;
+  /** Gemini hip analysis extras. On when /api/features says hipAnalysisGemini, or VITE_FLAG_HIP_ANALYSIS_GEMINI is on. */
+  hipAnalysisGemini: boolean;
+  /** December 2026 phone usability fixes. Off unless /api/features says uxPolish1222, or VITE_FLAG_UX_POLISH_1222 is on. */
+  uxPolish1222: boolean;
+  /** Analyze Hip paywall and price test. Off unless /api/features says hipAiPaywall, or VITE_FLAG_HIP_AI_PAYWALL is on. */
+  hipAiPaywall: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -97,6 +109,12 @@ const OFF: FeatureFlags = {
   claimGameTrackTrainers: false,
   entriesAhead: false,
   resultsArchive: false,
+  alertSettings: false,
+  auctionCatalogReadable: false,
+  auctionListReadable: false,
+  hipAnalysisGemini: false,
+  uxPolish1222: false,
+  hipAiPaywall: false,
 };
 
 function flagOn(value: unknown) {
@@ -165,7 +183,49 @@ function readFlags(body: unknown): FeatureFlags {
     source.NOMINATIONS_BULK_VERIFY === "on";
   next.nominationsHub = source.nominationsHub === true || source.FEATURE_NOMINATIONS_HUB === "on";
   next.nominationMail = source.nominationMail === true;
+  next.alertSettings = flagOn(source.alertSettings) || viteAlertSettingsOn();
+  next.auctionCatalogReadable = flagOn(source.auctionCatalogReadable) || viteAuctionCatalogReadableOn();
+  next.auctionListReadable = flagOn(source.auctionListReadable) || viteAuctionListReadableOn();
+  next.hipAnalysisGemini = flagOn(source.hipAnalysisGemini) || viteHipAnalysisGeminiOn();
+  next.uxPolish1222 = flagOn(source.uxPolish1222) || viteUxPolish1222On();
+  next.hipAiPaywall = flagOn(source.hipAiPaywall) || viteHipAiPaywallOn();
   return next;
+}
+
+/** Local or preview switch. A missing value stays off, same as the other flags. */
+function viteAlertSettingsOn() {
+  const raw = String(import.meta.env.VITE_FLAG_ALERT_SETTINGS ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Local or preview switch for the readable auction catalog. A missing value stays off. */
+function viteAuctionCatalogReadableOn() {
+  const raw = String(import.meta.env.VITE_FLAG_AUCTION_CATALOG_READABLE ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Local or preview switch for the readable auction hip list. A missing value stays off. */
+function viteAuctionListReadableOn() {
+  const raw = String(import.meta.env.VITE_FLAG_AUCTION_LIST_READABLE ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Local or preview switch for Gemini hip analysis. A missing value stays off. */
+function viteHipAnalysisGeminiOn() {
+  const raw = String(import.meta.env.VITE_FLAG_HIP_ANALYSIS_GEMINI ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Preview switch for the December 2026 phone usability fixes. A missing value stays off. */
+function viteUxPolish1222On() {
+  const raw = String(import.meta.env.VITE_FLAG_UX_POLISH_1222 ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Preview switch for the Analyze Hip paywall. A missing value stays off. */
+function viteHipAiPaywallOn() {
+  const raw = String(import.meta.env.VITE_FLAG_HIP_AI_PAYWALL ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
 }
 
 /** One request for the whole app. Later callers share the same result. A failed request is not stored. */
@@ -182,7 +242,7 @@ export function loadFeatures(): Promise<FeatureFlags> {
         alertsOnServer = false;
         failed = true;
         pending = null;
-        return { ...OFF };
+        return { ...OFF, alertSettings: viteAlertSettingsOn(), auctionCatalogReadable: viteAuctionCatalogReadableOn(), auctionListReadable: viteAuctionListReadableOn(), hipAnalysisGemini: viteHipAnalysisGeminiOn(), uxPolish1222: viteUxPolish1222On(), hipAiPaywall: viteHipAiPaywallOn() };
       });
   }
   return pending;

@@ -1,5 +1,21 @@
 # Rollback
 
+## Administration Accounts search and delete
+
+Added 2026-12-22. `/administration` shows Accounts to admin and superadmin, with name or email search, Suspend / Restore, and a permanent Delete confirmation. There is no frontend schema. To take it down, revert this pull request.
+
+## Analyze Hip paywall
+
+Added 2026-12-22. The paywall stays off unless `/api/features` sends `hipAiPaywall` or `VITE_FLAG_HIP_AI_PAYWALL` is on. Leave the flag off to keep Analyze Hip open. Every user sees the same pack and monthly prices. There is no frontend schema.
+
+## Gemini hip analysis panel
+
+Added 2026-12-22. Analyze Hip with AI can show family sales, a short estimated-value range, confidence, and source links when `/api/features` sends `hipAnalysisGemini` or `VITE_FLAG_HIP_ANALYSIS_GEMINI` is on. Loading uses the Stayblz crest ring pill. Leave the flag off to keep the earlier five-section panel. There is no schema.
+
+## Listing writer, public facts, and horse catalog search
+
+Added 2026-12-21 on top of main `3f7dd19906bc7d34a001c4539e6d94ba603600a5`. Listing & Syndicate Writer shows highlights, public facts, Copy, and Not checked. A missing horse is no longer treated as a missing workflow. Horse owners can fill blank public facts. Horse catalog search sends breed. There is no schema. To take it down, revert this pull request. Main before this update is `3f7dd19906bc7d34a001c4539e6d94ba603600a5`.
+
 ## Stayblz Data Results archive
 
 Added 2026-12-21 on top of main `0784d4cbd0984207ed7cc629e13344a31dd850de`. `/stayblz-data` has an Entries | Results switch. Entries keeps the Meetings list from main. Results lists every track for the latest days and opens a track chart. The stored archive view turns on only when `/api/features` sends `resultsArchive` true, which the API sets only if `FEATURE_RESULTS_ARCHIVE` is exactly `on`. A missing flag keeps Results on FormFav meetings. There is no schema. To take it down, revert this pull request. Main before this update is `0784d4cbd0984207ed7cc629e13344a31dd850de`.

@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { api } from "../api";
+import { isInvalidPersonName, personNameApiMessage, validateRealPersonName } from "../realPersonName";
 import AvatarFace from "../components/account/AvatarFace";
 import { removeAvatar, uploadAvatar, useAvatar } from "../components/account/avatars";
 import { useConfirm } from "../components/ui/Confirm";
@@ -49,6 +50,7 @@ export default function Profile() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [nameError, setNameError] = useState("");
   // The superadmin identity is fixed on the server; the form is shown read-only.
   const locked = user?.platformRole === "superadmin";
 
@@ -125,7 +127,7 @@ export default function Profile() {
     communityRoles.some((r, i) => r !== saved.communityRoles[i]);
 
   const checks = [
-    { label: "Name", done: !!firstName.trim() && !!lastName.trim() },
+    { label: "Name", done: !validateRealPersonName(firstName, lastName) },
     { label: "Country", done: !!country },
     { label: "Town or city", done: !!city.trim() },
     { label: "Racing role", done: !!racingRole },
@@ -155,15 +157,24 @@ export default function Profile() {
     setOrganisation(saved.organisation);
     setBio(saved.bio);
     setError("");
+    setNameError("");
     setNotice("");
   }
 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy || locked) return;
+    const nameProblem = validateRealPersonName(firstName, lastName);
+    if (nameProblem) {
+      setNameError(nameProblem);
+      setError("");
+      setNotice("");
+      return;
+    }
     setBusy(true);
     setNotice("");
     setError("");
+    setNameError("");
     try {
       const result = await api.patch<{ user: User }>("/api/auth/profile", {
         firstName,
@@ -178,7 +189,13 @@ export default function Profile() {
       acceptUser(result.user);
       setNotice("Profile saved.");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Profile could not be saved.");
+      const message = personNameApiMessage(reason, "Profile could not be saved.");
+      if (isInvalidPersonName(reason)) {
+        setNameError(message);
+        setError("");
+      } else {
+        setError(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -214,12 +231,39 @@ export default function Profile() {
             <div className="pf-grid">
               <label className="pf-field">
                 <span className="pf-label">First name <em aria-hidden="true">*</em></span>
-                <input autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={60} required />
+                <input
+                  autoComplete="given-name"
+                  value={firstName}
+                  onChange={(e) => {
+                    setFirstName(e.target.value);
+                    if (nameError) setNameError("");
+                  }}
+                  maxLength={60}
+                  required
+                  aria-invalid={!!nameError || undefined}
+                  aria-describedby={nameError ? "pf-name-error" : undefined}
+                />
               </label>
               <label className="pf-field">
                 <span className="pf-label">Last name <em aria-hidden="true">*</em></span>
-                <input autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={60} required />
+                <input
+                  autoComplete="family-name"
+                  value={lastName}
+                  onChange={(e) => {
+                    setLastName(e.target.value);
+                    if (nameError) setNameError("");
+                  }}
+                  maxLength={60}
+                  required
+                  aria-invalid={!!nameError || undefined}
+                  aria-describedby={nameError ? "pf-name-error" : undefined}
+                />
               </label>
+              {nameError && (
+                <p className="pf-name-error" id="pf-name-error" role="alert">
+                  {nameError}
+                </p>
+              )}
               <label className="pf-field">
                 <span className="pf-label">Country <em aria-hidden="true">*</em></span>
                 <select autoComplete="country" value={country} onChange={(e) => setCountry(e.target.value)} required>

@@ -14,6 +14,7 @@ import { canUse } from "./components/account/roles";
 import StatusPage from "./components/status/StatusPage";
 import { UpdatesProvider } from "./components/updates/UpdatesContext";
 import { NotificationsProvider } from "./notifications/NotificationsContext";
+import { HorseAlertLink, HorsesAlertLink, MemberAlertLink, MembersAlertLink, StayblzTvLiveLink } from "./alerts/AlertDeepLinks";
 import { isAppPath } from "./appPaths";
 import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
 import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
@@ -55,6 +56,7 @@ const PublicHorse = page(() => import("./pages/PublicHorse"));
 const AccountSecurity = page(() => import("./pages/account/AccountSecurity"));
 const AccountPreferences = page(() => import("./pages/account/AccountPreferences"));
 const AccountNotifications = page(() => import("./pages/account/AccountNotifications"));
+const AlertSettingsPage = page(() => import("./alerts/AlertSettingsPage"));
 const Paddock = page(() => import("./pages/Paddock"));
 const GuestPaddock = page(() => import("./pages/Paddock").then((m) => ({ default: m.GuestPaddock })));
 const Stallions = page(() => import("./pages/Stallions"));
@@ -89,6 +91,8 @@ const SaleCatalogRoute = page(() => import("./components/auction/SaleCatalogPage
 const CatalogLookupRoute = page(() => import("./components/auction/CatalogLookupPage"));
 const StayblzCatalogRoute = page(() => import("./components/auction/StayblzCatalogView"));
 const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
+const HipAiPaywallAdmin = page(() => import("./pages/admin/HipAiPaywallAdmin"));
+const AccountPayment = page(() => import("./pages/account/AccountPayment"));
 const MySchedule = page(() => import("./nominations/MySchedule"));
 const NominationsCalendar = page(() => import("./nominations/CalendarPage"));
 const NominationRace = page(() => import("./nominations/RaceSheet"));
@@ -277,8 +281,15 @@ export default function App() {
         <Route path="/account" element={<Profile />} />
         <Route path="/account/security" element={<AccountSecurity />} />
         <Route path="/account/preferences" element={<AccountPreferences />} />
+        <Route path="/account/payment" element={<AccountPayment />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
+        <Route path="/settings/notifications" element={<AlertSettingsPage />} />
         <Route path="/notifications" element={<Navigate to="/account/notifications" replace />} />
+        <Route path="/horses" element={<HorsesAlertLink />} />
+        <Route path="/horses/:id" element={<HorseAlertLink />} />
+        <Route path="/members" element={<MembersAlertLink />} />
+        <Route path="/members/:id" element={<MemberAlertLink />} />
+        <Route path="/stayblz-tv/live/:videoId" element={<StayblzTvLiveLink />} />
         <Route path="/account/horses" element={<MyHorses />} />
         <Route path="/nominations" element={<NominationsOn><MySchedule /></NominationsOn>} />
         <Route path="/nominations/tracks/:slug" element={<NominationsOn><NominationTrack /></NominationsOn>} />
@@ -459,6 +470,7 @@ export default function App() {
             <Route path="/admin/racing/days/:id" element={<RaceDayEditor />} />
             <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
             <Route path="/admin/auction" element={canUse(user, "superadmin") ? <AuctionAdmin /> : <StatusPage kind="not-found" />} />
+            <Route path="/admin/hip-ai-paywall" element={<HipAiPaywallAdmin />} />
             <Route path="/admin/nominations" element={<NominationsOn><NominationsAdmin /></NominationsOn>} />
             <Route path="/admin/nominations/forms/:raceId" element={<PayOn><NominationFormEditor /></PayOn>} />
           </>
