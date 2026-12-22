@@ -13,6 +13,8 @@ import { horseShareLine, horseShareUrl, previewFromHorse, type HorseSharePreview
 import { recordHorseShare } from "../../share/recordHorseShare";
 import type { ShareNetwork } from "../../share/links";
 import { INVITE_BLURB, copyText, onboardingInviteUrl } from "./onboarding";
+import { noteFollow } from "../../alerts/alertContract";
+import { offerPushPrompt } from "../../alerts/alertPrompt";
 
 const SHARE_CAMPAIGN = "onboarding_share";
 const personal = virtualApi(api, "/api/my-racing/virtual");
@@ -335,6 +337,8 @@ export function FollowHorseSheet({ onClose, onFollowed }: { onClose: () => void;
       setDone((current) => new Set(current).add(key));
       setNote(`Following ${row.name}.`);
       onFollowed();
+      noteFollow();
+      offerPushPrompt({ reason: "follow", horseName: row.name });
     } catch (reason) {
       if (reason instanceof ApiError && reason.code === "already_added") {
         setDone((current) => new Set(current).add(key));
@@ -482,6 +486,7 @@ export function AlertsSheet({ onClose, onEnabled }: { onClose: () => void; onEna
     try {
       const answer = await n.enable();
       onEnabled(answer === "granted" ? "push" : "bell");
+      offerPushPrompt({ reason: "getting-started" });
       setNote(saved
         ? answer === "granted"
           ? "Alerts are on for this browser."

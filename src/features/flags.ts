@@ -66,6 +66,8 @@ export type FeatureFlags = {
    * Preview and a missing key stay on so the layout can be rolled back without a backend change.
    */
   dashboardCleanup: boolean;
+  /** Alert settings, deep-link prompts, and open tracking. On when /api/features says alertSettings, or VITE_FLAG_ALERT_SETTINGS is on. */
+  alertSettings: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -103,6 +105,7 @@ const OFF: FeatureFlags = {
   entriesAhead: false,
   resultsArchive: false,
   dashboardCleanup: true,
+  alertSettings: false,
 };
 
 function flagOn(value: unknown) {
@@ -172,7 +175,14 @@ function readFlags(body: unknown): FeatureFlags {
   next.nominationsHub = source.nominationsHub === true || source.FEATURE_NOMINATIONS_HUB === "on";
   next.nominationMail = source.nominationMail === true;
   next.dashboardCleanup = !(source.dashboardCleanup === false || source.dashboardCleanup === "off");
+  next.alertSettings = flagOn(source.alertSettings) || viteAlertSettingsOn();
   return next;
+}
+
+/** Local or preview switch. A missing value stays off, same as the other flags. */
+function viteAlertSettingsOn() {
+  const raw = String(import.meta.env.VITE_FLAG_ALERT_SETTINGS ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
 }
 
 /** One request for the whole app. Later callers share the same result. A failed request is not stored. */
@@ -189,7 +199,7 @@ export function loadFeatures(): Promise<FeatureFlags> {
         alertsOnServer = false;
         failed = true;
         pending = null;
-        return { ...OFF };
+        return { ...OFF, alertSettings: viteAlertSettingsOn() };
       });
   }
   return pending;
