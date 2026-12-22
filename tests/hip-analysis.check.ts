@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { textFromPdfContent } from "../src/components/auction/catalogPageText.ts";
 import { displayFact } from "../src/components/auction/format.ts";
 import {
+  formatDamNotes,
   hipAnalysisFallbackPrompt,
   hipAnalysisPayload,
   hipAnalysisRouteMissing,
@@ -145,6 +146,30 @@ test("fallback prompt asks for the five sections and stays within the copilot li
   assert.match(prompt, /Pedigree Page Rundown/);
   assert.match(prompt, /Estimated Value & Why/);
   assert.match(prompt, /catalogPageText/);
+});
+
+test("dam notes keep one 1st dam label when the text already starts with it", () => {
+  assert.equal(formatDamNotes("1st dam: 1st dam BH INXS SI 108. 2nd dam Sample Second."), "1st dam BH INXS SI 108. 2nd dam Sample Second.");
+  assert.equal(formatDamNotes("1st dam BH INXS SI 108."), "1st dam BH INXS SI 108.");
+  const doubled = parseHipAnalysis({
+    pedigreePageRundown: "Yearling.",
+    dams: "1st dam: 1st dam BH INXS SI 108. 2nd dam: 2nd dam Sample Second.",
+  });
+  assert.ok(doubled);
+  assert.equal(doubled.dams, "1st dam BH INXS SI 108. 2nd dam Sample Second.");
+  const structured = parseHipAnalysis({
+    pedigreePageRundown: "Yearling.",
+    dams: { firstDam: "1st dam BH INXS SI 108", secondDam: "Sample Second" },
+  });
+  assert.ok(structured);
+  assert.equal(structured.dams, "1st dam BH INXS SI 108 2nd dam: Sample Second");
+  const bare = parseHipAnalysis({
+    pedigreePageRundown: "Yearling.",
+    firstDam: "BH INXS SI 108",
+    secondDam: "Sample Second",
+  });
+  assert.ok(bare);
+  assert.equal(bare.dams, "1st dam: BH INXS SI 108 2nd dam: Sample Second");
 });
 
 test("a missing hip-analysis route falls back, including the current workflow 400", () => {

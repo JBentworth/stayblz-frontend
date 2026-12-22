@@ -97,6 +97,41 @@ function stringList(value: unknown): string[] {
   return lines;
 }
 
+const FIRST_DAM_LABEL = /^(?:1st dam|first dam)\b/i;
+const SECOND_DAM_LABEL = /^(?:2nd dam|second dam)\b/i;
+
+/** Drop a repeated dam label, including "1st dam: 1st dam BH INXS". */
+export function formatDamNotes(value: string): string {
+  let text = value.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  text = text.replace(/^(?:(?:1st dam|first dam)\s*:?\s*)+(?=(?:1st dam|first dam)\b)/i, "");
+  text = text.replace(/\b(?:(?:2nd dam|second dam)\s*:?\s*)+(?=(?:2nd dam|second dam)\b)/gi, "");
+  return text.trim();
+}
+
+function labeledDam(label: "1st dam" | "2nd dam", value: string): string {
+  const body = formatDamNotes(value);
+  if (!body) return "";
+  const already = label === "1st dam" ? FIRST_DAM_LABEL : SECOND_DAM_LABEL;
+  return already.test(body) ? body : `${label}: ${body}`;
+}
+
+function damsFromBag(bag: Record<string, unknown>): string {
+  const direct =
+    firstText(bag, ["dams", "firstAndSecondDam", "first_and_second_dam", "damNotes", "femaleFamily"]) ||
+    "";
+  if (direct) return formatDamNotes(direct);
+  const nested = record(bag.dams) ?? record(bag.firstAndSecondDam) ?? record(bag.first_and_second_dam);
+  if (!nested) {
+    const first = text(bag.firstDam ?? bag.first_dam ?? bag.damNotes);
+    const second = text(bag.secondDam ?? bag.second_dam);
+    return formatDamNotes([labeledDam("1st dam", first), labeledDam("2nd dam", second)].filter(Boolean).join(" "));
+  }
+  const first = text(nested.firstDam ?? nested.first_dam ?? nested.dam ?? nested.first);
+  const second = text(nested.secondDam ?? nested.second_dam ?? nested.second);
+  return formatDamNotes([labeledDam("1st dam", first), labeledDam("2nd dam", second)].filter(Boolean).join(" "));
+}
+
 function firstText(bag: Record<string, unknown>, keys: string[]): string {
   for (const key of keys) {
     const value = bag[key];
@@ -202,9 +237,9 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
     headingSlice(prose, ["sire & stallion fee", "sire and stallion fee", "stallion fee"], ["1st dam", "first dam", "estimated value"]);
 
   const dams =
-    firstText(bag, ["dams", "firstAndSecondDam", "first_and_second_dam", "damNotes", "femaleFamily"]) ||
-    sectionBody(sections, ["1st dam", "first dam", "2nd dam", "second dam"]) ||
-    headingSlice(prose, ["1st dam & 2nd dam", "1st dam and 2nd dam", "first dam"], ["estimated value"]);
+    damsFromBag(bag) ||
+    formatDamNotes(sectionBody(sections, ["1st dam", "first dam", "2nd dam", "second dam"])) ||
+    formatDamNotes(headingSlice(prose, ["1st dam & 2nd dam", "1st dam and 2nd dam", "first dam"], ["estimated value"]));
 
   const valueBlock =
     firstText(bag, ["estimatedValue", "estimated_value", "valueRange", "value", "estimate"]) ||
