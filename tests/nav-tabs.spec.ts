@@ -165,6 +165,135 @@ test("a page inside the stable workspace keeps its group open", async ({ page })
   await expect(nav.getByRole("link", { name: "Inventory", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
+async function mockCommunity(page: Page) {
+  await mockMember(page);
+  await page.route((url) => url.pathname.startsWith("/api/community/"), (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/community/me") {
+      return route.fulfill({
+        json: {
+          person: {
+            id: "member",
+            name: "Racing Member",
+            headline: "Owner",
+            me: true,
+            horses: 1,
+            starts: 0,
+            wins: 0,
+            earningsCents: 0,
+            followers: 0,
+            followingCount: 0,
+            posts: 0,
+            isFollowing: false,
+            followsYou: false,
+            inventoryOpen: true,
+            lastActive: null,
+            joinedAt: null,
+          },
+          settings: {},
+        },
+      });
+    }
+    if (path === "/api/community/people/member/horses") return route.fulfill({ json: { horses: [], restricted: false } });
+    if (path === "/api/community/people") {
+      return route.fulfill({
+        json: {
+          people: [
+            {
+              id: "alex",
+              name: "Alex Trainer",
+              headline: "Trainer",
+              me: false,
+              horses: 2,
+              starts: 4,
+              wins: 1,
+              earningsCents: 120000,
+              followers: 3,
+              followingCount: 1,
+              posts: 2,
+              isFollowing: false,
+              followsYou: false,
+              inventoryOpen: true,
+              lastActive: null,
+              joinedAt: null,
+            },
+          ],
+          page: 1,
+          hasNext: false,
+        },
+      });
+    }
+    if (path === "/api/community/feed" || path === "/api/community/feed/new") {
+      return route.fulfill({ json: path.endsWith("/new") ? { count: 0 } : { posts: [], next: null } });
+    }
+    return route.fulfill({ json: {} });
+  });
+}
+
+const noSideScroll = async (page: Page) => {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+};
+
+test("Members sits under Feeds and opens the directory from the sidebar", async ({ page }) => {
+  await mockCommunity(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/dashboard");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const feeds = nav.getByRole("link", { name: "Feeds", exact: true });
+  const members = nav.getByRole("link", { name: "Members", exact: true });
+  await expect(members).toBeVisible();
+  await expect(members).toHaveAttribute("href", "/community?tab=members");
+  const community = await nav.locator("a:visible").evaluateAll((all) =>
+    all.map((a) => a.getAttribute("aria-label") || a.textContent?.trim()).filter((name) => name === "Feeds" || name === "Members" || name === "Stayblz Chat"),
+  );
+  expect(community).toEqual(["Feeds", "Members", "Stayblz Chat"]);
+  await members.click();
+  await expect(page).toHaveURL(/\/community\?tab=members$/);
+  await expect(page.getByRole("region", { name: "Members" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search members" })).toBeVisible();
+  await expect(page.getByText("Alex Trainer")).toBeVisible();
+  await expect(members).toHaveAttribute("aria-current", "page");
+  await expect(feeds).not.toHaveAttribute("aria-current", "page");
+  await noSideScroll(page);
+  await page.getByRole("navigation", { name: "Community sections" }).getByRole("button", { name: "Feed" }).click();
+  await expect(page).toHaveURL(/\/community$/);
+  await expect(feeds).toHaveAttribute("aria-current", "page");
+  await expect(members).not.toHaveAttribute("aria-current", "page");
+  await feeds.click();
+  await expect(feeds).toHaveAttribute("aria-current", "page");
+});
+
+test("the phone menu Members link opens the directory", async ({ page }) => {
+  await mockCommunity(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const menu = page.getByRole("dialog", { name: "Navigation" });
+  await expect(menu.getByRole("link", { name: "Members", exact: true })).toBeVisible();
+  await menu.getByRole("link", { name: "Members", exact: true }).click();
+  await expect(page).toHaveURL(/\/community\?tab=members$/);
+  await expect(page.getByRole("region", { name: "Members" })).toBeVisible();
+  await expect(page.getByText("Alex Trainer")).toBeVisible();
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const openMenu = page.getByRole("dialog", { name: "Navigation" });
+  await expect(openMenu.getByRole("link", { name: "Members", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(openMenu.getByRole("link", { name: "Feeds", exact: true })).not.toHaveAttribute("aria-current", "page");
+  await noSideScroll(page);
+});
+
+test("the collapsed sidebar keeps the Members link", async ({ page }) => {
+  await mockCommunity(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/community?tab=members");
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  const members = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Members", exact: true });
+  await expect(members).toBeVisible();
+  await expect(members).toHaveAttribute("aria-current", "page");
+  await members.click();
+  await expect(page).toHaveURL(/\/community\?tab=members$/);
+});
+
 for (const theme of ["light", "dark"]) {
   test(`Create or join a stable can be read in the ${theme} theme`, async ({ page }) => {
     await mockMember(page);
