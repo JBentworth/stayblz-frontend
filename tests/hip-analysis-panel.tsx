@@ -36,10 +36,21 @@ const result = parseHipAnalysis({
 });
 
 const theme = new URLSearchParams(location.search).get("theme") === "light" ? "light" : "dark";
+const running = new URLSearchParams(location.search).get("running") === "1";
 document.documentElement.setAttribute("data-theme", theme);
+const shown = running
+  ? parseHipAnalysis({
+      source: "gemini",
+      jobId: "job-phone",
+      jobStatus: "running",
+      pendingSections: ["raceRecord", "dams", "familySales", "estimatedValue"],
+      pedigreeRundown: "Hip 6 by Jackie's Warrior out of Heavenly Tap.",
+      sireAndFee: "Jackie's Warrior stands with a stud fee of $25,000 on file in Stayblz.",
+    })
+  : result;
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <div className="gx-layer" data-theme={theme} style={{ padding: 12, background: "var(--gx-bg-solid)", minHeight: "100vh" }}>
-    <HipAnalysisPanel busy={false} error="" pending="" locked={false} result={result} geminiUi onRetry={() => undefined} />
+    <HipAnalysisPanel busy={running} error="" pending="" locked={false} result={shown} geminiUi onRetry={() => undefined} />
   </div>,
 );
