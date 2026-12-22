@@ -365,8 +365,7 @@ function ChartLink({ race, labeled = false }: { race: HorseHistoryRace; labeled?
     <a
       className={`ph-rh-icon${labeled ? " is-label" : ""}`}
       href={race.chartUrl}
-      target="_blank"
-      rel="noopener noreferrer"
+      target="_blank" rel="noopener noreferrer"
       aria-label={`Chart for ${race.track || "race"}${race.raceNumber != null ? ` race ${race.raceNumber}` : ""}`}
     >
       <ChartIcon />
@@ -405,8 +404,7 @@ function VideoAction({
       <a
         className={`ph-rh-icon${compact ? "" : " is-label"}`}
         href={race.replayUrl}
-        target="_blank"
-        rel="noopener noreferrer"
+        target="_blank" rel="noopener noreferrer"
         aria-label={`Replay for ${race.track || "race"}${race.raceNumber != null ? ` race ${race.raceNumber}` : ""}`}
       >
         <PlayIcon />
