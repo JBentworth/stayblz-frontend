@@ -49,14 +49,14 @@ async function mock(page: Page, polish: boolean) {
   });
 }
 
-test("polish shows the real entry name and keeps the AI pill off the last rows", async ({ page }) => {
+test("polish shows the stored entry name and keeps the AI pill off the last rows", async ({ page }) => {
   await mock(page, true);
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/dashboard");
     const entries = page.locator(".gd-spot-card").filter({ hasText: "Your entries" });
-    await expect(entries.getByText("Daybreak")).toBeVisible();
-    await expect(entries.getByText("Xs Nme")).toHaveCount(0);
+    await expect(entries.getByText("Xs Nme", { exact: true })).toBeVisible();
+    await expect(entries.getByText("Daybreak")).toHaveCount(0);
     await expect(page.locator(".gd-stage .gd-kicker").filter({ hasText: "Horse owner" })).toHaveText("Horse owner");
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const clear = await page.evaluate(() => {
@@ -82,8 +82,27 @@ test("polish adds a direct Alert settings link and a bell gear", async ({ page }
   await expect(page.getByRole("heading", { name: "Alert settings" })).toBeVisible();
 });
 
-test("the placeholder name stays until the polish flag is on", async ({ page }) => {
-  await mock(page, false);
+test("an empty entry name is hidden when polish is on", async ({ page }) => {
+  await mock(page, true);
+  await page.route("**/api/my-racing/race-watch", (route) =>
+    route.fulfill({
+      json: {
+        building: false,
+        updatedAt: null,
+        horses: [{
+          key: "race:gallops|blank",
+          name: "",
+          linked: true,
+          raceData: { name: "Daybreak", code: "gallops" },
+          coverImageId: null,
+          lists: [{ kind: "owned", id: "owned-1", role: "lead" }],
+          race: { starts: 1, wins: 0, places: 0, trainer: null, jockey: null, lastStart: null, recent: [], nextEntry: { date: "2026-12-22", track: "Keeneland", slug: "keeneland", country: "us", code: "gallops", timezone: "America/New_York", raceNumber: 4, startTime: null } },
+        }],
+      },
+    }),
+  );
   await page.goto("/dashboard");
-  await expect(page.locator(".gd-spot-card").filter({ hasText: "Your entries" }).getByText("Xs Nme")).toBeVisible();
+  const entries = page.locator(".gd-spot-card").filter({ hasText: "Your entries" });
+  await expect(entries.getByText("No horses are entered yet.")).toBeVisible();
+  await expect(entries.getByText("Daybreak")).toHaveCount(0);
 });

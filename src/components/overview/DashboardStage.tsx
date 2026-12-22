@@ -8,7 +8,7 @@ import type { OverviewRace } from "../stayblz-data/formfavApi";
 import { clock } from "../stayblz-data/formfavUi";
 import { dateLabel } from "../racing/format";
 import { useFeatures } from "../../features/flags";
-import { shiftIso, useRaceWatch, watchHorseName, type WatchHorse } from "./raceWatch";
+import { horseNameMissing, shiftIso, useRaceWatch, type WatchHorse } from "./raceWatch";
 import { StayblzLoading } from "../StartupLoader";
 import { personasFor, personaLabel, overviewLead } from "./dashboardProfile";
 import ClaimStandouts from "./ClaimStandouts";
@@ -108,11 +108,7 @@ export default function DashboardStage({
   const liveTv = useLiveBroadcasts();
   const featuredLive = featured ? liveTv.forTrack(featured.track) : null;
   const polish = flags.uxPolish1222;
-  const entries = entered(watch.data?.horses ?? []).flatMap((horse) => {
-    if (!polish) return [horse];
-    const name = watchHorseName(horse);
-    return name ? [{ ...horse, name }] : [];
-  });
+  const entries = entered(watch.data?.horses ?? []).filter((horse) => !polish || !horseNameMissing(horse.name));
   const nextRaces = upcoming.filter((race) => raceKey(race) !== (featured ? raceKey(featured) : "")).slice(0, 3);
   const nextStakes = stakes.filter((race) => raceKey(race) !== (featured ? raceKey(featured) : "")).slice(0, 3);
   const claiming = upcoming.filter((race) => !!raceMoneyView(race).claim).slice(0, 3);

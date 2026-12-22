@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { raceWatch, watchHorseName } from "../components/overview/raceWatch";
+import { horseNameMissing, raceWatch } from "../components/overview/raceWatch";
 import { useFeatureGate } from "../features/flags";
 import { useNotifications } from "../notifications/NotificationsContext";
 import {
@@ -100,8 +100,8 @@ export function PushOptInPrompt() {
       .then((body) => {
         const entered = body.horses?.find((horse) => horse.race?.nextEntry);
         const entry = entered?.race?.nextEntry;
-        const horseName = entered ? (flags.uxPolish1222 ? watchHorseName(entered) : entered.name) : "";
-        if (!entered || !entry || !promptAllowed() || (flags.uxPolish1222 && !horseName)) return;
+        const horseName = entered?.name ?? "";
+        if (!entered || !entry || !promptAllowed() || (flags.uxPolish1222 && horseNameMissing(entered.name))) return;
         const key = `stayblz.alerts.entryAsked.${entered.key}.${entry.date ?? ""}.${entry.raceNumber ?? ""}`;
         try {
           if (sessionStorage.getItem(key)) return;
