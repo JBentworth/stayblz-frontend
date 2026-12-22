@@ -700,6 +700,7 @@
   border-radius: 20px;
   color: var(--gx-text, var(--ink));
   background: var(--gx-surface-solid, var(--surface-b, #0b1f14));
+  scroll-margin-top: calc(var(--gx-header-h, 58px) + 72px);
 }
 .lc-hip-ai-head {
   display: flex;
@@ -741,6 +742,7 @@
   border: 1px solid var(--gx-border-strong, var(--line));
   background: var(--gx-surface-solid, var(--surface, #0e2418));
   color: var(--gx-text, var(--ink));
+  scroll-margin-top: calc(var(--gx-header-h, 58px) + 72px);
 }
 .lc-hip-ai-estimate {
   margin: 0;
@@ -1200,6 +1202,22 @@ body:has(.lc-photo-full) .gx-shell.has-tabbar::after { display: none; }
   top: calc(var(--gx-header-h, 58px) + 8px);
   z-index: 3;
   background: var(--gx-bg-solid, #fff);
+}
+/* Phone hip detail scrolls with the window. A flex column plus glass blur made
+   iOS paint the sticky Hip Detail bar over the analysis cards. */
+@media (max-width: 767px) {
+  .gx-page:has(.lc-hip-page.is-readable) {
+    animation: none;
+    transform: none;
+  }
+  .lc-hip-page.is-readable {
+    display: block;
+  }
+  .lc-hip-page.is-readable .lc-hip-page-body { margin-top: 12px; }
+  .lc-hip-page.is-readable .gx-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 .gx-shell.is-ux-polish .lc-hip-page.is-readable .lc-hip-head {
   top: var(--gx-header-h, 58px);

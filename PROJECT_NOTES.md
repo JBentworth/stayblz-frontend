@@ -6,6 +6,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-22: Phone hip detail lets `html`, `body`, and `#root` grow with the page so the sticky Hip Detail bar stays under the site header. A one-viewport height on those boxes trapped the bar on iPhone and painted it across Hip analysis. Dam notes keep one `1st dam` label when the text already starts with it. Rollback: revert the hip detail mobile bar commit.
 - 2026-12-22: Permissions-Policy allows Stripe's payment frame to use the Payment Request API: `payment=(self "https://js.stripe.com" "https://*.stripe.com")`. Rollback before this billing deploy is Vercel `dpl_GeDiVsXW6tjwq3twkcEX6AVQHPUb`.
 - 2026-12-22: Invoice and receipt labels follow each invoice's `livemode` or `test` flag. A test invoice says Test and that no real money moved. A live invoice says Live and has no test note. The PDF uses the same words. This preview is not merged.
 - 2026-12-22: Family sales horse names stay whole at 390px: the Horse column keeps a minimum width, breaks on spaces, and clamps to two lines. Sale, year, and price stay compact. When the daily Gemini cap is hit, the panel shows the try-later line above the catalog sections.

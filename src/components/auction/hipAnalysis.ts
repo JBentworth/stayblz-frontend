@@ -97,6 +97,80 @@ function stringList(value: unknown): string[] {
   return lines;
 }
 
+const FIRST_DAM_LABELS = ["1st dam", "first dam"];
+const SECOND_DAM_LABELS = ["2nd dam", "second dam"];
+
+function damLabelAt(value: string, labels: string[]): string {
+  const lower = value.toLowerCase();
+  for (const label of labels) {
+    if (lower === label || lower.startsWith(`${label} `) || lower.startsWith(`${label}:`)) return label;
+  }
+  return "";
+}
+
+function dropRepeatedDamLabel(value: string, labels: string[]): string {
+  let text = value;
+  for (let i = 0; i < 4; i++) {
+    const label = damLabelAt(text, labels);
+    if (!label) return text;
+    let rest = text.slice(label.length).trim();
+    if (rest.startsWith(":")) rest = rest.slice(1).trim();
+    if (!damLabelAt(rest, labels)) return text;
+    text = rest;
+  }
+  return text;
+}
+
+function collapseSecondDamLabels(value: string): string {
+  let text = value;
+  for (const label of SECOND_DAM_LABELS) {
+    let from = 0;
+    while (from < text.length) {
+      const at = text.toLowerCase().indexOf(label, from);
+      if (at < 0) break;
+      const before = at === 0 ? " " : text.charAt(at - 1);
+      if (before !== " ") {
+        from = at + label.length;
+        continue;
+      }
+      const collapsed = dropRepeatedDamLabel(text.slice(at), SECOND_DAM_LABELS);
+      text = `${text.slice(0, at)}${collapsed}`;
+      from = at + label.length;
+    }
+  }
+  return text;
+}
+
+/** Drop a repeated dam label, including "1st dam: 1st dam BH INXS". */
+export function formatDamNotes(value: string): string {
+  const text = value.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  return collapseSecondDamLabels(dropRepeatedDamLabel(text, FIRST_DAM_LABELS)).trim();
+}
+
+function labeledDam(label: "1st dam" | "2nd dam", value: string): string {
+  const body = formatDamNotes(value);
+  if (!body) return "";
+  const labels = label === "1st dam" ? FIRST_DAM_LABELS : SECOND_DAM_LABELS;
+  return damLabelAt(body, labels) ? body : `${label}: ${body}`;
+}
+
+function damsFromBag(bag: Record<string, unknown>): string {
+  const direct =
+    firstText(bag, ["dams", "firstAndSecondDam", "first_and_second_dam", "damNotes", "femaleFamily"]) ||
+    "";
+  if (direct) return formatDamNotes(direct);
+  const nested = record(bag.dams) ?? record(bag.firstAndSecondDam) ?? record(bag.first_and_second_dam);
+  if (!nested) {
+    const first = text(bag.firstDam ?? bag.first_dam ?? bag.damNotes);
+    const second = text(bag.secondDam ?? bag.second_dam);
+    return formatDamNotes([labeledDam("1st dam", first), labeledDam("2nd dam", second)].filter(Boolean).join(" "));
+  }
+  const first = text(nested.firstDam ?? nested.first_dam ?? nested.dam ?? nested.first);
+  const second = text(nested.secondDam ?? nested.second_dam ?? nested.second);
+  return formatDamNotes([labeledDam("1st dam", first), labeledDam("2nd dam", second)].filter(Boolean).join(" "));
+}
+
 function firstText(bag: Record<string, unknown>, keys: string[]): string {
   for (const key of keys) {
     const value = bag[key];
@@ -202,9 +276,9 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
     headingSlice(prose, ["sire & stallion fee", "sire and stallion fee", "stallion fee"], ["1st dam", "first dam", "estimated value"]);
 
   const dams =
-    firstText(bag, ["dams", "firstAndSecondDam", "first_and_second_dam", "damNotes", "femaleFamily"]) ||
-    sectionBody(sections, ["1st dam", "first dam", "2nd dam", "second dam"]) ||
-    headingSlice(prose, ["1st dam & 2nd dam", "1st dam and 2nd dam", "first dam"], ["estimated value"]);
+    damsFromBag(bag) ||
+    formatDamNotes(sectionBody(sections, ["1st dam", "first dam", "2nd dam", "second dam"])) ||
+    formatDamNotes(headingSlice(prose, ["1st dam & 2nd dam", "1st dam and 2nd dam", "first dam"], ["estimated value"]));
 
   const valueBlock =
     firstText(bag, ["estimatedValue", "estimated_value", "valueRange", "value", "estimate"]) ||
