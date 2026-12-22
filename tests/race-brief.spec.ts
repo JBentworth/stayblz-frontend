@@ -232,9 +232,9 @@ test("entries and results opens the brief from the race already on the row", asy
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/stayblz-data");
     await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
-    const brief = page.locator(".sd-ff-race-card").getByRole("button", { name: "AI Race Briefing" });
+    const brief = page.locator(".sd-ff-race-card").getByRole("button", { name: "AI Briefing for Race 1" });
     await expect(brief).toBeVisible();
-    await expect(brief).toContainText("AI Briefing");
+    await expect(brief).toHaveAttribute("aria-label", "AI Briefing for Race 1");
     const box = await page.evaluate(() => {
       const doc = document.documentElement;
       const button = document.querySelector(".sd-ff-race .ai-launch.is-brief");
@@ -254,7 +254,7 @@ test("entries and results opens the brief from the race already on the row", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/stayblz-data");
   await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
-  await page.getByRole("button", { name: "AI Race Briefing" }).click();
+  await page.getByRole("button", { name: "AI Briefing for Race 1" }).click();
   await expect(page.getByRole("dialog", { name: "Race Briefing" })).toBeVisible();
   const dialog = page.getByRole("dialog", { name: "Race Briefing" });
   await expect(dialog.locator("input, textarea")).toHaveCount(0);
@@ -278,7 +278,7 @@ test("a structured briefing shows overview, order, runners, connections, bets, a
     await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
     await page.goto("/stayblz-data");
     await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
-    await page.getByRole("button", { name: "AI Race Briefing" }).click();
+    await page.getByRole("button", { name: "AI Briefing for Race 1" }).click();
     const dialog = page.getByRole("dialog", { name: "Race Briefing" });
     await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Pace setup", { exact: true })).toBeVisible();
@@ -326,7 +326,7 @@ test("a structured briefing stays readable in dark mode at each width", async ({
     await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
     await page.goto("/stayblz-data");
     await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
-    await page.getByRole("button", { name: "AI Race Briefing" }).click();
+    await page.getByRole("button", { name: "AI Briefing for Race 1" }).click();
     const dialog = page.getByRole("dialog", { name: "Race Briefing" });
     await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Pace setup", { exact: true })).toBeVisible();

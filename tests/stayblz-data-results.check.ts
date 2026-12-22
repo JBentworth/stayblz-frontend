@@ -1,12 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { breedLabel, horseNameWithoutMargin, resultsDayHeading, resultsDayPill, spaceFootnoteTokens, winnerStripText } from "../src/components/stayblz-data/resultsFormat.ts";
+import { breedLabel, horseNameWithoutMargin, resultsDayHeading, resultsDayPill, spaceFootnoteTokens, uniqueResultDays, winnerStripText } from "../src/components/stayblz-data/resultsFormat.ts";
 
 test("result day labels name Today, Yesterday, and earlier weekdays", () => {
   assert.equal(resultsDayHeading("2026-12-21", "2026-12-21"), "Today");
   assert.equal(resultsDayHeading("2026-12-20", "2026-12-21"), "Yesterday");
   assert.equal(resultsDayHeading("2026-12-19", "2026-12-21"), "Sat, Dec 19");
   assert.equal(resultsDayPill("2026-12-19", "2026-12-21"), "Sat Dec 19");
+  assert.equal(resultsDayPill("2026-12-20T00:00:00.000Z", "2026-12-21"), "Yesterday");
+});
+
+test("the results day strip keeps one pill per calendar day", () => {
+  const days = uniqueResultDays([
+    { date: "2026-12-21", trackCount: 1, raceCount: 1, tracks: [] },
+    { date: "2026-12-20", trackCount: 1, raceCount: 1, tracks: [] },
+    { date: "2026-12-20T05:00:00.000Z", trackCount: 1, raceCount: 1, tracks: [] },
+    { date: "2026-12-19", trackCount: 1, raceCount: 1, tracks: [] },
+  ]);
+  assert.deepEqual(
+    days.map((day) => resultsDayPill(day.date, "2026-12-21")),
+    ["Today", "Yesterday", "Sat Dec 19"],
+  );
 });
 
 test("winner strip joins compact labels and breed badges stay readable", () => {

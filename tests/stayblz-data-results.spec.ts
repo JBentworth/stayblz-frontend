@@ -142,6 +142,17 @@ function archiveDays() {
         ],
       },
       {
+        date: `${yesterday}T00:00:00.000Z`,
+        trackCount: 2,
+        raceCount: 2,
+        tracks: [
+          track("Meadowlands", "meadowlands", [chart(1, "Lazarus Star", "$8.80", { distance: "1m", surface: null })], {
+            breed: "standardbred",
+            raceCode: "harness",
+          }),
+        ],
+      },
+      {
         date: earlier,
         trackCount: 2,
         raceCount: 2,
@@ -262,6 +273,7 @@ test("Entries stays the default and Results lists every track without a date pic
   await expect(page).toHaveURL(/view=results/);
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Yesterday" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Result days" }).getByRole("button", { name: "Yesterday", exact: true })).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Belmont Park/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Gulfstream Park/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Meadowlands/ })).toBeVisible();
