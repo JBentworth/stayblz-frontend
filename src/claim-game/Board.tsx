@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { StayblzLoading } from "../components/StartupLoader";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
-import PickCard, { BlackTypeLines } from "./PickCard";
+import { isAbortError } from "./cardDisplay";
+import PickCard, { BlackTypeBlock } from "./PickCard";
 import RaceEntries from "./RaceEntries";
 import TrackTrainers from "./TrackTrainers";
 import ScoutRulesBar from "./ScoutRulesBar";
@@ -109,6 +110,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [openNotes, setOpenNotes] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [nearOpen, setNearOpen] = useState(false);
+  const picksAbort = useRef<AbortController | null>(null);
 
   function withPicks(list: WatchItem[] | null): WatchItem[] | null {
     if (!list) return list;
@@ -128,10 +130,14 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   async function loadPicks(nextRules: ScoutRules) {
+    picksAbort.current?.abort();
+    const controller = new AbortController();
+    picksAbort.current = controller;
     setLoading(true);
     setError("");
     try {
-      const weekly = await claimApi.picks(20, nextRules);
+      const weekly = await claimApi.picks(20, nextRules, controller.signal);
+      if (controller.signal.aborted) return;
       if (!weekly) {
         setPicks(null);
         setBoard(blankBoard([]));
@@ -140,6 +146,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       setPicks(weekly);
       setBoard(boardFromWeekly(weekly, nextRules));
     } catch (reason: unknown) {
+      if (isAbortError(reason, controller.signal)) return;
       const href = paymentRequired(reason);
       if (href) {
         onPayment(href);
@@ -147,12 +154,13 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       }
       setError(reason instanceof Error ? reason.message : "This week's picks could not be loaded.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }
 
   useEffect(() => {
     let gone = false;
+    const boot = new AbortController();
     (async () => {
       let next = readStoredScoutRules();
       try {
@@ -164,14 +172,17 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       } catch {
         /* Keep local rules when preferences are unavailable. */
       }
-      if (gone) return;
+      if (gone || boot.signal.aborted) return;
       setRules(next);
       setDraft(next);
       await loadPicks(next);
+      if (gone || boot.signal.aborted) return;
       await reloadWatch();
     })();
     return () => {
       gone = true;
+      boot.abort();
+      picksAbort.current?.abort();
     };
   }, [onPayment]);
 
@@ -405,7 +416,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                         entry.postTimeLocal || entry.postTime,
                       ].filter(Boolean).join(" · ")}
                     </p>
-                    <BlackTypeLines entry={entry} />
+                    <BlackTypeBlock entry={entry} />
                     {entry.track ? <TrackTrainers track={entry.track} /> : null}
                     <button
                       type="button"
@@ -463,7 +474,10 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       ) : loading ? (
         <StayblzLoading label="Loading this week's picks…" />
       ) : error ? (
-        <p className="cg-copy" role="alert">{error}</p>
+        <section className="cg-empty gx-glass cg-error" role="alert">
+          <p className="cg-copy">{error}</p>
+          <button type="button" className="cg-go" onClick={() => void loadPicks(rules)}>Retry</button>
+        </section>
       ) : (
         <>
           {rulesOn ? (
