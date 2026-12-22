@@ -148,7 +148,7 @@ test("a race-data horse shows career stats, a verified photo, and race clips", a
     const box = await page.evaluate(() => {
       const doc = document.documentElement;
       const small: string[] = [];
-      for (const el of document.querySelectorAll<HTMLElement>(".ph-cta, .ph-quiet, .ph-rh-icon, .ph-credit-btn, .ph button")) {
+      for (const el of document.querySelectorAll<HTMLElement>(".ph-cta, .ph-quiet, .ph-follow-btn, .ph-rh-icon, .ph-credit-btn, .ph button")) {
         const rect = el.getBoundingClientRect();
         if (rect.width < 1 || rect.height < 1) continue;
         if (rect.width < 43.5 || rect.height < 43.5) small.push(`${el.innerText.slice(0, 40)} ${rect.width.toFixed(1)}x${rect.height.toFixed(1)}`);

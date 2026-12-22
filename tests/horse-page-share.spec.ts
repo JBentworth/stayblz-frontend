@@ -52,6 +52,7 @@ async function mockMember(page: Page) {
         json: { id: ID, name: "Chiringo", source: "race_data", breed: "", trainer: "", starts: null, wins: null, code: "gallops" },
       });
     }
+    if (path === "/api/my-racing/virtual/state") return route.fulfill({ json: { added: true, id: "virtual-chiringo" } });
     if (path === "/api/messages" && method === "GET") {
       return route.fulfill({
         json: {
