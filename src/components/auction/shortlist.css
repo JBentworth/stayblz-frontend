@@ -692,6 +692,47 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+.lc-hip-paywall { display: grid; gap: 12px; margin-top: 12px; }
+.lc-hip-paywall-preview {
+  padding: 16px;
+  border-radius: 18px;
+  color: #f4f7f5;
+  background: #10261c;
+  filter: blur(0.2px);
+}
+.lc-hip-paywall-preview strong { display: block; margin: 6px 0; font-size: 1.4rem; filter: blur(5px); }
+.lc-hip-paywall-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 18px;
+  color: #102018;
+  background: #f7f4ea;
+}
+.lc-hip-paywall-card h3, .lc-hip-paywall-card p { margin: 0; color: #102018; }
+.lc-hip-paywall-buy, .lc-hip-paywall-pass {
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 700;
+}
+.lc-hip-paywall-buy { color: #102018; background: linear-gradient(135deg, #1f8a5b, #d4a017); }
+.lc-hip-paywall-pass { color: #102018; background: #fff; border: 1px solid #1f8a5b; }
+.lc-hip-paywall-note, .lc-hip-free-count, .lc-hip-undo { color: #102018; font-size: 0.92rem; }
+.lc-hip-undo {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff8e8;
+}
+[data-theme="dark"] .lc-hip-paywall-card,
+[data-theme="dark"] .lc-hip-paywall-card h3,
+[data-theme="dark"] .lc-hip-paywall-card p,
+[data-theme="dark"] .lc-hip-free-count { color: #f4f7f5; }
+[data-theme="dark"] .lc-hip-paywall-card { background: #10261c; }
 .lc-hip-ai {
   display: grid;
   gap: 12px;

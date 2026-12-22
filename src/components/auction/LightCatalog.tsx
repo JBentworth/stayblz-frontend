@@ -14,6 +14,8 @@ import {
 } from "../../ai/contract";
 import { extractCatalogPageText } from "./catalogPageExtract";
 import { HipAnalysisPanel } from "./HipAnalysisPanel";
+import HipAiPaywall, { freeLookLabel, type HipAiOffer } from "./HipAiPaywall";
+import { buyHipAiPack, buyHipAiSalePass, loadHipAiOffer, undoHipAi, unlockHipAi } from "./hipAiPaywallApi";
 import { HipHero } from "./HipHero";
 import { type HipAnalysisResult } from "./hipAnalysis";
 import { hipAnalysisWaitError, runHipAnalysis } from "./hipAnalysisApi";
@@ -128,6 +130,9 @@ export function LightCatalog({
   const [analysisPending, setAnalysisPending] = useState("");
   const [analysisLocked, setAnalysisLocked] = useState(false);
   const [analysis, setAnalysis] = useState<HipAnalysisResult | null>(null);
+  const [hipOffer, setHipOffer] = useState<HipAiOffer | null>(null);
+  const [hipPayBusy, setHipPayBusy] = useState(false);
+  const [hipUndo, setHipUndo] = useState(false);
   const [pageSize, setPageSize] = useState<CatalogPageSize>(() => readCatalogPageSize());
   const [page, setPage] = useState(1);
   const catalogPageRef = useRef(catalogPage);
@@ -292,12 +297,52 @@ export function LightCatalog({
   const originalPdf = textOf(open?.catalog_url) || textOf(openDetail?.source_url);
   const showAnalyze = Boolean(user) && ai?.live === true;
 
+  async function buyPackAndOpen() {
+    if (!open) return;
+    setHipPayBusy(true);
+    try {
+      await buyHipAiPack();
+      await unlockHipAi(open.id, saleId);
+      setHipOffer(null);
+      await analyzeOpenHip();
+      setHipUndo(true);
+    } catch (reason) {
+      setAnalysisError(reason instanceof Error ? reason.message : "The hip pack could not be bought.");
+    } finally {
+      setHipPayBusy(false);
+    }
+  }
+
+  async function buyPassAndOpen() {
+    if (!open) return;
+    setHipPayBusy(true);
+    try {
+      await buyHipAiSalePass(saleId);
+      setHipOffer(null);
+      await analyzeOpenHip();
+    } catch (reason) {
+      setAnalysisError(reason instanceof Error ? reason.message : "The sale pass could not be bought.");
+    } finally {
+      setHipPayBusy(false);
+    }
+  }
+
+  async function undoOpenHip() {
+    if (!open) return;
+    await undoHipAi(open.id);
+    setHipUndo(false);
+    setAnalysis(null);
+    setAnalysisOpen(false);
+  }
+
   async function analyzeOpenHip() {
     if (!open || analysisBusy) return;
     setAnalysisOpen(true);
     setAnalysisError("");
     setAnalysisPending("");
     setAnalysis(null);
+    setHipOffer(null);
+    setHipUndo(false);
     if (!user) {
       setAnalysisLocked(true);
       return;
@@ -314,6 +359,18 @@ export function LightCatalog({
     setAnalysisBusy(true);
     const hipId = open.id;
     try {
+      if (flags.hipAiPaywall) {
+        const offer = await loadHipAiOffer(open.id, saleId);
+        if (openIdRef.current !== hipId) return;
+        setHipOffer(offer);
+        if (offer.paywall && offer.balanceCents >= offer.priceCents) {
+          await unlockHipAi(open.id, saleId);
+          setHipUndo(true);
+        } else if (offer.paywall) {
+          setAnalysisBusy(false);
+          return;
+        }
+      }
       let pageText = catalogPageRef.current.text;
       if (!pageText && catalogPageRef.current.bytes) {
         pageText = await extractCatalogPageText(catalogPageRef.current.bytes);
@@ -349,6 +406,10 @@ export function LightCatalog({
       else {
         setAnalysis(next);
         ai?.noteUsage(next.usage);
+        if (flags.hipAiPaywall) {
+          const latest = await loadHipAiOffer(open.id, saleId).catch(() => null);
+          if (latest && openIdRef.current === hipId) setHipOffer(latest);
+        }
       }
     } catch (reason) {
       if (openIdRef.current !== hipId) return;
@@ -520,6 +581,21 @@ export function LightCatalog({
                     onRetry={() => void analyzeOpenHip()}
                   />
                 ) : null}
+                {hipOffer && hipOffer.freeLeft > 0 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}{hipOffer.freeLeft <= 3 ? " · A few free looks remain." : ""}</p> : null}
+                {hipOffer?.paywall && !analysis ? (
+                  <HipAiPaywall
+                    offer={hipOffer}
+                    busy={hipPayBusy}
+                    onBuyPack={() => void buyPackAndOpen()}
+                    onBuyPass={() => void buyPassAndOpen()}
+                  />
+                ) : null}
+                {hipUndo ? (
+                  <p className="lc-hip-undo" role="status">
+                    Hip unlocked.
+                    <button type="button" onClick={() => void undoOpenHip()}>Undo</button>
+                  </p>
+                ) : null}
               </div>
               <CatalogPdfCard
                 hipId={open.id}
@@ -578,6 +654,16 @@ export function LightCatalog({
                         onRetry={() => void analyzeOpenHip()}
                       />
                     ) : null}
+                    {hipOffer && hipOffer.freeLeft > 0 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}{hipOffer.freeLeft <= 3 ? " · A few free looks remain." : ""}</p> : null}
+                    {hipOffer?.paywall && !analysis ? (
+                      <HipAiPaywall offer={hipOffer} busy={hipPayBusy} onBuyPack={() => void buyPackAndOpen()} onBuyPass={() => void buyPassAndOpen()} />
+                    ) : null}
+                    {hipUndo ? (
+                      <p className="lc-hip-undo" role="status">
+                        Hip unlocked.
+                        <button type="button" onClick={() => void undoOpenHip()}>Undo</button>
+                      </p>
+                    ) : null}
                   </div>
                   <CatalogPdfCard
                     hipId={open.id}
@@ -618,6 +704,16 @@ export function LightCatalog({
                       geminiUi={hipGemini}
                       onRetry={() => void analyzeOpenHip()}
                     />
+                  ) : null}
+                  {hipOffer && hipOffer.freeLeft > 0 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}{hipOffer.freeLeft <= 3 ? " · A few free looks remain." : ""}</p> : null}
+                  {hipOffer?.paywall && !analysis ? (
+                    <HipAiPaywall offer={hipOffer} busy={hipPayBusy} onBuyPack={() => void buyPackAndOpen()} onBuyPass={() => void buyPassAndOpen()} />
+                  ) : null}
+                  {hipUndo ? (
+                    <p className="lc-hip-undo" role="status">
+                      Hip unlocked.
+                      <button type="button" onClick={() => void undoOpenHip()}>Undo</button>
+                    </p>
                   ) : null}
                 </>
               )}
