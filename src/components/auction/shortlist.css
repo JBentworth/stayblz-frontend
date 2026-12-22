@@ -692,6 +692,8 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+.lc-hip-card-prompt { display: grid; gap: 8px; margin-top: 12px; padding: 14px; border-radius: 16px; background: #f7f4ea; color: #102018; }
+.lc-hip-card-prompt p { margin: 0; }
 .lc-hip-paywall { display: grid; gap: 12px; margin-top: 12px; }
 .lc-hip-paywall-preview {
   padding: 16px;

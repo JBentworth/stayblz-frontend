@@ -33,6 +33,7 @@ const analysis = {
 
 async function mock(page: Page) {
   let freeLeft = 15;
+  let hipCredits = 0;
   let balance = 0;
   let unlocked = new Set<string>();
   await page.addInitScript(() => {
@@ -52,7 +53,7 @@ async function mock(page: Page) {
     if (path === "/api/ai/hip-analysis/offer") {
       const hipId = url.searchParams.get("hipId") || "";
       const open = unlocked.has(hipId);
-      const spent = hipId === "hip-2" && balance < 60;
+      const spent = hipId === "hip-2" && hipCredits < 1;
       return route.fulfill({
         json: {
           paywall: !open && spent,
@@ -61,12 +62,15 @@ async function mock(page: Page) {
           unlocked: open,
           freeLimit: 15,
           verified: true,
-          priceCents: 60,
-          packPriceCents: 600,
+          priceCents: 99,
+          packPriceCents: 799,
           packHips: 10,
           salePassCents: 999,
+          monthPassCents: 999,
           salePass: false,
-          arm: "p60",
+          savedCard: null,
+          cardPrompt: null,
+          hipCredits,
           balanceCents: balance,
           hipId,
           saleId: sale.id,
@@ -81,13 +85,16 @@ async function mock(page: Page) {
       }
       return route.fulfill({ json: analysis });
     }
-    if (path === "/api/ai/hip-analysis/pack") {
-      balance += 600;
-      return route.fulfill({ json: { balanceCents: balance } });
+    if (path === "/api/ai/hip-analysis/checkout") {
+      return route.fulfill({ json: { publishableKey: "mock", clientSecret: "mock", paymentIntentId: "pi_mock", amountCents: 799 } });
+    }
+    if (path === "/api/ai/hip-analysis/checkout/confirm") {
+      hipCredits += 10;
+      return route.fulfill({ json: { ok: true } });
     }
     if (path === "/api/ai/hip-analysis/purchase") {
       const hipId = String(req.postDataJSON()?.hipId ?? "");
-      balance -= 60;
+      hipCredits -= 1;
       unlocked.add(hipId);
       return route.fulfill({ json: { held: true } });
     }
@@ -106,14 +113,15 @@ test("free look, then a pack unlock, stays within two taps after the free analys
   await page.getByRole("button", { name: /Daybreak/ }).click();
   await page.getByRole("button", { name: "Analyze Hip with AI" }).click();
   await expect(page.getByText("$18,000-$24,000")).toBeVisible();
-  await expect(page.getByText("14 free AI looks left")).toBeVisible();
+  await expect(page.getByText("14 free AI looks left")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: /Night Watch/ }).click();
   await page.getByRole("button", { name: "Analyze Hip with AI" }).click();
-  await expect(page.getByRole("button", { name: "Pay $6.00 for 10 hips" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sale pass · $9.99" })).toBeVisible();
-  await page.getByRole("button", { name: "Pay $6.00 for 10 hips" }).click();
+  await expect(page.getByRole("button", { name: "Pay $7.99 for 10 hips" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unlimited pass · $9.99/month" })).toBeVisible();
+  await page.getByRole("button", { name: "Pay $7.99 for 10 hips" }).click();
+  await page.getByRole("button", { name: "Complete test payment" }).click();
   await expect(page.getByText("$18,000-$24,000")).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Hip unlocked." })).toBeVisible();
 });

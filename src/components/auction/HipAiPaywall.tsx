@@ -12,7 +12,11 @@ export type HipAiOffer = {
   packHips: number;
   salePassCents: number;
   salePass: boolean;
-  arm: string;
+  monthPass?: boolean;
+  monthPassCents?: number;
+  savedCard?: { brand: string; last4: string; wallet: string } | null;
+  cardPrompt?: "after_third" | "near_end" | null;
+  hipCredits?: number;
   balanceCents: number;
   hipId: string;
   saleId: string;
@@ -31,12 +35,16 @@ export default function HipAiPaywall({
   busy,
   onBuyPack,
   onBuyPass,
+  onApprove,
 }: {
   offer: HipAiOffer;
   busy: boolean;
   onBuyPack: () => void;
   onBuyPass: () => void;
+  onApprove?: () => void;
 }) {
+  const pack = money(offer.packPriceCents);
+  const month = money(offer.monthPassCents ?? offer.salePassCents);
   return (
     <section className="lc-hip-paywall" aria-label="Unlock hip analysis">
       <div className="lc-hip-paywall-preview" aria-hidden="true">
@@ -46,16 +54,47 @@ export default function HipAiPaywall({
       </div>
       <div className="lc-hip-paywall-card">
         <h3>Unlock this hip</h3>
-        <p>Pedigree, sire, and catalog notes stay free. A 10-hip pack is {money(offer.packPriceCents)}, then each hip is {money(offer.priceCents)}.</p>
+        <p>
+          Pedigree, sire, and catalog notes stay free. A 10-hip pack is {pack}. After that, each hip is {money(offer.priceCents)}.
+        </p>
         {busy ? <StayblzBriefLoader compact compactLabel="Opening checkout…" /> : null}
-        <button type="button" className="lc-hip-paywall-buy" disabled={busy} onClick={onBuyPack}>
-          Pay {money(offer.packPriceCents)} for 10 hips
-        </button>
+        {offer.savedCard && onApprove ? (
+          <button type="button" className="lc-hip-paywall-buy" disabled={busy} onClick={onApprove}>
+            Approve {pack} for 10 hips
+          </button>
+        ) : (
+          <button type="button" className="lc-hip-paywall-buy" disabled={busy} onClick={onBuyPack}>
+            Pay {pack} for 10 hips
+          </button>
+        )}
         <button type="button" className="lc-hip-paywall-pass" disabled={busy} onClick={onBuyPass}>
-          Sale pass · {money(offer.salePassCents)}
+          Unlimited pass · {month}/month
         </button>
-        <p className="lc-hip-paywall-note">Apple Pay or Google Pay when this phone offers it. Card is the fallback. Test checkout does not charge a card.</p>
+        <p className="lc-hip-paywall-note">Apple Pay or Google Pay when this phone offers it. Card is the fallback. Checkout uses Stripe test mode.</p>
       </div>
+    </section>
+  );
+}
+
+export function HipAiCardPrompt({
+  busy,
+  onSave,
+  onDismiss,
+}: {
+  busy: boolean;
+  onSave: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <section className="lc-hip-card-prompt" aria-label="Save a card">
+      <p>Save a card for one-tap unlocks. You won't be charged until your free lookups run out.</p>
+      {busy ? <StayblzBriefLoader compact compactLabel="Saving a card…" /> : null}
+      <button type="button" className="lc-hip-paywall-buy" disabled={busy} onClick={onSave}>
+        Save a card
+      </button>
+      <button type="button" className="lc-hip-paywall-pass" disabled={busy} onClick={onDismiss}>
+        Not now
+      </button>
     </section>
   );
 }

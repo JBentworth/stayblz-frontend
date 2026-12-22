@@ -14,8 +14,9 @@ import {
 } from "../../ai/contract";
 import { extractCatalogPageText } from "./catalogPageExtract";
 import { HipAnalysisPanel } from "./HipAnalysisPanel";
-import HipAiPaywall, { freeLookLabel, type HipAiOffer } from "./HipAiPaywall";
-import { buyHipAiPack, buyHipAiSalePass, loadHipAiOffer, undoHipAi, unlockHipAi } from "./hipAiPaywallApi";
+import HipAiPaywall, { HipAiCardPrompt, freeLookLabel, type HipAiOffer } from "./HipAiPaywall";
+import HipAiCheckoutSheet from "./HipAiCheckoutSheet";
+import { approveHipAiPack, confirmHipAiCheckout, dismissHipAiCardPrompt, loadHipAiOffer, startHipAiCheckout, startHipAiSetup, undoHipAi, unlockHipAi } from "./hipAiPaywallApi";
 import { HipHero } from "./HipHero";
 import { type HipAnalysisResult } from "./hipAnalysis";
 import { hipAnalysisWaitError, runHipAnalysis } from "./hipAnalysisApi";
@@ -133,6 +134,7 @@ export function LightCatalog({
   const [hipOffer, setHipOffer] = useState<HipAiOffer | null>(null);
   const [hipPayBusy, setHipPayBusy] = useState(false);
   const [hipUndo, setHipUndo] = useState(false);
+  const [hipCheckout, setHipCheckout] = useState<{ publishableKey: string; clientSecret: string; stripeRef: string; label: string; savedWhere: string } | null>(null);
   const [pageSize, setPageSize] = useState<CatalogPageSize>(() => readCatalogPageSize());
   const [page, setPage] = useState(1);
   const catalogPageRef = useRef(catalogPage);
@@ -301,11 +303,8 @@ export function LightCatalog({
     if (!open) return;
     setHipPayBusy(true);
     try {
-      await buyHipAiPack();
-      await unlockHipAi(open.id, saleId);
-      setHipOffer(null);
-      await analyzeOpenHip();
-      setHipUndo(true);
+      const started = await startHipAiCheckout("pack");
+      setHipCheckout({ publishableKey: started.publishableKey, clientSecret: started.clientSecret, stripeRef: started.paymentIntentId, label: "Pay for 10 hips", savedWhere: "wall" });
     } catch (reason) {
       setAnalysisError(reason instanceof Error ? reason.message : "The hip pack could not be bought.");
     } finally {
@@ -317,11 +316,50 @@ export function LightCatalog({
     if (!open) return;
     setHipPayBusy(true);
     try {
-      await buyHipAiSalePass(saleId);
-      setHipOffer(null);
-      await analyzeOpenHip();
+      const started = await startHipAiCheckout("month_pass");
+      setHipCheckout({ publishableKey: started.publishableKey, clientSecret: started.clientSecret, stripeRef: started.paymentIntentId, label: "Pay for the monthly pass", savedWhere: "wall" });
     } catch (reason) {
       setAnalysisError(reason instanceof Error ? reason.message : "The sale pass could not be bought.");
+    } finally {
+      setHipPayBusy(false);
+    }
+  }
+
+  async function approveSavedPack() {
+    if (!open) return;
+    setHipPayBusy(true);
+    try {
+      await approveHipAiPack();
+      await unlockHipAi(open.id, saleId);
+      setHipOffer(null);
+      await analyzeOpenHip();
+      setHipUndo(true);
+    } catch (reason) {
+      setAnalysisError(reason instanceof Error ? reason.message : "The saved card could not be charged.");
+    } finally {
+      setHipPayBusy(false);
+    }
+  }
+
+  async function finishHipCheckout() {
+    if (!open || !hipCheckout) return;
+    await confirmHipAiCheckout(hipCheckout.stripeRef, hipCheckout.savedWhere);
+    const paid = hipCheckout.label.startsWith("Pay");
+    setHipCheckout(null);
+    if (!paid) return;
+    await unlockHipAi(open.id, saleId);
+    setHipOffer(null);
+    await analyzeOpenHip();
+    setHipUndo(true);
+  }
+
+  async function saveHipCard(where: "after_third" | "near_end") {
+    setHipPayBusy(true);
+    try {
+      const started = await startHipAiSetup(where);
+      setHipCheckout({ publishableKey: started.publishableKey, clientSecret: started.clientSecret, stripeRef: started.setupIntentId, label: "Save card", savedWhere: where });
+    } catch (reason) {
+      setAnalysisError(reason instanceof Error ? reason.message : "The card could not be saved.");
     } finally {
       setHipPayBusy(false);
     }
@@ -581,13 +619,27 @@ export function LightCatalog({
                     onRetry={() => void analyzeOpenHip()}
                   />
                 ) : null}
-                {hipOffer && hipOffer.freeLeft > 0 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}{hipOffer.freeLeft <= 3 ? " · A few free looks remain." : ""}</p> : null}
+                {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)} · A few free looks remain.</p> : null}
+                {hipOffer?.cardPrompt && analysis ? (
+                  <HipAiCardPrompt busy={hipPayBusy} onSave={() => void saveHipCard(hipOffer.cardPrompt!)} onDismiss={() => void dismissHipAiCardPrompt(hipOffer.cardPrompt!)} />
+                ) : null}
+                {hipCheckout ? (
+                  <HipAiCheckoutSheet
+                    publishableKey={hipCheckout.publishableKey}
+                    clientSecret={hipCheckout.clientSecret}
+                    label={hipCheckout.label}
+                    onPaid={() => void finishHipCheckout()}
+                    onClose={() => setHipCheckout(null)}
+                    onError={(message) => setAnalysisError(message)}
+                  />
+                ) : null}
                 {hipOffer?.paywall && !analysis ? (
                   <HipAiPaywall
                     offer={hipOffer}
                     busy={hipPayBusy}
                     onBuyPack={() => void buyPackAndOpen()}
                     onBuyPass={() => void buyPassAndOpen()}
+                    onApprove={() => void approveSavedPack()}
                   />
                 ) : null}
                 {hipUndo ? (
@@ -654,9 +706,15 @@ export function LightCatalog({
                         onRetry={() => void analyzeOpenHip()}
                       />
                     ) : null}
-                    {hipOffer && hipOffer.freeLeft > 0 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}{hipOffer.freeLeft <= 3 ? " · A few free looks remain." : ""}</p> : null}
+                    {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)} · A few free looks remain.</p> : null}
+                    {hipOffer?.cardPrompt && analysis ? (
+                      <HipAiCardPrompt busy={hipPayBusy} onSave={() => void saveHipCard(hipOffer.cardPrompt!)} onDismiss={() => void dismissHipAiCardPrompt(hipOffer.cardPrompt!)} />
+                    ) : null}
+                    {hipCheckout ? (
+                      <HipAiCheckoutSheet publishableKey={hipCheckout.publishableKey} clientSecret={hipCheckout.clientSecret} label={hipCheckout.label} onPaid={() => void finishHipCheckout()} onClose={() => setHipCheckout(null)} onError={(message) => setAnalysisError(message)} />
+                    ) : null}
                     {hipOffer?.paywall && !analysis ? (
-                      <HipAiPaywall offer={hipOffer} busy={hipPayBusy} onBuyPack={() => void buyPackAndOpen()} onBuyPass={() => void buyPassAndOpen()} />
+                      <HipAiPaywall offer={hipOffer} busy={hipPayBusy} onBuyPack={() => void buyPackAndOpen()} onBuyPass={() => void buyPassAndOpen()} onApprove={() => void approveSavedPack()} />
                     ) : null}
                     {hipUndo ? (
                       <p className="lc-hip-undo" role="status">
@@ -705,9 +763,15 @@ export function LightCatalog({
                       onRetry={() => void analyzeOpenHip()}
                     />
                   ) : null}
-                  {hipOffer && hipOffer.freeLeft > 0 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}{hipOffer.freeLeft <= 3 ? " · A few free looks remain." : ""}</p> : null}
+                  {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)} · A few free looks remain.</p> : null}
+                  {hipOffer?.cardPrompt && analysis ? (
+                    <HipAiCardPrompt busy={hipPayBusy} onSave={() => void saveHipCard(hipOffer.cardPrompt!)} onDismiss={() => void dismissHipAiCardPrompt(hipOffer.cardPrompt!)} />
+                  ) : null}
+                  {hipCheckout ? (
+                    <HipAiCheckoutSheet publishableKey={hipCheckout.publishableKey} clientSecret={hipCheckout.clientSecret} label={hipCheckout.label} onPaid={() => void finishHipCheckout()} onClose={() => setHipCheckout(null)} onError={(message) => setAnalysisError(message)} />
+                  ) : null}
                   {hipOffer?.paywall && !analysis ? (
-                    <HipAiPaywall offer={hipOffer} busy={hipPayBusy} onBuyPack={() => void buyPackAndOpen()} onBuyPass={() => void buyPassAndOpen()} />
+                    <HipAiPaywall offer={hipOffer} busy={hipPayBusy} onBuyPack={() => void buyPackAndOpen()} onBuyPass={() => void buyPassAndOpen()} onApprove={() => void approveSavedPack()} />
                   ) : null}
                   {hipUndo ? (
                     <p className="lc-hip-undo" role="status">

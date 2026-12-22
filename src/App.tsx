@@ -92,6 +92,7 @@ const CatalogLookupRoute = page(() => import("./components/auction/CatalogLookup
 const StayblzCatalogRoute = page(() => import("./components/auction/StayblzCatalogView"));
 const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
 const HipAiPaywallAdmin = page(() => import("./pages/admin/HipAiPaywallAdmin"));
+const AccountPayment = page(() => import("./pages/account/AccountPayment"));
 const MySchedule = page(() => import("./nominations/MySchedule"));
 const NominationsCalendar = page(() => import("./nominations/CalendarPage"));
 const NominationRace = page(() => import("./nominations/RaceSheet"));
@@ -280,6 +281,7 @@ export default function App() {
         <Route path="/account" element={<Profile />} />
         <Route path="/account/security" element={<AccountSecurity />} />
         <Route path="/account/preferences" element={<AccountPreferences />} />
+        <Route path="/account/payment" element={<AccountPayment />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
         <Route path="/settings/notifications" element={<AlertSettingsPage />} />
         <Route path="/notifications" element={<Navigate to="/account/notifications" replace />} />

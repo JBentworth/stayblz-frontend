@@ -96,6 +96,8 @@ const B = "/api/admin/billing";
 export const adminApi = {
   summary: () => api.get<{ summary: Summary; settings: AdminSettings; provider: { name: string; label?: string; live: boolean; liveAvailable: boolean } }>(`${B}/summary`),
   saveSettings: (s: Partial<AdminSettings>) => api.put<{ ok: true; mode?: ModeSwitch }>(`${B}/settings`, s),
+  saveHipAiPricing: (s: { freeLookups: number; priceCents: number; packPriceCents: number; monthPassCents: number }) =>
+    api.put<{ ok: true }>(`${B}/hip-ai-pricing`, s),
   processor: () => api.get<ProcessorHealth>(`${B}/processor`),
   run: () => api.post<{ report: Record<string, number> }>(`${B}/run`, {}),
   payments: (status = "") => api.get<{ payments: AdminPayment[] }>(`${B}/payments${status ? `?status=${status}` : ""}`),
