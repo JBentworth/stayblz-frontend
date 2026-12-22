@@ -25,7 +25,7 @@ import {
   type WatchItem,
 } from "./parse";
 import { parseWeeklyPicks, rankBoardPicks, type WeeklyPicks } from "./picks";
-import { raceEntriesQuery, type RaceEntriesQuery } from "./raceEntries";
+import { raceEntriesQuery, type RaceEntriesQuery } from "./raceEntriesUtils";
 import {
   DEFAULT_SCOUT_RULES,
   normalizeScoutRules,

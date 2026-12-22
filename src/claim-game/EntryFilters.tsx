@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { RaceKind, RaceKindCounts, RaceSex, RaceSignal, RaceSort } from "./raceEntries";
-import { RACE_PAGE_SIZES, RACE_SIGNALS, type RacePageSize } from "./raceEntries";
+import type { RaceKind, RaceKindCounts, RaceSex, RaceSignal, RaceSort } from "./raceEntriesUtils";
+import { RACE_PAGE_SIZES, RACE_SIGNALS, type RacePageSize } from "./raceEntriesUtils";
 
 export const RACE_SORTS: { id: RaceSort; label: string }[] = [
   { id: "hottest", label: "Hottest claims first" },

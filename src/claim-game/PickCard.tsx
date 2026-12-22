@@ -15,7 +15,7 @@ import {
 } from "./parse";
 import { blackTypeRows, flagWord, hasBlackTypeCopy, uniqueRaceLabels } from "./cardDisplay";
 import { scoutProse, whyPillsFor } from "./picks";
-import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntries";
+import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntriesUtils";
 import TrackTrainers from "./TrackTrainers";
 
 function claimPill(entry: ClaimEntry): string {
