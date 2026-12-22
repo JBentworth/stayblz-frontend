@@ -65,6 +65,7 @@ export type HipAnalysisResult = {
   jobId: string;
   jobStatus: "running" | "done" | "";
   pendingSections: string[];
+  tryLater: string;
 };
 
 const TEXT_CAP = 20_000;
@@ -239,6 +240,7 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
   const jobStatusRaw = text(bag.jobStatus ?? root.jobStatus);
   const jobStatus = jobStatusRaw === "running" || jobStatusRaw === "done" ? jobStatusRaw : "";
   const pendingSections = stringList(bag.pendingSections ?? root.pendingSections);
+  const tryLater = text(bag.tryLater ?? root.tryLater);
 
   if (!pedigreePageRundown && !raceRecord && !sireAndFee && !dams && !estimatedValue && !estimatedValueWhy.length && !prose && jobStatus !== "running") return null;
 
@@ -264,6 +266,7 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
     jobId,
     jobStatus,
     pendingSections,
+    tryLater,
   };
 }
 

@@ -51,14 +51,14 @@ function FamilySalesTable({ rows }: { rows: HipSaleHistoryRow[] }) {
           <tbody>
             {visible.map((row) => (
               <tr key={`${row.horse}-${row.sale}-${row.year}-${row.price}`}>
-                <td data-label="Horse">
-                  {row.horse}
+                <td className="lc-hip-ai-horse" data-label="Horse">
+                  <span className="lc-hip-ai-horse-name">{row.horse}</span>
                   {row.sourced ? null : <span className="lc-hip-ai-unsourced"> Unsourced</span>}
                 </td>
                 <td className="lc-hip-ai-relation" data-label="Relation">{row.relation}</td>
-                <td data-label="Sale">{row.sale}</td>
-                <td data-label="Year">{row.year || "—"}</td>
-                <td data-label="Price">{row.price}</td>
+                <td className="lc-hip-ai-sale" data-label="Sale">{row.sale}</td>
+                <td className="lc-hip-ai-year" data-label="Year">{row.year || "—"}</td>
+                <td className="lc-hip-ai-price" data-label="Price">{row.price}</td>
               </tr>
             ))}
           </tbody>
@@ -129,6 +129,7 @@ export function HipAnalysisPanel({
         </p>
       ) : null}
       {pending ? <p className="ai-status" role="status">{pending}</p> : null}
+      {result?.tryLater ? <p className="ai-status" role="status">{result.tryLater}</p> : null}
       {result ? (
         <div className="lc-hip-ai-grid">
           {HIP_ANALYSIS_SECTIONS.map((section) => {
