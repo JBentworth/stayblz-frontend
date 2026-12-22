@@ -35,10 +35,14 @@ export default function YourHorsesPanel({
   version,
   query,
   onRace,
+  cap = VISIBLE_CAP,
+  crest = false,
 }: {
   version: number;
   query: string;
   onRace: (where: RaceWhere) => void;
+  cap?: number;
+  crest?: boolean;
 }) {
   const { data, error, loading, retry } = useRaceWatch(version);
   const [filter, setFilter] = useState<Filter>("all");
@@ -60,7 +64,7 @@ export default function YourHorsesPanel({
     f === "all" ? true : f === "entered" ? !!h.race?.nextEntry : f === "tracked" ? isTracked(h) : isMine(h);
   const searched = all.filter(matches);
   const shown = searched.filter((h) => pass(h, filter));
-  const visible = shown.slice(0, VISIBLE_CAP);
+  const visible = shown.slice(0, cap);
   const recentFrom = shiftIso(todayIso(), -2);
   const toggleCollapsed = () =>
     setCollapsed((on) => {
@@ -73,7 +77,7 @@ export default function YourHorsesPanel({
       return next;
     });
 
-  if (!data || (error && !all.length)) return <LoadNotice loading={loading && !data} error={error} hasData={false} loadingText="Loading your horses…" onRetry={retry} />;
+  if (!data || (error && !all.length)) return <LoadNotice loading={loading && !data} error={error} hasData={false} loadingText="Loading your horses…" onRetry={retry} crest={crest} />;
   if (!all.length)
     return (
       <div className="gd-empty gd-yh-empty">
@@ -91,11 +95,11 @@ export default function YourHorsesPanel({
 
   return (
     <div className="gd-yh">
-      <LoadNotice loading={loading} error={error} hasData loadingText="Loading your horses…" onRetry={retry} />
+      <LoadNotice loading={loading} error={error} hasData loadingText="Loading your horses…" onRetry={retry} crest={crest} />
       <div className="gd-yh-headbar">
         <p className="gd-yh-count">
           <strong>{all.length.toLocaleString("en-US")}</strong> {all.length === 1 ? "horse" : "horses"}
-          {shown.length > VISIBLE_CAP ? ` · showing ${VISIBLE_CAP}` : ""}
+          {shown.length > cap ? ` · showing ${cap}` : ""}
         </p>
         <Link to="/my-racing?tab=virtual">View all</Link>
         <button type="button" className="gd-link-btn" aria-expanded={!collapsed} onClick={toggleCollapsed}>

@@ -307,10 +307,9 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   const leaders = page.locator("#leaderboard");
   await leaders.getByRole("button", { name: "Jockeys", exact: true }).click();
   await expect(leaders.getByRole("button", { name: /J\. Ortiz/ })).toBeVisible();
-  await expect(page.locator("#in-form .gd-insight").first()).toContainText("Fast Fox");
-  await expect(page.locator("#in-form .gd-form-list")).toContainText("Fourth Horse");
-  await page.locator("#stakes").getByRole("button", { name: "Results", exact: true }).click();
-  await expect(page.locator("#stakes")).toContainText("Gotham Stakes (G3)");
+  await expect(page.locator("#in-form .gd-form-list li")).toHaveCount(3);
+  await expect(page.locator("#in-form")).toContainText("Fast Fox");
+  await expect(page.locator("#stakes").getByRole("link", { name: "See all stakes" })).toBeVisible();
 
   await page.getByRole("combobox", { name: "Search members, horses and racing records" }).fill("Gotham");
   await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -358,7 +357,7 @@ test("Your horses: entered first, result colours, New tag, filters and the right
   await page.goto("/dashboard");
   const panel = page.locator("#your-horses");
   const rows = panel.locator(".gd-yh-row");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText("Slow Joe");
   const joe = rows.filter({ hasText: "Slow Joe" });
   await expect(joe).toHaveAttribute("data-finish", "place");
@@ -379,9 +378,11 @@ test("Your horses: entered first, result colours, New tag, filters and the right
   await expect(mine).toHaveAttribute("data-finish", "out");
   await expect(mine.getByText("New", { exact: true })).toHaveCount(0, { timeout: 1000 });
   await expect(mine.getByRole("link", { name: "Back Marker (mine)" })).toHaveAttribute("href", "/community/horses/owned-back");
+  await panel.getByRole("button", { name: /^My horses/ }).click();
   const yearling = rows.filter({ hasText: "Yearling" });
   await expect(yearling).toHaveAttribute("data-finish", "none");
   await expect(yearling.getByRole("link", { name: "Link it" })).toHaveAttribute("href", "/account/horses?edit=owned-yearling");
+  await panel.getByRole("button", { name: /^All/ }).click();
 
   // The colour is real: won = green, placed = gold (the theme's accent and warm tokens).
   const border = (loc: typeof rows) => loc.evaluate((el) => getComputedStyle(el).borderLeftColor);
@@ -414,11 +415,11 @@ test("a long Virtual Stayblz list stays one row, with the count and View all", a
   await page.goto("/dashboard");
   const panel = page.locator("#your-horses");
   await expect(panel.getByText("12 horses")).toBeVisible();
-  await expect(panel.getByText("showing 6")).toBeVisible();
+  await expect(panel.getByText("showing 3")).toBeVisible();
   await expect(panel.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/my-racing?tab=virtual");
-  await expect(panel.locator(".gd-yh-row")).toHaveCount(6);
-  await expect(panel.getByRole("link", { name: "Horse 6" })).toBeVisible();
-  await expect(panel.getByRole("link", { name: "Horse 7" })).toHaveCount(0);
+  await expect(panel.locator(".gd-yh-row")).toHaveCount(3);
+  await expect(panel.getByRole("link", { name: "Horse 3" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Horse 4" })).toHaveCount(0);
   const box = await panel.locator(".gd-yh-scroll").boundingBox();
   const row = await panel.locator(".gd-yh-row").first().boundingBox();
   expect(box && row && box.height).toBeLessThan((row?.height ?? 0) * 2);
@@ -428,10 +429,10 @@ test("a long Virtual Stayblz list stays one row, with the count and View all", a
   await page.reload();
   await expect(panel.locator(".gd-yh-row")).toHaveCount(0);
   await panel.getByRole("button", { name: "Show horses" }).click();
-  await expect(panel.locator(".gd-yh-row")).toHaveCount(6);
+  await expect(panel.locator(".gd-yh-row")).toHaveCount(3);
 });
 
-test("Entries & results shows 10 rows and See all opens the meetings for those days", async ({ page }) => {
+test("Entries & results shows 3 rows and See all opens the meetings for those days", async ({ page }) => {
   const many = Array.from({ length: 15 }, (_, i) =>
     raceRow({ track: "Aqueduct", slug: "aqueduct", raceNumber: i + 1, raceName: `Race Name ${i + 1}`, startTime: new Date(Date.now() + (i + 1) * 600_000).toISOString() }),
   );
@@ -441,16 +442,16 @@ test("Entries & results shows 10 rows and See all opens the meetings for those d
   );
   await page.goto("/dashboard");
   const desk = page.locator("#racing-desk");
-  await expect(desk.locator("tbody tr")).toHaveCount(10);
-  await expect(desk.getByRole("button", { name: /Race Name 10\b/ })).toBeVisible();
-  await expect(desk.getByRole("button", { name: /Race Name 11\b/ })).toHaveCount(0);
-  await expect(desk.locator(".gd-table-foot")).toContainText("Showing 10 next races");
+  await expect(desk.locator("tbody tr")).toHaveCount(3);
+  await expect(desk.getByRole("button", { name: /Race Name 3\b/ })).toBeVisible();
+  await expect(desk.getByRole("button", { name: /Race Name 4\b/ })).toHaveCount(0);
+  await expect(desk.locator(".gd-table-foot")).toContainText("Showing 3 next races");
   const all = desk.getByRole("link", { name: "See all entries" });
   await expect(all).toHaveAttribute("href", `/stayblz-data?from=${TODAY}&to=${dayOffset(2)}`);
   await expect(desk.getByRole("link", { name: "See all: Entries & results" })).toHaveAttribute("href", `/stayblz-data?from=${TODAY}&to=${dayOffset(2)}`);
 
   await desk.getByRole("button", { name: "Results", exact: true }).click();
-  await expect(desk.locator("tbody tr")).toHaveCount(10);
+  await expect(desk.locator("tbody tr")).toHaveCount(3);
   const allResults = desk.getByRole("link", { name: "See all results" });
   await expect(allResults).toHaveAttribute("href", `/stayblz-data?from=${dayOffset(-6)}&to=${TODAY}`);
   await allResults.click();

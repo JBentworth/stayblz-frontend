@@ -1,5 +1,10 @@
 /** Small SVG charts for the dashboard. Values come from stored records only. */
 
+function shortName(name: string) {
+  const clean = name.replace(/\s*\(mine\)\s*$/i, "").trim();
+  return clean.length > 10 ? `${clean.slice(0, 9)}…` : clean;
+}
+
 export function FinishBars({
   finishes,
   label,
@@ -8,23 +13,33 @@ export function FinishBars({
   label: string;
 }) {
   if (!finishes.length) return null;
-  const width = Math.max(finishes.length * 36, 120);
+  const slot = 52;
+  const width = Math.max(finishes.length * slot, 160);
   return (
-    <svg className="gd-chart" role="img" aria-label={label} viewBox={`0 0 ${width} 88`}>
-      {finishes.map((row, index) => {
-        const place = row.position && row.position > 0 ? row.position : 10;
-        const height = Math.max(8, Math.round(((11 - Math.min(place, 10)) / 10) * 56));
-        const tone = place === 1 ? "is-win" : place <= 3 ? "is-place" : "is-out";
-        return (
-          <g key={`${row.name}-${index}`} transform={`translate(${index * 36 + 8} 4)`}>
-            <rect className={tone} x="6" y={60 - height} width="16" height={height} rx="4" />
-            <text x="14" y="78" textAnchor="middle">
-              {row.position ?? "–"}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
+    <figure className="gd-chart-block">
+      <figcaption>
+        <strong>{label}</strong>
+        <span>Finish position, last start</span>
+      </figcaption>
+      <svg className="gd-chart" role="img" aria-label={label} viewBox={`0 0 ${width} 108`}>
+        {finishes.map((row, index) => {
+          const place = row.position && row.position > 0 ? row.position : 10;
+          const height = Math.max(8, Math.round(((11 - Math.min(place, 10)) / 10) * 56));
+          const tone = place === 1 ? "is-win" : place <= 3 ? "is-place" : "is-out";
+          return (
+            <g key={`${row.name}-${index}`} transform={`translate(${index * slot + 6} 4)`}>
+              <rect className={tone} x="14" y={60 - height} width="16" height={height} rx="4" />
+              <text x="22" y="76" textAnchor="middle">
+                {row.position ?? "–"}
+              </text>
+              <text x="22" y="92" textAnchor="middle">
+                {shortName(row.name)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </figure>
   );
 }
 
@@ -46,9 +61,15 @@ export function FormSpark({ form, label }: { form: string; label: string }) {
     })
     .join(" ");
   return (
-    <svg className="gd-spark" role="img" aria-label={label} viewBox={`0 0 ${width} ${height}`}>
-      <path d={path} />
-    </svg>
+    <figure className="gd-chart-block">
+      <figcaption>
+        <strong>{label}</strong>
+        <span>Finish position, newest first</span>
+      </figcaption>
+      <svg className="gd-spark" role="img" aria-label={label} viewBox={`0 0 ${width} ${height}`}>
+        <path d={path} />
+      </svg>
+    </figure>
   );
 }
 
@@ -73,7 +94,7 @@ export function RateDonut({
   const placeLen = circ * placeShare;
   const restLen = circ * restShare;
   return (
-    <svg className="gd-donut" role="img" aria-label={label} viewBox="0 0 80 80">
+    <svg className="gd-donut" role="img" aria-label={`${label}. Win rate ${safeStarts ? Math.round(winShare * 100) : 0} percent`} viewBox="0 0 80 80">
       <circle className="gd-donut-track" cx="40" cy="40" r={radius} />
       <circle
         className="gd-donut-win"
@@ -115,14 +136,20 @@ export function CountBars({
 }) {
   const max = Math.max(1, ...rows.map((row) => row.value));
   return (
-    <div className="gd-count-bars" role="img" aria-label={label}>
-      {rows.map((row) => (
-        <div key={row.label} className="gd-count-bar">
-          <span>{row.label}</span>
-          <b style={{ ["--gd-bar" as string]: `${Math.round((row.value / max) * 100)}%` }} />
-          <strong>{row.value}</strong>
-        </div>
-      ))}
-    </div>
+    <figure className="gd-chart-block">
+      <figcaption>
+        <strong>{label}</strong>
+        <span>Count</span>
+      </figcaption>
+      <div className="gd-count-bars" role="img" aria-label={label}>
+        {rows.map((row) => (
+          <div key={row.label} className="gd-count-bar">
+            <span>{row.label}</span>
+            <b style={{ ["--gd-bar" as string]: `${Math.round((row.value / max) * 100)}%` }} />
+            <strong>{row.value}</strong>
+          </div>
+        ))}
+      </div>
+    </figure>
   );
 }

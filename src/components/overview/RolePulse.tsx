@@ -20,8 +20,7 @@ import { zoneDateInput } from "../../appTime";
 import type { User } from "../../types";
 import { personasFor } from "./dashboardProfile";
 import { shiftIso, type WatchHorse } from "./raceWatch";
-import { CountBars, FinishBars, FormSpark, RateDonut } from "./DashCharts";
-import LiveTvPill from "../tv/LiveTvPill";
+import { FinishBars, RateDonut } from "./DashCharts";
 
 const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
 
@@ -81,6 +80,14 @@ function owned(horse: WatchHorse) {
 
 function inBarn(horse: WatchHorse) {
   return horse.lists.some((list) => list.kind === "stable" || list.kind === "owned");
+}
+
+function dashMoney(cents: number) {
+  const dollars = cents / 100;
+  if (Number.isInteger(dollars)) {
+    return dollars.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  }
+  return money(cents);
 }
 
 function finishTone(position: number | null | undefined) {
@@ -268,15 +275,7 @@ export default function RolePulse({
               </div>
             </div>
             {overview ? (
-              <CountBars
-                label="Today's racing counts"
-                rows={[
-                  { label: "Tracks", value: overview.counts.meetingsToday || todayTracks.size },
-                  { label: "Races", value: overview.counts.racesToday || todayRaces.length },
-                  { label: "Results", value: overview.counts.resultsToday },
-                  { label: "Stakes", value: overview.counts.stakesAhead },
-                ]}
-              />
+              <p className="gd-footnote">Counts are tracks, races, results, and stakes from today's stored meetings.</p>
             ) : (
               <p className="gd-pulse-empty">Race counts show here when today's meetings load.</p>
             )}
@@ -291,7 +290,7 @@ export default function RolePulse({
             <p className="gd-kicker">Follows</p>
             <h2>Horses and trainers you follow</h2>
             {follows === null ? (
-              <p className="gd-empty" role="status">Loading follows…</p>
+              <StayblzLoading label="Loading follows…" />
             ) : followRows.length ? (
               <ul className="gd-timeline">
                 {followRows.map((row) => (
@@ -308,7 +307,7 @@ export default function RolePulse({
                     ) : (
                       <small>{row.follow.next ? `Next: ${row.follow.next.track ?? "Track TBA"}` : "No recent finish stored yet."}</small>
                     )}
-                    {row.form ? <FormSpark form={row.form} label={`${row.name} recent finishes`} /> : null}
+                    {row.recent.length ? <small>Recent finishes, newest first</small> : null}
                   </li>
                 ))}
               </ul>
@@ -374,11 +373,11 @@ export default function RolePulse({
               </div>
               <div className="gd-pulse-kpi">
                 <span>Earnings</span>
-                <strong>{hasEarnings ? money(earnings) : "—"}</strong>
+                <strong>{hasEarnings ? dashMoney(earnings) : "—"}</strong>
               </div>
             </div>
             {finishes.length ? (
-              <FinishBars finishes={finishes} label="Recent finishes for your horses" />
+              <FinishBars finishes={finishes} label="Last finish by horse" />
             ) : (
               <div className="gd-pulse-empty">
                 <p>Link a horse to race data to see recent finishes here.</p>
@@ -472,14 +471,20 @@ export default function RolePulse({
               </div>
             </div>
             {starts ? (
-              <div className="gd-donut-row">
-                <RateDonut wins={wins} places={places} starts={starts} label="Win and top-three rate from stored starts" />
-                <div className="gd-donut-legend">
-                  <span>Wins {wins}</span>
-                  <span>Top three {places}</span>
-                  <span>Starts {starts}</span>
+              <figure className="gd-chart-block">
+                <figcaption>
+                  <strong>Win rate from stored starts</strong>
+                  <span>Percent of starts</span>
+                </figcaption>
+                <div className="gd-donut-row">
+                  <RateDonut wins={wins} places={places} starts={starts} label="Win and top-three rate from stored starts" />
+                  <div className="gd-donut-legend">
+                    <span>Wins {wins}</span>
+                    <span>Top three {places}</span>
+                    <span>Starts {starts}</span>
+                  </div>
                 </div>
-              </div>
+              </figure>
             ) : (
               <div className="gd-pulse-empty">
                 <p>Barn rates show here after race data stores a start.</p>
@@ -496,7 +501,7 @@ export default function RolePulse({
             <p className="gd-kicker">Nominations</p>
             <h2>Due dates</h2>
             {deadlines === null ? (
-              <p className="gd-empty" role="status">Loading nomination dates…</p>
+              <StayblzLoading label="Loading nomination dates…" />
             ) : deadlines.length ? (
               <ol className="gd-timeline">
                 {deadlines.map((item) => (
@@ -524,7 +529,7 @@ export default function RolePulse({
             <p className="gd-kicker">Billing</p>
             <h2>Open bills</h2>
             {bills === null ? (
-              <p className="gd-empty" role="status">Loading bills…</p>
+              <StayblzLoading label="Loading bills…" />
             ) : bills.length ? (
               <ul className="gd-timeline">
                 {bills.slice(0, 3).map((bill) => (
@@ -549,76 +554,50 @@ export default function RolePulse({
         ) : null}
 
         <article className="gd-pulse-card gx-glass">
-          <p className="gd-kicker">Stayblz TV</p>
-          <h2>{liveTv.anyLive ? "Live now" : "Next broadcast"}</h2>
-          {liveTv.broadcasts.length ? (
-            <ul className="gd-timeline">
-              {liveTv.broadcasts.slice(0, 3).map((broadcast) => (
-                <li key={broadcast.id}>
-                  <LiveTvPill broadcast={broadcast} />
-                  <strong>{broadcast.title || broadcast.name}</strong>
-                  <small>{broadcast.track ?? "Stayblz TV"}</small>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="gd-pulse-empty">
-              <p>No live broadcast is on right now.</p>
-              <Link className="gd-btn" to="/tv">
-                Open Stayblz TV
+          <p className="gd-kicker">Coming back</p>
+          <h2>TV, sales, and feeds</h2>
+          <ul className="gd-timeline">
+            <li>
+              <Link to="/tv">
+                <strong>{liveTv.anyLive ? liveTv.broadcasts[0]?.title || "Live on Stayblz TV" : "Stayblz TV"}</strong>
               </Link>
-            </div>
-          )}
-        </article>
-
-        <article className="gd-pulse-card gx-glass">
-          <p className="gd-kicker">Sales</p>
-          <h2>Upcoming catalogs</h2>
-          {sales === null ? (
-            <p className="gd-empty" role="status">Loading sales…</p>
-          ) : sales.length ? (
-            <ul className="gd-timeline">
-              {sales.map((sale) => (
-                <li key={sale.id}>
-                  <Link to={`/auctions/${encodeURIComponent(sale.id)}`}>
-                    <strong>{sale.name || "Sale"}</strong>
+              <small>{liveTv.anyLive ? "Live now" : "No live broadcast is on right now."}</small>
+            </li>
+            <li>
+              {sales === null ? (
+                <StayblzLoading label="Loading sales…" />
+              ) : sales[0] ? (
+                <>
+                  <Link to={`/auctions/${encodeURIComponent(sales[0].id)}`}>
+                    <strong>{sales[0].name || "Sale"}</strong>
                   </Link>
-                  <small>{[sale.house, sale.start_date ? shortDay(sale.start_date) : null].filter(Boolean).join(" · ")}</small>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="gd-pulse-empty">
-              <p>No upcoming sale is listed yet.</p>
-              <Link className="gd-btn" to="/auctions">
-                Open auctions
-              </Link>
-            </div>
-          )}
-        </article>
-
-        <article className="gd-pulse-card gx-glass">
-          <p className="gd-kicker">Feeds</p>
-          <h2>Fresh from people you follow</h2>
-          {posts === null ? (
-            <p className="gd-empty" role="status">Loading feeds…</p>
-          ) : posts.length ? (
-            <div className="gd-feed-list">
-              {posts.map((post) => (
-                <Link key={post.id} to={`/community/posts/${post.id}`}>
-                  <strong>{post.author?.name || "Stayblz"}</strong>
-                  <small>{post.body.slice(0, 110) || post.horse?.name || "New post"}</small>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="gd-pulse-empty">
-              <p>Follow people to see their posts here.</p>
-              <Link className="gd-btn" to="/community">
-                Open Feeds
-              </Link>
-            </div>
-          )}
+                  <small>{[sales[0].house, sales[0].start_date ? shortDay(sales[0].start_date) : "Upcoming catalog"].filter(Boolean).join(" · ")}</small>
+                </>
+              ) : (
+                <>
+                  <Link to="/auctions"><strong>Auctions & Catalogs</strong></Link>
+                  <small>No upcoming sale is listed yet.</small>
+                </>
+              )}
+            </li>
+            <li>
+              {posts === null ? (
+                <StayblzLoading label="Loading feeds…" />
+              ) : posts[0] ? (
+                <>
+                  <Link to={`/community/posts/${posts[0].id}`}>
+                    <strong>{posts[0].author?.name || "Stayblz"}</strong>
+                  </Link>
+                  <small>{posts[0].body.slice(0, 90) || "New post"}</small>
+                </>
+              ) : (
+                <>
+                  <Link to="/community"><strong>Feeds</strong></Link>
+                  <small>Follow people to see their posts here.</small>
+                </>
+              )}
+            </li>
+          </ul>
         </article>
       </div>
     </section>

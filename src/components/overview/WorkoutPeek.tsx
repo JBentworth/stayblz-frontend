@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
+import { StayblzLoading } from "../StartupLoader";
 
 type WorkoutRow = { id: string; name: string; track: string; time: string; distance: string };
 
-function rowsOf(body: unknown): WorkoutRow[] {
+function rowsOf(body: unknown, limit: number): WorkoutRow[] {
   const raw = body && typeof body === "object" ? (body as { records?: unknown }) : {};
   const list = Array.isArray(raw.records) ? raw.records : Array.isArray(body) ? body : [];
   return list
@@ -22,10 +23,10 @@ function rowsOf(body: unknown): WorkoutRow[] {
       };
     })
     .filter((item): item is WorkoutRow => item !== null)
-    .slice(0, 4);
+    .slice(0, limit);
 }
 
-export default function WorkoutPeek() {
+export default function WorkoutPeek({ limit = 4, crest = false }: { limit?: number; crest?: boolean }) {
   const [rows, setRows] = useState<WorkoutRow[] | null>(null);
   const [error, setError] = useState("");
 
@@ -34,7 +35,7 @@ export default function WorkoutPeek() {
     api
       .get<unknown>("/api/racing/published/workouts", { signal: controller.signal })
       .then((body) => {
-        if (!controller.signal.aborted) setRows(rowsOf(body));
+        if (!controller.signal.aborted) setRows(rowsOf(body, limit));
       })
       .catch(() => {
         if (!controller.signal.aborted) {
@@ -43,10 +44,10 @@ export default function WorkoutPeek() {
         }
       });
     return () => controller.abort();
-  }, []);
+  }, [limit]);
 
   if (rows === null) {
-    return (
+    return crest ? <StayblzLoading label="Loading workouts…" /> : (
       <p className="gd-empty" role="status">
         Loading workouts…
       </p>

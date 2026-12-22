@@ -102,6 +102,7 @@ const when = (r: OverviewRace) => [shortDay(r.date), clock(r.startTime)].filter(
 const placeName = (r: OverviewResult, n: number) => r.placings.find((p) => p.position === n);
 /** Entries & results show this many rows; "See all" opens Stayblz Data's meetings for the matching days. */
 const DESK_LIMIT = 10;
+const CLEAN_LIMIT = 3;
 const shiftDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** Today in Utah, YYYY-MM-DD. */
 const localToday = () => zoneDateInput();
@@ -110,6 +111,7 @@ export default function Dashboard() {
   const { user } = useAuth();
   const flags = useFeatures();
   const clean = flags.dashboardCleanup;
+  const deskLimit = clean ? CLEAN_LIMIT : DESK_LIMIT;
   const ai = useAiOptional();
   const personas = useMemo(() => personasFor(user), [user]);
   const order = useMemo(() => sectionOrder(user), [user]);
@@ -162,7 +164,7 @@ export default function Dashboard() {
   const tableFoot = (rows: unknown[], noun: [string, string], all: string, label: string) =>
     rows.length > 0 && (
       <div className="gd-table-foot">
-        <span>{rows.length > DESK_LIMIT ? `Showing ${DESK_LIMIT} ${noun[1]}` : `${rows.length} ${rows.length === 1 ? noun[0] : noun[1]}`}</span>
+        <span>{rows.length > deskLimit ? `Showing ${deskLimit} ${noun[1]}` : `${rows.length} ${rows.length === 1 ? noun[0] : noun[1]}`}</span>
         <Link className="gd-see-all" to={all}>
           <span>{label}</span> <Arrow />
         </Link>
@@ -304,7 +306,7 @@ export default function Dashboard() {
             </thead>
             <tbody>
               {horses
-                ? horseLeaders.map((h, i) => (
+                ? (clean ? horseLeaders.slice(0, CLEAN_LIMIT) : horseLeaders).map((h, i) => (
                     <tr key={`${h.code}${h.name}`}>
                       <td>{String(i + 1).padStart(2, "0")}</td>
                       <th scope="row">
@@ -318,7 +320,7 @@ export default function Dashboard() {
                       <td>{pct(h.winRate)}</td>
                     </tr>
                   ))
-                : people.map((p, i) => (
+                : (clean ? people.slice(0, CLEAN_LIMIT) : people).map((p, i) => (
                     <tr key={p.name}>
                       <td>{String(i + 1).padStart(2, "0")}</td>
                       <th scope="row">
@@ -419,6 +421,7 @@ export default function Dashboard() {
       )}
 
       {/* ---------- Section jumps ---------- */}
+      {clean ? null : (
       <nav className="gd-jumps gx-glass" aria-label="Overview sections">
         {visible.map((id, index) => (
           <a href={`#${id}`} key={id}>
@@ -427,6 +430,7 @@ export default function Dashboard() {
           </a>
         ))}
       </nav>
+      )}
 
       <div className="gd-layout">
         <div className="gd-primary">
@@ -443,7 +447,7 @@ export default function Dashboard() {
                   subtitle="Tracked in Virtual Stayblz and your own horses: who's entered and how they ran"
                   link="/my-racing?tab=virtual"
                 >
-                  <YourHorsesPanel version={version} query={query} onRace={(where) => setDialog({ kind: "race", where })} />
+                  <YourHorsesPanel version={version} query={query} cap={clean ? CLEAN_LIMIT : undefined} crest={clean} onRace={(where) => setDialog({ kind: "race", where })} />
                 </Section>
               );
             if (id === "nominations")
@@ -455,13 +459,13 @@ export default function Dashboard() {
             if (id === "claim-game")
               return (
                 <Section key={id} id="claim-game" number={number} title="Claim Game" subtitle="Value standouts from today's claiming races" link="/claim-game">
-                  <ClaimStandouts />
+                  <ClaimStandouts crest={clean} />
                 </Section>
               );
             if (id === "workouts")
               return (
                 <Section key={id} id="workouts" number={number} title="Workouts" subtitle="Published morning work" link="/racing-records/workouts">
-                  <WorkoutPeek />
+                  <WorkoutPeek limit={clean ? CLEAN_LIMIT : 4} crest={clean} />
                 </Section>
               );
             if (id === "breeding")
@@ -543,8 +547,8 @@ export default function Dashboard() {
               <span>{desk === "upcoming" ? "Next races, soonest first" : "Latest results"}</span>
             </div>
             {desk === "upcoming"
-              ? upcomingTable(upcoming.slice(0, DESK_LIMIT), "Upcoming races")
-              : resultsTable(results.slice(0, DESK_LIMIT), "Latest results")}
+              ? upcomingTable(upcoming.slice(0, deskLimit), "Upcoming races")
+              : resultsTable(results.slice(0, deskLimit), "Latest results")}
             {desk === "upcoming"
               ? tableFoot(deskRows, ["race", "next races"], deskAll, "See all entries")
               : tableFoot(deskRows, ["result", "latest results"], deskAll, "See all results")}
@@ -557,56 +561,90 @@ export default function Dashboard() {
               {seg<LeaderView>(["horses", "jockeys", "trainers"], LEADER_LABELS, leader, setLeader, "Leaderboard view")}
               <span>By wins · US &amp; Canada, last 30 days</span>
             </div>
-            {leaderTable()}
+            {clean ? (
+              <ol className="gd-form-list">
+                {(leader === "horses" ? horseLeaders : peopleLeaders(leader)).slice(0, CLEAN_LIMIT).map((row) => (
+                  <li key={"code" in row ? `${row.code}${row.name}` : row.name}>
+                    <button
+                      type="button"
+                      className="ov-text-button"
+                      onClick={() =>
+                        "code" in row
+                          ? setDialog({ kind: "horse", name: row.name, code: row.code })
+                          : setDialog({ kind: "stats", target: { kind: row.kind, name: row.name, summary: row } })
+                      }
+                    >
+                      {row.name}
+                    </button>
+                    <span>{"wins" in row ? `${row.wins} wins` : ""}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : leaderTable()}
           </Section>
               );
             if (id === "in-form")
               return (
           <Section key={id} id="in-form" number={number} title="In form" subtitle="Horses winning and placing most often" link="/stayblz-data?tab=horses">
             {inForm.length ? (
-              <>
-                <div className="gd-insights">
-                  {inForm.slice(0, 3).map((h, i) => (
-                    <button
-                      type="button"
-                      key={`${h.code}${h.name}`}
-                      className={`gd-insight${i === 0 ? " is-top" : ""}`}
-                      onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}
-                    >
-                      <span className="gd-insight-label">{i === 0 ? "Most in form" : `Rank ${i + 1}`}</span>
-                      <strong className="gd-insight-figure">
-                        {h.wins}
-                        <small>{h.wins === 1 ? "win" : "wins"} from {h.starts}</small>
-                      </strong>
-                      <span
-                        className="gd-meter"
-                        aria-hidden="true"
-                        style={{ ["--gd-fill" as string]: `${Math.max(8, Math.round(h.winRate * 100))}%` }}
-                      />
-                      <b>
-                        {h.name} <Arrow />
-                      </b>
-                      <span className="gd-insight-meta">
-                        Form {h.form || "—"} · {pct(h.winRate)} wins
+              clean ? (
+                <ol className="gd-form-list">
+                  {inForm.slice(0, CLEAN_LIMIT).map((h) => (
+                    <li key={`${h.code}${h.name}`}>
+                      <button type="button" className="ov-text-button" onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}>
+                        {h.name}
+                      </button>
+                      <span>
+                        {h.wins} wins from {h.starts} · Form {h.form || "—"}
                       </span>
-                    </button>
+                    </li>
                   ))}
-                </div>
-                {inForm.length > 3 && (
-                  <ol className="gd-form-list" start={4}>
-                    {inForm.slice(3).map((h) => (
-                      <li key={`${h.code}${h.name}`}>
-                        <button type="button" className="ov-text-button" onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}>
-                          {h.name}
-                        </button>
-                        <span>
-                          {h.wins}–{h.starts} · Form {h.form || "—"}
+                </ol>
+              ) : (
+                <>
+                  <div className="gd-insights">
+                    {inForm.slice(0, 3).map((h, i) => (
+                      <button
+                        type="button"
+                        key={`${h.code}${h.name}`}
+                        className={`gd-insight${i === 0 ? " is-top" : ""}`}
+                        onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}
+                      >
+                        <span className="gd-insight-label">{i === 0 ? "Most in form" : `Rank ${i + 1}`}</span>
+                        <strong className="gd-insight-figure">
+                          {h.wins}
+                          <small>{h.wins === 1 ? "win" : "wins"} from {h.starts}</small>
+                        </strong>
+                        <span
+                          className="gd-meter"
+                          aria-hidden="true"
+                          style={{ ["--gd-fill" as string]: `${Math.max(8, Math.round(h.winRate * 100))}%` }}
+                        />
+                        <b>
+                          {h.name} <Arrow />
+                        </b>
+                        <span className="gd-insight-meta">
+                          Form {h.form || "—"} · {pct(h.winRate)} wins
                         </span>
-                      </li>
+                      </button>
                     ))}
-                  </ol>
-                )}
-              </>
+                  </div>
+                  {inForm.length > 3 && (
+                    <ol className="gd-form-list" start={4}>
+                      {inForm.slice(3).map((h) => (
+                        <li key={`${h.code}${h.name}`}>
+                          <button type="button" className="ov-text-button" onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}>
+                            {h.name}
+                          </button>
+                          <span>
+                            {h.wins}–{h.starts} · Form {h.form || "—"}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </>
+              )
             ) : (
               <p className="gd-empty">{empty}</p>
             )}
@@ -618,30 +656,38 @@ export default function Dashboard() {
             if (id === "stakes")
               return (
           <Section key={id} id="stakes" number={number} title="Stakes" subtitle="Stakes and graded races" link={stakesAll}>
+            {clean ? (
+              <p className="gd-empty">
+                <Link className="gd-btn" to={stakesAll}>See all stakes</Link>
+              </p>
+            ) : (
+              <>
             <div className="gd-panel-toolbar">
               {seg<DeskView>(["upcoming", "results"], DESK_LABELS, stakes, setStakes, "Stakes view")}
             </div>
             {stakes === "upcoming"
-              ? upcomingTable(stakesUpcoming.slice(0, DESK_LIMIT), "Upcoming stakes races")
-              : resultsTable(stakesResults.slice(0, DESK_LIMIT), "Stakes results")}
+              ? upcomingTable(stakesUpcoming.slice(0, deskLimit), "Upcoming stakes races")
+              : resultsTable(stakesResults.slice(0, deskLimit), "Stakes results")}
             {stakes === "upcoming"
               ? tableFoot(stakesRows, ["stakes race", "next stakes races"], stakesAll, "See all stakes")
               : tableFoot(stakesRows, ["stakes result", "latest stakes results"], stakesAll, "See all stakes results")}
+              </>
+            )}
           </Section>
               );
             if (id === "my-racing")
               return (
           <div key={id} className="gd-legacy gx-glass">
-            <MyRacingPanel number={number} />
+            <MyRacingPanel number={number} compact={clean} />
           </div>
               );
             if (id === "racing-notes")
               return (
           <Section key={id} id="racing-notes" number={number} title="Racing news" subtitle="News and race updates" link="/racing-records/notes">
-            {notesError && notes.length > 0 && <LoadNotice loading={false} error={notesError} hasData loadingText="Loading racing news…" onRetry={refreshNotes} />}
+            {notesError && notes.length > 0 && <LoadNotice loading={false} error={notesError} hasData loadingText="Loading racing news…" onRetry={refreshNotes} crest={clean} />}
             {notes.length ? (
               <div className="gd-notes">
-                {notes.map((r) => (
+                {(clean ? notes.slice(0, CLEAN_LIMIT) : notes).map((r) => (
                   <button type="button" key={r.id} className="gd-note" onClick={() => setNote(r)}>
                     <span className="gd-chip">{r.category ?? "Racing note"}</span>
                     <h3>{r.name}</h3>
@@ -659,6 +705,7 @@ export default function Dashboard() {
                 hasData={false}
                 loadingText="Loading racing news…"
                 onRetry={refreshNotes}
+                crest={clean}
               />
             )}
             {notes.length === 0 && notesData && !notesRefreshing && (

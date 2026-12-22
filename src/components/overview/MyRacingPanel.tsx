@@ -6,7 +6,7 @@ import { OverviewSection } from "./RacingSections";
 
 type AccountSummary = { following: number; notes: number; conversations: number };
 
-export default function MyRacingPanel({ number }: { number: string }) {
+export default function MyRacingPanel({ number, compact = false }: { number: string; compact?: boolean }) {
   const load = useTimedLoad("overview-account", async (signal) => {
     const found = await api.get<AccountSummary>("/api/my-racing/summary", { signal, timeoutMs: 8_000 });
     if (!found || !["following", "notes", "conversations"].every((key) => typeof found[key as keyof AccountSummary] === "number")) {
@@ -23,7 +23,7 @@ export default function MyRacingPanel({ number }: { number: string }) {
       subtitle="Saved horses, notes and messages"
       link="/my-racing"
     >
-      <LoadNotice loading={load.loading} error={load.error} hasData={!!data} loadingText="Loading your account…" onRetry={load.retry} />
+      <LoadNotice loading={load.loading} error={load.error} hasData={!!data} loadingText="Loading your account…" onRetry={load.retry} crest={compact} />
       {data && <div className="ov-personal-grid">
         {[
           [
@@ -52,9 +52,11 @@ export default function MyRacingPanel({ number }: { number: string }) {
           </Link>
         ))}
       </div>}
+      {compact ? null : (
       <p className="ov-footnote">
         Your saved items are linked to your account. You do not need to join a stable.
       </p>
+      )}
     </OverviewSection>
   );
 }
