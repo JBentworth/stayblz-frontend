@@ -1,0 +1,65 @@
+.as-page { display: flex; flex-direction: column; gap: 14px; max-width: 720px; padding-bottom: 88px; }
+.as-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--gx-surface-strong, #fff) 88%, transparent);
+}
+.as-card h2 { margin: 0; font-size: 1.05rem; }
+.as-card p, .as-hint { margin: 0; color: var(--gx-muted); font-size: 0.86rem; }
+.as-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+.as-row span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.as-row strong { font-size: 0.95rem; }
+.as-row small { color: var(--gx-muted); font-size: 0.78rem; }
+.as-switch { width: 44px; height: 26px; accent-color: var(--gx-accent); }
+.as-fields { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.as-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; font-weight: 650; }
+.as-fields input, .as-fields select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  border-radius: 12px;
+  background: var(--gx-field, transparent);
+  color: inherit;
+  font: inherit;
+}
+.as-soon {
+  padding: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--gx-accent) 10%, transparent);
+}
+.as-prompt {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--gx-tabbar-space, 0px) + 76px);
+  z-index: 40;
+  width: min(360px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: var(--gx-surface-strong, #fff);
+  box-shadow: var(--gx-shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.16));
+}
+.as-prompt h2 { margin: 0; font-size: 1rem; }
+.as-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.as-actions button { min-height: 44px; }
+@media (max-width: 900px) {
+  .as-row { flex-direction: row-reverse; justify-content: flex-end; }
+  .as-row span { flex: 1; }
+}
+@media (min-width: 768px) {
+  .as-fields { grid-template-columns: 1fr 1fr; }
+  .as-prompt { right: 24px; bottom: 88px; }
+}

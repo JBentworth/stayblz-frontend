@@ -26,6 +26,7 @@ import UpdatesPopup from "./updates/UpdatesPopup";
 import { useUpdates } from "./updates/UpdatesContext";
 import { useNotifications } from "../notifications/NotificationsContext";
 import { NotificationBell, NotificationPrompt, NotificationToasts } from "../notifications/NotificationUI";
+import { AlertOpenTracker, PushOptInPrompt } from "../alerts/AlertRuntime";
 import { InstallButton } from "../install/InstallGuide";
 import HeaderClock from "./HeaderClock";
 import PaddockAlerts from "../notifications/PaddockAlerts";
@@ -1120,6 +1121,8 @@ function LayoutFrame() {
       <NotificationToasts />
       <PaddockAlerts />
       <NotificationPrompt />
+      <AlertOpenTracker />
+      <PushOptInPrompt />
       {activeCall && (
         <Suspense fallback={null}>
           <MiniCall />
