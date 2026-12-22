@@ -23,6 +23,7 @@ import { logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enter
 import { loadRaceCardFacts } from "../share/horseProfile";
 import { displaySex, resolveBreed } from "../share/horseDisplay";
 import HorseCatalogLink from "../share/HorseCatalogLink";
+import HorsePageShare from "../share/HorsePageShare";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -261,6 +262,9 @@ function HorseCard({
           {parents && <p>{parents}</p>}
           <HorseCatalogLink name={horse.name} className="ph-quiet" />
         </div>
+      </div>
+      <div className="ph-bar">
+        <HorsePageShare horse={horse} />
       </div>
       {statsKnown ? (
         <dl className="ph-stats">

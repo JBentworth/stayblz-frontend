@@ -1,15 +1,22 @@
 /**
- * Social apps read the first HTML for /p/:id and do not run the app.
- * This replaces the preview tags in index.html and leaves every other route,
- * and the inline theme script, alone. The service worker does not cache this
- * response as the offline shell (public/sw.js).
+ * Social apps read the first HTML for /p/:id, /h/:id, and workout clips, and do not
+ * run the app. This replaces the preview tags in index.html and leaves every other
+ * route, and the inline theme script, alone. The service worker does not cache
+ * these responses as the offline shell (public/sw.js).
  */
 import { buildShareMeta, injectShareMeta, parsePublicPost, withFramedImage } from "./src/share/ogDocument.js";
 import { POST_ID } from "./src/share/links.js";
 import { parseWorkout, workoutPreviewMeta } from "./src/tv/workoutShare.js";
+import {
+  HORSE_OG_ID,
+  buildHorseShareMeta,
+  mergeHorseOg,
+  parseHorseShareForOg,
+  previewHorseFromShareId,
+} from "./src/share/horseOg.js";
 
 export const config = {
-  matcher: ["/p/:id", "/p/:id/", "/tv/workouts/:id", "/tv/workouts/:id/"],
+  matcher: ["/p/:id", "/p/:id/", "/h/:id", "/h/:id/", "/tv/workouts/:id", "/tv/workouts/:id/"],
 };
 
 const API = "https://api.stayblz-app.com";
@@ -74,12 +81,57 @@ async function loadWorkout(id: string) {
   }
 }
 
+async function loadHorseShare(id: string): Promise<unknown | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(`${API}/api/public/horses/${encodeURIComponent(id)}/share`, {
+      signal: controller.signal,
+      headers: { accept: "application/json" },
+    });
+    if (response.ok) return await response.json();
+    const local = previewHorseFromShareId(id);
+    if (!local?.code || !local.name) return null;
+    const params = new URLSearchParams({ code: local.code, name: local.name });
+    const racing = await fetch(`${API}/api/public/racing-horses/share?${params.toString()}`, {
+      signal: controller.signal,
+      headers: { accept: "application/json" },
+    });
+    if (!racing.ok) return null;
+    return await racing.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function horsePreviewResponse(request: Request, id: string): Promise<Response> {
+  const shell = await loadShell(request);
+  if (!shell) return new Response("Stayblz", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  const local = previewHorseFromShareId(id);
+  const remote = HORSE_OG_ID.test(id) ? parseHorseShareForOg(id, await loadHorseShare(id)) : null;
+  const horse = mergeHorseOg(local, remote);
+  const meta = buildHorseShareMeta(horse, id);
+  return htmlResponse(injectShareMeta(shell, meta), !!horse?.name);
+}
+
 export default async function middleware(request: Request): Promise<Response> {
   // The shell fetch must not be rewritten into another preview page.
   if (request.headers.get("x-stayblz-shell") === "1") {
     return fetch(new URL("/index.html", request.url));
   }
   const url = new URL(request.url);
+  if (url.pathname.startsWith("/h/")) {
+    const horseId = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[2] ?? "");
+    try {
+      return await horsePreviewResponse(request, horseId);
+    } catch {
+      const shell = await loadShell(request);
+      if (shell) return htmlResponse(shell, false);
+      return new Response("Stayblz", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+  }
   if (url.pathname.startsWith("/tv/workouts/")) {
     const workoutId = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[3] ?? "");
     try {
