@@ -142,6 +142,18 @@ function ReqIcon({ name }: { name: RequirementIcon }) {
   );
 }
 
+export function BlackTypeLines({ entry }: { entry: ClaimEntry }) {
+  const own = entry.ownBlackTypeText.trim();
+  const dam = entry.damBlackTypeText.trim();
+  if (!own && !dam) return null;
+  return (
+    <div className="cg-bt-lines">
+      {own ? <p><span className="cg-micro">Horse</span> {own}</p> : null}
+      {dam ? <p><span className="cg-micro">Dam</span> {dam}</p> : null}
+    </div>
+  );
+}
+
 function RequirementRow({ entry }: { entry: ClaimEntry }) {
   const badges = requirementBadges(entry);
   const [open, setOpen] = useState("");
@@ -258,6 +270,7 @@ export default function PickCard({
         ) : null}
       </div>
       {showRequirements ? <RequirementRow entry={entry} /> : null}
+      <BlackTypeLines entry={entry} />
       {strip.length ? <PickStrip parts={strip} /> : null}
       {entry.track ? <TrackTrainers track={entry.track} /> : null}
       <section className="cg-why" aria-label={`Why claim ${entry.horseName}`}>

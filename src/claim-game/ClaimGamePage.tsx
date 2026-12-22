@@ -64,6 +64,7 @@ export default function ClaimGamePage() {
 
   return (
     <div className="cg-page">
+      <div id="page-note-slot" />
       <header className="cg-head">
         <div className="cg-kicker">
           <p className="cg-micro">Stayblz</p>

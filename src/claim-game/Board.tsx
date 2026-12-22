@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { StayblzLoading } from "../components/StartupLoader";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
-import PickCard from "./PickCard";
+import PickCard, { BlackTypeLines } from "./PickCard";
 import RaceEntries from "./RaceEntries";
 import TrackTrainers from "./TrackTrainers";
 import ScoutRulesBar from "./ScoutRulesBar";
@@ -242,15 +242,13 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }
 
   async function onRemove(item: WatchItem) {
-    setBusy(item.id);
     setActionError("");
+    setWatch((current) => (current ?? []).filter((row) => row.id !== item.id));
     try {
       await claimApi.removeWatch(item.id);
-      setWatch((current) => (current ?? []).filter((row) => row.id !== item.id));
     } catch (reason) {
+      setWatch((current) => (current ?? []).some((row) => row.id === item.id) ? current : [...(current ?? []), item]);
       setActionError(reason instanceof Error ? reason.message : "That target could not be removed.");
-    } finally {
-      setBusy("");
     }
   }
 
@@ -407,6 +405,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                         entry.postTimeLocal || entry.postTime,
                       ].filter(Boolean).join(" · ")}
                     </p>
+                    <BlackTypeLines entry={entry} />
                     {entry.track ? <TrackTrainers track={entry.track} /> : null}
                     <button
                       type="button"

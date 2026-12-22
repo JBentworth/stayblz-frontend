@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { RaceKind, RaceKindCounts, RaceSex, RaceSignal, RaceSort } from "./raceEntries";
-import { RACE_PAGE_SIZES, type RacePageSize } from "./raceEntries";
+import { RACE_PAGE_SIZES, RACE_SIGNALS, type RacePageSize } from "./raceEntries";
 
 export const RACE_SORTS: { id: RaceSort; label: string }[] = [
   { id: "hottest", label: "Hottest claims first" },
@@ -22,13 +22,6 @@ const SEX_CHOICES: { id: RaceSex; label: string }[] = [
   { id: "gelding", label: "Geldings" },
 ];
 
-const SIGNAL_CHOICES: { id: RaceSignal; label: string }[] = [
-  { id: "", label: "Any" },
-  { id: "own", label: "Own black type" },
-  { id: "dam", label: "1st-dam black type" },
-  { id: "drop", label: "Class drop" },
-  { id: "breeding", label: "Breeding upside" },
-];
 
 function shellTheme(): "light" | "dark" {
   if (typeof document === "undefined") return "light";
@@ -319,6 +312,41 @@ function DropList({
   );
 }
 
+function SignalChoices({
+  selected,
+  onChange,
+}: {
+  selected: RaceSignal[];
+  onChange: (signals: RaceSignal[]) => void;
+}) {
+  return (
+    <div className="cg-field">
+      <span className="cg-micro">Signals & Black Type</span>
+      <div className="cg-choice-list" role="group" aria-label="Signals & Black Type">
+        <button type="button" className="cg-choice is-toggle" aria-pressed={selected.length === 0} onClick={() => onChange([])}>
+          <span className="cg-choice-mark" aria-hidden="true" />
+          <span className="cg-choice-label">Any</span>
+        </button>
+        {RACE_SIGNALS.map((option) => {
+          const on = selected.includes(option.id);
+          return (
+            <button
+              key={option.id}
+              type="button"
+              className="cg-choice is-toggle"
+              aria-pressed={on}
+              onClick={() => onChange(on ? selected.filter((item) => item !== option.id) : [...selected, option.id])}
+            >
+              <span className="cg-choice-mark" aria-hidden="true" />
+              <span className="cg-choice-label">{option.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Option({ selected, onSelect, children }: { selected: boolean; onSelect: () => void; children: ReactNode }) {
   return (
     <button type="button" role="option" aria-selected={selected} onClick={onSelect}>
@@ -329,9 +357,8 @@ function Option({ selected, onSelect, children }: { selected: boolean; onSelect:
 
 export function FiltersDrawer({
   open,
-  busy,
+  counting,
   total,
-  search,
   track,
   date,
   race,
@@ -339,12 +366,11 @@ export function FiltersDrawer({
   maxClaim,
   sire,
   sex,
-  signal,
+  signals,
   tracks,
   dates,
   sires,
   raceCounts,
-  onSearch,
   onTrack,
   onDate,
   onRace,
@@ -352,14 +378,13 @@ export function FiltersDrawer({
   onMaxClaim,
   onSire,
   onSex,
-  onSignal,
+  onSignals,
   onClear,
-  onClose,
+  onApply,
 }: {
   open: boolean;
-  busy: boolean;
+  counting: boolean;
   total: number;
-  search: string;
   track: string;
   date: string;
   race: RaceKind;
@@ -367,12 +392,11 @@ export function FiltersDrawer({
   maxClaim: number | null;
   sire: string;
   sex: RaceSex;
-  signal: RaceSignal;
+  signals: RaceSignal[];
   tracks: string[];
   dates: { value: string; label: string }[];
   sires: string[];
   raceCounts: RaceKindCounts | null;
-  onSearch: (value: string) => void;
   onTrack: (value: string) => void;
   onDate: (value: string) => void;
   onRace: (value: RaceKind) => void;
@@ -380,17 +404,17 @@ export function FiltersDrawer({
   onMaxClaim: (value: number | null) => void;
   onSire: (value: string) => void;
   onSex: (value: RaceSex) => void;
-  onSignal: (value: RaceSignal) => void;
+  onSignals: (value: RaceSignal[]) => void;
   onClear: () => void;
-  onClose: () => void;
+  onApply: () => void;
 }) {
   const titleId = useId();
   const copyId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<"" | "track" | "date" | "sire">("");
-  const closeAction = useRef(onClose);
-  closeAction.current = onClose;
-  const [sections, setSections] = useState({ search: true, race: true, pedigree: true });
+  const closeAction = useRef(onApply);
+  closeAction.current = onApply;
+  const [sections, setSections] = useState({ race: true, pedigree: true });
   const [menu, setMenu] = useState<"" | "track" | "date" | "sire">("");
   const [sireQuery, setSireQuery] = useState("");
   menuRef.current = menu;
@@ -426,11 +450,11 @@ export function FiltersDrawer({
     ...choice,
     count: raceCounts ? raceCounts[choice.id === "" ? "any" : choice.id === "claiming" ? "claiming" : "open"] : undefined,
   }));
-  const showLabel = busy ? "Show … horses" : `Show ${total.toLocaleString("en-US")} ${total === 1 ? "horse" : "horses"}`;
+  const showLabel = counting ? "Counting horses…" : `Show ${total.toLocaleString("en-US")} ${total === 1 ? "horse" : "horses"}`;
 
   return createPortal(
     <div className="cg-filter-root gx-layer" data-theme={shellTheme()}>
-      <div className="cg-filter-scrim" onMouseDown={onClose} />
+      <div className="cg-filter-scrim" onMouseDown={onApply} />
       <div className="cg-filter-drawer gx-glass" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={copyId} onMouseDown={(event) => event.stopPropagation()}>
         <header className="cg-filter-head">
           <div className="cg-filter-head-copy">
@@ -438,25 +462,11 @@ export function FiltersDrawer({
             <h2 id={titleId}>Filters</h2>
             <p id={copyId} className="cg-copy">Narrow the entries without leaving the list</p>
           </div>
-          <button ref={closeRef} type="button" className="cg-filter-x" aria-label="Close" onClick={onClose}>
+          <button ref={closeRef} type="button" className="cg-filter-x" aria-label="Close" onClick={onApply}>
             ×
           </button>
         </header>
         <div className="cg-filter-body">
-          <SheetSection title="Search / Horse" open={sections.search} onToggle={() => setSections((current) => ({ ...current, search: !current.search }))}>
-            <label className="cg-field">
-              <span className="cg-micro">Search</span>
-              <input
-                value={search}
-                onChange={(event) => onSearch(event.target.value)}
-                placeholder="Horse, jockey, trainer, owner"
-                aria-label="Search race entries"
-                autoComplete="off"
-                enterKeyHint="search"
-              />
-            </label>
-          </SheetSection>
-
           <SheetSection title="Race & Track" open={sections.race} onToggle={() => setSections((current) => ({ ...current, race: !current.race }))}>
             <DropList label="Track" display={track || "Any track"} open={menu === "track"} onToggle={() => setMenu((current) => (current === "track" ? "" : "track"))}>
               <Option selected={track === ""} onSelect={() => { onTrack(""); setMenu(""); }}>Any track</Option>
@@ -532,21 +542,20 @@ export function FiltersDrawer({
                     <Option selected={sire === ""} onSelect={() => { onSire(""); setMenu(""); }}>Any sire</Option>
                     {shownSires.length === 0 ? (
                       <p className="cg-drop-empty">{sires.length ? "No sires match that name yet." : "No sires on this board yet."}</p>
-                    ) : shownSires.slice(0, 50).map((name) => (
+                    ) : shownSires.map((name) => (
                       <Option key={name} selected={sire === name} onSelect={() => { onSire(name); setMenu(""); }}>{name}</Option>
                     ))}
-                    {shownSires.length > 50 ? <p className="cg-drop-empty">Keep typing to narrow the sires.</p> : null}
                   </div>
                 </>
               ) : null}
             </div>
             <Choices label="Sex" value={sex} options={SEX_CHOICES} onChange={(id) => onSex(id as RaceSex)} />
-            <Choices label="Signals & Black Type" value={signal} options={SIGNAL_CHOICES} onChange={(id) => onSignal(id as RaceSignal)} />
+            <SignalChoices selected={signals} onChange={onSignals} />
           </SheetSection>
         </div>
         <footer className="cg-filter-foot">
           <button type="button" className="cg-filter-clear" onClick={onClear}>Clear all</button>
-          <button type="button" className="cg-go" aria-busy={busy || undefined} onClick={onClose}>{showLabel}</button>
+          <button type="button" className="cg-go" aria-busy={counting || undefined} onClick={onApply}>{showLabel}</button>
         </footer>
       </div>
     </div>,

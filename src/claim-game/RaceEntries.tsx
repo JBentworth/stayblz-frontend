@@ -13,14 +13,38 @@ import {
   raceFilterCount,
   racePageCount,
   type RaceKind,
+  type RaceKindCounts,
   type RacePageSize,
   type RaceSex,
   type RaceSignal,
   type RaceSort,
 } from "./raceEntries";
 
+type EntryChoice = {
+  track: string;
+  date: string;
+  sire: string;
+  race: RaceKind;
+  sex: RaceSex;
+  signals: RaceSignal[];
+  minClaim: number | null;
+  maxClaim: number | null;
+};
+
+const EMPTY_CHOICE: EntryChoice = {
+  track: "",
+  date: "",
+  sire: "",
+  race: "",
+  sex: "",
+  signals: [],
+  minClaim: null,
+  maxClaim: null,
+};
+
 function datesOn(board: ClaimBoard | null): string[] {
   if (!board) return [];
+  if (board.dates) return board.dates;
   const rows = board.orderedEntries.length
     ? board.orderedEntries
     : (board.valueTiers.length ? board.valueTiers : board.tiers).flatMap((tier) => tier.entries);
@@ -41,6 +65,17 @@ function unionNames(current: string[], next: string[]): string[] {
   return merged.join("\0") === current.join("\0") ? current : merged;
 }
 
+function sameChoice(left: EntryChoice, right: EntryChoice): boolean {
+  return left.track === right.track
+    && left.date === right.date
+    && left.sire === right.sire
+    && left.race === right.race
+    && left.sex === right.sex
+    && left.minClaim === right.minClaim
+    && left.maxClaim === right.maxClaim
+    && left.signals.join(",") === right.signals.join(",");
+}
+
 export default function RaceEntries({
   watch,
   busy,
@@ -55,16 +90,8 @@ export default function RaceEntries({
   const [pageSize, setPageSize] = useState<RacePageSize>(DEFAULT_RACE_PAGE_SIZE);
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<RaceSort>("hottest");
-  const [search, setSearch] = useState("");
-  const [debounced, setDebounced] = useState("");
-  const [track, setTrack] = useState("");
-  const [date, setDate] = useState("");
-  const [sire, setSire] = useState("");
-  const [race, setRace] = useState<RaceKind>("");
-  const [sex, setSex] = useState<RaceSex>("");
-  const [signal, setSignal] = useState<RaceSignal>("");
-  const [minClaim, setMinClaim] = useState<number | null>(null);
-  const [maxClaim, setMaxClaim] = useState<number | null>(null);
+  const [applied, setApplied] = useState<EntryChoice>(EMPTY_CHOICE);
+  const [draft, setDraft] = useState<EntryChoice>(EMPTY_CHOICE);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [knownTracks, setKnownTracks] = useState<string[]>([]);
   const [knownSires, setKnownSires] = useState<string[]>([]);
@@ -72,35 +99,21 @@ export default function RaceEntries({
   const [board, setBoard] = useState<ClaimBoard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const searchReady = useRef(false);
+  const [previewTotal, setPreviewTotal] = useState<number | null>(null);
+  const [previewCounts, setPreviewCounts] = useState<RaceKindCounts | null>(null);
+  const [counting, setCounting] = useState(false);
   const localRef = useRef(false);
+  const boardRef = useRef(board);
+  boardRef.current = board;
   const payRef = useRef(onPayment);
   payRef.current = onPayment;
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const next = search.trim();
-      setDebounced(next);
-      if (searchReady.current) setPage(1);
-      searchReady.current = true;
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [search]);
 
   const query = useMemo(() => ({
     limit: pageSize,
     offset: (page - 1) * pageSize,
     sort,
-    sire,
-    search: debounced,
-    track,
-    date,
-    race,
-    sex,
-    signal,
-    minClaim,
-    maxClaim,
-  }), [page, pageSize, sort, sire, debounced, track, date, race, sex, signal, minClaim, maxClaim]);
+    ...applied,
+  }), [page, pageSize, sort, applied]);
 
   useEffect(() => {
     if (localRef.current) return;
@@ -138,6 +151,38 @@ export default function RaceEntries({
   const summary = describeRaceFilters(query, (day) => fmtDayOrDate(day) || day);
 
   useEffect(() => {
+    if (!filtersOpen) return;
+    const preview = { limit: pageSize, offset: 0, sort, ...draft };
+    const cached = boardRef.current;
+    if (localRef.current && cached) {
+      const next = presentRacePage(cached, preview);
+      setPreviewTotal(next.total);
+      setPreviewCounts(next.raceCounts);
+      setCounting(false);
+      return;
+    }
+    const controller = new AbortController();
+    setCounting(true);
+    claimApi
+      .raceEntries(preview, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted || !next) return;
+        const counted = presentRacePage(next, preview);
+        setPreviewTotal(counted.total);
+        setPreviewCounts(counted.raceCounts);
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        const href = paymentRequired(reason);
+        if (href) payRef.current(href);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCounting(false);
+      });
+    return () => controller.abort();
+  }, [filtersOpen, draft, pageSize, sort]);
+
+  useEffect(() => {
     if (!view) return;
     setKnownTracks((current) => unionNames(current, view.tracks));
     setKnownSires((current) => unionNames(current, view.sires));
@@ -158,34 +203,19 @@ export default function RaceEntries({
   }, []);
 
   const clearFilters = useCallback(() => {
-    setSearch("");
-    setDebounced("");
-    setTrack("");
-    setDate("");
-    setSire("");
-    setRace("");
-    setSex("");
-    setSignal("");
-    setMinClaim(null);
-    setMaxClaim(null);
+    setApplied(EMPTY_CHOICE);
+    setDraft(EMPTY_CHOICE);
     setPage(1);
   }, []);
 
-  const closeFilters = useCallback(() => {
-    const next = search.trim();
-    if (next !== debounced) {
-      setDebounced(next);
-      setPage(1);
-    }
+  const applyDraft = useCallback(() => {
+    setApplied((current) => (sameChoice(current, draft) ? current : draft));
+    setPage(1);
     setFiltersOpen(false);
-  }, [search, debounced]);
-
-  const narrow = useCallback((apply: () => void) => {
-    apply();
-    setPage(1);
-  }, []);
+  }, [draft]);
 
   const dateChoices = knownDates.map((day) => ({ value: day, label: fmtDayOrDate(day) || day }));
+  const shownTotal = filtersOpen ? (previewTotal ?? view?.total ?? 0) : (view?.total ?? 0);
 
   return (
     <section className="cg-entries" aria-labelledby="cg-entries-title">
@@ -206,7 +236,12 @@ export default function RaceEntries({
         pageSize={pageSize}
         summary={summary}
         filtersOpen={filtersOpen}
-        onOpen={() => setFiltersOpen(true)}
+        onOpen={() => {
+          setDraft(applied);
+          setPreviewTotal(view?.total ?? null);
+          setPreviewCounts(view?.raceCounts ?? null);
+          setFiltersOpen(true);
+        }}
         onSort={(next) => {
           setSort(next);
           setPage(1);
@@ -216,32 +251,30 @@ export default function RaceEntries({
       />
       <FiltersDrawer
         open={filtersOpen}
-        busy={loading}
-        total={view?.total ?? 0}
-        search={search}
-        track={track}
-        date={date}
-        race={race}
-        minClaim={minClaim}
-        maxClaim={maxClaim}
-        sire={sire}
-        sex={sex}
-        signal={signal}
+        counting={counting}
+        total={shownTotal}
+        track={draft.track}
+        date={draft.date}
+        race={draft.race}
+        minClaim={draft.minClaim}
+        maxClaim={draft.maxClaim}
+        sire={draft.sire}
+        sex={draft.sex}
+        signals={draft.signals}
         tracks={knownTracks}
         dates={dateChoices}
         sires={knownSires}
-        raceCounts={view?.raceCounts ?? null}
-        onSearch={setSearch}
-        onTrack={(value) => narrow(() => setTrack(value))}
-        onDate={(value) => narrow(() => setDate(value))}
-        onRace={(value) => narrow(() => setRace(value))}
-        onMinClaim={(value) => narrow(() => setMinClaim(value))}
-        onMaxClaim={(value) => narrow(() => setMaxClaim(value))}
-        onSire={(value) => narrow(() => setSire(value))}
-        onSex={(value) => narrow(() => setSex(value))}
-        onSignal={(value) => narrow(() => setSignal(value))}
+        raceCounts={filtersOpen ? previewCounts : (view?.raceCounts ?? null)}
+        onTrack={(track) => setDraft((current) => ({ ...current, track }))}
+        onDate={(date) => setDraft((current) => ({ ...current, date }))}
+        onRace={(race) => setDraft((current) => ({ ...current, race }))}
+        onMinClaim={(minClaim) => setDraft((current) => ({ ...current, minClaim }))}
+        onMaxClaim={(maxClaim) => setDraft((current) => ({ ...current, maxClaim }))}
+        onSire={(sire) => setDraft((current) => ({ ...current, sire }))}
+        onSex={(sex) => setDraft((current) => ({ ...current, sex }))}
+        onSignals={(signals) => setDraft((current) => ({ ...current, signals }))}
         onClear={clearFilters}
-        onClose={closeFilters}
+        onApply={applyDraft}
       />
 
       {loading ? <StayblzLoading label="Loading race entries…" /> : null}
