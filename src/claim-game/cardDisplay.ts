@@ -64,8 +64,8 @@ export function uniqueRaceLabels(...values: string[]): string[] {
 }
 
 export function flagWord(value: BlackTypeFlag): string {
-  if (value === true) return "True";
-  if (value === false) return "False";
+  if (value === true) return "Yes";
+  if (value === false) return "No";
   return "—";
 }
 
