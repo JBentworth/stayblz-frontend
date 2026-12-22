@@ -127,7 +127,7 @@ export default function DashboardStage({
       <header className="gd-stage-head">
         <div>
           <p className="gd-kicker">
-            <span className="gd-pulse" aria-hidden="true" /> {personaLabel(user)}
+            <span className="gd-pulse" aria-hidden="true" /> {personaLabel(user, polish)}
           </p>
           <h1 id="gd-stage-title">
             Overview<span>.</span>

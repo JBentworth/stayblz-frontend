@@ -57,6 +57,7 @@ test("polish shows the real entry name and keeps the AI pill off the last rows",
     const entries = page.locator(".gd-spot-card").filter({ hasText: "Your entries" });
     await expect(entries.getByText("Daybreak")).toBeVisible();
     await expect(entries.getByText("Xs Nme")).toHaveCount(0);
+    await expect(page.locator(".gd-stage .gd-kicker").filter({ hasText: "Horse owner" })).toHaveText("Horse owner");
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const clear = await page.evaluate(() => {
       const pill = document.querySelector(".ai-ask")?.getBoundingClientRect();

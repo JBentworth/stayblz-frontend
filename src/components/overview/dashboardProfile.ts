@@ -49,11 +49,14 @@ export function primaryPersona(user: User | null): DashPersona {
   return personasFor(user)[0] ?? "new";
 }
 
-export function personaLabel(user: User | null): string {
+export function personaLabel(user: User | null, dedupe = false): string {
   const personas = personasFor(user);
   if (personas.includes("admin") && personas.length === 1) return "Admin";
   const labels = rolesOf(user).map((role) => roleLabelFor(role)).filter(Boolean);
-  if (labels.length) return labels.slice(0, 3).join(" · ");
+  const shown = dedupe
+    ? labels.filter((label, index) => labels.findIndex((item) => item.toLowerCase() === label.toLowerCase()) === index)
+    : labels;
+  if (shown.length) return shown.slice(0, 3).join(" · ");
   return "New to Stayblz";
 }
 
