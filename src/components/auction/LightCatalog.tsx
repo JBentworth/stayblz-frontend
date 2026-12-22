@@ -481,41 +481,46 @@ export function LightCatalog({
             <button type="button" className="sl-close" onClick={() => setOpen(null)}>Close</button>
           </header>
           <div className="lc-hip-page-body">
-            <HipHero
-              hip={open}
-              horseName={hipTitle(open)}
-              coveringSire={coveringSire}
-              starred={starred.has(open.id)}
-              analyzing={analysisBusy}
-              showAnalyze={showAnalyze || !user}
-              originalUrl={originalPdf}
-              onStar={() => toggle(open)}
-              onAnalyze={() => {
-                if (!user) {
-                  navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
-                  return;
-                }
-                void analyzeOpenHip();
-              }}
-            />
-            {analysisOpen ? (
-              <HipAnalysisPanel
-                busy={analysisBusy}
-                error={analysisError}
-                pending={analysisPending}
-                locked={analysisLocked}
-                result={analysis}
-                onRetry={() => void analyzeOpenHip()}
+            <div className="lc-hip-split">
+              <div className="lc-hip-info">
+                <HipHero
+                  hip={open}
+                  horseName={hipTitle(open)}
+                  coveringSire={coveringSire}
+                  starred={starred.has(open.id)}
+                  analyzing={analysisBusy}
+                  showAnalyze={showAnalyze || !user}
+                  originalUrl={originalPdf}
+                  onStar={() => toggle(open)}
+                  onAnalyze={() => {
+                    if (!user) {
+                      navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
+                      return;
+                    }
+                    void analyzeOpenHip();
+                  }}
+                />
+                {analysisOpen ? (
+                  <HipAnalysisPanel
+                    busy={analysisBusy}
+                    error={analysisError}
+                    pending={analysisPending}
+                    locked={analysisLocked}
+                    result={analysis}
+                    onRetry={() => void analyzeOpenHip()}
+                  />
+                ) : null}
+              </div>
+              <CatalogPdfCard
+                hipId={open.id}
+                originalUrl={originalPdf}
+                facts={[]}
+                hideFacts
+                hideOriginal
+                fitPage
+                onCatalogReady={onCatalogReady}
               />
-            ) : null}
-            <CatalogPdfCard
-              hipId={open.id}
-              originalUrl={originalPdf}
-              facts={[]}
-              hideFacts
-              hideOriginal
-              onCatalogReady={onCatalogReady}
-            />
+            </div>
             <SalePhotos media={openMedia} />
           </div>
         </div>
@@ -532,43 +537,78 @@ export function LightCatalog({
               <button type="button" className="sl-close" onClick={() => setOpen(null)}>Close</button>
             </header>
             <div className="sl-dialog-body">
-              <HipHero
-                hip={open}
-                horseName={hipTitle(open)}
-                coveringSire={coveringSire}
-                starred={starred.has(open.id)}
-                analyzing={analysisBusy}
-                showAnalyze={showAnalyze || !user}
-                originalUrl={originalPdf}
-                onStar={() => toggle(open)}
-                onAnalyze={() => {
-                  if (!user) {
-                    navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
-                    return;
-                  }
-                  void analyzeOpenHip();
-                }}
-              />
-              {analysisOpen ? (
-                <HipAnalysisPanel
-                  busy={analysisBusy}
-                  error={analysisError}
-                  pending={analysisPending}
-                  locked={analysisLocked}
-                  result={analysis}
-                  onRetry={() => void analyzeOpenHip()}
-                />
-              ) : null}
               {readable ? (
-                <CatalogPdfCard
-                  hipId={open.id}
-                  originalUrl={originalPdf}
-                  facts={[]}
-                  hideFacts
-                  hideOriginal
-                  onCatalogReady={onCatalogReady}
-                />
-              ) : null}
+                <div className="lc-hip-split">
+                  <div className="lc-hip-info">
+                    <HipHero
+                      hip={open}
+                      horseName={hipTitle(open)}
+                      coveringSire={coveringSire}
+                      starred={starred.has(open.id)}
+                      analyzing={analysisBusy}
+                      showAnalyze={showAnalyze || !user}
+                      originalUrl={originalPdf}
+                      onStar={() => toggle(open)}
+                      onAnalyze={() => {
+                        if (!user) {
+                          navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
+                          return;
+                        }
+                        void analyzeOpenHip();
+                      }}
+                    />
+                    {analysisOpen ? (
+                      <HipAnalysisPanel
+                        busy={analysisBusy}
+                        error={analysisError}
+                        pending={analysisPending}
+                        locked={analysisLocked}
+                        result={analysis}
+                        onRetry={() => void analyzeOpenHip()}
+                      />
+                    ) : null}
+                  </div>
+                  <CatalogPdfCard
+                    hipId={open.id}
+                    originalUrl={originalPdf}
+                    facts={[]}
+                    hideFacts
+                    hideOriginal
+                    fitPage
+                    onCatalogReady={onCatalogReady}
+                  />
+                </div>
+              ) : (
+                <>
+                  <HipHero
+                    hip={open}
+                    horseName={hipTitle(open)}
+                    coveringSire={coveringSire}
+                    starred={starred.has(open.id)}
+                    analyzing={analysisBusy}
+                    showAnalyze={showAnalyze || !user}
+                    originalUrl={originalPdf}
+                    onStar={() => toggle(open)}
+                    onAnalyze={() => {
+                      if (!user) {
+                        navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
+                        return;
+                      }
+                      void analyzeOpenHip();
+                    }}
+                  />
+                  {analysisOpen ? (
+                    <HipAnalysisPanel
+                      busy={analysisBusy}
+                      error={analysisError}
+                      pending={analysisPending}
+                      locked={analysisLocked}
+                      result={analysis}
+                      onRetry={() => void analyzeOpenHip()}
+                    />
+                  ) : null}
+                </>
+              )}
               <SalePhotos media={openMedia} />
               {readable ? null : (
                 <CatalogPdfCard

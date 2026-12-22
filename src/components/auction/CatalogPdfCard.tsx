@@ -20,6 +20,7 @@ export function CatalogPdfCard({
   kicker = "Catalog page",
   hideFacts = false,
   hideOriginal = false,
+  fitPage = false,
   onCatalogReady,
 }: {
   hipId?: string;
@@ -28,8 +29,10 @@ export function CatalogPdfCard({
   kicker?: string;
   hideFacts?: boolean;
   hideOriginal?: boolean;
+  fitPage?: boolean;
   onCatalogReady?: (info: CatalogPageReady) => void;
 }) {
+  const [compact, setCompact] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches);
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [pageNumber, setPageNumber] = useState("");
   const [loading, setLoading] = useState(Boolean(hipId));
@@ -38,6 +41,14 @@ export function CatalogPdfCard({
   const [expanded, setExpanded] = useState(false);
   const readyRef = useRef(onCatalogReady);
   readyRef.current = onCatalogReady;
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setCompact(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     if (!hipId) {
@@ -92,6 +103,8 @@ export function CatalogPdfCard({
           <CatalogPdfReader
             bytes={bytes}
             label={kicker}
+            fitPage={fitPage}
+            zoomOpensExpand={fitPage && compact}
             onExpand={() => setExpanded(true)}
             onText={(text) => readyRef.current?.({ text, pageNumber, bytes })}
           />

@@ -33,6 +33,7 @@ const hips = [
     color: "bay",
     sire: "A Very Long Sire Name That Should Truncate",
     dam: "A Very Long Dam Name That Should Truncate",
+    damsire: "Example Damsire",
     consignor: "Example Creek Farm",
   },
   {
@@ -72,8 +73,47 @@ async function mock(page: Page, readable: boolean) {
     }
     if (path === "/api/notifications/alerts") return route.fulfill({ json: { items: [], unread: 0 } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [], alertsUnread: 0 } });
+    if (path === "/api/auction/hips/hip-1/catalog-page.pdf") {
+      return route.fulfill({ status: 200, contentType: "application/pdf", headers: { "X-Catalog-Page": "5" }, body: tallCatalogPdf() });
+    }
     if (path.startsWith("/api/auction/hips/")) return route.fulfill({ status: 404, json: { error: "missing" } });
     return route.fulfill({ json: {} });
+  });
+}
+
+/** One tall catalog page, so a capped viewer would have to scroll inside the hip detail. */
+function tallCatalogPdf() {
+  const stream = "BT /F1 28 Tf 48 1520 Td (Hip 12) Tj ET\nBT /F1 18 Tf 48 1480 Td (Daybreak) Tj ET\nBT /F1 18 Tf 48 80 Td (Catalog page foot) Tj ET";
+  const objects = [
+    "1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n",
+    "2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n",
+    "3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 1600] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>endobj\n",
+    `4 0 obj<< /Length ${stream.length} >>stream\n${stream}\nendstream\nendobj\n`,
+    "5 0 obj<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>endobj\n",
+  ];
+  let body = "%PDF-1.1\n";
+  const offsets = [0];
+  for (const object of objects) {
+    offsets.push(body.length);
+    body += object;
+  }
+  const xref = body.length;
+  body += `xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}`;
+  body += `trailer<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body);
+}
+
+async function innerVerticalScrollers(page: Page) {
+  return page.evaluate(() => {
+    const detail = document.querySelector(".lc-hip-page, .lc-hip-sheet");
+    const root = detail ?? document.body;
+    const sheet = (node: Element) => node.classList.contains("sl-dialog-body") || (node.classList.contains("sl-dialog") && Boolean(node.closest(".lc-hip-sheet")));
+    return [...root.querySelectorAll("*")].flatMap((node) => {
+      if (sheet(node)) return [];
+      const style = getComputedStyle(node);
+      const scrolls = /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
+      return scrolls ? [String(node.className || node.tagName)] : [];
+    });
   });
 }
 
@@ -105,23 +145,58 @@ test("readable catalog cards show labeled pedigree lines and stay clear of the p
   const before = await page.evaluate(() => window.scrollY);
   await page.getByRole("button", { name: /Daybreak/ }).click();
   await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
-  const detailScrollers = await page.evaluate(() => {
-    return [...document.querySelectorAll("body *")].filter((node) => {
-      const style = getComputedStyle(node);
-      return /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
-    }).map((node) => String(node.className || node.tagName));
-  });
-  expect(detailScrollers).toEqual([]);
+  await expect(page.locator(".lc-pdf-canvas canvas")).toBeVisible();
+  expect(await innerVerticalScrollers(page)).toEqual([]);
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
-  const pageScrollers = await page.evaluate(() => {
-    return [...document.querySelectorAll("body *")].filter((node) => {
-      const style = getComputedStyle(node);
-      return /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
-    }).map((node) => String(node.className || node.tagName));
-  });
-  expect(pageScrollers).toEqual([]);
+  expect(await innerVerticalScrollers(page)).toEqual([]);
+});
+
+test("a loaded catalog page stays fit to width with no inner scroll box", async ({ page }) => {
+  await mock(page, true);
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto(`/auctions/${sale.id}`);
+    await page.getByRole("button", { name: /Daybreak/ }).click();
+    const canvas = page.locator(".lc-pdf-canvas canvas");
+    await expect(canvas).toBeVisible();
+    await expect(page.getByRole("button", { name: "Catalog page zoom Fit. Fit page" })).toBeVisible();
+    const fitted = await canvas.evaluate((node) => {
+      const reader = node.closest(".lc-pdf-reader");
+      const viewport = node.closest(".lc-pdf-viewport");
+      const style = viewport ? getComputedStyle(viewport) : null;
+      return {
+        canvasWidth: node.getBoundingClientRect().width,
+        readerWidth: reader?.getBoundingClientRect().width ?? 0,
+        canvasHeight: node.getBoundingClientRect().height,
+        overflowY: style?.overflowY ?? "",
+        maxHeight: style?.maxHeight ?? "",
+      };
+    });
+    expect(fitted.canvasWidth).toBeLessThanOrEqual(fitted.readerWidth + 1);
+    expect(fitted.canvasWidth).toBeGreaterThan(fitted.readerWidth - 8);
+    expect(fitted.canvasHeight).toBeGreaterThan(700);
+    expect(fitted.overflowY).toBe("visible");
+    expect(fitted.maxHeight).toBe("none");
+    expect(await innerVerticalScrollers(page)).toEqual([]);
+    const info = await page.locator(".lc-hip-hero").boundingBox();
+    const catalog = await page.locator(".lc-catalog").boundingBox();
+    expect(info && catalog).toBeTruthy();
+    if (width >= 1024) {
+      expect(catalog!.x).toBeGreaterThan(info!.x + info!.width - 4);
+      expect(info!.width).toBeGreaterThanOrEqual(340);
+      expect(info!.width).toBeLessThanOrEqual(420);
+    } else {
+      expect(catalog!.y).toBeGreaterThan(info!.y + info!.height - 4);
+      await page.getByRole("button", { name: "Zoom in" }).click();
+      await expect(page.locator(".lc-pdf-full")).toBeVisible();
+      await expect(page.locator(".lc-pdf-full").getByRole("button", { name: "Close" })).toBeVisible();
+      await page.locator(".lc-pdf-full").getByRole("button", { name: "Close" }).click();
+      await expect(page.locator(".lc-pdf-full")).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "Close" }).click();
+  }
 });
 
 test("the readable catalog stays off when the flag is off", async ({ page }) => {
