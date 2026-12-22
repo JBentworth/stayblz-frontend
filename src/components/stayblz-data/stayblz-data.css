@@ -258,9 +258,10 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
     overflow-wrap: normal;
   }
   .sd-ff-rmain small.sd-num { padding-right: 52px; white-space: nowrap; }
+  .sd-ff-rmain .sd-money { margin-top: 8px; max-width: calc(100% - 52px); }
   .sd-ff-race .ai-launch.is-brief.is-row {
     position: absolute;
-    top: 28px;
+    top: 21px;
     right: 38px;
     z-index: 1;
     width: auto;
