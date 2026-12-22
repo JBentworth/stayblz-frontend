@@ -124,4 +124,5 @@ test("free look, then a pack unlock, stays within two taps after the free analys
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("$18,000-$24,000")).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Hip unlocked." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
 });

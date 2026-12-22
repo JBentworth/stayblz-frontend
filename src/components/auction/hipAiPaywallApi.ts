@@ -33,6 +33,3 @@ export function unlockHipAi(hipId: string, saleId: string) {
   return api.post<{ offer: HipAiOffer }>("/api/ai/hip-analysis/purchase", { hipId, saleId });
 }
 
-export function undoHipAi(hipId: string) {
-  return api.post<{ balanceCents: number }>("/api/ai/hip-analysis/undo", { hipId });
-}

@@ -16,7 +16,7 @@ import { extractCatalogPageText } from "./catalogPageExtract";
 import { HipAnalysisPanel } from "./HipAnalysisPanel";
 import HipAiPaywall, { HipAiCardPrompt, freeLookLabel, type HipAiOffer } from "./HipAiPaywall";
 import HipAiCheckoutSheet from "./HipAiCheckoutSheet";
-import { approveHipAiPack, confirmHipAiCheckout, dismissHipAiCardPrompt, loadHipAiOffer, startHipAiCheckout, startHipAiSetup, undoHipAi, unlockHipAi } from "./hipAiPaywallApi";
+import { approveHipAiPack, confirmHipAiCheckout, dismissHipAiCardPrompt, loadHipAiOffer, startHipAiCheckout, startHipAiSetup, unlockHipAi } from "./hipAiPaywallApi";
 import { HipHero } from "./HipHero";
 import { type HipAnalysisResult } from "./hipAnalysis";
 import { hipAnalysisWaitError, runHipAnalysis } from "./hipAnalysisApi";
@@ -365,14 +365,6 @@ export function LightCatalog({
     }
   }
 
-  async function undoOpenHip() {
-    if (!open) return;
-    await undoHipAi(open.id);
-    setHipUndo(false);
-    setAnalysis(null);
-    setAnalysisOpen(false);
-  }
-
   async function analyzeOpenHip() {
     if (!open || analysisBusy) return;
     setAnalysisOpen(true);
@@ -643,10 +635,7 @@ export function LightCatalog({
                   />
                 ) : null}
                 {hipUndo ? (
-                  <p className="lc-hip-undo" role="status">
-                    Hip unlocked.
-                    <button type="button" onClick={() => void undoOpenHip()}>Undo</button>
-                  </p>
+                  <p className="lc-hip-undo" role="status">Hip unlocked.</p>
                 ) : null}
               </div>
               <CatalogPdfCard
@@ -717,10 +706,7 @@ export function LightCatalog({
                       <HipAiPaywall offer={hipOffer} busy={hipPayBusy} onBuyPack={() => void buyPackAndOpen()} onBuyPass={() => void buyPassAndOpen()} onApprove={() => void approveSavedPack()} />
                     ) : null}
                     {hipUndo ? (
-                      <p className="lc-hip-undo" role="status">
-                        Hip unlocked.
-                        <button type="button" onClick={() => void undoOpenHip()}>Undo</button>
-                      </p>
+                      <p className="lc-hip-undo" role="status">Hip unlocked.</p>
                     ) : null}
                   </div>
                   <CatalogPdfCard
@@ -774,10 +760,7 @@ export function LightCatalog({
                     <HipAiPaywall offer={hipOffer} busy={hipPayBusy} onBuyPack={() => void buyPackAndOpen()} onBuyPass={() => void buyPassAndOpen()} onApprove={() => void approveSavedPack()} />
                   ) : null}
                   {hipUndo ? (
-                    <p className="lc-hip-undo" role="status">
-                      Hip unlocked.
-                      <button type="button" onClick={() => void undoOpenHip()}>Undo</button>
-                    </p>
+                    <p className="lc-hip-undo" role="status">Hip unlocked.</p>
                   ) : null}
                 </>
               )}
