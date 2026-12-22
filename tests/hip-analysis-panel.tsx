@@ -7,14 +7,18 @@ import "../src/components/layout-glass.css";
 import "../src/components/auction/shortlist.css";
 import "../src/ai/ai.css";
 
-const sales = Array.from({ length: 8 }, (_, index) => ({
-  horse: `Sale horse ${index + 1}`,
-  relation: "half-sibling",
-  sale: "KEEJAN",
-  year: 2020 + index,
-  price: `$${(index + 1) * 10},000`,
-  sourced: true,
-}));
+const sales = [
+  { horse: "Heavenly Tap", relation: "dam", sale: "Keeneland November", year: 2022, price: "$180,000", sourced: true },
+  { horse: "Treaty Obligation", relation: "half-sibling", sale: "Keeneland September", year: 2021, price: "$90,000", sourced: true },
+  ...Array.from({ length: 6 }, (_, index) => ({
+    horse: `Sale horse ${index + 1}`,
+    relation: "half-sibling",
+    sale: "KEEJAN",
+    year: 2020 + index,
+    price: `$${(index + 1) * 10},000`,
+    sourced: true,
+  })),
+];
 
 const result = parseHipAnalysis({
   source: "gemini",
