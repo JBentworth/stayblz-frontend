@@ -29,6 +29,15 @@ async function pairContrast(page: import("@playwright/test").Page, selector: str
   });
 }
 
+test("a running hip analysis keeps the shield spinner at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tests/hip-analysis-panel.html?theme=dark&running=1");
+  await expect(page.getByRole("status").filter({ hasText: "Filling in the researched sections…" })).toBeVisible();
+  await expect(page.locator(".ai-brief-crest").first()).toBeVisible();
+  await expect(page.getByText("Hip 6 by Jackie's Warrior out of Heavenly Tap.")).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/hip-analysis-phone-390.png", fullPage: true });
+});
+
 for (const width of [390, 768, 1440]) {
   for (const theme of ["dark", "light"] as const) {
     test(`hip analysis panel stays compact and readable at ${width}px in ${theme}`, async ({ page }) => {
