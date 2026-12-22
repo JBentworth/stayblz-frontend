@@ -1,8 +1,15 @@
 import { Link } from "react-router-dom";
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
+import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import MissingChips from "../../ai/MissingChips";
 import { HIP_ANALYSIS_SECTIONS, type HipAnalysisResult } from "./hipAnalysis";
 import "../../ai/ai.css";
+
+const HIP_LOAD_STEPS = [
+  "Reading the catalog page…",
+  "Checking family sales and stallion fees…",
+  "Writing the hip analysis…",
+] as const;
 
 function SectionBody({ body }: { body: string }) {
   if (!body) return <p className="ai-status">Not on this draft.</p>;
@@ -19,12 +26,19 @@ function SectionBody({ body }: { body: string }) {
   return <p className="ai-copy">{body}</p>;
 }
 
+function unsourced(result: HipAnalysisResult, label: string, sourced: boolean) {
+  if (!result.gemini) return false;
+  if (!sourced) return true;
+  return result.unsourced.some((item) => item.toLowerCase().includes(label.toLowerCase()));
+}
+
 export function HipAnalysisPanel({
   busy,
   error,
   pending,
   locked,
   result,
+  geminiUi = false,
   onRetry,
 }: {
   busy: boolean;
@@ -32,8 +46,10 @@ export function HipAnalysisPanel({
   pending: string;
   locked: boolean;
   result: HipAnalysisResult | null;
+  geminiUi?: boolean;
   onRetry: () => void;
 }) {
+  const showGemini = geminiUi || Boolean(result?.gemini);
   return (
     <section className="lc-hip-ai gx-glass" aria-live="polite" aria-label="Hip analysis">
       <div className="lc-hip-ai-head">
@@ -50,7 +66,10 @@ export function HipAnalysisPanel({
           <Link to="/ai">Open Stayblz AI</Link>
         </p>
       ) : null}
-      {busy ? <p className="ai-status" role="status">Reading the catalog page…</p> : null}
+      {busy && showGemini ? (
+        <StayblzBriefLoader compact steps={HIP_LOAD_STEPS} compactLabel="Researching this hip…" />
+      ) : null}
+      {busy && !showGemini ? <p className="ai-status" role="status">Reading the catalog page…</p> : null}
       {error ? (
         <p className="ai-alert" role="alert">
           {error}{" "}
@@ -64,11 +83,18 @@ export function HipAnalysisPanel({
         <div className="lc-hip-ai-grid">
           {HIP_ANALYSIS_SECTIONS.map((section) => {
             if (section.key === "estimatedValue") {
+              const headline = result.estimatedValue || "No estimate on this draft.";
               return (
                 <article key={section.key} className="lc-hip-ai-card is-value">
                   <p className="ai-micro">{section.label}</p>
                   <p className="ai-micro lc-hip-ai-estimate-label">AI estimate</p>
-                  <p className="lc-hip-ai-estimate">{result.estimatedValue || "No estimate on this draft."}</p>
+                  <p className="lc-hip-ai-estimate">{headline}</p>
+                  {result.estimatedValueConfidence ? (
+                    <p className="lc-hip-ai-confidence">Confidence: {result.estimatedValueConfidence}</p>
+                  ) : null}
+                  {unsourced(result, "Estimated value", result.valueSourced) ? (
+                    <p className="lc-hip-ai-unsourced">Unsourced estimate</p>
+                  ) : null}
                   {result.estimatedValueWhy.length ? (
                     <ul className="lc-hip-ai-points">
                       {result.estimatedValueWhy.map((line) => (
@@ -89,14 +115,72 @@ export function HipAnalysisPanel({
                   : section.key === "sireAndFee"
                     ? result.sireAndFee
                     : result.dams;
+            const sourced =
+              section.key === "pedigreePageRundown"
+                ? result.pedigreeSourced
+                : section.key === "raceRecord"
+                  ? result.raceRecordSourced
+                  : section.key === "sireAndFee"
+                    ? result.sireSourced
+                    : result.damsSourced;
             return (
               <article key={section.key} className="lc-hip-ai-card">
                 <p className="ai-micro">{section.label}</p>
+                {unsourced(result, section.label, sourced) ? <p className="lc-hip-ai-unsourced">Unsourced</p> : null}
                 <SectionBody body={body} />
               </article>
             );
           })}
+          {showGemini ? (
+            <article className="lc-hip-ai-card is-sales">
+              <p className="ai-micro">Family sales history</p>
+              {result.familySalesHistory.length ? (
+                <div className="lc-hip-ai-table-wrap">
+                  <table className="lc-hip-ai-table">
+                    <thead>
+                      <tr>
+                        <th>Horse</th>
+                        <th>Relation</th>
+                        <th>Sale</th>
+                        <th>Year</th>
+                        <th>Price</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.familySalesHistory.map((row) => (
+                        <tr key={`${row.horse}-${row.sale}-${row.year}-${row.price}`}>
+                          <td data-label="Horse">
+                            {row.horse}
+                            {row.sourced ? null : <span className="lc-hip-ai-unsourced"> Unsourced</span>}
+                          </td>
+                          <td data-label="Relation">{row.relation}</td>
+                          <td data-label="Sale">{row.sale}</td>
+                          <td data-label="Year">{row.year || "—"}</td>
+                          <td data-label="Price">{row.price}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="ai-status">No sourced family sales were returned.</p>
+              )}
+            </article>
+          ) : null}
         </div>
+      ) : null}
+      {result && showGemini && result.sources.length ? (
+        <p className="lc-hip-ai-sources">
+          Sources:{" "}
+          {result.sources.map((source, index) => (
+            <span key={source.url}>
+              {index ? " · " : ""}
+              <a href={source.url} target="_blank" rel="noopener noreferrer">
+                {source.label}
+              </a>
+            </span>
+          ))}
+        </p>
       ) : null}
       {result ? <MissingChips items={result.warnings} /> : null}
     </section>

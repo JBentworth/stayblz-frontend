@@ -29,6 +29,20 @@ export type HipAnalysisRequest = {
   saleName?: string;
 };
 
+export type HipSaleHistoryRow = {
+  horse: string;
+  relation: string;
+  sale: string;
+  year: string;
+  price: string;
+  sourced: boolean;
+};
+
+export type HipAnalysisSource = {
+  label: string;
+  url: string;
+};
+
 export type HipAnalysisResult = {
   pedigreePageRundown: string;
   raceRecord: string;
@@ -36,6 +50,16 @@ export type HipAnalysisResult = {
   dams: string;
   estimatedValue: string;
   estimatedValueWhy: string[];
+  estimatedValueConfidence: string;
+  familySalesHistory: HipSaleHistoryRow[];
+  sources: HipAnalysisSource[];
+  unsourced: string[];
+  pedigreeSourced: boolean;
+  raceRecordSourced: boolean;
+  sireSourced: boolean;
+  damsSourced: boolean;
+  valueSourced: boolean;
+  gemini: boolean;
   warnings: string[];
   usage: AiUsage | null;
 };
@@ -183,12 +207,29 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
     sectionBody(sections, ["estimated value"]) ||
     headingSlice(prose, ["estimated value & why", "estimated value and why", "estimated value"], []);
 
+  const valueRecord = record(bag.estimatedValue) ?? record(bag.estimated_value);
   const estimatedValueWhy = whyFrom(
     valueBlock,
-    stringList(bag.estimatedValueWhy ?? bag.estimated_value_why ?? bag.valueWhy ?? bag.why ?? bag.reasoning ?? bag.valueReasons),
-  );
-  const estimatedValue = text(bag.estimatedValueRange ?? bag.valueRange) || valueRange(valueBlock) || valueRange(prose) || valueBlock;
+    stringList(
+      bag.estimatedValueWhy ??
+        bag.estimated_value_why ??
+        valueRecord?.why ??
+        bag.valueWhy ??
+        bag.why ??
+        bag.reasoning ??
+        bag.valueReasons,
+    ),
+  ).slice(0, 5);
+  const rangeFromObject = text(valueRecord?.range);
+  const estimatedValue =
+    shortRange(text(bag.estimatedValueRange ?? bag.valueRange) || rangeFromObject || valueRange(valueBlock) || valueRange(prose)) ||
+    shortRange(valueBlock) ||
+    valueBlock;
 
+  const familySalesHistory = saleRows(bag.familySalesHistory ?? bag.family_sales_history ?? bag.familySales);
+  const sources = citationRows(bag.sources ?? bag.citations ?? root.sources);
+  const unsourced = stringList(bag.unsourced ?? root.unsourced);
+  const gemini = text(bag.source ?? root.source) === "gemini" || familySalesHistory.length > 0 || sources.length > 0;
   const warnings = stringList(bag.warnings ?? bag.notChecked ?? root.notChecked);
   const usage = parseUsage(root.usage ?? bag.usage);
 
@@ -201,9 +242,70 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
     dams,
     estimatedValue,
     estimatedValueWhy,
+    estimatedValueConfidence: confidenceLabel(valueRecord?.confidence ?? bag.estimatedValueConfidence ?? bag.confidence),
+    familySalesHistory,
+    sources,
+    unsourced,
+    pedigreeSourced: bag.pedigreeSourced !== false,
+    raceRecordSourced: bag.raceRecordSourced !== false,
+    sireSourced: bag.sireSourced !== false,
+    damsSourced: bag.damsSourced !== false,
+    valueSourced: bag.valueSourced !== false,
+    gemini,
     warnings,
     usage,
   };
+}
+
+function shortRange(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (trimmed.length <= 24 && /\$/.test(trimmed)) return trimmed.replace(/\s+/g, "");
+  return valueRange(trimmed);
+}
+
+function confidenceLabel(value: unknown): string {
+  const raw = text(value).toLowerCase();
+  if (raw === "high") return "High";
+  if (raw === "low") return "Low";
+  if (raw === "med" || raw === "medium") return "Medium";
+  return "";
+}
+
+function saleRows(value: unknown): HipSaleHistoryRow[] {
+  if (!Array.isArray(value)) return [];
+  const rows: HipSaleHistoryRow[] = [];
+  for (const item of value) {
+    const row = record(item);
+    if (!row) continue;
+    const horse = text(row.horse ?? row.name);
+    const sale = text(row.sale ?? row.saleName);
+    if (!horse && !sale) continue;
+    const rna = row.rna === true;
+    rows.push({
+      horse: horse || "Unnamed",
+      relation: text(row.relation) || "family",
+      sale: sale || "Sale not named",
+      year: text(row.year),
+      price: rna ? "RNA" : text(row.price) || "—",
+      sourced: row.sourced !== false,
+    });
+    if (rows.length >= 16) break;
+  }
+  return rows;
+}
+
+function citationRows(value: unknown): HipAnalysisSource[] {
+  if (!Array.isArray(value)) return [];
+  const rows: HipAnalysisSource[] = [];
+  for (const item of value) {
+    const row = record(item);
+    const url = text(row?.url ?? item);
+    if (!/^https:\/\//i.test(url) || rows.some((have) => have.url === url)) continue;
+    rows.push({ label: text(row?.label) || "Source", url });
+    if (rows.length >= 8) break;
+  }
+  return rows;
 }
 
 export function hipAnalysisPayload(input: HipAnalysisRequest): Record<string, unknown> {

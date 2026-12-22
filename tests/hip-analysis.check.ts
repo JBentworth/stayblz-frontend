@@ -70,6 +70,37 @@ test("structured hip analysis keeps the five bloodstock sections", () => {
   assert.equal(parsed.estimatedValue, "$40,000–$60,000");
   assert.deepEqual(parsed.estimatedValueWhy, ["Sire fee supports the range.", "Dam has a winner."]);
   assert.equal(parsed.usage?.used, 4);
+  assert.equal(parsed.familySalesHistory.length, 0);
+});
+
+test("gemini hip analysis keeps a short range, family sales, and https sources", () => {
+  const parsed = parseHipAnalysis({
+    source: "gemini",
+    pedigreeRundown: "Hip 6 by Jackie's Warrior.",
+    raceRecord: "Weanling.",
+    sireAndFee: "Jackie's Warrior.",
+    dams: "Heavenly Tap.",
+    estimatedValue: {
+      range: "$150K–$250K",
+      confidence: "med",
+      why: ["Sire yearling averages.", "Tapit broodmare sire.", "Family sales."],
+      text: "A long paragraph that should not become the headline because it keeps going.",
+    },
+    familySalesHistory: [
+      { horse: "Heavenly Tap", relation: "dam", sale: "Keeneland November", year: 2022, price: "$180,000", sourced: true },
+    ],
+    sources: [
+      { label: "Keeneland", url: "https://www.keeneland.com/sales" },
+      { label: "Bad", url: "http://example.com" },
+    ],
+    unsourced: [],
+  });
+  assert.ok(parsed);
+  assert.equal(parsed.estimatedValue, "$150K–$250K");
+  assert.equal(parsed.estimatedValueConfidence, "Medium");
+  assert.equal(parsed.familySalesHistory[0]?.horse, "Heavenly Tap");
+  assert.equal(parsed.sources.length, 1);
+  assert.equal(parsed.gemini, true);
 });
 
 test("a fallback barn note is split into the five sections", () => {
