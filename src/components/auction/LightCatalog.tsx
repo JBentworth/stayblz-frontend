@@ -619,7 +619,7 @@ export function LightCatalog({
                     onRetry={() => void analyzeOpenHip()}
                   />
                 ) : null}
-                {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)} · A few free looks remain.</p> : null}
+                {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}</p> : null}
                 {hipOffer?.cardPrompt && analysis ? (
                   <HipAiCardPrompt busy={hipPayBusy} onSave={() => void saveHipCard(hipOffer.cardPrompt!)} onDismiss={() => void dismissHipAiCardPrompt(hipOffer.cardPrompt!)} />
                 ) : null}
@@ -706,7 +706,7 @@ export function LightCatalog({
                         onRetry={() => void analyzeOpenHip()}
                       />
                     ) : null}
-                    {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)} · A few free looks remain.</p> : null}
+                    {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}</p> : null}
                     {hipOffer?.cardPrompt && analysis ? (
                       <HipAiCardPrompt busy={hipPayBusy} onSave={() => void saveHipCard(hipOffer.cardPrompt!)} onDismiss={() => void dismissHipAiCardPrompt(hipOffer.cardPrompt!)} />
                     ) : null}
@@ -763,7 +763,7 @@ export function LightCatalog({
                       onRetry={() => void analyzeOpenHip()}
                     />
                   ) : null}
-                  {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)} · A few free looks remain.</p> : null}
+                  {hipOffer && hipOffer.freeLeft > 0 && hipOffer.freeLeft <= 3 ? <p className="lc-hip-free-count">{freeLookLabel(hipOffer.freeLeft)}</p> : null}
                   {hipOffer?.cardPrompt && analysis ? (
                     <HipAiCardPrompt busy={hipPayBusy} onSave={() => void saveHipCard(hipOffer.cardPrompt!)} onDismiss={() => void dismissHipAiCardPrompt(hipOffer.cardPrompt!)} />
                   ) : null}

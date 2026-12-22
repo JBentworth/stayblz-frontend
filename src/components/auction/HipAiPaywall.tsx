@@ -70,7 +70,7 @@ export default function HipAiPaywall({
         <button type="button" className="lc-hip-paywall-pass" disabled={busy} onClick={onBuyPass}>
           Unlimited pass · {month}/month
         </button>
-        <p className="lc-hip-paywall-note">Apple Pay or Google Pay when this phone offers it. Card is the fallback. Checkout uses Stripe test mode.</p>
+        <p className="lc-hip-paywall-note">Apple Pay or Google Pay when this phone offers it. Card is the fallback.</p>
       </div>
     </section>
   );

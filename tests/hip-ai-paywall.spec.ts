@@ -121,7 +121,7 @@ test("free look, then a pack unlock, stays within two taps after the free analys
   await expect(page.getByRole("button", { name: "Pay $7.99 for 10 hips" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Unlimited pass · $9.99/month" })).toBeVisible();
   await page.getByRole("button", { name: "Pay $7.99 for 10 hips" }).click();
-  await page.getByRole("button", { name: "Complete test payment" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("$18,000-$24,000")).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Hip unlocked." })).toBeVisible();
 });
