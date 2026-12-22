@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { HipAnalysisPanel } from "../src/components/auction/HipAnalysisPanel";
 import { parseHipAnalysis } from "../src/components/auction/hipAnalysis";
 import "../src/styles.css";
+import "../src/components/layout-glass.css";
 import "../src/components/auction/shortlist.css";
 import "../src/ai/ai.css";
 
@@ -30,6 +31,11 @@ const result = parseHipAnalysis({
   sources: [{ label: "Keeneland", url: "https://www.keeneland.com/" }],
 });
 
+const theme = new URLSearchParams(location.search).get("theme") === "light" ? "light" : "dark";
+document.documentElement.setAttribute("data-theme", theme);
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
-  <HipAnalysisPanel busy={false} error="" pending="" locked={false} result={result} geminiUi onRetry={() => undefined} />,
+  <div className="gx-layer" data-theme={theme} style={{ padding: 12, background: "var(--gx-bg-solid)", minHeight: "100vh" }}>
+    <HipAnalysisPanel busy={false} error="" pending="" locked={false} result={result} geminiUi onRetry={() => undefined} />
+  </div>,
 );
