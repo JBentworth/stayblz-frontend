@@ -62,6 +62,9 @@ export type HipAnalysisResult = {
   gemini: boolean;
   warnings: string[];
   usage: AiUsage | null;
+  jobId: string;
+  jobStatus: "running" | "done" | "";
+  pendingSections: string[];
 };
 
 const TEXT_CAP = 20_000;
@@ -219,7 +222,7 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
         bag.reasoning ??
         bag.valueReasons,
     ),
-  ).slice(0, 5);
+  ).slice(0, 4);
   const rangeFromObject = text(valueRecord?.range);
   const estimatedValue =
     shortRange(text(bag.estimatedValueRange ?? bag.valueRange) || rangeFromObject || valueRange(valueBlock) || valueRange(prose)) ||
@@ -232,8 +235,12 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
   const gemini = text(bag.source ?? root.source) === "gemini" || familySalesHistory.length > 0 || sources.length > 0;
   const warnings = stringList(bag.warnings ?? bag.notChecked ?? root.notChecked);
   const usage = parseUsage(root.usage ?? bag.usage);
+  const jobId = text(bag.jobId ?? root.jobId);
+  const jobStatusRaw = text(bag.jobStatus ?? root.jobStatus);
+  const jobStatus = jobStatusRaw === "running" || jobStatusRaw === "done" ? jobStatusRaw : "";
+  const pendingSections = stringList(bag.pendingSections ?? root.pendingSections);
 
-  if (!pedigreePageRundown && !raceRecord && !sireAndFee && !dams && !estimatedValue && !estimatedValueWhy.length && !prose) return null;
+  if (!pedigreePageRundown && !raceRecord && !sireAndFee && !dams && !estimatedValue && !estimatedValueWhy.length && !prose && jobStatus !== "running") return null;
 
   return {
     pedigreePageRundown: pedigreePageRundown || prose,
@@ -254,6 +261,9 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
     gemini,
     warnings,
     usage,
+    jobId,
+    jobStatus,
+    pendingSections,
   };
 }
 
@@ -272,6 +282,14 @@ function confidenceLabel(value: unknown): string {
   return "";
 }
 
+function salePrice(value: unknown) {
+  const raw = text(value);
+  if (!raw) return "—";
+  if (/^\$/.test(raw) || /rna/i.test(raw)) return raw;
+  if (/^\d+(\.\d+)?$/.test(raw)) return `$${Math.round(Number(raw)).toLocaleString("en-US")}`;
+  return raw;
+}
+
 function saleRows(value: unknown): HipSaleHistoryRow[] {
   if (!Array.isArray(value)) return [];
   const rows: HipSaleHistoryRow[] = [];
@@ -287,7 +305,7 @@ function saleRows(value: unknown): HipSaleHistoryRow[] {
       relation: text(row.relation) || "family",
       sale: sale || "Sale not named",
       year: text(row.year),
-      price: rna ? "RNA" : text(row.price) || "—",
+      price: rna ? "RNA" : salePrice(row.price),
       sourced: row.sourced !== false,
     });
     if (rows.length >= 16) break;

@@ -59,7 +59,7 @@ test("structured hip analysis keeps the five bloodstock sections", () => {
     sireAndFee: "Sample Sire stands for $25,000.",
     dams: "1st dam Sample Dam. 2nd dam Sample Second.",
     estimatedValue: "$40,000–$60,000",
-    estimatedValueWhy: ["Sire fee supports the range.", "Dam has a winner."],
+    estimatedValueWhy: ["Sire fee supports the range.", "Dam has a winner.", "Third reason.", "Fourth reason.", "Fifth reason stays off."],
     usage: { used: 4, included: 100, remaining: 96 },
   });
   assert.ok(parsed);
@@ -68,7 +68,7 @@ test("structured hip analysis keeps the five bloodstock sections", () => {
   assert.equal(parsed.sireAndFee, "Sample Sire stands for $25,000.");
   assert.equal(parsed.dams, "1st dam Sample Dam. 2nd dam Sample Second.");
   assert.equal(parsed.estimatedValue, "$40,000–$60,000");
-  assert.deepEqual(parsed.estimatedValueWhy, ["Sire fee supports the range.", "Dam has a winner."]);
+  assert.deepEqual(parsed.estimatedValueWhy, ["Sire fee supports the range.", "Dam has a winner.", "Third reason.", "Fourth reason."]);
   assert.equal(parsed.usage?.used, 4);
   assert.equal(parsed.familySalesHistory.length, 0);
 });
@@ -101,6 +101,23 @@ test("gemini hip analysis keeps a short range, family sales, and https sources",
   assert.equal(parsed.familySalesHistory[0]?.horse, "Heavenly Tap");
   assert.equal(parsed.sources.length, 1);
   assert.equal(parsed.gemini, true);
+  assert.deepEqual(parsed.pendingSections, []);
+});
+
+test("a running hip analysis keeps the job id and pending sections", () => {
+  const parsed = parseHipAnalysis({
+    source: "gemini",
+    jobId: "job-1",
+    jobStatus: "running",
+    pendingSections: ["familySales", "estimatedValue"],
+    pedigreeRundown: "Hip 3 by Dornoch.",
+    sireAndFee: "Dornoch fee on file.",
+    raceRecord: "Unraced (2026 foal).",
+  });
+  assert.ok(parsed);
+  assert.equal(parsed.jobId, "job-1");
+  assert.equal(parsed.jobStatus, "running");
+  assert.deepEqual(parsed.pendingSections, ["familySales", "estimatedValue"]);
 });
 
 test("a fallback barn note is split into the five sections", () => {

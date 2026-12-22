@@ -16,7 +16,7 @@ import { extractCatalogPageText } from "./catalogPageExtract";
 import { HipAnalysisPanel } from "./HipAnalysisPanel";
 import { HipHero } from "./HipHero";
 import { type HipAnalysisResult } from "./hipAnalysis";
-import { runHipAnalysis } from "./hipAnalysisApi";
+import { hipAnalysisWaitError, runHipAnalysis } from "./hipAnalysisApi";
 import { textOf } from "./format";
 import { CatalogEntry } from "./CatalogEntry";
 import { CatalogFilterChips, CatalogFilterSheet, CatalogToolbar } from "./CatalogFilterBar";
@@ -337,7 +337,13 @@ export function LightCatalog({
         catalogPageNumber: catalogPageRef.current.pageNumber || textOf(open.catalog_page_number),
         catalogPageText: pageText,
         saleName: textOf(saleName),
-      }, { longWait: hipGemini });
+      }, {
+        longWait: hipGemini,
+        onUpdate: (partial) => {
+          if (openIdRef.current !== hipId) return;
+          setAnalysis(partial);
+        },
+      });
       if (openIdRef.current !== hipId) return;
       if (!next) setAnalysisPending("Stayblz AI returned no hip analysis. Nothing was added.");
       else {
@@ -349,7 +355,7 @@ export function LightCatalog({
       if (paymentRequired(reason)) ai?.goToBilling();
       else if (isUnconfigured(reason)) setAnalysisPending(UNCONFIGURED_COPY);
       else if (isMissingRoute(reason)) setAnalysisPending(MISSING_WORKFLOW_COPY);
-      else setAnalysisError(reason instanceof Error ? reason.message : "Stayblz AI could not run.");
+      else setAnalysisError(hipAnalysisWaitError(reason));
     } finally {
       if (openIdRef.current === hipId) setAnalysisBusy(false);
     }
