@@ -154,7 +154,15 @@ export default function Dashboard() {
     desk === "upcoming"
       ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}`
       : `/stayblz-data?from=${shiftDay(dayNow, -6)}&to=${dayNow}`;
-  const deskRows = desk === "upcoming" ? upcoming : results;
+  const stageRaceKeys = new Set(
+    [featured, ...upcoming.filter((race) => !featured || `${race.code}${race.date}${race.slug}${race.raceNumber}` !== `${featured.code}${featured.date}${featured.slug}${featured.raceNumber}`).slice(0, 3)]
+      .filter(Boolean)
+      .map((race) => `${race!.code}${race!.date}${race!.slug}${race!.raceNumber}`),
+  );
+  const deskUpcoming = clean
+    ? upcoming.filter((race) => !stageRaceKeys.has(`${race.code}${race.date}${race.slug}${race.raceNumber}`))
+    : upcoming;
+  const deskRows = desk === "upcoming" ? deskUpcoming : results;
   const stakesAll =
     stakes === "upcoming"
       ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}`
@@ -183,6 +191,8 @@ export default function Dashboard() {
           ? "Race data is still loading on the server. This can take a minute."
           : query
             ? "Nothing matches your search."
+            : clean && desk === "upcoming" && upcoming.length
+            ? "The next races are on the card above."
             : "No races are listed for this view. Open Entries & Results to see every meeting.";
   const openRace = (r: OverviewRace) => {
     const where = whereOfRace(r);
@@ -212,6 +222,20 @@ export default function Dashboard() {
   );
   const upcomingTable = (rows: OverviewRace[], label: string) => (
     <div className="gd-table" role="region" aria-label={label} tabIndex={0}>
+      {clean && rows.length ? (
+        <ul className="gd-race-cards">
+          {rows.map((r) => (
+            <li key={`${r.code}${r.date}${r.slug}${r.raceNumber}`}>
+              <button type="button" onClick={() => openRace(r)} disabled={r.raceNumber === null}>
+                <small>{when(r)}</small>
+                <strong>{r.raceName ?? `Race ${r.raceNumber ?? ""}`}</strong>
+                <span>{[r.track ?? r.slug, r.raceNumber ? `Race ${r.raceNumber}` : ""].filter(Boolean).join(" · ")}</span>
+                <RaceMoneyPills race={r} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {rows.length ? (
         <table className="ov-table">
           <thead>
@@ -245,6 +269,23 @@ export default function Dashboard() {
   );
   const resultsTable = (rows: OverviewResult[], label: string) => (
     <div className="gd-table" role="region" aria-label={label} tabIndex={0}>
+      {clean && rows.length ? (
+        <ul className="gd-race-cards">
+          {rows.map((r) => {
+            const win = placeName(r, 1);
+            return (
+              <li key={`${r.code}${r.date}${r.slug}${r.raceNumber}`}>
+                <button type="button" onClick={() => openRace(r)} disabled={r.raceNumber === null}>
+                  <small>{[shortDay(r.date), r.track ?? r.slug].filter(Boolean).join(" · ")}</small>
+                  <strong>{win?.name ?? r.raceName ?? `Race ${r.raceNumber ?? ""}`}</strong>
+                  <span>{r.raceName ?? `Race ${r.raceNumber ?? ""}`}</span>
+                  <RaceMoneyPills race={r} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       {rows.length ? (
         <table className="ov-table">
           <thead>
@@ -434,7 +475,7 @@ export default function Dashboard() {
 
       <div className="gd-layout">
         <div className="gd-primary">
-          <SinceLastVisit />
+          <SinceLastVisit hideShown={clean} />
           {visible.map((id, index) => {
             const number = String(index + 1).padStart(2, "0");
             if (id === "your-horses")
@@ -447,7 +488,7 @@ export default function Dashboard() {
                   subtitle="Tracked in Virtual Stayblz and your own horses: who's entered and how they ran"
                   link="/my-racing?tab=virtual"
                 >
-                  <YourHorsesPanel version={version} query={query} cap={clean ? CLEAN_LIMIT : undefined} crest={clean} onRace={(where) => setDialog({ kind: "race", where })} />
+                  <YourHorsesPanel version={version} query={query} cap={clean ? CLEAN_LIMIT : undefined} crest={clean} hideEntry={clean} onRace={(where) => setDialog({ kind: "race", where })} />
                 </Section>
               );
             if (id === "nominations")
@@ -547,7 +588,7 @@ export default function Dashboard() {
               <span>{desk === "upcoming" ? "Next races, soonest first" : "Latest results"}</span>
             </div>
             {desk === "upcoming"
-              ? upcomingTable(upcoming.slice(0, deskLimit), "Upcoming races")
+              ? upcomingTable(deskUpcoming.slice(0, deskLimit), "Upcoming races")
               : resultsTable(results.slice(0, deskLimit), "Latest results")}
             {desk === "upcoming"
               ? tableFoot(deskRows, ["race", "next races"], deskAll, "See all entries")
@@ -589,7 +630,7 @@ export default function Dashboard() {
             {inForm.length ? (
               clean ? (
                 <ol className="gd-form-list">
-                  {inForm.slice(0, CLEAN_LIMIT).map((h) => (
+                  {inForm.filter((h) => !horseLeaders.slice(0, CLEAN_LIMIT).some((leader) => leader.name === h.name)).slice(0, CLEAN_LIMIT).map((h) => (
                     <li key={`${h.code}${h.name}`}>
                       <button type="button" className="ov-text-button" onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}>
                         {h.name}

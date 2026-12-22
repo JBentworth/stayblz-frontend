@@ -166,7 +166,8 @@ export default function DashboardStage({
                 <RaceLiveRow key={raceKey(race)} live={liveTv.forTrack(race.track)}>
                   <button type="button" onClick={() => onRace(race)} disabled={race.raceNumber === null}>
                     <strong>{race.raceName ?? `Race ${race.raceNumber ?? ""}`}</strong>
-                    <span>{[race.track, when(race)].filter(Boolean).join(" · ")}</span>
+                    <span>{[race.track, when(race), usDistance(race.distance)].filter(Boolean).join(" · ")}</span>
+                    <RaceMoneyPills race={race} />
                   </button>
                 </RaceLiveRow>
               ))}

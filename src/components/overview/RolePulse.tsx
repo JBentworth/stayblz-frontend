@@ -6,15 +6,10 @@ import { billingApi, money, type Invoice } from "../billing/billingApi";
 import { auctionApi } from "../auction/api";
 import type { AuctionSale } from "../auction/types";
 import { followsApi, type Follow } from "../racing/follows";
-import { nominationsApi, type ScheduleItem } from "../../nominations/api";
-import { dedupeScheduleItems } from "../../nominations/calendarDedupe";
-import { dayLabel, horseLabel } from "../../nominations/format";
-import { useFeatures } from "../../features/flags";
+import { dayLabel } from "../../nominations/format";
 import { useWorkspace } from "../../workspace";
-import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
-import type { Overview, OverviewRace, OverviewResult } from "../stayblz-data/formfavApi";
+import type { Overview, OverviewRace } from "../stayblz-data/formfavApi";
 import { clock } from "../stayblz-data/formfavUi";
-import { raceMoneyView, readRaceMoney } from "../stayblz-data/raceMoney";
 import { dateLabel } from "../racing/format";
 import { zoneDateInput } from "../../appTime";
 import type { User } from "../../types";
@@ -110,16 +105,13 @@ export default function RolePulse({
   horsesLoading: boolean;
   onRace: (race: OverviewRace) => void;
 }) {
-  const flags = useFeatures();
   const { stables } = useWorkspace();
-  const liveTv = useLiveBroadcasts();
   const personas = personasFor(user);
   const [now, setNow] = useState(() => Date.now());
   const [follows, setFollows] = useState<Follow[] | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [ownedHorses, setOwnedHorses] = useState<Horse[] | null>(null);
   const [bills, setBills] = useState<Invoice[] | null>(null);
-  const [deadlines, setDeadlines] = useState<ScheduleItem[] | null>(null);
   const [sales, setSales] = useState<AuctionSale[] | null>(null);
 
   useEffect(() => {
@@ -166,23 +158,6 @@ export default function RolePulse({
       .catch(() => {
         if (!controller.signal.aborted) setBills([]);
       });
-    if (flags.nominationsCalendar) {
-      nominationsApi
-        .mySchedule("month", controller.signal)
-        .then((rows) => {
-          if (!controller.signal.aborted) {
-            setDeadlines(
-              dedupeScheduleItems(rows)
-                .filter((item) => item.dueOn)
-                .sort((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? ""))
-                .slice(0, 4),
-            );
-          }
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setDeadlines([]);
-        });
-    } else setDeadlines([]);
     auctionApi
       .sales(controller.signal)
       .then((body) => {
@@ -200,7 +175,7 @@ export default function RolePulse({
         if (!controller.signal.aborted) setSales([]);
       });
     return () => controller.abort();
-  }, [flags.nominationsCalendar, user?.id]);
+  }, [user?.id]);
 
   const hasOwned = horses.some(owned) || (ownedHorses?.some((horse) => horse.mine) ?? false);
   const hasBarn = stables.length > 0 || horses.some((horse) => horse.lists.some((list) => list.kind === "stable"));
@@ -212,12 +187,6 @@ export default function RolePulse({
   const todayRaces = (overview?.upcoming ?? []).filter((race) => race.date === today);
   const nextPost = todayRaces.find((race) => race.startTime) ?? overview?.upcoming.find((race) => race.startTime);
   const todayTracks = new Set(todayRaces.map((race) => race.slug || race.track).filter(Boolean));
-  const resultsToday = (overview?.results ?? []).filter((race) => race.date === today || race.date === overview?.today);
-  const topResults = [...(resultsToday.length ? resultsToday : overview?.results ?? [])]
-    .map((race) => ({ race, purse: readRaceMoney(race).purse ?? 0 }))
-    .sort((a, b) => b.purse - a.purse)
-    .slice(0, 3);
-
   const entered = horses.filter((horse) => horse.race?.nextEntry);
   const weekEnd = shiftIso(today, 7);
   const startersWeek = entered.filter((horse) => {
@@ -319,38 +288,6 @@ export default function RolePulse({
                 </Link>
               </div>
             )}
-          </article>
-        ) : null}
-
-        {showFan ? (
-          <article className="gd-pulse-card gx-glass">
-            <p className="gd-kicker">Results</p>
-            <h2>Top results</h2>
-            {topResults.length ? (
-              <ul className="gd-timeline">
-                {topResults.map(({ race, purse }) => {
-                  const winner = (race as OverviewResult).placings?.find((placing) => placing.position === 1);
-                  return (
-                    <li key={`${race.code}${race.date}${race.slug}${race.raceNumber}`}>
-                      <button type="button" className="gd-link-btn" onClick={() => onRace(race)} disabled={race.raceNumber === null}>
-                        <strong>{winner?.name ?? race.raceName ?? `Race ${race.raceNumber ?? ""}`}</strong>
-                      </button>
-                      <small>
-                        {[race.track, shortDay(race.date), purse ? raceMoneyView(race).purse : "Purse not stored"].filter(Boolean).join(" · ")}
-                      </small>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <div className="gd-pulse-empty">
-                <p>No stored finishes for this view yet.</p>
-                <Link className="gd-btn" to="/stayblz-data">
-                  See meetings
-                </Link>
-              </div>
-            )}
-            <p className="gd-footnote">Win payouts are not on the overview feed. Stored purses rank these results when the race card sends one.</p>
           </article>
         ) : null}
 
@@ -496,34 +433,6 @@ export default function RolePulse({
           </article>
         ) : null}
 
-        {showOwner && flags.nominationsCalendar ? (
-          <article className="gd-pulse-card gx-glass">
-            <p className="gd-kicker">Nominations</p>
-            <h2>Due dates</h2>
-            {deadlines === null ? (
-              <StayblzLoading label="Loading nomination dates…" />
-            ) : deadlines.length ? (
-              <ol className="gd-timeline">
-                {deadlines.map((item) => (
-                  <li key={`${item.horseId}-${item.deadlineId}`}>
-                    <strong>{horseLabel(item)}</strong>
-                    <small>
-                      {item.raceName} · {dayLabel(item.dueOn)}
-                    </small>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div className="gd-pulse-empty">
-                <p>No nomination deadlines are listed for your horses yet.</p>
-                <Link className="gd-btn" to="/nominations?tab=shop">
-                  Nominations shop
-                </Link>
-              </div>
-            )}
-          </article>
-        ) : null}
-
         {showOwner ? (
           <article className="gd-pulse-card gx-glass">
             <p className="gd-kicker">Billing</p>
@@ -555,14 +464,8 @@ export default function RolePulse({
 
         <article className="gd-pulse-card gx-glass">
           <p className="gd-kicker">Coming back</p>
-          <h2>TV, sales, and feeds</h2>
+          <h2>Sales and feeds</h2>
           <ul className="gd-timeline">
-            <li>
-              <Link to="/tv">
-                <strong>{liveTv.anyLive ? liveTv.broadcasts[0]?.title || "Live on Stayblz TV" : "Stayblz TV"}</strong>
-              </Link>
-              <small>{liveTv.anyLive ? "Live now" : "No live broadcast is on right now."}</small>
-            </li>
             <li>
               {sales === null ? (
                 <StayblzLoading label="Loading sales…" />

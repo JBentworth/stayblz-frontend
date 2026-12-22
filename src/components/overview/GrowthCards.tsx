@@ -6,6 +6,7 @@ import ProfileNudge from "../account/ProfileNudge";
 import { dismissChecklist, loadGrowth, markVisit, type ChecklistStep, type GrowthSnapshot, type VisitItem } from "./growthApi";
 import { AlertsSheet, FollowHorseSheet, ShareInviteSheet } from "./OnboardingSheets";
 import { onboardingAction, readOnboardingDone, rememberOnboardingDone, sameOnboardingStep, trackOnboardingEvent } from "./onboarding";
+import { useRaceWatch } from "./raceWatch";
 import "./growth.css";
 
 const FALLBACK: ChecklistStep[] = [
@@ -93,9 +94,20 @@ export function useGrowth() {
 
 const KIND_LABEL: Record<VisitItem["kind"], string> = { entry: "Entry", result: "Result", scratch: "Scratch" };
 
-export function SinceLastVisit() {
+export function SinceLastVisit({ hideShown = false }: { hideShown?: boolean }) {
   const growth = useGrowth();
-  const items = growth.items;
+  const watch = useRaceWatch(0);
+  const shown = new Set(
+    (watch.data?.horses ?? []).flatMap((horse) => {
+      const keys: string[] = [];
+      if (horse.race?.nextEntry) keys.push(`entry:${horse.name.toLocaleLowerCase()}`);
+      if (horse.race?.lastStart) keys.push(`result:${horse.name.toLocaleLowerCase()}`);
+      return keys;
+    }),
+  );
+  const items = hideShown
+    ? growth.items.filter((item) => !shown.has(`${item.kind}:${item.horse.toLocaleLowerCase()}`))
+    : growth.items;
   if (!items.length && !growth.note) return null;
   return (
     <section className="gd-growth gx-glass" aria-labelledby="gd-since-title">

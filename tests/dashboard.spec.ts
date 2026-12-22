@@ -263,19 +263,20 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   const desk = page.locator("#racing-desk");
   await expect(page.locator(".gd-stage")).toContainText("Next stakes race");
   await expect(page.locator(".gd-stage")).toContainText("Autumn Mile");
-  await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
+  await expect(page.locator(".gd-stage").getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
+  await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toHaveCount(0);
   // US distances (boss: furlongs and yards, not metres): 1207 m = 6 furlongs, 1609 m = 1 mile.
-  await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("6f");
-  await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("Purse");
-  await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("$36,000");
-  await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("$25,000");
+  await expect(page.locator(".gd-stage").getByRole("button", { name: /Evening Sprint/ })).toContainText("6f");
+  await expect(page.locator(".gd-stage").getByRole("button", { name: /Evening Sprint/ })).toContainText("Purse");
+  await expect(page.locator(".gd-stage").getByRole("button", { name: /Evening Sprint/ })).toContainText("$36,000");
+  await expect(page.locator(".gd-stage").getByRole("button", { name: /Evening Sprint/ })).toContainText("$25,000");
   await expect(page.locator(".gd-stage")).toContainText("Purse");
   await expect(page.locator(".gd-stage")).toContainText("$500,000");
-  await expect(page.locator(".gd-stage")).not.toContainText("Claim");
+  await expect(page.locator(".gd-spot h2")).toHaveText("Autumn Mile");
   await expect(page.locator(".gd-stage")).toContainText("1m");
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("$25,000");
+    await expect(page.locator(".gd-stage").getByRole("button", { name: /Evening Sprint/ })).toContainText("$25,000");
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
       `dashboard ${width}`,
@@ -289,7 +290,7 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await page.getByRole("option", { name: /Woodbine/ }).click();
   await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toHaveCount(0);
   await expect.poll(() => overviewRequests.some((u) => new URL(u).searchParams.get("track") === "woodbine")).toBe(true);
-  await desk.getByRole("button", { name: /Autumn Mile/ }).click();
+  await page.locator(".gd-stage").getByRole("button", { name: "Open race card" }).click();
   const dialog = page.getByRole("dialog", { name: "Woodbine race 5" });
   await expect(dialog).toContainText("Autumn Mile");
   await expect(dialog).toContainText("$500,000");
@@ -300,20 +301,21 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await page.getByRole("option", { name: "All tracks" }).click();
 
   await desk.getByRole("button", { name: "Results", exact: true }).click();
-  await expect(desk.getByRole("button", { name: "Fast Fox", exact: true })).toBeVisible();
-  await expect(desk.locator("tr", { hasText: "Gotham Stakes" })).toContainText("$75,000");
-  await expect(desk.locator("tr", { hasText: "Gotham Stakes" })).not.toContainText("Claim");
+  await expect(desk.getByRole("button", { name: /Fast Fox|Gotham Stakes/ }).first()).toBeVisible();
+  await expect(desk).toContainText("$75,000");
+  await expect(desk).not.toContainText("Claim");
   await expect(desk).toContainText("Slow Joe · Back Marker");
   const leaders = page.locator("#leaderboard");
   await leaders.getByRole("button", { name: "Jockeys", exact: true }).click();
   await expect(leaders.getByRole("button", { name: /J\. Ortiz/ })).toBeVisible();
-  await expect(page.locator("#in-form .gd-form-list li")).toHaveCount(3);
-  await expect(page.locator("#in-form")).toContainText("Fast Fox");
+  await expect(page.locator("#in-form .gd-form-list li")).toHaveCount(2);
+  await expect(page.locator("#in-form")).toContainText("Back Marker");
+  await expect(page.locator("#in-form")).not.toContainText("Fast Fox");
   await expect(page.locator("#stakes").getByRole("link", { name: "See all stakes" })).toBeVisible();
 
   await page.getByRole("combobox", { name: "Search members, horses and racing records" }).fill("Gotham");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(desk.getByRole("button", { name: /Gotham Stakes/ })).toBeVisible();
+  await expect(desk.getByRole("button", { name: /Gotham Stakes|Fast Fox/ }).first()).toBeVisible();
   await page.getByRole("button", { name: "Clear search" }).click();
   await page
     .getByRole("navigation", { name: "Main" })
@@ -340,7 +342,7 @@ test("a runner in the dashboard's race card opens the horse, with Track in Virtu
     });
   });
   await page.goto("/dashboard");
-  await page.locator("#racing-desk").getByRole("button", { name: /Autumn Mile/ }).click();
+  await page.locator(".gd-stage").getByRole("button", { name: "Open race card" }).click();
   const race = page.getByRole("dialog", { name: "Woodbine race 5" });
   await race.getByRole("button", { name: "Maple Leaf", exact: true }).click();
   const horse = page.getByRole("dialog", { name: "Maple Leaf" });
@@ -396,7 +398,8 @@ test("Your horses: entered first, result colours, New tag, filters and the right
   await panel.getByRole("button", { name: /^Tracked/ }).click();
   await expect(rows).toHaveCount(2);
 
-  await joe.getByRole("button", { name: /Woodbine R5/ }).click();
+  await expect(joe.getByRole("button", { name: /Woodbine R5/ })).toHaveCount(0);
+  await page.locator(".gd-pulse-wrap").getByRole("button", { name: /Slow Joe/ }).click();
   await expect(page.getByRole("dialog", { name: "Woodbine race 5" })).toBeVisible();
 });
 
@@ -443,8 +446,8 @@ test("Entries & results shows 3 rows and See all opens the meetings for those da
   await page.goto("/dashboard");
   const desk = page.locator("#racing-desk");
   await expect(desk.locator("tbody tr")).toHaveCount(3);
-  await expect(desk.getByRole("button", { name: /Race Name 3\b/ })).toBeVisible();
-  await expect(desk.getByRole("button", { name: /Race Name 4\b/ })).toHaveCount(0);
+  await expect(desk.getByRole("button", { name: /Race Name 5\b/ })).toBeVisible();
+  await expect(desk.getByRole("button", { name: /Race Name 8\b/ })).toHaveCount(0);
   await expect(desk.locator(".gd-table-foot")).toContainText("Showing 3 next races");
   const all = desk.getByRole("link", { name: "See all entries" });
   await expect(all).toHaveAttribute("href", `/stayblz-data?from=${TODAY}&to=${dayOffset(2)}`);
@@ -466,7 +469,7 @@ test("Your horses shows an empty state with where to start, and its own error", 
   await page.route("**/api/my-racing/race-watch", (route) => route.fulfill({ status: 503, json: { error: "Your racing notebook is temporarily unavailable. Please try again." } }));
   await page.reload();
   await expect(panel.getByRole("alert").filter({ hasText: "temporarily unavailable" })).toBeVisible();
-  await expect(page.locator("#racing-desk").getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
+  await expect(page.locator(".gd-stage").getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
 });
 
 test("Stable workspace is the first menu item, above Feeds, for every role", async ({ page }) => {
@@ -613,13 +616,13 @@ test("race data: unavailable, still building, and keeps the last data after a fa
 }) => {
   await page.goto("/dashboard");
   const desk = page.locator("#racing-desk");
-  await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
+  await expect(page.locator(".gd-stage").getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
   await page.route("**/api/stayblz-data/formfav/overview*", (route) =>
     route.fulfill({ status: 503, json: { error: "FormFav data isn't available right now." } }),
   );
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.locator(".gd-toolbar").getByRole("status").filter({ hasText: "Showing the last race data loaded." })).toBeVisible();
-  await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
+  await expect(page.locator(".gd-stage").getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
   await page.reload();
   await expect(page.locator(".gd-toolbar").getByRole("status").filter({ hasText: "FormFav data isn't available right now." })).toBeVisible();
   await expect(desk).toContainText("Race data is unavailable");

@@ -37,12 +37,14 @@ export default function YourHorsesPanel({
   onRace,
   cap = VISIBLE_CAP,
   crest = false,
+  hideEntry = false,
 }: {
   version: number;
   query: string;
   onRace: (where: RaceWhere) => void;
   cap?: number;
   crest?: boolean;
+  hideEntry?: boolean;
 }) {
   const { data, error, loading, retry } = useRaceWatch(version);
   const [filter, setFilter] = useState<Filter>("all");
@@ -160,7 +162,7 @@ export default function YourHorsesPanel({
                       </span>
                     ))}
                   </div>
-                  {next && (
+                  {next && !hideEntry && (
                     <p className="gd-yh-line">
                       <b>Next:</b>{" "}
                       {nextWhere ? (

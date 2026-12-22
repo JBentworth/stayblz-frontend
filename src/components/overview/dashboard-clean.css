@@ -267,10 +267,21 @@
 .gd-clean .gd-pulse-card {
   padding: 12px;
 }
-.gd-clean .nom-upcoming .nom-lead,
-.gd-clean .nom-upcoming .nom-upcoming-list li:nth-child(n+2) {
-  display: none;
+.gd-race-cards { display: none; }
+.gd-race-cards button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--gx-border);
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
 }
+.gd-race-cards small,
+.gd-race-cards span { color: var(--gx-muted); }
 .gd-clean .gd-yh-row {
   min-height: 0;
 }
@@ -279,11 +290,21 @@
   padding: 10px 12px;
 }
 
+@media (max-width: 767px) {
+  .gd-clean .gd-race-cards {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .gd-clean .gd-table .ov-table { display: none; }
+}
+
 @media (max-width: 640px) {
   .gd-clean .gd-stage-lead,
   .gd-clean #gd-invite,
   .gd-clean .gd-yh-headbar,
-  .gd-clean .gd-panel-toolbar,
   .gd-clean .gd-num { display: none; }
   .gd-clean .gd-chart-block figcaption span { display: none; }
   .gd-clean .gd-note p,
