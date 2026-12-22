@@ -103,7 +103,9 @@ export function LightCatalog({
   onQueryChange?: (query: string) => void;
 }) {
   const { user } = useAuth();
-  const readable = useFeatures().auctionCatalogReadable;
+  const flags = useFeatures();
+  const readable = flags.auctionCatalogReadable;
+  const listReadable = flags.auctionListReadable;
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches);
   const navigate = useNavigate();
   const ai = useAiOptional();
@@ -357,10 +359,10 @@ export function LightCatalog({
   }
 
   return (
-    <section className={`${readable ? "lc is-readable" : "lc"}${readable && phone && open ? " is-detail-open" : ""}`} aria-label="Sale catalog" ref={catalogRef}>
+    <section className={`${listReadable ? "lc is-list-readable" : "lc"}${readable && phone && open ? " is-detail-open" : ""}`} aria-label="Sale catalog" ref={catalogRef}>
       <div className="lc-layout">
         <div className="lc-main">
-          {readable ? null : <p className="sl-kicker">Cataloged horses</p>}
+          {listReadable ? null : <p className="sl-kicker">Cataloged horses</p>}
           <CatalogToolbar
             query={filters.q}
             onQuery={(value) => applyFilters({ ...filters, q: value })}
@@ -412,7 +414,7 @@ export function LightCatalog({
                     <button type="button" className="lc-hip-main" onClick={() => { listScroll.current = window.scrollY; setOpen(hip); }}>
                       <span className="lc-hip-num">Hip {textOf(hip.hip) || "—"}</span>
                       <strong>{hipTitle(hip)}</strong>
-                      {readable ? (
+                      {listReadable ? (
                         <>
                           {chips.length ? (
                             <span className="lc-hip-chips">
@@ -472,7 +474,7 @@ export function LightCatalog({
         loading={!catalogComplete}
         onChange={applyFilters}
         onClose={() => setFiltersOpen(false)}
-        readable={readable}
+        readable={listReadable}
       />
       {open && readable && phone ? (
         <div className="lc-hip-page is-readable" role="dialog" aria-modal="true" aria-labelledby="lc-hip-title">
