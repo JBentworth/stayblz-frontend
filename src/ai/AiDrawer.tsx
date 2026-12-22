@@ -103,7 +103,8 @@ export function AskStayblz() {
     pathname === "/ai" ||
     pathname === "/claim-game" ||
     pathname.startsWith("/claim-game/") ||
-    pathname === "/stayblz-data";
+    pathname === "/stayblz-data" ||
+    pathname === "/administration";
   if (hidden || briefingOpen || ai.drawer || ai.live !== true) return null;
   return (
     <button type="button" className={`ai-ask gx-glass${compact ? " is-compact" : ""}`} aria-label="Ask Stayblz AI" onClick={ai.openCopilot}>

@@ -2,25 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { canUse, roleLabel } from "../components/account/roles";
+import { canUse } from "../components/account/roles";
 import "../components/account/account.css";
 import { fmtDate, fmtDateTime } from "../appTime";
 import ClaimsQueue, { EvidenceQueue, TransfersQueue } from "../care/ClaimsQueue";
 import BreedingAgentQueue from "../components/stallions/BreedingAgentQueue";
 import { useFeatures } from "../features/flags";
+import AccountsPanel, { type AccountRow } from "./admin/AccountsPanel";
 
 type Load<T> = { data: T | null; loading: boolean; error: string };
 type StableRow = { id: string; name: string; created_at: string };
-type AccountRow = {
-  id: string;
-  email: string;
-  name: string;
-  role: string;
-  status: string;
-  statusReason: string;
-  createdAt: string;
-  mfaEnabled: boolean | null;
-};
 type EventRow = {
   id: string;
   accountId: string | null;
@@ -87,39 +78,14 @@ function ListState({ loading, error, empty, retry }: { loading: boolean; error: 
 export default function Administration() {
   const { user } = useAuth();
   const superadmin = canUse(user, "superadmin");
+  const staff = canUse(user, "admin");
   const stables = useAdminList<StableRow[]>("/api/admin/stables", (b) => b.stables as StableRow[], true);
-  const accounts = useAdminList<AccountRow[]>("/api/admin/accounts", (b) => b.accounts as AccountRow[], superadmin);
   const events = useAdminList<EventRow[]>("/api/admin/events", (b) => b.events as EventRow[], superadmin);
   const flags = useFeatures();
-  const [pending, setPending] = useState("");
-  const [actionError, setActionError] = useState("");
-
-  async function setStatus(account: AccountRow, status: "active" | "suspended") {
-    if (pending) return;
-    let reason = "";
-    if (status === "suspended") {
-      const answer = window.prompt(
-        `Suspend ${account.email}? They will be signed out and blocked until restored.\n\nReason (optional):`,
-        "",
-      );
-      if (answer === null) return;
-      reason = answer.slice(0, 300);
-    }
-    setPending(account.id);
-    setActionError("");
-    try {
-      await api.post(`/api/admin/accounts/${account.id}/status`, { status, reason });
-      accounts.reload();
-      events.reload();
-    } catch (reason) {
-      setActionError(reason instanceof Error ? reason.message : "The account could not be updated.");
-    } finally {
-      setPending("");
-    }
-  }
+  const [accountIndex, setAccountIndex] = useState<AccountRow[]>([]);
 
   const nameFor = (id: string | null) =>
-    id ? (accounts.data?.find((a) => a.id === id)?.email ?? "Unknown account") : "Database owner";
+    id ? (accountIndex.find((a) => a.id === id)?.email ?? "Unknown account") : "Database owner";
 
   return (
     <>
@@ -183,89 +149,7 @@ export default function Administration() {
         </section>
       )}
 
-      {superadmin && (
-        <section className="panel team-card" aria-labelledby="admin-accounts">
-          <h2 id="admin-accounts">Accounts</h2>
-          <p>
-            Every sign-in account and its role. Roles are changed only from the Supabase SQL editor, so a website
-            session can never create an admin. Superadmin accounts can't be suspended here.
-          </p>
-          {actionError && (
-            <p className="form-error" role="alert">
-              {actionError}
-            </p>
-          )}
-          <ListState
-            loading={accounts.loading && !accounts.data}
-            error={accounts.error}
-            empty={!!accounts.data && accounts.data.length === 0}
-            retry={accounts.reload}
-          />
-          {accounts.data && accounts.data.length > 0 && (
-            <div className="acct-table-wrap">
-              <table className="acct-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Account</th>
-                    <th scope="col">Role</th>
-                    <th scope="col">2-step</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Joined</th>
-                    <th scope="col">
-                      <span className="acct-sr">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {accounts.data.map((account) => (
-                    <tr key={account.id}>
-                      <td>
-                        <strong>{account.name || "No name yet"}</strong>
-                        <div className="acct-muted">{account.email}</div>
-                      </td>
-                      <td>{roleLabel(account.role)}</td>
-                      <td>
-                        {account.mfaEnabled === null ? (
-                          <span className="acct-muted">Unknown</span>
-                        ) : (
-                          <span className={`acct-badge${account.mfaEnabled ? "" : account.role !== "member" ? " is-warn" : " is-off"}`}>
-                            {account.mfaEnabled ? "On" : "Off"}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <span className={`acct-badge${account.status === "active" ? " is-off" : " is-warn"}`}>
-                          {account.status === "active" ? "Active" : "Suspended"}
-                        </span>
-                        {account.statusReason && <div className="acct-muted">{account.statusReason}</div>}
-                      </td>
-                      <td>{fmtDate(account.createdAt)}</td>
-                      <td>
-                        {account.role !== "superadmin" && account.id !== user?.id && (
-                          <button
-                            type="button"
-                            className="btn btn-quiet"
-                            disabled={!!pending}
-                            onClick={() =>
-                              void setStatus(account, account.status === "active" ? "suspended" : "active")
-                            }
-                          >
-                            {pending === account.id
-                              ? "Saving…"
-                              : account.status === "active"
-                                ? `Suspend ${account.email}`
-                                : `Restore ${account.email}`}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
+      {staff && <AccountsPanel onAccountsChange={setAccountIndex} onChanged={events.reload} />}
 
       {superadmin && (
         <section className="panel team-card" aria-labelledby="admin-activity">
