@@ -75,7 +75,7 @@ async function install(page: Page, mode: "gate" | "pay" | "board" | "empty" | "c
   const patches: { id: string; body: unknown }[] = [];
   const watchlist: Record<string, unknown>[] = [];
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
-  await page.route("**/api/**", (route) => {
+  await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
     if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
@@ -136,7 +136,8 @@ async function install(page: Page, mode: "gate" | "pay" | "board" | "empty" | "c
       const index = watchlist.findIndex((row) => row.id === id);
       if (index < 0) return route.fulfill({ status: 404, json: { code: "watchlist_not_found" } });
       watchlist.splice(index, 1);
-      return route.fulfill({ json: { deleted: true } });
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      return route.fulfill({ status: 204, body: "" });
     }
     if (path === "/api/claim-game/watchlist") return route.fulfill({ json: { items: watchlist } });
     if (path.startsWith("/api/claim-game/scout-briefs/") && method === "PATCH") {
@@ -240,7 +241,7 @@ test("Danny's report is manageable and stays inside the viewport", async ({ page
   await expect.poll(() => api.patches).toEqual([{ id: "brief-1", body: { status: "shortlisted" } }]);
   await expect(page.getByRole("button", { name: "Targeting" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByText("No targets yet.")).toBeVisible();
+  await expect(page.getByText("No targets yet.")).toBeVisible({ timeout: 500 });
   await page.getByRole("tab", { name: "Top 20 Picks" }).click();
   await page.getByRole("button", { name: "Watch & Alert" }).click();
   await expect(page.getByRole("button", { name: "Watching" })).toBeVisible();

@@ -210,34 +210,41 @@ test("Race Entries lists every horse and filters without a native control", asyn
   await expect(filters.getByRole("button", { name: "Close" })).toBeVisible();
   await expect(filters.getByRole("radio", { name: "Claiming only" })).toContainText("2");
   await expect(filters.getByRole("radio", { name: "Non-claiming" })).toContainText("1");
+  await expect(filters.getByLabel("Search race entries")).toHaveCount(0);
+  await expect(filters.getByText("Search / Horse")).toHaveCount(0);
   await filters.getByRole("radio", { name: "Claiming only" }).click();
   await expect(filters.getByRole("button", { name: "Show 2 horses" })).toBeVisible();
+  await filters.getByRole("button", { name: "Show 2 horses" }).click();
   await expect(page.getByText("Open Runner")).toHaveCount(0);
   await expect(page.getByText("Chiringo")).toBeVisible();
   await expect(page.getByText("Ashaab")).toBeVisible();
 
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await filters.getByRole("radio", { name: "Any race" }).click();
   await filters.getByRole("button", { name: /^Track,/ }).click();
   await filters.getByRole("option", { name: "Oaklawn Park" }).click();
-  await expect(page.getByText("Ashaab")).toHaveCount(0);
-  await expect(page.getByText("Open Runner")).toBeVisible();
+  await expect(filters.getByRole("button", { name: "Show 2 horses" })).toBeVisible();
   await filters.getByRole("button", { name: /Race Date/ }).click();
   await filters.getByRole("option", { name: "Dec 23, 2026" }).click();
-  await expect(page.getByText("Open Runner")).toHaveCount(0);
+  await expect(filters.getByRole("button", { name: "Show 0 horses" })).toBeVisible();
   await filters.getByRole("button", { name: /Race Date/ }).click();
   await filters.getByRole("option", { name: "Any date" }).click();
   await filters.getByRole("button", { name: /^Track,/ }).click();
-  await filters.getByRole("option", { name: "Any track" }).click();
-  await filters.getByLabel("Search race entries").fill("Ashaab");
+  await filters.getByRole("option", { name: "Tampa Bay Downs" }).click();
+  await expect(filters.getByRole("button", { name: "Show 1 horse" })).toBeVisible();
+  await filters.getByRole("button", { name: "Show 1 horse" }).click();
+  await expect(filters).toBeHidden();
   await expect(page.getByText("Ashaab")).toBeVisible();
   await expect(page.getByText("Chiringo")).toHaveCount(0);
-  await filters.getByRole("button", { name: /Show 1 horse/ }).click();
-  await expect(filters).toBeHidden();
   await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
 
-  for (const width of [768, 1280, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const width of [390, 400, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `no horizontal overflow at ${width}`).toBeLessThanOrEqual(1);
+    const perPage = page.getByRole("button", { name: /Per page/ });
+    const box = await perPage.boundingBox();
+    expect(box, `per page is on screen at ${width}`).toBeTruthy();
+    expect((box?.x ?? 0) + (box?.width ?? 0), `per page is not cut off at ${width}`).toBeLessThanOrEqual(width + 1);
   }
 });
