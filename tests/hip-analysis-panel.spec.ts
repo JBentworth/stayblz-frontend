@@ -37,8 +37,27 @@ for (const width of [390, 768, 1440]) {
       await expect(page.getByRole("heading", { name: "Hip analysis" })).toBeVisible();
       await expect(page.getByText("Unraced (2026 foal).")).toBeVisible();
       await expect(page.getByText("$25,000")).toBeVisible();
+      await expect(page.locator(".lc-hip-ai-horse-name", { hasText: "Heavenly Tap" })).toBeVisible();
       await expect(page.getByText("Sale horse 1")).toBeVisible();
       await expect(page.getByText("Sale horse 6")).toHaveCount(0);
+      if (width === 390) {
+        const horse = page.locator("td.lc-hip-ai-horse", { hasText: "Treaty Obligation" });
+        await expect(horse).toBeVisible();
+        const wrap = await horse.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const name = element.querySelector(".lc-hip-ai-horse-name");
+          return {
+            wordBreak: style.wordBreak,
+            overflowWrap: style.overflowWrap,
+            width: element.getBoundingClientRect().width,
+            name: name?.textContent ?? "",
+          };
+        });
+        expect(wrap.wordBreak).toBe("normal");
+        expect(wrap.overflowWrap).toBe("normal");
+        expect(wrap.width).toBeGreaterThanOrEqual(120);
+        expect(wrap.name).toBe("Treaty Obligation");
+      }
       await page.getByRole("button", { name: "Show all" }).click();
       await expect(page.getByText("Sale horse 6")).toBeVisible();
       await expect(page.getByText("Fifth stays off.")).toHaveCount(0);
