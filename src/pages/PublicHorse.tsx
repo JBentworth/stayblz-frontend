@@ -194,8 +194,9 @@ export default function PublicHorse() {
     return <Navigate to={next} replace />;
   }
 
+  const showHistory = id.startsWith("ff_");
   const body = (
-    <div className="ph">
+    <div className={`ph${user ? " ph-signed-in" : ""}`}>
       {phase === "loading" && <p className="ph-quiet-note" role="status">Loading this horse…</p>}
       {phase === "missing" && (
         <section className="ph-card gx-glass" aria-labelledby="ph-missing">
@@ -206,14 +207,23 @@ export default function PublicHorse() {
       {phase === "ready" && horse && (
         <>
           <HorseCard horse={horse} history={history} claimCareer={claimCareer} claimPedigree={claimPedigree} cardPedigree={cardPedigree} signedIn={!!user} />
-          {id.startsWith("ff_") ? <PublicHorseHistory history={history} loading={historyLoading} card={cardPedigree} /> : null}
+          <div className={`ph-board${showHistory ? " is-split" : ""}`}>
+            <aside className="ph-secondary ph-card gx-glass">
+              <ClaimValuePanel id={horse.id} />
+            </aside>
+            {showHistory ? (
+              <div className="ph-primary">
+                <PublicHorseHistory history={history} loading={historyLoading} card={cardPedigree} />
+              </div>
+            ) : null}
+          </div>
         </>
       )}
       {!user && phase !== "loading" && <Join destination={destination} search={location.search} name={horse?.name} />}
     </div>
   );
 
-  if (user) return <div className="ph ph-signed-in">{body}</div>;
+  if (user) return body;
   return <GuestShell>{body}</GuestShell>;
 }
 
@@ -251,7 +261,7 @@ function HorseCard({
   const logCount = history ? pastRaces(history).length : horse.logCount;
   const photo = history?.photo ?? horse.photo ?? (horse.photoUrl ? { url: horse.photoUrl, credit: "", sourceUrl: "", verifiedMatch: true } : null);
   return (
-    <article className="ph-card gx-glass" aria-label={horse.name}>
+    <article className="ph-card gx-glass ph-hero-card" aria-label={horse.name}>
       <div className="ph-hero">
         <HorseHeaderPhoto name={horse.name} initials={horse.initials} photo={photo} />
         <div className="ph-id">
@@ -260,11 +270,11 @@ function HorseCard({
           {facts && <p>{facts}</p>}
           {horse.trainer && <p>Trainer {horse.trainer}</p>}
           {parents && <p>{parents}</p>}
-          <HorseCatalogLink name={horse.name} className="ph-quiet" />
         </div>
-      </div>
-      <div className="ph-bar">
-        <HorsePageShare horse={horse} />
+        <div className="ph-actions">
+          <HorseCatalogLink name={horse.name} className="ph-quiet" />
+          <HorsePageShare horse={horse} />
+        </div>
       </div>
       {statsKnown ? (
         <dl className="ph-stats">
@@ -274,7 +284,6 @@ function HorseCard({
         </dl>
       ) : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
-      <ClaimValuePanel id={horse.id} />
       {signedIn && horse.code && <RaceFollow horse={horse} />}
     </article>
   );

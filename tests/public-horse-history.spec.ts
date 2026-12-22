@@ -159,8 +159,34 @@ test("a race-data horse shows career stats, a verified photo, and race clips", a
     expect(box.small, box.small.join("\n")).toEqual([]);
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  const phone = await page.evaluate(() => {
+    const pageBox = document.querySelector(".ph")?.getBoundingClientRect();
+    const claim = document.querySelector(".ph-secondary")?.getBoundingClientRect();
+    const log = document.querySelector(".ph-primary")?.getBoundingClientRect();
+    return {
+      width: pageBox?.width ?? 0,
+      stacked: Boolean(claim && log && claim.bottom <= log.top + 1),
+    };
+  });
+  expect(phone.width).toBeGreaterThan(300);
+  expect(phone.stacked).toBeTruthy();
   await saveShot(page, "public-horse-history-390.png");
   await page.setViewportSize({ width: 1280, height: 900 });
+  const desktop = await page.evaluate(() => {
+    const pageBox = document.querySelector(".ph")?.getBoundingClientRect();
+    const claim = document.querySelector(".ph-secondary")?.getBoundingClientRect();
+    const log = document.querySelector(".ph-primary")?.getBoundingClientRect();
+    const share = document.querySelector(".ph-actions")?.getBoundingClientRect();
+    const identity = document.querySelector(".ph-id")?.getBoundingClientRect();
+    return {
+      width: pageBox?.width ?? 0,
+      split: Boolean(claim && log && log.right <= claim.left + 1 && Math.abs(log.top - claim.top) < 24),
+      actionsRight: Boolean(share && identity && share.left >= identity.right - 8),
+    };
+  });
+  expect(desktop.width).toBeGreaterThan(900);
+  expect(desktop.split).toBeTruthy();
+  expect(desktop.actionsRight).toBeTruthy();
   await saveShot(page, "public-horse-history-1280.png");
   await page.setViewportSize({ width: 1440, height: 900 });
   await saveShot(page, "public-horse-history-1440.png");

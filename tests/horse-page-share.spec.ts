@@ -187,8 +187,7 @@ test("the horse share sheet stays on screen in light and dark at phone and deskt
       await noOverflow(page, width);
       const copyBtn = dialog.getByRole("button", { name: /Copy link|Copied/ });
       await copyBtn.scrollIntoViewIfNeeded();
-      const copy = await copyBtn.boundingBox();
-      expect(copy && copy.height >= 44, `${theme} ${width}px copy`).toBeTruthy();
+      await expect.poll(async () => (await copyBtn.boundingBox())?.height ?? 0, `${theme} ${width}px copy`).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: `/opt/cursor/artifacts/horse-share-${theme}-${width}.png` });
       await dialog.getByRole("button", { name: "Close" }).click();
     }
