@@ -408,5 +408,10 @@ export const api = {
     }),
   put: <T>(path: string, body: unknown, options?: { headers?: Record<string, string> }) =>
     request<T>(path, { method: "PUT", body: JSON.stringify(body), ...options }),
-  delete: <T>(path: string, options?: { headers?: Record<string, string> }) => request<T>(path, { method: "DELETE", ...options }),
+  delete: <T>(path: string, options?: { headers?: Record<string, string>; body?: unknown }) =>
+    request<T>(path, {
+      method: "DELETE",
+      headers: options?.headers,
+      body: options?.body === undefined ? undefined : JSON.stringify(options.body),
+    }),
 };
