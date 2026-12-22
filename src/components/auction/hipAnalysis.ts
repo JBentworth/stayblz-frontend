@@ -219,7 +219,7 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
         bag.reasoning ??
         bag.valueReasons,
     ),
-  ).slice(0, 5);
+  ).slice(0, 4);
   const rangeFromObject = text(valueRecord?.range);
   const estimatedValue =
     shortRange(text(bag.estimatedValueRange ?? bag.valueRange) || rangeFromObject || valueRange(valueBlock) || valueRange(prose)) ||

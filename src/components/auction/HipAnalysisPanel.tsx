@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
 import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import MissingChips from "../../ai/MissingChips";
-import { HIP_ANALYSIS_SECTIONS, type HipAnalysisResult } from "./hipAnalysis";
+import { HIP_ANALYSIS_SECTIONS, type HipAnalysisResult, type HipSaleHistoryRow } from "./hipAnalysis";
 import "../../ai/ai.css";
 
 const HIP_LOAD_STEPS = [
@@ -11,8 +12,13 @@ const HIP_LOAD_STEPS = [
   "Writing the hip analysis…",
 ] as const;
 
+function notFound(body: string) {
+  return /not found\.?$/i.test(body.trim()) || /not sourced\.?$/i.test(body.trim());
+}
+
 function SectionBody({ body }: { body: string }) {
-  if (!body) return <p className="ai-status">Not on this draft.</p>;
+  if (!body) return <p className="lc-hip-ai-missing">Not found.</p>;
+  if (notFound(body)) return <p className="lc-hip-ai-missing">{body}</p>;
   const lines = body.split(/\n+/).map((line) => line.trim()).filter(Boolean);
   if (lines.length > 1) {
     return (
@@ -24,6 +30,47 @@ function SectionBody({ body }: { body: string }) {
     );
   }
   return <p className="ai-copy">{body}</p>;
+}
+
+function FamilySalesTable({ rows }: { rows: HipSaleHistoryRow[] }) {
+  const [open, setOpen] = useState(false);
+  const visible = open ? rows : rows.slice(0, 5);
+  return (
+    <>
+      <div className="lc-hip-ai-table-wrap">
+        <table className="lc-hip-ai-table">
+          <thead>
+            <tr>
+              <th>Horse</th>
+              <th className="lc-hip-ai-relation">Relation</th>
+              <th>Sale</th>
+              <th>Year</th>
+              <th>Price</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((row) => (
+              <tr key={`${row.horse}-${row.sale}-${row.year}-${row.price}`}>
+                <td data-label="Horse">
+                  {row.horse}
+                  {row.sourced ? null : <span className="lc-hip-ai-unsourced"> Unsourced</span>}
+                </td>
+                <td className="lc-hip-ai-relation" data-label="Relation">{row.relation}</td>
+                <td data-label="Sale">{row.sale}</td>
+                <td data-label="Year">{row.year || "—"}</td>
+                <td data-label="Price">{row.price}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > 5 ? (
+        <button type="button" className="lc-hip-ai-more" onClick={() => setOpen((value) => !value)}>
+          {open ? "Show fewer" : "Show all"}
+        </button>
+      ) : null}
+    </>
+  );
 }
 
 function unsourced(result: HipAnalysisResult, label: string, sourced: boolean) {
@@ -97,12 +144,12 @@ export function HipAnalysisPanel({
                   ) : null}
                   {result.estimatedValueWhy.length ? (
                     <ul className="lc-hip-ai-points">
-                      {result.estimatedValueWhy.map((line) => (
+                      {result.estimatedValueWhy.slice(0, 4).map((line) => (
                         <li key={line}>{line}</li>
                       ))}
                     </ul>
                   ) : result.estimatedValue ? null : (
-                    <p className="ai-status">The draft did not say why.</p>
+                    <p className="lc-hip-ai-missing">The draft did not say why.</p>
                   )}
                 </article>
               );
@@ -135,35 +182,9 @@ export function HipAnalysisPanel({
             <article className="lc-hip-ai-card is-sales">
               <p className="ai-micro">Family sales history</p>
               {result.familySalesHistory.length ? (
-                <div className="lc-hip-ai-table-wrap">
-                  <table className="lc-hip-ai-table">
-                    <thead>
-                      <tr>
-                        <th>Horse</th>
-                        <th>Relation</th>
-                        <th>Sale</th>
-                        <th>Year</th>
-                        <th>Price</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {result.familySalesHistory.map((row) => (
-                        <tr key={`${row.horse}-${row.sale}-${row.year}-${row.price}`}>
-                          <td data-label="Horse">
-                            {row.horse}
-                            {row.sourced ? null : <span className="lc-hip-ai-unsourced"> Unsourced</span>}
-                          </td>
-                          <td data-label="Relation">{row.relation}</td>
-                          <td data-label="Sale">{row.sale}</td>
-                          <td data-label="Year">{row.year || "—"}</td>
-                          <td data-label="Price">{row.price}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <FamilySalesTable rows={result.familySalesHistory} />
               ) : (
-                <p className="ai-status">No sourced family sales were returned.</p>
+                <p className="lc-hip-ai-missing">No family sales were found.</p>
               )}
             </article>
           ) : null}
