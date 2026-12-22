@@ -345,7 +345,7 @@ export default function RolePulse({
               </ul>
             ) : (
               <div className="gd-pulse-empty">
-                <p>No results are stored for this view yet.</p>
+                <p>No stored finishes for this view yet.</p>
                 <Link className="gd-btn" to="/stayblz-data">
                   See meetings
                 </Link>
