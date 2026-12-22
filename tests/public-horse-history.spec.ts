@@ -124,13 +124,13 @@ test("a race-data horse shows career stats, a verified photo, and race clips", a
   await expect(stats.locator("dd").nth(0)).toHaveText("18");
   await expect(stats.locator("dd").nth(1)).toHaveText("4");
   await expect(stats.locator("dd").nth(2)).toHaveText("$180,000");
-  await expect(page.getByRole("heading", { name: "Past races & replays" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Race history" })).toBeVisible();
   await expect(page.getByText("Entered", { exact: true })).toBeVisible();
   await expect(page.getByText("Delta Downs")).toBeVisible();
-  await expect(page.getByText("Race clip · 1:24")).toBeVisible();
-  await expect(page.getByText("Race replay", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play Race clip · 1:24" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play Race replay" })).toBeVisible();
   await expect(page.getByText("Full race-day broadcast")).toHaveCount(0);
-  await expect(page.getByText("No replay available")).toBeVisible();
+  await expect(page.locator(".ph-rh-table").getByText("Keeneland")).toBeVisible();
   await expect(page.getByText("Clips cover stored US races from October 2026.")).toHaveCount(0);
   await expect(page.getByText("No results")).toHaveCount(0);
   await expect(page.getByText("Claiming value", { exact: true })).toBeVisible();
@@ -148,7 +148,7 @@ test("a race-data horse shows career stats, a verified photo, and race clips", a
     const box = await page.evaluate(() => {
       const doc = document.documentElement;
       const small: string[] = [];
-      for (const el of document.querySelectorAll<HTMLElement>(".ph-cta, .ph-quiet, .ph-thumb, .ph-credit-btn, .ph button")) {
+      for (const el of document.querySelectorAll<HTMLElement>(".ph-cta, .ph-quiet, .ph-rh-icon, .ph-credit-btn, .ph button")) {
         const rect = el.getBoundingClientRect();
         if (rect.width < 1 || rect.height < 1) continue;
         if (rect.width < 43.5 || rect.height < 43.5) small.push(`${el.innerText.slice(0, 40)} ${rect.width.toFixed(1)}x${rect.height.toFixed(1)}`);
@@ -212,4 +212,148 @@ test("a missing history route still renders the horse with honest empty stats", 
   await expect(page.getByText("No past races on file yet.")).toBeVisible();
   await expect(page.getByText("0 / 0")).toHaveCount(0);
   await expect(page.getByText("No results")).toHaveCount(0);
+});
+
+function careerRace(index: number, extra: Record<string, unknown> = {}) {
+  const day = String(20 - (index % 20)).padStart(2, "0");
+  return {
+    date: `2026-11-${day}`,
+    track: index === 0 ? "Oaklawn Park" : `Track ${index + 1}`,
+    raceNumber: index + 1,
+    raceType: "Claiming",
+    breed: "Thoroughbred",
+    distance: "6 furlongs",
+    surface: "dirt",
+    condition: "Fast",
+    finish: index === 0 ? 3 : 4,
+    fieldSize: 12,
+    jockey: "Amir Mendoza",
+    odds: "5/2",
+    purse: 30000,
+    claimingPrice: 12500,
+    rating: 84,
+    finalTime: "1:11.02",
+    chartUrl: "https://www.equibase.com/static/chart/example.html",
+    ...extra,
+  };
+}
+
+test("full career starts render as an Equibase-style table with show all", async ({ page }) => {
+  const races = Array.from({ length: 12 }, (_, index) => careerRace(index, index === 0 ? {
+    video: {
+      youtubeId: "abcdefghijk",
+      embedUrl: "https://www.youtube-nocookie.com/embed/abcdefghijk",
+      thumbnailUrl: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+      title: "Oaklawn Park Race 1",
+      videoKind: "race_replay",
+      label: "Race replay",
+    },
+  } : {}));
+  await mockHorse(page, { careerStats: { starts: 12, wins: 1, earningsUsd: 40000 }, races });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/h/${ID}`);
+  await expect(page.getByRole("heading", { name: "Race history" })).toBeVisible();
+  await expect(page.getByText("12 races in the log")).toBeVisible();
+  const table = page.locator(".ph-rh-table");
+  await expect(table).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Track" })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Time / Fig" })).toBeVisible();
+  await expect(table.getByText("Oaklawn Park")).toBeVisible();
+  await expect(table.getByText("3/12")).toBeVisible();
+  await expect(table.getByText("1:11.02 · 84").first()).toBeVisible();
+  await expect(table.getByText("6f Dirt · Fast").first()).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(10);
+  await expect(page.getByRole("link", { name: /Chart for Oaklawn Park/ })).toHaveAttribute("href", "https://www.equibase.com/static/chart/example.html");
+  await expect(page.getByRole("link", { name: /Chart for Oaklawn Park/ })).toHaveAttribute("target", "_blank");
+  await page.getByRole("button", { name: "Show all 12 races" }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(12);
+  await page.getByRole("button", { name: "Show fewer" }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(10);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".ph-rh-table")).toBeHidden();
+  const card = page.locator(".ph-rh-card").first();
+  await expect(card).toBeVisible();
+  await expect(card.getByText("Oaklawn Park")).toBeVisible();
+  await expect(card.getByText("Race 1")).toBeVisible();
+  await expect(card.getByText("Claiming")).toBeVisible();
+  await expect(card.getByText("6f Dirt · Fast")).toBeVisible();
+  await expect(card.getByText("3/12")).toBeVisible();
+  await expect(card.getByText("Time / Fig 1:11.02 · 84")).toBeVisible();
+  await expect(card.getByText("Jockey Amir Mendoza")).toBeVisible();
+  await expect(card.getByRole("link", { name: /Chart for Oaklawn Park/ })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Play Race replay" })).toBeVisible();
+  const phone = await page.evaluate(() => {
+    const icons = [...document.querySelectorAll<HTMLElement>(".ph-rh-card .ph-rh-icon")].map((el) => {
+      const rect = el.getBoundingClientRect();
+      return { w: rect.width, h: rect.height };
+    });
+    return {
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      icons,
+      sized: icons.every((box) => box.w >= 43.5 && box.h >= 43.5),
+    };
+  });
+  expect(phone.overflow).toBeLessThanOrEqual(1);
+  expect(phone.sized).toBeTruthy();
+  await saveShot(page, "public-horse-history-table-390.png");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await saveShot(page, "public-horse-history-table-1280.png");
+});
+
+test("legacy history rows stay honest with dashes for missing career fields", async ({ page }) => {
+  await mockHorse(page, {
+    races: [{ date: "2026-12-18", track: "Oaklawn Park", raceNumber: 10, finishPosition: 3, fieldSize: 12, raceClass: "CLAIMING", distance: "1207m", surface: "Good" }],
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/h/${ID}`);
+  const table = page.locator(".ph-rh-table");
+  await expect(table.getByText("Oaklawn Park")).toBeVisible();
+  await expect(table.getByText("CLAIMING")).toBeVisible();
+  await expect(table.getByText("3/12")).toBeVisible();
+  await expect(table.getByText("6f · Good")).toBeVisible();
+  await expect(table.locator("tbody tr td").nth(5)).toHaveText("—");
+  await expect(table.getByRole("link", { name: /Chart/ })).toHaveCount(0);
+});
+
+test("historyRefreshing shows a status pill and reloads career starts once", async ({ page }) => {
+  let calls = 0;
+  let firstAt = 0;
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/auth/me") return route.fulfill({ status: 401, json: { error: "Sign in" } });
+    if (url.pathname === "/api/public/racing-horses/history") {
+      calls += 1;
+      if (!firstAt) firstAt = Date.now();
+      if (Date.now() - firstAt < 3500) {
+        return route.fulfill({
+          json: {
+            historyRefreshing: true,
+            careerStats: { starts: 2, wins: 0 },
+            races: [careerRace(0), careerRace(1)],
+          },
+        });
+      }
+      return route.fulfill({
+        json: {
+          historyRefreshing: false,
+          careerStats: { starts: 12, wins: 1 },
+          races: Array.from({ length: 12 }, (_, index) => careerRace(index)),
+        },
+      });
+    }
+    if (url.pathname === `/api/public/horses/${ID}/share`) {
+      return route.fulfill({
+        json: { id: ID, name: "Guns Loaded", source: "race_data", breed: "Thoroughbred", trainer: "Saffie A Joseph Jr", starts: 0, wins: 0, statsWindow: "none", code: "gallops" },
+      });
+    }
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+  await page.goto(`/h/${ID}`);
+  await expect(page.getByText("Loading full career history…")).toBeVisible();
+  await expect(page.getByText("2 races in the log")).toBeVisible();
+  await expect(page.getByText("12 races in the log")).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText("Loading full career history…")).toHaveCount(0);
+  expect(calls).toBeGreaterThanOrEqual(2);
+  expect(calls).toBeLessThanOrEqual(3);
 });
