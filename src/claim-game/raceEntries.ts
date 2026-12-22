@@ -118,8 +118,8 @@ function sexGroup(entry: ClaimEntry): Exclude<RaceSex, ""> | "" {
 }
 
 function signalOn(entry: ClaimEntry, signal: RaceSignal): boolean {
-  if (signal === "own") return entry.ownBlackType || Boolean(entry.ownBlackTypeText.trim());
-  if (signal === "dam") return entry.damBlackType || Boolean(entry.damBlackTypeText.trim() || entry.firstDamText.trim());
+  if (signal === "own") return entry.ownBlackType === true;
+  if (signal === "dam") return entry.damBlackType === true;
   if (signal === "drop") return entry.classDrop;
   return entry.breedingUpside;
 }

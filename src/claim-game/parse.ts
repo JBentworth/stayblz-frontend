@@ -272,6 +272,8 @@ export type ClaimBoard = {
   tierCounts: TierCount[];
   /** Sire names for the race-entries filter. Empty when the board did not send `availableSires`. */
   availableSires: string[];
+  /** Race dates for the filtered board. Null when the board did not send `dates`. */
+  dates: string[] | null;
   /** Horses in payload order, before price-tier regrouping. */
   orderedEntries: ClaimEntry[];
 };
@@ -516,6 +518,17 @@ function explicitBool(value: unknown): boolean | null {
   return null;
 }
 
+/** First key that is actually present, including an explicit null. */
+function firstPresent(sources: Array<Record<string, unknown> | null>, keys: string[]): unknown {
+  for (const source of sources) {
+    if (!source) continue;
+    for (const key of keys) {
+      if (Object.prototype.hasOwnProperty.call(source, key)) return source[key];
+    }
+  }
+  return undefined;
+}
+
 /** Claim Game Profile opens the horse page. Drop the follow prompt so the page is not interrupted. */
 export function plainProfilePath(path: string): string {
   if (!path) return "";
@@ -689,30 +702,35 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const ped = record(nested?.pedigree) ?? (typeof obj.pedigree === "object" ? record(obj.pedigree) : null) ?? record(source.pedigree);
   const stay = record(nested?.stayblz) ?? record(obj.stayblz) ?? record(source.stayblz);
   const evidence = record(obj.valueEvidence) ?? record(obj.value_evidence) ?? record(source.valueEvidence) ?? record(source.value_evidence);
+  const ownFlag = firstPresent([nested, evidence, obj], ["ownBlackType", "own_black_type"]);
   const own = evidenceOf(
-    nested?.ownBlackType ?? nested?.own_black_type ?? evidence?.ownBlackType ?? evidence?.own_black_type ?? obj.ownBlackType ?? obj.own_black_type,
+    ownFlag,
     ["confirmed", "ownBlackType"],
     ["text", "note", "line"],
   );
+  const damSource = firstPresent([nested, evidence, obj], ["firstDam", "first_dam"]);
+  const damFlag = firstPresent([obj, nested], ["damBlackType", "dam_black_type", "firstDamBlackType", "first_dam_black_type"]);
   const damEvidence = evidenceOf(
-    nested?.firstDam ?? nested?.first_dam ?? evidence?.firstDam ?? evidence?.first_dam ?? obj.firstDam ?? obj.first_dam ?? obj.damBlackType ?? obj.dam_black_type ?? obj.firstDamBlackType ?? obj.first_dam_black_type,
+    damSource !== undefined ? damSource : damFlag,
     ["damBlackTypeConfirmed", "dam_black_type_confirmed"],
     ["damBlackTypeText", "dam_black_type_text", "text", "note"],
   );
   const ownText = pick(nested ?? {}, ["ownBlackTypeText", "own_black_type_text"]) || pick(obj, ["ownBlackTypeText", "own_black_type_text"]);
   if (own.confirmed && !own.text) own.text = ownText;
-  if (!own.confirmed && ownText && !evidenceDenied(nested?.ownBlackType ?? nested?.own_black_type ?? obj.ownBlackType ?? obj.own_black_type)) {
+  if (!own.confirmed && ownText && ownFlag !== null && !evidenceDenied(ownFlag)) {
     own.confirmed = true;
     own.text = ownText;
   }
+  if (!own.text && ownText) own.text = ownText;
   const damText =
     pick(obj, ["firstDamText", "first_dam_text", "damBlackTypeText", "dam_black_type_text", "firstDamBlackTypeText", "first_dam_black_type_text"]) ||
     pick(nested ?? {}, ["firstDamText", "first_dam_text", "damBlackTypeText", "dam_black_type_text", "firstDamBlackTypeText", "first_dam_black_type_text"]);
   if (damEvidence.confirmed && !damEvidence.text) damEvidence.text = damText;
-  if (!damEvidence.confirmed && damText && !evidenceDenied(nested?.firstDam ?? nested?.first_dam ?? obj.firstDam ?? obj.first_dam ?? obj.damBlackType ?? obj.dam_black_type)) {
+  if (!damEvidence.confirmed && damText && damFlag !== null && damSource !== null && !evidenceDenied(damSource !== undefined ? damSource : damFlag)) {
     damEvidence.confirmed = true;
     damEvidence.text = damText;
   }
+  if (!damEvidence.text && damText) damEvidence.text = damText;
   const earningsRecord = evidence ? record(evidence.recordAndEarnings) ?? record(evidence.record_and_earnings) : null;
   const salesRecord = record(nested?.salesHistory) ?? record(nested?.sales_history) ?? (evidence ? record(evidence.salesHistory) ?? record(evidence.sales_history) : null);
   const race = record(nested?.race);
@@ -1020,6 +1038,16 @@ function sameHorse(entryId: string, horseName: string, entry: ClaimEntry): boole
   return Boolean(horseName && entry.horseName && horseName.toLowerCase() === entry.horseName.toLowerCase());
 }
 
+function readDates(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const days = value.flatMap((item) => {
+    if (typeof item !== "string") return [];
+    const day = item.trim().slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? [day] : [];
+  });
+  return [...new Set(days)].sort();
+}
+
 function readNameList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const names = value
@@ -1151,6 +1179,7 @@ export function parseBoard(value: unknown): ClaimBoard | null {
     hasMore: obj.hasMore === true || obj.has_more === true,
     tierCounts,
     availableSires: readNameList(obj.availableSires ?? obj.available_sires),
+    dates: readDates(obj.dates),
     orderedEntries: loose.length ? loose : (valueTiers.length ? valueTiers : tiers).flatMap((tier) => tier.entries),
   };
 }
@@ -1188,6 +1217,7 @@ export function mergeBoards(current: ClaimBoard | null, next: ClaimBoard): Claim
     hasMore: next.hasMore,
     tierCounts: next.tierCounts.length ? next.tierCounts : current.tierCounts,
     availableSires: next.availableSires.length ? next.availableSires : current.availableSires,
+    dates: next.dates ?? current.dates,
     orderedEntries: (() => {
       const seen = new Set<string>();
       return [...current.orderedEntries, ...next.orderedEntries].filter((entry) => {

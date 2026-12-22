@@ -110,6 +110,7 @@ async function install(page: Page) {
           hasMore: offset + limit < rows.length,
           availableSires: sires,
           tracks,
+          dates: ["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29"],
         },
       });
     }
@@ -202,6 +203,9 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
 
   await expect(filters.getByLabel("Search race entries")).toHaveCount(0);
   await expect(filters.getByText("Search / Horse")).toHaveCount(0);
+  await filters.getByRole("button", { name: /Race Date/ }).click();
+  await expect(filters.getByRole("option", { name: "Dec 29, 2026" })).toBeVisible();
+  await filters.getByRole("option", { name: "Any date" }).click();
   await filters.getByRole("button", { name: /Sire/ }).click();
   await expect(filters.getByText("Keep typing")).toHaveCount(0);
   await expect(filters.getByRole("option", { name: "Zebra Sire" })).toHaveCount(1);
@@ -332,14 +336,15 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       await page.getByRole("button", { name: "Filters" }).click();
       await expect(filters.getByRole("button", { name: /Show \d+ horses/ })).toBeVisible();
-      const gradients = await filters.locator("button").evaluateAll((buttons) => buttons
-        .map((button) => ({
-          name: (button.getAttribute("aria-label") || button.textContent || "").replace(/\s+/g, " ").trim(),
-          image: getComputedStyle(button).backgroundImage,
-        }))
-        .filter((row) => row.image.includes("gradient")));
-      expect(gradients).toHaveLength(1);
-      expect(gradients[0]?.name ?? "").toMatch(/Show \d+ horses/);
+      await expect.poll(async () => {
+        const gradients = await filters.locator("button").evaluateAll((buttons) => buttons
+          .map((button) => ({
+            name: (button.getAttribute("aria-label") || button.textContent || "").replace(/\s+/g, " ").trim(),
+            image: getComputedStyle(button).backgroundImage,
+          }))
+          .filter((row) => row.image.includes("gradient")));
+        return gradients.length === 1 ? gradients[0]?.name ?? "" : "";
+      }).toMatch(/Show \d+ horses/);
     }
     await filters.getByRole("button", { name: "Close" }).click();
     await expect(filters).toBeHidden();

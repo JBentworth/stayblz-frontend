@@ -145,6 +145,36 @@ test("availableSires from the board wins over the current page", () => {
   assert.equal(page.raceCounts, null);
   assert.deepEqual(page.sires, ["Curlin", "Gun Runner", "Into Mischief"]);
   assert.equal(page.total, 40);
+  assert.equal(board!.dates, null);
+});
+
+test("board dates come from the API list when it is present", () => {
+  const board = parseBoard({
+    entries: [horse({ id: "a", horseName: "Alpha", raceDate: "2026-12-23" })],
+    totalEntries: 40,
+    hasMore: true,
+    dates: ["2026-12-24", "2026-12-22", "2026-12-22"],
+  });
+  assert.ok(board);
+  assert.deepEqual(board!.dates, ["2026-12-22", "2026-12-24"]);
+});
+
+test("own and dam signals match the stored booleans only", () => {
+  const board = parseBoard({
+    entries: [
+      horse({ id: "flag", horseName: "Flag Horse", ownBlackType: true, damBlackType: false }),
+      horse({ id: "text", horseName: "Text Only", ownBlackType: false, ownBlackTypeText: "At 2: 1st Spinaway S.", damBlackType: false, damBlackTypeText: "1st Frizette S.", firstDamText: "1st Frizette S." }),
+      horse({ id: "unknown", horseName: "Unknown Flag", ownBlackType: null, ownBlackTypeText: "At 3: 3rd Mike Lee S", damBlackType: null, damBlackTypeText: "Dam won the Test S." }),
+      horse({ id: "dam", horseName: "Dam Flag", ownBlackType: false, damBlackType: true }),
+    ],
+    totalEntries: 4,
+  });
+  assert.ok(board);
+  const base: RaceEntriesQuery = { limit: 15, offset: 0, sort: "hottest" };
+  assert.deepEqual(presentRacePage(board!, { ...base, signals: ["own"] }).entries.map((entry) => entry.horseName), ["Flag Horse"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signals: ["dam"] }).entries.map((entry) => entry.horseName), ["Dam Flag"]);
+  assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Unknown Flag")?.ownBlackTypeText, "At 3: 3rd Mike Lee S");
+  assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Text Only")?.damBlackTypeText, "1st Frizette S.");
 });
 
 test("date and claim price sorts", () => {

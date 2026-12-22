@@ -44,6 +44,7 @@ const EMPTY_CHOICE: EntryChoice = {
 
 function datesOn(board: ClaimBoard | null): string[] {
   if (!board) return [];
+  if (board.dates) return board.dates;
   const rows = board.orderedEntries.length
     ? board.orderedEntries
     : (board.valueTiers.length ? board.valueTiers : board.tiers).flatMap((tier) => tier.entries);
