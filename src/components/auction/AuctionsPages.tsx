@@ -265,7 +265,7 @@ export function AuctionsBrowse() {
 /** One sale's hips. The full catalog is cached, then search and filters run in the browser. */
 export function SaleHips() {
   const { saleId = "" } = useParams();
-  const readable = useFeatures().auctionCatalogReadable;
+  const listReadable = useFeatures().auctionListReadable;
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const [sale, setSale] = useState<AuctionSale | null>(null);
@@ -325,7 +325,7 @@ export function SaleHips() {
   const missing = !loading && !error && !sale && hips.length === 0;
 
   return (
-    <div className={readable ? "auc-page is-readable" : "auc-page"}>
+    <div className={listReadable ? "auc-page is-readable" : "auc-page"}>
       <p className="auc-back">
         <Link to={sale && catalogBreed(sale.breed) ? `/auctions?breed=${catalogBreed(sale.breed)}` : "/auctions"}>All auctions</Link>
       </p>
@@ -358,7 +358,7 @@ export function SaleHips() {
           <button type="button" className="btn btn-quiet" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
         </p>
       )}
-      {loading && hips.length === 0 && (readable ? <StayblzLoading label="Loading hips…" /> : <p role="status">Loading hips…</p>)}
+      {loading && hips.length === 0 && (listReadable ? <StayblzLoading label="Loading hips…" /> : <p role="status">Loading hips…</p>)}
       {!missing && (!loading || hips.length > 0) && (
         <LightCatalog
           saleId={sale?.id || saleId}

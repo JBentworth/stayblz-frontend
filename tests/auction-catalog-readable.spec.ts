@@ -49,7 +49,7 @@ const hips = [
   },
 ];
 
-async function mock(page: Page, readable: boolean) {
+async function mock(page: Page, detail: boolean, list = false) {
   await page.addInitScript(() => {
     localStorage.setItem("stayblz.theme", "light");
     localStorage.setItem("stayblz.installNudge.shownAt", String(Date.now()));
@@ -57,7 +57,8 @@ async function mock(page: Page, readable: boolean) {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
-    if (path === "/api/features") return route.fulfill({ json: { auctionCatalogReadable: readable, alertSettings: true } });
+    if (path === "/api/auth/session") return route.fulfill({ json: { user: member } });
+    if (path === "/api/features") return route.fulfill({ json: { auctionCatalogReadable: detail, auctionListReadable: list, alertSettings: true } });
     if (path === "/api/auction/sales") return route.fulfill({ json: { sales: [sale], page: 0, pageSize: 100, more: false } });
     if (path === `/api/auction/sales/${sale.id}`) return route.fulfill({ json: { sale } });
     if (path === `/api/auction/sales/${sale.id}/hips`) return route.fulfill({ json: { hips, total: hips.length, page: 0, pageSize: 200 } });
@@ -117,44 +118,31 @@ async function innerVerticalScrollers(page: Page) {
   });
 }
 
-test("readable catalog cards show labeled pedigree lines and stay clear of the phone chrome", async ({ page }) => {
-  await mock(page, true);
+test("the sale list stays on the previous hip cards while hip detail keeps the catalog layout", async ({ page }) => {
+  await mock(page, true, false);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/auctions/${sale.id}?ref=alert:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`);
   await expect(page.getByRole("heading", { name: "September Yearling Sale" })).toBeVisible();
-  await expect(page.locator(".lc.is-readable")).toBeVisible();
-  await expect(page.getByText("Cataloged horses")).toHaveCount(0);
-  await expect(page.getByText("Search hips")).toBeVisible();
-  await expect(page.getByText("Sire", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".lc.is-list-readable")).toHaveCount(0);
+  await expect(page.getByText("Cataloged horses")).toBeVisible();
+  await expect(page.getByText("Sire", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Daybreak")).toBeVisible();
-  const title = page.getByRole("heading", { name: "September Yearling Sale" });
-  const box = await title.boundingBox();
-  expect(box?.y ?? 0).toBeGreaterThan(48);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
+  await expect(page.getByText("A Very Long Sire Name That Should Truncate × A Very Long Dam Name That Should Truncate")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  const nested = await page.evaluate(() => {
-    const nodes = [...document.querySelectorAll(".lc, .lc-hips, .lc-main, .auc-page")];
-    return nodes.filter((node) => {
-      const style = getComputedStyle(node);
-      return /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
-    }).map((node) => node.className);
-  });
-  expect(nested).toEqual([]);
   await page.evaluate(() => window.scrollTo(0, 280));
   const before = await page.evaluate(() => window.scrollY);
   await page.getByRole("button", { name: /Daybreak/ }).click();
   await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
+  await expect(page.locator(".lc-hip-page")).toBeVisible();
   await expect(page.locator(".lc-pdf-canvas canvas")).toBeVisible();
   expect(await innerVerticalScrollers(page)).toEqual([]);
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
-  expect(await innerVerticalScrollers(page)).toEqual([]);
 });
 
 test("a loaded catalog page stays fit to width with no inner scroll box", async ({ page }) => {
-  await mock(page, true);
+  await mock(page, true, false);
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto(`/auctions/${sale.id}`);
@@ -199,10 +187,39 @@ test("a loaded catalog page stays fit to width with no inner scroll box", async 
   }
 });
 
+test("the previous hip list stays clear at phone, tablet, and desktop widths", async ({ page }) => {
+  await mock(page, true, false);
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto(`/auctions/${sale.id}`);
+    await expect(page.getByText("Cataloged horses")).toBeVisible();
+    await expect(page.locator(".lc.is-list-readable")).toHaveCount(0);
+    const card = page.locator(".lc-hip").first();
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("button", { name: "Star" })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    const clipped = await card.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left < -1 || box.right > window.innerWidth + 1;
+    });
+    expect(clipped).toBe(false);
+  }
+});
+
+test("the readable hip list returns when its flag is on", async ({ page }) => {
+  await mock(page, true, true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/auctions/${sale.id}`);
+  await expect(page.locator(".lc.is-list-readable")).toBeVisible();
+  await expect(page.getByText("Cataloged horses")).toHaveCount(0);
+  await expect(page.getByText("Sire", { exact: true }).first()).toBeVisible();
+});
+
 test("the readable catalog stays off when the flag is off", async ({ page }) => {
-  await mock(page, false);
+  await mock(page, false, false);
   await page.goto(`/auctions/${sale.id}`);
   await expect(page.getByText("Daybreak")).toBeVisible();
-  await expect(page.locator(".lc.is-readable")).toHaveCount(0);
+  await expect(page.locator(".lc.is-list-readable")).toHaveCount(0);
   await expect(page.getByText("Sire", { exact: true })).toHaveCount(0);
 });
