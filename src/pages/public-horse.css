@@ -1,11 +1,12 @@
 /* /h/:id — shared horse preview. One gradient action: create an account. */
 .ph {
-  width: min(560px, 100%);
+  width: min(100%, 1120px);
   margin: 0 auto;
   display: grid;
   gap: 14px;
   min-width: 0;
 }
+.ph-signed-in { padding-bottom: 8px; }
 .ph-card {
   display: grid;
   gap: 14px;
@@ -19,6 +20,27 @@
   gap: 14px;
   align-items: center;
 }
+.ph-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.ph-actions .ph-quiet,
+.ph-actions .ph-share {
+  justify-content: center;
+  flex: 1 1 140px;
+}
+.ph-board {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.ph-primary,
+.ph-secondary { min-width: 0; }
+.ph-secondary { align-content: start; }
 .ph-photo {
   position: relative;
   width: 96px;
@@ -98,11 +120,6 @@
 .ph-kicker.is-race { color: var(--gx-warn, #d97706); }
 .ph-id h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 1.8rem); overflow-wrap: anywhere; }
 .ph-id p { margin: 0; color: var(--gx-text-2); overflow-wrap: anywhere; }
-.ph-bar {
-  display: flex;
-  justify-content: flex-end;
-  min-width: 0;
-}
 .ph-share {
   display: inline-flex;
   align-items: center;
@@ -197,8 +214,6 @@
   display: grid;
   gap: 8px;
   min-width: 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--gx-border);
 }
 .ph-ped { margin: 0; color: var(--gx-text); overflow-wrap: anywhere; }
 .ph-sex { margin: 0; color: var(--gx-text-2); font-weight: 700; letter-spacing: 0.04em; }
@@ -363,6 +378,58 @@
   background: var(--gx-field);
 }
 .ph-video-close { justify-content: center; width: fit-content; }
+@media (min-width: 768px) {
+  .ph-card { padding: 20px; }
+  .ph-hero {
+    grid-template-columns: 112px minmax(0, 1fr) auto;
+    gap: 18px;
+    align-items: start;
+  }
+  .ph-photo { width: 112px; height: 112px; }
+  .ph-actions {
+    grid-column: auto;
+    justify-content: flex-end;
+    align-self: start;
+    max-width: 280px;
+  }
+  .ph-actions .ph-quiet,
+  .ph-actions .ph-share { flex: 0 1 auto; }
+  .ph-id h1 { font-size: clamp(1.7rem, 2.4vw, 2.15rem); }
+  .ph-stats { gap: 10px; }
+  .ph-stats div { padding: 12px 10px; }
+  .ph-stats dd { font-size: 1.2rem; }
+  .ph-fact {
+    grid-template-columns: minmax(8.5rem, 11rem) minmax(0, 1fr);
+    gap: 8px 12px;
+    align-items: baseline;
+  }
+}
+@media (min-width: 1024px) {
+  .ph { gap: 16px; }
+  .ph-board.is-split {
+    grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.95fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .ph-board.is-split .ph-primary { grid-column: 1; grid-row: 1; }
+  .ph-board.is-split .ph-secondary { grid-column: 2; grid-row: 1; }
+  .ph-board:not(.is-split) .ph-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ph-board:not(.is-split) .ph-fact,
+  .ph-board:not(.is-split) .ph-fact.is-wide { grid-template-columns: minmax(0, 1fr); }
+  .ph-board:not(.is-split) .ph-fact.is-wide { grid-column: 1 / -1; }
+  .ph-board.is-split .ph-facts { grid-template-columns: minmax(0, 1fr); }
+  .ph-board.is-split .ph-fact {
+    grid-template-columns: minmax(8.6rem, 10.4rem) minmax(0, 1fr);
+    gap: 6px 10px;
+    align-items: baseline;
+  }
+  .ph-race {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+    align-items: start;
+    gap: 14px;
+  }
+  .ph-race:not(:has(.ph-video)) { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 420px) {
   .ph-hero { grid-template-columns: 72px minmax(0, 1fr); }
   .ph-photo { width: 72px; height: 72px; border-radius: 16px; font-size: 1.2rem; }
