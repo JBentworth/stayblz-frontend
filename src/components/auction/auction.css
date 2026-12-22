@@ -595,3 +595,20 @@ a.auc-sale { color: inherit; text-decoration: none; }
   .auc-breed-qh { background: #8a4b2f !important; color: #f8efe6 !important; }
   .auc-foot a[href]::after { content: " (" attr(href) ")"; font-weight: 400; font-size: 0.8rem; }
 }
+
+.auc-page.is-readable {
+  width: min(100%, 1280px);
+  padding-top: calc(var(--gx-header-h, 64px) + 8px);
+  padding-bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 76px);
+}
+.auc-page.is-readable .page-head h1,
+.auc-page.is-readable .auc-dates,
+.auc-page.is-readable .sub {
+  color: var(--gx-text);
+}
+.auc-page.is-readable .page-head h1 { font-size: clamp(1.45rem, 4vw, 2rem); }
+.auc-page.is-readable .auc-dates { font-size: 1rem; font-weight: 650; }
+.gx-shell:has(.auc-page.is-readable) .ai-ask {
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 10px);
+}

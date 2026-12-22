@@ -43,7 +43,7 @@ export function AlertOpenTracker() {
     } catch {
       /* Still record the open. */
     }
-    void alertsApi.opened(id, ref).catch(() => undefined);
+    void alertsApi.opened(id, ref);
   }, [flags.alertSettings, location.search, user]);
   return null;
 }
@@ -75,7 +75,7 @@ export function PushOptInPrompt() {
       setFallback(false);
       setNote("");
       setRequest(next);
-      void alertsApi.promptEvent(next.reason).catch(() => undefined);
+      void alertsApi.promptEvent(next.reason);
     });
   }, [features.ready, flags.alertSettings, n.pushState, n.permission]);
 

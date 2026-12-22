@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apiRaw } from "../../api";
 import { catalogPageNumberFrom } from "./catalogPageText";
+import { StayblzLoading } from "../StartupLoader";
 import { CatalogPdfFullscreen, CatalogPdfReader } from "./CatalogPdfViewer";
 
 export type CatalogFact = { label: string; value: string };
@@ -83,7 +84,7 @@ export function CatalogPdfCard({
   return (
     <section className="lc-catalog gx-glass" aria-label={kicker}>
       <p className="sl-kicker">{kicker}</p>
-      {hipId && loading ? <div className="lc-pdf-skel" role="status">Loading catalog page…</div> : null}
+      {hipId && loading ? <StayblzLoading label="Loading catalog page…" /> : null}
       {hipId && missing ? <p>Catalog page not on file yet</p> : null}
       {hipId && error ? <p className="lc-house">{error}</p> : null}
       {bytes ? (

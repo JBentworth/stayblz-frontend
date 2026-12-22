@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
+import { useFeatures } from "../../features/flags";
 import { useAiOptional } from "../../ai/context";
 import {
   MISSING_WORKFLOW_COPY,
@@ -102,10 +103,12 @@ export function LightCatalog({
   onQueryChange?: (query: string) => void;
 }) {
   const { user } = useAuth();
+  const readable = useFeatures().auctionCatalogReadable;
   const navigate = useNavigate();
   const ai = useAiOptional();
   const userId = user?.id ?? null;
   const catalogRef = useRef<HTMLElement>(null);
+  const listScroll = useRef(0);
   const [picks, setPicks] = useState<LightPick[]>([]);
   const [onlyStars, setOnlyStars] = useState(false);
   const [filters, setFilters] = useState<CatalogFilterState>(() => ({ ...EMPTY_CATALOG_FILTERS, q: initialQuery }));
@@ -143,13 +146,17 @@ export function LightCatalog({
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const previousHtml = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !document.querySelector(".lc-pdf-full, .lc-photo-full")) setOpen(null);
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = previous;
+      document.documentElement.style.overflow = previousHtml;
       document.removeEventListener("keydown", onKey);
+      window.scrollTo(0, listScroll.current);
     };
   }, [open]);
 
@@ -336,7 +343,7 @@ export function LightCatalog({
   }
 
   return (
-    <section className="lc" aria-label="Sale catalog" ref={catalogRef}>
+    <section className={readable ? "lc is-readable" : "lc"} aria-label="Sale catalog" ref={catalogRef}>
       <div className="lc-layout">
         <div className="lc-main">
           <p className="sl-kicker">Cataloged horses</p>
@@ -384,15 +391,31 @@ export function LightCatalog({
               {pageRows.map((hip) => {
                 const named = textOf(hip.horse_name);
                 const facts = [hip.foaling_year ? String(hip.foaling_year) : "", textOf(hip.sex), textOf(hip.color)].filter(Boolean).join(" · ");
+                const chips = [textOf(hip.sex), hip.foaling_year ? String(hip.foaling_year) : "", textOf(hip.color)].filter(Boolean);
                 const on = starred.has(hip.id);
                 return (
                   <li key={hip.id} className="lc-hip gx-glass">
-                    <button type="button" className="lc-hip-main" onClick={() => setOpen(hip)}>
+                    <button type="button" className="lc-hip-main" onClick={() => { listScroll.current = window.scrollY; setOpen(hip); }}>
                       <span className="lc-hip-num">Hip {textOf(hip.hip) || "—"}</span>
                       <strong>{hipTitle(hip)}</strong>
-                      {named && facts ? <small>{facts}</small> : null}
-                      <span>{pedigree(hip) || "Parentage not on file"}</span>
-                      <small>{[textOf(hip.consignor) || "Consignor not on file", textOf(hip.session)].filter(Boolean).join(" · ")}</small>
+                      {readable ? (
+                        <>
+                          {chips.length ? (
+                            <span className="lc-hip-chips">
+                              {chips.map((chip) => <span key={chip}>{chip}</span>)}
+                            </span>
+                          ) : null}
+                          <span className="lc-hip-line"><em>Sire</em><span>{textOf(hip.sire) || "Not on file"}</span></span>
+                          <span className="lc-hip-line"><em>Dam</em><span>{textOf(hip.dam) || "Not on file"}</span></span>
+                          <small className="lc-hip-consignor">{textOf(hip.consignor) || "Consignor not on file"}</small>
+                        </>
+                      ) : (
+                        <>
+                          {named && facts ? <small>{facts}</small> : null}
+                          <span>{pedigree(hip) || "Parentage not on file"}</span>
+                          <small>{[textOf(hip.consignor) || "Consignor not on file", textOf(hip.session)].filter(Boolean).join(" · ")}</small>
+                        </>
+                      )}
                     </button>
                     <span className="lc-hip-actions">
                       <CatalogEntry
@@ -435,10 +458,11 @@ export function LightCatalog({
         loading={!catalogComplete}
         onChange={applyFilters}
         onClose={() => setFiltersOpen(false)}
+        readable={readable}
       />
       {open && createPortal(
         <div
-          className="sl-backdrop lc-hip-sheet gx-layer"
+          className={readable ? "sl-backdrop lc-hip-sheet gx-layer is-readable" : "sl-backdrop lc-hip-sheet gx-layer"}
           data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"}
           onMouseDown={() => setOpen(null)}
         >
@@ -475,15 +499,27 @@ export function LightCatalog({
                   onRetry={() => void analyzeOpenHip()}
                 />
               ) : null}
+              {readable ? (
+                <CatalogPdfCard
+                  hipId={open.id}
+                  originalUrl={originalPdf}
+                  facts={[]}
+                  hideFacts
+                  hideOriginal
+                  onCatalogReady={onCatalogReady}
+                />
+              ) : null}
               <SalePhotos media={openMedia} />
-              <CatalogPdfCard
-                hipId={open.id}
-                originalUrl={originalPdf}
-                facts={[]}
-                hideFacts
-                hideOriginal
-                onCatalogReady={onCatalogReady}
-              />
+              {readable ? null : (
+                <CatalogPdfCard
+                  hipId={open.id}
+                  originalUrl={originalPdf}
+                  facts={[]}
+                  hideFacts
+                  hideOriginal
+                  onCatalogReady={onCatalogReady}
+                />
+              )}
             </div>
           </div>
         </div>,
