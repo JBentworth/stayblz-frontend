@@ -119,6 +119,7 @@ export default function Dashboard() {
     if (id === "nominations") return flags.nominationsCalendar;
     if (id === "ai-tools") return !clean && ai?.live === true;
     if (id === "breeding") return !clean || personas.includes("breeder");
+    if (id === "stakes") return !clean;
     return true;
   });
   const [version, setVersion] = useState(0);
@@ -150,10 +151,6 @@ export default function Dashboard() {
   const featured = stakesUpcoming[0] ?? upcoming[0];
   // Meetings page: upcoming = today and the next 2 days; results = the last 7 days.
   const dayNow = data?.today ?? localToday();
-  const deskAll =
-    desk === "upcoming"
-      ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}`
-      : `/stayblz-data?from=${shiftDay(dayNow, -6)}&to=${dayNow}`;
   const stageRaceKeys = new Set(
     [featured, ...upcoming.filter((race) => !featured || `${race.code}${race.date}${race.slug}${race.raceNumber}` !== `${featured.code}${featured.date}${featured.slug}${featured.raceNumber}`).slice(0, 3)]
       .filter(Boolean)
@@ -162,7 +159,13 @@ export default function Dashboard() {
   const deskUpcoming = clean
     ? upcoming.filter((race) => !stageRaceKeys.has(`${race.code}${race.date}${race.slug}${race.raceNumber}`))
     : upcoming;
-  const deskRows = desk === "upcoming" ? deskUpcoming : results;
+  const deskMode: DeskView = clean && desk === "upcoming" && deskUpcoming.length === 0 && results.length > 0 ? "results" : desk;
+  const deskRows = deskMode === "upcoming" ? deskUpcoming : results;
+  const hideDesk = clean && !!data && upcoming.length > 0 && deskUpcoming.length === 0 && results.length === 0;
+  const deskAll =
+    deskMode === "upcoming"
+      ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}`
+      : `/stayblz-data?from=${shiftDay(dayNow, -6)}&to=${dayNow}`;
   const stakesAll =
     stakes === "upcoming"
       ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}`
@@ -417,9 +420,11 @@ export default function Dashboard() {
         version={version}
         onRace={openRace}
         compact={clean}
+        stakesHref={clean ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}` : undefined}
       />
       {clean ? (
         <RolePulse
+          shownHorseKeys={(watch.data?.horses ?? []).slice(0, clean ? CLEAN_LIMIT : 6).map((horse) => horse.key)}
           user={user}
           overview={data}
           horses={watch.data?.horses ?? []}
@@ -528,7 +533,7 @@ export default function Dashboard() {
                 </Section>
               );
             if (id === "racing-desk")
-              return (
+              return hideDesk ? null : (
           <Section
             key={id}
             id="racing-desk"
@@ -584,13 +589,13 @@ export default function Dashboard() {
             </div>
             )}
             <div className="gd-panel-toolbar">
-              {seg<DeskView>(["upcoming", "results"], DESK_LABELS, desk, setDesk, "Entries and results view")}
-              <span>{desk === "upcoming" ? "Next races, soonest first" : "Latest results"}</span>
+              {seg<DeskView>(["upcoming", "results"], DESK_LABELS, deskMode, setDesk, "Entries and results view")}
+              <span>{deskMode === "upcoming" ? "Next races, soonest first" : "Latest results"}</span>
             </div>
-            {desk === "upcoming"
+            {deskMode === "upcoming"
               ? upcomingTable(deskUpcoming.slice(0, deskLimit), "Upcoming races")
               : resultsTable(results.slice(0, deskLimit), "Latest results")}
-            {desk === "upcoming"
+            {deskMode === "upcoming"
               ? tableFoot(deskRows, ["race", "next races"], deskAll, "See all entries")
               : tableFoot(deskRows, ["result", "latest results"], deskAll, "See all results")}
           </Section>
@@ -726,7 +731,12 @@ export default function Dashboard() {
               return (
           <Section key={id} id="racing-notes" number={number} title="Racing news" subtitle="News and race updates" link="/racing-records/notes">
             {notesError && notes.length > 0 && <LoadNotice loading={false} error={notesError} hasData loadingText="Loading racing news…" onRetry={refreshNotes} crest={clean} />}
-            {notes.length ? (
+            {clean && notesError && !notes.length ? (
+              <p className="gd-note-error" role="status">
+                Racing news couldn't load.{" "}
+                <button type="button" className="gd-link-btn" onClick={refreshNotes}>Retry</button>
+              </p>
+            ) : notes.length ? (
               <div className="gd-notes">
                 {(clean ? notes.slice(0, CLEAN_LIMIT) : notes).map((r) => (
                   <button type="button" key={r.id} className="gd-note" onClick={() => setNote(r)}>

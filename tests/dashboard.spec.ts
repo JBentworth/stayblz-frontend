@@ -311,7 +311,7 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await expect(page.locator("#in-form .gd-form-list li")).toHaveCount(2);
   await expect(page.locator("#in-form")).toContainText("Back Marker");
   await expect(page.locator("#in-form")).not.toContainText("Fast Fox");
-  await expect(page.locator("#stakes").getByRole("link", { name: "See all stakes" })).toBeVisible();
+  await expect(page.locator(".gd-stage").getByRole("link", { name: "See all stakes" })).toBeVisible();
 
   await page.getByRole("combobox", { name: "Search members, horses and racing records" }).fill("Gotham");
   await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -399,7 +399,7 @@ test("Your horses: entered first, result colours, New tag, filters and the right
   await expect(rows).toHaveCount(2);
 
   await expect(joe.getByRole("button", { name: /Woodbine R5/ })).toHaveCount(0);
-  await page.locator(".gd-pulse-wrap").getByRole("button", { name: /Slow Joe/ }).click();
+  await joe.getByRole("button", { name: "Open Slow Joe entry" }).click();
   await expect(page.getByRole("dialog", { name: "Woodbine race 5" })).toBeVisible();
 });
 
@@ -1012,21 +1012,30 @@ test("Your entries show the race date and post time from race-watch", async ({ p
               nextEntry: { race_date: later, track: "Aqueduct", slug: "aqueduct", country: "us", code: "gallops", timezone: "America/New_York", race_number: 2, start_time: `${later}T20:00:00.000Z` },
             },
           },
+          {
+            key: "race:gallops|extra entry",
+            name: "Extra Entry",
+            linked: true,
+            raceData: { name: "Extra Entry", code: "gallops" },
+            coverImageId: null,
+            lists: [{ kind: "personal", id: "v-extra", source: "formfav" }],
+            race: {
+              starts: 1, wins: 0, places: 0, trainer: null, jockey: null, lastStart: null, recent: [],
+              nextEntry: { date: today, track: "Evangeline Downs", slug: "evangeline-downs", country: "us", code: "gallops", timezone: "America/Chicago", raceNumber: 11, startTime: post },
+            },
+          },
         ],
       },
     }),
   );
   await page.goto("/dashboard");
   const entries = page.locator(".gd-pulse-wrap .gd-spot-card").filter({ hasText: "Your entries" });
-  await expect(entries.getByRole("button", { name: /Fall Classic/ })).toContainText("Evangeline Downs · Race 11 · Today");
-  await expect(entries.getByRole("button", { name: /Fall Classic/ })).toContainText("6:35 PM");
-  await expect(entries.getByRole("button", { name: /Fall Classic/ })).toContainText(/M[SD]T/);
-  await expect(entries.getByRole("button", { name: /Royal Companion/ })).toContainText("Gulfstream Park · Race 5 · Tomorrow");
-  await expect(entries.getByRole("button", { name: /Royal Companion/ })).not.toContainText(/AM|PM/);
-  await expect(entries.getByRole("button", { name: /Later Horse/ })).toContainText("Aqueduct · Race 2");
-  await expect(entries.getByRole("button", { name: /Later Horse/ })).toContainText(/[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}/);
-  await expect(entries.getByRole("button", { name: /Later Horse/ })).toContainText(/1:00 PM M[SD]T|2:00 PM M[SD]T/);
-  await entries.getByRole("button", { name: /Fall Classic/ }).click();
+  await expect(page.locator("#your-horses").getByRole("button", { name: /Open .* entry/ })).toHaveCount(2);
+  await expect(entries.getByRole("button", { name: /Fall Classic/ })).toHaveCount(0);
+  await expect(entries.getByRole("button", { name: /Extra Entry/ })).toContainText("Evangeline Downs · Race 11 · Today");
+  await expect(entries.getByRole("button", { name: /Extra Entry/ })).toContainText("6:35 PM");
+  await expect(entries.getByRole("button", { name: /Extra Entry/ })).toContainText(/M[SD]T/);
+  await entries.getByRole("button", { name: /Extra Entry/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   for (const width of [390, 768, 1280, 1440]) {

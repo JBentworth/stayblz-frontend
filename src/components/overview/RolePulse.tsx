@@ -98,12 +98,14 @@ export default function RolePulse({
   horses,
   horsesLoading,
   onRace,
+  shownHorseKeys = [],
 }: {
   user: User | null;
   overview: Overview | null;
   horses: WatchHorse[];
   horsesLoading: boolean;
   onRace: (race: OverviewRace) => void;
+  shownHorseKeys?: string[];
 }) {
   const { stables } = useWorkspace();
   const personas = personasFor(user);
@@ -187,9 +189,10 @@ export default function RolePulse({
   const todayRaces = (overview?.upcoming ?? []).filter((race) => race.date === today);
   const nextPost = todayRaces.find((race) => race.startTime) ?? overview?.upcoming.find((race) => race.startTime);
   const todayTracks = new Set(todayRaces.map((race) => race.slug || race.track).filter(Boolean));
-  const entered = horses.filter((horse) => horse.race?.nextEntry);
+  const enteredAll = horses.filter((horse) => horse.race?.nextEntry);
+  const entered = enteredAll.filter((horse) => !shownHorseKeys.includes(horse.key));
   const weekEnd = shiftIso(today, 7);
-  const startersWeek = entered.filter((horse) => {
+  const startersWeek = enteredAll.filter((horse) => {
     const date = nextMeta(horse).date;
     return date && date >= today && date <= weekEnd;
   });
@@ -302,7 +305,7 @@ export default function RolePulse({
               </div>
               <div className="gd-pulse-kpi">
                 <span>Next starts</span>
-                <strong>{entered.length}</strong>
+                <strong>{enteredAll.length}</strong>
               </div>
               <div className="gd-pulse-kpi">
                 <span>Owned</span>
@@ -327,7 +330,7 @@ export default function RolePulse({
           </article>
         ) : null}
 
-        {showOwner || showTrainer ? (
+        {(showOwner || showTrainer) && entered.length ? (
           <article className="gd-pulse-card gx-glass gd-spot-card">
             <p className="gd-kicker">Your entries</p>
             <h2>Upcoming entries</h2>

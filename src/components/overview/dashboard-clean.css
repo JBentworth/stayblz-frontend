@@ -1,7 +1,7 @@
 /* Cleaned dashboard: role charts, tighter hierarchy, room for Ask Stayblz AI. */
 
 .gd-clean {
-  padding-bottom: calc(88px + var(--gx-tabbar-space, 0px) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(16px + var(--gx-tabbar-space, 0px) + env(safe-area-inset-bottom, 0px));
   padding-right: 64px;
 }
 
@@ -252,6 +252,29 @@
 .gd-clean .gd-footnote {
   display: none;
 }
+.gd-clean .gd-form-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.gd-clean .gd-form-list button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  min-width: 0;
+}
+.gd-clean .gd-form-list span {
+  white-space: nowrap;
+  text-align: right;
+}
+.gd-note-error {
+  margin: 0;
+  color: var(--gx-text-2);
+  font-size: 0.86rem;
+}
 .gd-clean .gd-insights {
   display: grid;
   gap: 8px;
@@ -302,6 +325,7 @@
 }
 
 @media (max-width: 640px) {
+  .gd-clean .gd-rail { display: none; }
   .gd-clean .gd-stage-lead,
   .gd-clean #gd-invite,
   .gd-clean .gd-yh-headbar,

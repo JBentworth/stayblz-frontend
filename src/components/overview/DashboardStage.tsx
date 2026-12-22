@@ -91,6 +91,7 @@ export default function DashboardStage({
   version,
   onRace,
   compact = false,
+  stakesHref,
 }: {
   user: User | null;
   featured: OverviewRace | undefined;
@@ -101,6 +102,7 @@ export default function DashboardStage({
   version: number;
   onRace: (race: OverviewRace) => void;
   compact?: boolean;
+  stakesHref?: string;
 }) {
   const flags = useFeatures();
   const personas = personasFor(user);
@@ -172,6 +174,11 @@ export default function DashboardStage({
                 </RaceLiveRow>
               ))}
             </ol>
+          ) : null}
+          {stakesHref ? (
+            <Link className="gd-spot-more" to={stakesHref}>
+              See all stakes
+            </Link>
           ) : null}
         </article>
 

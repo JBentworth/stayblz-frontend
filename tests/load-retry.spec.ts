@@ -60,7 +60,7 @@ test("slow panels offer retry, My account matches the jump nav, and the v0.38 no
   await expect(deadlines.getByText("This is taking too long to load.")).toBeVisible();
   const account = page.locator("#my-racing");
   await expect(account.getByRole("heading", { name: "My account" })).toBeVisible();
-  await expect(page.locator("#stakes").getByRole("heading", { name: "Stakes" })).toBeVisible();
+  await expect(page.locator(".gd-stage").getByRole("link", { name: "See all stakes" })).toBeVisible();
   await expect(account.getByText("—")).toHaveCount(0);
   await expect(account.getByRole("button", { name: "Try again" })).toBeVisible();
 

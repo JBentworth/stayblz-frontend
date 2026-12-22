@@ -152,7 +152,13 @@ export default function YourHorsesPanel({
                     <button type="button" className="gd-yh-share" aria-label={`Share ${h.name}`} onClick={() => setShare(h)}>
                       <ShareGlyph />
                     </button>
-                    {next && <span className="gd-tag gd-tag-entered">Entered</span>}
+                    {next && hideEntry && nextWhere ? (
+                      <button type="button" className="gd-tag gd-tag-entered" aria-label={`Open ${h.name} entry`} onClick={() => onRace(nextWhere)}>
+                        Entered
+                      </button>
+                    ) : next ? (
+                      <span className="gd-tag gd-tag-entered">Entered</span>
+                    ) : null}
                     {isNew && finish && <span className="gd-tag gd-tag-new">New</span>}
                   </div>
                   <div className="gd-yh-lists">
