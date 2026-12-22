@@ -1,5 +1,9 @@
 # Rollback
 
+## Dashboard cleanup and role charts
+
+Added 2026-12-22. `/dashboard` uses a cleaned layout with fan, owner, and trainer charts from stored data. The layout stays on unless `/api/features` sends `dashboardCleanup` false or `"off"`. There is no schema. To take it down, send that flag off or revert this pull request.
+
 ## Listing writer, public facts, and horse catalog search
 
 Added 2026-12-21 on top of main `3f7dd19906bc7d34a001c4539e6d94ba603600a5`. Listing & Syndicate Writer shows highlights, public facts, Copy, and Not checked. A missing horse is no longer treated as a missing workflow. Horse owners can fill blank public facts. Horse catalog search sends breed. There is no schema. To take it down, revert this pull request. Main before this update is `3f7dd19906bc7d34a001c4539e6d94ba603600a5`.

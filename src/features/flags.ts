@@ -61,6 +61,11 @@ export type FeatureFlags = {
   entriesAhead: boolean;
   /** Stored Stayblz Data Results archive. On only when /api/features sends resultsArchive true. A missing key stays off. */
   resultsArchive: boolean;
+  /**
+   * Cleaned dashboard with role charts. On unless /api/features sends dashboardCleanup false or "off".
+   * Preview and a missing key stay on so the layout can be rolled back without a backend change.
+   */
+  dashboardCleanup: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -97,6 +102,7 @@ const OFF: FeatureFlags = {
   claimGameTrackTrainers: false,
   entriesAhead: false,
   resultsArchive: false,
+  dashboardCleanup: true,
 };
 
 function flagOn(value: unknown) {
@@ -165,6 +171,7 @@ function readFlags(body: unknown): FeatureFlags {
     source.NOMINATIONS_BULK_VERIFY === "on";
   next.nominationsHub = source.nominationsHub === true || source.FEATURE_NOMINATIONS_HUB === "on";
   next.nominationMail = source.nominationMail === true;
+  next.dashboardCleanup = !(source.dashboardCleanup === false || source.dashboardCleanup === "off");
   return next;
 }
 

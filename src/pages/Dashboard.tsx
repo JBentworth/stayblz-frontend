@@ -4,7 +4,7 @@ import useRacingOverview, { type RacingRecord } from "../components/landing/useR
 import { RecordDialog } from "../components/overview/RacingSections";
 import MyRacingPanel from "../components/overview/MyRacingPanel";
 import YourHorsesPanel from "../components/overview/YourHorsesPanel";
-import { useFormFavOverview } from "../components/overview/raceWatch";
+import { useFormFavOverview, useRaceWatch } from "../components/overview/raceWatch";
 import type { DashOpen } from "../components/overview/DashboardDialogs";
 import type { OverviewRace, OverviewResult, RaceWhere } from "../components/stayblz-data/formfavApi";
 import { clock, pct, regionName, savedRacingNote } from "../components/stayblz-data/formfavUi";
@@ -13,7 +13,8 @@ import "../components/stayblz-data/stayblz-data.css";
 import { dateLabel } from "../components/racing/format";
 import { GettingStarted, InviteShareCard, SinceLastVisit } from "../components/overview/GrowthCards";
 import TrackMenu from "../components/overview/TrackMenu";
-import { sectionOrder, SECTION_JUMP } from "../components/overview/dashboardProfile";
+import { personasFor, sectionOrder, SECTION_JUMP } from "../components/overview/dashboardProfile";
+import RolePulse from "../components/overview/RolePulse";
 import ClaimStandouts from "../components/overview/ClaimStandouts";
 import WorkoutPeek from "../components/overview/WorkoutPeek";
 import BreedingPeek from "../components/overview/BreedingPeek";
@@ -28,6 +29,7 @@ import LoadNotice from "../components/load/LoadNotice";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import "../components/overview/growth.css";
+import "../components/overview/dashboard-clean.css";
 import { RACE_HORSES_PATH } from "../components/virtual/api";
 import { fmtTime, zoneDateInput } from "../appTime";
 
@@ -107,16 +109,20 @@ const localToday = () => zoneDateInput();
 export default function Dashboard() {
   const { user } = useAuth();
   const flags = useFeatures();
+  const clean = flags.dashboardCleanup;
   const ai = useAiOptional();
+  const personas = useMemo(() => personasFor(user), [user]);
   const order = useMemo(() => sectionOrder(user), [user]);
   const visible = order.filter((id) => {
     if (id === "nominations") return flags.nominationsCalendar;
-    if (id === "ai-tools") return ai?.live === true;
+    if (id === "ai-tools") return !clean && ai?.live === true;
+    if (id === "breeding") return !clean || personas.includes("breeder");
     return true;
   });
   const [version, setVersion] = useState(0);
   const [track, setTrack] = useState("");
   const race = useFormFavOverview(track, version);
+  const watch = useRaceWatch(version);
   const { data: notesData, error: notesError, refreshing: notesRefreshing, refresh: refreshNotes } = useRacingOverview();
   const [params, setParams] = useSearchParams();
   const query = (params.get("q") ?? "").trim().toLocaleLowerCase();
@@ -356,7 +362,7 @@ export default function Dashboard() {
   const trackOptions = data?.tracks ?? [];
 
   return (
-    <div className="gd">
+    <div className={`gd${clean ? " gd-clean" : ""}`}>
       <GettingStarted />
       <DashboardStage
         user={user}
@@ -367,7 +373,17 @@ export default function Dashboard() {
         aiLive={ai?.live === true}
         version={version}
         onRace={openRace}
+        compact={clean}
       />
+      {clean ? (
+        <RolePulse
+          user={user}
+          overview={data}
+          horses={watch.data?.horses ?? []}
+          horsesLoading={watch.loading}
+          onRace={openRace}
+        />
+      ) : null}
 
       {/* ---------- Toolbar ---------- */}
       <div className="gd-toolbar gx-glass">
@@ -476,6 +492,7 @@ export default function Dashboard() {
             subtitle="US & Canada race cards and results"
             link={deskAll}
           >
+            {clean ? null : (
             <div className="gd-racing-top">
               <div className="gd-feature">
                 <div className="gd-kicker">{featured?.stakes ? "Next stakes race" : "Next race"}</div>
@@ -520,6 +537,7 @@ export default function Dashboard() {
                 ))}
               </div>
             </div>
+            )}
             <div className="gd-panel-toolbar">
               {seg<DeskView>(["upcoming", "results"], DESK_LABELS, desk, setDesk, "Entries and results view")}
               <span>{desk === "upcoming" ? "Next races, soonest first" : "Latest results"}</span>
@@ -654,6 +672,7 @@ export default function Dashboard() {
 
         {/* ---------- Right rail ---------- */}
         <aside className="gd-rail" aria-label="Your racing tools">
+          {clean ? null : (
           <section className="gd-card gd-welcome gx-glass">
             <span className="gd-kicker">Your account</span>
             <h2>
@@ -669,9 +688,12 @@ export default function Dashboard() {
               Manage your account <Arrow />
             </Link>
           </section>
+          )}
 
           <InviteShareCard />
 
+          {clean ? null : (
+          <>
           <section className="gd-card gx-glass" aria-labelledby="gd-quick">
             <div className="gd-card-head">
               <h2 id="gd-quick">Quick links</h2>
@@ -765,6 +787,8 @@ export default function Dashboard() {
               <Link to="/my-racing?tab=alerts">Alert settings</Link>.
             </p>
           </section>
+          </>
+          )}
         </aside>
       </div>
 

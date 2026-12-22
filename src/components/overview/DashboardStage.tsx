@@ -90,6 +90,7 @@ export default function DashboardStage({
   aiLive,
   version,
   onRace,
+  compact = false,
 }: {
   user: User | null;
   featured: OverviewRace | undefined;
@@ -99,6 +100,7 @@ export default function DashboardStage({
   aiLive: boolean;
   version: number;
   onRace: (race: OverviewRace) => void;
+  compact?: boolean;
 }) {
   const flags = useFeatures();
   const personas = personasFor(user);
@@ -172,7 +174,7 @@ export default function DashboardStage({
           ) : null}
         </article>
 
-        {showEntries ? (
+        {!compact && showEntries ? (
           <article className="gd-spot-card">
             <p className="gd-kicker">Your entries</p>
             {entries.length ? (
@@ -225,7 +227,7 @@ export default function DashboardStage({
           </article>
         ) : null}
 
-        {showStakes ? (
+        {!compact && showStakes ? (
           <article className="gd-spot-card">
             <p className="gd-kicker">Stakes ahead</p>
             {nextStakes.length ? (
@@ -250,7 +252,7 @@ export default function DashboardStage({
           </article>
         ) : null}
 
-        {showClaim ? (
+        {!compact && showClaim ? (
           <article className="gd-spot-card">
             <p className="gd-kicker">
               Claim Game <span className="gd-pill">PRO</span>
@@ -275,14 +277,14 @@ export default function DashboardStage({
           </article>
         ) : null}
 
-        {showWorkouts ? (
+        {!compact && showWorkouts ? (
           <article className="gd-spot-card">
             <p className="gd-kicker">Workouts</p>
             <WorkoutPeek />
           </article>
         ) : null}
 
-        {showBreeding ? (
+        {!compact && showBreeding ? (
           <article className="gd-spot-card">
             <p className="gd-kicker">Breeding</p>
             <p className="gd-spot-empty">Stallion pages and mare records stay on their own screens.</p>
@@ -292,7 +294,7 @@ export default function DashboardStage({
           </article>
         ) : null}
 
-        {aiLive ? (
+        {!compact && aiLive ? (
           <Link className="gd-spot-card gd-spot-ai" to="/ai">
             <StayblzAiIcon size={32} />
             <span>

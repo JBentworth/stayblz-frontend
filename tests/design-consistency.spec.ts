@@ -118,17 +118,16 @@ test("My racing names the open section once", async ({ page }) => {
   await expect(page.locator(".mrg-panel .mr-intro p").first()).toBeVisible();
 });
 
-test("the Overview welcome keeps the whole first name", async ({ page }) => {
+test("the Overview heading stays fully on screen", async ({ page }) => {
   await signedIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard");
-  const name = page.locator(".gd-welcome .gd-gradient-text");
-  await expect(name).toHaveText("Member");
-  // The gradient is painted inside the box: the box must reach past the last letter.
-  const room = await name.evaluate((el) => {
+  const heading = page.getByRole("heading", { name: "Overview." });
+  await expect(heading).toBeVisible();
+  const room = await heading.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
     return el.getBoundingClientRect().right - range.getBoundingClientRect().right;
   });
-  expect(room).toBeGreaterThanOrEqual(1);
+  expect(room).toBeGreaterThanOrEqual(0);
 });

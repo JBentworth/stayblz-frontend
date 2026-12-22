@@ -261,18 +261,18 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   ).toBeVisible();
 
   const desk = page.locator("#racing-desk");
-  await expect(desk.locator(".gd-feature")).toContainText("Next stakes race");
-  await expect(desk.locator(".gd-feature")).toContainText("Autumn Mile");
+  await expect(page.locator(".gd-stage")).toContainText("Next stakes race");
+  await expect(page.locator(".gd-stage")).toContainText("Autumn Mile");
   await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
   // US distances (boss: furlongs and yards, not metres): 1207 m = 6 furlongs, 1609 m = 1 mile.
   await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("6f");
   await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("Purse");
   await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("$36,000");
   await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("$25,000");
-  await expect(desk.locator(".gd-feature")).toContainText("Purse");
-  await expect(desk.locator(".gd-feature")).toContainText("$500,000");
-  await expect(desk.locator(".gd-feature")).not.toContainText("Claim");
-  await expect(desk.locator(".gd-feature")).toContainText("1m");
+  await expect(page.locator(".gd-stage")).toContainText("Purse");
+  await expect(page.locator(".gd-stage")).toContainText("$500,000");
+  await expect(page.locator(".gd-stage")).not.toContainText("Claim");
+  await expect(page.locator(".gd-stage")).toContainText("1m");
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(desk.locator("tr", { hasText: "Evening Sprint" })).toContainText("$25,000");
@@ -1013,7 +1013,7 @@ test("Your entries show the race date and post time from race-watch", async ({ p
     }),
   );
   await page.goto("/dashboard");
-  const entries = page.locator(".gd-stage .gd-spot-card").filter({ hasText: "Your entries" });
+  const entries = page.locator(".gd-pulse-wrap .gd-spot-card").filter({ hasText: "Your entries" });
   await expect(entries.getByRole("button", { name: /Fall Classic/ })).toContainText("Evangeline Downs · Race 11 · Today");
   await expect(entries.getByRole("button", { name: /Fall Classic/ })).toContainText("6:35 PM");
   await expect(entries.getByRole("button", { name: /Fall Classic/ })).toContainText(/M[SD]T/);
@@ -1048,7 +1048,7 @@ test("dashboard order follows the racing role and stays free of prices", async (
   expect(trainerOrder.indexOf("workouts")).toBeGreaterThan(-1);
   await expect(page.getByText("$99")).toHaveCount(0);
   await expect(page.getByText("$19")).toHaveCount(0);
-  await expect(page.locator(".gd-stage").getByRole("link", { name: /Race briefing/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask Stayblz AI" })).toBeVisible();
 
   await asRole(page, "breeder");
   await page.goto("/dashboard");
