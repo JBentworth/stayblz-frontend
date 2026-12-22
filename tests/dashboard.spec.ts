@@ -773,82 +773,63 @@ test("getting started is a compact strip and the overview stays in view", async 
   await page.goto("/dashboard");
   const strip = page.locator(".gd-start");
   await expect(strip.getByRole("heading", { name: /Getting started/ })).toBeVisible();
+  await expect(strip.getByText(/of 6 completed/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
+  const startBox = await strip.boundingBox();
+  const stageBox = await page.locator(".gd-stage").boundingBox();
+  expect(startBox && stageBox && startBox.y < stageBox.y, "Getting started stays above Overview").toBeTruthy();
+  await expect(strip.getByRole("link", { name: /Complete your profile/ })).toHaveAttribute("href", "/account");
+  await expect(strip.getByRole("link", { name: /Add a horse/ })).toHaveAttribute("href", "/account/horses?edit=new");
+  await expect(strip.getByRole("link", { name: /Connect with members/ })).toHaveAttribute("href", "/community?tab=members");
+  await expect(strip.getByRole("link", { name: /Explore Claim Game/ })).toHaveAttribute("href", "/claim-game");
+  await expect(strip.locator('a[href="/dashboard"]')).toHaveCount(0);
+  await expect(strip.locator('a[href="/my-horses"]')).toHaveCount(0);
+  await expect(strip.locator('a[href="/entries"]')).toHaveCount(0);
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${width}px`).toBeLessThanOrEqual(1);
     const columns = await strip.locator(".gd-start-grid").evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
-    expect(columns, `${width}px columns`).toBe(width < 768 ? 2 : 4);
+    expect(columns, `${width}px columns`).toBe(width < 768 ? 1 : width < 1100 ? 2 : 3);
     await strip.getByRole("button", { name: "Follow a horse" }).scrollIntoViewIfNeeded();
     const tile = await strip.getByRole("button", { name: "Follow a horse" }).boundingBox();
     expect(tile && tile.height >= 44, `${width}px tile`).toBeTruthy();
   }
+  await strip.getByRole("button", { name: "Minimize" }).click();
+  await expect(strip.getByRole("button", { name: "Expand" })).toBeVisible();
+  await expect(strip.locator(".gd-start-grid")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
+  await strip.getByRole("button", { name: "Expand" }).click();
+  await expect(strip.locator(".gd-start-grid")).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: "/opt/cursor/artifacts/dashboard-checklist-1440.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await strip.screenshot({ path: "/opt/cursor/artifacts/dashboard-checklist-390.png" });
 });
 
-test("share or invite stays on the dashboard and checks off", async ({ page }) => {
+test("getting started links stay on real routes and Claim Game checks off", async ({ page }) => {
   const events: { event?: string; stepKey?: string; channel?: string; surface?: string; completedCount?: number }[] = [];
   await page.route("**/api/dashboard/growth/events", async (route) => {
     events.push(route.request().postDataJSON());
     await route.fulfill({ status: 404, json: { error: "route_not_found" } });
   });
-  await page.route("**/api/dashboard/growth", async (route) => {
-    if (new URL(route.request().url()).pathname !== "/api/dashboard/growth") return route.fallback();
+  await page.route("**/api/community/me", async (route) => {
     await route.fulfill({
       json: {
-        sinceLastVisit: { items: [] },
-        checklist: {
-          dismissed: false,
-          steps: [
-            { id: "profile", label: "Finish your profile", completed: true, href: "/account" },
-            { id: "follow_horse", label: "Follow a horse", completed: false, href: "/my-racing" },
-            { id: "enable_alerts", label: "Turn on alerts", completed: false, href: "/account/notifications" },
-            { id: "share_or_invite", label: "Share a horse or invite someone", completed: false, href: "/dashboard" },
-          ],
-        },
-        referral: { inviteUrl: "https://stayblz-app.com/?ref=member&utm_campaign=member_invite", joinedCount: 0 },
+        settings: {},
+        person: { id: "member", name: "Racing Member", horses: 0, followingCount: 0, followers: 0, posts: 0, isFollowing: false, followsYou: false, me: true },
       },
     });
   });
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/dashboard");
   const strip = page.locator(".gd-start");
-  const tile = strip.getByRole("button", { name: "Share a horse or invite someone" });
-  await expect(tile).toBeVisible();
-  await expect(strip.locator('a[href="/dashboard"]')).toHaveCount(0);
-  await expect(tile).toHaveJSProperty("tagName", "BUTTON");
-  await expect(strip.getByRole("link", { name: "Finish your profile" })).toHaveClass(/is-done/);
-  let popped = false;
-  page.on("popup", () => {
-    popped = true;
-  });
-  await tile.click();
-  expect(popped).toBe(false);
-  await expect(page).toHaveURL(/\/dashboard$/);
-  const dialog = page.getByRole("dialog", { name: "Share & Invite" });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("option", { name: "Slow Joe" }).click();
-  await dialog.getByRole("button", { name: "Copy link" }).click();
-  await expect(dialog.getByText("Link copied")).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain("/h/");
-  expect(copied).toContain("ref=member");
-  expect(copied).toContain("utm_campaign=onboarding_share");
-  await expect(tile).toHaveClass(/is-done/);
-  await expect.poll(() => events.some((event) => event.event === "onboarding_share_completed" && event.channel === "copy")).toBe(true);
-  const share = events.find((event) => event.event === "onboarding_share_completed" && event.channel === "copy");
-  expect(share).toMatchObject({ stepKey: "share_or_invite", surface: "dashboard", completedCount: 2 });
-  await dialog.getByRole("tab", { name: "Invite someone" }).click();
-  await expect(dialog.getByText("https://stayblz-app.com/?ref=member&utm_campaign=onboarding_invite")).toBeVisible();
-  for (const width of [390, 768, 1280]) {
-    await page.setViewportSize({ width, height: 900 });
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow, `${width}px`).toBeLessThanOrEqual(1);
-  }
+  await expect(strip.getByRole("link", { name: /Complete your profile/ })).toBeVisible();
+  await strip.getByRole("link", { name: /Explore Claim Game/ }).click();
+  await expect(page).toHaveURL(/\/claim-game/);
+  await page.goto("/dashboard");
+  await expect(page.locator(".gd-start").getByRole("link", { name: /Explore Claim Game/ })).toHaveClass(/is-done/);
+  await expect.poll(() => events.some((event) => event.event === "onboarding_step_completed" && event.stepKey === "claim")).toBe(true);
+  await expect(page.getByRole("heading", { name: "Invite & Share Stayblz" })).toBeVisible();
 });
 
 test("follow a horse uses today's runners and alerts save the return draws", async ({ page }) => {

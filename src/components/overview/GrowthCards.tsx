@@ -1,19 +1,55 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth";
+import { claimApi } from "../../claim-game/api";
+import { useFeatures } from "../../features/flags";
+import { useNotifications } from "../../notifications/NotificationsContext";
 import { profileComplete } from "../../pages/Welcome";
+import { validateRealPersonName } from "../../realPersonName";
+import type { User } from "../../types";
 import ProfileNudge from "../account/ProfileNudge";
+import { community } from "../community/api";
 import { dismissChecklist, loadGrowth, markVisit, type ChecklistStep, type GrowthSnapshot, type VisitItem } from "./growthApi";
-import { AlertsSheet, FollowHorseSheet, ShareInviteSheet } from "./OnboardingSheets";
-import { onboardingAction, readOnboardingDone, rememberOnboardingDone, sameOnboardingStep, trackOnboardingEvent } from "./onboarding";
+import { AlertsSheet, FollowHorseSheet } from "./OnboardingSheets";
+import {
+  onboardingAction,
+  readOnboardingCollapsed,
+  readOnboardingDone,
+  rememberOnboardingDone,
+  sameOnboardingStep,
+  trackOnboardingEvent,
+  writeOnboardingCollapsed,
+} from "./onboarding";
+import { raceWatch, type WatchHorse } from "./raceWatch";
 import "./growth.css";
 
 const FALLBACK: ChecklistStep[] = [
-  { key: "profile", label: "Finish profile", href: "/welcome", done: false },
-  { key: "follow", label: "Follow a horse", href: "/my-racing", done: false },
-  { key: "alerts", label: "Turn on alerts", href: "/account/notifications", done: false },
-  { key: "invite", label: "Invite / Share", href: "#gd-invite", done: false },
+  { key: "profile", label: "Complete your profile", hint: "Name, photo, role, and location", href: "/account", done: false },
+  { key: "horse", label: "Add a horse", hint: "My Horses or Virtual Stayblz", href: "/account/horses?edit=new", done: false },
+  { key: "follow", label: "Follow a horse", hint: "Watch entries and results", href: "/stayblz-data", done: false },
+  { key: "community", label: "Connect with members", hint: "Find people in Community", href: "/community?tab=members", done: false },
+  { key: "alerts", label: "Turn on alerts", hint: "Entries, chat, and results", href: "/account/notifications", done: false },
+  { key: "claim", label: "Explore Claim Game", hint: "Weekly value picks", href: "/claim-game", done: false },
 ];
+
+function profileAnchored(user: User | null): boolean {
+  if (!user || !profileComplete(user)) return false;
+  const first = user.profile?.firstName ?? "";
+  const last = user.profile?.lastName ?? "";
+  return !validateRealPersonName(first, last);
+}
+
+function hasOwnedHorse(horses: WatchHorse[]): boolean {
+  return horses.some((horse) => horse.lists.some((list) => list.kind === "owned"));
+}
+
+function hasFollowedHorse(horses: WatchHorse[]): boolean {
+  return horses.some((horse) => horse.lists.some((list) => list.kind === "personal" || list.kind === "stable"));
+}
+
+function apiStepDone(steps: ChecklistStep[] | null, key: string): boolean {
+  return !!steps?.some((step) => sameOnboardingStep(step.key, key) && step.done);
+}
 
 const dismissKey = (id: string) => `stayblz.growth.checklist.${id}`;
 
@@ -129,24 +165,71 @@ export function SinceLastVisit() {
   );
 }
 
-/** Getting started, or the profile nudge once the list is done or dismissed. */
+/** Getting started stays at the top of Overview. Collapse tucks it into a slim bar. */
 export function GettingStarted() {
   const growth = useGrowth();
   const { user } = useAuth();
+  const flags = useFeatures();
+  const notifications = useNotifications();
   const [localDone, setLocalDone] = useState<Set<string>>(() => new Set());
-  const [sheet, setSheet] = useState<"share" | "follow" | "alerts" | null>(null);
+  const [sheet, setSheet] = useState<"follow" | "alerts" | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [anchors, setAnchors] = useState({ horses: false, follows: false, members: false, watching: false });
   const viewed = useRef(false);
-  const steps = growth.steps.map((step) => ({ ...step, done: step.done || localDone.has(step.key) }));
+  const workflow = flags.nominationsCalendar
+    ? { key: "nominations", label: "Explore Nominations", hint: "Upcoming stakes and fees", href: "/nominations" }
+    : { key: "claim", label: "Explore Claim Game", hint: "Weekly value picks", href: "/claim-game" };
+  const catalog = FALLBACK.map((step) => (step.key === "claim" ? { ...step, ...workflow } : step));
+  const horses = anchors.horses;
+  const follows = anchors.follows;
+  const steps = catalog.map((step) => {
+    const stored = localDone.has(step.key) || [...localDone].some((key) => sameOnboardingStep(key, step.key));
+    const fromApi = apiStepDone(growth.data?.steps ?? null, step.key);
+    let done = step.done || stored || fromApi;
+    if (step.key === "profile") done = done || profileAnchored(user);
+    if (step.key === "horse") done = done || horses;
+    if (step.key === "follow" || step.key === "follow_horse") done = done || follows;
+    if (step.key === "community") done = done || anchors.members;
+    if (step.key === "alerts" || step.key === "enable_alerts") done = done || notifications.settings?.enabled === true;
+    if (step.key === "claim" || step.key === "nominations") done = done || anchors.watching;
+    return { ...step, done };
+  });
   const done = steps.filter((step) => step.done).length;
   const total = steps.length;
   const finished = total > 0 && done === total;
 
   useEffect(() => {
     setLocalDone(user ? readOnboardingDone(user.id) : new Set());
+    if (!user) {
+      setCollapsed(false);
+      return;
+    }
+    const saved = readOnboardingCollapsed(user.id);
+    setCollapsed(saved ?? readDismissed(user.id));
   }, [user?.id]);
 
   useEffect(() => {
-    if (!growth.showChecklist || !user || !growth.data || viewed.current) return;
+    if (!user) return;
+    const controller = new AbortController();
+    Promise.all([
+      raceWatch(controller.signal).catch(() => null),
+      community.me().catch(() => null),
+      claimApi.watchlist().catch(() => null),
+    ]).then(([watch, mine, watchlist]) => {
+      if (controller.signal.aborted) return;
+      const list = watch?.horses ?? [];
+      setAnchors({
+        horses: hasOwnedHorse(list) || (mine?.person?.horses ?? 0) > 0,
+        follows: hasFollowedHorse(list),
+        members: (mine?.person?.followingCount ?? 0) > 0,
+        watching: Array.isArray(watchlist) && watchlist.length > 0,
+      });
+    });
+    return () => controller.abort();
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user || !growth.data || viewed.current) return;
     const key = `stayblz.onboarding.viewed.${user.id}`;
     try {
       if (sessionStorage.getItem(key) === "1") {
@@ -159,17 +242,24 @@ export function GettingStarted() {
     }
     viewed.current = true;
     const stored = readOnboardingDone(user.id);
-    const completedCount = growth.steps.filter((step) => step.done || stored.has(step.key)).length;
+    const completedCount = steps.filter((step) => step.done || stored.has(step.key)).length;
     trackOnboardingEvent("onboarding_strip_viewed", { completedCount });
-  }, [growth.showChecklist, growth.data, growth.steps, user]);
+  }, [growth.data, user]);
 
-  if (!growth.showChecklist || finished) return <ProfileNudge />;
+  useEffect(() => {
+    if (!user || !finished) return;
+    if (readOnboardingCollapsed(user.id) !== null || readDismissed(user.id)) return;
+    setCollapsed(true);
+    writeOnboardingCollapsed(user.id, true);
+  }, [finished, user]);
+
+  if (!user) return <ProfileNudge />;
 
   function countWith(stepKey?: string) {
     return steps.filter((step) => step.done || (stepKey ? sameOnboardingStep(step.key, stepKey) : false)).length;
   }
 
-  function mark(stepKey: string, channel: string, event: "onboarding_share_completed" | "onboarding_alerts_enabled" | "onboarding_horse_followed") {
+  function mark(stepKey: string, channel: string, event: "onboarding_alerts_enabled" | "onboarding_horse_followed") {
     if (user) {
       rememberOnboardingDone(user.id, stepKey);
       setLocalDone(readOnboardingDone(user.id));
@@ -179,67 +269,91 @@ export function GettingStarted() {
     trackOnboardingEvent("onboarding_step_completed", { stepKey, channel, completedCount });
   }
 
-  function open(step: ChecklistStep, action: "share" | "follow" | "alerts") {
+  function open(step: ChecklistStep, action: "follow" | "alerts") {
     trackOnboardingEvent("onboarding_step_clicked", { stepKey: step.key, completedCount: done });
     setSheet(action);
+  }
+
+  function visit(step: ChecklistStep) {
+    trackOnboardingEvent("onboarding_step_clicked", { stepKey: step.key, completedCount: done });
+    if ((step.key === "claim" || step.key === "nominations" || step.key === "claim_game") && user) {
+      rememberOnboardingDone(user.id, step.key);
+      setLocalDone(readOnboardingDone(user.id));
+      trackOnboardingEvent("onboarding_step_completed", { stepKey: step.key, channel: "visit", completedCount: countWith(step.key) });
+    }
+  }
+
+  function toggleCollapsed() {
+    if (!user) return;
+    const next = !collapsed;
+    setCollapsed(next);
+    writeOnboardingCollapsed(user.id, next);
   }
 
   const pct = total ? Math.round((done / total) * 100) : 0;
   const active = steps.find((step) => onboardingAction(step) === sheet);
   return (
     <>
-      <section className="gd-start gx-glass" aria-labelledby="gd-start-title">
+      <section className={`gd-start gx-glass${collapsed ? " is-collapsed" : ""}`} aria-labelledby="gd-start-title">
         <header className="gd-start-head">
           <div className="gd-start-lead">
             <h2 id="gd-start-title">
               <span>Getting started</span>
-              <b>{done} of {total}</b>
+              <b>{done} of {total} completed</b>
             </h2>
-            <div className="gd-progress" aria-hidden="true">
+            <div
+              className="gd-progress"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={total}
+              aria-valuenow={done}
+              aria-label={`${done} of ${total} completed`}
+            >
               <span style={{ width: `${pct}%` }} />
             </div>
           </div>
           <button
             type="button"
             className="gd-start-dismiss"
-            disabled={growth.busy === "dismiss"}
-            onClick={() => {
-              trackOnboardingEvent("onboarding_dismissed", { completedCount: done });
-              void growth.dismiss();
-            }}
+            aria-expanded={!collapsed}
+            aria-controls="gd-start-steps"
+            onClick={toggleCollapsed}
           >
-            Dismiss
+            {collapsed ? "Expand" : "Minimize"}
           </button>
         </header>
-        <ol className="gd-start-grid">
-          {steps.map((step) => {
-            const className = step.done ? "is-done" : undefined;
-            const action = onboardingAction(step);
-            const inner = (
-              <>
-                <span className="gd-step-mark" aria-hidden="true">{step.done ? "✓" : ""}</span>
-                <span>{step.label}</span>
-              </>
-            );
-            return (
-              <li key={step.key}>
-                {action === "share" || action === "follow" || action === "alerts" ? (
-                  <button type="button" className={className} onClick={() => open(step, action)}>
-                    {inner}
-                  </button>
-                ) : (
-                  <Link className={className} to={step.href || "/welcome"} onClick={() => trackOnboardingEvent("onboarding_step_clicked", { stepKey: step.key, completedCount: done })}>
-                    {inner}
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        {!collapsed && (
+          <ol className="gd-start-grid" id="gd-start-steps">
+            {steps.map((step) => {
+              const className = step.done ? "is-done" : undefined;
+              const action = onboardingAction(step);
+              const inner = (
+                <>
+                  <span className="gd-step-mark" aria-hidden="true">{step.done ? "✓" : ""}</span>
+                  <span className="gd-step-copy">
+                    <strong>{step.label}</strong>
+                    {step.hint ? <small>{step.hint}</small> : null}
+                  </span>
+                </>
+              );
+              return (
+                <li key={step.key}>
+                  {action === "follow" || action === "alerts" ? (
+                    <button type="button" className={className} onClick={() => open(step, action)}>
+                      {inner}
+                    </button>
+                  ) : (
+                    <Link className={className} to={step.href || "/account"} onClick={() => visit(step)}>
+                      {inner}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </section>
-      {sheet === "share" && active && (
-        <ShareInviteSheet onClose={() => setSheet(null)} onCompleted={(channel) => mark(active.key, channel, "onboarding_share_completed")} />
-      )}
+      {finished && !profileAnchored(user) ? <ProfileNudge /> : null}
       {sheet === "follow" && active && (
         <FollowHorseSheet onClose={() => setSheet(null)} onFollowed={() => mark(active.key, "follow", "onboarding_horse_followed")} />
       )}
