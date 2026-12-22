@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { categoryLabel, channelLabel, dateText, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
+import { categoryLabel, channelLabel, dateText, invoiceModeLabel, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
 
 /**
  * An invoice or receipt as a real PDF file, for the devices whose browser can't print a page (see PrintInvoice.tsx).
@@ -139,7 +139,7 @@ async function heading(sheet: Sheet, invoice: Invoice) {
   const status = invoiceStatusLabel(invoice);
   await sheet.put(kindWords(invoice).toUpperCase(), PAGE.margin, 10, { size: 9, bold: true, color: GREEN });
   await sheet.put(invoice.number ?? "Draft", PAGE.margin, 34, { size: 22, bold: true });
-  await sheet.put(isTestInvoice(invoice) ? `${status.text} · Test` : status.text, PAGE.margin, 50, { size: 10, bold: true, color: SOFT });
+  await sheet.put(`${status.text} · ${invoiceModeLabel(invoice)}`, PAGE.margin, 50, { size: 10, bold: true, color: SOFT });
   const dates: [string, string | null][] = [
     ["Issued", invoice.issuedAt],
     ["Due", invoice.status !== "paid" ? invoice.dueOn : null],

@@ -144,6 +144,8 @@ export interface Invoice {
   inFlight: boolean;
   /** Paid with test money or, with nothing paid online yet, billing is in test mode. The server works it out per invoice. */
   test?: boolean;
+  /** True when this invoice is not a test invoice. Missing means the page uses `test`. */
+  livemode?: boolean;
   createdAt: string;
   lines?: InvoiceLine[];
   payments?: Payment[];
@@ -250,8 +252,9 @@ export const invoiceStatusLabel = (i: Pick<Invoice, "status" | "dueOn" | "inFlig
     } as Record<string, { text: string; tone: string }>
   )[i.status];
 };
-/** Says "Test" unless the server clearly says it's a real one: test money must never look like real money. */
-export const isTestInvoice = (i: Pick<Invoice, "test">) => i.test !== false;
+/** Test unless this invoice's own livemode or test flag says it is real. A missing flag stays test. */
+export const isTestInvoice = (i: Pick<Invoice, "test" | "livemode">) => (typeof i.livemode === "boolean" ? !i.livemode : i.test !== false);
+export const invoiceModeLabel = (i: Pick<Invoice, "test" | "livemode">) => (isTestInvoice(i) ? "Test" : "Live");
 /** The small print on a test invoice or receipt (isTestInvoice), on the page and in the PDF. Real ones have none. */
 export const testNote = (i: Pick<Invoice, "status">) => `Test mode: this ${i.status === "paid" ? "receipt" : "invoice"} is from Stayblz's billing test. No real money moved.`;
 export const subStatusLabel = (s: Subscription) => {
