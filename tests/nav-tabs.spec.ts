@@ -250,6 +250,7 @@ test("Members sits under Feeds and opens the directory from the sidebar", async 
   expect(community).toEqual(["Feeds", "Members", "Stayblz Chat"]);
   await members.click();
   await expect(page).toHaveURL(/\/community\?tab=members$/);
+  await expect(page.getByRole("heading", { name: "Members." })).toBeVisible();
   await expect(page.getByRole("region", { name: "Members" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search members" })).toBeVisible();
   await expect(page.getByText("Alex Trainer")).toBeVisible();
@@ -258,6 +259,7 @@ test("Members sits under Feeds and opens the directory from the sidebar", async 
   await noSideScroll(page);
   await page.getByRole("navigation", { name: "Community sections" }).getByRole("button", { name: "Feed" }).click();
   await expect(page).toHaveURL(/\/community$/);
+  await expect(page.getByRole("heading", { name: "Feeds." })).toBeVisible();
   await expect(feeds).toHaveAttribute("aria-current", "page");
   await expect(members).not.toHaveAttribute("aria-current", "page");
   await feeds.click();

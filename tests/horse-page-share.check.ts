@@ -3,15 +3,18 @@ import { test } from "node:test";
 import {
   canonicalHorseShareUrl,
   cleanHorseShareUrl,
+  horseForShareSummary,
   horseShareChatBody,
   horseShareEmailBody,
   horseShareEmailHref,
   horseShareEmailSubject,
   horseShareFacebookHref,
   horseShareLoginPath,
+  horseShareRecord,
   horseShareSmsBody,
   horseShareSmsHref,
 } from "../src/share/horseShare.ts";
+import { parseHorseHistory } from "../src/share/horseHistory.ts";
 import {
   buildHorseShareMeta,
   mergeHorseOg,
@@ -60,6 +63,43 @@ test("text, email, Facebook, and chat bodies use the clean horse URL", () => {
   );
   assert.equal(horseShareChatBody(horse, "Look at this"), `Look at this\n\nChiringo on Stayblz\n${url}`);
   assert.equal(horseShareLoginPath(CHIRINGO), `/login?returnTo=${encodeURIComponent(`/h/${CHIRINGO}`)}`);
+});
+
+test("share summary uses career starts and wins, and log counts only when career totals are absent", () => {
+  const logHorse = {
+    id: CHIRINGO,
+    name: "Chiringo",
+    breed: "Thoroughbred",
+    trainer: "A Trainer",
+    starts: 2,
+    wins: 0,
+    places: 0,
+    earnings: null,
+    logCount: 2,
+    statsWindow: "none" as const,
+    careerStats: null,
+  };
+  const history = parseHorseHistory({
+    statsWindow: "none",
+    careerStats: { starts: 24, wins: 5, places: 8, earningsUsd: 180000 },
+    races: [
+      { date: "2026-12-12", track: "Fair Grounds", raceNumber: 7, finish: 1, fieldSize: 8 },
+      { date: "2026-11-02", track: "Churchill Downs", raceNumber: 4, finish: 3, fieldSize: 9 },
+    ],
+  });
+  const career = horseShareRecord(logHorse, history, null);
+  assert.equal(career.starts, 24);
+  assert.equal(career.wins, 5);
+  const shared = horseForShareSummary(logHorse, history, null);
+  assert.match(horseShareEmailBody(shared), /24 starts, 5 wins/);
+  assert.doesNotMatch(horseShareEmailBody(shared), /2 starts, 0 wins/);
+  assert.ok(!horseShareEmailBody(shared).includes("promptFollow"));
+  assert.equal(canonicalHorseShareUrl(CHIRINGO), `https://stayblz-app.com/h/${CHIRINGO}`);
+
+  const logOnly = horseShareRecord(logHorse, null, null);
+  assert.equal(logOnly.starts, 2);
+  assert.equal(logOnly.wins, 0);
+  assert.match(horseShareEmailBody(horseForShareSummary(logHorse, null, null)), /2 starts, 0 wins/);
 });
 
 test("ff_ horse ids decode on the server and fill Open Graph tags", () => {

@@ -52,7 +52,7 @@ export default function Feeds() {
       <header className="cm-hero gx-glass">
         <div className="cm-hero-main">
           <span className="cm-kicker"><span className="cm-pulse" aria-hidden="true" /> Stayblz community</span>
-          <h1>Feeds<span>.</span></h1>
+          <h1>{tab === "members" ? "Members" : "Feeds"}<span>.</span></h1>
           <p>Horse updates, race results and news from owners across Stayblz. Follow people to keep up with their stable.</p>
         </div>
         <nav className="cm-seg cm-hero-tabs" aria-label="Community sections">

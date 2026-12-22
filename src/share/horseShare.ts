@@ -3,6 +3,13 @@
  * promptFollow and other transient query values stay off the copied or sent link.
  */
 import { SHARE_ORIGIN } from "./links";
+import {
+  resolveHeaderStats,
+  type ClaimCareerRecord,
+  type HorseCareerStats,
+  type HorseHistory,
+  type StatsWindow,
+} from "./horseHistory";
 
 const HORSE_SHARE_ID = /^[A-Za-z0-9_-]{1,480}$/;
 
@@ -36,6 +43,58 @@ export function cleanHorseShareUrl(href: string, fallbackId = ""): string {
     /* Use the fallback id. */
   }
   return canonicalHorseShareUrl(fallbackId);
+}
+
+function shownStat(value: string): number | null {
+  if (!value || value === "Not on file") return null;
+  const parsed = Number(value.replace(/,/g, ""));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export type HorseShareRecordSource = {
+  starts: number | null;
+  wins: number | null;
+  places?: number | null;
+  earnings: string | null;
+  statsWindow: StatsWindow | null;
+  careerStats: HorseCareerStats | null;
+  logCount: number | null;
+};
+
+/**
+ * Career starts/wins (and places/shows when those figures exist) for the share
+ * summary. Uses the same header totals as the horse page, then falls back to
+ * log counts only when career totals are absent.
+ */
+export function horseShareRecord(
+  horse: HorseShareRecordSource,
+  history: HorseHistory | null = null,
+  claim: ClaimCareerRecord | null = null,
+): { starts: number | null; wins: number | null; places: number | null; shows: number | null } {
+  const stats = resolveHeaderStats(horse, history, claim);
+  let starts = shownStat(stats.starts);
+  let wins = shownStat(stats.wins);
+  const places = shownStat(stats.places);
+  const shows = claim?.shows ?? null;
+  if (starts == null) {
+    const log = stats.logCount ?? horse.logCount;
+    if (typeof log === "number") starts = log;
+    else if (horse.starts != null) starts = horse.starts;
+  }
+  if (wins == null && horse.wins != null && (starts == null || horse.starts == null || horse.starts === starts)) {
+    wins = horse.wins;
+  }
+  return { starts, wins, places, shows };
+}
+
+/** Horse preview with share-summary starts/wins taken from the page career record. */
+export function horseForShareSummary<T extends HorseShareRecordSource>(
+  horse: T,
+  history: HorseHistory | null = null,
+  claim: ClaimCareerRecord | null = null,
+): T {
+  const record = horseShareRecord(horse, history, claim);
+  return { ...horse, starts: record.starts, wins: record.wins, places: record.places };
 }
 
 export function horseShareFacts(horse: HorseShareFacts): string {
