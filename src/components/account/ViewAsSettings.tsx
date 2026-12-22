@@ -6,7 +6,7 @@ import { availableViews, roleLabel } from "./roles";
 
 const help: Record<string, string> = {
   superadmin: "Everything, including accounts and the activity log.",
-  admin: "Administration tools, without account moderation.",
+  admin: "Administration tools, including account search, suspend, and delete.",
   member: "Exactly what a customer sees. Staff tools are hidden and blocked.",
 };
 

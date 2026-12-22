@@ -178,9 +178,176 @@
   overflow-wrap: anywhere;
 }
 .acct-table .btn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 12px;
   white-space: nowrap;
+}
+.acct-accounts {
+  min-width: 0;
+  padding-bottom: 72px;
+}
+.acct-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+  margin: 14px 0 12px;
+}
+.acct-search-field {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-muted);
+}
+.acct-search-field:focus-within {
+  border-color: color-mix(in srgb, var(--gx-accent) 55%, transparent);
+  box-shadow: 0 0 0 3px var(--gx-accent-soft);
+  background: var(--gx-field-strong);
+}
+.acct-search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+.acct-search-field input::placeholder {
+  color: var(--gx-muted);
+}
+.acct-search-go {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+}
+.acct-search-go:hover {
+  background: var(--gx-hover);
+  border-color: var(--gx-border-strong);
+  color: var(--gx-text);
+}
+.acct-notice {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 12px;
+  background: var(--gx-accent-soft);
+  color: var(--gx-text);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.acct-account-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.acct-account-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--gx-border);
+  border-radius: 14px;
+  background: var(--gx-surface-strong);
+}
+.acct-account-main {
+  min-width: 0;
+}
+.acct-account-main strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.acct-account-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin: 12px 0 0;
+}
+.acct-account-meta dt {
+  margin: 0 0 4px;
+  color: var(--gx-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.acct-account-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.acct-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.acct-account-actions .btn {
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.acct-account-actions .btn-quiet {
+  border-color: var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+}
+.acct-account-actions .btn-quiet:hover:not(:disabled) {
+  background: var(--gx-hover);
+  border-color: var(--gx-border-strong);
+  color: var(--gx-text);
+}
+.acct-reason {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.acct-reason textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 10px 12px;
+  resize: vertical;
+  font: inherit;
+  font-weight: 500;
+}
+.modal.gx-layer.acct-account-dialog .btn,
+.modal.gx-layer.acct-account-dialog .dlg-close {
+  min-height: 44px;
+  min-width: 44px;
+}
+@media (max-width: 880px) {
+  .acct-accounts {
+    padding-bottom: 96px;
+  }
+}
+@media (min-width: 768px) {
+  .acct-account-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .acct-account-meta {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .acct-account-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 .acct-muted {
   opacity: 0.75;
