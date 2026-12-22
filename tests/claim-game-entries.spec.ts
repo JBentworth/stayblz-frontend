@@ -189,7 +189,9 @@ test("Race Entries lists every horse and filters without a native control", asyn
   await expect(loader).toBeVisible();
   await expect(loader).toContainText("Loading race entries…");
   release();
-  await expect(page.getByRole("heading", { name: "Oaklawn Park · Race 5" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Hottest" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radio", { name: "15 per page" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Page 1 of 1")).toBeVisible();
   await expect(page.getByText("Chiringo")).toBeVisible();
   await expect(page.getByText("Ashaab")).toBeVisible();
   await expect(page.getByText("Open Runner")).toBeVisible();

@@ -14,6 +14,7 @@ import {
   type WatchItem,
 } from "./parse";
 import { scoutProse, whyPillsFor } from "./picks";
+import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntries";
 import TrackTrainers from "./TrackTrainers";
 
 function claimPill(entry: ClaimEntry): string {
@@ -101,6 +102,75 @@ function PickStrip({ parts }: { parts: string[] }) {
   );
 }
 
+function ReqIcon({ name }: { name: RequirementIcon }) {
+  const props = { width: 16, height: 16, viewBox: "0 0 16 16", fill: "none", "aria-hidden": true as const };
+  if (name === "trophy") {
+    return (
+      <svg {...props}>
+        <path d="M4.2 2.5h7.6V6a3.8 3.8 0 0 1-7.6 0V2.5Z" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M4.2 4H2.7a1.7 1.7 0 0 0 1.6 2.4M11.8 4h1.5a1.7 1.7 0 0 1-1.6 2.4M8 9.8V12.2M5.6 13.5h4.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (name === "crown") {
+    return (
+      <svg {...props}>
+        <path d="M2.5 11.5 1.8 5.2l3.4 2.6L8 3.2l2.8 4.6 3.4-2.6-.7 6.3H2.5Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M3.2 13h9.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (name === "arrow") {
+    return (
+      <svg {...props}>
+        <path d="M8 2.5v10M8 12.5 4.2 8.8M8 12.5l3.8-3.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (name === "spark") {
+    return (
+      <svg {...props}>
+        <path d="M8 1.8 9.1 6 13.2 7.2 9.1 8.4 8 12.6 6.9 8.4 2.8 7.2 6.9 6 8 1.8Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...props}>
+      <path d="M2.5 8.2 8 3.2l5.5 5v5.2H2.5V8.2Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M6.2 13.4V9.2h3.6v4.2" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+function RequirementRow({ entry }: { entry: ClaimEntry }) {
+  const badges = requirementBadges(entry);
+  const [open, setOpen] = useState("");
+  if (!badges.length) return null;
+  const current = badges.find((badge) => badge.id === open && badge.detail);
+  return (
+    <div className="cg-req-block">
+      <ul className="cg-req-row" aria-label={`Why ${entry.horseName} meets the requirements`}>
+        {badges.map((badge) => (
+          <li key={badge.id}>
+            <RequirementPill badge={badge} open={open === badge.id} onToggle={() => setOpen(open === badge.id ? "" : badge.id)} />
+          </li>
+        ))}
+      </ul>
+      {current ? <p className="cg-req-detail">{current.detail}</p> : null}
+    </div>
+  );
+}
+
+function RequirementPill({ badge, open, onToggle }: { badge: RequirementBadge; open: boolean; onToggle: () => void }) {
+  const label = badge.detail ? `${badge.label}. ${badge.detail}` : badge.label;
+  return (
+    <button type="button" className="cg-req" title={badge.detail || badge.label} aria-label={label} aria-expanded={badge.detail ? open : undefined} onClick={onToggle}>
+      <ReqIcon name={badge.icon} />
+      <span>{badge.label}</span>
+    </button>
+  );
+}
+
 function postLine(entry: ClaimEntry): string {
   const mt = entry.postTime.includes("T") ? "" : entry.postTime;
   const local = [entry.postTimeLocal, entry.postTimeZone].filter(Boolean).join(" ");
@@ -117,6 +187,7 @@ export default function PickCard({
   busy,
   matchType = "",
   missedRules = [],
+  showRequirements = false,
   onWatch,
 }: {
   entry: ClaimEntry;
@@ -125,6 +196,7 @@ export default function PickCard({
   busy: boolean;
   matchType?: "" | "exact" | "closest";
   missedRules?: string[];
+  showRequirements?: boolean;
   onWatch: (on: boolean) => void;
 }) {
   const href = profileHref(entry);
@@ -185,6 +257,7 @@ export default function PickCard({
           </span>
         ) : null}
       </div>
+      {showRequirements ? <RequirementRow entry={entry} /> : null}
       {strip.length ? <PickStrip parts={strip} /> : null}
       {entry.track ? <TrackTrainers track={entry.track} /> : null}
       <section className="cg-why" aria-label={`Why claim ${entry.horseName}`}>

@@ -198,6 +198,9 @@ export type ClaimEntry = {
   raceType: string;
   /** False when the board says this is not a claiming race. Null when the payload did not say. */
   isClaiming: boolean | null;
+  classDrop: boolean;
+  /** True when the report marks breeding upside. A filly or mare still gets that badge from sex. */
+  breedingUpside: boolean;
   /** Value-report tier label, such as `$50k+`. */
   tierLabel: string;
   /** The value-row id used to save status and barn notes. Blank on a horse that is not in a value report. */
@@ -267,6 +270,10 @@ export type ClaimBoard = {
   hasMore: boolean;
   /** Price-band counts from a paginated board. Empty when the board did not send them. */
   tierCounts: TierCount[];
+  /** Sire names for the race-entries filter. Empty when the board did not send `availableSires`. */
+  availableSires: string[];
+  /** Horses in payload order, before price-tier regrouping. */
+  orderedEntries: ClaimEntry[];
 };
 
 export type BoardPage = {
@@ -386,6 +393,34 @@ function httpUrl(value: unknown): string {
 export function money(amount: number): string {
   const digits = Number.isInteger(amount) ? 0 : 2;
   return amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits });
+}
+
+/**
+ * "a" or "an" before a dollar amount.
+ * Eight, eighty, eleven, and eighteen take "an" ($8,000, $80,000, $11,000, $18,000).
+ */
+export function moneyArticle(amount: number): "a" | "an" {
+  if (!Number.isFinite(amount)) return "a";
+  let rest = Math.abs(Math.trunc(amount));
+  if (rest === 0) return "a";
+  while (rest >= 1000 && rest % 1000 === 0) rest = Math.floor(rest / 1000);
+  if (rest >= 1000) rest = Math.floor(rest / 1000);
+  if (rest >= 100) rest = Math.floor(rest / 100);
+  if (rest === 8 || rest === 11 || rest === 18) return "an";
+  if (rest >= 80 && rest <= 89) return "an";
+  return "a";
+}
+
+/** Rewrite "a $8,000" to "an $8,000" (and the reverse) without touching the amount. */
+export function fixMoneyArticles(text: string): string {
+  return text.replace(/\b([Aa]n?)(\s+)(\$[\d,]+(?:\.\d+)?)/g, (full, article: string, space: string, amount: string) => {
+    const value = Number(amount.replace(/[$,]/g, ""));
+    if (!Number.isFinite(value)) return full;
+    const next = moneyArticle(value);
+    const word = article[0] === "A" ? (next === "an" ? "An" : "A") : next;
+    if (article.toLowerCase() === next) return full;
+    return `${word}${space}${amount}`;
+  });
 }
 
 export function isDanny(brief: ScoutBrief | null): boolean {
@@ -882,6 +917,18 @@ function textList(value: unknown): string[] {
   return value.map((item) => str(item)).filter(Boolean);
 }
 
+function classDropOf(flat: Record<string, unknown>, value: Record<string, unknown> | null, pills: string[]): boolean {
+  const explicit = explicitBool(flat.classDrop ?? flat.class_drop ?? value?.classDrop ?? value?.class_drop);
+  if (explicit != null) return explicit;
+  return /class drop/i.test([pick(flat, ["whyValue", "why_value", "whySummary", "why_summary"]), ...pills].join("\n"));
+}
+
+function breedingUpsideOf(flat: Record<string, unknown>, value: Record<string, unknown> | null, pills: string[]): boolean {
+  const explicit = explicitBool(flat.breedingUpside ?? flat.breeding_upside ?? value?.breedingUpside ?? value?.breeding_upside);
+  if (explicit != null) return explicit;
+  return /breeding upside/i.test([pick(flat, ["whyValue", "why_value", "whySummary", "why_summary"]), ...pills].join("\n"));
+}
+
 function raceExtras(flat: Record<string, unknown>, value: Record<string, unknown> | null) {
   const race = record(value?.race) ?? record(flat.race);
   const sales = record(value?.salesHistory) ?? record(value?.sales_history);
@@ -903,6 +950,8 @@ function raceExtras(flat: Record<string, unknown>, value: Record<string, unknown
     morningLine: pick(flat, ["morningLine", "morning_line", "mlOdds", "ml_odds", "ml"]) || (race ? pick(race, ["morningLine", "morning_line", "mlOdds", "ml_odds", "ml"]) : ""),
     raceType: pick(flat, ["raceType", "race_type"]) || (race ? pick(race, ["raceType", "race_type"]) : ""),
     isClaiming: claimingFlag === null && /not a claiming race/i.test(claimingLabel) ? false : claimingFlag,
+    classDrop: classDropOf(flat, value, pills),
+    breedingUpside: breedingUpsideOf(flat, value, pills),
     claimBoxNote: pick(flat, ["claimBoxNote", "claim_box_note", "claimBoxCutoffNote", "claim_box_cutoff_note", "claimCutoff", "claim_cutoff"]),
     whyPills: pills,
     whySummary: pick(flat, ["whySummary", "why_summary"]) || (value ? pick(value, ["whySummary", "why_summary"]) : ""),
@@ -969,6 +1018,18 @@ function sameHorse(entryId: string, horseName: string, entry: ClaimEntry): boole
   if (entryId && entry.id && entryId === entry.id) return true;
   if (entryId && entry.id && entryId !== entry.id) return false;
   return Boolean(horseName && entry.horseName && horseName.toLowerCase() === entry.horseName.toLowerCase());
+}
+
+function readNameList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const names = value
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      const row = record(item);
+      return row ? pick(row, ["name", "sire", "label"]) : "";
+    })
+    .filter(Boolean);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }
 
 function readTierCounts(value: unknown): TierCount[] {
@@ -1089,6 +1150,8 @@ export function parseBoard(value: unknown): ClaimBoard | null {
     standouts,
     hasMore: obj.hasMore === true || obj.has_more === true,
     tierCounts,
+    availableSires: readNameList(obj.availableSires ?? obj.available_sires),
+    orderedEntries: loose.length ? loose : (valueTiers.length ? valueTiers : tiers).flatMap((tier) => tier.entries),
   };
 }
 
@@ -1124,6 +1187,15 @@ export function mergeBoards(current: ClaimBoard | null, next: ClaimBoard): Claim
     standouts,
     hasMore: next.hasMore,
     tierCounts: next.tierCounts.length ? next.tierCounts : current.tierCounts,
+    availableSires: next.availableSires.length ? next.availableSires : current.availableSires,
+    orderedEntries: (() => {
+      const seen = new Set<string>();
+      return [...current.orderedEntries, ...next.orderedEntries].filter((entry) => {
+        if (seen.has(entry.id)) return false;
+        seen.add(entry.id);
+        return true;
+      });
+    })(),
   };
 }
 
@@ -1867,6 +1939,8 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     postPosition: "",
     raceType: "",
     isClaiming: null,
+    classDrop: false,
+    breedingUpside: false,
     tierLabel: "",
     valueEntryId: "",
     standoutRank: null,
