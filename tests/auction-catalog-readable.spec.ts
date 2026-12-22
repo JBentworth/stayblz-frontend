@@ -83,6 +83,8 @@ test("readable catalog cards show labeled pedigree lines and stay clear of the p
   await page.goto(`/auctions/${sale.id}?ref=alert:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`);
   await expect(page.getByRole("heading", { name: "September Yearling Sale" })).toBeVisible();
   await expect(page.locator(".lc.is-readable")).toBeVisible();
+  await expect(page.getByText("Cataloged horses")).toHaveCount(0);
+  await expect(page.getByText("Search hips")).toBeVisible();
   await expect(page.getByText("Sire", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Daybreak")).toBeVisible();
   const title = page.getByRole("heading", { name: "September Yearling Sale" });
@@ -102,21 +104,24 @@ test("readable catalog cards show labeled pedigree lines and stay clear of the p
   await page.evaluate(() => window.scrollTo(0, 280));
   const before = await page.evaluate(() => window.scrollY);
   await page.getByRole("button", { name: /Daybreak/ }).click();
-  const sheetScroll = await page.evaluate(() => {
-    const sheet = document.querySelector(".lc-hip-sheet.is-readable");
-    const body = document.querySelector(".lc-hip-sheet.is-readable .sl-dialog-body");
-    const dialog = document.querySelector(".lc-hip-sheet.is-readable .sl-dialog");
-    return {
-      sheetOverflow: sheet ? getComputedStyle(sheet).overflowY : "",
-      bodyOverflow: body ? getComputedStyle(body).overflowY : "",
-      dialogMax: dialog ? getComputedStyle(dialog).maxHeight : "",
-    };
+  await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
+  const detailScrollers = await page.evaluate(() => {
+    return [...document.querySelectorAll("body *")].filter((node) => {
+      const style = getComputedStyle(node);
+      return /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
+    }).map((node) => String(node.className || node.tagName));
   });
-  expect(sheetScroll.bodyOverflow).toBe("visible");
-  expect(sheetScroll.dialogMax).toBe("none");
+  expect(detailScrollers).toEqual([]);
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  const pageScrollers = await page.evaluate(() => {
+    return [...document.querySelectorAll("body *")].filter((node) => {
+      const style = getComputedStyle(node);
+      return /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
+    }).map((node) => String(node.className || node.tagName));
+  });
+  expect(pageScrollers).toEqual([]);
 });
 
 test("the readable catalog stays off when the flag is off", async ({ page }) => {

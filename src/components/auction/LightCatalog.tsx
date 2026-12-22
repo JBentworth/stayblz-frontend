@@ -104,6 +104,7 @@ export function LightCatalog({
 }) {
   const { user } = useAuth();
   const readable = useFeatures().auctionCatalogReadable;
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches);
   const navigate = useNavigate();
   const ai = useAiOptional();
   const userId = user?.id ?? null;
@@ -143,7 +144,15 @@ export function LightCatalog({
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    const media = window.matchMedia("(max-width: 767px)");
+    const sync = () => setPhone(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!open || (readable && phone)) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const previousHtml = document.documentElement.style.overflow;
@@ -156,9 +165,14 @@ export function LightCatalog({
       document.body.style.overflow = previous;
       document.documentElement.style.overflow = previousHtml;
       document.removeEventListener("keydown", onKey);
-      window.scrollTo(0, listScroll.current);
+      if (!(readable && phone)) window.scrollTo(0, listScroll.current);
     };
-  }, [open]);
+  }, [open, readable, phone]);
+
+  useEffect(() => {
+    if (open || !readable || !phone) return;
+    window.scrollTo(0, listScroll.current);
+  }, [open, readable, phone]);
 
   useEffect(() => {
     if (!open) {
@@ -343,10 +357,10 @@ export function LightCatalog({
   }
 
   return (
-    <section className={readable ? "lc is-readable" : "lc"} aria-label="Sale catalog" ref={catalogRef}>
+    <section className={`${readable ? "lc is-readable" : "lc"}${readable && phone && open ? " is-detail-open" : ""}`} aria-label="Sale catalog" ref={catalogRef}>
       <div className="lc-layout">
         <div className="lc-main">
-          <p className="sl-kicker">Cataloged horses</p>
+          {readable ? null : <p className="sl-kicker">Cataloged horses</p>}
           <CatalogToolbar
             query={filters.q}
             onQuery={(value) => applyFilters({ ...filters, q: value })}
@@ -460,7 +474,53 @@ export function LightCatalog({
         onClose={() => setFiltersOpen(false)}
         readable={readable}
       />
-      {open && createPortal(
+      {open && readable && phone ? (
+        <div className="lc-hip-page is-readable" role="dialog" aria-modal="true" aria-labelledby="lc-hip-title">
+          <header className="sl-dialog-head lc-hip-head">
+            <p className="sl-kicker" id="lc-hip-title">Hip Detail</p>
+            <button type="button" className="sl-close" onClick={() => setOpen(null)}>Close</button>
+          </header>
+          <div className="lc-hip-page-body">
+            <HipHero
+              hip={open}
+              horseName={hipTitle(open)}
+              coveringSire={coveringSire}
+              starred={starred.has(open.id)}
+              analyzing={analysisBusy}
+              showAnalyze={showAnalyze || !user}
+              originalUrl={originalPdf}
+              onStar={() => toggle(open)}
+              onAnalyze={() => {
+                if (!user) {
+                  navigate("/login", { state: { destination: `/auctions/${encodeURIComponent(saleId)}` } });
+                  return;
+                }
+                void analyzeOpenHip();
+              }}
+            />
+            {analysisOpen ? (
+              <HipAnalysisPanel
+                busy={analysisBusy}
+                error={analysisError}
+                pending={analysisPending}
+                locked={analysisLocked}
+                result={analysis}
+                onRetry={() => void analyzeOpenHip()}
+              />
+            ) : null}
+            <CatalogPdfCard
+              hipId={open.id}
+              originalUrl={originalPdf}
+              facts={[]}
+              hideFacts
+              hideOriginal
+              onCatalogReady={onCatalogReady}
+            />
+            <SalePhotos media={openMedia} />
+          </div>
+        </div>
+      ) : null}
+      {open && !(readable && phone) && createPortal(
         <div
           className={readable ? "sl-backdrop lc-hip-sheet gx-layer is-readable" : "sl-backdrop lc-hip-sheet gx-layer"}
           data-theme={document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light"}
