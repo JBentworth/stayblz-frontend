@@ -574,35 +574,37 @@ function RaceRow({ meeting, race, onRace }: { meeting: Meeting; race: MeetingRac
           </span>
           {race.abandoned && <span className="sd-pill is-off">Abandoned</span>}
         </button>
-        {meeting.track && raceNumber != null && raceNumber >= 1 ? (
-          <AiLaunch
-            row
-            tool="race-briefing"
-            label={`AI Briefing for Race ${raceNumber}`}
-            prefill={{
-              race: race.name ?? "",
-              raceNumber: String(raceNumber),
-              track: meeting.track,
-              date: meeting.date,
-              distance: race.distance ?? "",
-              raceClass: race.raceClass ?? "",
-              surface: surface ?? "",
-              runners: race.runners != null ? String(race.runners) : "",
-              source: "entries-results",
-            }}
-          />
-        ) : null}
-        <button
-          type="button"
-          className="sd-ff-go-btn"
-          aria-label={`Open race ${race.number}`}
-          onClick={() => onRace(race)}
-          disabled={race.number === null}
-        >
-          <span className="sd-ff-go" aria-hidden="true">
-            <Icon.Right />
-          </span>
-        </button>
+        <div className="sd-ff-race-actions">
+          {meeting.track && raceNumber != null && raceNumber >= 1 ? (
+            <AiLaunch
+              row
+              tool="race-briefing"
+              label={`AI Briefing for Race ${raceNumber}`}
+              prefill={{
+                race: race.name ?? "",
+                raceNumber: String(raceNumber),
+                track: meeting.track,
+                date: meeting.date,
+                distance: race.distance ?? "",
+                raceClass: race.raceClass ?? "",
+                surface: surface ?? "",
+                runners: race.runners != null ? String(race.runners) : "",
+                source: "entries-results",
+              }}
+            />
+          ) : null}
+          <button
+            type="button"
+            className="sd-ff-go-btn"
+            aria-label={`Open race ${race.number}`}
+            onClick={() => onRace(race)}
+            disabled={race.number === null}
+          >
+            <span className="sd-ff-go" aria-hidden="true">
+              <Icon.Right />
+            </span>
+          </button>
+        </div>
       </div>
     </li>
   );
