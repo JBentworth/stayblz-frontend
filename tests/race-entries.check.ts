@@ -95,6 +95,43 @@ test("sire filtering falls back to the horses when availableSires is missing", (
   assert.deepEqual(page.entries.map((entry) => entry.horseName), ["Alpha", "Gamma"]);
 });
 
+test("price, sex, signal, and race type narrow a whole window", () => {
+  const board = parseBoard({
+    entries: [
+      horse({ id: "filly", horseName: "Hot Filly", sex: "filly", claimingPrice: 8000, ownBlackType: true, classDrop: true, breedingUpside: true, sire: "Into Mischief" }),
+      horse({ id: "colt", horseName: "Cool Colt", sex: "h", claimingPrice: 50000, sire: "Curlin", damBlackType: true }),
+      horse({ id: "mare", horseName: "Bay Mare", sex: "m", claimingPrice: 5000, sire: "Tapit" }),
+      horse({ id: "geld", horseName: "Old Gelding", sex: "gelding", claimingPrice: 12000 }),
+      horse({ id: "open", horseName: "Allowance Star", sex: "colt", isClaiming: false, claimingPrice: null, claimingLabel: "Not a claiming race" }),
+    ],
+    totalEntries: 5,
+    tracks: ["Saratoga"],
+  });
+  assert.ok(board);
+  const base: RaceEntriesQuery = { limit: 15, offset: 0, sort: "price" };
+  assert.deepEqual(presentRacePage(board!, { ...base, minClaim: 5000, maxClaim: 12000 }).entries.map((entry) => entry.horseName), ["Old Gelding", "Hot Filly", "Bay Mare"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, minClaim: 50000 }).entries.map((entry) => entry.horseName), ["Cool Colt"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, sex: "fm" }).entries.map((entry) => entry.horseName).sort(), ["Bay Mare", "Hot Filly"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, sex: "ce" }).entries.map((entry) => entry.horseName).sort(), ["Allowance Star", "Cool Colt"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, sex: "gelding" }).entries.map((entry) => entry.horseName), ["Old Gelding"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signal: "own" }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signal: "dam" }).entries.map((entry) => entry.horseName), ["Cool Colt"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signal: "drop" }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, signal: "breeding" }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, race: "open" }).entries.map((entry) => entry.horseName), ["Allowance Star"]);
+  assert.deepEqual(presentRacePage(board!, base).raceCounts, { any: 5, claiming: 4, open: 1 });
+  assert.deepEqual(presentRacePage(board!, { ...base, minClaim: 40000 }).raceCounts, { any: 1, claiming: 1, open: 0 });
+  const priced = raceEntriesQuery({ ...base, race: "open", sex: "fm", signal: "drop", minClaim: 5000, maxClaim: 50000, date: "2026-12-22" });
+  const params = new URLSearchParams(priced);
+  assert.equal(params.get("nonClaiming"), "1");
+  assert.equal(params.get("claimingOnly"), null);
+  assert.equal(params.get("sex"), "fm");
+  assert.equal(params.get("signal"), "drop");
+  assert.equal(params.get("minClaim"), "5000");
+  assert.equal(params.get("maxClaim"), "50000");
+  assert.equal(params.get("sort"), "price");
+});
+
 test("availableSires from the board wins over the current page", () => {
   const board = parseBoard({
     entries: [horse({ id: "a", horseName: "Alpha", sire: "Curlin" })],
@@ -105,6 +142,7 @@ test("availableSires from the board wins over the current page", () => {
   assert.ok(board);
   const page = presentRacePage(board!, { limit: 15, offset: 0, sort: "hottest" });
   assert.equal(page.serverPaged, true);
+  assert.equal(page.raceCounts, null);
   assert.deepEqual(page.sires, ["Curlin", "Gun Runner", "Into Mischief"]);
   assert.equal(page.total, 40);
 });
