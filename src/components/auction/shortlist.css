@@ -867,7 +867,29 @@ html[data-theme="dark"] .lc-hip-ai-unsourced,
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--gx-border, var(--line));
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.lc-hip-ai-table th:first-child,
+.lc-hip-ai-table td.lc-hip-ai-horse {
+  min-width: 8.5rem;
+  width: 42%;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.lc-hip-ai-horse-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.lc-hip-ai-table .lc-hip-ai-sale,
+.lc-hip-ai-table .lc-hip-ai-year,
+.lc-hip-ai-table .lc-hip-ai-price {
+  width: 1%;
+  white-space: nowrap;
 }
 .lc-hip-ai-table th {
   color: var(--gx-text-2, var(--ink-soft));
@@ -910,8 +932,20 @@ html[data-theme="dark"] .lc-hip-ai-unsourced,
     border-bottom: 1px solid var(--gx-border, var(--line));
     padding: 8px 6px;
     white-space: normal;
+    word-break: normal;
+    overflow-wrap: normal;
     font-size: 15px;
     line-height: 1.5;
+  }
+  .lc-hip-ai-table td.lc-hip-ai-horse {
+    min-width: 8.5rem;
+    width: 46%;
+  }
+  .lc-hip-ai-table td.lc-hip-ai-sale,
+  .lc-hip-ai-table td.lc-hip-ai-year,
+  .lc-hip-ai-table td.lc-hip-ai-price {
+    width: 1%;
+    white-space: nowrap;
   }
   .lc-hip-ai-table td::before { content: none; }
 }
