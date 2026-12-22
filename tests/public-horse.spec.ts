@@ -20,6 +20,11 @@ test("a shared race-data horse previews without the API and keeps the referral",
   await expect(cta).toHaveAttribute("href", /promptFollow/);
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
+  const follow = page.locator(".ph-actions").getByRole("link", { name: "Follow", exact: true });
+  await expect(follow).toBeVisible();
+  await expect(follow).toHaveAttribute("href", /\/login\?/);
+  await expect(follow).toHaveAttribute("href", /returnTo=/);
+  await expect(follow).toHaveAttribute("href", /promptFollow/);
 
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -27,5 +32,7 @@ test("a shared race-data horse previews without the API and keeps the referral",
     expect(overflow, `${width}px`).toBeLessThanOrEqual(1);
     const box = await cta.boundingBox();
     expect(box && box.height >= 44, `${width}px tap`).toBeTruthy();
+    const followBox = await follow.boundingBox();
+    expect(followBox && followBox.height >= 44, `${width}px follow`).toBeTruthy();
   }
 });

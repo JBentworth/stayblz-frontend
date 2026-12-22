@@ -1,4 +1,4 @@
-/* /h/:id — shared horse preview. One gradient action: create an account. */
+/* /h/:id — shared horse preview. Follow is the hero's primary action. */
 .ph {
   width: min(100%, 1120px);
   margin: 0 auto;
@@ -28,10 +28,57 @@
   align-items: center;
   min-width: 0;
 }
+.ph-actions .ph-follow-btn,
 .ph-actions .ph-quiet,
 .ph-actions .ph-share {
   justify-content: center;
   flex: 1 1 140px;
+}
+@media (max-width: 767px) {
+  .ph-actions .ph-follow-btn { order: 1; flex: 1 1 auto; }
+  .ph-actions .ph-share { order: 2; flex: 1 1 auto; }
+  .ph-actions .ph-quiet { order: 3; flex: 1 1 100%; }
+}
+.ph-follow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 0;
+  color: var(--gx-accent-ink);
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  font: inherit;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.landing a.ph-follow-btn,
+a.ph-follow-btn {
+  color: var(--gx-accent-ink);
+}
+.ph-follow-btn.is-on,
+.landing a.ph-follow-btn.is-on,
+a.ph-follow-btn.is-on {
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  -webkit-backdrop-filter: var(--gx-blur);
+  backdrop-filter: var(--gx-blur);
+}
+.ph-follow-btn:disabled {
+  opacity: 0.72;
+  cursor: progress;
+}
+.ph-follow-error {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--gx-danger);
+  font-size: 0.86rem;
 }
 .ph-board {
   display: grid;
@@ -390,8 +437,9 @@
     grid-column: auto;
     justify-content: flex-end;
     align-self: start;
-    max-width: 280px;
+    max-width: min(100%, 28rem);
   }
+  .ph-actions .ph-follow-btn,
   .ph-actions .ph-quiet,
   .ph-actions .ph-share { flex: 0 1 auto; }
   .ph-id h1 { font-size: clamp(1.7rem, 2.4vw, 2.15rem); }

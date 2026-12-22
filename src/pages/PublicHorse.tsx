@@ -1,8 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { allowedDestination } from "../authDestination";
+import { noteFollow } from "../alerts/alertContract";
+import { offerPushPrompt } from "../alerts/alertPrompt";
 import usePublicMotion from "../components/usePublicMotion";
 import PublicHeader from "../components/PublicHeader";
 import PublicFooter from "../components/PublicFooter";
@@ -30,9 +32,9 @@ import "./public-horse.css";
 
 /**
  * /h/:id — a horse shared outside Stayblz.
- * Signed out: a public preview and a free-account prompt that keeps ref, utm_*, and returnTo.
+ * Signed out: a public preview, a hero Follow that sends people to sign in, and a free-account prompt that keeps ref, utm_*, and returnTo.
  * Signed in: a member or racing horse opens that horse, with ?promptFollow=1.
- * A race-data horse stays on this preview with a one-tap Follow.
+ * A race-data horse stays on this preview with Follow in the hero and a one-tap prompt.
  */
 export default function PublicHorse() {
   const { user } = useAuth();
@@ -206,7 +208,16 @@ export default function PublicHorse() {
       )}
       {phase === "ready" && horse && (
         <>
-          <HorseCard horse={horse} history={history} claimCareer={claimCareer} claimPedigree={claimPedigree} cardPedigree={cardPedigree} signedIn={!!user} />
+          <HorseCard
+            horse={horse}
+            history={history}
+            claimCareer={claimCareer}
+            claimPedigree={claimPedigree}
+            cardPedigree={cardPedigree}
+            signedIn={!!user}
+            destination={destination}
+            search={location.search}
+          />
           <div className={`ph-board${showHistory ? " is-split" : ""}`}>
             <aside className="ph-secondary ph-card gx-glass">
               <ClaimValuePanel id={horse.id} />
@@ -234,6 +245,8 @@ function HorseCard({
   claimPedigree,
   cardPedigree,
   signedIn,
+  destination,
+  search,
 }: {
   horse: HorseSharePreview;
   history: HorseHistory | null;
@@ -241,6 +254,8 @@ function HorseCard({
   claimPedigree: { sire: string; dam: string; damSire: string };
   cardPedigree: { sire: string; dam: string; damSire: string; distance: string; raceClass: string; track: string; raceDate: string; raceNumber: number | null; jockey: string; trainer: string; post: string };
   signedIn: boolean;
+  destination: string;
+  search: string;
 }) {
   const sire = horse.sire || claimPedigree.sire || cardPedigree.sire;
   const dam = horse.dam || claimPedigree.dam || cardPedigree.dam;
@@ -260,7 +275,8 @@ function HorseCard({
   const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");
   const logCount = history ? pastRaces(history).length : horse.logCount;
   const photo = history?.photo ?? horse.photo ?? (horse.photoUrl ? { url: horse.photoUrl, credit: "", sourceUrl: "", verifiedMatch: true } : null);
-  return (
+  const raceFollow = signedIn && !!horse.code;
+  const card = (
     <article className="ph-card gx-glass ph-hero-card" aria-label={horse.name}>
       <div className="ph-hero">
         <HorseHeaderPhoto name={horse.name} initials={horse.initials} photo={photo} />
@@ -272,6 +288,7 @@ function HorseCard({
           {parents && <p>{parents}</p>}
         </div>
         <div className="ph-actions">
+          {raceFollow ? <RaceHeroFollowButton /> : !signedIn ? <GuestHeroFollow destination={destination} search={search} name={horse.name} /> : null}
           <HorseCatalogLink name={horse.name} className="ph-quiet" />
           <HorsePageShare horse={horse} history={history} claimCareer={claimCareer} />
         </div>
@@ -284,42 +301,228 @@ function HorseCard({
         </dl>
       ) : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
-      {signedIn && horse.code && <RaceFollow horse={horse} />}
+      {raceFollow ? <RaceFollowBanner /> : null}
     </article>
+  );
+  return raceFollow ? <RaceFollowProvider horse={horse}>{card}</RaceFollowProvider> : card;
+}
+
+const BellPlus = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    <path d="M19 2.5v4M17 4.5h4" />
+  </svg>
+);
+const CheckMark = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 6 9 17l-5-5" />
+  </svg>
+);
+
+function GuestHeroFollow({ destination, search, name }: { destination: string; search: string; name: string }) {
+  const account = accountLink(destination, search, `follow ${name}`);
+  return (
+    <Link className="ph-follow-btn" to={{ pathname: "/login", search: account.search }} state={account.state}>
+      <BellPlus /> Follow
+    </Link>
   );
 }
 
-function RaceFollow({ horse }: { horse: HorseSharePreview }) {
+type RaceFollowValue = {
+  name: string;
+  following: boolean | null;
+  busy: boolean;
+  error: string;
+  needsPassword: boolean;
+  showBanner: boolean;
+  follow: () => void;
+  unfollow: () => void;
+  dismiss: () => void;
+};
+
+const RaceFollowContext = createContext<RaceFollowValue | null>(null);
+
+function RaceFollowProvider({ horse, children }: { horse: HorseSharePreview; children: ReactNode }) {
+  const { user } = useAuth();
   const apis = useVirtualApis();
+  const [params, setParams] = useSearchParams();
   const [following, setFollowing] = useState<boolean | null>(null);
+  const [trackedId, setTrackedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [dismissed, setDismissed] = useState(false);
-  const asked = new URLSearchParams(window.location.search).get("promptFollow") === "1" || horse.raceData;
+  const autoTried = useRef(false);
+  const asked = params.get("promptFollow") === "1";
+  const needsPassword = !!user?.passwordSetupRequired;
+  const code = horse.code;
 
   useEffect(() => {
-    if (!horse.code) return;
+    autoTried.current = false;
+    setFollowing(null);
+    setTrackedId(null);
+    setError("");
+    setDismissed(false);
+    if (!code || needsPassword) {
+      setFollowing(false);
+      return;
+    }
     const controller = new AbortController();
     apis.personal
-      .state({ formfav: { name: horse.name, code: horse.code } }, controller.signal)
-      .then((row) => setFollowing(row.added))
-      .catch(() => setFollowing(false));
+      .state({ formfav: { name: horse.name, code } }, controller.signal)
+      .then((row) => {
+        if (controller.signal.aborted) return;
+        setFollowing(row.added);
+        setTrackedId(row.id);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFollowing(false);
+      });
     return () => controller.abort();
-  }, [apis, horse.code, horse.name]);
+  }, [apis, code, horse.name, needsPassword]);
 
-  if (!asked || dismissed || following) return null;
+  const clearPrompt = () => {
+    if (params.get("promptFollow") !== "1") return;
+    const next = new URLSearchParams(params);
+    next.delete("promptFollow");
+    setParams(next, { replace: true });
+  };
+
+  const follow = () => {
+    if (!code || busy || needsPassword) return;
+    const previous = following;
+    const previousId = trackedId;
+    setBusy(true);
+    setError("");
+    setFollowing(true);
+    void apis.personal
+      .add({ source: "formfav", formfavName: horse.name, formfavCode: code })
+      .then((row) => {
+        setFollowing(true);
+        setTrackedId(row.horse.id);
+        noteFollow();
+        offerPushPrompt({ reason: "follow", horseName: horse.name });
+        clearPrompt();
+      })
+      .catch(async (caught: unknown) => {
+        if (caught instanceof ApiError && caught.code === "already_added") {
+          const row = await apis.personal.state({ formfav: { name: horse.name, code } }).catch(() => null);
+          setFollowing(true);
+          setTrackedId(row?.id ?? previousId);
+          clearPrompt();
+          return;
+        }
+        setFollowing(previous);
+        setTrackedId(previousId);
+        setError(caught instanceof Error ? caught.message : "Your follow could not be saved. Please try again.");
+      })
+      .finally(() => setBusy(false));
+  };
+
+  const unfollow = () => {
+    if (!code || busy || needsPassword) return;
+    const previous = following;
+    const previousId = trackedId;
+    setBusy(true);
+    setError("");
+    setFollowing(false);
+    void (async () => {
+      try {
+        let id = trackedId;
+        if (!id) {
+          const row = await apis.personal.state({ formfav: { name: horse.name, code } });
+          id = row.id;
+        }
+        if (id) await apis.personal.remove(id);
+        setFollowing(false);
+        setTrackedId(null);
+      } catch (caught: unknown) {
+        setFollowing(previous);
+        setTrackedId(previousId);
+        setError(caught instanceof Error ? caught.message : "That unfollow could not be saved. Please try again.");
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
+
+  useEffect(() => {
+    if (!asked || needsPassword || following !== false || busy || autoTried.current) return;
+    autoTried.current = true;
+    follow();
+    // Auto-follow once after sign-in returns with ?promptFollow=1.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, busy, following, needsPassword]);
+
+  const showBanner = !needsPassword && !dismissed && following === false && (asked || horse.raceData);
+  return (
+    <RaceFollowContext.Provider
+      value={{
+        name: horse.name,
+        following,
+        busy,
+        error,
+        needsPassword,
+        showBanner,
+        follow,
+        unfollow,
+        dismiss: () => {
+          setDismissed(true);
+          clearPrompt();
+        },
+      }}
+    >
+      {children}
+    </RaceFollowContext.Provider>
+  );
+}
+
+function useRaceFollow() {
+  const value = useContext(RaceFollowContext);
+  if (!value) throw Error("RaceFollowProvider is required.");
+  return value;
+}
+
+function RaceHeroFollowButton() {
+  const follow = useRaceFollow();
+  if (follow.needsPassword) {
+    return (
+      <Link className="ph-follow-btn" to="/account/security">
+        <BellPlus /> Follow
+      </Link>
+    );
+  }
+  const on = follow.following === true;
+  return (
+    <>
+      <button
+        type="button"
+        className={`ph-follow-btn${on ? " is-on" : ""}`}
+        aria-pressed={on}
+        disabled={follow.busy || follow.following === null}
+        onClick={() => (on ? follow.unfollow() : follow.follow())}
+      >
+        {on ? <CheckMark /> : <BellPlus />}
+        {on ? "Following" : "Follow"}
+      </button>
+      {follow.error ? (
+        <p className="ph-follow-error" role="status">
+          {follow.error}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function RaceFollowBanner() {
+  const follow = useRaceFollow();
+  if (!follow.showBanner) return null;
   return (
     <FollowPromptBanner
-      name={horse.name}
-      busy={busy || following === null}
-      onDismiss={() => setDismissed(true)}
-      onFollow={() => {
-        if (!horse.code || busy) return;
-        setBusy(true);
-        void apis.personal
-          .add({ source: "formfav", formfavName: horse.name, formfavCode: horse.code })
-          .then(() => setFollowing(true))
-          .catch(() => setBusy(false));
-      }}
+      name={follow.name}
+      busy={follow.busy || follow.following === null}
+      onDismiss={follow.dismiss}
+      onFollow={follow.follow}
     />
   );
 }
@@ -351,13 +554,13 @@ export function horseReturn(id: string, search: string, horse: HorseSharePreview
   return `${bare}?${params.toString()}`;
 }
 
-function accountLink(destination: string, search: string) {
+function accountLink(destination: string, search: string, intent = "see a shared horse") {
   const params = new URLSearchParams(attributionFromSearch(search));
   if (allowedDestination(destination)) params.set("returnTo", destination);
   const text = params.toString();
   return {
     search: text ? `?${text}` : attributionSearch(search),
-    state: { destination: allowedDestination(destination) ? destination : "/dashboard", intent: "see a shared horse" },
+    state: { destination: allowedDestination(destination) ? destination : "/dashboard", intent },
   };
 }
 
