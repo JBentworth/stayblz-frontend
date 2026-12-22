@@ -26,6 +26,7 @@ import {
   raceFacts,
   resultsDayHeading,
   resultsDayPill,
+  uniqueResultDays,
   spaceFootnoteTokens,
   topThree,
   winnerStripText,
@@ -119,7 +120,7 @@ function ArchiveResults() {
   }, [query]);
 
   const fallback = Boolean(list.data && "fallback" in list.data && list.data.fallback);
-  const days = list.data?.days ?? [];
+  const days = useMemo(() => uniqueResultDays(list.data?.days ?? []), [list.data]);
   const shownDays = useMemo(() => {
     if (dayFilter && isISODate(dayFilter)) return days.filter((day) => day.date === dayFilter);
     return days;

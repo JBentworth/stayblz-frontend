@@ -224,6 +224,17 @@
   background: transparent;
   box-shadow: none;
 }
+.ai-launch.is-row .ai-row-label { display: none; }
+@media (max-width: 880px) {
+  .gx-shell:has(.cm.sd) .ai-ask {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+}
 .ai-tabs button {
   flex: none;
   white-space: nowrap;

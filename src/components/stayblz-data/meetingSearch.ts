@@ -43,6 +43,30 @@ export function filterMeetingRaces(meeting: Meeting, query: string, details?: Ma
   return meeting.races.filter((race) => raceMatches(race, needle, details?.get(raceKey(meeting, race))));
 }
 
+/** Meetings with no races stay off the Entries list. */
+export function meetingHasRaces(meeting: Meeting) {
+  return meeting.races.length > 0;
+}
+
+export function titleCaseLabel(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/(^|[\s/'(-])([a-z])/g, (_, prefix: string, letter: string) => prefix + letter.toUpperCase());
+}
+
+/** Line 2 of a race row: post time, distance, surface, and Title Case class only when the title does not already say it. */
+export function raceRowMeta(
+  race: MeetingRace,
+  parts: { clock?: string | null; distance?: string | null; surface?: string | null },
+) {
+  const title = (race.name ?? "").trim().toLowerCase();
+  const raceClass = race.raceClass?.trim() ?? "";
+  const classLabel = raceClass ? titleCaseLabel(raceClass) : "";
+  const showClass = Boolean(classLabel) && !title.includes(raceClass.toLowerCase()) && classLabel.toLowerCase() !== title;
+  return [parts.clock, parts.distance, parts.surface, showClass ? classLabel : null].filter(Boolean).join(" · ");
+}
+
 export function dayPillLabel(date: string, today: string, tracks: number) {
   if (date === today) return `Today · ${tracks}`;
   const at = new Date(`${date}T12:00:00Z`);
