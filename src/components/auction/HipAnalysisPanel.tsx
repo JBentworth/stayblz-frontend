@@ -113,8 +113,11 @@ export function HipAnalysisPanel({
           <Link to="/ai">Open Stayblz AI</Link>
         </p>
       ) : null}
-      {busy && showGemini ? (
-        <StayblzBriefLoader compact steps={HIP_LOAD_STEPS} compactLabel="Researching this hip…" />
+      {busy && showGemini && !result ? (
+        <StayblzBriefLoader compact steps={HIP_LOAD_STEPS} compactLabel="Reading the catalog page…" />
+      ) : null}
+      {busy && showGemini && result?.jobStatus === "running" ? (
+        <StayblzBriefLoader compact steps={HIP_LOAD_STEPS} compactLabel="Filling in the researched sections…" />
       ) : null}
       {busy && !showGemini ? <p className="ai-status" role="status">Reading the catalog page…</p> : null}
       {error ? (
@@ -130,10 +133,12 @@ export function HipAnalysisPanel({
         <div className="lc-hip-ai-grid">
           {HIP_ANALYSIS_SECTIONS.map((section) => {
             if (section.key === "estimatedValue") {
-              const headline = result.estimatedValue || "No estimate on this draft.";
+              const pendingValue = result.pendingSections.includes("estimatedValue");
+              const headline = result.estimatedValue || (pendingValue ? "" : "No estimate on this draft.");
               return (
                 <article key={section.key} className="lc-hip-ai-card is-value">
                   <p className="ai-micro">{section.label}</p>
+                  {pendingValue ? <StayblzBriefLoader compact steps={HIP_LOAD_STEPS} compactLabel="Researching value…" /> : null}
                   <p className="ai-micro lc-hip-ai-estimate-label">AI estimate</p>
                   <p className="lc-hip-ai-estimate">{headline}</p>
                   {result.estimatedValueConfidence ? (
@@ -170,20 +175,26 @@ export function HipAnalysisPanel({
                   : section.key === "sireAndFee"
                     ? result.sireSourced
                     : result.damsSourced;
+            const pendingKey = section.key === "raceRecord" ? "raceRecord" : section.key === "dams" ? "dams" : "";
+            const sectionPending = Boolean(pendingKey && result.pendingSections.includes(pendingKey));
             return (
               <article key={section.key} className="lc-hip-ai-card">
                 <p className="ai-micro">{section.label}</p>
+                {sectionPending ? <StayblzBriefLoader compact steps={HIP_LOAD_STEPS} compactLabel="Researching this section…" /> : null}
                 {unsourced(result, section.label, sourced) ? <p className="lc-hip-ai-unsourced">Unsourced</p> : null}
-                <SectionBody body={body} />
+                {body || !sectionPending ? <SectionBody body={body} /> : null}
               </article>
             );
           })}
           {showGemini ? (
             <article className="lc-hip-ai-card is-sales">
               <p className="ai-micro">Family sales history</p>
+              {result.pendingSections.includes("familySales") ? (
+                <StayblzBriefLoader compact steps={HIP_LOAD_STEPS} compactLabel="Researching family sales…" />
+              ) : null}
               {result.familySalesHistory.length ? (
                 <FamilySalesTable rows={result.familySalesHistory} />
-              ) : (
+              ) : result.pendingSections.includes("familySales") ? null : (
                 <p className="lc-hip-ai-missing">No family sales were found.</p>
               )}
             </article>

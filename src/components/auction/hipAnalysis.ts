@@ -62,6 +62,9 @@ export type HipAnalysisResult = {
   gemini: boolean;
   warnings: string[];
   usage: AiUsage | null;
+  jobId: string;
+  jobStatus: "running" | "done" | "";
+  pendingSections: string[];
 };
 
 const TEXT_CAP = 20_000;
@@ -232,8 +235,12 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
   const gemini = text(bag.source ?? root.source) === "gemini" || familySalesHistory.length > 0 || sources.length > 0;
   const warnings = stringList(bag.warnings ?? bag.notChecked ?? root.notChecked);
   const usage = parseUsage(root.usage ?? bag.usage);
+  const jobId = text(bag.jobId ?? root.jobId);
+  const jobStatusRaw = text(bag.jobStatus ?? root.jobStatus);
+  const jobStatus = jobStatusRaw === "running" || jobStatusRaw === "done" ? jobStatusRaw : "";
+  const pendingSections = stringList(bag.pendingSections ?? root.pendingSections);
 
-  if (!pedigreePageRundown && !raceRecord && !sireAndFee && !dams && !estimatedValue && !estimatedValueWhy.length && !prose) return null;
+  if (!pedigreePageRundown && !raceRecord && !sireAndFee && !dams && !estimatedValue && !estimatedValueWhy.length && !prose && jobStatus !== "running") return null;
 
   return {
     pedigreePageRundown: pedigreePageRundown || prose,
@@ -254,6 +261,9 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
     gemini,
     warnings,
     usage,
+    jobId,
+    jobStatus,
+    pendingSections,
   };
 }
 

@@ -101,6 +101,23 @@ test("gemini hip analysis keeps a short range, family sales, and https sources",
   assert.equal(parsed.familySalesHistory[0]?.horse, "Heavenly Tap");
   assert.equal(parsed.sources.length, 1);
   assert.equal(parsed.gemini, true);
+  assert.deepEqual(parsed.pendingSections, []);
+});
+
+test("a running hip analysis keeps the job id and pending sections", () => {
+  const parsed = parseHipAnalysis({
+    source: "gemini",
+    jobId: "job-1",
+    jobStatus: "running",
+    pendingSections: ["familySales", "estimatedValue"],
+    pedigreeRundown: "Hip 3 by Dornoch.",
+    sireAndFee: "Dornoch fee on file.",
+    raceRecord: "Unraced (2026 foal).",
+  });
+  assert.ok(parsed);
+  assert.equal(parsed.jobId, "job-1");
+  assert.equal(parsed.jobStatus, "running");
+  assert.deepEqual(parsed.pendingSections, ["familySales", "estimatedValue"]);
 });
 
 test("a fallback barn note is split into the five sections", () => {
