@@ -101,6 +101,10 @@ test("value fields stay blank until the payload sends them", () => {
   const entry = parseEntry({ id: "plain", horseName: "Plain Horse", claimingPrice: 20000, sex: "filly" });
   assert.equal(entry?.ownBlackType, false);
   assert.equal(entry?.damBlackType, false);
+  assert.equal(entry?.ownStakesWinner, null);
+  assert.equal(entry?.ownStakesPlaced, null);
+  assert.equal(entry?.damStakesWinner, null);
+  assert.equal(entry?.damStakesPlaced, null);
   assert.equal(entry?.earningsUsd, null);
   assert.equal(entry?.earningsRatio, null);
   assert.equal(entry?.salePriceUsd, null);
