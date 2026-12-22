@@ -8,6 +8,9 @@ export type RacePageSize = (typeof RACE_PAGE_SIZES)[number];
 export const DEFAULT_RACE_PAGE_SIZE: RacePageSize = 15;
 
 export type RaceSort = "hottest" | "date" | "price";
+export type RaceKind = "" | "claiming" | "open";
+export type RaceSex = "" | "fm" | "ce" | "gelding";
+export type RaceSignal = "" | "own" | "dam" | "drop" | "breeding";
 
 export type RaceEntriesQuery = {
   limit: number;
@@ -18,7 +21,14 @@ export type RaceEntriesQuery = {
   track?: string;
   date?: string;
   claimingOnly?: boolean;
+  race?: RaceKind;
+  sex?: RaceSex;
+  signal?: RaceSignal;
+  minClaim?: number | null;
+  maxClaim?: number | null;
 };
+
+export type RaceKindCounts = { any: number; claiming: number; open: number };
 
 export type RequirementIcon = "trophy" | "crown" | "arrow" | "spark" | "tag";
 
@@ -37,6 +47,8 @@ export type RacePageView = {
   /** True when this payload is already one server page. */
   serverPaged: boolean;
   hasMore: boolean;
+  /** Race-type counts for the other active filters. Null when the payload is only one server page. */
+  raceCounts: RaceKindCounts | null;
 };
 
 export function racePageCount(total: number, pageSize: number): number {
@@ -56,8 +68,75 @@ export function raceEntriesQuery(query: RaceEntriesQuery): string {
   if (query.search?.trim()) params.set("q", query.search.trim());
   if (query.track?.trim()) params.set("track", query.track.trim());
   if (query.date?.trim()) params.set("date", query.date.trim());
-  if (query.claimingOnly) params.set("claimingOnly", "1");
+  if (query.claimingOnly || query.race === "claiming") params.set("claimingOnly", "1");
+  if (query.race === "open") params.set("nonClaiming", "1");
+  if (query.sex) params.set("sex", query.sex);
+  if (query.signal) params.set("signal", query.signal);
+  if (query.minClaim != null) params.set("minClaim", String(query.minClaim));
+  if (query.maxClaim != null) params.set("maxClaim", String(query.maxClaim));
   return params.toString();
+}
+
+export function describeRaceFilters(query: RaceEntriesQuery, dateLabel: (day: string) => string = (day) => day): string[] {
+  const labels: string[] = [];
+  const search = query.search?.trim() ?? "";
+  if (search) labels.push(search);
+  if (query.track?.trim()) labels.push(query.track.trim());
+  if (query.date?.trim()) labels.push(dateLabel(query.date.trim()) || query.date.trim());
+  if (query.race === "claiming" || query.claimingOnly) labels.push("Claiming only");
+  if (query.race === "open") labels.push("Non-claiming");
+  const moneyLabel = (amount: number) => `$${amount.toLocaleString("en-US")}`;
+  if (query.minClaim != null && query.maxClaim != null) labels.push(`${moneyLabel(query.minClaim)}–${moneyLabel(query.maxClaim)}`);
+  else if (query.minClaim != null) labels.push(`From ${moneyLabel(query.minClaim)}`);
+  else if (query.maxClaim != null) labels.push(`Up to ${moneyLabel(query.maxClaim)}`);
+  if (query.sire?.trim()) labels.push(query.sire.trim());
+  if (query.sex === "fm") labels.push("Mares & Fillies");
+  if (query.sex === "ce") labels.push("Colts & Entires");
+  if (query.sex === "gelding") labels.push("Geldings");
+  if (query.signal === "own") labels.push("Own black type");
+  if (query.signal === "dam") labels.push("1st-dam black type");
+  if (query.signal === "drop") labels.push("Class drop");
+  if (query.signal === "breeding") labels.push("Breeding upside");
+  return labels;
+}
+
+export function raceFilterCount(query: RaceEntriesQuery): number {
+  return describeRaceFilters(query).length;
+}
+
+function sexGroup(entry: ClaimEntry): Exclude<RaceSex, ""> | "" {
+  const sex = entry.sex.trim().toLowerCase();
+  const label = entry.sexLabel.trim().toLowerCase();
+  const blob = `${sex} ${label}`.trim();
+  if (entry.breeding === "gelding" || sex === "g" || /\bgelding\b/.test(blob)) return "gelding";
+  if (sex === "f" || sex === "m" || /\bfilly\b/.test(blob) || /\bmare\b/.test(blob)) return "fm";
+  if (sex === "c" || sex === "h" || /\bcolt\b/.test(blob) || /\bentire\b/.test(blob) || /\bridgling\b/.test(blob) || /\bhorse\b/.test(blob)) return "ce";
+  return "";
+}
+
+function signalMatches(entry: ClaimEntry, signal: RaceSignal | undefined): boolean {
+  if (!signal) return true;
+  if (signal === "own") return entry.ownBlackType || Boolean(entry.ownBlackTypeText.trim());
+  if (signal === "dam") return entry.damBlackType || Boolean(entry.damBlackTypeText.trim() || entry.firstDamText.trim());
+  if (signal === "drop") return entry.classDrop;
+  return entry.breedingUpside;
+}
+
+function inClaimRange(entry: ClaimEntry, query: RaceEntriesQuery): boolean {
+  if (query.minClaim == null && query.maxClaim == null) return true;
+  if (entry.claimingPrice == null) return false;
+  if (query.minClaim != null && entry.claimingPrice < query.minClaim) return false;
+  if (query.maxClaim != null && entry.claimingPrice > query.maxClaim) return false;
+  return true;
+}
+
+export function raceKindCounts(entries: ClaimEntry[], query: RaceEntriesQuery): RaceKindCounts {
+  const rows = entries.filter((entry) => entryMatchesRaceQuery(entry, { ...query, race: "", claimingOnly: false }));
+  return {
+    any: rows.length,
+    claiming: rows.filter((entry) => entryIsClaiming(entry)).length,
+    open: rows.filter((entry) => !entryIsClaiming(entry)).length,
+  };
 }
 
 export function entryMatchesRaceQuery(entry: ClaimEntry, query: RaceEntriesQuery): boolean {
@@ -66,7 +145,11 @@ export function entryMatchesRaceQuery(entry: ClaimEntry, query: RaceEntriesQuery
   const track = query.track?.trim().toLowerCase() ?? "";
   if (track && entry.track.toLowerCase() !== track.toLowerCase()) return false;
   if (query.date && !entry.raceDate.startsWith(query.date)) return false;
-  if (query.claimingOnly && !entryIsClaiming(entry)) return false;
+  if ((query.claimingOnly || query.race === "claiming") && !entryIsClaiming(entry)) return false;
+  if (query.race === "open" && entryIsClaiming(entry)) return false;
+  if (query.sex && sexGroup(entry) !== query.sex) return false;
+  if (!signalMatches(entry, query.signal)) return false;
+  if (!inClaimRange(entry, query)) return false;
   const needle = query.search?.trim().toLowerCase() ?? "";
   if (needle) {
     const blob = [entry.horseName, entry.jockey, entry.trainer, entry.owner].join(" ").toLowerCase();
@@ -142,6 +225,7 @@ export function presentRacePage(board: ClaimBoard, query: RaceEntriesQuery): Rac
       tracks,
       serverPaged: false,
       hasMore: false,
+      raceCounts: raceKindCounts(all, query),
     };
   }
   return {
@@ -151,6 +235,7 @@ export function presentRacePage(board: ClaimBoard, query: RaceEntriesQuery): Rac
     tracks,
     serverPaged: honored,
     hasMore: honored && board.hasMore,
+    raceCounts: null,
   };
 }
 

@@ -42,7 +42,23 @@ function matches(row: ReturnType<typeof runner>, url: URL): boolean {
   if (sire && row.sire.toLowerCase() !== sire) return false;
   const track = (url.searchParams.get("track") ?? "").toLowerCase();
   if (track && row.track.toLowerCase() !== track) return false;
+  const date = url.searchParams.get("date") ?? "";
+  if (date && !row.raceDate.startsWith(date)) return false;
   if (url.searchParams.get("claimingOnly") === "1" && row.isClaiming === false) return false;
+  if (url.searchParams.get("nonClaiming") === "1" && row.isClaiming !== false) return false;
+  const min = url.searchParams.get("minClaim");
+  const max = url.searchParams.get("maxClaim");
+  if (min != null && min !== "" && (row.claimingPrice == null || row.claimingPrice < Number(min))) return false;
+  if (max != null && max !== "" && (row.claimingPrice == null || row.claimingPrice > Number(max))) return false;
+  const sex = url.searchParams.get("sex");
+  if (sex === "fm" && row.sex !== "filly" && row.sex !== "mare") return false;
+  if (sex === "ce" && row.sex !== "colt" && row.sex !== "horse" && row.sex !== "entire") return false;
+  if (sex === "gelding" && row.sex !== "gelding") return false;
+  const signal = url.searchParams.get("signal");
+  if (signal === "own" && !row.ownBlackType) return false;
+  if (signal === "dam" && !row.damBlackType) return false;
+  if (signal === "drop" && !row.classDrop) return false;
+  if (signal === "breeding" && !row.breedingUpside) return false;
   const q = (url.searchParams.get("q") ?? "").toLowerCase();
   if (q && ![row.horseName, row.jockey, row.trainer, row.owner].join(" ").toLowerCase().includes(q)) return false;
   return true;
@@ -93,6 +109,7 @@ async function install(page: Page) {
 }
 
 test("race entries page 14 days at a time, hottest first, with icons and a sire filter", async ({ page }) => {
+  test.setTimeout(60_000);
   const boardUrls = await install(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/claim-game");
@@ -104,8 +121,8 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
   await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
   await expect(page.getByText("Page 1 of 2")).toBeVisible();
   await expect(page.locator(".cg-pick")).toHaveCount(15);
-  await expect(page.getByRole("radio", { name: "Hottest" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("radio", { name: "15 per page" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("button", { name: /Sort/ })).toContainText("Hottest claims first");
+  await expect(page.getByRole("button", { name: /Per page/ })).toContainText("15");
   await expect(page.locator("select")).toHaveCount(0);
   await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
   await expect(page.getByText("No results")).toHaveCount(0);
@@ -127,16 +144,31 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
   await expect(hot.getByText("Owner Olive Owner")).toBeVisible();
   await expect(hot.getByText("ML 5-2")).toBeVisible();
 
-  await page.getByRole("radio", { name: "10 per page" }).click();
+  await page.getByRole("button", { name: /Sort/ }).click();
+  await page.getByRole("option", { name: "Race date" }).click();
+  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("sort") === "date")).toBe(true);
+  await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Sort/ }).click();
+  await page.getByRole("option", { name: "Claim price" }).click();
+  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("sort") === "price")).toBe(true);
+  await expect(page.getByText("Hot Filly", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /Sort/ }).click();
+  await page.getByRole("option", { name: "Hottest claims first" }).click();
+  await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: /Per page/ }).click();
+  await page.getByRole("option", { name: "10", exact: true }).click();
   await expect(page.getByText("Page 1 of 3")).toBeVisible();
   await expect(page.locator(".cg-pick")).toHaveCount(10);
   await expect.poll(() => raceUrls().some((url) => url.searchParams.get("limit") === "10" && url.searchParams.get("offset") === "0")).toBe(true);
 
-  await page.getByRole("radio", { name: "20 per page" }).click();
+  await page.getByRole("button", { name: /Per page/ }).click();
+  await page.getByRole("option", { name: "20", exact: true }).click();
   await expect(page.getByText("Page 1 of 2")).toBeVisible();
   await expect(page.locator(".cg-pick")).toHaveCount(20);
 
-  await page.getByRole("radio", { name: "15 per page" }).click();
+  await page.getByRole("button", { name: /Per page/ }).click();
+  await page.getByRole("option", { name: "15", exact: true }).click();
   await expect(page.locator(".cg-pick")).toHaveCount(15);
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByText("Page 2 of 2")).toBeVisible();
@@ -146,39 +178,127 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
   await page.getByRole("button", { name: "Prev" }).click();
   await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
 
-  await page.getByRole("combobox", { name: "Sire" }).click();
-  await page.getByRole("option", { name: "Into Mischief" }).click();
-  await expect(page.getByRole("button", { name: "Clear sire Into Mischief" })).toBeVisible();
-  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("sire") === "Into Mischief")).toBe(true);
+  await page.getByRole("button", { name: "Filters" }).click();
+  const filters = page.getByRole("dialog", { name: "Filters" });
+  await expect(filters.getByRole("heading", { name: "Filters" })).toBeVisible();
+  await expect(filters.getByText("Narrow the entries without leaving the list")).toBeVisible();
+  await expect(page.locator("select, input[type='checkbox'], input[type='radio']")).toHaveCount(0);
+
+  await filters.getByRole("button", { name: /Sire/ }).click();
+  await filters.getByLabel("Find a sire").fill("Gun");
+  await expect(filters.getByRole("option", { name: "Gun Runner" })).toBeVisible();
+  await expect(filters.getByRole("option", { name: "Curlin" })).toHaveCount(0);
+  await filters.getByLabel("Find a sire").fill("");
+  await filters.getByRole("option", { name: "Into Mischief" }).click();
+  await expect(filters.getByRole("button", { name: /Show \d+ horses/ })).toBeVisible();
+  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("sire") === "Into Mischief" && url.searchParams.get("offset") === "0")).toBe(true);
   await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
   await expect(page.getByText("Runner 1", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Clear sire Into Mischief" }).click();
+  await filters.getByRole("button", { name: /Show/ }).click();
+  await expect(filters).toBeHidden();
+  await expect(page.locator(".cg-filter-badge")).toHaveText("1");
+  await expect(page.getByLabel("Active filters")).toContainText("Into Mischief");
+  await page.getByRole("button", { name: "Clear all" }).click();
   await expect(page.getByText("Runner 1", { exact: true })).toBeVisible();
+  await expect(page.locator(".cg-filter-badge")).toHaveCount(0);
 
-  await page.getByLabel("Search race entries").fill("Jane Rider");
+  await page.getByRole("button", { name: "Filters" }).click();
+  await filters.getByLabel("Search race entries").fill("Jane Rider");
   await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
   await expect(page.getByText("Runner 1", { exact: true })).toHaveCount(0);
   await expect.poll(() => raceUrls().some((url) => url.searchParams.get("q") === "Jane Rider")).toBe(true);
-  await page.getByLabel("Search race entries").fill("");
+  await filters.getByLabel("Search race entries").fill("");
   await expect(page.getByText("Runner 1", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Saratoga" }).click();
+  await filters.getByRole("button", { name: /^Track,/ }).click();
+  await filters.getByRole("option", { name: "Saratoga" }).click();
   await expect.poll(() => raceUrls().some((url) => url.searchParams.get("track") === "Saratoga")).toBe(true);
-  await page.getByRole("button", { name: "All tracks" }).click();
+  await filters.getByRole("button", { name: /^Track,/ }).click();
+  await filters.getByRole("option", { name: "Any track" }).click();
 
-  await page.getByRole("switch", { name: "Claiming races only" }).click();
+  await filters.getByRole("radio", { name: "Claiming only" }).click();
   await expect.poll(() => raceUrls().some((url) => url.searchParams.get("claimingOnly") === "1")).toBe(true);
   await expect(page.getByText("Allowance Star", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
-  await page.getByRole("switch", { name: "Claiming races only" }).click();
+  await filters.getByRole("radio", { name: "Non-claiming" }).click();
+  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("nonClaiming") === "1")).toBe(true);
+  await expect(filters.getByRole("button", { name: "Show 1 horse" })).toBeVisible();
+  await expect(page.getByText("Allowance Star", { exact: true })).toBeVisible();
+  await expect(page.getByText("Hot Filly", { exact: true })).toHaveCount(0);
+  await filters.getByRole("radio", { name: "Any race" }).click();
+  await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
 
-  await page.getByLabel("Search race entries").fill("zzzz-no-horse");
+  await filters.getByLabel("Minimum claim price").fill("20000");
+  await expect(filters.getByLabel("Minimum claim price")).toHaveValue("20,000");
+  await filters.getByLabel("Maximum claim price").fill("50000");
+  await expect(filters.getByLabel("Maximum claim price")).toHaveValue("50,000");
+  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("minClaim") === "20000" && url.searchParams.get("maxClaim") === "50000" && url.searchParams.get("offset") === "0")).toBe(true);
+  await expect(filters.getByRole("button", { name: "Show 10 horses" })).toBeVisible();
+  await expect(page.getByText("Hot Filly", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Runner 12", { exact: true })).toBeVisible();
+  await filters.getByRole("button", { name: "Clear all" }).click();
+  await expect(filters.getByRole("button", { name: "Show 22 horses" })).toBeVisible();
+
+  await filters.getByRole("radio", { name: "Mares & Fillies" }).click();
+  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("sex") === "fm")).toBe(true);
+  await expect(filters.getByRole("button", { name: "Show 1 horse" })).toBeVisible();
+  await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
+  await expect(page.getByText("Runner 1", { exact: true })).toHaveCount(0);
+  await filters.getByRole("radio", { name: "Colts & Entires" }).click();
+  await expect(page.getByText("Hot Filly", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Runner 1", { exact: true })).toBeVisible();
+  await filters.getByRole("radio", { name: "Any sex" }).click();
+
+  await filters.getByRole("radio", { name: "Own black type" }).click();
+  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("signal") === "own")).toBe(true);
+  await expect(filters.getByRole("button", { name: "Show 1 horse" })).toBeVisible();
+  await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
+  await filters.getByRole("radio", { name: "Class drop" }).click();
+  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("signal") === "drop")).toBe(true);
+  await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
+  await filters.getByRole("radio", { name: "1st-dam black type" }).click();
+  await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
+  await filters.getByRole("radio", { name: "Breeding upside" }).click();
+  await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
+  await expect(page.getByText("Runner 1", { exact: true })).toHaveCount(0);
+
+  await filters.getByRole("button", { name: /Show 1 horse/ }).click();
+  await expect(filters).toBeHidden();
+  await expect(page.locator(".cg-filter-badge")).toHaveText("1");
+  await page.getByRole("button", { name: "Filters" }).click();
+  await filters.getByLabel("Search race entries").fill("zzzz-no-horse");
   await expect(page.getByRole("heading", { name: "No horses match" })).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
+  await filters.getByRole("button", { name: "Clear all" }).click();
+  await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
+  await filters.getByRole("button", { name: "Close" }).click();
 
-  for (const width of [768, 1280, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.getByRole("button", { name: "Filters" }).click();
+    await expect(filters.getByRole("button", { name: "Close" })).toBeVisible();
+    await expect(filters.getByRole("button", { name: /Show \d+ horses/ })).toBeVisible();
+    const closeBox = await filters.getByRole("button", { name: "Close" }).boundingBox();
+    const showBox = await filters.getByRole("button", { name: /Show/ }).boundingBox();
+    expect(closeBox?.height ?? 0, `close tap target at ${width}`).toBeGreaterThanOrEqual(44);
+    expect(showBox?.height ?? 0, `show tap target at ${width}`).toBeGreaterThanOrEqual(44);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `no horizontal overflow at ${width}`).toBeLessThanOrEqual(1);
+    if (width === 1280) {
+      await filters.getByRole("button", { name: "Close" }).click();
+      await page.getByRole("switch", { name: "Dark mode" }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      await page.getByRole("button", { name: "Filters" }).click();
+      const gradients = await filters.locator("button").evaluateAll((buttons) => buttons
+        .map((button) => ({
+          name: (button.getAttribute("aria-label") || button.textContent || "").replace(/\s+/g, " ").trim(),
+          image: getComputedStyle(button).backgroundImage,
+        }))
+        .filter((row) => row.image.includes("gradient")));
+      expect(gradients).toHaveLength(1);
+      expect(gradients[0]?.name ?? "").toMatch(/Show \d+ horses/);
+    }
+    await filters.getByRole("button", { name: "Close" }).click();
+    await expect(filters).toBeHidden();
   }
 });

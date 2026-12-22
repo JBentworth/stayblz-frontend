@@ -189,8 +189,8 @@ test("Race Entries lists every horse and filters without a native control", asyn
   await expect(loader).toBeVisible();
   await expect(loader).toContainText("Loading race entries…");
   release();
-  await expect(page.getByRole("radio", { name: "Hottest" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("radio", { name: "15 per page" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("button", { name: /Sort/ })).toContainText("Hottest claims first");
+  await expect(page.getByRole("button", { name: /Per page/ })).toContainText("15");
   await expect(page.getByText("Page 1 of 1")).toBeVisible();
   await expect(page.getByText("Chiringo")).toBeVisible();
   await expect(page.getByText("Ashaab")).toBeVisible();
@@ -204,22 +204,36 @@ test("Race Entries lists every horse and filters without a native control", asyn
   await expect(page.locator("select")).toHaveCount(0);
   await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
 
-  await page.getByRole("switch", { name: "Claiming races only" }).click();
+  await page.getByRole("button", { name: "Filters" }).click();
+  const filters = page.getByRole("dialog", { name: "Filters" });
+  await expect(filters.getByText("Narrow the entries without leaving the list")).toBeVisible();
+  await expect(filters.getByRole("button", { name: "Close" })).toBeVisible();
+  await expect(filters.getByRole("radio", { name: "Claiming only" })).toContainText("2");
+  await expect(filters.getByRole("radio", { name: "Non-claiming" })).toContainText("1");
+  await filters.getByRole("radio", { name: "Claiming only" }).click();
+  await expect(filters.getByRole("button", { name: "Show 2 horses" })).toBeVisible();
   await expect(page.getByText("Open Runner")).toHaveCount(0);
   await expect(page.getByText("Chiringo")).toBeVisible();
   await expect(page.getByText("Ashaab")).toBeVisible();
 
-  await page.getByRole("switch", { name: "Claiming races only" }).click();
-  await page.getByRole("button", { name: "Oaklawn Park" }).click();
+  await filters.getByRole("radio", { name: "Any race" }).click();
+  await filters.getByRole("button", { name: /^Track,/ }).click();
+  await filters.getByRole("option", { name: "Oaklawn Park" }).click();
   await expect(page.getByText("Ashaab")).toHaveCount(0);
   await expect(page.getByText("Open Runner")).toBeVisible();
-  await page.getByRole("button", { name: "Dec 23, 2026" }).click();
+  await filters.getByRole("button", { name: /Race Date/ }).click();
+  await filters.getByRole("option", { name: "Dec 23, 2026" }).click();
   await expect(page.getByText("Open Runner")).toHaveCount(0);
-  await page.getByRole("button", { name: "Any date" }).click();
-  await page.getByRole("button", { name: "All tracks" }).click();
-  await page.getByLabel("Search race entries").fill("Ashaab");
+  await filters.getByRole("button", { name: /Race Date/ }).click();
+  await filters.getByRole("option", { name: "Any date" }).click();
+  await filters.getByRole("button", { name: /^Track,/ }).click();
+  await filters.getByRole("option", { name: "Any track" }).click();
+  await filters.getByLabel("Search race entries").fill("Ashaab");
   await expect(page.getByText("Ashaab")).toBeVisible();
   await expect(page.getByText("Chiringo")).toHaveCount(0);
+  await filters.getByRole("button", { name: /Show 1 horse/ }).click();
+  await expect(filters).toBeHidden();
+  await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
 
   for (const width of [768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
