@@ -39,6 +39,11 @@ export type WatchHorse = {
 };
 export type RaceWatch = { horses: WatchHorse[]; building: boolean; updatedAt: string | null };
 
+/** True only when the stored horse name is missing. Any stored name, including "Xs Nme", is shown as-is. */
+export function horseNameMissing(name: string | null | undefined) {
+  return name == null || name === "";
+}
+
 export const raceWatch = (signal?: AbortSignal) => api.get<RaceWatch>("/api/my-racing/race-watch", { signal, timeoutMs: 8_000 });
 
 /** Where a row opens: your own horse's profile, else your list's copy, else the stable's. */

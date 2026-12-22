@@ -60,6 +60,7 @@ export default function AlertSettingsPage() {
   const [busy, setBusy] = useState(false);
   const askedPush = useRef(false);
   const appliedDefaults = useRef(false);
+  const defaultsPending = useRef(alertDefaultsPending());
 
   useEffect(() => {
     if (!flags.alertSettings) return;
@@ -68,7 +69,7 @@ export default function AlertSettingsPage() {
       .prefs(controller.signal)
       .then((body) => {
         const next = body.prefs ?? DEFAULT_PREFS;
-        if (alertDefaultsPending() && next.liveRacing !== true) {
+        if (defaultsPending.current && next.liveRacing !== true) {
           setPrefs({ ...next, liveRacing: true });
           void alertsApi.savePrefs({ liveRacing: true }).catch(() => undefined);
           return;
@@ -80,7 +81,7 @@ export default function AlertSettingsPage() {
       .get<{ preferences?: { email_enabled?: boolean } }>("/api/my-racing/preferences", { signal: controller.signal })
       .then((body) => {
         const stored = body.preferences?.email_enabled;
-        if (alertDefaultsPending()) {
+        if (defaultsPending.current) {
           setEmailOn(true);
           if (stored !== true) void api.patch("/api/my-racing/preferences", { email_enabled: true }).catch(() => undefined);
           return;
