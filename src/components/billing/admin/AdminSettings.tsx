@@ -181,6 +181,8 @@ export default function AdminSettings({
 
       <AdminProcessor />
 
+      <HipAiPricingSettings superadmin={superadmin} />
+
       <section className="bl-card gx-glass" aria-labelledby="ab-fees-h">
         <h2 id="ab-fees-h">Stayblz fees on stable payments</h2>
         <p className="bl-muted">Taken from each payment a stable's client makes through Stayblz. Cash and cheques a stable records are free. {!superadmin && "Only a superadmin can change these."}</p>
@@ -258,5 +260,55 @@ export default function AdminSettings({
         )}
       </section>
     </>
+  );
+}
+
+function HipAiPricingSettings({ superadmin }: { superadmin: boolean }) {
+  const [freeLookups, setFreeLookups] = useState("15");
+  const [price, setPrice] = useState("0.99");
+  const [pack, setPack] = useState("7.99");
+  const [month, setMonth] = useState("9.99");
+  const [notice, setNotice] = useState("");
+  return (
+    <section className="bl-card gx-glass" aria-labelledby="ab-hip-h">
+      <h2 id="ab-hip-h">Analyze Hip prices</h2>
+      <p className="bl-muted">One price for every user. A price change applies to everyone. A free-count change applies only to new allowances and never reduces what someone was already promised.</p>
+      <label>
+        Free looks
+        <input value={freeLookups} onChange={(event) => setFreeLookups(event.target.value)} inputMode="numeric" />
+      </label>
+      <label>
+        Price per hip
+        <input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" />
+      </label>
+      <label>
+        10-hip pack
+        <input value={pack} onChange={(event) => setPack(event.target.value)} inputMode="decimal" />
+      </label>
+      <label>
+        Monthly pass
+        <input value={month} onChange={(event) => setMonth(event.target.value)} inputMode="decimal" />
+      </label>
+      {superadmin ? (
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            void adminApi
+              .saveHipAiPricing({
+                freeLookups: Number(freeLookups),
+                priceCents: Math.round(Number(price) * 100),
+                packPriceCents: Math.round(Number(pack) * 100),
+                monthPassCents: Math.round(Number(month) * 100),
+              })
+              .then(() => setNotice("Saved. Paid access was not changed."))
+              .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "Could not save."));
+          }}
+        >
+          Save hip prices
+        </button>
+      ) : null}
+      {notice ? <p role="status">{notice}</p> : null}
+    </section>
   );
 }

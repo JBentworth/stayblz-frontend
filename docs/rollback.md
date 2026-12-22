@@ -1,5 +1,9 @@
 # Rollback
 
+## Analyze Hip paywall
+
+Added 2026-12-22. The paywall stays off unless `/api/features` sends `hipAiPaywall` or `VITE_FLAG_HIP_AI_PAYWALL` is on. Leave the flag off to keep Analyze Hip open. Every user sees the same pack and monthly prices. There is no frontend schema.
+
 ## Gemini hip analysis panel
 
 Added 2026-12-22. Analyze Hip with AI can show family sales, a short estimated-value range, confidence, and source links when `/api/features` sends `hipAnalysisGemini` or `VITE_FLAG_HIP_ANALYSIS_GEMINI` is on. Loading uses the Stayblz crest ring pill. Leave the flag off to keep the earlier five-section panel. There is no schema.

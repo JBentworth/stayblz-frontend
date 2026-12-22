@@ -9,6 +9,7 @@ const links = [
   { to: "/account/security", label: "Security" },
   { to: "/account/notifications", label: "Notifications" },
   { to: "/account/preferences", label: "Preferences" },
+  { to: "/account/payment", label: "Payment method" },
 ];
 
 /** Shared heading and section bar for the three account pages. */
