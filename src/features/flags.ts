@@ -63,6 +63,8 @@ export type FeatureFlags = {
   resultsArchive: boolean;
   /** Alert settings, deep-link prompts, and open tracking. On when /api/features says alertSettings, or VITE_FLAG_ALERT_SETTINGS is on. */
   alertSettings: boolean;
+  /** Readable auction catalog cards. On when /api/features says auctionCatalogReadable, or VITE_FLAG_AUCTION_CATALOG_READABLE is on. */
+  auctionCatalogReadable: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -100,6 +102,7 @@ const OFF: FeatureFlags = {
   entriesAhead: false,
   resultsArchive: false,
   alertSettings: false,
+  auctionCatalogReadable: false,
 };
 
 function flagOn(value: unknown) {
@@ -169,12 +172,19 @@ function readFlags(body: unknown): FeatureFlags {
   next.nominationsHub = source.nominationsHub === true || source.FEATURE_NOMINATIONS_HUB === "on";
   next.nominationMail = source.nominationMail === true;
   next.alertSettings = flagOn(source.alertSettings) || viteAlertSettingsOn();
+  next.auctionCatalogReadable = flagOn(source.auctionCatalogReadable) || viteAuctionCatalogReadableOn();
   return next;
 }
 
 /** Local or preview switch. A missing value stays off, same as the other flags. */
 function viteAlertSettingsOn() {
   const raw = String(import.meta.env.VITE_FLAG_ALERT_SETTINGS ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Local or preview switch for the readable auction catalog. A missing value stays off. */
+function viteAuctionCatalogReadableOn() {
+  const raw = String(import.meta.env.VITE_FLAG_AUCTION_CATALOG_READABLE ?? "").trim().toLowerCase();
   return raw === "on" || raw === "true" || raw === "1";
 }
 
@@ -192,7 +202,7 @@ export function loadFeatures(): Promise<FeatureFlags> {
         alertsOnServer = false;
         failed = true;
         pending = null;
-        return { ...OFF, alertSettings: viteAlertSettingsOn() };
+        return { ...OFF, alertSettings: viteAlertSettingsOn(), auctionCatalogReadable: viteAuctionCatalogReadableOn() };
       });
   }
   return pending;
