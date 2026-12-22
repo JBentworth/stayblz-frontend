@@ -169,6 +169,14 @@ export type ClaimEntry = {
   ownBlackTypeText: string;
   damBlackType: boolean;
   damBlackTypeText: string;
+  /** Null when the board did not say whether the horse is a stakes winner. */
+  ownStakesWinner: boolean | null;
+  /** Null when the board did not say whether the horse is stakes-placed. */
+  ownStakesPlaced: boolean | null;
+  /** Null when the board did not say whether the dam is a stakes winner. */
+  damStakesWinner: boolean | null;
+  /** Null when the board did not say whether the dam is stakes-placed. */
+  damStakesPlaced: boolean | null;
   earningsUsd: number | null;
   /** The report's earnings multiple. A stated ratio is kept as sent. Null when the report did not state one. */
   earningsRatio: number | null;
@@ -656,6 +664,10 @@ type ValueFields = Pick<
   | "ownBlackTypeText"
   | "damBlackType"
   | "damBlackTypeText"
+  | "ownStakesWinner"
+  | "ownStakesPlaced"
+  | "damStakesWinner"
+  | "damStakesPlaced"
   | "earningsUsd"
   | "earningsRatio"
   | "recordLine"
@@ -684,6 +696,12 @@ type ValueFields = Pick<
   | "damSire"
   | "pedigree"
 > & { formfavFromValue: "" | "gallops" | "harness"; optionalFromValue: boolean };
+
+function triFlag(sources: Array<Record<string, unknown> | null>, keys: string[]): boolean | null {
+  const value = firstPresent(sources, keys);
+  if (value === undefined) return null;
+  return explicitBool(value);
+}
 
 /** A ratio the report wrote down. Present and null stays null. Absent falls back to amount / tag. */
 function statedMultiple(sources: Record<string, unknown>[], keys: string[], amount: number | null, price: number | null): number | null {
@@ -775,6 +793,10 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
     ownBlackTypeText: own.text,
     damBlackType: damEvidence.confirmed,
     damBlackTypeText: damEvidence.text,
+    ownStakesWinner: triFlag([obj, nested, evidence], ["ownStakesWinner", "own_stakes_winner"]),
+    ownStakesPlaced: triFlag([obj, nested, evidence], ["ownStakesPlaced", "own_stakes_placed"]),
+    damStakesWinner: triFlag([obj, nested, evidence], ["damStakesWinner", "dam_stakes_winner"]),
+    damStakesPlaced: triFlag([obj, nested, evidence], ["damStakesPlaced", "dam_stakes_placed"]),
     earningsUsd,
     earningsRatio,
     recordLine,
@@ -868,6 +890,10 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     ownBlackTypeText: facts.ownBlackTypeText,
     damBlackType: facts.damBlackType,
     damBlackTypeText: facts.damBlackTypeText,
+    ownStakesWinner: facts.ownStakesWinner,
+    ownStakesPlaced: facts.ownStakesPlaced,
+    damStakesWinner: facts.damStakesWinner,
+    damStakesPlaced: facts.damStakesPlaced,
     earningsUsd: facts.earningsUsd,
     earningsRatio: facts.earningsRatio,
     recordLine: facts.recordLine,
@@ -1264,6 +1290,10 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
     next.damBlackType = true;
     next.damBlackTypeText = extra.damBlackTypeText;
   }
+  if (next.ownStakesWinner == null) next.ownStakesWinner = extra.ownStakesWinner;
+  if (next.ownStakesPlaced == null) next.ownStakesPlaced = extra.ownStakesPlaced;
+  if (next.damStakesWinner == null) next.damStakesWinner = extra.damStakesWinner;
+  if (next.damStakesPlaced == null) next.damStakesPlaced = extra.damStakesPlaced;
   if (next.earningsUsd == null) next.earningsUsd = extra.earningsUsd;
   if (next.earningsRatio == null) next.earningsRatio = extra.earningsRatio;
   if (!next.recordLine) next.recordLine = extra.recordLine;
@@ -1945,6 +1975,10 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     ownBlackTypeText: "",
     damBlackType: false,
     damBlackTypeText: "",
+    ownStakesWinner: null,
+    ownStakesPlaced: null,
+    damStakesWinner: null,
+    damStakesPlaced: null,
     earningsUsd: null,
     earningsRatio: null,
     recordLine: "",

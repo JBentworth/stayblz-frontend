@@ -72,7 +72,8 @@ async function existingVirtualId(entry: ClaimEntry): Promise<string> {
 }
 
 export const claimApi = {
-  status: async (): Promise<ClaimStatus | null> => parseStatus(await api.get<unknown>("/api/claim-game/status", { background: true })),
+  status: async (signal?: AbortSignal): Promise<ClaimStatus | null> =>
+    parseStatus(await api.get<unknown>("/api/claim-game/status", { background: true, signal })),
   consent: async (consentVersion = ""): Promise<ClaimStatus | null> =>
     parseStatus(await api.post<unknown>("/api/claim-game/consent", consentVersion ? { accepted: true, consentVersion } : { accepted: true })),
   reports: async () => {
@@ -92,12 +93,13 @@ export const claimApi = {
   raceEntries: async (query: RaceEntriesQuery, signal?: AbortSignal): Promise<ClaimBoard | null> =>
     parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal })),
   /** Weekly picks. Optional scout rules ride as query params when customized. */
-  picks: async (limit = 20, rules: ScoutRules = DEFAULT_SCOUT_RULES): Promise<WeeklyPicks | null> => {
+  picks: async (limit = 20, rules: ScoutRules = DEFAULT_SCOUT_RULES, signal?: AbortSignal): Promise<WeeklyPicks | null> => {
     const query = rulesQuery(rules, limit);
     let parsed: WeeklyPicks | null = null;
     try {
-      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`), parseEntry);
+      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`, { signal }), parseEntry);
     } catch (error) {
+      if (signal?.aborted) throw error;
       if (!isMissingRoute(error)) throw error;
     }
     const hasServerMatch = Boolean(
@@ -107,7 +109,7 @@ export const claimApi = {
     let pool = parsed?.pool ?? [];
     if (!parsed || needsPool) {
       try {
-        const board = parseBoard(await api.get<unknown>("/api/claim-game/board?limit=60&offset=0"));
+        const board = parseBoard(await api.get<unknown>("/api/claim-game/board?limit=60&offset=0", { signal }));
         if (board) {
           const ranked = rankBoardPicks(board, 60);
           pool = ranked;
@@ -130,6 +132,7 @@ export const claimApi = {
           }
         }
       } catch (error) {
+        if (signal?.aborted) throw error;
         if (!parsed) throw error;
       }
     }

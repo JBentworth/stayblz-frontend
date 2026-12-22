@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { StayblzLoading } from "../components/StartupLoader";
 import { claimApi, paymentRequired } from "./api";
+import { isAbortError } from "./cardDisplay";
 import { EntriesToolbar, FiltersDrawer } from "./EntryFilters";
 import PickCard from "./PickCard";
 import { watchFor, type ClaimBoard, type ClaimEntry, type WatchItem } from "./parse";
 import {
   DEFAULT_RACE_PAGE_SIZE,
+  RACE_PAGE_SIZES,
   describeRaceFilters,
   isWholeWindow,
   presentRacePage,
@@ -76,6 +79,16 @@ function sameChoice(left: EntryChoice, right: EntryChoice): boolean {
     && left.signals.join(",") === right.signals.join(",");
 }
 
+function readPageSize(raw: string | null): RacePageSize {
+  const size = Number(raw);
+  return (RACE_PAGE_SIZES as readonly number[]).includes(size) ? (size as RacePageSize) : DEFAULT_RACE_PAGE_SIZE;
+}
+
+function readPage(raw: string | null): number {
+  const page = Number.parseInt(raw || "1", 10);
+  return Number.isFinite(page) && page > 0 ? page : 1;
+}
+
 export default function RaceEntries({
   watch,
   busy,
@@ -87,9 +100,11 @@ export default function RaceEntries({
   onWatch: (entry: ClaimEntry, on: boolean) => void;
   onPayment: (href: string) => void;
 }) {
-  const [pageSize, setPageSize] = useState<RacePageSize>(DEFAULT_RACE_PAGE_SIZE);
-  const [page, setPage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const pageSize = readPageSize(params.get("perPage"));
+  const page = readPage(params.get("page"));
   const [sort, setSort] = useState<RaceSort>("hottest");
+  const [attempt, setAttempt] = useState(0);
   const [applied, setApplied] = useState<EntryChoice>(EMPTY_CHOICE);
   const [draft, setDraft] = useState<EntryChoice>(EMPTY_CHOICE);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -115,6 +130,17 @@ export default function RaceEntries({
     ...applied,
   }), [page, pageSize, sort, applied]);
 
+  const writePaging = useCallback((nextPage: number, nextSize: RacePageSize) => {
+    setParams((current) => {
+      const copy = new URLSearchParams(current);
+      if (nextPage <= 1) copy.delete("page");
+      else copy.set("page", String(nextPage));
+      if (nextSize === DEFAULT_RACE_PAGE_SIZE) copy.delete("perPage");
+      else copy.set("perPage", String(nextSize));
+      return copy;
+    }, { replace: true });
+  }, [setParams]);
+
   useEffect(() => {
     if (localRef.current) return;
     const controller = new AbortController();
@@ -128,7 +154,7 @@ export default function RaceEntries({
         setBoard(next);
       })
       .catch((reason: unknown) => {
-        if (controller.signal.aborted) return;
+        if (isAbortError(reason, controller.signal)) return;
         const href = paymentRequired(reason);
         if (href) {
           payRef.current(href);
@@ -142,7 +168,7 @@ export default function RaceEntries({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [query, pageSize]);
+  }, [query, pageSize, attempt]);
 
   const view = board ? presentRacePage(board, query) : null;
   const pageCount = view ? racePageCount(view.total, pageSize) : 1;
@@ -172,7 +198,7 @@ export default function RaceEntries({
         setPreviewCounts(counted.raceCounts);
       })
       .catch((reason: unknown) => {
-        if (controller.signal.aborted) return;
+        if (isAbortError(reason, controller.signal)) return;
         const href = paymentRequired(reason);
         if (href) payRef.current(href);
       })
@@ -198,21 +224,25 @@ export default function RaceEntries({
   }, [board]);
 
   const chooseSize = useCallback((size: RacePageSize) => {
-    setPageSize(size);
-    setPage(1);
-  }, []);
+    writePaging(1, size);
+  }, [writePaging]);
 
   const clearFilters = useCallback(() => {
     setApplied(EMPTY_CHOICE);
     setDraft(EMPTY_CHOICE);
-    setPage(1);
-  }, []);
+    writePaging(1, pageSize);
+  }, [pageSize, writePaging]);
 
   const applyDraft = useCallback(() => {
     setApplied((current) => (sameChoice(current, draft) ? current : draft));
-    setPage(1);
+    writePaging(1, pageSize);
     setFiltersOpen(false);
-  }, [draft]);
+  }, [draft, pageSize, writePaging]);
+
+  const retry = useCallback(() => {
+    localRef.current = false;
+    setAttempt((current) => current + 1);
+  }, []);
 
   const dateChoices = knownDates.map((day) => ({ value: day, label: fmtDayOrDate(day) || day }));
   const shownTotal = filtersOpen ? (previewTotal ?? view?.total ?? 0) : (view?.total ?? 0);
@@ -244,7 +274,7 @@ export default function RaceEntries({
         }}
         onSort={(next) => {
           setSort(next);
-          setPage(1);
+          writePaging(1, pageSize);
         }}
         onPageSize={chooseSize}
         onClear={clearFilters}
@@ -278,7 +308,12 @@ export default function RaceEntries({
       />
 
       {loading ? <StayblzLoading label="Loading race entries…" /> : null}
-      {!loading && error ? <p className="cg-copy" role="alert">{error}</p> : null}
+      {!loading && error ? (
+        <section className="cg-empty gx-glass cg-error" role="alert">
+          <p className="cg-copy">{error}</p>
+          <button type="button" className="cg-go" onClick={retry}>Retry</button>
+        </section>
+      ) : null}
       {!loading && !error && view && view.entries.length === 0 ? (
         <section className="cg-empty gx-glass">
           <h3>{filtered ? "No horses match" : "No horses on this board"}</h3>
@@ -307,11 +342,11 @@ export default function RaceEntries({
       ) : null}
       {!loading && !error && view && view.total > 0 ? (
         <nav className="cg-entries-pages" aria-label="Race entry pages">
-          <button type="button" className="cg-race-prev" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
+          <button type="button" className="cg-race-prev" disabled={page <= 1} onClick={() => writePaging(Math.max(1, page - 1), pageSize)}>
             Prev
           </button>
           <p>Page {Math.min(page, pages)} of {pages}</p>
-          <button type="button" className="cg-race-next" disabled={page >= pages} onClick={() => setPage((current) => current + 1)}>
+          <button type="button" className="cg-race-next" disabled={page >= pages} onClick={() => writePaging(page + 1, pageSize)}>
             Next
           </button>
         </nav>
