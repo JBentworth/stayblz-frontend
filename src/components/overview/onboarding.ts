@@ -66,10 +66,17 @@ export function trackOnboardingEvent(
 
 const GROUP: Record<string, string> = {
   profile: "profile",
+  horse: "horse",
+  add_horse: "horse",
   follow: "follow",
   follow_horse: "follow",
+  community: "community",
+  members: "community",
   alerts: "alerts",
   enable_alerts: "alerts",
+  claim: "claim",
+  claim_game: "claim",
+  nominations: "claim",
   invite: "share",
   share: "share",
   share_or_invite: "share",
@@ -89,6 +96,27 @@ export function onboardingAction(step: { key: string; href: string }): Onboardin
 
 export function sameOnboardingStep(a: string, b: string): boolean {
   return (GROUP[a] ?? a) === (GROUP[b] ?? b);
+}
+
+const collapseKey = (userId: string) => `stayblz.onboarding.collapsed.${userId}`;
+
+export function readOnboardingCollapsed(userId: string): boolean | null {
+  try {
+    const raw = localStorage.getItem(collapseKey(userId));
+    if (raw === "1") return true;
+    if (raw === "0") return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeOnboardingCollapsed(userId: string, collapsed: boolean): void {
+  try {
+    localStorage.setItem(collapseKey(userId), collapsed ? "1" : "0");
+  } catch {
+    /* The card still collapses for this visit. */
+  }
 }
 
 const doneKey = (userId: string) => `stayblz.onboarding.done.${userId}`;
