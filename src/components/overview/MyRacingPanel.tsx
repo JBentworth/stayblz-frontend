@@ -2,11 +2,12 @@ import { Link } from "react-router-dom";
 import { api } from "../../api";
 import LoadNotice from "../load/LoadNotice";
 import { useTimedLoad } from "../load/useTimedLoad";
+import { useSilentRetry } from "../load/useSilentRetry";
 import { OverviewSection } from "./RacingSections";
 
 type AccountSummary = { following: number; notes: number; conversations: number };
 
-export default function MyRacingPanel({ number }: { number: string }) {
+export default function MyRacingPanel({ number, compact = false }: { number: string; compact?: boolean }) {
   const load = useTimedLoad("overview-account", async (signal) => {
     const found = await api.get<AccountSummary>("/api/my-racing/summary", { signal, timeoutMs: 8_000 });
     if (!found || !["following", "notes", "conversations"].every((key) => typeof found[key as keyof AccountSummary] === "number")) {
@@ -15,6 +16,8 @@ export default function MyRacingPanel({ number }: { number: string }) {
     return found;
   }, []);
   const data = load.data;
+  useSilentRetry(compact && !!load.error && !data, load.retry);
+  if (compact && !data) return null;
   return (
     <OverviewSection
       id="my-racing"
@@ -23,7 +26,7 @@ export default function MyRacingPanel({ number }: { number: string }) {
       subtitle="Saved horses, notes and messages"
       link="/my-racing"
     >
-      <LoadNotice loading={load.loading} error={load.error} hasData={!!data} loadingText="Loading your account…" onRetry={load.retry} />
+      {compact ? null : <LoadNotice loading={load.loading} error={load.error} hasData={!!data} loadingText="Loading your account…" onRetry={load.retry} />}
       {data && <div className="ov-personal-grid">
         {[
           [
@@ -52,9 +55,11 @@ export default function MyRacingPanel({ number }: { number: string }) {
           </Link>
         ))}
       </div>}
+      {compact ? null : (
       <p className="ov-footnote">
         Your saved items are linked to your account. You do not need to join a stable.
       </p>
+      )}
     </OverviewSection>
   );
 }

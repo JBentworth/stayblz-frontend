@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { claimApi } from "../../claim-game/api";
 import { type ClaimEntry, type ClaimStatus } from "../../claim-game/parse";
+import { StayblzLoading } from "../StartupLoader";
 
-export default function ClaimStandouts() {
+export default function ClaimStandouts({ crest = false }: { crest?: boolean }) {
   const [status, setStatus] = useState<ClaimStatus | null>(null);
   const [rows, setRows] = useState<ClaimEntry[] | null>(null);
   const [error, setError] = useState("");
@@ -42,7 +43,7 @@ export default function ClaimStandouts() {
   }, []);
 
   if (!ready) {
-    return (
+    return crest ? <StayblzLoading label="Loading Claim Game…" /> : (
       <p className="gd-empty" role="status">
         Loading Claim Game…
       </p>

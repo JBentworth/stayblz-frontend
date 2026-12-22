@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import HorseShareSheet from "../../share/HorseShareSheet";
 import { previewFromHorse } from "../../share/horseLinks";
 import LoadNotice from "../load/LoadNotice";
+import { useSilentRetry } from "../load/useSilentRetry";
 import { clock } from "../stayblz-data/formfavUi";
 import type { RaceWhere } from "../stayblz-data/formfavApi";
 import { dateLabel } from "../racing/format";
@@ -35,12 +36,19 @@ export default function YourHorsesPanel({
   version,
   query,
   onRace,
+  cap = VISIBLE_CAP,
+  crest = false,
+  hideEntry = false,
 }: {
   version: number;
   query: string;
   onRace: (where: RaceWhere) => void;
+  cap?: number;
+  crest?: boolean;
+  hideEntry?: boolean;
 }) {
   const { data, error, loading, retry } = useRaceWatch(version);
+  useSilentRetry(crest && !!error, retry);
   const [filter, setFilter] = useState<Filter>("all");
   const [share, setShare] = useState<WatchHorse | null>(null);
   const [collapsed, setCollapsed] = useState(() => {
@@ -60,7 +68,7 @@ export default function YourHorsesPanel({
     f === "all" ? true : f === "entered" ? !!h.race?.nextEntry : f === "tracked" ? isTracked(h) : isMine(h);
   const searched = all.filter(matches);
   const shown = searched.filter((h) => pass(h, filter));
-  const visible = shown.slice(0, VISIBLE_CAP);
+  const visible = shown.slice(0, cap);
   const recentFrom = shiftIso(todayIso(), -2);
   const toggleCollapsed = () =>
     setCollapsed((on) => {
@@ -73,7 +81,10 @@ export default function YourHorsesPanel({
       return next;
     });
 
-  if (!data || (error && !all.length)) return <LoadNotice loading={loading && !data} error={error} hasData={false} loadingText="Loading your horses…" onRetry={retry} />;
+  if (!data || (error && !all.length)) {
+    if (crest) return loading || !data ? <LoadNotice loading error="" hasData={false} loadingText="Loading your horses…" onRetry={retry} crest /> : null;
+    return <LoadNotice loading={loading && !data} error={error} hasData={false} loadingText="Loading your horses…" onRetry={retry} crest={crest} />;
+  }
   if (!all.length)
     return (
       <div className="gd-empty gd-yh-empty">
@@ -91,11 +102,11 @@ export default function YourHorsesPanel({
 
   return (
     <div className="gd-yh">
-      <LoadNotice loading={loading} error={error} hasData loadingText="Loading your horses…" onRetry={retry} />
+      {crest ? null : <LoadNotice loading={loading} error={error} hasData loadingText="Loading your horses…" onRetry={retry} />}
       <div className="gd-yh-headbar">
         <p className="gd-yh-count">
           <strong>{all.length.toLocaleString("en-US")}</strong> {all.length === 1 ? "horse" : "horses"}
-          {shown.length > VISIBLE_CAP ? ` · showing ${VISIBLE_CAP}` : ""}
+          {shown.length > cap ? ` · showing ${cap}` : ""}
         </p>
         <Link to="/my-racing?tab=virtual">View all</Link>
         <button type="button" className="gd-link-btn" aria-expanded={!collapsed} onClick={toggleCollapsed}>
@@ -110,7 +121,7 @@ export default function YourHorsesPanel({
             </button>
           ))}
         </div>
-        {error && (
+        {error && !crest && (
           <span role="status">
             Couldn't refresh.{" "}
             <button type="button" className="gd-link-btn" onClick={retry}>
@@ -146,7 +157,13 @@ export default function YourHorsesPanel({
                     <button type="button" className="gd-yh-share" aria-label={`Share ${h.name}`} onClick={() => setShare(h)}>
                       <ShareGlyph />
                     </button>
-                    {next && <span className="gd-tag gd-tag-entered">Entered</span>}
+                    {next && hideEntry && nextWhere ? (
+                      <button type="button" className="gd-tag gd-tag-entered" aria-label={`Open ${h.name} entry`} onClick={() => onRace(nextWhere)}>
+                        Entered
+                      </button>
+                    ) : next ? (
+                      <span className="gd-tag gd-tag-entered">Entered</span>
+                    ) : null}
                     {isNew && finish && <span className="gd-tag gd-tag-new">New</span>}
                   </div>
                   <div className="gd-yh-lists">
@@ -156,7 +173,7 @@ export default function YourHorsesPanel({
                       </span>
                     ))}
                   </div>
-                  {next && (
+                  {next && !hideEntry && (
                     <p className="gd-yh-line">
                       <b>Next:</b>{" "}
                       {nextWhere ? (

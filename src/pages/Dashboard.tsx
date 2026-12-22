@@ -4,7 +4,7 @@ import useRacingOverview, { type RacingRecord } from "../components/landing/useR
 import { RecordDialog } from "../components/overview/RacingSections";
 import MyRacingPanel from "../components/overview/MyRacingPanel";
 import YourHorsesPanel from "../components/overview/YourHorsesPanel";
-import { useFormFavOverview } from "../components/overview/raceWatch";
+import { useFormFavOverview, useRaceWatch } from "../components/overview/raceWatch";
 import type { DashOpen } from "../components/overview/DashboardDialogs";
 import type { OverviewRace, OverviewResult, RaceWhere } from "../components/stayblz-data/formfavApi";
 import { clock, pct, regionName, savedRacingNote } from "../components/stayblz-data/formfavUi";
@@ -13,7 +13,8 @@ import "../components/stayblz-data/stayblz-data.css";
 import { dateLabel } from "../components/racing/format";
 import { GettingStarted, InviteShareCard, SinceLastVisit } from "../components/overview/GrowthCards";
 import TrackMenu from "../components/overview/TrackMenu";
-import { sectionOrder, SECTION_JUMP } from "../components/overview/dashboardProfile";
+import { personasFor, sectionOrder, SECTION_JUMP } from "../components/overview/dashboardProfile";
+import RolePulse from "../components/overview/RolePulse";
 import ClaimStandouts from "../components/overview/ClaimStandouts";
 import WorkoutPeek from "../components/overview/WorkoutPeek";
 import BreedingPeek from "../components/overview/BreedingPeek";
@@ -28,6 +29,7 @@ import LoadNotice from "../components/load/LoadNotice";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import "../components/overview/growth.css";
+import "../components/overview/dashboard-clean.css";
 import { RACE_HORSES_PATH } from "../components/virtual/api";
 import { fmtTime, zoneDateInput } from "../appTime";
 
@@ -100,6 +102,7 @@ const when = (r: OverviewRace) => [shortDay(r.date), clock(r.startTime)].filter(
 const placeName = (r: OverviewResult, n: number) => r.placings.find((p) => p.position === n);
 /** Entries & results show this many rows; "See all" opens Stayblz Data's meetings for the matching days. */
 const DESK_LIMIT = 10;
+const CLEAN_LIMIT = 3;
 const shiftDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** Today in Utah, YYYY-MM-DD. */
 const localToday = () => zoneDateInput();
@@ -107,16 +110,22 @@ const localToday = () => zoneDateInput();
 export default function Dashboard() {
   const { user } = useAuth();
   const flags = useFeatures();
+  const clean = flags.dashboardCleanup;
+  const deskLimit = clean ? CLEAN_LIMIT : DESK_LIMIT;
   const ai = useAiOptional();
+  const personas = useMemo(() => personasFor(user), [user]);
   const order = useMemo(() => sectionOrder(user), [user]);
   const visible = order.filter((id) => {
     if (id === "nominations") return flags.nominationsCalendar;
-    if (id === "ai-tools") return ai?.live === true;
+    if (id === "ai-tools") return !clean && ai?.live === true;
+    if (id === "breeding") return !clean || personas.includes("breeder");
+    if (id === "stakes") return !clean;
     return true;
   });
   const [version, setVersion] = useState(0);
   const [track, setTrack] = useState("");
   const race = useFormFavOverview(track, version);
+  const watch = useRaceWatch(version);
   const { data: notesData, error: notesError, refreshing: notesRefreshing, refresh: refreshNotes } = useRacingOverview();
   const [params, setParams] = useSearchParams();
   const query = (params.get("q") ?? "").trim().toLocaleLowerCase();
@@ -139,14 +148,25 @@ export default function Dashboard() {
   const peopleLeaders = (kind: "jockeys" | "trainers") => (data?.leaders[kind] ?? []).filter((p) => has(p.name));
   const inForm = (data?.inForm ?? []).filter((h) => has(h.name, h.trainer, h.jockey));
   const notes = (notesData?.sections.notes ?? []).filter((r) => has(r.name, r.category, r.summary));
+  const shown = clean && !notes.length ? visible.filter((id) => id !== "racing-notes") : visible;
   const featured = stakesUpcoming[0] ?? upcoming[0];
   // Meetings page: upcoming = today and the next 2 days; results = the last 7 days.
   const dayNow = data?.today ?? localToday();
+  const stageRaceKeys = new Set(
+    [featured, ...upcoming.filter((race) => !featured || `${race.code}${race.date}${race.slug}${race.raceNumber}` !== `${featured.code}${featured.date}${featured.slug}${featured.raceNumber}`).slice(0, 3)]
+      .filter(Boolean)
+      .map((race) => `${race!.code}${race!.date}${race!.slug}${race!.raceNumber}`),
+  );
+  const deskUpcoming = clean
+    ? upcoming.filter((race) => !stageRaceKeys.has(`${race.code}${race.date}${race.slug}${race.raceNumber}`))
+    : upcoming;
+  const deskMode: DeskView = clean && desk === "upcoming" && deskUpcoming.length === 0 && results.length > 0 ? "results" : desk;
+  const deskRows = deskMode === "upcoming" ? deskUpcoming : results;
+  const hideDesk = clean && !!data && upcoming.length > 0 && deskUpcoming.length === 0 && results.length === 0;
   const deskAll =
-    desk === "upcoming"
+    deskMode === "upcoming"
       ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}`
       : `/stayblz-data?from=${shiftDay(dayNow, -6)}&to=${dayNow}`;
-  const deskRows = desk === "upcoming" ? upcoming : results;
   const stakesAll =
     stakes === "upcoming"
       ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}`
@@ -156,7 +176,7 @@ export default function Dashboard() {
   const tableFoot = (rows: unknown[], noun: [string, string], all: string, label: string) =>
     rows.length > 0 && (
       <div className="gd-table-foot">
-        <span>{rows.length > DESK_LIMIT ? `Showing ${DESK_LIMIT} ${noun[1]}` : `${rows.length} ${rows.length === 1 ? noun[0] : noun[1]}`}</span>
+        <span>{rows.length > deskLimit ? `Showing ${deskLimit} ${noun[1]}` : `${rows.length} ${rows.length === 1 ? noun[0] : noun[1]}`}</span>
         <Link className="gd-see-all" to={all}>
           <span>{label}</span> <Arrow />
         </Link>
@@ -175,6 +195,8 @@ export default function Dashboard() {
           ? "Race data is still loading on the server. This can take a minute."
           : query
             ? "Nothing matches your search."
+            : clean && desk === "upcoming" && upcoming.length
+            ? "The next races are on the card above."
             : "No races are listed for this view. Open Entries & Results to see every meeting.";
   const openRace = (r: OverviewRace) => {
     const where = whereOfRace(r);
@@ -204,6 +226,20 @@ export default function Dashboard() {
   );
   const upcomingTable = (rows: OverviewRace[], label: string) => (
     <div className="gd-table" role="region" aria-label={label} tabIndex={0}>
+      {clean && rows.length ? (
+        <ul className="gd-race-cards">
+          {rows.map((r) => (
+            <li key={`${r.code}${r.date}${r.slug}${r.raceNumber}`}>
+              <button type="button" onClick={() => openRace(r)} disabled={r.raceNumber === null}>
+                <small>{when(r)}</small>
+                <strong>{r.raceName ?? `Race ${r.raceNumber ?? ""}`}</strong>
+                <span>{[r.track ?? r.slug, r.raceNumber ? `Race ${r.raceNumber}` : ""].filter(Boolean).join(" · ")}</span>
+                <RaceMoneyPills race={r} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {rows.length ? (
         <table className="ov-table">
           <thead>
@@ -237,6 +273,23 @@ export default function Dashboard() {
   );
   const resultsTable = (rows: OverviewResult[], label: string) => (
     <div className="gd-table" role="region" aria-label={label} tabIndex={0}>
+      {clean && rows.length ? (
+        <ul className="gd-race-cards">
+          {rows.map((r) => {
+            const win = placeName(r, 1);
+            return (
+              <li key={`${r.code}${r.date}${r.slug}${r.raceNumber}`}>
+                <button type="button" onClick={() => openRace(r)} disabled={r.raceNumber === null}>
+                  <small>{[shortDay(r.date), r.track ?? r.slug].filter(Boolean).join(" · ")}</small>
+                  <strong>{win?.name ?? r.raceName ?? `Race ${r.raceNumber ?? ""}`}</strong>
+                  <span>{r.raceName ?? `Race ${r.raceNumber ?? ""}`}</span>
+                  <RaceMoneyPills race={r} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       {rows.length ? (
         <table className="ov-table">
           <thead>
@@ -298,7 +351,7 @@ export default function Dashboard() {
             </thead>
             <tbody>
               {horses
-                ? horseLeaders.map((h, i) => (
+                ? (clean ? horseLeaders.slice(0, CLEAN_LIMIT) : horseLeaders).map((h, i) => (
                     <tr key={`${h.code}${h.name}`}>
                       <td>{String(i + 1).padStart(2, "0")}</td>
                       <th scope="row">
@@ -312,7 +365,7 @@ export default function Dashboard() {
                       <td>{pct(h.winRate)}</td>
                     </tr>
                   ))
-                : people.map((p, i) => (
+                : (clean ? people.slice(0, CLEAN_LIMIT) : people).map((p, i) => (
                     <tr key={p.name}>
                       <td>{String(i + 1).padStart(2, "0")}</td>
                       <th scope="row">
@@ -356,7 +409,7 @@ export default function Dashboard() {
   const trackOptions = data?.tracks ?? [];
 
   return (
-    <div className="gd">
+    <div className={`gd${clean ? " gd-clean" : ""}`}>
       <GettingStarted />
       <DashboardStage
         user={user}
@@ -367,7 +420,19 @@ export default function Dashboard() {
         aiLive={ai?.live === true}
         version={version}
         onRace={openRace}
+        compact={clean}
+        stakesHref={clean ? `/stayblz-data?from=${dayNow}&to=${shiftDay(dayNow, 2)}` : undefined}
       />
+      {clean ? (
+        <RolePulse
+          shownHorseKeys={(watch.data?.horses ?? []).slice(0, clean ? CLEAN_LIMIT : 6).map((horse) => horse.key)}
+          user={user}
+          overview={data}
+          horses={watch.data?.horses ?? []}
+          horsesLoading={watch.loading}
+          onRace={openRace}
+        />
+      ) : null}
 
       {/* ---------- Toolbar ---------- */}
       <div className="gd-toolbar gx-glass">
@@ -403,6 +468,7 @@ export default function Dashboard() {
       )}
 
       {/* ---------- Section jumps ---------- */}
+      {clean ? null : (
       <nav className="gd-jumps gx-glass" aria-label="Overview sections">
         {visible.map((id, index) => (
           <a href={`#${id}`} key={id}>
@@ -411,11 +477,12 @@ export default function Dashboard() {
           </a>
         ))}
       </nav>
+      )}
 
       <div className="gd-layout">
         <div className="gd-primary">
-          <SinceLastVisit />
-          {visible.map((id, index) => {
+          <SinceLastVisit hideShown={clean} />
+          {shown.map((id, index) => {
             const number = String(index + 1).padStart(2, "0");
             if (id === "your-horses")
               return (
@@ -427,25 +494,25 @@ export default function Dashboard() {
                   subtitle="Tracked in Virtual Stayblz and your own horses: who's entered and how they ran"
                   link="/my-racing?tab=virtual"
                 >
-                  <YourHorsesPanel version={version} query={query} onRace={(where) => setDialog({ kind: "race", where })} />
+                  <YourHorsesPanel version={version} query={query} cap={clean ? CLEAN_LIMIT : undefined} crest={clean} hideEntry={clean} onRace={(where) => setDialog({ kind: "race", where })} />
                 </Section>
               );
             if (id === "nominations")
               return (
                 <div key={id} id="nominations">
-                  <UpcomingCard />
+                  <UpcomingCard quiet={clean} />
                 </div>
               );
             if (id === "claim-game")
               return (
                 <Section key={id} id="claim-game" number={number} title="Claim Game" subtitle="Value standouts from today's claiming races" link="/claim-game">
-                  <ClaimStandouts />
+                  <ClaimStandouts crest={clean} />
                 </Section>
               );
             if (id === "workouts")
               return (
                 <Section key={id} id="workouts" number={number} title="Workouts" subtitle="Published morning work" link="/racing-records/workouts">
-                  <WorkoutPeek />
+                  <WorkoutPeek limit={clean ? CLEAN_LIMIT : 4} crest={clean} />
                 </Section>
               );
             if (id === "breeding")
@@ -467,7 +534,7 @@ export default function Dashboard() {
                 </Section>
               );
             if (id === "racing-desk")
-              return (
+              return hideDesk ? null : (
           <Section
             key={id}
             id="racing-desk"
@@ -476,6 +543,7 @@ export default function Dashboard() {
             subtitle="US & Canada race cards and results"
             link={deskAll}
           >
+            {clean ? null : (
             <div className="gd-racing-top">
               <div className="gd-feature">
                 <div className="gd-kicker">{featured?.stakes ? "Next stakes race" : "Next race"}</div>
@@ -520,14 +588,15 @@ export default function Dashboard() {
                 ))}
               </div>
             </div>
+            )}
             <div className="gd-panel-toolbar">
-              {seg<DeskView>(["upcoming", "results"], DESK_LABELS, desk, setDesk, "Entries and results view")}
-              <span>{desk === "upcoming" ? "Next races, soonest first" : "Latest results"}</span>
+              {seg<DeskView>(["upcoming", "results"], DESK_LABELS, deskMode, setDesk, "Entries and results view")}
+              <span>{deskMode === "upcoming" ? "Next races, soonest first" : "Latest results"}</span>
             </div>
-            {desk === "upcoming"
-              ? upcomingTable(upcoming.slice(0, DESK_LIMIT), "Upcoming races")
-              : resultsTable(results.slice(0, DESK_LIMIT), "Latest results")}
-            {desk === "upcoming"
+            {deskMode === "upcoming"
+              ? upcomingTable(deskUpcoming.slice(0, deskLimit), "Upcoming races")
+              : resultsTable(results.slice(0, deskLimit), "Latest results")}
+            {deskMode === "upcoming"
               ? tableFoot(deskRows, ["race", "next races"], deskAll, "See all entries")
               : tableFoot(deskRows, ["result", "latest results"], deskAll, "See all results")}
           </Section>
@@ -539,56 +608,90 @@ export default function Dashboard() {
               {seg<LeaderView>(["horses", "jockeys", "trainers"], LEADER_LABELS, leader, setLeader, "Leaderboard view")}
               <span>By wins · US &amp; Canada, last 30 days</span>
             </div>
-            {leaderTable()}
+            {clean ? (
+              <ol className="gd-form-list">
+                {(leader === "horses" ? horseLeaders : peopleLeaders(leader)).slice(0, CLEAN_LIMIT).map((row) => (
+                  <li key={"code" in row ? `${row.code}${row.name}` : row.name}>
+                    <button
+                      type="button"
+                      className="ov-text-button"
+                      onClick={() =>
+                        "code" in row
+                          ? setDialog({ kind: "horse", name: row.name, code: row.code })
+                          : setDialog({ kind: "stats", target: { kind: row.kind, name: row.name, summary: row } })
+                      }
+                    >
+                      {row.name}
+                    </button>
+                    <span>{"wins" in row ? `${row.wins} wins` : ""}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : leaderTable()}
           </Section>
               );
             if (id === "in-form")
               return (
           <Section key={id} id="in-form" number={number} title="In form" subtitle="Horses winning and placing most often" link="/stayblz-data?tab=horses">
             {inForm.length ? (
-              <>
-                <div className="gd-insights">
-                  {inForm.slice(0, 3).map((h, i) => (
-                    <button
-                      type="button"
-                      key={`${h.code}${h.name}`}
-                      className={`gd-insight${i === 0 ? " is-top" : ""}`}
-                      onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}
-                    >
-                      <span className="gd-insight-label">{i === 0 ? "Most in form" : `Rank ${i + 1}`}</span>
-                      <strong className="gd-insight-figure">
-                        {h.wins}
-                        <small>{h.wins === 1 ? "win" : "wins"} from {h.starts}</small>
-                      </strong>
-                      <span
-                        className="gd-meter"
-                        aria-hidden="true"
-                        style={{ ["--gd-fill" as string]: `${Math.max(8, Math.round(h.winRate * 100))}%` }}
-                      />
-                      <b>
-                        {h.name} <Arrow />
-                      </b>
-                      <span className="gd-insight-meta">
-                        Form {h.form || "—"} · {pct(h.winRate)} wins
+              clean ? (
+                <ol className="gd-form-list">
+                  {inForm.filter((h) => !horseLeaders.slice(0, CLEAN_LIMIT).some((leader) => leader.name === h.name)).slice(0, CLEAN_LIMIT).map((h) => (
+                    <li key={`${h.code}${h.name}`}>
+                      <button type="button" className="ov-text-button" onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}>
+                        {h.name}
+                      </button>
+                      <span>
+                        {h.wins} wins from {h.starts} · Form {h.form || "—"}
                       </span>
-                    </button>
+                    </li>
                   ))}
-                </div>
-                {inForm.length > 3 && (
-                  <ol className="gd-form-list" start={4}>
-                    {inForm.slice(3).map((h) => (
-                      <li key={`${h.code}${h.name}`}>
-                        <button type="button" className="ov-text-button" onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}>
-                          {h.name}
-                        </button>
-                        <span>
-                          {h.wins}–{h.starts} · Form {h.form || "—"}
+                </ol>
+              ) : (
+                <>
+                  <div className="gd-insights">
+                    {inForm.slice(0, 3).map((h, i) => (
+                      <button
+                        type="button"
+                        key={`${h.code}${h.name}`}
+                        className={`gd-insight${i === 0 ? " is-top" : ""}`}
+                        onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}
+                      >
+                        <span className="gd-insight-label">{i === 0 ? "Most in form" : `Rank ${i + 1}`}</span>
+                        <strong className="gd-insight-figure">
+                          {h.wins}
+                          <small>{h.wins === 1 ? "win" : "wins"} from {h.starts}</small>
+                        </strong>
+                        <span
+                          className="gd-meter"
+                          aria-hidden="true"
+                          style={{ ["--gd-fill" as string]: `${Math.max(8, Math.round(h.winRate * 100))}%` }}
+                        />
+                        <b>
+                          {h.name} <Arrow />
+                        </b>
+                        <span className="gd-insight-meta">
+                          Form {h.form || "—"} · {pct(h.winRate)} wins
                         </span>
-                      </li>
+                      </button>
                     ))}
-                  </ol>
-                )}
-              </>
+                  </div>
+                  {inForm.length > 3 && (
+                    <ol className="gd-form-list" start={4}>
+                      {inForm.slice(3).map((h) => (
+                        <li key={`${h.code}${h.name}`}>
+                          <button type="button" className="ov-text-button" onClick={() => setDialog({ kind: "horse", name: h.name, code: h.code })}>
+                            {h.name}
+                          </button>
+                          <span>
+                            {h.wins}–{h.starts} · Form {h.form || "—"}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </>
+              )
             ) : (
               <p className="gd-empty">{empty}</p>
             )}
@@ -600,30 +703,38 @@ export default function Dashboard() {
             if (id === "stakes")
               return (
           <Section key={id} id="stakes" number={number} title="Stakes" subtitle="Stakes and graded races" link={stakesAll}>
+            {clean ? (
+              <p className="gd-empty">
+                <Link className="gd-btn" to={stakesAll}>See all stakes</Link>
+              </p>
+            ) : (
+              <>
             <div className="gd-panel-toolbar">
               {seg<DeskView>(["upcoming", "results"], DESK_LABELS, stakes, setStakes, "Stakes view")}
             </div>
             {stakes === "upcoming"
-              ? upcomingTable(stakesUpcoming.slice(0, DESK_LIMIT), "Upcoming stakes races")
-              : resultsTable(stakesResults.slice(0, DESK_LIMIT), "Stakes results")}
+              ? upcomingTable(stakesUpcoming.slice(0, deskLimit), "Upcoming stakes races")
+              : resultsTable(stakesResults.slice(0, deskLimit), "Stakes results")}
             {stakes === "upcoming"
               ? tableFoot(stakesRows, ["stakes race", "next stakes races"], stakesAll, "See all stakes")
               : tableFoot(stakesRows, ["stakes result", "latest stakes results"], stakesAll, "See all stakes results")}
+              </>
+            )}
           </Section>
               );
             if (id === "my-racing")
               return (
           <div key={id} className="gd-legacy gx-glass">
-            <MyRacingPanel number={number} />
+            <MyRacingPanel number={number} compact={clean} />
           </div>
               );
             if (id === "racing-notes")
               return (
           <Section key={id} id="racing-notes" number={number} title="Racing news" subtitle="News and race updates" link="/racing-records/notes">
-            {notesError && notes.length > 0 && <LoadNotice loading={false} error={notesError} hasData loadingText="Loading racing news…" onRetry={refreshNotes} />}
+            {!clean && notesError && notes.length > 0 && <LoadNotice loading={false} error={notesError} hasData loadingText="Loading racing news…" onRetry={refreshNotes} />}
             {notes.length ? (
               <div className="gd-notes">
-                {notes.map((r) => (
+                {(clean ? notes.slice(0, CLEAN_LIMIT) : notes).map((r) => (
                   <button type="button" key={r.id} className="gd-note" onClick={() => setNote(r)}>
                     <span className="gd-chip">{r.category ?? "Racing note"}</span>
                     <h3>{r.name}</h3>
@@ -654,6 +765,7 @@ export default function Dashboard() {
 
         {/* ---------- Right rail ---------- */}
         <aside className="gd-rail" aria-label="Your racing tools">
+          {clean ? null : (
           <section className="gd-card gd-welcome gx-glass">
             <span className="gd-kicker">Your account</span>
             <h2>
@@ -669,9 +781,12 @@ export default function Dashboard() {
               Manage your account <Arrow />
             </Link>
           </section>
+          )}
 
           <InviteShareCard />
 
+          {clean ? null : (
+          <>
           <section className="gd-card gx-glass" aria-labelledby="gd-quick">
             <div className="gd-card-head">
               <h2 id="gd-quick">Quick links</h2>
@@ -765,6 +880,8 @@ export default function Dashboard() {
               <Link to="/my-racing?tab=alerts">Alert settings</Link>.
             </p>
           </section>
+          </>
+          )}
         </aside>
       </div>
 

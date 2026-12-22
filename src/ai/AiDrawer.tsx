@@ -100,6 +100,7 @@ export function AskStayblz() {
   const chatList = pathname === "/messages" || pathname === "/team-messages" || pathname.startsWith("/auctions/");
   const compact =
     chatList ||
+    pathname === "/dashboard" ||
     pathname === "/ai" ||
     pathname === "/claim-game" ||
     pathname.startsWith("/claim-game/") ||

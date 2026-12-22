@@ -61,6 +61,11 @@ export type FeatureFlags = {
   entriesAhead: boolean;
   /** Stored Stayblz Data Results archive. On only when /api/features sends resultsArchive true. A missing key stays off. */
   resultsArchive: boolean;
+  /**
+   * Cleaned dashboard with role charts. On unless /api/features sends dashboardCleanup false or "off".
+   * Preview and a missing key stay on so the layout can be rolled back without a backend change.
+   */
+  dashboardCleanup: boolean;
   /** Alert settings, deep-link prompts, and open tracking. On when /api/features says alertSettings, or VITE_FLAG_ALERT_SETTINGS is on. */
   alertSettings: boolean;
 };
@@ -99,6 +104,7 @@ const OFF: FeatureFlags = {
   claimGameTrackTrainers: false,
   entriesAhead: false,
   resultsArchive: false,
+  dashboardCleanup: true,
   alertSettings: false,
 };
 
@@ -168,6 +174,7 @@ function readFlags(body: unknown): FeatureFlags {
     source.NOMINATIONS_BULK_VERIFY === "on";
   next.nominationsHub = source.nominationsHub === true || source.FEATURE_NOMINATIONS_HUB === "on";
   next.nominationMail = source.nominationMail === true;
+  next.dashboardCleanup = !(source.dashboardCleanup === false || source.dashboardCleanup === "off");
   next.alertSettings = flagOn(source.alertSettings) || viteAlertSettingsOn();
   return next;
 }

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
 import LoadNotice from "../components/load/LoadNotice";
+import { useSilentRetry } from "../components/load/useSilentRetry";
 import { useTimedLoad } from "../components/load/useTimedLoad";
 import { nominationsApi, type ScheduleItem } from "./api";
 import { dedupeScheduleItems } from "./calendarDedupe";
@@ -15,7 +16,7 @@ function soonest(rows: ScheduleItem[]) {
 }
 
 /** The next few deadlines, on the overview and on My horses. Hidden when the flag is off. */
-export default function UpcomingCard() {
+export default function UpcomingCard({ quiet = false }: { quiet?: boolean }) {
   const flags = useFeatures();
   const load = useTimedLoad(
     flags.nominationsCalendar ? "overview-deadlines" : "",
@@ -23,8 +24,10 @@ export default function UpcomingCard() {
     [flags.nominationsCalendar],
   );
   const items = load.data;
+  useSilentRetry(quiet && !!load.error && !items, load.retry);
 
   if (!flags.nominationsCalendar) return null;
+  if (quiet && !items) return null;
 
   return (
     <section className="nom nom-upcoming gx-glass" aria-labelledby="nom-upcoming-title">
@@ -34,7 +37,7 @@ export default function UpcomingCard() {
           My schedule
         </Link>
       </div>
-      <LoadNotice loading={load.loading} error={load.error} hasData={!!items} loadingText="Loading deadlines…" onRetry={load.retry} />
+      {quiet ? null : <LoadNotice loading={load.loading} error={load.error} hasData={!!items} loadingText="Loading deadlines…" onRetry={load.retry} />}
       {items && items.length === 0 && !load.loading && !load.error ? (
         <>
           <p className="nom-lead">No nomination deadlines are listed for your horses yet. Open the shop to see published stakes.</p>
