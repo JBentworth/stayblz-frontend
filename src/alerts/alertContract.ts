@@ -27,10 +27,11 @@ export const DEFAULT_PREFS: AlertPrefs = {
   quietStart: 21,
   quietEnd: 7,
   dailyPushCap: 5,
-  liveRacing: false,
+  liveRacing: true,
 };
 
-export const PROMPT_GAP_MS = 7 * 24 * 60 * 60 * 1000;
+export const PROMPT_GAP_MS = 3 * 24 * 60 * 60 * 1000;
+const DEFAULTS_KEY = "stayblz.alerts.defaultsOn";
 const PROMPT_KEY = "stayblz.alerts.promptDismissedAt";
 const FIRST_SEEN_KEY = "stayblz.alerts.firstSeenAt";
 const FOLLOW_COUNT_KEY = "stayblz.alerts.followCount";
@@ -46,12 +47,38 @@ export function alertRefId(ref: string | null): string | null {
   return /^[0-9a-f-]{36}$/i.test(value) ? value : null;
 }
 
+export function pushPermissionDenied(): boolean {
+  try {
+    return typeof Notification !== "undefined" && Notification.permission === "denied";
+  } catch {
+    return false;
+  }
+}
+
 export function promptAllowed(now = Date.now()): boolean {
+  if (pushPermissionDenied()) return false;
   try {
     const at = Number(localStorage.getItem(PROMPT_KEY) ?? 0);
     return !at || now - at >= PROMPT_GAP_MS;
   } catch {
     return true;
+  }
+}
+
+/** First settings visit turns alert types and email on. Later visits keep the member's own choices. */
+export function alertDefaultsPending(): boolean {
+  try {
+    return localStorage.getItem(DEFAULTS_KEY) !== "1";
+  } catch {
+    return true;
+  }
+}
+
+export function rememberAlertDefaults() {
+  try {
+    localStorage.setItem(DEFAULTS_KEY, "1");
+  } catch {
+    /* The next visit can apply the defaults again. */
   }
 }
 

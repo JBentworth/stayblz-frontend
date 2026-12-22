@@ -8,11 +8,24 @@ import type { AlertLevel } from "../notifications/notifyApi";
 import {
   ALERT_CATEGORIES,
   DEFAULT_PREFS,
+  alertDefaultsPending,
+  pushPermissionDenied,
+  rememberAlertDefaults,
   type AlertCategoryKey,
   type AlertPrefs,
 } from "./alertContract";
+import { PROMPT_BENEFIT } from "./alertPrompt";
 import { alertsApi } from "./alertsApi";
 import "./alert-settings.css";
+
+function BellIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+    </svg>
+  );
+}
 
 const ZONES = ["America/Denver", "America/Los_Angeles", "America/Chicago", "America/New_York", "UTC"];
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -40,24 +53,41 @@ export default function AlertSettingsPage() {
   const [prefs, setPrefs] = useState<AlertPrefs | null>(null);
   const [levels, setLevels] = useState<Record<string, boolean>>({});
   const [localLevels, setLocalLevels] = useState<Record<string, boolean>>({});
-  const [emailOn, setEmailOn] = useState(false);
+  const [emailOn, setEmailOn] = useState(true);
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const askedPush = useRef(false);
+  const appliedDefaults = useRef(false);
 
   useEffect(() => {
     if (!flags.alertSettings) return;
     const controller = new AbortController();
     alertsApi
       .prefs(controller.signal)
-      .then((body) => setPrefs(body.prefs ?? DEFAULT_PREFS))
+      .then((body) => {
+        const next = body.prefs ?? DEFAULT_PREFS;
+        if (alertDefaultsPending() && next.liveRacing !== true) {
+          setPrefs({ ...next, liveRacing: true });
+          void alertsApi.savePrefs({ liveRacing: true }).catch(() => undefined);
+          return;
+        }
+        setPrefs(next);
+      })
       .catch(() => setPrefs(DEFAULT_PREFS));
     api
       .get<{ preferences?: { email_enabled?: boolean } }>("/api/my-racing/preferences", { signal: controller.signal })
-      .then((body) => setEmailOn(body.preferences?.email_enabled === true))
-      .catch(() => undefined);
+      .then((body) => {
+        const stored = body.preferences?.email_enabled;
+        if (alertDefaultsPending()) {
+          setEmailOn(true);
+          if (stored !== true) void api.patch("/api/my-racing/preferences", { email_enabled: true }).catch(() => undefined);
+          return;
+        }
+        setEmailOn(stored !== false);
+      })
+      .catch(() => setEmailOn(true));
     return () => controller.abort();
   }, [flags.alertSettings]);
 
@@ -65,10 +95,22 @@ export default function AlertSettingsPage() {
     const next: Record<string, boolean> = {};
     for (const category of ALERT_CATEGORIES) {
       const server = n.categories.find((item) => item.key === category.key);
-      next[category.key] = localLevels[category.key] ?? (category.key === "tv_live" ? prefs?.liveRacing === true : server ? server.level !== "off" : true);
+      const fallbackOn = alertDefaultsPending() || (category.key === "tv_live" ? prefs?.liveRacing !== false : !server || server.level !== "off");
+      next[category.key] = localLevels[category.key] ?? fallbackOn;
     }
     setLevels(next);
-  }, [n.categories, prefs?.liveRacing, localLevels]);
+    if (!appliedDefaults.current && alertDefaultsPending() && prefs && n.settings) {
+      appliedDefaults.current = true;
+      const onLevels = Object.fromEntries(ALERT_CATEGORIES.map((category) => [category.key, true]));
+      setLocalLevels((current) => ({ ...onLevels, ...current }));
+      const off = n.categories.filter((item) => item.level === "off").map((item) => item.key);
+      if (off.length) {
+        const categories = Object.fromEntries(off.map((key) => [key, "all" as const]));
+        void n.save({ categories }).catch(() => undefined);
+      }
+      rememberAlertDefaults();
+    }
+  }, [n, n.categories, n.settings, prefs, localLevels]);
 
   useEffect(() => {
     if (!features.ready || !flags.alertSettings || params.get("enable") !== "push" || askedPush.current) return;
@@ -162,11 +204,15 @@ export default function AlertSettingsPage() {
         <div className="as-hero-row">
           <div>
             <h2 id="as-push-hero">{n.pushState === "on" ? "Push alerts are on" : "Turn on push alerts"}</h2>
-            <p>{n.pushState === "on" ? "This device can get alerts even when Stayblz is closed." : "One tap asks this browser to allow alerts."}</p>
+            <p className="as-benefit">{n.pushState === "on" ? "This device can get alerts even when Stayblz is closed." : PROMPT_BENEFIT}</p>
+            {n.pushState !== "on" && (n.permission === "denied" || pushPermissionDenied()) && (
+              <p className="as-help">How to turn on alerts: open this browser’s site settings and allow notifications for Stayblz.</p>
+            )}
           </div>
-          {n.pushState === "on" ? <span className="as-chip">On</span> : (
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void togglePush(true)}>
-              Turn on push alerts
+          {n.pushState === "on" ? <span className="as-chip">On</span> : n.permission === "denied" || pushPermissionDenied() ? null : (
+            <button type="button" className="as-turnon" disabled={busy} onClick={() => void togglePush(true)}>
+              <BellIcon />
+              Turn on alerts
             </button>
           )}
         </div>

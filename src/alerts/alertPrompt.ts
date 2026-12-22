@@ -1,4 +1,4 @@
-export type PushPromptReason = "follow" | "first-follow" | "signup" | "getting-started" | "enable-push";
+export type PushPromptReason = "follow" | "first-follow" | "entry" | "signup" | "getting-started" | "enable-push";
 
 export interface PushPromptRequest {
   reason: PushPromptReason;
@@ -19,10 +19,12 @@ export function onPushPrompt(hear: (request: PushPromptRequest) => void) {
 }
 
 export function promptTitle(request: PushPromptRequest): string {
-  if ((request.reason === "follow" || request.reason === "first-follow") && request.horseName) {
+  if ((request.reason === "follow" || request.reason === "first-follow" || request.reason === "entry") && request.horseName) {
     return `Want an alert when ${request.horseName} runs?`;
   }
   if (request.reason === "signup") return "Turn on Stayblz alerts?";
   if (request.reason === "getting-started") return "Get these alerts on this device?";
   return "Turn on Stayblz alerts";
 }
+
+export const PROMPT_BENEFIT = "Know the second your horse is entered, scratched or wins.";

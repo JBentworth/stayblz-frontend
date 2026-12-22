@@ -17,6 +17,12 @@ async function mock(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem("stayblz.theme", "light");
     localStorage.setItem("stayblz.installNudge.shownAt", String(Date.now()));
+    let permission: NotificationPermission = "default";
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => permission });
+    Notification.requestPermission = async () => {
+      permission = "denied";
+      return permission;
+    };
   });
   await page.route("**/api/**", (route) => {
     const req = route.request();
@@ -38,9 +44,11 @@ async function mock(page: Page) {
     if (path === "/api/notifications/alerts") return route.fulfill({ json: { items: [], unread: 0 } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [], alertsUnread: 0 } });
     if (path === "/api/alerts/prefs") {
-      return route.fulfill({ json: { prefs: { timezone: "America/Denver", quietStart: 21, quietEnd: 7, dailyPushCap: 5, liveRacing: true } } });
+      if (req.method() === "POST") return route.fulfill({ json: { prefs: { timezone: "America/Denver", quietStart: 21, quietEnd: 7, dailyPushCap: 5, liveRacing: true } } });
+      return route.fulfill({ json: { prefs: { timezone: "America/Denver", quietStart: 21, quietEnd: 7, dailyPushCap: 5, liveRacing: false } } });
     }
     if (path === "/api/my-racing/preferences") return route.fulfill({ json: { preferences: { email_enabled: false } } });
+    if (path === "/api/my-racing/race-watch") return route.fulfill({ json: { horses: [], building: false, updatedAt: null } });
     if (path === "/api/alerts/events") {
       opened.push(req.postDataJSON());
       return route.fulfill({ json: { ok: true } });
@@ -74,17 +82,40 @@ test("alert settings shows category toggles, quiet hours, and a coming-soon phon
   await expect(page.getByText("Your week on Stayblz")).toBeVisible();
   await expect(page.getByLabel("Mobile number")).toBeDisabled();
   await expect(page.getByText("Phone verification is coming soon.")).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Live racing" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("switch", { name: "Email" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("button", { name: "Turn on alerts" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
-test("following a horse offers an alert prompt, and a declined push offers email", async ({ page }) => {
+test("following a horse offers an alert prompt, and one tap asks the browser", async ({ page }) => {
   await mock(page);
   await page.goto("/racing/horses/horse-1");
   await page.getByRole("button", { name: "Follow", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Want an alert when Daybreak runs?" })).toBeVisible();
-  await page.getByRole("button", { name: "Turn on push" }).click();
-  await expect(page.getByRole("button", { name: "Use email instead" })).toBeVisible();
+  await expect(page.getByText("Know the second your horse is entered, scratched or wins.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Maybe later" })).toBeVisible();
+  await page.getByRole("button", { name: "Turn on alerts" }).click();
+  await expect(page.getByRole("dialog", { name: "Want an alert when Daybreak runs?" })).toHaveCount(0);
+});
+
+test("Maybe later closes the prompt, and a denied permission does not ask again", async ({ page }) => {
+  await mock(page);
+  await page.goto("/racing/horses/horse-1");
+  await page.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Want an alert when Daybreak runs?" })).toBeVisible();
+  await page.getByRole("button", { name: "Maybe later" }).click();
+  await expect(page.getByRole("dialog", { name: "Want an alert when Daybreak runs?" })).toHaveCount(0);
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => "denied" });
+  });
+  await page.goto("/racing/horses/horse-1");
+  await page.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Want an alert when Daybreak runs?" })).toHaveCount(0);
+  await page.goto("/settings/notifications");
+  await expect(page.getByText("How to turn on alerts")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Turn on alerts" })).toHaveCount(0);
 });
 
 test("a live TV deep link opens Stayblz TV and records the alert open", async ({ page }) => {
