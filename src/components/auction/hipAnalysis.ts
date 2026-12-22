@@ -272,6 +272,14 @@ function confidenceLabel(value: unknown): string {
   return "";
 }
 
+function salePrice(value: unknown) {
+  const raw = text(value);
+  if (!raw) return "—";
+  if (/^\$/.test(raw) || /rna/i.test(raw)) return raw;
+  if (/^\d+(\.\d+)?$/.test(raw)) return `$${Math.round(Number(raw)).toLocaleString("en-US")}`;
+  return raw;
+}
+
 function saleRows(value: unknown): HipSaleHistoryRow[] {
   if (!Array.isArray(value)) return [];
   const rows: HipSaleHistoryRow[] = [];
@@ -287,7 +295,7 @@ function saleRows(value: unknown): HipSaleHistoryRow[] {
       relation: text(row.relation) || "family",
       sale: sale || "Sale not named",
       year: text(row.year),
-      price: rna ? "RNA" : text(row.price) || "—",
+      price: rna ? "RNA" : salePrice(row.price),
       sourced: row.sourced !== false,
     });
     if (rows.length >= 16) break;
