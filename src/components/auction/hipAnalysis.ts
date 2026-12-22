@@ -97,23 +97,62 @@ function stringList(value: unknown): string[] {
   return lines;
 }
 
-const FIRST_DAM_LABEL = /^(?:1st dam|first dam)\b/i;
-const SECOND_DAM_LABEL = /^(?:2nd dam|second dam)\b/i;
+const FIRST_DAM_LABELS = ["1st dam", "first dam"];
+const SECOND_DAM_LABELS = ["2nd dam", "second dam"];
+
+function damLabelAt(value: string, labels: string[]): string {
+  const lower = value.toLowerCase();
+  for (const label of labels) {
+    if (lower === label || lower.startsWith(`${label} `) || lower.startsWith(`${label}:`)) return label;
+  }
+  return "";
+}
+
+function dropRepeatedDamLabel(value: string, labels: string[]): string {
+  let text = value;
+  for (let i = 0; i < 4; i++) {
+    const label = damLabelAt(text, labels);
+    if (!label) return text;
+    let rest = text.slice(label.length).trim();
+    if (rest.startsWith(":")) rest = rest.slice(1).trim();
+    if (!damLabelAt(rest, labels)) return text;
+    text = rest;
+  }
+  return text;
+}
+
+function collapseSecondDamLabels(value: string): string {
+  let text = value;
+  for (const label of SECOND_DAM_LABELS) {
+    let from = 0;
+    while (from < text.length) {
+      const at = text.toLowerCase().indexOf(label, from);
+      if (at < 0) break;
+      const before = at === 0 ? " " : text.charAt(at - 1);
+      if (before !== " ") {
+        from = at + label.length;
+        continue;
+      }
+      const collapsed = dropRepeatedDamLabel(text.slice(at), SECOND_DAM_LABELS);
+      text = `${text.slice(0, at)}${collapsed}`;
+      from = at + label.length;
+    }
+  }
+  return text;
+}
 
 /** Drop a repeated dam label, including "1st dam: 1st dam BH INXS". */
 export function formatDamNotes(value: string): string {
-  let text = value.replace(/\s+/g, " ").trim();
+  const text = value.replace(/\s+/g, " ").trim();
   if (!text) return "";
-  text = text.replace(/^(?:(?:1st dam|first dam)\s*:?\s*)+(?=(?:1st dam|first dam)\b)/i, "");
-  text = text.replace(/\b(?:(?:2nd dam|second dam)\s*:?\s*)+(?=(?:2nd dam|second dam)\b)/gi, "");
-  return text.trim();
+  return collapseSecondDamLabels(dropRepeatedDamLabel(text, FIRST_DAM_LABELS)).trim();
 }
 
 function labeledDam(label: "1st dam" | "2nd dam", value: string): string {
   const body = formatDamNotes(value);
   if (!body) return "";
-  const already = label === "1st dam" ? FIRST_DAM_LABEL : SECOND_DAM_LABEL;
-  return already.test(body) ? body : `${label}: ${body}`;
+  const labels = label === "1st dam" ? FIRST_DAM_LABELS : SECOND_DAM_LABELS;
+  return damLabelAt(body, labels) ? body : `${label}: ${body}`;
 }
 
 function damsFromBag(bag: Record<string, unknown>): string {
