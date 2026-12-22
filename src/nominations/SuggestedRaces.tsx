@@ -4,6 +4,7 @@ import { horseFieldHref } from "../components/community/horseField";
 import { ApiError, nominationsApi, type Suggestion, type Suggestions } from "./api";
 import { suggestionReason } from "./format";
 import { LoadState, OfficialFormLink } from "./ui";
+import { announceChange } from "./PendingChanges";
 import "./nominations.css";
 
 function RaceOffer({
@@ -19,13 +20,19 @@ function RaceOffer({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [waiting, setWaiting] = useState(false);
 
   async function point() {
-    if (busy || pointed) return;
+    if (busy || pointed || waiting) return;
     setBusy(true);
     setError("");
     try {
-      await nominationsApi.setNomination(horseId, item.raceId, "nominated");
+      const saved = await nominationsApi.setNomination(horseId, item.raceId, "nominated");
+      if (saved.pending) {
+        setWaiting(true);
+        announceChange(horseId);
+        return;
+      }
       onPoint(item.raceId);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "That race couldn't be saved.");
@@ -58,6 +65,8 @@ function RaceOffer({
         item.formUrl ? <OfficialFormLink url={item.formUrl} /> : <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${item.raceId}`}>Open the race</Link>
       ) : pointed ? (
         <p className="nom-state is-paid">Pointed at this race</p>
+      ) : waiting ? (
+        <p className="nom-state" role="status">Waiting for another owner to accept</p>
       ) : (
         <button type="button" className="nom-btn nom-btn-glass" onClick={() => void point()} disabled={busy}>
           {busy ? "Saving…" : "Point to this race"}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api";
 import { useFeatures } from "../../features/flags";
-import { nominationsApi } from "../api";
+import { nominationsApi, type NominationStatus } from "../api";
 import { moneyCents } from "../format";
 import { createCheckPayment, digitalPrice, horsesForPay, loadKit, officialDocumentId, postKit } from "./api";
 import { FACT_LABELS, type CheckPayment, type PayKit } from "./contract";
@@ -14,6 +14,12 @@ type Step = "horse" | "review" | "sign" | "kit";
 const STEPS: Step[] = ["horse", "review", "sign", "kit"];
 
 type Choice = { id: string; name: string };
+
+/** Already a nomination: paying keeps it as it is (a late or supplemental one is never turned back into "nominated"). */
+const NOMINATED: NominationStatus[] = ["nominated", "late_nominated", "supplemented"];
+
+/** saved: on file. waiting: a co-owner's nomination waits for another owner. failed: not saved, with the reason. */
+type NominationState = { state: "saving" | "saved" | "waiting" | "failed"; message?: string; retry?: boolean };
 
 export default function PayFlow() {
   const { raceId = "" } = useParams();
@@ -35,12 +41,14 @@ export default function PayFlow() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [mailed, setMailed] = useState(false);
+  const [mailedWaiting, setMailedWaiting] = useState(false);
   const [digital, setDigital] = useState("");
   const [quote, setQuote] = useState<CheckPayment | null>(null);
   const [filledFormId, setFilledFormId] = useState<string | null>(null);
+  const [nomination, setNomination] = useState<NominationState | null>(null);
 
+  // Also loaded when the link names the horse, so Review can show its name and offer the others.
   useEffect(() => {
-    if (requestedHorse) return;
     let gone = false;
     setHorsesState("loading");
     setHorseError("");
@@ -48,9 +56,7 @@ export default function PayFlow() {
       if (gone) return;
       setChoices(list);
       setHorsesState("ready");
-      const named = list.find((horse) => horse.id === requestedHorse);
-      if (named) setHorseId(named.id);
-      if (list.length === 1) {
+      if (!requestedHorse && list.length === 1) {
         setHorseId(list[0].id);
         setStep("review");
       }
@@ -94,6 +100,7 @@ export default function PayFlow() {
   const shown = needle ? choices.filter((horse) => horse.name.toLowerCase().includes(needle)) : choices;
   const prefilled = kit ? kit.strategy !== "sheet" : true;
   const price = digitalPrice(quote, moneyCents);
+  const pickedName = choices.find((horse) => horse.id === horseId)?.name || kit?.facts.horseName || (horsesState === "loading" ? "Loading…" : "Name unavailable");
 
   async function finishSign() {
     if (!kit || !signature || busy) return;
@@ -105,6 +112,7 @@ export default function PayFlow() {
         documentId: kit.documentId,
         deadlineId: kit.deadlineId,
         signaturePng: signature,
+        facts,
       });
       setFilledFormId(saved.filledFormId);
       if (saved.cover) setKit({ ...kit, cover: saved.cover });
@@ -112,10 +120,42 @@ export default function PayFlow() {
       else downloadPdf(await buildCoverSheet(kit, facts, signature), "nomination-kit.pdf");
       setSignature(null);
       setStep("kit");
+      void saveNomination(kit.horseId, kit.raceId);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "The kit couldn't be saved.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  /**
+   * The kit is only a form. "Nominated!" shows once the nomination itself is on file, through the same save the horse
+   * page uses, so a co-owner on a horse that needs approval sends a request instead of saving.
+   */
+  async function saveNomination(horse: string, race: string) {
+    setNomination({ state: "saving" });
+    try {
+      const current = await nominationsApi.horseNominations(horse);
+      const row = current.nominations.find((item) => item.raceId === race);
+      if (row && NOMINATED.includes(row.status)) {
+        setNomination({ state: "saved" });
+        return;
+      }
+      if (row?.status === "ineligible") {
+        setNomination({
+          state: "failed",
+          message: "This horse is marked ineligible for this race, so it wasn't nominated. Change that on the horse's page if it's wrong.",
+        });
+        return;
+      }
+      const saved = await nominationsApi.setNomination(horse, race, "nominated");
+      if (saved.seedOnly) {
+        setNomination({ state: "failed", message: "This race is nominated on the official form only. Stayblz can't record it yet." });
+        return;
+      }
+      setNomination({ state: saved.pending ? "waiting" : "saved" });
+    } catch (reason) {
+      setNomination({ state: "failed", message: reason instanceof ApiError ? reason.message : "The nomination couldn't be saved.", retry: true });
     }
   }
 
@@ -131,11 +171,13 @@ export default function PayFlow() {
   }
 
   async function markMailed() {
-    if (!kit || busy) return;
+    if (!kit || busy || nomination?.state !== "saved") return;
     setBusy(true);
+    setError("");
     try {
-      await nominationsApi.markPaid(kit.horseId, kit.deadlineId);
-      setMailed(true);
+      const saved = await nominationsApi.markPaid(kit.horseId, kit.deadlineId, "mailed");
+      if (saved.pending) setMailedWaiting(true);
+      else setMailed(true);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "That status couldn't be saved.");
     } finally {
@@ -168,8 +210,16 @@ export default function PayFlow() {
         <p className="nom-kicker">Nominations</p>
         <h1>Pay</h1>
       </header>
+      {step === "review" ? (
+        <div className="nom-row-actions">
+          <p>Horse: <strong>{pickedName}</strong></p>
+          {choices.length > 1 ? (
+            <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setStep("horse")}>Change horse</button>
+          ) : null}
+        </div>
+      ) : null}
       {error ? <p className="nom-error" role="alert">{error}</p> : null}
-      {step !== "horse" && !kit ? <p className="nom-wait">Loading this payment…</p> : null}
+      {step !== "horse" && !kit && !error ? <p className="nom-wait">Loading this payment…</p> : null}
 
       {step === "horse" ? (
         <div className="nom-horse-step">
@@ -218,7 +268,12 @@ export default function PayFlow() {
                     type="button"
                     className={horse.id === horseId ? "nom-horse-card is-selected" : "nom-horse-card"}
                     aria-pressed={horse.id === horseId}
-                    onClick={() => { setHorseId(horse.id); setStep("review"); }}
+                    onClick={() => {
+                      // Another horse's form must not show, even briefly, under this name.
+                      if (horse.id !== horseId) setKit(null);
+                      setHorseId(horse.id);
+                      setStep("review");
+                    }}
                   >
                     {horse.name}
                   </button>
@@ -235,12 +290,12 @@ export default function PayFlow() {
           <h2>Looks right</h2>
           <p className="nom-meta">{kit.documentTitle}</p>
           {prefilled ? <FormPreview facts={facts} /> : (
-            <p className="nom-state">The form couldn't be filled in. Use the official form and the typed details below.</p>
+            <p className="nom-state">This form isn't set up for automatic filling yet. Your kit will have a page with the details below, so you can copy them onto the official form.</p>
           )}
           <div className="nom-form">
             {Object.entries(facts).map(([key, value]) => (
               <label key={key} className="nom-field"><span>{FACT_LABELS[key] ?? key}</span>
-                <input value={value} onChange={(event) => setFacts({ ...facts, [key]: event.target.value })} />
+                <input value={value} maxLength={90} onChange={(event) => setFacts({ ...facts, [key]: event.target.value })} />
               </label>
             ))}
           </div>
@@ -259,7 +314,10 @@ export default function PayFlow() {
           <h2>Sign</h2>
           <p className="nom-meta">Draw it here. It is used for this kit only and is not saved.</p>
           <SignaturePad onChange={setSignature} />
-          <button type="button" className="nom-btn" disabled={!signature || busy} onClick={() => void finishSign()}>Use this signature</button>
+          <div className="nom-choice">
+            <button type="button" className="nom-btn" disabled={!signature || busy} onClick={() => void finishSign()}>Use this signature</button>
+            <button type="button" className="nom-btn nom-btn-quiet" disabled={busy} onClick={() => { setSignature(null); setError(""); setStep("review"); }}>Back to Review</button>
+          </div>
         </div>
       ) : null}
 
@@ -281,15 +339,38 @@ export default function PayFlow() {
             ) : null}
           </div>
           <div className="nom-nominated gx-glass">
-            <p className="nom-kicker">Nominated!</p>
+            <p className="nom-kicker">{nomination?.state === "saved" ? "Nominated!" : "Kit ready"}</p>
             <h2>{facts.horseName || "Horse"}</h2>
             <p>{kit.cover.deadlineLabel || kit.documentTitle}</p>
-            <div className="nom-choice">
-              <button type="button" className="nom-btn" onClick={share}>Share</button>
-              <button type="button" className="nom-btn nom-btn-quiet" disabled={mailed || busy} onClick={() => void markMailed()}>
-                {mailed ? "Marked as mailed" : "Mark as mailed"}
-              </button>
-            </div>
+            {nomination?.state === "saving" || !nomination ? (
+              <p className="nom-state" role="status">Saving the nomination…</p>
+            ) : nomination.state === "waiting" ? (
+              <p className="nom-state is-waiting" role="status">
+                The nomination is waiting for another owner to accept. You can mark the kit as mailed once it's accepted.
+              </p>
+            ) : nomination.state === "failed" ? (
+              <div>
+                <p className="nom-error" role="alert">{nomination.message}</p>
+                {nomination.retry ? (
+                  <button type="button" className="nom-btn nom-btn-quiet" onClick={() => void saveNomination(kit.horseId, kit.raceId)}>
+                    Try saving the nomination again
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {nomination?.state === "saved" ? (
+              <div className="nom-choice">
+                <button type="button" className="nom-btn" onClick={share}>Share</button>
+                <button type="button" className="nom-btn nom-btn-quiet" disabled={mailed || mailedWaiting || busy} onClick={() => void markMailed()}>
+                  {mailed ? "Marked as mailed" : mailedWaiting ? "Waiting for another owner" : busy ? "Saving…" : "Mark as mailed"}
+                </button>
+              </div>
+            ) : null}
+            {mailedWaiting ? (
+              <p className="nom-state" role="status">
+                Sent to another owner for approval. It isn't saved until they accept.
+              </p>
+            ) : null}
           </div>
         </div>
       ) : null}

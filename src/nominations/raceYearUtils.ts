@@ -1,5 +1,5 @@
 import type { PaymentStatus } from "./api";
-import { isPaid, orderTimeline, type EventKind } from "./format";
+import { isPaid, isSettling, orderTimeline, type EventKind } from "./format";
 
 const POINTED = new Set(["nominated", "considering", "late_nominated", "supplemented"]);
 
@@ -57,6 +57,8 @@ export type RaceYearSummary = {
   paidCents: number;
   owedCents: number;
   allPaidUp: boolean;
+  /** A check for this year is in the mail: nothing owed, but not paid up yet either. */
+  mailed: boolean;
 };
 
 export function isPointed(status: string): boolean {
@@ -125,29 +127,33 @@ export function raceYearSummary(rows: RaceYearRow[], year: number, today: string
   const payments = inYear.filter(isMoneyRow);
   let paidCents = 0;
   let owedCents = 0;
+  // A mailed check is neither paid nor still owed.
+  const mailed = payments.some((row) => row.paymentStatus === "mailed");
   for (const row of payments) {
     if (row.amountCents == null) continue;
     if (row.paymentStatus && isPaid(row.paymentStatus)) paidCents += row.amountCents;
-    else owedCents += row.amountCents;
+    else if (row.paymentStatus !== "mailed") owedCents += row.amountCents;
   }
   const next =
     payments
-      .filter((row) => row.date >= today && !(row.paymentStatus && isPaid(row.paymentStatus)))
+      .filter((row) => row.date >= today && !(row.paymentStatus && isSettling(row.paymentStatus)))
       .sort((a, b) => a.date.localeCompare(b.date) || a.raceName.localeCompare(b.raceName))[0] ?? null;
   return {
     raceCount: new Set(inYear.map((row) => row.raceId)).size,
     next,
     paidCents,
     owedCents,
-    allPaidUp: inYear.length > 0 && owedCents === 0 && next === null,
+    allPaidUp: inYear.length > 0 && owedCents === 0 && next === null && !mailed,
+    mailed,
   };
 }
 
-export type PayTone = "paid" | "unpaid" | "missed" | "plain";
+export type PayTone = "paid" | "mailed" | "unpaid" | "missed" | "plain";
 
 export function payTone(row: RaceYearRow, today: string): PayTone {
   if (!isMoneyRow(row)) return "plain";
   if (row.paymentStatus && isPaid(row.paymentStatus)) return "paid";
+  if (row.paymentStatus === "mailed") return "mailed";
   if (row.date < today) return "missed";
   return "unpaid";
 }
@@ -177,7 +183,7 @@ export function raceYearMonths(rows: RaceYearRow[], year: number): { key: string
 
 export function nominationSortKey(deadlines: DeadlineLike[], today: string): { paidOff: boolean; next: string } {
   const payments = deadlines.filter((item) => (item.eventKind ?? "deadline") === "deadline" && item.paymentStatus !== "not_applicable");
-  const unpaid = payments.filter((item) => !isPaid(item.paymentStatus));
+  const unpaid = payments.filter((item) => !isSettling(item.paymentStatus));
   const upcoming = unpaid.map((item) => item.dueOn).filter((day): day is string => !!day && day >= today).sort();
   const any = unpaid.map((item) => item.dueOn).filter((day): day is string => !!day).sort();
   return {

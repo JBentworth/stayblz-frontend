@@ -10,7 +10,7 @@ export type CalItem = {
   title: string;
   detail: string;
   href?: string;
-  tone?: "paid" | "unpaid" | "passed";
+  tone?: "paid" | "mailed" | "unpaid" | "passed";
   kind?: EventKind;
   thumb?: string;
   source?: ScheduleItem;

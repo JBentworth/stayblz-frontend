@@ -193,7 +193,7 @@ export async function loadKit(raceId: string, horseId: string, documentId: strin
   }
 }
 
-export async function postKit(raceId: string, input: { horseId: string; documentId: string; deadlineId: string; signaturePng: string }): Promise<{ pdfBase64: string | null; filledFormId: string | null; cover: PayCover | null }> {
+export async function postKit(raceId: string, input: { horseId: string; documentId: string; deadlineId: string; signaturePng: string; facts: Record<string, string> }): Promise<{ pdfBase64: string | null; filledFormId: string | null; cover: PayCover | null }> {
   try {
     const body = await api.post<unknown>(`/api/nominations/races/${raceId}/kit`, input);
     const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
@@ -337,10 +337,7 @@ export async function templateFieldNames(templateId: string): Promise<string[]> 
   }
 }
 
-export async function verifyPayee(id: string): Promise<void> {
-  try {
-    await api.patch(`/api/admin/nominations/payees/${id}`, { status: "verified" });
-  } catch (error) {
-    if (!routeMissing(error)) throw error;
-  }
+/** Verified only with the official link and day it was checked. The server refuses it without them. */
+export async function verifyPayee(id: string, proof: { officialUrl: string; lastVerifiedOn: string }): Promise<void> {
+  await api.patch(`/api/admin/nominations/payees/${id}`, { status: "verified", officialUrl: proof.officialUrl, lastVerifiedOn: proof.lastVerifiedOn });
 }

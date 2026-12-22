@@ -154,7 +154,7 @@ test("the horse popup close control stays below the iPhone safe area, 44px, and 
   });
   expect(metrics.safeTop).toBeGreaterThanOrEqual(47);
   expect(metrics.top).toBeGreaterThanOrEqual(metrics.safeTop);
-  const closeSize = await close.evaluate((node) => ({ width: node.offsetWidth, height: node.offsetHeight }));
+  const closeSize = await close.evaluate((node: HTMLElement) => ({ width: node.offsetWidth, height: node.offsetHeight }));
   expect(closeSize.width).toBeGreaterThanOrEqual(44);
   expect(closeSize.height).toBeGreaterThanOrEqual(44);
 
@@ -193,7 +193,7 @@ for (const theme of ["light", "dark"] as const) {
       const close = dialog.getByRole("button", { name: "Close" });
       await expect(close).toBeVisible();
       await page.locator(".hp-modal").evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
-      const size = await close.evaluate((node) => ({ width: node.offsetWidth, height: node.offsetHeight }));
+      const size = await close.evaluate((node: HTMLElement) => ({ width: node.offsetWidth, height: node.offsetHeight }));
       expect(size.width).toBeGreaterThanOrEqual(44);
       expect(size.height).toBeGreaterThanOrEqual(44);
       await saveShot(page, `horse-popup-close-${width}-${theme}.png`);

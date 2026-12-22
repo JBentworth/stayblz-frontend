@@ -4,7 +4,7 @@ import { useFeatureGate, useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type ScheduleItem } from "./api";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
-import { dayLabel, horseLabel, inWindow, isPaid, moneyCents, todayIso } from "./format";
+import { dayLabel, horseLabel, inWindow, isPaid, isSettling, moneyCents, todayIso } from "./format";
 import { displayHorseName } from "./horseName";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { loadMonth, loadSchedule, peekSchedule } from "./scheduleCache";
@@ -61,7 +61,7 @@ type RaceRow = {
   label: string;
   dueOn: string | null;
   amountCents: number | null;
-  status: "nominated" | "paid";
+  status: "nominated" | "paid" | "mailed";
   eventKind: ScheduleItem["eventKind"];
   horseId: string;
   payeeName: string;
@@ -102,7 +102,7 @@ function legacyRedirect(params: URLSearchParams): URLSearchParams | null {
 
 function hasNomination(items: ScheduleItem[]): boolean {
   return items.some((item) => {
-    if (item.grouped) return item.pointed || item.eligibleHorses.some((horse) => horse.status === "nominated" || horse.status === "paid");
+    if (item.grouped) return item.pointed || item.eligibleHorses.some((horse) => horse.status === "nominated" || horse.status === "paid" || horse.status === "mailed");
     return Boolean(item.horseId) && item.paymentStatus !== "not_applicable";
   });
 }
@@ -159,7 +159,7 @@ function horseCards(items: ScheduleItem[]): HorseCardModel[] {
           payeeName: item.payeeName,
           paymentUrl: item.paymentUrl,
           howToPay: item.howToPay,
-          paymentStatus: horse.status === "paid" ? "paid" : "unpaid",
+          paymentStatus: horse.status === "paid" ? "paid" : horse.status === "mailed" ? "mailed" : "unpaid",
           payable: item.payable,
           closedLabel: item.closedLabel,
         };
@@ -181,7 +181,7 @@ function horseCards(items: ScheduleItem[]): HorseCardModel[] {
       label: item.label,
       dueOn: item.dueOn,
       amountCents: item.amountCents,
-      status: isPaid(item.paymentStatus) ? "paid" : "nominated",
+      status: isPaid(item.paymentStatus) ? "paid" : item.paymentStatus === "mailed" ? "mailed" : "nominated",
       eventKind: item.eventKind,
       horseId: item.horseId,
       payeeName: item.payeeName,
@@ -201,7 +201,7 @@ function horseCards(items: ScheduleItem[]): HorseCardModel[] {
 function matchesChip(row: RaceRow, chips: Set<string>): boolean {
   if (!chips.size) return row.eventKind === "deadline" || row.eventKind === "trial" || row.eventKind === "final";
   if (chips.has("soon") && row.dueOn && inWindow(row.dueOn, "week", row.status === "paid" ? "paid" : "unpaid")) return true;
-  if (chips.has("unpaid") && row.status !== "paid") return true;
+  if (chips.has("unpaid") && row.status === "nominated") return true;
   if (chips.has("trials") && row.eventKind === "trial") return true;
   if (chips.has("finals") && row.eventKind === "final") return true;
   return false;
@@ -348,7 +348,8 @@ export default function NominationsHub() {
       {!tab ? <NomSkeleton /> : null}
       {seen.has("shop") ? (
         <div id="nom-panel-shop" role="tabpanel" aria-labelledby="nom-tab-shop" hidden={tab !== "shop"}>
-          <Shop fits={fits} ready={schedule !== null || !params.get("horse") && params.get("fits") !== "1"} />
+          {/* Fit counts come with the race list; only a one-horse view (?horse=) waits for that horse's schedule. */}
+          <Shop fits={fits} ready={schedule !== null || !params.get("horse")} />
         </div>
       ) : null}
       {seen.has("mine") ? (
@@ -482,7 +483,7 @@ function RaceLine({ race, horseName }: { race: RaceRow; horseName: string }) {
         <div>
           <Link className="nom-link" to={`/nominations/races/${race.raceId}`}>{race.raceName}</Link>
           <p className="nom-pills">
-            <span className={`nom-pill is-${race.status}`}>{race.status === "paid" ? "Paid" : "Nominated"}</span>
+            <span className={`nom-pill is-${race.status}`}>{race.status === "paid" ? "Paid" : race.status === "mailed" ? "Mailed" : "Nominated"}</span>
             {due ? <span className="nom-pill">{due}</span> : null}
           </p>
           {race.deadlineId ? (
@@ -492,7 +493,7 @@ function RaceLine({ race, horseName }: { race: RaceRow; horseName: string }) {
           ) : null}
           {open && race.raceId ? <YourCopies horseId={race.horseId} raceId={race.raceId} horseName={horseName} /> : null}
           {open && race.deadlineId ? <DeadlineReminders horseId={race.horseId} deadlineId={race.deadlineId} autoOn /> : null}
-          {race.status !== "paid" && race.payable !== false && !race.closedLabel ? (
+          {race.status === "nominated" && race.payable !== false && !race.closedLabel ? (
             <PayActions
               raceId={race.raceId}
               horseId={race.horseId}
@@ -537,7 +538,7 @@ function CalendarPanel() {
     dueOn: item.dueOn as string,
     title: item.raceName,
     detail: [item.trackName, item.label].filter(Boolean).join(" · "),
-    tone: item.passed ? "passed" : isPaid(item.paymentStatus) ? "paid" : "unpaid",
+    tone: item.passed ? "passed" : isPaid(item.paymentStatus) ? "paid" : isSettling(item.paymentStatus) ? "mailed" : "unpaid",
     kind: item.eventKind,
     thumb: thumbForTrack(item.trackName),
     source: item,
@@ -579,6 +580,7 @@ function CalendarPanel() {
 
 function horseStatusLine(status: ScheduleItem["eligibleHorses"][number]["status"]): string {
   if (status === "paid") return "Paid";
+  if (status === "mailed") return "Mailed";
   if (status === "nominated") return "Nominated";
   return "eligible · not nominated";
 }
@@ -592,12 +594,12 @@ function HorseRows({ horses }: { horses: ScheduleItem["eligibleHorses"] }) {
   const rest = horses.length - shown.length;
   return (
     <div className="nom-horse-rows">
-      <p className="nom-meta">{horses.length} {horseStatusLine(usual as "eligible" | "nominated" | "paid")}</p>
+      <p className="nom-meta">{horses.length} {horseStatusLine(usual as "eligible" | "nominated" | "paid" | "mailed")}</p>
       <ul>
         {shown.map((horse) => (
           <li key={`${horse.id}-${horse.name}`}>
             <span className="nom-horse-name">{displayHorseName(horse.name, horse)}</span>
-            {horse.status !== usual ? <span className={`nom-pill is-${horse.status}`}>{horse.status === "paid" ? "Paid" : horse.status === "nominated" ? "Nominated" : "Eligible"}</span> : null}
+            {horse.status !== usual ? <span className={`nom-pill is-${horse.status}`}>{horse.status === "paid" ? "Paid" : horse.status === "mailed" ? "Mailed" : horse.status === "nominated" ? "Nominated" : "Eligible"}</span> : null}
           </li>
         ))}
       </ul>

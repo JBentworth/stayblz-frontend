@@ -34,7 +34,7 @@ export type ScheduleHorse = { id: string; name: string };
 export type HorseOnDeadline = {
   id: string;
   name: string;
-  status: "nominated" | "eligible" | "paid";
+  status: "nominated" | "eligible" | "paid" | "mailed";
   expectedFoal?: boolean;
   damName?: string;
   foalYear?: number | null;
@@ -140,6 +140,8 @@ export type RaceSummary = {
   trackSlug: string;
   regionIds: string[];
   regionSlugs: string[];
+  /** The next open deadline, chosen by the server. Empty when none is open. */
+  nextDeadlineId: string;
   nextDueOn: string | null;
   nextLabel: string;
   nextKind: string;
@@ -160,6 +162,8 @@ export type RaceSummary = {
   formUrl: string;
   officialPageUrl: string;
   seedOnly: boolean;
+  /** How many of the viewer's horses the server found eligible for this race (GET /races fitsHorseCount). */
+  fitsHorseCount: number;
   payable: boolean;
   closedLabel: string;
   distance: string;
@@ -365,14 +369,32 @@ export type BulkResult = {
 
 export type AdminTrack = { id: string; name: string; slug: string; state: string };
 
+/** Statuses generic race create and edit may send. "published" comes only from the race publish action. */
+export type RaceEditStatus = "draft" | "archived" | "cancelled";
+/** Statuses generic deadline create and edit may send. "published" comes only from the verify action. */
+export type DeadlineEditStatus = "draft" | "superseded" | "cancelled";
+/** Verification values generic deadline create and edit may send. "verified" comes only from the verify action. */
+export type DeadlineEditVerification = "unverified" | "disputed";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export type AdminRace = {
   id: string;
   name: string;
   year: number | null;
   grade: string;
   trackId: string;
+  /** Stored on the race. Empty when nobody has set it; a breed that only the seed file has is left out here. */
+  breed: string;
   status: string;
   formUrl: string;
+  sourceUrl: string;
+  sourceLabel: string;
+  lastVerifiedOn: string | null;
+  /** From the stakes seed file, not a database row: nothing can be published or edited for it here. */
+  seedOnly: boolean;
+  /** Columns shown from the seed file because the database row leaves them empty (for example source_url). */
+  seedFilled: string[];
 };
 export type AdminDeadline = {
   id: string;
@@ -385,6 +407,40 @@ export type AdminDeadline = {
   status: string;
   verification: string;
   formUrl: string;
+  sourceUrl: string;
+  sourceLabel: string;
+  lastVerifiedOn: string | null;
+  /** A deadline of a stakes-seed race, not a database row: it can't be verified here. */
+  seedOnly: boolean;
+};
+/** Proof an admin gives when verifying a deadline or publishing a race. */
+export type OfficialProof = { officialUrl: string; lastVerifiedOn: string; sourceLabel: string };
+/** One row of the nominations change log, newest first. */
+export type ChangeLogRow = {
+  id: string;
+  entity: string;
+  entityId: string;
+  changedBy: string;
+  changedAt: string;
+  reason: string;
+  name: string;
+  /** Columns whose value differs between before and after (bookkeeping columns left out). Empty for a create or delete. */
+  fields: string[];
+};
+/** An earlier bulk verify batch, for exact-batch undo. */
+export type VerifyBatch = {
+  id: string;
+  scope: string;
+  createdAt: string;
+  undoneAt: string | null;
+  counts: { races: number; deadlines: number; documents: number };
+};
+/** What an undo did, or would do as a dry run. */
+export type UndoResult = {
+  dryRun: boolean;
+  alreadyUndone: boolean;
+  counts: { races: number; deadlines: number; documents: number };
+  skipped: { entity: string; id: string; reason: string }[];
 };
 export type AdminPayee = {
   id: string;
@@ -428,6 +484,57 @@ const NOMINATION_STATUS = new Set<NominationStatus>([
   "withdrawn",
   "ineligible",
 ]);
+
+/** A co-owner's change waiting for another owner (horses with require_approval on). */
+export type PendingChange = {
+  id: string;
+  raceId: string;
+  raceName: string;
+  raceYear: number | null;
+  deadlineId: string | null;
+  deadlineLabel: string;
+  dueOn: string | null;
+  kind: "nomination" | "payment";
+  status: string;
+  proposedBy: string;
+  mine: boolean;
+  canAccept: boolean;
+  createdAt: string;
+};
+
+/** A save that waits for another owner answers 202 with pending: true and changes nothing yet. */
+/** seedOnly: the race is only in the seed file, so nothing was saved (the server answers 200 with the official form). */
+export type SaveResult = { pending: boolean; seedOnly: boolean };
+
+/** Fired after any member write that can change My Schedule. scheduleCache.ts listens; api.ts can't import it (cycle). */
+export const NOMINATIONS_CHANGED = "stayblz:nominations-changed";
+
+function saveResult(body: unknown): SaveResult {
+  const raw = bag(body);
+  const result = { pending: raw.pending === true, seedOnly: raw.seedOnly === true || raw.seed_only === true };
+  if (!result.seedOnly && typeof window !== "undefined") window.dispatchEvent(new Event(NOMINATIONS_CHANGED));
+  return result;
+}
+
+function pendingChange(item: unknown): PendingChange {
+  const row = bag(item);
+  const by = bag(row.proposedBy);
+  return {
+    id: str(row.id),
+    raceId: str(row.raceId),
+    raceName: str(row.raceName) || "This race",
+    raceYear: num(row.raceYear),
+    deadlineId: str(row.deadlineId) || null,
+    deadlineLabel: str(row.deadlineLabel),
+    dueOn: str(row.dueOn) || null,
+    kind: row.kind === "payment" ? "payment" : "nomination",
+    status: str(bag(row.payload).status),
+    proposedBy: str(by.name) || "A co-owner",
+    mine: row.mine === true,
+    canAccept: row.canAccept === true,
+    createdAt: str(row.createdAt),
+  };
+}
 
 function bag(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -613,7 +720,7 @@ function scheduleItem(value: unknown): ScheduleItem {
     horseCount: num(pick(raw, ["count"])) ?? list(pick(raw, ["eligibleHorses", "eligible_horses"])).length,
     pointed: raw.pointed === true || list(pick(raw, ["eligibleHorses", "eligible_horses"])).some((item) => {
       const status = str(pick(bag(item), ["status", "nominationStatus", "nomination_status"])).toLowerCase();
-      return status === "nominated" || status === "paid" || status === "late_nominated" || status === "supplemented";
+      return status === "nominated" || status === "paid" || status === "mailed" || status === "late_nominated" || status === "supplemented";
     }),
     documentCount: num(pick(raw, ["documentCount", "document_count"])),
   };
@@ -626,15 +733,17 @@ function horseMark(value: unknown): HorseOnDeadline | null {
   if (!id) return null;
   const status = str(pick(raw, ["status", "nominationStatus", "nomination_status"])).toLowerCase();
   const paid = status === "paid" || status === "confirmed" || raw.paid === true;
+  const mailed = !paid && status === "mailed";
   const nominated =
     paid ||
+    mailed ||
     status === "nominated" ||
     status === "late_nominated" ||
     status === "considering" ||
     status === "supplemented" ||
     raw.nominated === true ||
     raw.pointed === true;
-  const mark = paid ? "paid" : nominated ? "nominated" : "eligible";
+  const mark = paid ? "paid" : mailed ? "mailed" : nominated ? "nominated" : "eligible";
   const foalYear = num(pick(raw, ["foalYear", "foal_year"]));
   const expectedFoal = raw.expectedFoal === true || raw.expected_foal === true;
   const damName = str(pick(raw, ["damName", "dam_name", "dam"]));
@@ -786,6 +895,7 @@ function raceSummary(value: unknown): RaceSummary {
     trackSlug: str(track.slug),
     regionIds: regionIds.length ? regionIds : regionRows.map((item) => str(item.id)).filter(Boolean),
     regionSlugs,
+    nextDeadlineId: str(next.id),
     nextDueOn: str(pick(raw, ["nextDueOn", "next_due_on"])) || str(pick(next, ["dueOn", "due_on"])) || deadlines.find((item) => item.dueOn)?.dueOn || null,
     nextLabel: str(pick(raw, ["nextLabel", "next_label"])) || str(next.label) || deadlines[0]?.label || "",
     nextKind: str(next.kind),
@@ -804,6 +914,7 @@ function raceSummary(value: unknown): RaceSummary {
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
     officialPageUrl: httpUrl(str(pick(raw, ["officialPageUrl", "official_page_url"]))),
     seedOnly: raw.seedOnly === true || raw.seed_only === true,
+    fitsHorseCount: Math.max(0, num(pick(raw, ["fitsHorseCount", "fits_horse_count"])) ?? 0),
     payable: raw.payable !== false,
     closedLabel: str(raw.closedLabel),
     distance: str(raw.distance),
@@ -1103,11 +1214,24 @@ export const nominationsApi = {
   horseNominations: (horseId: string) =>
     api.get<unknown>(`/api/nominations/horses/${horseId}/nominations`).then(horseNominations),
 
+  /** pending: true when a co-owner's change waits for another owner. Nothing is saved yet. */
   setNomination: (horseId: string, raceId: string, status: NominationStatus) =>
-    api.put<unknown>(`/api/nominations/horses/${horseId}/nominations/${raceId}`, { status }),
+    api.put<unknown>(`/api/nominations/horses/${horseId}/nominations/${raceId}`, { status }).then(saveResult),
 
-  markPaid: (horseId: string, deadlineId: string) =>
-    api.put<unknown>(`/api/nominations/horses/${horseId}/payments/${deadlineId}`, { status: "paid" }),
+  /** pending: true when a co-owner's change waits for another owner. Nothing is saved yet. */
+  markPaid: (horseId: string, deadlineId: string, status: "paid" | "mailed" = "paid") =>
+    api.put<unknown>(`/api/nominations/horses/${horseId}/payments/${deadlineId}`, { status }).then(saveResult),
+
+  /** Pending co-owner changes on a horse. Owners only: a trainer gets 403. */
+  horseChanges: (horseId: string) =>
+    api.get<unknown>(`/api/nominations/horses/${horseId}/changes`).then((body) => rows(body, ["changes"]).map(pendingChange)),
+
+  /** Accept (another owner) or decline (another owner, or the proposer withdrawing it). */
+  answerChange: (horseId: string, changeId: string, accept: boolean) =>
+    api.post<unknown>(`/api/nominations/horses/${horseId}/changes/${changeId}/${accept ? "accept" : "decline"}`, {}).then((body) => {
+      if (accept && typeof window !== "undefined") window.dispatchEvent(new Event(NOMINATIONS_CHANGED));
+      return body;
+    }),
 
   regions: () =>
     api.get<unknown>("/api/nominations/regions").then((body) =>
@@ -1279,11 +1403,16 @@ export const nominationsApi = {
   },
   adminTracks: () => api.get<unknown>("/api/admin/nominations/tracks").then((body) => rows(body, ["tracks", "items"]).map(adminTrack)),
   drafts: () => api.get<unknown>("/api/admin/nominations/drafts").then(draftReport),
-  verifyBulk: (input: { scope: "all_drafts"; dryRun: boolean }) =>
-    api.post<unknown>("/api/admin/nominations/verify-bulk", input).then(bulkResult),
-  unverifyBulk: (input: { scope: "all_drafts"; dryRun: boolean }) =>
-    api.post<unknown>("/api/admin/nominations/unverify-bulk", input).then(bulkResult),
-  saveRace: (input: Partial<AdminRace> & { name: string }, id?: string) =>
+  /** Dry run only. The server refuses a real bulk verify (409 bulk_verify_disabled), so the type only allows dryRun: true. */
+  verifyBulk: (input: { scope: "all_drafts"; dryRun: true }) =>
+    api.post<unknown>("/api/admin/nominations/verify-bulk", { scope: input.scope, dryRun: true }).then(bulkResult),
+  /** Undo one earlier bulk batch by its exact id (the batch list in Review drafts). Rows changed since are skipped. */
+  unverifyBulk: (input: { batchId: string; dryRun: boolean }) =>
+    UUID.test(input.batchId)
+      ? api.post<unknown>("/api/admin/nominations/unverify-bulk", { batchId: input.batchId, dryRun: input.dryRun }).then(undoResult)
+      : Promise.reject(new ApiError(400, "Choose the exact batch to undo.", "invalid")),
+  /** Generic save makes drafts only. Publishing goes through the race publish action (Races, Publish). */
+  saveRace: (input: Omit<Partial<AdminRace>, "status"> & { name: string; status?: RaceEditStatus }, id?: string) =>
     id
       ? api.patch<unknown>(`/api/admin/nominations/races/${id}`, input)
       : api.post<unknown>("/api/admin/nominations/races", input),
@@ -1292,13 +1421,22 @@ export const nominationsApi = {
     api
       .get<unknown>(`/api/admin/nominations/deadlines${raceId ? `?raceId=${encodeURIComponent(raceId)}` : ""}`)
       .then((body) => rows(body, ["deadlines", "items"]).map(adminDeadline)),
-  saveDeadline: (input: Partial<AdminDeadline> & { raceId: string; label: string }, id?: string) =>
+  /** Generic save can't verify or publish. That goes through the deadline verify action (or staging verify). */
+  saveDeadline: (
+    input: Omit<Partial<AdminDeadline>, "status" | "verification"> & {
+      raceId: string;
+      label: string;
+      status?: DeadlineEditStatus;
+      verification?: DeadlineEditVerification;
+    },
+    id?: string,
+  ) =>
     id
       ? api.patch<unknown>(`/api/admin/nominations/deadlines/${id}`, input)
       : api.post<unknown>("/api/admin/nominations/deadlines", input),
 
   adminPayees: () => api.get<unknown>("/api/admin/nominations/payees").then((body) => rows(body, ["payees", "items"]).map(adminPayee)),
-  savePayee: (input: Partial<AdminPayee> & { name: string }, id?: string) =>
+  savePayee: (input: Partial<AdminPayee> & { name: string; officialUrl?: string; lastVerifiedOn?: string }, id?: string) =>
     id
       ? api.patch<unknown>(`/api/admin/nominations/payees/${id}`, input)
       : api.post<unknown>("/api/admin/nominations/payees", input),
@@ -1313,8 +1451,27 @@ export const nominationsApi = {
 
   staging: () => api.get<unknown>("/api/admin/nominations/staging").then(stagingList),
 
+  /** Verify one stored deadline against its official source. publish: true also shows it to members. */
+  verifyDeadline: (id: string, proof: OfficialProof, publish: boolean) =>
+    api.post<unknown>(`/api/admin/nominations/deadlines/${id}/verify`, { ...proof, publish }),
+
+  /** Publish a race: needs its own official link and date, its breed, and a verified, published deadline. */
+  publishRace: (id: string, proof: OfficialProof & { eligibilityBreed: string }) => api.post<unknown>(`/api/admin/nominations/races/${id}/publish`, proof),
+
+  /** Take a published race offline (back to draft). Its deadlines keep their verification. */
+  unpublishRace: (id: string, reason: string) => api.post<unknown>(`/api/admin/nominations/races/${id}/unpublish`, { reason }),
+
+  /** The nominations change log, newest first (at most 100 rows). */
+  changeLog: (entity = "") =>
+    api
+      .get<unknown>(`/api/admin/nominations/changes${entity ? `?entity=${encodeURIComponent(entity)}` : ""}`)
+      .then((body) => rows(body, ["changes"]).map(changeLogRow)),
+
+  /** Recent bulk verify batches, newest first. Behind NOMINATIONS_BULK_VERIFY. */
+  verifyBatches: () => api.get<unknown>("/api/admin/nominations/verify-batches").then((body) => rows(body, ["batches"]).map(verifyBatch)),
+
   verifyStaging: (id: string, input: { officialUrl: string; lastVerifiedOn: string; sourceLabel: string }) =>
-    api.post<{ deadline?: { raceId?: string; race_id?: string }; raceId?: string; published?: boolean }>(
+    api.post<{ deadline?: { raceId?: string; race_id?: string }; raceId?: string; published?: boolean; publishProblem?: string | null }>(
       `/api/admin/nominations/staging/${id}/verify`,
       { ...input, publish: true },
     ),
@@ -1509,14 +1666,21 @@ function adminTrack(value: unknown): AdminTrack {
 
 function adminRace(value: unknown): AdminRace {
   const raw = bag(value);
+  const seedFilled = Array.isArray(raw.seedFilled) ? raw.seedFilled.filter((item): item is string => typeof item === "string") : [];
   return {
     id: str(raw.id),
     name: str(raw.name),
     year: num(raw.year),
     grade: str(raw.grade),
     trackId: str(pick(raw, ["trackId", "track_id"])),
+    breed: seedFilled.includes("eligibility_breed") ? "" : str(raw.eligibilityBreed),
     status: str(raw.status) || "draft",
     formUrl: str(pick(raw, ["formUrl", "form_url"])),
+    sourceUrl: str(pick(raw, ["sourceUrl", "source_url"])),
+    sourceLabel: str(pick(raw, ["sourceLabel", "source_label"])),
+    lastVerifiedOn: str(pick(raw, ["lastVerifiedOn", "last_verified_on"])).slice(0, 10) || null,
+    seedOnly: raw.seedOnly === true,
+    seedFilled,
   };
 }
 function adminDeadline(value: unknown): AdminDeadline {
@@ -1532,6 +1696,59 @@ function adminDeadline(value: unknown): AdminDeadline {
     status: str(raw.status) || "draft",
     verification: str(raw.verification) || "unverified",
     formUrl: str(pick(raw, ["formUrl", "form_url"])),
+    sourceUrl: str(pick(raw, ["sourceUrl", "source_url"])),
+    sourceLabel: str(pick(raw, ["sourceLabel", "source_label"])),
+    lastVerifiedOn: str(pick(raw, ["lastVerifiedOn", "last_verified_on"])).slice(0, 10) || null,
+    seedOnly: raw.seedOnly === true,
+  };
+}
+function countsOf(value: unknown) {
+  const raw = bag(value);
+  return { races: num(raw.races) ?? 0, deadlines: num(raw.deadlines) ?? 0, documents: num(raw.documents) ?? 0 };
+}
+function changeLogRow(value: unknown): ChangeLogRow {
+  const raw = bag(value);
+  const after = bag(raw.after);
+  const before = bag(raw.before);
+  return {
+    id: str(raw.id),
+    entity: str(raw.entity),
+    entityId: str(raw.entityId),
+    changedBy: str(raw.changedBy),
+    changedAt: str(raw.changedAt),
+    reason: str(raw.reason),
+    name: str(after.name) || str(after.label) || str(before.name) || str(before.label),
+    fields: changedFields(before, after),
+  };
+}
+
+const LOG_NOISE = new Set(["id", "created_at", "created_by", "updated_at", "verified_at", "verified_by"]);
+function changedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
+  if (!Object.keys(before).length || !Object.keys(after).length) return [];
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((key) => !LOG_NOISE.has(key) && JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
+    .sort();
+}
+function verifyBatch(value: unknown): VerifyBatch {
+  const raw = bag(value);
+  return {
+    id: str(raw.id),
+    scope: str(raw.scope),
+    createdAt: str(raw.createdAt),
+    undoneAt: str(raw.undoneAt) || null,
+    counts: countsOf(raw.counts),
+  };
+}
+function undoResult(body: unknown): UndoResult {
+  const raw = bag(body);
+  return {
+    dryRun: raw.dryRun === true,
+    alreadyUndone: raw.alreadyUndone === true,
+    counts: countsOf(raw.counts),
+    skipped: list(raw.skipped).map((item) => {
+      const row = bag(item);
+      return { entity: str(row.entity), id: str(row.id), reason: str(row.reason) };
+    }),
   };
 }
 function adminPayee(value: unknown): AdminPayee {

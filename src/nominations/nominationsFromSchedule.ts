@@ -16,6 +16,7 @@ export function nominationsFromSchedule(horseId: string, schedule: ScheduleItem[
     const nominated =
       mark?.status === "nominated" ||
       mark?.status === "paid" ||
+      mark?.status === "mailed" ||
       (!item.grouped && item.horseId === horseId && item.paymentStatus !== "not_applicable") ||
       (item.pointed && (!mark || mark.status !== "eligible") && (!item.horseId || item.horseId === horseId));
     if (!nominated) continue;
@@ -46,7 +47,12 @@ export function nominationsFromSchedule(horseId: string, schedule: ScheduleItem[
             sourceUrl: "",
             lastVerifiedOn: null,
             sourceLine: "",
-            paymentStatus: mark?.status === "paid" || isPaid(item.paymentStatus) ? "paid" : "unpaid",
+            paymentStatus:
+              mark?.status === "paid" || isPaid(item.paymentStatus)
+                ? "paid"
+                : mark?.status === "mailed" || item.paymentStatus === "mailed"
+                  ? "mailed"
+                  : "unpaid",
           }]
         : [],
     });

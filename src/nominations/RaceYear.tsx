@@ -68,6 +68,8 @@ export default function RaceYear({
               />
               )}
             </>
+          ) : summary.mailed ? (
+            <strong className="is-mailed">Check in the mail</strong>
           ) : (
             <strong>No payment coming up</strong>
           )}
@@ -78,8 +80,8 @@ export default function RaceYear({
         </article>
         <article className="nom-year-stat gx-glass">
           <p>Still owed</p>
-          <strong className={summary.owedCents > 0 ? "is-owed" : "is-paid"}>
-            {summary.owedCents > 0 ? moneyCents(summary.owedCents) : "All paid up"}
+          <strong className={summary.owedCents > 0 ? "is-owed" : summary.mailed ? "is-mailed" : "is-paid"}>
+            {summary.owedCents > 0 ? moneyCents(summary.owedCents) : summary.mailed ? "Check in the mail" : "All paid up"}
           </strong>
         </article>
       </div>
@@ -98,7 +100,7 @@ export default function RaceYear({
                       <span className={`nom-badge is-${eventGroup(row.kind)}`}>{eventLabel(row.kind)}</span>
                       {tone !== "plain" ? (
                         <span className="nom-year-pay">
-                          <span className={`nom-year-status is-${tone}`}>{tone === "paid" ? "Paid" : tone === "missed" ? "Missed" : "Due"}</span>
+                          <span className={`nom-year-status is-${tone}`}>{tone === "paid" ? "Paid" : tone === "mailed" ? "Mailed" : tone === "missed" ? "Missed" : "Due"}</span>
                           {row.amountCents != null ? <span className="nom-year-amount">{moneyCents(row.amountCents)}</span> : null}
                         </span>
                       ) : null}

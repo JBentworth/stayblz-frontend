@@ -491,6 +491,47 @@ test("admin screens and an empty schedule", async ({ page }) => {
   await shot(page, "nominations-empty-1280");
 });
 
+test("staging verify says published only when the server confirms it, and shows the server's reasons", async ({ page }) => {
+  await ready(page);
+  await install(page, { role: "admin" });
+  const answers = [
+    { status: 400, json: { error: "Last verified can't be in the future.", code: "invalid" } },
+    { status: 200, json: { deadline: { id: "d-year" }, raceId: RACE, published: false, publishProblem: "A cancelled race can't be published." } },
+    { status: 200, json: { deadline: { id: "d-year" }, raceId: RACE, published: true, publishProblem: null } },
+  ];
+  const bodies: Record<string, unknown>[] = [];
+  await page.route("**/api/admin/nominations/staging/stage-1/verify", async (route) => {
+    bodies.push(route.request().postDataJSON() as Record<string, unknown>);
+    const answer = answers[Math.min(bodies.length - 1, answers.length - 1)];
+    return route.fulfill({ status: answer.status, json: answer.json });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/nominations?section=verify");
+  const panel = page.locator(".nom-admin").filter({ hasText: "Preview Cup sustaining lead" });
+  const submit = async () => {
+    await panel.getByRole("button", { name: "Verify", exact: true }).click();
+    await panel.getByLabel("Official form URL").fill("https://example.com/forms/preview-cup.pdf");
+    await panel.getByLabel("Last verified").fill("2026-12-01");
+    await panel.getByRole("button", { name: "Verify and publish" }).click();
+  };
+
+  await submit();
+  await expect(panel.getByRole("alert")).toHaveText("Last verified can't be in the future.");
+
+  await panel.getByRole("button", { name: "Verify and publish" }).click();
+  await expect(panel.getByRole("status")).toHaveText(
+    "Verified, but the race is not published yet, so members can't see it. A cancelled race can't be published.",
+  );
+  await expect(panel.getByText("Members can see this deadline.")).toHaveCount(0);
+
+  await submit();
+  await expect(panel.getByRole("status")).toHaveText("Verified and published. Members can see this deadline.");
+  expect(bodies).toHaveLength(3);
+  for (const body of bodies) {
+    expect(body).toMatchObject({ officialUrl: "https://example.com/forms/preview-cup.pdf", lastVerifiedOn: "2026-12-01", publish: true });
+  }
+});
+
 test("nomination controls are at least 44px and do not overflow", async ({ page }) => {
   await ready(page);
   await install(page, {});
@@ -691,4 +732,121 @@ test("a deadline with eligible horses loads each horse and never an empty id", a
   ]));
   expect(paths.some((item) => item.includes("//") || item.includes("/horses//"))).toBe(false);
   await expect.poll(() => paths.includes(`/api/nominations/races/${RACE}/documents`)).toBe(true);
+});
+
+test("owners accept a co-owner's waiting change, and a waiting save is never shown as saved", async ({ page }) => {
+  test.setTimeout(120_000);
+  await ready(page);
+  await install(page, {});
+  let pending = [
+    {
+      id: "change-1",
+      horseId: YEARLING,
+      raceId: RACE,
+      raceName: "Preview Cup",
+      raceYear: 2027,
+      deadlineId: null,
+      deadlineLabel: null,
+      dueOn: null,
+      kind: "nomination",
+      subject: "horse",
+      payload: { status: "nominated" },
+      proposedBy: { id: "co-1", name: "Sample Coowner" },
+      mine: false,
+      canAccept: true,
+      canDecline: true,
+      createdAt: "2026-12-18T00:00:00.000Z",
+    },
+  ];
+  let listed = 0;
+  const answered: string[] = [];
+  await page.route(`**/api/nominations/horses/${YEARLING}/changes**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "GET" && url.pathname.endsWith("/changes")) {
+      listed += 1;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ changes: pending }) });
+    }
+    answered.push(url.pathname);
+    pending = [];
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
+  });
+  await page.route(`**/api/nominations/horses/${YEARLING}/nominations/race-e-*`, async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    pending = [
+      {
+        id: "change-2",
+        horseId: YEARLING,
+        raceId: "race-e-1",
+        raceName: "Eligible Cup 1",
+        raceYear: 2027,
+        deadlineId: null,
+        deadlineLabel: null,
+        dueOn: null,
+        kind: "nomination",
+        subject: "horse",
+        payload: { status: "nominated" },
+        proposedBy: { id: USER, name: "You" },
+        mine: true,
+        canAccept: false,
+        canDecline: true,
+        createdAt: "2026-12-18T01:00:00.000Z",
+      },
+    ];
+    return route.fulfill({
+      status: 202,
+      contentType: "application/json",
+      body: JSON.stringify({ pending: true, change: { id: "change-2", horseId: YEARLING, raceId: "race-e-1", kind: "nomination" } }),
+    });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/community/horses/${YEARLING}`);
+  const panel = page.getByRole("region", { name: "Waiting for approval" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText("Sample Coowner")).toBeVisible();
+  await expect(panel.getByText(/wants to mark .* for Preview Cup/)).toBeVisible();
+  await shot(page, "nominations-approvals-390");
+  await panel.getByRole("button", { name: "Accept" }).click();
+  await expect(panel.getByText("Change accepted and saved.")).toBeVisible();
+  expect(answered).toEqual([`/api/nominations/horses/${YEARLING}/changes/change-1/accept`]);
+
+  const before = listed;
+  const offer = page.locator("li.nom-card", { has: page.getByText("Eligible Cup 1", { exact: true }) });
+  const pointedBefore = await page.getByText("Pointed at this race").count();
+  await offer.getByRole("button", { name: "Point to this race" }).click();
+  await expect(offer.getByText("Waiting for another owner to accept")).toBeVisible();
+  await expect(offer.getByRole("button", { name: "Point to this race" })).toHaveCount(0);
+  await expect(page.getByText("Pointed at this race")).toHaveCount(pointedBefore);
+  await expect.poll(() => listed).toBeGreaterThan(before);
+  await expect(panel.getByText(/asked to mark .* for Eligible Cup 1/)).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Accept" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Withdraw" })).toBeVisible();
+  await expect(panel.getByText("Change accepted and saved.")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await shot(page, "nominations-approvals-1280");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("a payee's payment link is marked verified only with the official link and day", async ({ page }) => {
+  await ready(page);
+  await install(page, { role: "admin" });
+  const bodies: Record<string, unknown>[] = [];
+  await page.route("**/api/admin/nominations/payees", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    bodies.push(route.request().postDataJSON() as Record<string, unknown>);
+    return route.fulfill({ status: 201, json: { payee: { id: "pay-2" } } });
+  });
+  await page.goto("/admin/nominations?section=payees");
+  await page.getByLabel("Payee name").fill("Practice Association");
+  const add = page.getByRole("button", { name: "Add payee" });
+  await expect(add).toBeEnabled();
+  await page.getByRole("button", { name: "Mark payment link verified" }).click();
+  await expect(add).toBeDisabled();
+  await page.getByLabel("Official link (https)").fill("https://example.com/official-form");
+  await page.getByLabel("Last verified against it").fill("2026-12-01");
+  await add.click();
+  await expect(page.getByText("Payee saved.")).toBeVisible();
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).toMatchObject({ status: "verified", officialUrl: "https://example.com/official-form", lastVerifiedOn: "2026-12-01" });
 });

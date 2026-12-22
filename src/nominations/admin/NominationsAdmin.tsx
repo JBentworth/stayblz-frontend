@@ -1,13 +1,56 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFeatures } from "../../features/flags";
 import { verifyPayee } from "../pay/api";
 import GlassSelect from "../../components/stallions/GlassSelect";
-import { ApiError, nominationsApi, type AdminDeadline, type AdminPayee, type AdminRace, type Correction, type StagingRow } from "../api";
+import { ApiError, nominationsApi, type AdminDeadline, type AdminPayee, type AdminRace, type Correction, type OfficialProof, type StagingRow } from "../api";
 import { AdminRaceDocuments } from "../Documents";
 import { FilterChips, LoadState, NomEmpty } from "../ui";
+import { dayLabel } from "../format";
 import VerifyAll from "./VerifyAll";
+import { DeadlineActions, HistoryPanel, ProofForm, RaceActions, today } from "./AdminActions";
 import "../nominations.css";
+
+/** A saved-or-failed line under a form. Failures read as errors, not as a quiet status. */
+type Note = { text: string; ok: boolean } | null;
+function NoteLine({ note }: { note: Note }) {
+  if (!note) return null;
+  return note.ok ? (
+    <p className="nom-state" role="status">
+      {note.text}
+    </p>
+  ) : (
+    <p className="nom-error" role="alert">
+      {note.text}
+    </p>
+  );
+}
+const failed = (reason: unknown, fallback: string): Note => ({ text: reason instanceof ApiError ? reason.message : fallback, ok: false });
+
+/** One word for where a race stands. Admin only: members never see drafts or seed labels from here. */
+function raceStanding(race: AdminRace): { label: string; tone: string } {
+  if (race.seedOnly) return { label: "Seed file", tone: "is-seed" };
+  if (race.status === "published") return { label: "Published", tone: "is-paid" };
+  if (race.status === "draft") return { label: "Draft", tone: "is-warn" };
+  return { label: race.status.charAt(0).toUpperCase() + race.status.slice(1), tone: "is-muted" };
+}
+
+function deadlineStanding(row: AdminDeadline): { label: string; tone: string } {
+  if (row.seedOnly) return { label: "Seed file", tone: "is-seed" };
+  if (row.status === "cancelled" || row.status === "superseded") return { label: row.status === "cancelled" ? "Cancelled" : "Replaced", tone: "is-muted" };
+  if (row.verification === "disputed") return { label: "Disputed", tone: "is-danger" };
+  if (row.verification === "verified" && row.status === "published") return { label: "Live", tone: "is-paid" };
+  if (row.verification === "verified") return { label: "Verified, not published", tone: "is-warn" };
+  return { label: "Needs verification", tone: "is-warn" };
+}
+
+function Standing({ value }: { value: { label: string; tone: string } }) {
+  return <span className={`nom-pill ${value.tone}`}>{value.label}</span>;
+}
+
+function verifiedLine(label: string, on: string | null) {
+  return [label, on ? `last verified ${dayLabel(on, on)}` : ""].filter(Boolean).join(" · ");
+}
 
 function UnsetBreed() {
   const [count, setCount] = useState<number | null>(null);
@@ -27,7 +70,7 @@ function UnsetBreed() {
   return <p className="nom-countline">Breed not set ({count})</p>;
 }
 
-type Section = "races" | "deadlines" | "payees" | "import" | "verify" | "corrections";
+type Section = "races" | "deadlines" | "payees" | "import" | "verify" | "corrections" | "history";
 const SECTIONS: { value: Section; label: string }[] = [
   { value: "races", label: "Races" },
   { value: "deadlines", label: "Deadlines" },
@@ -35,6 +78,7 @@ const SECTIONS: { value: Section; label: string }[] = [
   { value: "import", label: "Import" },
   { value: "verify", label: "Verify" },
   { value: "corrections", label: "Corrections" },
+  { value: "history", label: "History" },
 ];
 
 function useRows<T>(load: () => Promise<T[]>, enabled: boolean) {
@@ -86,6 +130,7 @@ export default function NominationsAdmin() {
       {section === "import" && <ImportPanel onImported={staging.reload} />}
       {section === "verify" && <VerifyPanel rows={staging.rows} error={staging.error} reload={staging.reload} />}
       {section === "corrections" && <CorrectionsPanel rows={corrections.rows} error={corrections.error} reload={corrections.reload} />}
+      {section === "history" && <HistoryPanel />}
     </div>
   );
 }
@@ -100,58 +145,120 @@ function FormLink({ raceId }: { raceId: string }) {
   );
 }
 
-function VerifyPayee({ id }: { id: string }) {
+function VerifyPayee({ id, onChanged }: { id: string; onChanged: () => void }) {
   const flags = useFeatures();
-  const [note, setNote] = useState("");
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note>(null);
   if (!flags.nominationPay) return null;
+  async function verify(proof: OfficialProof) {
+    setBusy(true);
+    setNote(null);
+    try {
+      await verifyPayee(id, proof);
+      setOpen(false);
+      setNote({ text: "Payee verified.", ok: true });
+      onChanged();
+    } catch (reason) {
+      setNote(failed(reason, "That payee couldn't be verified."));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="nom-row-actions">
-      <button
-        type="button"
-        className="nom-btn nom-btn-quiet"
-        onClick={() => {
-          void verifyPayee(id).then(() => setNote("Payee verified.")).catch(() => setNote("That payee couldn't be verified."));
-        }}
-      >
-        Verify payee
-      </button>
-      {note ? <p role="status">{note}</p> : null}
+      {open ? (
+        <ProofForm
+          initial={{ lastVerifiedOn: today() }}
+          actions={[{ label: "Verify payee", run: (proof) => void verify(proof) }]}
+          busy={busy}
+          onCancel={() => setOpen(false)}
+          labelled={false}
+        />
+      ) : (
+        <button type="button" className="nom-btn nom-btn-quiet" onClick={() => setOpen(true)}>
+          Verify payee…
+        </button>
+      )}
+      <NoteLine note={note} />
     </div>
   );
 }
+
+type RaceView = "all" | "draft" | "published" | "breed" | "seed";
+const RACE_VIEWS: { value: RaceView; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "draft", label: "Drafts" },
+  { value: "published", label: "Published" },
+  { value: "breed", label: "No breed" },
+  { value: "seed", label: "Seed file" },
+];
 
 function RacesPanel({ rows, error, reload }: { rows: AdminRace[] | null; error: string; reload: () => void }) {
   const [name, setName] = useState("");
   const [year, setYear] = useState("");
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState<Note>(null);
+  const [view, setView] = useState<RaceView>("all");
+  const [query, setQuery] = useState("");
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (rows ?? []).filter((race) => {
+      if (view === "seed" && !race.seedOnly) return false;
+      if (view === "breed" && (race.seedOnly || race.breed)) return false;
+      if (view !== "all" && view !== "seed" && view !== "breed" && (race.seedOnly || race.status !== view)) return false;
+      return !q || race.name.toLowerCase().includes(q) || String(race.year ?? "").includes(q);
+    });
+  }, [rows, view, query]);
   async function add() {
     if (!name.trim() || busy) return;
     setBusy(true);
-    setNote("");
+    setNote(null);
     try {
       await nominationsApi.saveRace({ name: name.trim(), year: year ? Number(year) : null, status: "draft" });
       setName("");
       setYear("");
-      setNote("Saved as a draft. It stays hidden until you verify and publish it.");
+      setNote({ text: "Saved as a draft. It stays hidden until you verify and publish it.", ok: true });
       reload();
     } catch (reason) {
-      setNote(reason instanceof ApiError ? reason.message : "The race couldn't be saved.");
+      setNote(failed(reason, "The race couldn't be saved."));
     } finally {
       setBusy(false);
     }
   }
   return (
     <section className="nom-admin">
+      {rows && rows.length > 0 && (
+        <div className="nom-admin-filters">
+          <label className="nom-field">
+            <span>Find a race</span>
+            <input type="search" value={query} maxLength={80} autoComplete="off" placeholder="Name or year" onChange={(event) => setQuery(event.target.value)} />
+          </label>
+          <FilterChips label="Show races" value={view} options={RACE_VIEWS} onChange={setView} />
+          <p className="nom-countline" aria-live="polite">
+            {shown.length === rows.length ? `${rows.length} races` : `${shown.length} of ${rows.length} races`}
+          </p>
+        </div>
+      )}
       <LoadState loading={rows === null && !error} error={error} onRetry={reload} />
       {rows && !rows.length && <NomEmpty title="No races in the editor yet">Add a race when you have an official form to check it against. Nothing here is published on its own.</NomEmpty>}
+      {rows && rows.length > 0 && !shown.length && <p className="nom-meta">No races match. Clear the search or pick another filter.</p>}
       <ul className="nom-list">
-        {(rows ?? []).map((race) => (
-          <li key={race.id} className="nom-card gx-glass">
-            <p className="nom-horse">{race.name}</p>
-            <p className="nom-meta">{[race.year ? String(race.year) : "", race.grade, race.status].filter(Boolean).join(" · ")}</p>
-            <AdminRaceDocuments raceId={race.id} formUrl={race.formUrl} />
-            <FormLink raceId={race.id} />
+        {shown.map((race) => (
+          <li key={race.id} className="nom-card gx-glass nom-admin-card">
+            <div className="nom-admin-card-head">
+              <p className="nom-horse">{race.name}</p>
+              <Standing value={raceStanding(race)} />
+            </div>
+            <p className="nom-meta">{[race.year ? String(race.year) : "", race.grade].filter(Boolean).join(" · ")}</p>
+            {!race.seedOnly && race.lastVerifiedOn ? <p className="nom-meta">{verifiedLine(race.sourceLabel, race.lastVerifiedOn)}</p> : null}
+            <RaceActions race={race} onChanged={reload} />
+            {race.seedOnly ? null : (
+              <>
+                <AdminRaceDocuments raceId={race.id} formUrl={race.formUrl} />
+                <FormLink raceId={race.id} />
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -173,11 +280,19 @@ function RacesPanel({ rows, error, reload }: { rows: AdminRace[] | null; error: 
         <button type="submit" className="nom-btn" disabled={busy || !name.trim()}>
           {busy ? "Saving…" : "Add draft race"}
         </button>
-        {note && <p role="status">{note}</p>}
+        <NoteLine note={note} />
       </form>
     </section>
   );
 }
+
+type DeadlineView = "all" | "todo" | "live" | "seed";
+const DEADLINE_VIEWS: { value: DeadlineView; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "todo", label: "Needs verification" },
+  { value: "live", label: "Live" },
+  { value: "seed", label: "Seed file" },
+];
 
 function DeadlinesPanel({
   races,
@@ -194,32 +309,69 @@ function DeadlinesPanel({
   const [label, setLabel] = useState("");
   const [dueOn, setDueOn] = useState("");
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  const selected = raceId || races[0]?.id || "";
+  const [note, setNote] = useState<Note>(null);
+  const [view, setView] = useState<DeadlineView>("all");
+  const [forRace, setForRace] = useState("");
+  // Seed-file races are not database rows, so a deadline can't be stored under one.
+  const stored = races.filter((race) => !race.seedOnly);
+  const names = new Map(races.map((race) => [race.id, race.name]));
+  const selected = raceId || stored[0]?.id || "";
+  const shown = useMemo(
+    () =>
+      (rows ?? []).filter((row) => {
+        if (forRace && row.raceId !== forRace) return false;
+        if (view === "seed") return row.seedOnly;
+        if (view === "todo") return !row.seedOnly && row.verification !== "verified" && row.status !== "cancelled" && row.status !== "superseded";
+        if (view === "live") return !row.seedOnly && row.verification === "verified" && row.status === "published";
+        return true;
+      }),
+    [rows, view, forRace],
+  );
+  const raceOptions = useMemo(() => {
+    const named = new Map(races.map((race) => [race.id, race.name]));
+    const ids = [...new Set((rows ?? []).map((row) => row.raceId))];
+    return ids.map((id) => ({ value: id, label: named.get(id) || "Unnamed race" })).sort((x, y) => x.label.localeCompare(y.label));
+  }, [rows, races]);
   async function add() {
     if (!selected || !label.trim() || busy) return;
     setBusy(true);
+    setNote(null);
     try {
       await nominationsApi.saveDeadline({ raceId: selected, label: label.trim(), dueOn: dueOn || null, status: "draft", verification: "unverified" });
       setLabel("");
       setDueOn("");
-      setNote("Saved as an unverified draft.");
+      setNote({ text: "Saved as an unverified draft.", ok: true });
       reload();
     } catch (reason) {
-      setNote(reason instanceof ApiError ? reason.message : "The deadline couldn't be saved.");
+      setNote(failed(reason, "The deadline couldn't be saved."));
     } finally {
       setBusy(false);
     }
   }
   return (
     <section className="nom-admin">
+      {rows && rows.length > 0 && (
+        <div className="nom-admin-filters">
+          <GlassSelect label="Show race" value={forRace} onChange={setForRace} options={[{ value: "", label: "All races" }, ...raceOptions]} />
+          <FilterChips label="Show deadlines" value={view} options={DEADLINE_VIEWS} onChange={setView} />
+          <p className="nom-countline" aria-live="polite">
+            {shown.length === rows.length ? `${rows.length} deadlines` : `${shown.length} of ${rows.length} deadlines`}
+          </p>
+        </div>
+      )}
       <LoadState loading={rows === null && !error} error={error} onRetry={reload} />
       {rows && !rows.length && <NomEmpty title="No deadlines in the editor">Add one under a draft race. Members see it only after verification.</NomEmpty>}
+      {rows && rows.length > 0 && !shown.length && <p className="nom-meta">No deadlines match these filters.</p>}
       <ul className="nom-list">
-        {(rows ?? []).map((row) => (
-          <li key={row.id} className="nom-card gx-glass">
-            <p className="nom-horse">{row.label}</p>
-            <p className="nom-meta">{[row.dueOn, row.verification, row.status].filter(Boolean).join(" · ")}</p>
+        {shown.map((row) => (
+          <li key={row.id} className="nom-card gx-glass nom-admin-card">
+            <div className="nom-admin-card-head">
+              <p className="nom-horse">{row.label || "Deadline"}</p>
+              <Standing value={deadlineStanding(row)} />
+            </div>
+            <p className="nom-meta">{[names.get(row.raceId), dayLabel(row.dueOn)].filter(Boolean).join(" · ")}</p>
+            {!row.seedOnly && row.lastVerifiedOn ? <p className="nom-meta">{verifiedLine(row.sourceLabel, row.lastVerifiedOn)}</p> : null}
+            <DeadlineActions deadline={row} onChanged={reload} />
           </li>
         ))}
       </ul>
@@ -234,7 +386,7 @@ function DeadlinesPanel({
           label="Race"
           value={selected}
           onChange={setRaceId}
-          options={races.length ? races.map((race) => ({ value: race.id, label: race.name })) : [{ value: "", label: "Add a race first" }]}
+          options={stored.length ? stored.map((race) => ({ value: race.id, label: race.name })) : [{ value: "", label: "Add a race first" }]}
         />
         <label className="nom-field">
           <span>Label</span>
@@ -247,7 +399,7 @@ function DeadlinesPanel({
         <button type="submit" className="nom-btn" disabled={busy || !label.trim() || !selected}>
           {busy ? "Saving…" : "Add draft deadline"}
         </button>
-        {note && <p role="status">{note}</p>}
+        <NoteLine note={note} />
       </form>
     </section>
   );
@@ -259,11 +411,15 @@ function PayeesPanel({ rows, error, reload }: { rows: AdminPayee[] | null; error
   const [howToPay, setHowToPay] = useState("");
   const [paymentUrl, setPaymentUrl] = useState("");
   const [verified, setVerified] = useState(false);
+  const [officialUrl, setOfficialUrl] = useState("");
+  const [verifiedOn, setVerifiedOn] = useState(today);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState<Note>(null);
+  const ready = !!name.trim() && (!verified || (!!officialUrl.trim() && /^\d{4}-\d{2}-\d{2}$/.test(verifiedOn.trim())));
   async function add() {
-    if (!name.trim() || busy) return;
+    if (!ready || busy) return;
     setBusy(true);
+    setNote(null);
     try {
       await nominationsApi.savePayee({
         name: name.trim(),
@@ -272,16 +428,18 @@ function PayeesPanel({ rows, error, reload }: { rows: AdminPayee[] | null; error
         paymentUrl: paymentUrl.trim(),
         paymentUrlVerified: verified,
         status: verified ? "verified" : "draft",
+        ...(verified ? { officialUrl: officialUrl.trim(), lastVerifiedOn: verifiedOn.trim() } : {}),
       });
       setName("");
+      setOfficialUrl("");
       setPayableTo("");
       setHowToPay("");
       setPaymentUrl("");
       setVerified(false);
-      setNote("Payee saved. A payment link is offered to members only when you mark it verified.");
+      setNote({ text: "Payee saved. A payment link is offered to members only when you mark it verified.", ok: true });
       reload();
     } catch (reason) {
-      setNote(reason instanceof ApiError ? reason.message : "The payee couldn't be saved.");
+      setNote(failed(reason, "The payee couldn't be saved."));
     } finally {
       setBusy(false);
     }
@@ -296,7 +454,7 @@ function PayeesPanel({ rows, error, reload }: { rows: AdminPayee[] | null; error
             <p className="nom-horse">{row.name}</p>
             <p className="nom-meta">{[row.payableTo, row.paymentUrlVerified ? "Verified link" : "No verified link", row.status].filter(Boolean).join(" · ")}</p>
             {row.howToPay ? <p>{row.howToPay}</p> : null}
-            <VerifyPayee id={row.id} />
+            <VerifyPayee id={row.id} onChanged={reload} />
           </li>
         ))}
       </ul>
@@ -326,10 +484,22 @@ function PayeesPanel({ rows, error, reload }: { rows: AdminPayee[] | null; error
         <button type="button" className="nom-chip" aria-pressed={verified} onClick={() => setVerified((on) => !on)}>
           {verified ? "Payment link verified" : "Mark payment link verified"}
         </button>
-        <button type="submit" className="nom-btn" disabled={busy || !name.trim()}>
+        {verified && (
+          <>
+            <label className="nom-field">
+              <span>Official link (https)</span>
+              <input value={officialUrl} inputMode="url" onChange={(event) => setOfficialUrl(event.target.value)} placeholder="https://" />
+            </label>
+            <label className="nom-field">
+              <span>Last verified against it</span>
+              <input value={verifiedOn} inputMode="numeric" placeholder="YYYY-MM-DD" maxLength={10} onChange={(event) => setVerifiedOn(event.target.value)} />
+            </label>
+          </>
+        )}
+        <button type="submit" className="nom-btn" disabled={busy || !ready}>
           {busy ? "Saving…" : "Add payee"}
         </button>
-        {note && <p role="status">{note}</p>}
+        <NoteLine note={note} />
       </form>
     </section>
   );
@@ -339,19 +509,19 @@ function ImportPanel({ onImported }: { onImported: () => void }) {
   const [csv, setCsv] = useState("");
   const [tab, setTab] = useState("Deadlines");
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState<Note>(null);
   async function send(text: string) {
     if (!text.trim() || busy) return;
     setBusy(true);
-    setNote("");
+    setNote(null);
     try {
       const result = await nominationsApi.importCsv(text, tab);
       const count = result.imported;
-      setNote(`${count} row${count === 1 ? "" : "s"} staged. Nothing was published.`);
+      setNote({ text: `${count} row${count === 1 ? "" : "s"} staged. Nothing was published. Check each one under Verify.`, ok: true });
       setCsv("");
       onImported();
     } catch (reason) {
-      setNote(reason instanceof ApiError ? reason.message : "The file couldn't be staged.");
+      setNote(failed(reason, "The file couldn't be staged."));
     } finally {
       setBusy(false);
     }
@@ -397,7 +567,7 @@ function ImportPanel({ onImported }: { onImported: () => void }) {
         <button type="submit" className="nom-btn" disabled={busy || !csv.trim()}>
           {busy ? "Staging…" : "Stage import"}
         </button>
-        {note && <p role="status">{note}</p>}
+        <NoteLine note={note} />
       </form>
     </section>
   );
@@ -409,20 +579,27 @@ function VerifyPanel({ rows, error, reload }: { rows: StagingRow[] | null; error
   const [verifiedOn, setVerifiedOn] = useState("");
   const [source, setSource] = useState("");
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState<Note>(null);
   async function publish(id: string) {
     if (!url.trim() || busy) return;
     setBusy(true);
+    setNote(null);
     try {
-      await nominationsApi.verifyStaging(id, { officialUrl: url.trim(), lastVerifiedOn: verifiedOn.trim(), sourceLabel: source.trim() });
+      const result = await nominationsApi.verifyStaging(id, { officialUrl: url.trim(), lastVerifiedOn: verifiedOn.trim(), sourceLabel: source.trim() });
       setOpen(null);
       setUrl("");
       setVerifiedOn("");
       setSource("");
-      setNote("Verified and published. Members can see this deadline.");
+      setNote({
+        text:
+          result?.published === true
+            ? "Verified and published. Members can see this deadline."
+            : `Verified, but the race is not published yet, so members can't see it.${result?.publishProblem ? ` ${result.publishProblem}` : ""}`,
+        ok: true,
+      });
       reload();
     } catch (reason) {
-      setNote(reason instanceof ApiError ? reason.message : "That row couldn't be verified.");
+      setNote(failed(reason, "That row couldn't be verified."));
     } finally {
       setBusy(false);
     }
@@ -459,9 +636,14 @@ function VerifyPanel({ rows, error, reload }: { rows: StagingRow[] | null; error
                   <span>Source label</span>
                   <input value={source} maxLength={120} onChange={(event) => setSource(event.target.value)} />
                 </label>
-                <button type="submit" className="nom-btn" disabled={busy || !url.trim() || !verifiedOn.trim()}>
-                  {busy ? "Saving…" : "Verify and publish"}
-                </button>
+                <div className="nom-admin-actions">
+                  <button type="submit" className="nom-btn" disabled={busy || !url.trim() || !verifiedOn.trim()}>
+                    {busy ? "Saving…" : "Verify and publish"}
+                  </button>
+                  <button type="button" className="nom-btn nom-btn-quiet" disabled={busy} onClick={() => setOpen(null)}>
+                    Cancel
+                  </button>
+                </div>
               </form>
             ) : (
               <button type="button" className="nom-btn" onClick={() => setOpen(row.id)}>
@@ -471,18 +653,24 @@ function VerifyPanel({ rows, error, reload }: { rows: StagingRow[] | null; error
           </li>
         ))}
       </ul>
-      {note && <p role="status">{note}</p>}
+      <NoteLine note={note} />
     </section>
   );
 }
 
 function CorrectionsPanel({ rows, error, reload }: { rows: Correction[] | null; error: string; reload: () => void }) {
   const [busy, setBusy] = useState("");
+  const [note, setNote] = useState<Note>(null);
   async function decide(id: string, status: "applied" | "declined") {
+    if (busy) return;
     setBusy(id);
+    setNote(null);
     try {
       await nominationsApi.decideCorrection(id, status);
+      setNote({ text: status === "applied" ? "Marked applied." : "Declined.", ok: true });
       reload();
+    } catch (reason) {
+      setNote(failed(reason, "That correction couldn't be saved."));
     } finally {
       setBusy("");
     }
@@ -499,10 +687,10 @@ function CorrectionsPanel({ rows, error, reload }: { rows: Correction[] | null; 
             <p>{row.message}</p>
             {row.status === "open" && (
               <div className="nom-row-actions">
-                <button type="button" className="nom-btn" disabled={busy === row.id} onClick={() => void decide(row.id, "applied")}>
-                  Apply
+                <button type="button" className="nom-btn" disabled={busy !== ""} onClick={() => void decide(row.id, "applied")}>
+                  {busy === row.id ? "Saving…" : "Apply"}
                 </button>
-                <button type="button" className="nom-btn nom-btn-quiet" disabled={busy === row.id} onClick={() => void decide(row.id, "declined")}>
+                <button type="button" className="nom-btn nom-btn-quiet" disabled={busy !== ""} onClick={() => void decide(row.id, "declined")}>
                   Decline
                 </button>
               </div>
@@ -510,6 +698,7 @@ function CorrectionsPanel({ rows, error, reload }: { rows: Correction[] | null; 
           </li>
         ))}
       </ul>
+      <NoteLine note={note} />
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type PaymentStatus } from "./api";
 import { basisLabel, dayLabel, eventGroup, eventLabel, graceLabel, isPaid, moneyCents, paidLabel, siteName, todayIso, type EventGroup, type EventKind } from "./format";
+import { announceChange } from "./PendingChanges";
 import "./nominations.css";
 
 export function NomSkeleton({ rows = 3 }: { rows?: number }) {
@@ -89,8 +90,31 @@ export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl,
   const [asked, setAsked] = useState(!paymentUrl);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [waiting, setWaiting] = useState(false);
   const [local, setLocal] = useState(status);
   if (local === "not_applicable") return <p className="nom-state">{paidLabel(local)}</p>;
+  if (local === "mailed") {
+    // The check is in the mail. Once it clears, an owner marks it paid here (the server allows this after the deadline).
+    return (
+      <div className="nom-pay">
+        <p className="nom-state is-mailed">{paidLabel(local)}</p>
+        {waiting ? (
+          <p className="nom-state" role="status">
+            Paid mark sent to another owner for approval. It isn't saved until they accept.
+          </p>
+        ) : canMark && horseId && deadlineId ? (
+          <button type="button" className="nom-btn nom-btn-quiet" onClick={() => void mark()} disabled={busy}>
+            {busy ? "Saving…" : "Mark as paid"}
+          </button>
+        ) : null}
+        {error && (
+          <p className="nom-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
   if (isPaid(local)) return <p className="nom-state is-paid">{paidLabel(local)}</p>;
 
   async function mark() {
@@ -98,7 +122,12 @@ export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl,
     setBusy(true);
     setError("");
     try {
-      await nominationsApi.markPaid(horseId, deadlineId);
+      const saved = await nominationsApi.markPaid(horseId, deadlineId);
+      if (saved.pending) {
+        setWaiting(true);
+        announceChange(horseId);
+        return;
+      }
       setLocal("paid");
       onMarked?.();
     } catch (reason) {
@@ -133,14 +162,18 @@ export function PayActions({ raceId, horseId, deadlineId, payeeName, paymentUrl,
           {!payeeName && !howToPay ? <p>Payee details are not on file yet.</p> : null}
         </div>
       )}
-      {canMark && asked && (
+      {waiting ? (
+        <p className="nom-state" role="status">
+          Paid mark sent to another owner for approval. It isn't saved until they accept.
+        </p>
+      ) : canMark && asked ? (
         <div className="nom-did">
           <p>Did you pay?</p>
           <button type="button" className="nom-btn nom-btn-quiet" onClick={() => void mark()} disabled={busy}>
             {busy ? "Saving…" : "Mark as paid"}
           </button>
         </div>
-      )}
+      ) : null}
       {error && (
         <p className="nom-error" role="alert">
           {error}

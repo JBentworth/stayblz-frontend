@@ -208,15 +208,27 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return [...counts.entries()].sort((a, b) => (STATE_NAMES[a[0]] || a[0]).localeCompare(STATE_NAMES[b[0]] || b[0]));
   }, [races]);
 
+  // Eligible-horse counts come with each race from the server (fitsHorseCount), so the badges need no
+  // second request. A horse-specific view (?horse=) still uses that horse's schedule, and a race where the
+  // schedule knows more (for example a horse already nominated) keeps the larger count.
+  const fitCounts = useMemo(() => {
+    if (horse) return fits;
+    const merged: Record<string, number> = { ...fits };
+    for (const race of races ?? []) {
+      if (race.fitsHorseCount > (merged[race.id] ?? 0)) merged[race.id] = race.fitsHorseCount;
+    }
+    return merged;
+  }, [races, fits, horse]);
+
   const shown = useMemo(() => {
     const rows = (races ?? []).filter((race) => {
       if (state && race.state !== state) return false;
       if (track && race.trackSlug !== track && race.trackId !== track) return false;
-      if (onlyFits && race.payable !== false && !fits[race.id]) return false;
+      if (onlyFits && race.payable !== false && !fitCounts[race.id]) return false;
       return true;
     });
     return rows.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999") || a.name.localeCompare(b.name));
-  }, [races, state, track, onlyFits, fits]);
+  }, [races, state, track, onlyFits, fitCounts]);
 
   const tracks = useMemo(() => {
     const pool = (races ?? []).filter((race) => !state || race.state === state);
@@ -244,7 +256,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
 
   const open = tracks.find((item) => item.slug === track) ?? null;
   const featured = useMemo(() => {
-    const ranked = [...(races ?? [])].filter((race) => (!state || race.state === state) && (!onlyFits || fits[race.id]));
+    const ranked = [...(races ?? [])].filter((race) => (!state || race.state === state) && (!onlyFits || fitCounts[race.id]));
     const open = ranked.filter((race) => race.payable !== false && !race.closedLabel);
     const pool = open.length ? open : ranked;
     const withPurse = pool.filter((race) => (race.purseAddedCents ?? 0) > 0 || (race.purseEstimatedCents ?? 0) > 0);
@@ -252,7 +264,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return source
       .sort((a, b) => (b.purseAddedCents ?? b.purseEstimatedCents ?? 0) - (a.purseAddedCents ?? a.purseEstimatedCents ?? 0) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999"))
       .slice(0, 6);
-  }, [races, state, onlyFits, fits]);
+  }, [races, state, onlyFits, fitCounts]);
 
   const groups = useMemo(() => {
     const map = new Map<string, typeof tracks>();
@@ -343,7 +355,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
           <div className={`nom-featured${featured.length > 1 ? " is-many" : ""}`}>
             {featured.map((race) => (
               <article key={race.id} className="nom-feature gx-glass nom-stake-card">
-                <Link to={`/nominations/races/${race.id}`}>
+                <Link to={`/nominations/races/${race.id}`} aria-label={race.name}>
                     <TrackHero
                     slug={race.trackSlug}
                     name={race.trackName || "Track"}
@@ -355,7 +367,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
                     priority={featured[0]?.id === race.id}
                   />
                 </Link>
-                {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
+                {fitCounts[race.id] ? <span className="nom-fit">Fits your horses · {fitCounts[race.id]}</span> : null}
                 <StakeDream race={dreamFromSummary(race)} compact shop onHero />
               </article>
             ))}
@@ -391,7 +403,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
               <ol className="nom-list">
                 {items.map((race) => (
                   <li key={race.id} className="nom-card gx-glass nom-stake-card">
-                    <Link to={`/nominations/races/${race.id}`}>
+                    <Link to={`/nominations/races/${race.id}`} aria-label={race.name}>
                       <TrackHero
                         slug={race.trackSlug}
                         name={race.trackName || open.name}
@@ -400,7 +412,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
                         overlay={{ purse: heroOverlay(dreamFromSummary(race)).purse, purseLabel: heroOverlay(dreamFromSummary(race)).purseLabel, grade: race.grade, due: heroOverlay(dreamFromSummary(race)).due }}
                       />
                     </Link>
-                    {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
+                    {fitCounts[race.id] ? <span className="nom-fit">Fits your horses · {fitCounts[race.id]}</span> : null}
                     <StakeDream race={dreamFromSummary(race)} compact shop onHero />
                   </li>
                 ))}

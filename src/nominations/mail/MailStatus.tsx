@@ -13,6 +13,7 @@ const LABELS: Record<string, string> = {
   returned: "Returned",
   failed: "Couldn't be mailed",
   refunded: "Refunded",
+  replaced: "Not paid. This payment page was closed.",
 };
 
 export default function MailStatus() {

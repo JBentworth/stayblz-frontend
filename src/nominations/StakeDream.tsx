@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useFeatures } from "../features/flags";
-import { conditionsLine, dayLabel, distanceLabel, dueChip, moneyCents, purseLine, shopPurseLabel } from "./format";
+import { conditionsLine, dayLabel, distanceLabel, dueChip, moneyCents, purseLine, shopPurseLabel, todayIso } from "./format";
 import type { RaceDetail, RaceSummary } from "./api";
 import type { HeroOverlay } from "./TrackVisual";
 import { OfficialFormLink } from "./ui";
@@ -35,6 +35,8 @@ type Dream = {
   state: string;
   nextKind: string;
   nextDueOn: string | null;
+  /** The deadline Nominate & pay opens: the next one still open. The Pay page can't load without it. */
+  payDeadlineId: string;
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
   sexes: string[];
@@ -88,6 +90,7 @@ export function dreamFromSummary(race: RaceSummary): Dream {
     state: race.state,
     nextKind: race.nextKind,
     nextDueOn: race.nextDueOn,
+    payDeadlineId: race.nextDeadlineId,
     purseAddedCents: race.purseAddedCents,
     purseEstimatedCents: race.purseEstimatedCents,
     sexes: race.sexes,
@@ -108,6 +111,13 @@ export function dreamFromSummary(race: RaceSummary): Dream {
   };
 }
 
+/** The same rule the server uses for a race card's nextDeadline: the earliest dated deadline from today on. */
+function nextOpenId(deadlines: RaceDetail["deadlines"]): string {
+  const today = todayIso();
+  const open = deadlines.filter((item) => item.id && item.dueOn && item.dueOn >= today);
+  return open.sort((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? ""))[0]?.id ?? "";
+}
+
 export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: string | null = null): Dream {
   const next = race.deadlines.find((item) => item.dueOn) ?? race.deadlines[0];
   return {
@@ -119,6 +129,7 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
     state: race.state,
     nextKind: nextKind || next?.paymentKind || next?.label || "",
     nextDueOn: nextDueOn || next?.dueOn || null,
+    payDeadlineId: nextOpenId(race.deadlines),
     purseAddedCents: race.purseAddedCents,
     purseEstimatedCents: race.purseEstimatedCents,
     sexes: race.sexes,
@@ -317,8 +328,8 @@ export default function StakeDream({
         <div className="nom-stake-actions">
           {race.seedOnly ? (
             <OfficialFormLink url={formUrl} />
-          ) : pay ? (
-            <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${race.id}/pay`}>
+          ) : pay && race.payDeadlineId ? (
+            <Link className="nom-btn nom-btn-glass" to={`/nominations/races/${race.id}/pay?${new URLSearchParams({ deadlineId: race.payDeadlineId })}`}>
               Nominate & pay
             </Link>
           ) : formUrl ? (

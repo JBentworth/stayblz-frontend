@@ -223,3 +223,141 @@ test("a failed horse load offers retry", async ({ page }) => {
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("button", { name: "Retry Colt" })).toBeVisible();
 });
+
+function denverPlus(days: number) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return new Date(Date.parse(`${today}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** One race: a passed deadline first, then a later one listed before the next open one. Reads only: any write is recorded. */
+async function payRace(page: import("@playwright/test").Page) {
+  const kitDeadlines: string[] = [];
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (!url.pathname.startsWith("/api/nominations/")) return;
+    if (request.method() !== "GET") writes.push(`${request.method()} ${url.pathname}`);
+    if (url.pathname.endsWith("/kit")) kitDeadlines.push(url.searchParams.get("deadlineId") ?? "");
+  });
+  const deadlines = [
+    { id: "d-passed", kind: "original_nomination", label: "Original nomination", dueOn: denverPlus(-20), amountCents: 10000 },
+    { id: "d-later", kind: "sustaining", label: "Second sustaining", dueOn: denverPlus(45), amountCents: 30000 },
+    { id: "d-next", kind: "sustaining", label: "First sustaining", dueOn: denverPlus(10), amountCents: 20000 },
+  ];
+  const race = {
+    id: "pay-cup",
+    name: "Pay Cup Futurity",
+    year: Number(denverPlus(45).slice(0, 4)),
+    state: "CA",
+    track: { id: "la", name: "Los Alamitos", slug: "los-alamitos", state: "CA" },
+    eligibility: { breed: "quarter_horse", sexes: [] },
+    payable: true,
+    closedLabel: "",
+  };
+  await shell(page, (path) => {
+    if (path === "/api/community/me") return { person: { id: USER, name: "Example Owner" }, settings: {} };
+    if (path === `/api/community/people/${USER}/horses`) return { horses: [{ id: "h-1", name: "Pay Colt" }], restricted: false };
+    if (path === "/api/nominations/my-schedule") return { items: [] };
+    if (path === "/api/nominations/races") {
+      // The list's own deadlines carry no id, like the server's. Only nextDeadline does.
+      const listed = deadlines.map(({ id: _id, ...item }) => item);
+      return { races: [{ ...race, deadlines: listed, nextDeadline: deadlines[2] }], items: [], total: 1 };
+    }
+    if (path === "/api/nominations/races/pay-cup") return { race: { ...race, deadlines } };
+    if (path === "/api/nominations/races/pay-cup/documents") return { documents: [{ id: "doc-cup", title: "Pay Cup form", kind: "nomination_form" }] };
+    if (path === "/api/nominations/races/pay-cup/kit") {
+      return {
+        facts: { horseName: "Pay Colt", ownerName: "Example Owner" },
+        strategy: "overlay",
+        cover: { payableTo: "Pay Cup", addressLines: [], payeeVerified: true, deadlineLabel: "First sustaining", dueOn: denverPlus(10), amountCents: 20000 },
+        blocked: [],
+        document: { id: "doc-cup", title: "Pay Cup form" },
+      };
+    }
+    return undefined;
+  });
+  return { kitDeadlines, writes };
+}
+
+for (const [from, path] of [
+  ["the race page", "/nominations/races/pay-cup"],
+  ["a featured shop card", "/nominations?tab=shop&breed=quarter_horse"],
+  ["a track's shop card", "/nominations?tab=shop&breed=quarter_horse&track=los-alamitos"],
+]) {
+  test(`Nominate & pay from ${from} opens the next open deadline`, async ({ page }) => {
+    const { kitDeadlines, writes } = await payRace(page);
+    await page.goto(path);
+    const link = page.getByRole("link", { name: "Nominate & pay" });
+    await expect(link).toHaveAttribute("href", "/nominations/races/pay-cup/pay?deadlineId=d-next");
+    await link.click();
+    await expect(page).toHaveURL(/\/nominations\/races\/pay-cup\/pay\?deadlineId=d-next$/);
+    await expect(page.getByRole("heading", { name: "Looks right" })).toBeVisible();
+    await expect(page.getByText("Loading this payment…")).toHaveCount(0);
+    expect(kitDeadlines.length).toBeGreaterThan(0);
+    expect(new Set(kitDeadlines)).toEqual(new Set(["d-next"]));
+    expect(writes).toEqual([]);
+  });
+}
+
+/** Pay with these horses. The kit answers for whichever horse is asked for, or the form is missing. Nothing is submitted. */
+async function payHorses(page: import("@playwright/test").Page, horses: { id: string; name: string }[], formReady = true) {
+  const kitHorses: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/kit")) kitHorses.push(url.searchParams.get("horseId") ?? "");
+  });
+  await shell(page, (path) => {
+    if (path === "/api/community/me") return { person: { id: USER, name: "Example Owner" }, settings: {} };
+    if (path === `/api/community/people/${USER}/horses`) return { horses, restricted: false };
+    if (path === "/api/nominations/my-schedule") return { items: [] };
+    if (path === "/api/nominations/races/race-preview/documents") {
+      return { documents: formReady ? [{ id: "doc-preview", title: "Preview form", kind: "nomination_form" }] : [] };
+    }
+    if (path === "/api/nominations/races/race-preview/kit") {
+      return { facts: { ownerName: "Example Owner", ownerPhone: "" }, strategy: "overlay", cover: null, blocked: [], document: { id: "doc-preview", title: "Preview form" } };
+    }
+    return undefined;
+  });
+  return kitHorses;
+}
+
+test("Review names the only horse, even when the form isn't ready", async ({ page }) => {
+  await payHorses(page, [{ id: "h-1", name: "Only Colt" }], false);
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+  await expect(page.getByRole("alert")).toContainText("That official form isn't ready yet.");
+  await expect(page.getByText("Loading this payment…")).toHaveCount(0);
+  await expect(page.getByText("Horse: Only Colt")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change horse" })).toHaveCount(0);
+});
+
+test("Review names the horse from the link and lets the member change it", async ({ page }) => {
+  const kitHorses = await payHorses(page, [{ id: "h-1", name: "First Colt" }, { id: "h-2", name: "Second Filly" }]);
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}&horseId=h-1`);
+  await expect(page.getByRole("heading", { name: "Looks right" })).toBeVisible();
+  await expect(page.getByText("Horse: First Colt")).toBeVisible();
+  await page.getByRole("button", { name: "Change horse" }).click();
+  await expect(page.getByRole("heading", { name: "Which horse?" })).toBeVisible();
+  await page.getByRole("button", { name: "Second Filly" }).click();
+  await expect(page.getByText("Horse: Second Filly")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Looks right" })).toBeVisible();
+  expect(kitHorses[kitHorses.length - 1]).toBe("h-2");
+});
+
+test("details typed on Review go with the kit, also after going back from Sign", async ({ page }) => {
+  await payHorses(page, [{ id: "h-1", name: "Only Colt" }]);
+  await page.goto(`/nominations/races/race-preview/pay?deadlineId=${DEADLINE}`);
+  await page.getByLabel("Phone").fill("555-0142");
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await page.getByRole("button", { name: "Back to Review" }).click();
+  await expect(page.getByLabel("Phone")).toHaveValue("555-0142");
+  await page.getByRole("button", { name: "Looks right" }).click();
+  const box = await page.getByLabel("Draw your signature").boundingBox();
+  if (!box) throw new Error("missing pad");
+  await page.mouse.move(box.x + 20, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 80);
+  await page.mouse.up();
+  const sent = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/race-preview/kit"));
+  await page.getByRole("button", { name: "Use this signature" }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ horseId: "h-1", deadlineId: DEADLINE, facts: { ownerName: "Example Owner", ownerPhone: "555-0142" } });
+});

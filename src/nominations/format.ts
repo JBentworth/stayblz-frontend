@@ -157,6 +157,11 @@ export function isPaid(status: PaymentStatus): boolean {
   return status === "paid" || status === "confirmed";
 }
 
+/** Paid, or a check is in the mail: no Pay button, no reminder, not owed. Mailed still shows as Mailed, never Paid. */
+export function isSettling(status: PaymentStatus): boolean {
+  return isPaid(status) || status === "mailed";
+}
+
 export function paidLabel(status: PaymentStatus): string {
   if (status === "paid" || status === "confirmed") return "Paid";
   if (status === "mailed") return "Mailed";
@@ -190,7 +195,7 @@ export function plusDays(day: string, count: number): string {
 }
 
 export function inWindow(dueOn: string | null, window: "week" | "month" | "unpaid", status: PaymentStatus): boolean {
-  if (window === "unpaid") return !isPaid(status) && status !== "not_applicable";
+  if (window === "unpaid") return !isSettling(status) && status !== "not_applicable";
   if (!dueOn) return false;
   const today = todayIso();
   if (window === "week") return dueOn >= today && dueOn <= plusDays(today, 6);

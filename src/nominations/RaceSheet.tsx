@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, nominationsApi, scheduleHorses, type RaceDetail, type ScheduleItem } from "./api";
-import { isPaid, siteName, todayIso } from "./format";
+import { isSettling, siteName, todayIso } from "./format";
 import { RacePaperwork, YourCopies } from "./Documents";
 import RaceTimeline from "./RaceTimeline";
 import DeadlineReminders from "./DeadlineReminders";
@@ -10,6 +10,12 @@ import { DeadlineFacts, LoadState, PayActions, SourceLine, VerifyNote } from "./
 import StakeDream, { dreamFromDetail, heroOverlay } from "./StakeDream";
 import { TrackHero } from "./TrackVisual";
 import "./nominations.css";
+
+/** Paid or mailed for this horse on this deadline: copies stay, but no reminder and no offer to mail another form. */
+function settledFor(item: ScheduleItem, horseId: string): boolean {
+  const mark = item.eligibleHorses.find((row) => row.id === horseId);
+  return mark ? mark.status === "paid" || mark.status === "mailed" : isSettling(item.paymentStatus);
+}
 
 export default function RaceSheet() {
   const { raceId = "" } = useParams();
@@ -52,7 +58,7 @@ export default function RaceSheet() {
         setMine(
           [...monthRows, ...unpaidRows].filter((item) => {
             const key = `${item.horseId}-${item.deadlineId}`;
-            if (item.raceId !== raceId || !item.deadlineId || isPaid(item.paymentStatus) || seen.has(key)) return false;
+            if (item.raceId !== raceId || !item.deadlineId || seen.has(key)) return false;
             seen.add(key);
             return true;
           }),
@@ -75,7 +81,7 @@ export default function RaceSheet() {
         setMine(
           rows.filter((item) => {
             const key = `${item.deadlineId}`;
-            if (item.raceId !== raceId || !item.deadlineId || isPaid(item.paymentStatus) || seen.has(key)) return false;
+            if (item.raceId !== raceId || !item.deadlineId || seen.has(key)) return false;
             seen.add(key);
             return true;
           }),
@@ -150,20 +156,34 @@ export default function RaceSheet() {
             </a>
           ) : null}
           <RacePaperwork raceId={raceId} />
-          {mine.flatMap((item) =>
-            scheduleHorses(item)
-              .filter((horse) => {
-                const mark = item.eligibleHorses.find((row) => row.id === horse.id);
-                if (mark) return mark.status === "nominated" || mark.status === "paid";
-                return Boolean(item.horseId) && item.paymentStatus !== "not_applicable";
-              })
-              .map((horse) => (
-                <div key={`${horse.id}-${item.deadlineId}`}>
-                  <YourCopies horseId={horse.id} raceId={raceId} horseName={horse.name} />
-                  <DeadlineReminders horseId={horse.id} deadlineId={item.deadlineId} />
-                </div>
-              )),
-          )}
+          {(() => {
+            // Copies belong to the horse and race, so each horse gets them once, paid or mailed included.
+            // Reminders are per deadline and only while something is still owed.
+            // A seed-only race is filed on the official form outside the app, so its horses stay "eligible":
+            // they still get reminders there, but never copies.
+            const copied = new Set<string>();
+            return mine.flatMap((item) =>
+              scheduleHorses(item)
+                .map((horse) => {
+                  const mark = item.eligibleHorses.find((row) => row.id === horse.id);
+                  const copies = mark
+                    ? mark.status === "nominated" || mark.status === "paid" || mark.status === "mailed"
+                    : Boolean(item.horseId) && item.paymentStatus !== "not_applicable";
+                  const seedEligible = race.seedOnly === true && mark?.status === "eligible";
+                  if (!copies && !seedEligible) return null;
+                  const firstCopy = copies && !copied.has(horse.id);
+                  if (copies) copied.add(horse.id);
+                  const remind = !settledFor(item, horse.id);
+                  if (!firstCopy && !remind) return null;
+                  return (
+                    <div key={`${horse.id}-${item.deadlineId}`}>
+                      {firstCopy ? <YourCopies horseId={horse.id} raceId={raceId} horseName={horse.name} /> : null}
+                      {remind ? <DeadlineReminders horseId={horse.id} deadlineId={item.deadlineId} /> : null}
+                    </div>
+                  );
+                }),
+            );
+          })()}
           <ol className="nom-list">
             {race.deadlines.map((deadline, index) => (
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">
@@ -178,7 +198,15 @@ export default function RaceSheet() {
                     <MailOffer
                       raceId={raceId}
                       raceName={race.name}
-                      horses={[...new Map(mine.flatMap((item) => scheduleHorses(item).map((horse) => [horse.id, horse] as const))).values()]}
+                      horses={[
+                        ...new Map(
+                          mine.flatMap((item) =>
+                            scheduleHorses(item)
+                              .filter((horse) => !settledFor(item, horse.id))
+                              .map((horse) => [horse.id, horse] as const),
+                          ),
+                        ).values(),
+                      ]}
                     />
                   ) : null}
                 </div>
@@ -201,7 +229,7 @@ export default function RaceSheet() {
             >
               <label className="nom-field">
                 <span>What should change?</span>
-                <textarea value={message} maxLength={1000} rows={4} onChange={(event) => setMessage(event.target.value)} />
+                <textarea value={message} maxLength={500} rows={4} onChange={(event) => setMessage(event.target.value)} />
               </label>
               <div className="nom-row-actions">
                 <button type="submit" className="nom-btn" disabled={busy || !message.trim()}>

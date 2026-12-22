@@ -299,6 +299,23 @@
 }
 .nom-race { margin: 0; }
 .nom-state { margin: 0; font-weight: 700; }
+/* Admin publish, verify, and undo actions on one row. */
+.nom-admin-race-actions { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nom-admin-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Co-owner changes waiting for another owner's OK (horse page). */
+.nom-pending {
+  min-width: 0;
+  border-radius: var(--gx-radius);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nom-pending h3 { margin: 0; font-size: 1rem; }
+.nom-pending-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.nom-pending-row { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.nom-pending-row p { margin: 0; overflow-wrap: anywhere; }
+.nom-pending-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .nom-state.is-paid { color: var(--gx-accent); }
 .nom-pay,
 .nom-did,
@@ -901,7 +918,8 @@ a.nom-year-strip {
   touch-action: none;
   border-radius: 14px;
   border: 1px solid var(--gx-border-strong);
-  background: var(--gx-surface-solid, #fff);
+  /* White in dark mode too: the ink is dark, because it prints on white paper. */
+  background: #fff;
 }
 .nom-kit { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .nom-kit div { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
@@ -1032,9 +1050,13 @@ a.nom-year-strip {
   font-size: 0.78rem;
   font-weight: 750;
 }
+/* Sits on a photo or the dark fallback in both themes, so its colours are fixed rather than theme text. */
 .nom-hero-dream .nom-due {
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--gx-text);
+  background: rgba(8, 20, 16, 0.72);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   min-height: 32px;
 }
 .nom-hero-copy {
@@ -1272,11 +1294,11 @@ h1.nom-stake-name { font-size: 1.7rem; }
   .nom-purse { font-size: 2.1rem; }
 }
 @media (min-width: 768px) {
-  .nom-featured.is-many .nom-feature { flex-basis: calc(50% - 18px); }
+  .nom-featured.is-many .nom-feature { flex-basis: calc((100% - 12px) / 2); }
 }
 @media (min-width: 1280px) {
   .nom-track-grid { grid-template-columns: 1fr 1fr 1fr; }
-  .nom-featured.is-many .nom-feature { flex-basis: calc(33.333% - 16px); }
+  .nom-featured.is-many .nom-feature { flex-basis: calc((100% - 24px) / 3); }
 }
 @media (max-width: 767px) {
   .nom-featured { padding-right: 16px; scroll-padding-right: 16px; }
@@ -1833,3 +1855,52 @@ h1.nom-stake-name { font-size: 1.7rem; }
   .nom-payflow .nom-field { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 8px; }
   .nom-payflow .nom-field span { margin: 0; }
 }
+
+/* Status pills shared by admin cards and the approval panel. */
+.nom-pill.is-warn { background: color-mix(in srgb, var(--gx-warn) 20%, transparent); color: var(--gx-warn); }
+.nom-pill.is-danger { background: color-mix(in srgb, var(--gx-danger) 18%, transparent); color: var(--gx-danger); }
+.nom-pill.is-muted { background: var(--gx-field); color: var(--gx-text-2); }
+.nom-pill.is-seed { background: color-mix(in srgb, var(--gx-accent-3) 18%, transparent); color: var(--gx-accent-3); }
+.nom-state.is-waiting { color: var(--gx-warn); }
+
+/* Approval panel: title with a count. */
+.nom-pending-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+/* Nominated / Withdrawn: the saved choice stays marked. */
+.nom-choice .nom-btn[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--gx-accent); }
+
+/* Admin: search and filters above a list, name and status on one line in each card. */
+.nom-admin { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.nom-admin-filters { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.nom-admin-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.nom-admin-card-head .nom-horse { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.nom-admin-card-head .nom-pill { flex: none; }
+@media (min-width: 768px) {
+  .nom-admin-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .nom-admin-filters .nom-countline { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) {
+  /* Two admin cards per row on a wide screen. An open publish or verify form only grows its own card. */
+  .nom-admin > .nom-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+/* Stake cards: the details fill the card, so the buttons line up at the bottom of every card in a row. */
+.nom-stake-card > .nom-dream { flex: 1 1 auto; }
+.nom-stake-card .nom-stake-actions { margin-top: auto; }
+/* A button keeps its label on one line; when two don't fit side by side, each takes its own row. */
+.nom-stake-card .nom-stake-actions .nom-btn { flex: 1 1 auto; white-space: nowrap; }
+.nom-stake-card .nom-stake-actions a.nom-seed-go { width: auto; }
+/* In a card the payment name gets its own line; the date and amount share the line below. */
+.nom-stake-card .nom-pay-schedule li { grid-template-columns: minmax(0, 1fr) auto; }
+.nom-stake-card .nom-pay-schedule li span:first-child { grid-column: 1 / -1; }
+.nom-stake-card .nom-pay-schedule li span:nth-child(2) { color: var(--gx-text-2); }
+
+/* Mailed: a check is on its way. Not owed, not paid yet, so its own colour. */
+.nom-state.is-mailed,
+.nom-year-strip .is-mailed,
+.nom-year-stat .is-mailed,
+.nom-year-status.is-mailed,
+.nom-day-list li.is-mailed,
+.nom-day-names .is-mailed { color: var(--gx-accent-3); }
+.nom-pill.is-mailed { background: color-mix(in srgb, var(--gx-accent-3) 18%, transparent); color: var(--gx-accent-3); }
+.nom-dot.is-mailed { background: var(--gx-accent-3); }

@@ -112,6 +112,7 @@ async function install(page: Page, options: { bulk?: boolean; role?: string; pos
         races: [
           { id: "race-ready", name: "Ready Futurity", year: 2026, grade: "", trackId: "track-example", status: "draft", formUrl: "https://example.com/forms/ready.pdf" },
           { id: "race-bad", name: "No Paper", year: 2026, grade: "", trackId: "track-example", status: "draft", formUrl: "" },
+          { id: "race-lead", name: "Unchecked Lead", year: 2027, grade: "", trackId: "track-example", status: "draft", formUrl: "https://example.com/lead.pdf", seedOnly: true },
         ],
       });
     }
@@ -185,32 +186,47 @@ test("verify all stays hidden until the bulk flag is on", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin/nominations");
   await expect(page.getByRole("heading", { name: "Nominations" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review drafts" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Verify all" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Verify \d+ eligible/ })).toHaveCount(0);
 });
 
-test("verify all previews drafts, confirms in one tap, and can undo", async ({ page }) => {
+test("draft review previews drafts, is review only, and never sends a real bulk verify or undo", async ({ page }) => {
   await ready(page);
   const posts: BulkBody[] = [];
+  const undos: unknown[] = [];
   await install(page, { role: "admin", bulk: true, posts });
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/admin/nominations/unverify-bulk") undos.push(request.postDataJSON());
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin/nominations");
   const panel = page.locator(".nom-verify-all");
-  await expect(panel.getByRole("heading", { name: "Ready to verify" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Review drafts" })).toBeVisible();
+  await expect(panel.getByText(/A review list only\. Nothing here verifies or publishes\./)).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Ready to check" })).toBeVisible();
   await expect(page.getByText("Breed not set (2)")).toBeVisible();
+  await expect(panel.getByText("1 ready to check · 1 needs attention · 1 form")).toBeVisible();
+  await expect(panel.getByText(/Passing is not verification, and they stay drafts\./)).toBeVisible();
   await expect(panel.getByText("Ready Futurity")).toBeVisible();
+  await expect(panel.getByText("Unchecked Lead")).toHaveCount(0);
   await expect(panel.getByText("Example Downs")).toBeVisible();
   await expect(panel.getByText(/Jun 1, 2026/)).toBeVisible();
   await expect(panel.getByText(/Original nomination/)).toBeVisible();
   await expect(panel.getByText("$500.00")).toBeVisible();
   await expect(panel.getByRole("link", { name: "Official PDF" })).toHaveAttribute("href", "https://example.com/forms/ready.pdf");
+  await expect(panel.getByRole("heading", { name: "Needs attention" })).toBeVisible();
   await expect(panel.getByText("No Paper")).toBeVisible();
   await expect(panel.getByText("missing PDF")).toBeVisible();
   await expect(page.locator(".nom select, .nom input[type='checkbox'], .nom input[type='date']")).toHaveCount(0);
-  const verifyPaint = await panel.getByRole("button", { name: "Verify 1 eligible race" }).evaluate((el) => getComputedStyle(el).backgroundImage);
-  expect(verifyPaint).toContain("linear-gradient");
+
+  // Nothing in the panel can verify, publish, or undo.
+  await expect(panel.getByRole("button", { name: /Verify|Publish|Undo/ })).toHaveCount(0);
+  await expect(panel.getByText(/Members can see them|would publish/)).toHaveCount(0);
+  const checkPaint = await panel.getByRole("button", { name: "Check again" }).evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(checkPaint).toContain("linear-gradient");
   const aligned = await panel.evaluate((root) => {
-    const heading = [...root.querySelectorAll("h3")].find((node) => node.textContent?.includes("Ready to verify"));
+    const heading = [...root.querySelectorAll("h3")].find((node) => node.textContent?.includes("Ready to check"));
     const title = [...root.querySelectorAll(".nom-horse")].find((node) => node.textContent?.includes("Ready Futurity"));
     if (!heading || !title) return null;
     const inset = Number.parseFloat(getComputedStyle(heading).paddingLeft) || 0;
@@ -222,21 +238,39 @@ test("verify all previews drafts, confirms in one tap, and can undo", async ({ p
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "nominations-verify-all-dry-run-1440", ".nom-verify-all");
 
-  const confirmsBefore = posts.filter((body) => body.dryRun === false).length;
+  // Check again repeats the dry run only.
+  const dryBefore = posts.length;
   await page.setViewportSize({ width: 390, height: 844 });
-  await panel.getByRole("button", { name: "Verify 1 eligible race" }).click();
-  await expect(panel.getByRole("button", { name: "Undo this batch" })).toBeVisible();
-  await expect(panel.getByText(/Verified 1 race/)).toBeVisible();
-  expect(posts.filter((body) => body.dryRun === false)).toHaveLength(confirmsBefore + 1);
-  expect(posts.filter((body) => body.dryRun === false).at(-1)).toMatchObject({ scope: "all_drafts", dryRun: false });
-  expect(posts.some((body) => body.raceIds)).toBe(false);
+  await panel.getByRole("button", { name: "Check again" }).click();
+  await expect.poll(() => posts.length).toBeGreaterThan(dryBefore);
   await expect(panel.getByText("Ready Futurity")).toBeVisible();
-  await shot(page, "nominations-verify-all-undo-390", ".nom-verify-all");
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await shot(page, "nominations-verify-all-undo-1440", ".nom-verify-all");
+  expect(posts.length).toBeGreaterThan(0);
+  expect(posts.every((body) => body.dryRun === true)).toBe(true);
+  expect(posts.every((body) => body.scope === "all_drafts")).toBe(true);
+  expect(undos).toHaveLength(0);
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("draft review shows the server's reason when the check fails, and retries", async ({ page }) => {
+  await ready(page);
+  await install(page, { role: "admin", bulk: true });
+  let fail = true;
+  await page.route("**/api/admin/nominations/drafts", async (route) => {
+    if (fail) {
+      return route.fulfill({ status: 409, json: { error: "The draft list changed. Check again.", code: "conflict" } });
+    }
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/nominations");
+  const panel = page.locator(".nom-verify-all");
+  await expect(panel.getByText("The draft list changed. Check again.", { exact: false })).toBeVisible();
+  fail = false;
+  await panel.getByRole("button", { name: "Check again" }).click();
+  await expect(panel.getByText("Ready Futurity")).toBeVisible();
+  await expect(panel.getByText("The draft list changed. Check again.", { exact: false })).toHaveCount(0);
 });
 
 test("members search by state and text, and the empty state offers a clear", async ({ page }) => {
@@ -360,4 +394,182 @@ test("reminder prefs load once, and copies wait until a row opens", async ({ pag
   expect([...hits.copies][0]).toContain("horse-0");
   expect([...hits.extras][0]).toContain("deadline-0");
   expect(hits.prefs).toBe(1);
+});
+
+test("admin publishes and takes races offline, verifies deadlines, reads the change log, and undoes one exact batch", async ({ page }) => {
+  test.setTimeout(120_000);
+  await ready(page);
+  await install(page, { role: "admin", bulk: true });
+  const BATCH = "12345678-1234-4234-8234-123456789abc";
+  const calls: { path: string; body: Record<string, unknown> }[] = [];
+  let publishTries = 0;
+  let raceStatus = "draft";
+  let liveBreed = "";
+  let batchUndone = false;
+  await page.route("**/api/admin/nominations/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (request.method() === "POST") calls.push({ path, body: (request.postDataJSON() ?? {}) as Record<string, unknown> });
+    if (path === "/api/admin/nominations/races" && request.method() === "GET") {
+      return json({
+        races: [
+          { id: "race-draft", name: "Draft Futurity", year: 2027, grade: "", trackId: "track-example", status: raceStatus, formUrl: "https://example.com/forms/draft.pdf", sourceUrl: "", sourceLabel: "", lastVerifiedOn: null, seedOnly: false },
+          { id: "race-live", name: "Live Derby", year: 2027, grade: "G1", trackId: "track-example", status: "published", formUrl: "", sourceUrl: "https://example.com/live", sourceLabel: "Example Association", lastVerifiedOn: "2026-12-01", seedOnly: false, eligibilityBreed: liveBreed || "thoroughbred", seedFilled: liveBreed ? [] : ["eligibility_breed"] },
+          { id: "race-seed", name: "Seed Stakes", year: 2027, grade: "", trackId: "", status: "draft", formUrl: "https://example.com/seed.pdf", sourceUrl: "", sourceLabel: "", lastVerifiedOn: null, seedOnly: true },
+        ],
+      });
+    }
+    if (path === "/api/admin/nominations/deadlines" && request.method() === "GET") {
+      return json({
+        deadlines: [
+          { id: "d-draft", raceId: "race-draft", label: "Nomination payment", kind: "original_nomination", dueOn: "2027-03-01", amountCents: 50000, basis: "postmark", status: "draft", verification: "unverified", formUrl: "https://example.com/forms/draft.pdf", sourceUrl: "", sourceLabel: "", lastVerifiedOn: null, seedOnly: false },
+          { id: "d-seed", raceId: "race-seed", label: "Seed payment", kind: "sustaining", dueOn: "2027-04-01", amountCents: null, basis: "unknown", status: "draft", verification: "unverified", formUrl: "", sourceUrl: "", sourceLabel: "", lastVerifiedOn: null, seedOnly: true },
+        ],
+      });
+    }
+    if (path === "/api/admin/nominations/races/race-draft/publish") {
+      publishTries += 1;
+      if (publishTries === 1) return json({ error: "Verify and publish at least one deadline from its official source first.", code: "no_verified_deadline" }, 409);
+      raceStatus = "published";
+      return json({ race: { id: "race-draft", status: "published" } });
+    }
+    if (path === "/api/admin/nominations/races/race-live/publish") {
+      liveBreed = String((request.postDataJSON() as { eligibilityBreed?: string }).eligibilityBreed ?? "");
+      return json({ race: { id: "race-live", status: "published" } });
+    }
+    if (path === "/api/admin/nominations/races/race-live/unpublish") return json({ race: { id: "race-live", status: "draft" } });
+    if (path === "/api/admin/nominations/deadlines/d-draft/verify") return json({ deadline: { id: "d-draft" } });
+    if (path === "/api/admin/nominations/changes") {
+      return json({
+        changes: [
+          { id: "log-1", entity: "race", entityId: "race-draft", changedBy: "admin-1", changedAt: "2026-12-18T17:00:00.000Z", before: {}, after: { name: "Draft Futurity" }, reason: "published" },
+          { id: "log-2", entity: "deadline", entityId: "d-draft", changedBy: "admin-1", changedAt: "2026-12-18T16:00:00.000Z", before: {}, after: { label: "Nomination payment" }, reason: "verified and published" },
+        ],
+      });
+    }
+    if (path === "/api/admin/nominations/verify-batches") {
+      return json({
+        batches: [
+          { id: BATCH, createdBy: "admin-1", scope: "all_drafts", raceIds: [], createdAt: "2026-12-16T18:00:00.000Z", undoneAt: batchUndone ? "2026-12-18T18:00:00.000Z" : null, undoneBy: null, counts: { races: 3, deadlines: 5, documents: 2 } },
+        ],
+      });
+    }
+    if (path === "/api/admin/nominations/unverify-bulk") {
+      const body = request.postDataJSON() as { dryRun?: boolean };
+      if (!body.dryRun) batchUndone = true;
+      return json({ found: true, dryRun: body.dryRun === true, batchId: BATCH, counts: { races: 2, deadlines: 4, documents: 2 }, skipped: [{ entity: "race", id: "r9", reason: "changed since the batch" }] });
+    }
+    return route.fallback();
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/nominations?section=races");
+  const draft = page.locator("li.nom-card", { has: page.getByText("Draft Futurity", { exact: true }) });
+  const live = page.locator("li.nom-card", { has: page.getByText("Live Derby", { exact: true }) });
+  const seed = page.locator("li.nom-card", { has: page.getByText("Seed Stakes", { exact: true }) });
+  await expect(seed.getByText(/Stakes seed file only/)).toBeVisible();
+  await expect(seed.getByRole("button")).toHaveCount(0);
+  await expect(live.getByText("Example Association · last verified Dec 1, 2026")).toBeVisible();
+
+  await draft.getByRole("button", { name: "Publish…" }).click();
+  await expect(draft.getByLabel("Official link (https)")).toHaveValue("https://example.com/forms/draft.pdf");
+  await draft.getByLabel("Last verified against it").fill("2026-12-10");
+  await draft.getByLabel("Source label").fill("Example Association");
+  await expect(draft.getByRole("button", { name: "Publish race" })).toBeDisabled();
+  await draft.getByRole("button", { name: "Quarter Horse" }).click();
+  await draft.getByRole("button", { name: "Publish race" }).click();
+  await expect(draft.getByRole("alert")).toHaveText("Verify and publish at least one deadline from its official source first.");
+  await shot(page, "nominations-admin-publish-refused-390", ".nom");
+  await draft.getByRole("button", { name: "Publish race" }).click();
+  await expect(draft.getByText(/^Published\. Members can see this race/)).toBeVisible();
+  const publish = calls.filter((call) => call.path.endsWith("/race-draft/publish"));
+  expect(publish).toHaveLength(2);
+  expect(publish[1].body).toEqual({ officialUrl: "https://example.com/forms/draft.pdf", lastVerifiedOn: "2026-12-10", sourceLabel: "Example Association", eligibilityBreed: "quarter_horse" });
+
+  // A live race whose breed only the seed file has: staff choose it, and the race stays published.
+  await live.getByRole("button", { name: "Set breed…" }).click();
+  await expect(live.getByRole("button", { name: "Thoroughbred" })).toHaveAttribute("aria-pressed", "false");
+  await expect(live.getByRole("button", { name: "Save breed" })).toBeDisabled();
+  await live.getByRole("button", { name: "Thoroughbred" }).click();
+  await live.getByRole("button", { name: "Save breed" }).click();
+  await expect(live.getByText("Breed saved. The race stayed published.")).toBeVisible();
+  await expect(live.getByRole("button", { name: "Set breed…" })).toHaveCount(0);
+  expect(liveBreed).toBe("thoroughbred");
+
+  await live.getByRole("button", { name: "Take offline" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Take offline" }).click();
+  await expect(live.getByText("Taken offline. Its deadlines keep their verification.")).toBeVisible();
+  expect(calls.some((call) => call.path.endsWith("/race-live/unpublish"))).toBe(true);
+
+  await page.goto("/admin/nominations?section=deadlines");
+  const deadline = page.locator("li.nom-card", { has: page.getByText("Nomination payment", { exact: true }) });
+  const seedDeadline = page.locator("li.nom-card", { has: page.getByText("Seed payment", { exact: true }) });
+  await expect(deadline.getByText(/Draft Futurity/)).toBeVisible();
+  await expect(seedDeadline.getByRole("button")).toHaveCount(0);
+  await deadline.getByRole("button", { name: "Verify…" }).click();
+  await deadline.getByLabel("Last verified against it").fill("2026-12-11");
+  await deadline.getByRole("button", { name: "Verify only" }).click();
+  await expect(deadline.getByText("Verified. It stays hidden until you publish it.")).toBeVisible();
+  const verify = calls.find((call) => call.path.endsWith("/d-draft/verify"));
+  expect(verify?.body).toEqual({ officialUrl: "https://example.com/forms/draft.pdf", lastVerifiedOn: "2026-12-11", sourceLabel: "", publish: false });
+  // The add-deadline race picker shows its current race (the first stored race, Draft Futurity).
+  const racePicker = page.locator("form.nom-form").getByRole("button", { name: "Draft Futurity", exact: true });
+  await expect(racePicker).toBeVisible();
+  await racePicker.click();
+  await expect(page.getByRole("option", { name: "Seed Stakes" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.goto("/admin/nominations?section=history");
+  await expect(page.getByRole("heading", { name: "Change log" })).toBeVisible();
+  await expect(page.getByText("verified and published")).toBeVisible();
+  await expect(page.getByText("Draft Futurity")).toBeVisible();
+  await shot(page, "nominations-admin-history-390", ".nom");
+
+  await page.goto("/admin/nominations?section=races");
+  const batches = page.getByRole("region", { name: "Earlier bulk batches" });
+  await expect(batches.getByText("3 races · 5 deadlines · 2 documents")).toBeVisible();
+  await batches.getByRole("button", { name: "Check undo…" }).click();
+  await expect(batches.getByText(/Would revert 2 races, 4 deadlines, and 2 documents\. 1 changed since/)).toBeVisible();
+  await batches.getByRole("button", { name: "Undo this batch" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Undo batch" }).click();
+  await expect(batches.getByText(/Undone: 2 races, 4 deadlines, 2 documents\. 1 skipped/)).toBeVisible();
+  const undos = calls.filter((call) => call.path === "/api/admin/nominations/unverify-bulk");
+  expect(undos.map((call) => call.body)).toEqual([
+    { batchId: BATCH, dryRun: true },
+    { batchId: BATCH, dryRun: false },
+  ]);
+  await expect(batches.getByText(/undone/)).toBeVisible();
+  await expect(page.locator(".nom select, .nom input[type='checkbox'], .nom input[type='date']")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await shot(page, "nominations-admin-races-actions-1280", ".nom");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("the Shop shows Fits your horses from the race list alone, and the filter keeps only those races", async ({ page }) => {
+  await ready(page);
+  await install(page, {});
+  const scheduleCalls: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/nominations/my-schedule") scheduleCalls.push(request.url());
+  });
+  await page.route("**/api/nominations/races**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== "/api/nominations/races") return route.fallback();
+    const races = searchRaces.map((race) => ({ ...race, fitsHorseCount: race.id === "race-ca" ? 2 : 0, fitsYourHorses: race.id === "race-ca" }));
+    return route.fulfill({ json: { total: races.length, limit: 100, offset: 0, races, items: [] } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nominations?tab=shop&breed=quarter_horse");
+  const preview = page.locator(".nom").getByText("Fits your horses · 2").first();
+  await expect(preview).toBeVisible();
+  expect(scheduleCalls).toHaveLength(0);
+  await expect(page.getByText(/Fits your horses · \d/)).toHaveCount(await page.getByText("Fits your horses · 2").count());
+
+  await page.getByRole("button", { name: "Fits my horses" }).click();
+  await expect(page).toHaveURL(/fits=1/);
+  await expect(page.getByRole("link", { name: "Preview Cup" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Practice Futurity" })).toHaveCount(0);
+  await shot(page, "nominations-shop-fits-390", ".nom");
 });

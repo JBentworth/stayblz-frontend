@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, nominationsApi, type HorseNomination, type NominationStatus, type ScheduleItem } from "./api";
-import { isPaid, nominationLabel, todayIso } from "./format";
+import { isSettling, nominationLabel, todayIso } from "./format";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
 import RaceYear from "./RaceYear";
 import { assembleRaceYear, isPointed, sortNominations, type RaceYearRow } from "./raceYearUtils";
 import { mergeHorseNominations } from "./nominationsFromSchedule";
-import { DeadlineFacts, LoadState, PayActions } from "./ui";
+import { DeadlineFacts, LoadState, PayActions, RaceLink } from "./ui";
+import PendingChanges, { announceChange } from "./PendingChanges";
 import "./nominations.css";
 
 function RaceSteps({
@@ -26,14 +27,25 @@ function RaceSteps({
   const [step, setStep] = useState<1 | 2>(nomination.status === "nominated" || nomination.status === "withdrawn" ? 2 : 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [waiting, setWaiting] = useState("");
+  const [saved, setSaved] = useState("");
+  const today = todayIso();
 
   async function choose(status: NominationStatus) {
     if (!canEdit || busy) return;
     setBusy(true);
     setError("");
+    setWaiting("");
+    setSaved("");
     try {
-      await nominationsApi.setNomination(horseId, nomination.raceId, status);
+      const saved = await nominationsApi.setNomination(horseId, nomination.raceId, status);
+      if (saved.pending) {
+        setWaiting("Sent to another owner for approval. It isn't saved until they accept.");
+        announceChange(horseId);
+        return;
+      }
       onStatus(status);
+      setSaved(`Saved as ${nominationLabel(status)}.`);
       setStep(2);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "That change couldn't be saved.");
@@ -44,7 +56,9 @@ function RaceSteps({
 
   return (
     <article className="nom-card gx-glass">
-      <p className="nom-horse">{nomination.raceName}</p>
+      <p className="nom-horse">
+        <RaceLink id={nomination.raceId} name={nomination.raceName} />
+      </p>
       <p className="nom-meta">{[nomination.trackName, nominationLabel(nomination.status)].filter(Boolean).join(" · ")}</p>
       {canEdit && (
         <ol className="nom-steps" aria-label={`Update ${nomination.raceName}`}>
@@ -63,10 +77,22 @@ function RaceSteps({
       {step === 1 && canEdit ? (
         <div className="nom-choice">
           <p>Is {horseName} nominated?</p>
-          <button type="button" className="nom-btn" disabled={busy} onClick={() => void choose("nominated")}>
+          <button
+            type="button"
+            className="nom-btn"
+            disabled={busy}
+            aria-pressed={nomination.status === "nominated"}
+            onClick={() => void choose("nominated")}
+          >
             Nominated
           </button>
-          <button type="button" className="nom-btn nom-btn-quiet" disabled={busy} onClick={() => void choose("withdrawn")}>
+          <button
+            type="button"
+            className="nom-btn nom-btn-quiet"
+            disabled={busy}
+            aria-pressed={nomination.status === "withdrawn"}
+            onClick={() => void choose("withdrawn")}
+          >
             Withdrawn
           </button>
         </div>
@@ -75,7 +101,10 @@ function RaceSteps({
           {nomination.deadlines.map((deadline) => (
             <li key={deadline.id || deadline.label}>
               <DeadlineFacts {...deadline} />
-              {deadline.dueOn && deadline.dueOn < todayIso() ? null : (
+              {deadline.dueOn && deadline.dueOn < today && !isSettling(deadline.paymentStatus) && deadline.paymentStatus !== "not_applicable" ? (
+                // Pay is not offered after the date. Say so, so a missing Pay button doesn't look like an error.
+                <p className="nom-meta">This date has passed. Check with the track about late options.</p>
+              ) : (
               <PayActions
                 raceId={nomination.raceId}
                 horseId={horseId}
@@ -87,7 +116,7 @@ function RaceSteps({
                 canMark={canEdit}
               />
               )}
-              {deadline.id && !isPaid(deadline.paymentStatus) ? (
+              {deadline.id && !isSettling(deadline.paymentStatus) ? (
                 <DeadlineReminders horseId={horseId} deadlineId={deadline.id} />
               ) : null}
             </li>
@@ -96,6 +125,16 @@ function RaceSteps({
         </ul>
       )}
       <YourCopies horseId={horseId} raceId={nomination.raceId} horseName={horseName} />
+      {waiting && (
+        <p className="nom-state is-waiting" role="status">
+          {waiting}
+        </p>
+      )}
+      {saved && !waiting && (
+        <p className="nom-state is-paid" role="status">
+          {saved}
+        </p>
+      )}
       {error && (
         <p className="nom-error" role="alert">
           {error}
@@ -187,6 +226,7 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
     <section className="nom nom-section cm-card gx-glass" id="nominations" aria-labelledby="nom-horse-title">
       <h2 id="nom-horse-title">Nominations</h2>
       <LoadState loading={!data && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
+      {data?.canEdit && <PendingChanges horseId={horseId} onAnswered={() => setAttempt((n) => n + 1)} />}
       {data && pointed.length > 0 && <RaceYear horseId={horseId} rows={rows} canEdit={data.canEdit} onPaid={markPaid} />}
       {data && !pointed.length && (
         <div className="nom-year-empty">

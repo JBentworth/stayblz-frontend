@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useFeatures } from "../../features/flags";
+import { BatchUndo } from "./AdminActions";
 import {
   ApiError,
   nominationsApi,
@@ -27,12 +28,12 @@ function httpsUrl(value: string): string {
   return /^https:\/\//i.test(value) ? value : "";
 }
 
-/** Eligible drafts to spot-check. The dry run only returns counts, so the rows are joined here. */
+/** Eligible drafts to spot-check. The dry run only returns counts, so the rows are joined here. Seed leads are drafts too, but nobody has started on them. */
 export function buildPreview(races: AdminRace[], deadlines: AdminDeadline[], tracks: AdminTrack[], ineligible: IneligibleRow[]): PreviewRow[] {
   const blocked = new Set(ineligible.filter((row) => row.kind === "race").flatMap((row) => [row.id, row.raceId]).filter(Boolean));
   const trackName = new Map(tracks.map((track) => [track.id, track.name]));
   return races
-    .filter((race) => race.status === "draft" && race.id && !blocked.has(race.id))
+    .filter((race) => race.status === "draft" && !race.seedOnly && race.id && !blocked.has(race.id))
     .map((race) => {
       const dated = deadlines
         .filter((row) => row.raceId === race.id && row.dueOn)
@@ -58,11 +59,29 @@ function countLine(races: number, deadlines: number, documents: number): string 
   return `${race}, ${deadline}, and ${form}`;
 }
 
-/** Hidden unless /api/features reports nominationsBulkVerify. One confirm publishes the eligible drafts. */
+/**
+ * Hidden unless /api/features reports nominationsBulkVerify. Review only (Stage 1 safety fix): it runs the dry run
+ * and lists what passes the draft checks, but it never verifies or publishes. The server refuses a real bulk run
+ * (409 bulk_verify_disabled). Each deadline is verified on its own against its official form, then its race is published.
+ */
 export default function VerifyAll() {
   const flags = useFeatures();
   if (!flags.nominationsBulkVerify) return null;
-  return <VerifyAllPanel />;
+  return (
+    <>
+      <VerifyAllPanel />
+      <BatchUndo />
+    </>
+  );
+}
+
+function problemText(reason: unknown, fallback: string): string {
+  if (reason instanceof ApiError) {
+    if (reason.code === "bulk_verify_disabled") return "Bulk verify is turned off. Verify each deadline against its official form, then publish its race.";
+    if (reason.code === "route_not_found") return "The draft review is turned off on the server.";
+    return reason.message || fallback;
+  }
+  return fallback;
 }
 
 function VerifyAllPanel() {
@@ -71,14 +90,12 @@ function VerifyAllPanel() {
   const [rows, setRows] = useState<PreviewRow[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  const [batchId, setBatchId] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (batchId) return;
     let live = true;
     setError("");
+    setBusy(true);
     Promise.all([
       nominationsApi.drafts(),
       nominationsApi.verifyBulk({ scope: "all_drafts", dryRun: true }),
@@ -94,68 +111,39 @@ function VerifyAllPanel() {
       })
       .catch((reason) => {
         if (!live) return;
-        setError(reason instanceof ApiError ? reason.message : "The draft check couldn't be loaded.");
+        setError(problemText(reason, "The draft check couldn't be loaded."));
+      })
+      .finally(() => {
+        if (live) setBusy(false);
       });
     return () => {
       live = false;
     };
-  }, [attempt, batchId]);
+  }, [attempt]);
 
   const ready = dry?.counts.races ?? report?.ready ?? 0;
   const attention = report?.attention ?? dry?.ineligible.filter((row) => row.kind === "race").length ?? 0;
   const ineligible = dry?.ineligible.length ? dry.ineligible : report?.ineligible ?? [];
-  const held = batchId !== null;
-
-  async function confirm() {
-    if (busy || held || ready < 1) return;
-    setBusy(true);
-    setNote("");
-    try {
-      const result = await nominationsApi.verifyBulk({ scope: "all_drafts", dryRun: false });
-      if (result.batchId) {
-        setBatchId(result.batchId);
-        setNote(`Verified ${countLine(result.counts.races, result.counts.deadlines, result.counts.documents)}. Members can see them.`);
-      } else {
-        setNote("Those drafts were already verified.");
-        setAttempt((n) => n + 1);
-      }
-    } catch (reason) {
-      setNote(reason instanceof ApiError ? reason.message : "Those drafts couldn't be verified.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function undo() {
-    if (busy || !batchId) return;
-    setBusy(true);
-    try {
-      const result = await nominationsApi.unverifyBulk({ scope: "all_drafts", dryRun: false });
-      setBatchId(null);
-      setNote(result.alreadyUndone ? "That batch was already undone." : "Undone. Those drafts are hidden from members again.");
-      setAttempt((n) => n + 1);
-    } catch (reason) {
-      setNote(reason instanceof ApiError ? reason.message : "That batch couldn't be undone.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const verifyLabel = !dry ? "Verify eligible" : ready === 1 ? "Verify 1 eligible race" : `Verify ${ready} eligible races`;
 
   return (
     <section className="nom-admin nom-verify-all" aria-labelledby="nom-verify-all-title">
       <div className="nom-card gx-glass">
-        <h2 id="nom-verify-all-title">Verify all</h2>
-        <p className="nom-lead">Check the drafts, then verify the eligible ones in one step. A race with a problem stays a draft.</p>
-        {report && dry && !held && (
+        <h2 id="nom-verify-all-title">Review drafts</h2>
+        <p className="nom-lead">
+          A review list only. Nothing here verifies or publishes. Check each deadline against its official form and verify it on its own, then publish
+          its race. Members see a race only after both steps.
+        </p>
+        {report && dry && (
           <p className="nom-countline">
-            {ready === 1 ? "1 ready" : `${ready} ready`} · {attention === 1 ? "1 needs attention" : `${attention} need attention`}
+            {ready === 1 ? "1 ready to check" : `${ready} ready to check`} · {attention === 1 ? "1 needs attention" : `${attention} need attention`}
             {report.counts.documents ? ` · ${report.counts.documents} ${report.counts.documents === 1 ? "form" : "forms"}` : ""}
           </p>
         )}
-        {dry && !held && (
-          <p className="nom-meta">This check would publish {countLine(dry.counts.races, dry.counts.deadlines, dry.counts.documents)}.</p>
+        {dry && (
+          <p className="nom-meta">
+            {countLine(dry.counts.races, dry.counts.deadlines, dry.counts.documents)} pass the draft checks. Passing is not verification, and they stay
+            drafts.
+          </p>
         )}
         {report && report.unmapped.length > 0 && (
           <p className="nom-meta">
@@ -163,26 +151,15 @@ function VerifyAllPanel() {
           </p>
         )}
         <LoadState loading={!report && !dry && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
-        {note && (
-          <p className="nom-note" role="status">
-            {note}
-          </p>
-        )}
         <div className="nom-row-actions">
-          {held ? (
-            <button type="button" className="nom-btn nom-btn-glass" disabled={busy} onClick={() => void undo()}>
-              {busy ? "Undoing…" : "Undo this batch"}
-            </button>
-          ) : (
-            <button type="button" className="nom-btn nom-btn-glass" disabled={busy || !dry || ready < 1} onClick={() => void confirm()}>
-              {busy ? "Verifying…" : verifyLabel}
-            </button>
-          )}
+          <button type="button" className="nom-btn nom-btn-glass" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>
+            {busy ? "Checking…" : "Check again"}
+          </button>
         </div>
       </div>
       {rows.length > 0 && (
         <div className="nom-verify-list">
-          <h3>{held ? "Verified in this batch" : "Ready to verify"}</h3>
+          <h3>Ready to check</h3>
           <ul className="nom-list">
             {rows.map((row) => (
               <li key={row.id} className="nom-card gx-glass">
@@ -204,7 +181,7 @@ function VerifyAllPanel() {
       )}
       {ineligible.length > 0 && (
         <div className="nom-verify-list">
-          <h3>Left unchanged</h3>
+          <h3>Needs attention</h3>
           <ul className="nom-list">
             {ineligible.map((row) => (
               <li key={`${row.kind}-${row.id || row.name}`} className="nom-card gx-glass">

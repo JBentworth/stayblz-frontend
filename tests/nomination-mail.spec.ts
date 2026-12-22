@@ -5,6 +5,15 @@ const RACE = "44444444-4444-4444-8444-444444444444";
 const HORSE = "11111111-1111-4111-8111-111111111111";
 const MAILING = "99999999-9999-4999-8999-999999999999";
 
+/** A Utah calendar day, counted from today. The race page offers mailing only until the deadline. */
+function day(days: number) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  return new Date(Date.UTC(read("year"), read("month") - 1, read("day") + days)).toISOString().slice(0, 10);
+}
+
+const DUE = day(20);
+
 const quote = {
   available: true,
   nominationAmount: 250,
@@ -34,7 +43,7 @@ function race() {
       {
         id: "d1",
         label: "Nomination",
-        dueOn: "2026-12-20",
+        dueOn: DUE,
         amountCents: 25000,
         payeeName: "Los Alamitos Quarter Horse Racing Association",
         paymentUrl: "https://example.com/pay",
@@ -83,7 +92,7 @@ async function install(page: Page, options: { mail?: boolean | "off"; available?
             raceName: "Preview Cup",
             deadlineId: "d1",
             label: "Nomination",
-            dueOn: "2026-12-20",
+            dueOn: DUE,
             amountCents: 25000,
             paymentStatus: "unpaid",
           },
@@ -151,6 +160,15 @@ test("the owner reviews the mailing, then the $9 fee, and has to choose pay", as
   await expect(dialog.getByRole("button", { name: "Pay $260.39" })).toBeEnabled();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("a replaced, unpaid mailing does not say it was paid or couldn't be mailed", async ({ page }) => {
+  await install(page, {});
+  await page.route(`**/api/nominations/mail/${MAILING}`, (route) => route.fulfill({ json: { status: "replaced", tracking: null, timeline: [] } }));
+  await page.goto(`/nominations/mail/${MAILING}`);
+  await expect(page.locator(".nom-mail-now")).toHaveText("Not paid. This payment page was closed.");
+  await expect(page.locator(".nom-mail-timeline li")).toHaveCount(0);
+  await expect(page.getByText("Couldn't be mailed")).toHaveCount(0);
 });
 
 test("after payment the mailing shows Paid, Mailed, and In transit", async ({ page }) => {
