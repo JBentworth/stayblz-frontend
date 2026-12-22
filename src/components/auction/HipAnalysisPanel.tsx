@@ -58,7 +58,7 @@ export function HipAnalysisPanel({
           <p className="ai-micro">Stayblz AI</p>
           <h3>Hip analysis</h3>
         </div>
-        <span className="ai-pill">Not checked</span>
+        {showGemini ? null : <span className="ai-pill">Not checked</span>}
       </div>
       {locked ? (
         <p className="ai-copy">
