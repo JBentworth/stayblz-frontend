@@ -810,8 +810,8 @@ test("profile save shows a fake-name error and a backend 400 without crashing", 
   await expect(page.getByRole("heading", { name: "Profile", exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: /^First name/ }).fill("Hip");
   await page.getByRole("textbox", { name: /^Last name/ }).fill("Check");
-  await page.getByRole("button", { name: "Save profile", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Please enter your real first and last name.");
+  await expect(page.getByRole("button", { name: "Save profile", exact: true })).toBeDisabled();
   expect(posts).toBe(0);
   await page.getByRole("textbox", { name: /^First name/ }).fill("Mia");
   await page.getByRole("textbox", { name: /^Last name/ }).fill("Archer");

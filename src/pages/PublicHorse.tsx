@@ -273,7 +273,7 @@ function HorseCard({
         </div>
         <div className="ph-actions">
           <HorseCatalogLink name={horse.name} className="ph-quiet" />
-          <HorsePageShare horse={horse} />
+          <HorsePageShare horse={horse} history={history} claimCareer={claimCareer} />
         </div>
       </div>
       {statsKnown ? (
