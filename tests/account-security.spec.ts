@@ -102,7 +102,7 @@ test("superadmins moderate accounts but cannot suspend themselves", async ({ pag
   await signedIn(page, superadmin);
   let status = "active";
   let sent: unknown;
-  await page.route("**/api/admin/accounts", (route) =>
+  await page.route("**/api/admin/accounts**", (route) =>
     route.fulfill({
       json: {
         accounts: [
@@ -122,28 +122,38 @@ test("superadmins moderate accounts but cannot suspend themselves", async ({ pag
     status = "suspended";
     return route.fulfill({ json: { account: { status } } });
   });
-  page.on("dialog", (dialog) => void dialog.accept("Spam"));
   await page.goto("/administration");
   await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Suspend owner@example.test" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete owner@example.test" })).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "Signed in" })).toBeVisible();
   await page.getByRole("button", { name: "Suspend casey@example.test" }).click();
+  const suspend = page.getByRole("alertdialog", { name: "Suspend account" });
+  await expect(suspend).toBeVisible();
+  await suspend.getByLabel("Reason (optional)").fill("Spam");
+  await suspend.getByRole("button", { name: "Suspend account" }).click();
   await expect(page.getByRole("button", { name: "Restore casey@example.test" })).toBeVisible();
   expect(sent).toEqual({ status: "suspended", reason: "Spam" });
 });
 
-test("admins get the stable directory but not account moderation", async ({ page }) => {
+test("admins see Accounts and can search the directory", async ({ page }) => {
   await signedIn(page, { ...base, role: "admin", platformRole: "admin", actingRole: null });
   let accountsRequested = false;
-  await page.route("**/api/admin/accounts", (route) => {
+  await page.route("**/api/admin/accounts**", (route) => {
     accountsRequested = true;
-    return route.fulfill({ status: 403, json: { error: "No" } });
+    return route.fulfill({
+      json: {
+        accounts: [
+          { id: "11111111-1111-4111-8111-111111111111", email: "casey@example.test", name: "Casey Buyer", role: "member", status: "active", statusReason: "", createdAt: "2026-11-02T00:00:00Z", mfaEnabled: false },
+        ],
+      },
+    });
   });
   await page.goto("/administration");
   await expect(page.getByRole("heading", { name: "Registered stables" })).toBeVisible();
-  await expect(page.getByText("Nothing here yet.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Accounts" })).toHaveCount(0);
-  expect(accountsRequested).toBe(false);
+  await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible();
+  await expect(page.getByText("Casey Buyer")).toBeVisible();
+  expect(accountsRequested).toBe(true);
 });
 
 test("the superadmin profile is shown locked with no save button", async ({ page }) => {

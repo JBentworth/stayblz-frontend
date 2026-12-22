@@ -1,5 +1,9 @@
 # Rollback
 
+## Administration Accounts search and delete
+
+Added 2026-12-22. `/administration` shows Accounts to admin and superadmin, with name or email search, Suspend / Restore, and a permanent Delete confirmation. There is no frontend schema. To take it down, revert this pull request.
+
 ## Analyze Hip paywall
 
 Added 2026-12-22. The paywall stays off unless `/api/features` sends `hipAiPaywall` or `VITE_FLAG_HIP_AI_PAYWALL` is on. Leave the flag off to keep Analyze Hip open. Every user sees the same pack and monthly prices. There is no frontend schema.
