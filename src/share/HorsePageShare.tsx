@@ -125,8 +125,7 @@ function HorsePageShareSheet({ horse, onClose }: { horse: HorseSharePreview; onC
                 <a
                   className="hs-chan"
                   href={horseShareFacebookHref(horse.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  target="_blank" rel="noopener noreferrer"
                   onClick={() => recordHorseShare(horse.id, "facebook")}
                 >
                   <ShareMark id="facebook" /> Facebook
