@@ -208,6 +208,18 @@ function MeetingsView({
     MEETINGS_TIMEOUT_MS,
   );
   const data = meetings.data;
+  const linkTrack = (params.get("track") ?? "").trim().toLowerCase();
+  const linkRace = Number(params.get("race"));
+  const linkDate = params.get("date");
+  useEffect(() => {
+    if (!linkTrack || !data) return;
+    const meeting = data.meetings.find((item) => (item.slug ?? "").toLowerCase() === linkTrack || (item.track ?? "").toLowerCase() === linkTrack);
+    if (!meeting) return;
+    if (linkDate && meeting.date !== linkDate) return;
+    const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : meeting.races.find((item) => item.number != null)?.number;
+    const chosen = meeting.races.find((item) => item.number === raceNumber);
+    if (chosen) openRace(meeting, chosen);
+  }, [data, linkTrack, linkRace, linkDate]);
   const error = meetings.error;
 
   const availableDates = useMemo(() => {

@@ -14,6 +14,7 @@ import { canUse } from "./components/account/roles";
 import StatusPage from "./components/status/StatusPage";
 import { UpdatesProvider } from "./components/updates/UpdatesContext";
 import { NotificationsProvider } from "./notifications/NotificationsContext";
+import { HorseAlertLink, HorsesAlertLink, MemberAlertLink, MembersAlertLink, StayblzTvLiveLink } from "./alerts/AlertDeepLinks";
 import { isAppPath } from "./appPaths";
 import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
 import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
@@ -55,6 +56,7 @@ const PublicHorse = page(() => import("./pages/PublicHorse"));
 const AccountSecurity = page(() => import("./pages/account/AccountSecurity"));
 const AccountPreferences = page(() => import("./pages/account/AccountPreferences"));
 const AccountNotifications = page(() => import("./pages/account/AccountNotifications"));
+const AlertSettingsPage = page(() => import("./alerts/AlertSettingsPage"));
 const Paddock = page(() => import("./pages/Paddock"));
 const GuestPaddock = page(() => import("./pages/Paddock").then((m) => ({ default: m.GuestPaddock })));
 const Stallions = page(() => import("./pages/Stallions"));
@@ -278,7 +280,13 @@ export default function App() {
         <Route path="/account/security" element={<AccountSecurity />} />
         <Route path="/account/preferences" element={<AccountPreferences />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
+        <Route path="/settings/notifications" element={<AlertSettingsPage />} />
         <Route path="/notifications" element={<Navigate to="/account/notifications" replace />} />
+        <Route path="/horses" element={<HorsesAlertLink />} />
+        <Route path="/horses/:id" element={<HorseAlertLink />} />
+        <Route path="/members" element={<MembersAlertLink />} />
+        <Route path="/members/:id" element={<MemberAlertLink />} />
+        <Route path="/stayblz-tv/live/:videoId" element={<StayblzTvLiveLink />} />
         <Route path="/account/horses" element={<MyHorses />} />
         <Route path="/nominations" element={<NominationsOn><MySchedule /></NominationsOn>} />
         <Route path="/nominations/tracks/:slug" element={<NominationsOn><NominationTrack /></NominationsOn>} />
