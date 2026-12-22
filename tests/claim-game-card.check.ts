@@ -32,12 +32,12 @@ test("black-type flags parse from the Claim Game board payload", () => {
   assert.deepEqual(
     blackTypeRows(entry!).map((row) => [row.label, flagWord(row.value)]),
     [
-      ["Own black type", "True"],
-      ["Dam black type", "True"],
-      ["Horse stakes winner", "True"],
-      ["Horse stakes placed", "True"],
-      ["Dam stakes winner", "False"],
-      ["Dam stakes placed", "True"],
+      ["Own black type", "Yes"],
+      ["Dam black type", "Yes"],
+      ["Horse stakes winner", "Yes"],
+      ["Horse stakes placed", "Yes"],
+      ["Dam stakes winner", "No"],
+      ["Dam stakes placed", "Yes"],
     ],
   );
   assert.equal(hasBlackTypeCopy(entry!), true);
