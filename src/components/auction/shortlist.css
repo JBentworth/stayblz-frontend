@@ -1114,6 +1114,14 @@ body:has(.lc-photo-full) .gx-shell.has-tabbar::after { display: none; }
   z-index: 3;
   background: var(--gx-bg-solid, #fff);
 }
+.gx-shell.is-ux-polish .lc-hip-page.is-readable .lc-hip-head {
+  top: var(--gx-header-h, 58px);
+  z-index: 24;
+  margin: 0 -12px;
+  padding: 8px 12px;
+  background: var(--gx-bg-solid, #fff);
+  box-shadow: 0 1px 0 var(--gx-border);
+}
 .lc-hip-page-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .lc-hip-split,
 .lc-hip-info {

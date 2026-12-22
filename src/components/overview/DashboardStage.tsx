@@ -8,7 +8,8 @@ import type { OverviewRace } from "../stayblz-data/formfavApi";
 import { clock } from "../stayblz-data/formfavUi";
 import { dateLabel } from "../racing/format";
 import { useFeatures } from "../../features/flags";
-import { shiftIso, useRaceWatch, type WatchHorse } from "./raceWatch";
+import { shiftIso, useRaceWatch, watchHorseName, type WatchHorse } from "./raceWatch";
+import { StayblzLoading } from "../StartupLoader";
 import { personasFor, personaLabel, overviewLead } from "./dashboardProfile";
 import ClaimStandouts from "./ClaimStandouts";
 import WorkoutPeek from "./WorkoutPeek";
@@ -106,7 +107,12 @@ export default function DashboardStage({
   const watch = useRaceWatch(version);
   const liveTv = useLiveBroadcasts();
   const featuredLive = featured ? liveTv.forTrack(featured.track) : null;
-  const entries = entered(watch.data?.horses ?? []);
+  const polish = flags.uxPolish1222;
+  const entries = entered(watch.data?.horses ?? []).flatMap((horse) => {
+    if (!polish) return [horse];
+    const name = watchHorseName(horse);
+    return name ? [{ ...horse, name }] : [];
+  });
   const nextRaces = upcoming.filter((race) => raceKey(race) !== (featured ? raceKey(featured) : "")).slice(0, 3);
   const nextStakes = stakes.filter((race) => raceKey(race) !== (featured ? raceKey(featured) : "")).slice(0, 3);
   const claiming = upcoming.filter((race) => !!raceMoneyView(race).claim).slice(0, 3);
@@ -220,7 +226,7 @@ export default function DashboardStage({
                 })}
               </ul>
             ) : (
-              <p className="gd-spot-empty">{watch.loading ? "Checking entries…" : "No horses are entered yet. Today's race cards are still live below."}</p>
+              polish && watch.loading ? <StayblzLoading label="Checking entries…" /> : <p className="gd-spot-empty">{watch.loading ? "Checking entries…" : "No horses are entered yet. Today's race cards are still live below."}</p>
             )}
           </article>
         ) : null}

@@ -39,6 +39,23 @@ export type WatchHorse = {
 };
 export type RaceWatch = { horses: WatchHorse[]; building: boolean; updatedAt: string | null };
 
+/** A race-watch placeholder such as "Xs Nme" is not a horse name. */
+export function isPlaceholderHorseName(name: string | null | undefined) {
+  const value = (name ?? "").trim();
+  if (!value) return true;
+  const compact = value.toLowerCase().replace(/\s+/g, " ");
+  return compact === "xs nme" || /^(unnamed|unknown|horse)$/i.test(value);
+}
+
+/** Prefer the listed name, then the race-data name. Empty when neither is a real name. */
+export function watchHorseName(horse: Pick<WatchHorse, "name" | "raceData">) {
+  const listed = horse.name?.trim() ?? "";
+  if (listed && !isPlaceholderHorseName(listed)) return listed;
+  const raced = horse.raceData?.name?.trim() ?? "";
+  if (raced && !isPlaceholderHorseName(raced)) return raced;
+  return "";
+}
+
 export const raceWatch = (signal?: AbortSignal) => api.get<RaceWatch>("/api/my-racing/race-watch", { signal, timeoutMs: 8_000 });
 
 /** Where a row opens: your own horse's profile, else your list's copy, else the stable's. */

@@ -730,6 +730,16 @@
   align-items: center;
   gap: 12px;
 }
+.nt-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -6px -8px 0;
+  color: var(--gx-text);
+  border-radius: 12px;
+}
 .nt-text-btn {
   padding: 0;
   border: 0;
