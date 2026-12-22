@@ -5,6 +5,28 @@
   padding-right: 64px;
 }
 
+@media (max-width: 767px) {
+  .gx-shell:has(.gd-clean) .gx-main {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .gd-clean {
+    padding-right: 0;
+    padding-bottom: 0;
+    width: 100%;
+    max-width: none;
+  }
+  .gd-clean .gd-section,
+  .gd-clean .gd-legacy,
+  .gd-clean .gd-pulse-card,
+  .gd-clean .gd-stage,
+  .gd-clean .nom-upcoming,
+  .gd-clean .gd-toolbar {
+    width: 100%;
+    max-width: none;
+  }
+}
+
 .gx-shell:has(.gd-clean) .ai-ask {
   width: 48px;
   min-width: 48px;

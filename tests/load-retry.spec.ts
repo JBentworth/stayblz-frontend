@@ -55,23 +55,18 @@ test("slow panels offer retry, My account matches the jump nav, and the v0.38 no
   });
 
   await page.goto("/dashboard");
-  const deadlines = page.locator(".nom-upcoming");
-  await expect(deadlines.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 12_000 });
-  await expect(deadlines.getByText("This is taking too long to load.")).toBeVisible();
-  const account = page.locator("#my-racing");
-  await expect(account.getByRole("heading", { name: "My account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Try again|Retry/ })).toHaveCount(0);
+  await expect(page.locator(".nom-upcoming")).toHaveCount(0);
+  await expect(page.locator("#my-racing")).toHaveCount(0);
   await expect(page.locator(".gd-stage").getByRole("link", { name: "See all stakes" })).toBeVisible();
-  await expect(account.getByText("—")).toHaveCount(0);
-  await expect(account.getByRole("button", { name: "Try again" })).toBeVisible();
 
-  for (const width of [390, 768, 1280, 1440]) {
+  for (const width of [360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
-    const retry = deadlines.getByRole("button", { name: "Try again" });
-    await retry.scrollIntoViewIfNeeded();
-    const box = await retry.boundingBox();
-    expect(Math.round(box?.height ?? 0), `retry ${width}`).toBeGreaterThanOrEqual(44);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow, `overflow ${width}`).toBeLessThanOrEqual(1);
+    expect(overflow, `overflow ${width}`).toBeLessThanOrEqual(0);
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth, `scrollWidth ${width}`).toBe(width);
   }
 
   await page.goto("/updates");

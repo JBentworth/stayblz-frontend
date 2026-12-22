@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../api";
 import LoadNotice from "../load/LoadNotice";
 import { useTimedLoad } from "../load/useTimedLoad";
+import { useSilentRetry } from "../load/useSilentRetry";
 import { OverviewSection } from "./RacingSections";
 
 type AccountSummary = { following: number; notes: number; conversations: number };
@@ -15,6 +16,8 @@ export default function MyRacingPanel({ number, compact = false }: { number: str
     return found;
   }, []);
   const data = load.data;
+  useSilentRetry(compact && !!load.error && !data, load.retry);
+  if (compact && !data) return null;
   return (
     <OverviewSection
       id="my-racing"
@@ -23,7 +26,7 @@ export default function MyRacingPanel({ number, compact = false }: { number: str
       subtitle="Saved horses, notes and messages"
       link="/my-racing"
     >
-      <LoadNotice loading={load.loading} error={load.error} hasData={!!data} loadingText="Loading your account…" onRetry={load.retry} crest={compact} />
+      {compact ? null : <LoadNotice loading={load.loading} error={load.error} hasData={!!data} loadingText="Loading your account…" onRetry={load.retry} />}
       {data && <div className="ov-personal-grid">
         {[
           [

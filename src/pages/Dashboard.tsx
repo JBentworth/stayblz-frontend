@@ -148,6 +148,7 @@ export default function Dashboard() {
   const peopleLeaders = (kind: "jockeys" | "trainers") => (data?.leaders[kind] ?? []).filter((p) => has(p.name));
   const inForm = (data?.inForm ?? []).filter((h) => has(h.name, h.trainer, h.jockey));
   const notes = (notesData?.sections.notes ?? []).filter((r) => has(r.name, r.category, r.summary));
+  const shown = clean && !notes.length ? visible.filter((id) => id !== "racing-notes") : visible;
   const featured = stakesUpcoming[0] ?? upcoming[0];
   // Meetings page: upcoming = today and the next 2 days; results = the last 7 days.
   const dayNow = data?.today ?? localToday();
@@ -481,7 +482,7 @@ export default function Dashboard() {
       <div className="gd-layout">
         <div className="gd-primary">
           <SinceLastVisit hideShown={clean} />
-          {visible.map((id, index) => {
+          {shown.map((id, index) => {
             const number = String(index + 1).padStart(2, "0");
             if (id === "your-horses")
               return (
@@ -499,7 +500,7 @@ export default function Dashboard() {
             if (id === "nominations")
               return (
                 <div key={id} id="nominations">
-                  <UpcomingCard />
+                  <UpcomingCard quiet={clean} />
                 </div>
               );
             if (id === "claim-game")
@@ -730,13 +731,8 @@ export default function Dashboard() {
             if (id === "racing-notes")
               return (
           <Section key={id} id="racing-notes" number={number} title="Racing news" subtitle="News and race updates" link="/racing-records/notes">
-            {notesError && notes.length > 0 && <LoadNotice loading={false} error={notesError} hasData loadingText="Loading racing news…" onRetry={refreshNotes} crest={clean} />}
-            {clean && notesError && !notes.length ? (
-              <p className="gd-note-error" role="status">
-                Racing news couldn't load.{" "}
-                <button type="button" className="gd-link-btn" onClick={refreshNotes}>Retry</button>
-              </p>
-            ) : notes.length ? (
+            {!clean && notesError && notes.length > 0 && <LoadNotice loading={false} error={notesError} hasData loadingText="Loading racing news…" onRetry={refreshNotes} />}
+            {notes.length ? (
               <div className="gd-notes">
                 {(clean ? notes.slice(0, CLEAN_LIMIT) : notes).map((r) => (
                   <button type="button" key={r.id} className="gd-note" onClick={() => setNote(r)}>
@@ -756,7 +752,6 @@ export default function Dashboard() {
                 hasData={false}
                 loadingText="Loading racing news…"
                 onRetry={refreshNotes}
-                crest={clean}
               />
             )}
             {notes.length === 0 && notesData && !notesRefreshing && (

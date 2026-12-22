@@ -468,7 +468,8 @@ test("Your horses shows an empty state with where to start, and its own error", 
   await expect(panel.getByRole("link", { name: "Find racing horses" })).toHaveAttribute("href", "/my-racing?tab=virtual&vtab=public&vshow=race");
   await page.route("**/api/my-racing/race-watch", (route) => route.fulfill({ status: 503, json: { error: "Your racing notebook is temporarily unavailable. Please try again." } }));
   await page.reload();
-  await expect(panel.getByRole("alert").filter({ hasText: "temporarily unavailable" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /Try again|Retry/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Try again|Retry/ })).toHaveCount(0);
   await expect(page.locator(".gd-stage").getByRole("button", { name: /Evening Sprint/ })).toBeVisible();
 });
 

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import HorseShareSheet from "../../share/HorseShareSheet";
 import { previewFromHorse } from "../../share/horseLinks";
 import LoadNotice from "../load/LoadNotice";
+import { useSilentRetry } from "../load/useSilentRetry";
 import { clock } from "../stayblz-data/formfavUi";
 import type { RaceWhere } from "../stayblz-data/formfavApi";
 import { dateLabel } from "../racing/format";
@@ -47,6 +48,7 @@ export default function YourHorsesPanel({
   hideEntry?: boolean;
 }) {
   const { data, error, loading, retry } = useRaceWatch(version);
+  useSilentRetry(crest && !!error, retry);
   const [filter, setFilter] = useState<Filter>("all");
   const [share, setShare] = useState<WatchHorse | null>(null);
   const [collapsed, setCollapsed] = useState(() => {
@@ -79,7 +81,10 @@ export default function YourHorsesPanel({
       return next;
     });
 
-  if (!data || (error && !all.length)) return <LoadNotice loading={loading && !data} error={error} hasData={false} loadingText="Loading your horses…" onRetry={retry} crest={crest} />;
+  if (!data || (error && !all.length)) {
+    if (crest) return loading || !data ? <LoadNotice loading error="" hasData={false} loadingText="Loading your horses…" onRetry={retry} crest /> : null;
+    return <LoadNotice loading={loading && !data} error={error} hasData={false} loadingText="Loading your horses…" onRetry={retry} crest={crest} />;
+  }
   if (!all.length)
     return (
       <div className="gd-empty gd-yh-empty">
@@ -97,7 +102,7 @@ export default function YourHorsesPanel({
 
   return (
     <div className="gd-yh">
-      <LoadNotice loading={loading} error={error} hasData loadingText="Loading your horses…" onRetry={retry} crest={crest} />
+      {crest ? null : <LoadNotice loading={loading} error={error} hasData loadingText="Loading your horses…" onRetry={retry} />}
       <div className="gd-yh-headbar">
         <p className="gd-yh-count">
           <strong>{all.length.toLocaleString("en-US")}</strong> {all.length === 1 ? "horse" : "horses"}
@@ -116,7 +121,7 @@ export default function YourHorsesPanel({
             </button>
           ))}
         </div>
-        {error && (
+        {error && !crest && (
           <span role="status">
             Couldn't refresh.{" "}
             <button type="button" className="gd-link-btn" onClick={retry}>
