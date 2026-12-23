@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse profile hero layout
+
+Added 2026-12-23 on top of main `1e22f71adfc004cbca4fbc8ecdaba7251fae6f61`. Community horse profiles keep the photo gallery beside the horse name at a 4:3 landscape frame. Sale catalog sits below that row, then career figures and In the money span the bottom of the hero card. A horse with no photo uses a compact initials panel. There is no frontend schema. To take it down, revert this pull request. Main before this update is `1e22f71adfc004cbca4fbc8ecdaba7251fae6f61`.
+
 ## Community horse profile for signed-in search and racing pages
 
 Added 2026-12-23 on top of main `9c77c7c1519312649385145c5e80fb32f215e093`. Signed-in visitors opening `/h/…`, including `/h/ff_…`, and `/racing/horses/:id` can see the community frosted-glass horse profile. The change stays off unless `/api/features` sends `communityHorseProfile1223` as the exact string `"on"`, or `VITE_FLAG_COMMUNITY_HORSE_PROFILE_1223` is `"on"`. Signed-out `/h/…` keeps the public preview and join prompt. There is no frontend schema. To take it down, leave the flag off or revert this pull request. Main before this update is `9c77c7c1519312649385145c5e80fb32f215e093`.
