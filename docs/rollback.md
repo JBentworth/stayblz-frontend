@@ -1,5 +1,9 @@
 # Rollback
 
+## Marketplace List a horse file-upload rows
+
+Added 2026-12-23 on top of main `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`. The List a horse repository rows (registry papers, Coggins, PPE / vet report, X-rays, and scope report) use frosted-glass drop surfaces with a hidden native PDF picker, click-to-browse, drag-and-drop, the chosen filename, and Remove. There is no frontend schema. To take it down, revert this pull request. Main before this update is `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`. Work started from `fa9f67f48d22460aa5d4a1bb4c1a6492ab8c1bb3`.
+
 ## Alert sheet push-first framing
 
 Added 2026-12-23 on top of main `347bb405aae3fb2c42e829bbe4821b049c75ea5f`. The follow and entry alert sheet keeps push as the primary button and offers email as a smaller second choice. Horse names in that sheet stay exactly as stored. The change stays off unless `/api/features` sends `alertPromptPushFirst1223` or `VITE_FLAG_ALERT_PROMPT_PUSH_FIRST_1223` is on. Leave the flag off to keep the earlier sheet. There is no frontend schema. To take it down, leave the flag off or revert this pull request. Main before this update is `347bb405aae3fb2c42e829bbe4821b049c75ea5f`.
