@@ -31,6 +31,7 @@ import { horseFieldDomId } from "./horseField";
 import FoalingStatePicker from "./FoalingStatePicker";
 import { foalingStateLabel } from "./foalingStates";
 import PublicFactsFill from "../../horses/PublicFactsFill";
+import HorseAiFill from "../../horses/HorseAiFill";
 import { FindHorseButton, PublicLookupNotice } from "../../horses/PublicLookupNotice";
 import { foalingStateCode, sexCode, yearFrom, type PublicProfile } from "../../horses/publicProfile";
 import { usePublicHorseLookup, type LookupSlot } from "../../horses/usePublicHorseLookup";
@@ -633,6 +634,16 @@ function DetailsForm({
             </>
           )}
         </div>
+        <HorseAiFill
+          form={f}
+          locks={{ breed: breedLocked, raceData: locked }}
+          initialStatus={base.status}
+          onForm={(next) => {
+            setF(next);
+            setSaved(false);
+            setSent(false);
+          }}
+        />
       </Section>
 
       <Section n="04" title="About" hint="Optional">
