@@ -306,11 +306,11 @@ export function HorseCard({
             )}
           </p>
         )}
-        {!(trainer && !horse.stats.starts && !horse.stats.wins && horse.stats.earningsCents == null) && (
+        {!(trainer && !(horse.stats?.starts) && !(horse.stats?.wins) && horse.stats?.earningsCents == null) && (
           <dl className="cm-horse-stats">
-            <div><dt>Starts</dt><dd>{horse.stats.starts}</dd></div>
-            <div><dt>Wins</dt><dd>{horse.stats.wins}</dd></div>
-            <div><dt>Earnings</dt><dd className={horse.stats.earningsCents === null ? "is-hidden" : undefined}>{money(horse.stats.earningsCents, true)}</dd></div>
+            <div><dt>Starts</dt><dd>{horse.stats?.starts ?? 0}</dd></div>
+            <div><dt>Wins</dt><dd>{horse.stats?.wins ?? 0}</dd></div>
+            <div><dt>Earnings</dt><dd className={horse.stats?.earningsCents === null ? "is-hidden" : undefined}>{money(horse.stats?.earningsCents ?? 0, true)}</dd></div>
           </dl>
         )}
       </div>

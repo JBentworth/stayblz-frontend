@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AccountHeader from "./account/AccountNav";
 import HorseEditor from "../components/community/HorseEditor";
@@ -13,6 +13,7 @@ import {
   money,
   type Horse,
   type HorseDetail,
+  type HorseStats,
   type Person,
   type Settings,
   type Visibility,
@@ -23,6 +24,24 @@ import { displayBreed } from "../displayBreed";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import "../components/account/account.css";
 import "../care/care.css";
+
+const EMPTY_STATS: HorseStats = { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: 0, lastRace: null };
+
+function horseStats(stats: HorseStats | null | undefined): HorseStats {
+  return stats ?? EMPTY_STATS;
+}
+
+function asHorseCard(horse: Horse | HorseDetail, previous?: Horse): Horse {
+  const images = "images" in horse && Array.isArray(horse.images) ? horse.images : null;
+  const card: Horse = {
+    ...horse,
+    stats: horseStats(horse.stats),
+    imageCount: images ? images.length : horse.imageCount,
+  };
+  // The profile and list both carry pendingChanges; keep the list's when the editor didn't send one.
+  if (card.pendingChanges === undefined) card.pendingChanges = previous?.pendingChanges;
+  return card;
+}
 
 const AUDIENCE: { value: Visibility; label: string; hint: string }[] = [
   { value: "members", label: "Everyone on Stayblz", hint: "Any signed-in member can see your horses." },
@@ -47,22 +66,28 @@ export default function MyHorses() {
   const editing = params.get("edit");
   const focusField = params.get("field") ?? undefined;
   const editTab = (params.get("tab") as "details" | "photos" | "records" | "owners" | null) ?? "details";
+  const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
-      const mine = await community.me();
+      const mine = await community.me({ cache: "no-store" });
+      if (seq !== loadSeq.current) return;
       setMe(mine.person);
       setSettings(mine.settings);
       if (mine.person) {
-        const r = await community.personHorses(mine.person.id);
-        setHorses(r.horses);
+        const r = await community.personHorses(mine.person.id, { cache: "no-store" });
+        if (seq !== loadSeq.current) return;
+        setHorses((Array.isArray(r.horses) ? r.horses : []).map((horse) => asHorseCard(horse)));
       } else setHorses([]);
       if (flags.ownershipStates && mine.person) {
         const granted = await care.caring().catch(() => ({ horses: [] }));
+        if (seq !== loadSeq.current) return;
         setCaring(Array.isArray(granted.horses) ? granted.horses : []);
       } else setCaring([]);
       setError("");
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setError(errorText(e, "Your horses couldn't be loaded."));
       setHorses((h) => h ?? []);
     }
@@ -95,21 +120,29 @@ export default function MyHorses() {
   useEffect(() => {
     if (window.location.hash === "#invites") document.getElementById("invites")?.scrollIntoView({ block: "start" });
   }, [horses]);
-  const closeEditor = useCallback(() => setParams({}), [setParams]);
+  const closeEditor = useCallback(() => {
+    setParams({});
+    void load();
+  }, [setParams, load]);
   const onChanged = useCallback((h: HorseDetail) => {
     setHorses((list) => {
-      const card: Horse = { ...h, imageCount: h.images.length };
-      // The profile and list both carry pendingChanges; keep the list's when the editor didn't send one.
-      if (card.pendingChanges === undefined) card.pendingChanges = list?.find((x) => x.id === h.id)?.pendingChanges;
+      const card = asHorseCard(h, list?.find((x) => x.id === h.id));
       if (!list) return [card];
       return list.some((x) => x.id === h.id) ? list.map((x) => (x.id === h.id ? card : x)) : [card, ...list];
     });
-  }, []);
-  const onRemoved = useCallback((id: string) => setHorses((list) => (list ?? []).filter((h) => h.id !== id)), []);
+    void load();
+  }, [load]);
+  const onRemoved = useCallback((id: string) => {
+    setHorses((list) => (list ?? []).filter((h) => h.id !== id));
+    void load();
+  }, [load]);
 
   const shown = (horses ?? []).filter((h) => !filter || h.status === filter);
   const totals = (horses ?? []).reduce(
-    (t, h) => ({ starts: t.starts + h.stats.starts, wins: t.wins + h.stats.wins, earnings: t.earnings + (h.stats.earningsCents ?? 0) }),
+    (t, h) => {
+      const stats = horseStats(h.stats);
+      return { starts: t.starts + stats.starts, wins: t.wins + stats.wins, earnings: t.earnings + (stats.earningsCents ?? 0) };
+    },
     { starts: 0, wins: 0, earnings: 0 },
   );
   const statuses = [...new Set((horses ?? []).map((h) => h.status))];
