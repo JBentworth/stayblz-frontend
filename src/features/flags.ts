@@ -73,6 +73,8 @@ export type FeatureFlags = {
   uxPolish1222: boolean;
   /** Analyze Hip paywall and price test. Off unless /api/features says hipAiPaywall, or VITE_FLAG_HIP_AI_PAYWALL is on. */
   hipAiPaywall: boolean;
+  /** Paid Gemini AI Fill on the horse editor. A missing key stays off. */
+  horseAiFill: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -115,6 +117,7 @@ const OFF: FeatureFlags = {
   hipAnalysisGemini: false,
   uxPolish1222: false,
   hipAiPaywall: false,
+  horseAiFill: false,
 };
 
 function flagOn(value: unknown) {

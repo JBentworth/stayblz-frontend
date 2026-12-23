@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse editor AI Fill
+
+Added 2026-12-23. The Add Horse and edit Details tab shows **AI Fill ($0.10)** only when `/api/features` sends `horseAiFill` true. A missing key hides the panel. Leave the flag off to keep the earlier form. The lookup uses the existing `horse_web_lookup` Stayblz price and consent sheet. There is no frontend schema. To take it down, leave `horseAiFill` off or revert this pull request.
+
 ## Administration Accounts search and delete
 
 Added 2026-12-22. `/administration` shows Accounts to admin and superadmin, with name or email search, Suspend / Restore, and a permanent Delete confirmation. There is no frontend schema. To take it down, revert this pull request.
