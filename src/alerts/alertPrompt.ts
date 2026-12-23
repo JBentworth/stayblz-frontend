@@ -18,9 +18,19 @@ export function onPushPrompt(hear: (request: PushPromptRequest) => void) {
   return () => window.removeEventListener(EVENT, listener);
 }
 
+/** Stored or registered horse name, with no title-casing. Empty when nothing was stored. */
+export function sheetHorseName(...candidates: Array<string | null | undefined>): string {
+  for (const value of candidates) {
+    const name = (value ?? "").trim();
+    if (name) return name;
+  }
+  return "";
+}
+
 export function promptTitle(request: PushPromptRequest): string {
-  if ((request.reason === "follow" || request.reason === "first-follow" || request.reason === "entry") && request.horseName) {
-    return `Want an alert when ${request.horseName} runs?`;
+  const horseName = sheetHorseName(request.horseName);
+  if ((request.reason === "follow" || request.reason === "first-follow" || request.reason === "entry") && horseName) {
+    return `Want an alert when ${horseName} runs?`;
   }
   if (request.reason === "signup") return "Turn on Stayblz alerts?";
   if (request.reason === "getting-started") return "Get these alerts on this device?";
