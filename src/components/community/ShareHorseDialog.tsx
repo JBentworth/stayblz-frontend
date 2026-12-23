@@ -5,6 +5,8 @@ import DialogHead from "../ui/DialogHead";
 import { community, errorText, horseImageUrl, type Horse, type Visibility } from "./api";
 import { Icon } from "./ui";
 import { TopLayer } from "./HorseShare";
+import ListingDraft, { ListingDraftMeta } from "../../ai/ListingDraft";
+import type { AiResult } from "../../ai/contract";
 
 /**
  * My horses → Share: posts one horse to the Feed with an optional caption. The post shows the
@@ -30,6 +32,7 @@ export default function ShareHorseDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [draftResult, setDraftResult] = useState<AiResult | null>(null);
 
   async function share() {
     if (busy) return;
@@ -83,9 +86,25 @@ export default function ShareHorseDialog({
             </p>
           )}
 
-          <label className="cm-field">
-            <span>Caption (optional)</span>
+          <div className="cm-field">
+            <div className="cm-share-caption-head">
+              <label htmlFor="cm-share-caption">Caption (optional)</label>
+              <ListingDraft
+                label="Draft update with Stayblz AI"
+                loadingLabel="Drafting update…"
+                kind="syndicate"
+                horse={horse.name}
+                sire={horse.sire}
+                dam={horse.dam}
+                horseId={horse.id}
+                max={2000}
+                disabled={busy}
+                onDraft={(text) => setBody(text)}
+                onResult={setDraftResult}
+              />
+            </div>
             <textarea
+              id="cm-share-caption"
               value={body}
               maxLength={2000}
               rows={3}
@@ -93,7 +112,8 @@ export default function ShareHorseDialog({
               onChange={(e) => setBody(e.target.value)}
               data-autofocus
             />
-          </label>
+            <ListingDraftMeta result={draftResult} />
+          </div>
 
           <p className="cm-hint">Posts can be shared with a public link.</p>
 

@@ -16,7 +16,6 @@ import {
   TYPES,
   type Listing,
   type ListingInput,
-  type Option,
 } from "./options";
 import { DocumentManager, MediaManager, savedDocument, savedMedia, type MediaItem } from "./ListingMedia";
 import { getListing, removeUpload } from "./media";
@@ -25,6 +24,9 @@ import { FindHorseButton, PublicLookupNotice } from "../../horses/PublicLookupNo
 import { ageFromYear, matchChoice, sexCode, yearFrom } from "../../horses/publicProfile";
 import { usePublicHorseLookup } from "../../horses/usePublicHorseLookup";
 import { SEX_LABELS, type HorseSex } from "../community/api";
+import ListingDraft, { ListingDraftMeta } from "../../ai/ListingDraft";
+import type { AiResult } from "../../ai/contract";
+import ListingSelect from "./ListingSelect";
 import "./marketplace-media.css";
 
 /** The listing's details; photos, videos and documents are added separately. */
@@ -129,46 +131,9 @@ function check(f: Fields): Basics | string {
   };
 }
 
-function Select({
-  id,
-  label,
-  value,
-  options,
-  disabled,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  options: Option[];
-  disabled: boolean;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label htmlFor={id}>
-      {label}
-      {/* The name is just the label: without this, screen readers also hear the option text inside the label. */}
-      <select id={id} aria-label={label} required value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-        <option value="" disabled>
-          Choose…
-        </option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-/** Whether one of this form's dropdown lists is open in the page (phones, see "Listing form dropdowns" in marketplace.css). */
+/** Whether one of this form's glass lists is open, so Escape or a tap outside closes just the list. */
 function listOpen() {
-  try {
-    return !!document.querySelector(".mk-form select:open");
-  } catch {
-    return false; // browsers without :open keep the phone's own picker
-  }
+  return !!document.querySelector(".mk-form .mk-glass-select.is-open");
 }
 
 /** Add a horse to the marketplace, or edit one of your listings. */
@@ -193,6 +158,7 @@ export default function ListingForm({
     (editing ? setEdit : setDraft)((current) => ({ ...current, [key]: value }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [draftResult, setDraftResult] = useState<AiResult | null>(null);
   // New listings only: the seller ticks the Marketplace rules (MarketDisclaimer) before publishing. Not saved on the server yet.
   const [agreed, setAgreed] = useState(false);
   const lookup = usePublicHorseLookup({
@@ -429,8 +395,8 @@ export default function ListingForm({
               />
             </span>
           </label>
-          <Select id="mk-breed" label="Breed" value={fields.breed} options={BREEDS} disabled={busy} onChange={set("breed")} />
-          <Select
+          <ListingSelect id="mk-breed" label="Breed" value={fields.breed} options={BREEDS} disabled={busy} onChange={set("breed")} />
+          <ListingSelect
             id="mk-discipline"
             label="Discipline"
             value={fields.discipline}
@@ -438,9 +404,9 @@ export default function ListingForm({
             disabled={busy}
             onChange={set("discipline")}
           />
-          <Select id="mk-type" label="Type" value={fields.type} options={TYPES} disabled={busy} onChange={set("type")} />
-          <Select id="mk-gender" label="Gender" value={fields.gender} options={GENDERS} disabled={busy} onChange={set("gender")} />
-          <Select id="mk-color" label="Color" value={fields.color} options={COLORS} disabled={busy} onChange={set("color")} />
+          <ListingSelect id="mk-type" label="Type" value={fields.type} options={TYPES} disabled={busy} onChange={set("type")} />
+          <ListingSelect id="mk-gender" label="Gender" value={fields.gender} options={GENDERS} disabled={busy} onChange={set("gender")} />
+          <ListingSelect id="mk-color" label="Color" value={fields.color} options={COLORS} disabled={busy} onChange={set("color")} />
           <label htmlFor="mk-age">
             Age (years)
             <input
@@ -457,7 +423,7 @@ export default function ListingForm({
               onChange={(e) => set("age")(e.target.value)}
             />
           </label>
-          <Select
+          <ListingSelect
             id="mk-height"
             label="Height (hands)"
             value={fields.heightIn}
@@ -479,10 +445,24 @@ export default function ListingForm({
           </label>
         </div>
         {!media.loading && !media.error && <DocumentManager items={documents} setItems={setDocuments} disabled={busy} />}
-        <label htmlFor="mk-description" className="mk-description">
-          <span className="mk-label-row">
-            Description <small>Optional</small>
-          </span>
+        <div className="mk-description">
+          <div className="mk-label-row">
+            <label htmlFor="mk-description">
+              Description <small>Optional</small>
+            </label>
+            <ListingDraft
+              label="Write description with Stayblz AI"
+              loadingLabel="Writing description…"
+              kind="listing"
+              horse={fields.name}
+              sire={lookup.found?.profile.fields.sire}
+              dam={lookup.found?.profile.fields.dam}
+              max={DESCRIPTION_MAX}
+              disabled={busy || media.loading}
+              onDraft={(text) => set("description")(text)}
+              onResult={setDraftResult}
+            />
+          </div>
           <textarea
             id="mk-description"
             rows={6}
@@ -494,10 +474,11 @@ export default function ListingForm({
             aria-describedby="mk-description-count"
             onChange={(e) => set("description")(e.target.value)}
           />
+          <ListingDraftMeta result={draftResult} />
           <small id="mk-description-count" className="mk-count" aria-live="polite">
             {fields.description.length.toLocaleString("en-US")} / {DESCRIPTION_MAX.toLocaleString("en-US")}
           </small>
-        </label>
+        </div>
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -509,17 +490,20 @@ export default function ListingForm({
         </p>
         <MarketDisclaimer className="mk-form-note" newTab />
         {!editing && (
-          <label className="mk-agree">
-            <input
-              type="checkbox"
-              checked={agreed}
-              onChange={(e) => {
-                setAgreed(e.target.checked);
-                setError("");
-              }}
-            />
+          <button
+            type="button"
+            className="mk-agree"
+            role="checkbox"
+            aria-checked={agreed}
+            aria-label="I agree to the Marketplace rules. I'm allowed to sell this horse, and my listing is accurate."
+            onClick={() => {
+              setAgreed((on) => !on);
+              setError("");
+            }}
+          >
+            <span className="mk-agree-box" aria-hidden="true" />
             <span>I agree to the Marketplace rules. I'm allowed to sell this horse, and my listing is accurate.</span>
-          </label>
+          </button>
         )}
         <div className="dlg-actions">
           <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>

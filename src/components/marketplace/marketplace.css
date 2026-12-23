@@ -334,12 +334,124 @@
   line-height: 1.5;
 }
 .mk-form .mk-description {
+  display: grid;
+  gap: 8px;
   margin-top: 4px;
+  min-width: 0;
+}
+.mk-form .mk-description > label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
 }
 .mk-label-row {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
+}
+.mk-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  min-width: 0;
+}
+.mk-glass-select {
+  position: relative;
+}
+.mk-glass-select-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--input-bg, var(--ws-bg));
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.mk-glass-select-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+:root[data-theme="light"] .mk-glass-select-btn {
+  border-color: #b4c0cf;
+  box-shadow: 0 1px 2px rgba(30, 41, 59, 0.1), inset 0 1px 1px rgba(30, 41, 59, 0.04);
+}
+.mk-glass-select-btn:focus-visible {
+  outline: 2px solid var(--ws-gold);
+  outline-offset: 1px;
+}
+.mk-glass-menu {
+  position: absolute;
+  z-index: 8;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: min(45dvh, 320px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--gx-line, var(--line));
+  border-radius: 12px;
+  background: var(--gx-surface-solid, var(--input-bg, #fff));
+  color: var(--gx-ink, var(--ink));
+  box-shadow: var(--shadow-pop, 0 10px 30px rgba(15, 23, 42, 0.16));
+}
+.mk-glass-select.is-above .mk-glass-menu {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.mk-glass-menu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+.mk-glass-menu button[aria-selected="true"],
+.mk-glass-menu button:hover,
+.mk-glass-menu button:focus-visible {
+  background: color-mix(in srgb, var(--gx-accent, var(--gold)) 14%, transparent);
+}
+.mk-agree {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+}
+.mk-agree-box {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 1px solid var(--gx-line, var(--line));
+  border-radius: 6px;
+  background: var(--gx-field, var(--input-bg, #fff));
+}
+.mk-agree[aria-checked="true"] .mk-agree-box {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
 }
 .mk-label-row small,
 .mk-count {
@@ -395,13 +507,6 @@
   color: var(--gx-text, var(--ink));
   cursor: pointer;
 }
-.mk-agree input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 1px 0 0;
-  accent-color: var(--gx-accent, var(--gold));
-}
 
 /* ————— Narrow screens ————— */
 @media (max-width: 900px) {
@@ -444,61 +549,5 @@
   }
   .mk-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* ————— Listing form dropdowns on phones —————
-   A phone's own picker for a <select> is drawn by the system (a centred sheet that covers the form). Where the browser
-   supports a customizable select (appearance: base-select), the list opens under its field instead, as wide as the
-   field, with a capped height that scrolls; it flips above the field when there isn't room below. It is still a native
-   <select>: same value, keyboard, screen reader and form behaviour. Other browsers keep their own picker, and wider
-   screens keep the usual dropdown. Only this form (.mk-form): the filters and sort are unchanged. */
-@media (max-width: 560px) {
-  @supports (appearance: base-select) {
-    .mk-form select,
-    .mk-form select::picker(select) {
-      appearance: base-select;
-    }
-    .mk-form select {
-      display: flex;
-      align-items: center;
-    }
-    .mk-form select::picker(select) {
-      box-sizing: border-box;
-      min-inline-size: anchor-size(inline);
-      max-inline-size: calc(100vw - 24px);
-      max-block-size: min(45dvh, 320px);
-      /* Below the field first; above it only when the list doesn't fit below. */
-      position-try-order: normal;
-      margin-block: 4px;
-      padding: 4px;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-sm, 8px);
-      background: var(--input-bg, var(--surface));
-      color: var(--ink);
-      box-shadow: var(--shadow-pop);
-    }
-    .mk-form select option {
-      min-block-size: 44px;
-      padding: 8px 10px;
-      border-radius: 6px;
-      background: transparent;
-      font-size: 17px;
-      white-space: normal;
-    }
-    .mk-form select option:hover,
-    .mk-form select option:focus-visible {
-      background: var(--surface-3);
-      outline: none;
-    }
-    .mk-form select option:checked {
-      color: var(--gold);
-      font-weight: 600;
-    }
-    .mk-form select option:disabled {
-      color: color-mix(in srgb, var(--ink) 50%, transparent);
-    }
   }
 }

@@ -195,7 +195,10 @@ export function AiProvider({ children }: { children: ReactNode }) {
       noteUsage,
       refreshUsage,
       openCopilot: () => setDrawer({ kind: "copilot" }),
-      openTool: (tool, prefill, onApply) => setDrawer({ kind: "tool", tool, prefill: cleanPrefill(prefill), onApply }),
+      openTool: (tool, prefill, onApply) => {
+        if (tool === "listing") return;
+        setDrawer({ kind: "tool", tool, prefill: cleanPrefill(prefill), onApply });
+      },
       openExplain: (request) => setDrawer({ kind: "explain", request }),
       closeDrawer: () => setDrawer(null),
       drawer,

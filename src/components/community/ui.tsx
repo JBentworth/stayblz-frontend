@@ -34,6 +34,8 @@ import { HorseShareBlock } from "./HorseShare";
 import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
 import { fmtDateTime, fmtDayOrDate } from "../../appTime";
+import ListingDraft, { ListingDraftMeta } from "../../ai/ListingDraft";
+import type { AiResult } from "../../ai/contract";
 
 /* ============================== Icons ============================== */
 const I = {
@@ -681,7 +683,7 @@ export function Composer({
   onPosted,
 }: {
   me: { id: string; name: string };
-  horses: { id: string; name: string }[];
+  horses: { id: string; name: string; sire?: string; dam?: string }[];
   isStaff?: boolean;
   presetHorseId?: string;
   onPosted: (post: Post) => void;
@@ -693,7 +695,19 @@ export function Composer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const [horseMenu, setHorseMenu] = useState(false);
+  const [draftResult, setDraftResult] = useState<AiResult | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const horsePick = useRef<HTMLDivElement>(null);
+  const tagged = horses.find((horse) => horse.id === horseId) ?? null;
+  useEffect(() => {
+    if (!horseMenu) return;
+    const close = (event: PointerEvent) => {
+      if (!horsePick.current?.contains(event.target as Node)) setHorseMenu(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [horseMenu]);
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.preview)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function addFiles(files: FileList | null) {
@@ -740,6 +754,7 @@ export function Composer({
       setBody("");
       setPhotos([]);
       setAnnouncement(false);
+      setDraftResult(null);
       if (!presetHorseId) setHorseId("");
       setOpen(false);
       if (r.post) {
@@ -780,6 +795,25 @@ export function Composer({
           ))}
         </div>
       )}
+      {tagged ? (
+        <ListingDraft
+          label="Draft update with Stayblz AI"
+          loadingLabel="Drafting update…"
+          kind="syndicate"
+          horse={tagged.name}
+          sire={tagged.sire}
+          dam={tagged.dam}
+          horseId={tagged.id}
+          max={2000}
+          disabled={busy}
+          onDraft={(text) => {
+            setBody(text);
+            setOpen(true);
+          }}
+          onResult={setDraftResult}
+        />
+      ) : null}
+      <ListingDraftMeta result={draftResult} />
       {error && <p className="cm-error" role="alert">{error}</p>}
       {(open || photos.length > 0) && (
         <>
@@ -791,20 +825,46 @@ export function Composer({
             </button>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
             {horses.length > 0 && !presetHorseId && (
-              <label className="cm-tool cm-tool-select">
+              <div className="cm-tool cm-tool-select" ref={horsePick}>
                 <Icon.Horse />
-                <select value={horseId} onChange={(e) => setHorseId(e.target.value)} aria-label="Tag one of your horses">
-                  <option value="">Tag a horse</option>
-                  {horses.map((h) => (
-                    <option key={h.id} value={h.id}>{h.name}</option>
-                  ))}
-                </select>
-              </label>
+                <button
+                  type="button"
+                  className="cm-horse-pick"
+                  aria-label="Tag one of your horses"
+                  aria-haspopup="listbox"
+                  aria-expanded={horseMenu}
+                  onClick={() => setHorseMenu((value) => !value)}
+                >
+                  {tagged?.name || "Tag a horse"}
+                </button>
+                {horseMenu ? (
+                  <ul className="cm-horse-menu gx-glass" role="listbox" aria-label="Tag one of your horses">
+                    <li>
+                      <button type="button" role="option" aria-selected={!horseId} onClick={() => { setHorseId(""); setHorseMenu(false); setDraftResult(null); }}>
+                        Tag a horse
+                      </button>
+                    </li>
+                    {horses.map((h) => (
+                      <li key={h.id}>
+                        <button type="button" role="option" aria-selected={h.id === horseId} onClick={() => { setHorseId(h.id); setHorseMenu(false); }}>
+                          {h.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             )}
             {isStaff && (
-              <label className="cm-tool cm-check">
-                <input type="checkbox" checked={announcement} onChange={(e) => setAnnouncement(e.target.checked)} /> Announcement
-              </label>
+              <button
+                type="button"
+                className="cm-tool cm-check"
+                role="checkbox"
+                aria-checked={announcement}
+                onClick={() => setAnnouncement((on) => !on)}
+              >
+                Announcement
+              </button>
             )}
           </div>
           <button type="submit" className="cm-btn cm-btn-primary" disabled={busy || uploading || (!body.trim() && !ready.length)}>

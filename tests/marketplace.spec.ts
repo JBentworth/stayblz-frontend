@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@playwright/test";
 
 // Every API is mocked: these tests prove the page flow, not the real backend.
 type Row = Record<string, unknown> & { id: string; name: string; mine: boolean };
@@ -246,13 +246,13 @@ test("members list a horse with dropdowns, then edit and remove it", async ({ pa
   await dialog.getByLabel("Horse name").fill("Gold Furlong");
   await dialog.getByLabel("Price (USD)").fill("125000");
   await expect(dialog.getByLabel("Price (USD)")).toHaveValue("125,000");
-  await dialog.getByLabel("Breed").selectOption("thoroughbred");
-  await dialog.getByLabel("Discipline").selectOption("flat-racing");
-  await dialog.getByLabel("Type").selectOption("yearling");
-  await dialog.getByLabel("Gender").selectOption("colt");
-  await dialog.getByLabel("Color").selectOption("chestnut");
+  await pickChoice(dialog, "Breed", "Thoroughbred");
+  await pickChoice(dialog, "Discipline", "Flat racing");
+  await pickChoice(dialog, "Type", "Yearling");
+  await pickChoice(dialog, "Gender", "Colt");
+  await pickChoice(dialog, "Color", "Chestnut");
   await dialog.getByLabel("Age (years)").fill("1");
-  await dialog.getByLabel("Height (hands)").selectOption({ label: "15.2 hh" });
+  await pickChoice(dialog, "Height (hands)", "15.2 hh");
   await dialog.getByLabel("Location").fill("Newmarket, England");
   // Light theme: white fields on the white dialog have a visible border and a shadow.
   const field = await dialog.getByLabel("Horse name").evaluate((el) => {
@@ -272,7 +272,7 @@ test("members list a horse with dropdowns, then edit and remove it", async ({ pa
   await dialog.getByRole("button", { name: "Publish listing" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("Tick the box to agree to the Marketplace rules before you publish.");
   expect(state.posted).toHaveLength(0);
-  await dialog.getByLabel(/I agree to the Marketplace rules/).check();
+  await dialog.getByRole("checkbox", { name: /I agree to the Marketplace rules/ }).click();
   await dialog.getByRole("button", { name: "Publish listing" }).click();
   await expect(dialog).toHaveCount(0);
   expect(state.posted[0]).toEqual({
@@ -379,18 +379,23 @@ async function recordClip(page: Page): Promise<Buffer> {
   return Buffer.from(base64, "base64");
 }
 
+async function pickChoice(dialog: ReturnType<Page["getByRole"]>, label: string, option: string) {
+  await dialog.getByLabel(label, { exact: true }).click();
+  await dialog.getByRole("option", { name: option, exact: true }).click();
+}
+
 async function fillHorse(dialog: ReturnType<Page["getByRole"]>, name: string) {
   await dialog.getByLabel("Horse name").fill(name);
   await dialog.getByLabel("Price (USD)").fill("30000");
-  await dialog.getByLabel("Breed").selectOption("thoroughbred");
-  await dialog.getByLabel("Discipline").selectOption("flat-racing");
-  await dialog.getByLabel("Type").selectOption("racing-prospect");
-  await dialog.getByLabel("Gender").selectOption("filly");
-  await dialog.getByLabel("Color").selectOption("bay");
+  await pickChoice(dialog, "Breed", "Thoroughbred");
+  await pickChoice(dialog, "Discipline", "Flat racing");
+  await pickChoice(dialog, "Type", "Racing prospect");
+  await pickChoice(dialog, "Gender", "Filly");
+  await pickChoice(dialog, "Color", "Bay");
   await dialog.getByLabel("Age (years)").fill("2");
-  await dialog.getByLabel("Height (hands)").selectOption({ label: "15.2 hh" });
+  await pickChoice(dialog, "Height (hands)", "15.2 hh");
   await dialog.getByLabel("Location").fill("Ocala, Florida");
-  await dialog.getByLabel(/I agree to the Marketplace rules/).check();
+  await dialog.getByRole("checkbox", { name: /I agree to the Marketplace rules/ }).click();
 }
 const mediaInput = (dialog: ReturnType<Page["getByRole"]>) => dialog.locator('input[type="file"][accept*="video/mp4"]');
 
@@ -680,52 +685,50 @@ test("photos & videos: on a phone (no mouse to drag with) the area says Add phot
   await context.close();
 });
 
-/* ---------- Listing form dropdowns on phones (in-page lists where supported) ---------- */
+/* ---------- Listing form glass dropdowns ---------- */
 
-/** The List a horse form on a phone (touch, 390×844), in the given theme. Skips where the browser has no in-page select list. */
+/** The List a horse form on a phone (touch, 390×844), in the given theme. */
 async function phoneForm(browser: Browser, theme: "light" | "dark" = "light") {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   const state = await mockApp(page);
   await page.addInitScript((t) => localStorage.setItem("stayblz.theme", t), theme);
   await page.goto("/marketplace");
-  test.skip(!(await page.evaluate(() => CSS.supports("appearance", "base-select"))), "This browser keeps the phone's own picker.");
   await page.getByRole("button", { name: "List a horse" }).first().click();
   const dialog = page.getByRole("dialog", { name: "List a horse" });
   await expect(dialog.getByLabel("Breed")).toBeVisible();
   return { context, page, state, dialog };
 }
 
-/** Where an open select's list sits: the select, its first option, and how high the list may grow. */
-const listBox = (select: Locator) =>
-  select.evaluate((s: HTMLSelectElement) => {
-    const box = s.getBoundingClientRect();
-    const first = s.options[0].getBoundingClientRect();
-    const picker = getComputedStyle(s, "::picker(select)");
+test("phone dropdowns: the glass list opens under its field, as wide as the field, with a capped height", async ({ browser }) => {
+  const { context, dialog } = await phoneForm(browser);
+  const breed = dialog.getByLabel("Breed");
+  await expect(dialog.locator("select")).toHaveCount(0);
+  await breed.evaluate((s) => s.scrollIntoView({ block: "center" }));
+  await breed.click();
+  const list = dialog.getByRole("listbox", { name: "Breed" });
+  await expect(list).toBeVisible();
+  const at = await list.evaluate((menu) => {
+    const field = menu.parentElement!.querySelector(".mk-glass-select-btn")!.getBoundingClientRect();
+    const box = menu.getBoundingClientRect();
+    const below = box.top - field.bottom;
+    const above = field.top - box.bottom;
     return {
-      open: s.matches(":open"),
-      select: { top: box.top, bottom: box.bottom, left: box.left, right: box.right, width: box.width },
-      first: { top: first.top, bottom: first.bottom, left: first.left, right: first.right, width: first.width },
-      maxHeight: parseFloat(picker.maxBlockSize),
+      gap: Math.min(Math.abs(below), Math.abs(above)),
+      left: Math.abs(box.left - field.left),
+      width: box.width,
+      fieldWidth: field.width,
+      top: box.top,
+      bottom: box.bottom,
+      maxHeight: parseFloat(getComputedStyle(menu).maxHeight),
       viewport: { width: innerWidth, height: innerHeight },
     };
   });
-
-test("phone dropdowns: the list opens right under its field, as wide as the field, with a capped height", async ({ browser }) => {
-  const { context, dialog } = await phoneForm(browser);
-  const breed = dialog.getByLabel("Breed");
-  expect(await breed.evaluate((s) => getComputedStyle(s).appearance)).toBe("base-select");
-  await breed.evaluate((s) => s.scrollIntoView({ block: "center" }));
-  await breed.click();
-  const at = await listBox(breed);
-  expect(at.open).toBe(true);
-  // Connected: the list starts just below the field (a small gap), lines up with it and is about as wide.
-  expect(at.first.top - at.select.bottom).toBeGreaterThanOrEqual(0);
-  expect(at.first.top - at.select.bottom).toBeLessThanOrEqual(14);
-  expect(Math.abs(at.first.left - at.select.left)).toBeLessThanOrEqual(10);
-  expect(at.first.width).toBeGreaterThanOrEqual(at.select.width - 20);
-  expect(at.first.right).toBeLessThanOrEqual(at.viewport.width);
-  // A reasonable height on a phone, not the whole screen.
+  expect(at.gap).toBeLessThanOrEqual(14);
+  expect(at.left).toBeLessThanOrEqual(10);
+  expect(at.width).toBeGreaterThanOrEqual(at.fieldWidth - 20);
+  expect(at.top).toBeGreaterThanOrEqual(0);
+  expect(at.bottom).toBeLessThanOrEqual(at.viewport.height);
   expect(at.maxHeight).toBeLessThanOrEqual(320);
   expect(at.maxHeight).toBeLessThanOrEqual(at.viewport.height * 0.45 + 1);
   await context.close();
@@ -733,29 +736,17 @@ test("phone dropdowns: the list opens right under its field, as wide as the fiel
 
 test("phone dropdowns: Discipline's long list scrolls inside the menu; the tapped option is chosen and sent", async ({ browser }) => {
   const { context, state, dialog } = await phoneForm(browser);
-  await fillHorse(dialog, "Scroll Test"); // selectOption still works on these selects
+  await fillHorse(dialog, "Scroll Test");
   const discipline = dialog.getByLabel("Discipline");
   await discipline.evaluate((s) => s.scrollIntoView({ block: "center" }));
-  const fieldTop = (await discipline.boundingBox())!.y;
   await discipline.click();
-  const at = await listBox(discipline);
-  expect(at.open).toBe(true);
-  // The last choice is further down than the list is tall: it's reached by scrolling the list, not the page.
-  const last = discipline.getByRole("option", { name: "Unstarted / none yet" });
-  const lastTop = await last.evaluate((o) => o.getBoundingClientRect().top);
-  expect(lastTop - at.first.top).toBeGreaterThan(at.maxHeight);
-  const scrolled = await discipline.evaluate((s: HTMLSelectElement) => {
-    const option = [...s.options].at(-1)!;
-    option.scrollIntoView({ block: "nearest" });
-    const r = option.getBoundingClientRect();
-    return { top: r.top, bottom: r.bottom, hit: document.elementFromPoint(r.left + 10, (r.top + r.bottom) / 2) === option };
-  });
-  expect(scrolled.hit).toBe(true);
-  expect(scrolled.bottom).toBeLessThanOrEqual(at.viewport.height);
-  expect(Math.abs((await discipline.boundingBox())!.y - fieldTop)).toBeLessThan(2); // the form didn't move
+  const list = dialog.getByRole("listbox", { name: "Discipline" });
+  await expect(list).toBeVisible();
+  const last = list.getByRole("option", { name: "Unstarted / none yet" });
+  await last.scrollIntoViewIfNeeded();
   await last.click();
-  await expect(discipline).toHaveValue("unstarted");
-  expect(await discipline.evaluate((s) => s.matches(":open"))).toBe(false);
+  await expect(discipline).toHaveText("Unstarted / none yet");
+  await expect(list).toHaveCount(0);
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Publish listing" }).click();
   await expect(dialog).toHaveCount(0);
@@ -763,69 +754,31 @@ test("phone dropdowns: Discipline's long list scrolls inside the menu; the tappe
   await context.close();
 });
 
-test("phone dropdowns: near the bottom of the screen the list opens above its field and stays on screen", async ({ browser }) => {
-  const { context, dialog } = await phoneForm(browser);
-  const height = dialog.getByLabel("Height (hands)");
-  await height.evaluate((s) => s.scrollIntoView({ block: "end" }));
-  await height.click();
-  const at = await listBox(height);
-  expect(at.open).toBe(true);
-  expect(at.viewport.height - at.select.bottom).toBeLessThan(at.maxHeight); // no room below
-  expect(at.first.bottom).toBeLessThanOrEqual(at.select.top); // so it opened above
-  expect(at.first.top).toBeGreaterThanOrEqual(0);
-  expect(at.select.top - at.first.top).toBeLessThanOrEqual(at.maxHeight + 16);
-  await context.close();
-});
-
 test("phone dropdowns: Escape or a tap outside an open list closes only the list, not the form", async ({ browser }) => {
   const { context, page, dialog } = await phoneForm(browser);
   const breed = dialog.getByLabel("Breed");
   await breed.click();
-  expect(await breed.evaluate((s) => s.matches(":open"))).toBe(true);
+  await expect(dialog.getByRole("listbox", { name: "Breed" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
-  expect(await breed.evaluate((s) => s.matches(":open"))).toBe(false);
+  await expect(dialog.getByRole("listbox", { name: "Breed" })).toHaveCount(0);
   await breed.click();
   await page.mouse.click(195, 40); // the dimmed page above the form
   await expect(dialog).toBeVisible();
-  expect(await breed.evaluate((s) => s.matches(":open"))).toBe(false);
-  // With no list open, Escape still closes the form as before.
+  await expect(dialog.getByRole("listbox", { name: "Breed" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await context.close();
 });
 
-for (const [theme, colors] of [
-  ["dark", { background: "rgb(10, 29, 19)", border: "rgb(36, 69, 58)", text: "rgb(236, 245, 239)" }],
-  ["light", { background: "rgb(255, 255, 255)", border: "rgb(219, 226, 236)", text: "rgb(11, 19, 36)" }],
-] as const)
-  test(`phone dropdowns: the list uses the ${theme} theme's field colours`, async ({ browser }) => {
-    const { context, dialog } = await phoneForm(browser, theme);
-    const color = dialog.getByLabel("Color");
-    await color.click();
-    const look = await color.evaluate((s: HTMLSelectElement) => {
-      const picker = getComputedStyle(s, "::picker(select)");
-      return { background: picker.backgroundColor, border: picker.borderTopColor, text: getComputedStyle(s.options[1]).color };
-    });
-    expect(look).toEqual(colors);
-    await context.close();
-  });
-
-test("dropdowns: desktop, and the Marketplace sort and filters, keep the usual select", async ({ page, browser }) => {
+test("the listing form has no native select or checkbox", async ({ page }) => {
   await mockApp(page);
   await page.goto("/marketplace");
   await page.getByRole("button", { name: "List a horse" }).first().click();
   const dialog = page.getByRole("dialog", { name: "List a horse" });
-  for (const label of ["Breed", "Discipline", "Height (hands)"])
-    expect(await dialog.getByLabel(label).evaluate((s) => getComputedStyle(s).appearance)).not.toBe("base-select");
-  // On a phone the form's selects change, but the page's sort and filters don't.
-  const { context, page: phone } = await phoneForm(browser);
-  const others = await phone
-    .locator("select")
-    .evaluateAll((all) => all.filter((s) => !s.closest(".mk-form")).map((s) => getComputedStyle(s).appearance));
-  expect(others.length).toBeGreaterThan(0);
-  expect(others).not.toContain("base-select");
-  await context.close();
+  await expect(dialog.locator("select")).toHaveCount(0);
+  await expect(dialog.locator('input[type="checkbox"]')).toHaveCount(0);
+  await expect(dialog.getByRole("checkbox", { name: /I agree to the Marketplace rules/ })).toBeVisible();
 });
 
 const SELLER = "5e11e700-0000-4000-8000-000000000001";

@@ -2,7 +2,11 @@
 
 ## My horses refresh and About length
 
-Added 2026-12-23 on top of main `7af9ad73b896c6e653b855646bf858808eb16c19`. Creating, editing, or removing a horse updates the My horses list and stats without a full reload. The Add Horse About field keeps a multi-sentence bio up to 4,000 characters. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7af9ad73b896c6e653b855646bf858808eb16c19`.
+Added 2026-12-23 on top of main `3036dbffa17eab263be5c88a16adf131dd9a0c89`. Creating, editing, or removing a horse updates the My horses list and stats without a full reload. The Add Horse About field keeps a multi-sentence bio up to 4,000 characters. There is no frontend schema. To take it down, revert this pull request. Main before this update is `3036dbffa17eab263be5c88a16adf131dd9a0c89`.
+
+## Stayblz AI listing and update drafts
+
+Added 2026-12-23 on top of main `7af9ad73b896c6e653b855646bf858808eb16c19`. Marketplace listings and Feed / Share horse posts can draft text with Stayblz AI in the form itself. The standalone Listing & Syndicate Writer entry points are removed. Drafts stay editable and are never published automatically. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7af9ad73b896c6e653b855646bf858808eb16c19`.
 
 ## Horse editor AI Fill
 
