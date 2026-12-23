@@ -150,7 +150,7 @@ async function loadWorkouts(name: string, signal?: AbortSignal): Promise<HorseWo
     found.push(row);
   };
 
-  const search = rec(await quietGet(`/api/racing/search?q=${encodeURIComponent(name)}`, signal));
+  const search = rec(await quietGet(`/api/public/racing/search?q=${encodeURIComponent(name)}`, signal));
   const horses = Array.isArray(search?.horses) ? search.horses : [];
   const match = horses.map(rec).find((row) => row && nameKey(text(row.name)) === nameKey(name));
   const racingId = text(match?.id);

@@ -10,6 +10,7 @@ export default function SearchFollowButton({ hit }: { hit: EntryHit }) {
   const navigate = useNavigate();
   const [following, setFollowing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const followName = hit.followName || hit.name;
 
   useEffect(() => {
     if (!user) {
@@ -17,11 +18,11 @@ export default function SearchFollowButton({ hit }: { hit: EntryHit }) {
       return;
     }
     const controller = new AbortController();
-    void searchHorseFollowState(hit.name, hit.code, controller.signal).then((added) => {
+    void searchHorseFollowState(followName, hit.code, controller.signal).then((added) => {
       if (!controller.signal.aborted) setFollowing(added);
     });
     return () => controller.abort();
-  }, [user, hit.name, hit.code]);
+  }, [user, followName, hit.code]);
 
   return (
     <button
@@ -36,11 +37,11 @@ export default function SearchFollowButton({ hit }: { hit: EntryHit }) {
         if (!user) {
           const join = hit.to.includes("?") ? "&" : "?";
           const returnTo = `${hit.to}${join}promptFollow=1`;
-          navigate(`/signup?returnTo=${encodeURIComponent(returnTo)}`, { state: { destination: returnTo, intent: `follow ${hit.name}` } });
+          navigate(`/signup?returnTo=${encodeURIComponent(returnTo)}`, { state: { destination: returnTo, intent: `follow ${followName}` } });
           return;
         }
         setBusy(true);
-        void followSearchHorse(hit.name, hit.code)
+        void followSearchHorse(followName, hit.code)
           .then(() => setFollowing(true))
           .catch((error: unknown) => {
             if (error instanceof ApiError && error.code === "already_added") setFollowing(true);

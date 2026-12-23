@@ -5,10 +5,12 @@ export type EntryHit = {
   code: EntryCode;
   when: "future" | "past";
   subtitle: string;
+  lastLine: string;
   pedigree: string;
   badge: string;
   to: string;
   trainer: string;
+  followName: string;
   sire: string;
   dam: string;
   raceDate: string;
@@ -88,7 +90,7 @@ export function entrySubtitle(hit: {
   raceNumber: number | null;
   postPosition?: number | null;
 }): string {
-  const track = hit.track.trim();
+  const track = trackLabel(hit.track);
   const parts = hit.raceDate ? dayParts(hit.raceDate) : null;
   if (hit.when === "future") {
     const day = parts ? `${parts.weekday} ${parts.month} ${parts.day}` : "";
@@ -98,6 +100,30 @@ export function entrySubtitle(hit: {
   }
   const day = parts ? `${parts.month} ${parts.day}, ${parts.year}` : "";
   return [track, day].filter(Boolean).join(" · ");
+}
+
+function trackLabel(track: string): string {
+  const raw = track.trim();
+  if (!raw || /\s/.test(raw) || !raw.includes("-")) return raw;
+  return raw
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function ordinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  if (n % 10 === 1) return `${n}st`;
+  if (n % 10 === 2) return `${n}nd`;
+  if (n % 10 === 3) return `${n}rd`;
+  return `${n}th`;
+}
+
+/** Same horse when one listing adds a country suffix such as (KY). */
+export function horseNameKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s*\([a-z]{2,3}\)\s*$/i, "");
 }
 
 export function entryPedigree(sire: string, dam: string): string {
@@ -182,26 +208,40 @@ export function entryPageFromBody(body: unknown): EntrySearchPage {
       const dam = text(row.dam);
       const when = entryWhen(row.when, race.raceDate, Boolean(race.next), Boolean(race.last) && !race.next);
       const to = horsePagePath(row, name, code, race.trainer, sire, dam);
-      const subtitle = entrySubtitle({
-        when,
-        track: race.track,
-        raceDate: race.raceDate,
-        raceNumber: race.raceNumber,
-        postPosition: race.postPosition,
-      });
+      const next = race.next;
+      const last = race.last;
+      const nextDate = isoDay(next?.raceDate ?? next?.race_date ?? next?.date) || (when === "future" ? race.raceDate : "");
+      const nextTrack = text(next?.track) || text(next?.slug) || (when === "future" ? race.track : "");
+      const nextRace = whole(next?.raceNumber ?? next?.race_number ?? next?.race) ?? (when === "future" ? race.raceNumber : null);
+      const nextPost = whole(next?.postPosition ?? next?.post_position ?? next?.post) ?? (when === "future" ? race.postPosition : null);
+      const lastDate = isoDay(last?.raceDate ?? last?.race_date ?? last?.date);
+      const lastTrack = text(last?.track) || text(last?.slug);
+      const finish = whole(last?.finishPosition ?? last?.finish_position ?? last?.finish);
+      const subtitle = next || when === "future"
+        ? entrySubtitle({ when: "future", track: nextTrack || race.track, raceDate: nextDate || race.raceDate, raceNumber: nextRace, postPosition: nextPost })
+        : entrySubtitle({ when: "past", track: race.track, raceDate: race.raceDate, raceNumber: race.raceNumber });
+      const lastLine = lastDate || lastTrack
+        ? [entrySubtitle({ when: "past", track: lastTrack, raceDate: lastDate, raceNumber: null }), finish != null && finish > 0 ? `Finished ${ordinal(finish)}` : ""]
+            .filter(Boolean)
+            .join(" · ")
+        : "";
+      const follow = asRecord(row.follow);
+      const followName = text(follow?.formfavName) || text(follow?.formfav_name) || name;
       return {
         id: `${name.toLowerCase()}|${race.raceDate}|${race.track}|${race.raceNumber ?? index}`,
         name,
         code,
         when,
         subtitle,
+        lastLine: lastLine ? `Last ran ${lastLine}` : "",
         pedigree: entryPedigree(sire, dam),
         badge: when === "future" ? "Entered" : "Last ran",
         to,
         trainer: race.trainer,
+        followName,
         sire,
         dam,
-        raceDate: race.raceDate,
+        raceDate: nextDate || race.raceDate,
       };
     })
     .filter((row) => row.name && row.to);
@@ -221,7 +261,13 @@ export function entryPageFromBody(body: unknown): EntrySearchPage {
   return { hits, total, hasMore, latestDate };
 }
 
+/** Keep every upcoming-entry row. Older race-horse rows for the same horse are hidden by the caller. */
 export function dedupeEntryHits(hits: EntryHit[], takenNames: string[]): EntryHit[] {
-  const taken = new Set(takenNames.map((name) => name.trim().toLowerCase()).filter(Boolean));
-  return hits.filter((hit) => !taken.has(hit.name.toLowerCase()));
+  const taken = new Set(takenNames.map(horseNameKey).filter(Boolean));
+  return hits.filter((hit) => !taken.has(horseNameKey(hit.name)));
+}
+
+export function hideRowsCoveredByEntries<T extends { name: string }>(rows: T[], entries: EntryHit[]): T[] {
+  const covered = new Set(entries.map((hit) => horseNameKey(hit.name)).filter(Boolean));
+  return rows.filter((row) => !covered.has(horseNameKey(row.name)));
 }

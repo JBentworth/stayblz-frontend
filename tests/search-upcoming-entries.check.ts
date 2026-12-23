@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dedupeEntryHits, entryHitsFromBody, entryPageFromBody, entrySubtitle } from "../src/components/community/entrySearch.ts";
+import { entryHitsFromBody, entryPageFromBody, entrySubtitle, hideRowsCoveredByEntries } from "../src/components/community/entrySearch.ts";
+import { registeredPedigreeName } from "../src/share/horseDisplay.ts";
 
 const liveClassic = {
   query: "Classic Legacy",
@@ -61,7 +62,7 @@ test("entry search labels future and past rows and keeps one row per horse", () 
   assert.equal(hits[0]?.to.startsWith("/h/ff_"), true);
   assert.equal(hits.some((hit) => hit.to.includes("equibase")), false);
   assert.equal(hits.filter((hit) => hit.name === "Classic Legacy").length, 1);
-  assert.deepEqual(dedupeEntryHits(hits, ["Classic Legacy"]).map((hit) => hit.name), ["Offsite", "Other Horse"]);
+  assert.deepEqual(hideRowsCoveredByEntries([{ name: "Classic Legacy" }, { name: "Kept Horse" }], hits).map((row) => row.name), ["Kept Horse"]);
 });
 
 test("live upcoming-entries payload keeps nested entry facts and a working horse page", () => {
@@ -79,4 +80,32 @@ test("live upcoming-entries payload keeps nested entry facts and a working horse
   assert.equal(hit?.to.startsWith("/h/ff_"), true);
   assert.equal(hit?.to.includes("gallops|"), false);
   assert.equal(hit?.to.includes("%7C"), false);
+});
+
+test("partial Chiringo payload keeps the entry row with next and last race", () => {
+  const page = entryPageFromBody({
+    query: "Chiringo",
+    partial: true,
+    total: 1,
+    results: [
+      {
+        horseName: "Chiringo",
+        code: "gallops",
+        sire: "Bolt d'Oro",
+        dam: "Street Love",
+        trainer: "Genaro Garcia",
+        nextEntry: { track: "Oaklawn Park", raceDate: "2026-12-27", raceNumber: 5, postPosition: 14 },
+        lastRace: { track: "oaklawn-park", raceDate: "2026-12-18", raceNumber: 10, finishPosition: 3 },
+        when: "Entered",
+        profilePath: "/h/gallops%7Cchiringo",
+        follow: { formfavName: "Chiringo", formfavCode: "gallops" },
+      },
+    ],
+  });
+  assert.equal(page.hits.length, 1);
+  assert.equal(page.hits[0]?.subtitle, "Oaklawn Park · Sun Dec 27 · Race 5 · Post 14");
+  assert.equal(page.hits[0]?.lastLine, "Last ran Oaklawn Park · Dec 18, 2026 · Finished 3rd");
+  assert.equal(page.hits[0]?.followName, "Chiringo");
+  assert.deepEqual(hideRowsCoveredByEntries([{ name: "Chiringo" }], page.hits), []);
+  assert.equal(registeredPedigreeName("Bolt Doro", "Bolt D'Oro", "Bolt d'Oro"), "Bolt D'Oro");
 });
