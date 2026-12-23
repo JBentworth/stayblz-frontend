@@ -131,10 +131,6 @@ a.fsp-btn-primary {
   object-fit: cover;
   display: block;
 }
-.fsp-ok {
-  color: var(--gx-text);
-  font-weight: 650;
-}
 .fsp-error,
 .fsp-warn {
   color: var(--gx-text);

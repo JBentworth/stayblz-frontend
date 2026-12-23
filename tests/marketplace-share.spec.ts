@@ -24,13 +24,22 @@ const listing = {
 };
 
 async function mockGuest(page: Page) {
+  const requested: string[] = [];
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
+    requested.push(path);
     if (path === "/api/auth/me" || path === "/api/auth/session") {
       return route.fulfill({ status: 401, json: { error: "Sign in" } });
     }
-    if (path === `/api/share/marketplace/${ID}` || path === `/api/public/marketplace/${ID}`) {
+    if (path === `/api/share/marketplace/${ID}`) {
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: "<html><body>Open Graph preview</body></html>",
+      });
+    }
+    if (path === `/api/public/marketplace/listings/${ID}`) {
       return route.fulfill({ json: { listing } });
     }
     if (path === `/api/public/marketplace/photos/${PHOTO}`) {
@@ -45,20 +54,24 @@ async function mockGuest(page: Page) {
     }
     return route.fulfill({ status: 404, json: { error: "missing" } });
   });
+  return requested;
 }
 
 test("signed-out visitors can read a marketplace listing without being sent to login", async ({ page }) => {
-  await mockGuest(page);
+  const requested = await mockGuest(page);
   await page.goto(`/marketplace/${ID}`);
   await expect(page).toHaveURL(new RegExp(`/marketplace/${ID}$`));
   await expect(page.getByRole("heading", { name: "Gold Furlong" })).toBeVisible();
+  expect(requested).toContain(`/api/public/marketplace/listings/${ID}`);
+  expect(requested.some((path) => path.startsWith("/api/share/marketplace/"))).toBe(false);
   await expect(page.getByText("Into Mischief × Leslie's Lady")).toBeVisible();
   await expect(page.getByText("Thoroughbred", { exact: true })).toBeVisible();
   await expect(page.getByText("Colt", { exact: true })).toBeVisible();
   await expect(page.getByText("Chestnut", { exact: true })).toBeVisible();
   await expect(page.getByText("Lexington, Kentucky").first()).toBeVisible();
   await expect(page.getByText("A balanced colt with a quiet mind.")).toBeVisible();
-  await expect(page.getByText("Papers reviewed")).toBeVisible();
+  await expect(page.getByText("Registry papers on file")).toBeVisible();
+  await expect(page.getByText("Verified owner")).toHaveCount(0);
   await expect(page.getByRole("img", { name: /Gold Furlong photo/ })).toBeVisible();
 });
 
@@ -83,7 +96,8 @@ test("Share to Facebook pack copies group-safe text and offers the photo card", 
   await expect(post).not.toHaveValue(/for sale/i);
   await expect(post).not.toHaveValue(/\$/);
   await pack.getByRole("button", { name: "Copy post & link" }).click();
-  await expect(pack.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
+  await expect(pack.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(pack.getByRole("status").filter({ hasText: /^Copied$/ })).toHaveCount(0);
   await expect(pack.getByRole("img", { name: /Stayblz photo card preview/ })).toBeVisible();
   await expect(pack.getByRole("button", { name: "Download graphic (PNG)" })).toBeEnabled();
   await expect(pack.getByRole("link", { name: "Share to Facebook" })).toHaveAttribute(
