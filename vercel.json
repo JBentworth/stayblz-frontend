@@ -4,6 +4,7 @@
   ],
   "rewrites": [
     {"source":"/api/((?!og/).*)","destination":"https://api.stayblz-app.com/api/$1"},
+    {"source":"/share/marketplace/:id","destination":"https://api.stayblz-app.com/api/share/marketplace/:id"},
     { "source": "/((?!api/|assets/|fonts/|images/|icons/).*)", "destination": "/index.html" }
   ],
   "headers": [

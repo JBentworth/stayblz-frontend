@@ -2,7 +2,11 @@
 
 ## Horse profile sale catalog match card
 
-Updated 2026-12-23. A horse profile Sale catalog card reads saved matches from `suggestions` on `GET /api/horses/:id/catalog-pages`, and confirm, dismiss, and unlink send the horse id. Exact matches no longer ask "Is this {name}?", possible matches use Link / Not this horse for the owner, and a linked hip shows a slate Linked badge. There is no frontend schema. To take it down, revert this pull request. Main before this update is `6eaeb45531f356248494473bdaa742025fc123f7`.
+Updated 2026-12-23. A horse profile Sale catalog card reads saved matches from `suggestions` on `GET /api/horses/:id/catalog-pages`, and confirm, dismiss, and unlink send the horse id. Exact matches no longer ask "Is this {name}?", possible matches use Link / Not this horse for the owner, and a linked hip shows a slate Linked badge. There is no frontend schema. To take it down, revert this pull request. Main before this update is `13afe1e5879c45ad4e515701ae705ed883771115`.
+
+## Marketplace Facebook Share Pack
+
+Added 2026-12-23, then merged with main `6eaeb45531f356248494473bdaa742025fc123f7`. `/marketplace/:id` is a public listing page. Signed-out Message seller, Save, and Make offer / Inquire go to `/login?returnTo=/marketplace/:id`. After a listing is published, and from Share to Facebook on a card or listing, sellers get a group-safe post, a 1200×1200 photo card, and a Facebook share link. `/share/marketplace/:id` is rewritten to `/api/share/marketplace/:id`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `6eaeb45531f356248494473bdaa742025fc123f7`.
 
 ## Jockey Club discard confirmation and registration photo tiles
 
