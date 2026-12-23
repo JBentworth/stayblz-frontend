@@ -3,7 +3,7 @@
  * Reads chart rows already on the history payload, then tries public chart routes.
  * A missing route or field stays empty so the sheet can still show this horse's own start.
  */
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { formFav, type IndexCode, type RaceDetail } from "../components/stayblz-data/formfavApi";
 import { chartFromRace, parseRaceChart, type RaceChart } from "./horseChartParse";
 import type { HorseHistoryRace } from "./horseHistory";
@@ -45,9 +45,18 @@ function chartFromFormFav(detail: RaceDetail, race: HorseHistoryRace, horseName:
 async function quietGet(path: string, signal?: AbortSignal): Promise<unknown> {
   try {
     return await api.get<unknown>(path, { signal, background: true });
-  } catch {
+  } catch (error) {
+    if (chartUnavailable(error)) throw error;
     return null;
   }
+}
+
+function chartUnavailable(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404 && (error.code === "chart_unavailable" || /chart unavailable/i.test(error.message));
+}
+
+function unavailableChart(race: HorseHistoryRace): RaceChart {
+  return { ...chartFromRace(race, ""), runners: [], unavailable: true };
 }
 
 function chartQuery(code: string, name: string, race: HorseHistoryRace): string {
@@ -86,8 +95,13 @@ export async function loadRaceChart(input: {
   ].filter((path): path is string => !!path && path.startsWith("/api/"));
   for (const path of paths) {
     if (input.signal?.aborted) return fallback;
-    const parsed = parseRaceChart(await quietGet(path, input.signal), input.race);
-    if (parsed?.runners.length) return parsed;
+    try {
+      const parsed = parseRaceChart(await quietGet(path, input.signal), input.race);
+      if (parsed?.runners.length) return parsed;
+    } catch (error) {
+      if (chartUnavailable(error)) return unavailableChart(input.race);
+      return fallback;
+    }
   }
   if (input.signedIn && input.race.date && input.race.raceNumber != null && input.race.track) {
     try {

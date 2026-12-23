@@ -26,6 +26,8 @@ export type RaceChart = {
   field: number | null;
   runners: RaceChartRunner[];
   source: string;
+  /** The chart route said the full field is not available. */
+  unavailable?: boolean;
 };
 
 function rec(value: unknown): Record<string, unknown> | null {

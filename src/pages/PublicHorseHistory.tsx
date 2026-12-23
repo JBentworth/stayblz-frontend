@@ -639,7 +639,8 @@ function RaceChartPanel({
         </button>
       </header>
       {loading ? <StayblzBriefLoader compact steps={["Loading race chart…"]} compactLabel="Loading race chart…" /> : null}
-      {!loading && chart?.runners.length ? (
+      {!loading && chart?.unavailable ? <p className="ph-quiet-note">Chart not available for this race</p> : null}
+      {!loading && !chart?.unavailable && chart?.runners.length ? (
         <ol className="ph-chart-order">
           {chart.runners.map((runner, index) => (
             <li key={`${runner.finish ?? "x"}-${runner.name}-${index}`} className={runner.finish === 1 ? "is-win" : undefined}>
@@ -654,7 +655,7 @@ function RaceChartPanel({
           ))}
         </ol>
       ) : null}
-      {!loading && !chart?.runners.length ? <p className="ph-quiet-note">Chart details are not on file for this race yet.</p> : null}
+      {!loading && !chart?.unavailable && !chart?.runners.length ? <p className="ph-quiet-note">Chart not available for this race</p> : null}
     </section>
   );
 }

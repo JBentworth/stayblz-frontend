@@ -181,6 +181,20 @@ test("flag on shows sex, full career finishes, and an in-app chart", async ({ pa
   await page.screenshot({ path: "/opt/cursor/artifacts/chiringo-horse-1440.png", fullPage: true });
 });
 
+test("flag on shows a clean message when the chart route says the field is unavailable", async ({ page }) => {
+  await mock(page, true);
+  await page.route("**/api/public/racing-horses/history/chart**", (route) =>
+    route.fulfill({ status: 404, json: { error: "Chart unavailable.", code: "chart_unavailable" } }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/h/${ID}`);
+  await page.locator(".ph-rh-card").first().getByRole("button", { name: /Chart for Oaklawn Park/ }).click();
+  const chart = page.getByRole("region", { name: /Chart for Oaklawn Park/ });
+  await expect(chart.getByText("Chart not available for this race")).toBeVisible();
+  await expect(chart.locator(".ph-chart-order li")).toHaveCount(0);
+  await expect(chart.getByText("Chiringo")).toHaveCount(0);
+});
+
 test("flag on keeps an open chart when history refetches, and hides the loading banner once races are listed", async ({ page }) => {
   let calls = 0;
   await page.route("**/api/**", (route) => {
