@@ -137,6 +137,13 @@ async function mockApp(page: Page, { role = "member", listings = [] as Row[], vi
   return state;
 }
 
+async function closeSharePack(page: Page) {
+  const pack = page.getByRole("dialog", { name: "Share to Facebook" });
+  await expect(pack).toBeVisible();
+  await pack.getByRole("button", { name: "Close" }).click();
+  await expect(pack).toHaveCount(0);
+}
+
 test("sidebar lists Marketplace and Stayblz TV under My barn & sales", async ({ page }) => {
   await mockApp(page);
   await page.goto("/dashboard");
@@ -274,7 +281,7 @@ test("members list a horse with dropdowns, then edit and remove it", async ({ pa
   expect(state.posted).toHaveLength(0);
   await dialog.getByRole("checkbox", { name: /I agree to the Marketplace rules/ }).click();
   await dialog.getByRole("button", { name: "Publish listing" }).click();
-  await expect(dialog).toHaveCount(0);
+  await closeSharePack(page);
   expect(state.posted[0]).toEqual({
     name: "Gold Furlong",
     price: 125000,
@@ -425,7 +432,7 @@ test("sellers add photos and videos (optional); buyers see and play them", async
   expect(video.body.equals(clip)).toBe(true);
 
   await dialog.getByRole("button", { name: "Publish listing" }).click();
-  await expect(dialog).toHaveCount(0);
+  await closeSharePack(page);
   expect(state.posted[0]).toMatchObject({ mediaIds: [photoId, videoId], documentIds: [] });
 
   const card = page.getByRole("article", { name: /Reel Runner/ });
@@ -449,7 +456,7 @@ test("a listing with only a video uses its still frame on the card", async ({ pa
   await expect(dialog.locator(".mkm-photo.is-ready")).toHaveCount(1);
   await expect.poll(() => [...state.files.values()][0]?.poster?.length ?? 0).toBeGreaterThan(100);
   await dialog.getByRole("button", { name: "Publish listing" }).click();
-  await expect(dialog).toHaveCount(0);
+  await closeSharePack(page);
   const card = page.getByRole("article", { name: /Only Moving/ });
   const cover = card.locator("img.mkm-card-img");
   await expect(cover).toHaveAttribute("src", /\/api\/marketplace\/media\/up-\d+\/poster$/);
@@ -533,7 +540,7 @@ test("photos & videos: separate Add photo and Add video buttons; empty is fine a
 
   await fillHorse(dialog, "Plain Listing");
   await dialog.getByRole("button", { name: "Publish listing" }).click();
-  await expect(dialog).toHaveCount(0);
+  await closeSharePack(page);
   expect(state.posted[0]).toMatchObject({ name: "Plain Listing", mediaIds: [], documentIds: [] });
 });
 
@@ -570,7 +577,7 @@ test("photos & videos: add files one at a time or several at once; tiles, cover 
 
   await fillHorse(dialog, "Step By Step");
   await dialog.getByRole("button", { name: "Publish listing" }).click();
-  await expect(dialog).toHaveCount(0);
+  await closeSharePack(page);
   const [videoId] = [...state.files.entries()].find(([, f]) => f.kind === "video")!;
   expect((state.posted[0] as { mediaIds: string[] }).mediaIds).toHaveLength(3);
   expect((state.posted[0] as { mediaIds: string[] }).mediaIds[0]).toBe(videoId);
@@ -735,7 +742,7 @@ test("phone dropdowns: the glass list opens under its field, as wide as the fiel
 });
 
 test("phone dropdowns: Discipline's long list scrolls inside the menu; the tapped option is chosen and sent", async ({ browser }) => {
-  const { context, state, dialog } = await phoneForm(browser);
+  const { context, page, state, dialog } = await phoneForm(browser);
   await fillHorse(dialog, "Scroll Test");
   const discipline = dialog.getByLabel("Discipline");
   await discipline.evaluate((s) => s.scrollIntoView({ block: "center" }));
@@ -749,7 +756,7 @@ test("phone dropdowns: Discipline's long list scrolls inside the menu; the tappe
   await expect(list).toHaveCount(0);
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Publish listing" }).click();
-  await expect(dialog).toHaveCount(0);
+  await closeSharePack(page);
   expect(state.posted[0]).toMatchObject({ name: "Scroll Test", discipline: "unstarted" });
   await context.close();
 });
