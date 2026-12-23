@@ -1,6 +1,6 @@
 import { netStatus } from "./netStatus";
 import { markPass } from "./passClock";
-import { apiGetCacheKey, clearApiGetCache, shareApiGet, shouldCacheGet } from "./apiGetCache";
+import { apiGetCacheKey, clearApiGetCache, releaseApiGet, shareApiGet, shouldCacheGet } from "./apiGetCache";
 
 export { clearApiGetCache };
 
@@ -399,13 +399,37 @@ function abortError() {
   return new DOMException("Aborted", "AbortError");
 }
 
-function waitForSharedGet<T>(pending: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return pending;
-  if (signal.aborted) return Promise.reject(abortError());
+function waitForSharedGet<T>(pending: Promise<T>, key: string, signal?: AbortSignal): Promise<T> {
+  if (!signal) {
+    return pending.finally(() => releaseApiGet(key, false));
+  }
+  if (signal.aborted) {
+    releaseApiGet(key, true);
+    return Promise.reject(abortError());
+  }
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(abortError());
+    let settled = false;
+    const finish = (aborted: boolean) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener("abort", onAbort);
+      releaseApiGet(key, aborted);
+    };
+    const onAbort = () => {
+      finish(true);
+      reject(abortError());
+    };
     signal.addEventListener("abort", onAbort, { once: true });
-    pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+    pending.then(
+      (value) => {
+        finish(false);
+        resolve(value);
+      },
+      (error) => {
+        finish(false);
+        reject(error);
+      },
+    );
   });
 }
 
@@ -427,8 +451,8 @@ export const api = {
       return request<T>(path, options);
     }
     const key = apiGetCacheKey(path, options?.headers);
-    const pending = shareApiGet(key, path, () => request<T>(path, { ...options, signal: undefined }));
-    return waitForSharedGet(pending, options?.signal);
+    const shared = shareApiGet(key, path, (signal) => request<T>(path, { ...options, signal }));
+    return waitForSharedGet(shared.promise, key, options?.signal);
   },
   /** `timeoutMs`: for the rare request that may run longer than REQUEST_TIMEOUT_MS (big admin imports). */
   post: <T>(

@@ -4,7 +4,9 @@ import {
   apiGetCacheKey,
   clearApiGetCache,
   getCacheTtlMs,
+  isTransientGetValue,
   readApiGetCache,
+  releaseApiGet,
   shareApiGet,
   shouldCacheGet,
   STATUS_CACHE_TTL_MS,
@@ -35,14 +37,44 @@ test("in-flight GETs share one promise and a short TTL serves the next reader", 
     });
   const key = apiGetCacheKey("/api/dashboard/growth");
   const [first, second] = await Promise.all([
-    shareApiGet(key, "/api/dashboard/growth", load),
-    shareApiGet(key, "/api/dashboard/growth", load),
+    shareApiGet(key, "/api/dashboard/growth", load).promise,
+    shareApiGet(key, "/api/dashboard/growth", load).promise,
   ]);
+  releaseApiGet(key, false);
+  releaseApiGet(key, false);
   assert.equal(loads, 1);
   assert.deepEqual(first, second);
-  const third = await shareApiGet(key, "/api/dashboard/growth", load);
+  const third = await shareApiGet(key, "/api/dashboard/growth", load).promise;
+  releaseApiGet(key, false);
   assert.equal(loads, 1);
   assert.deepEqual(third, first);
+});
+
+test("a building catalog poll is not reused, and the last aborted waiter cancels the shared GET", async () => {
+  assert.equal(isTransientGetValue({ status: "building" }), true);
+  const key = apiGetCacheKey("/api/catalog-hips/hip-stable-1/page");
+  writeApiGetCache(key, "/api/catalog-hips/hip-stable-1/page", { status: "building" });
+  assert.equal(readApiGetCache(key), undefined);
+
+  let aborted = false;
+  const load = (signal: AbortSignal) =>
+    new Promise<{ ok: true }>((resolve, reject) => {
+      signal.addEventListener("abort", () => {
+        aborted = true;
+        reject(new DOMException("Aborted", "AbortError"));
+      });
+      setTimeout(() => resolve({ ok: true }), 50);
+    });
+  const shared = shareApiGet(key, "/api/catalog-hips/hip-stable-1/page", load);
+  releaseApiGet(key, true);
+  await assert.rejects(shared.promise, (error: unknown) => error instanceof DOMException && error.name === "AbortError");
+  assert.equal(aborted, true);
+
+  aborted = false;
+  const retry = shareApiGet(key, "/api/catalog-hips/hip-stable-1/page", load);
+  assert.deepEqual(await retry.promise, { ok: true });
+  releaseApiGet(key, false);
+  assert.equal(aborted, false);
 });
 
 test("clearing the GET cache drops shared user data", async () => {
@@ -50,5 +82,24 @@ test("clearing the GET cache drops shared user data", async () => {
   writeApiGetCache(key, "/api/marketplace/listings/1", { id: "1" });
   assert.deepEqual(readApiGetCache(key), { id: "1" });
   clearApiGetCache();
+  assert.equal(readApiGetCache(key), undefined);
+});
+
+test("clearing the cache does not abort a GET the page is still waiting on", async () => {
+  const key = apiGetCacheKey("/api/nominations/my-schedule?window=month");
+  let aborted = false;
+  const load = (signal: AbortSignal) =>
+    new Promise<{ items: [] }>((resolve, reject) => {
+      signal.addEventListener("abort", () => {
+        aborted = true;
+        reject(new DOMException("Aborted", "AbortError"));
+      });
+      setTimeout(() => resolve({ items: [] }), 30);
+    });
+  const shared = shareApiGet(key, "/api/nominations/my-schedule?window=month", load);
+  clearApiGetCache();
+  assert.deepEqual(await shared.promise, { items: [] });
+  releaseApiGet(key, false);
+  assert.equal(aborted, false);
   assert.equal(readApiGetCache(key), undefined);
 });
