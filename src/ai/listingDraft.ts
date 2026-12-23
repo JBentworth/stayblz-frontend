@@ -7,10 +7,12 @@ import {
   type AiResult,
 } from "./contract";
 
-/** Listing drafts share the backend's 50s combined budget, so the client waits a full minute. */
-export const LISTING_DRAFT_TIMEOUT_MS = 60_000;
+/** Listing drafts give up after 35 seconds so the button never stays stuck. */
+export const LISTING_DRAFT_TIMEOUT_MS = 35_000;
 export const LISTING_DRAFT_NOTE = "Draft only — review before posting";
 export const LISTING_UNLOCK_COPY = "Unlock Stayblz AI to draft this. Nothing was generated.";
+export const LISTING_DRAFT_TIMEOUT_COPY = "Stayblz AI took too long to draft this. Try again.";
+export const LISTING_DRAFT_FAILED_COPY = "Stayblz AI could not draft this. Nothing was generated.";
 
 export type ListingDraftKind = "listing" | "syndicate";
 
@@ -34,10 +36,93 @@ export function listingDraftBody(input: ListingDraftRequest): Record<string, str
   return body;
 }
 
+function record(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+/** Keep paragraph breaks. Arrays become separate paragraphs. */
+function paragraphText(value: unknown): string {
+  if (typeof value === "string") return value.replace(/\r\n/g, "\n").trim();
+  if (Array.isArray(value)) return value.map(paragraphText).filter(Boolean).join("\n\n");
+  const obj = record(value);
+  if (!obj) return "";
+  return paragraphText(obj.description ?? obj.body ?? obj.draft ?? obj.text ?? obj.draftText);
+}
+
+function listingPayload(value: unknown): Record<string, unknown> | null {
+  const root = record(value);
+  if (!root) return null;
+  return record(root.result) ?? record(root.draft) ?? root;
+}
+
+function clipDraft(text: string, max: number): string {
+  const cleaned = text.replace(/\r\n/g, "\n").trim();
+  if (!cleaned) return "";
+  return cleaned.slice(0, Math.max(0, max));
+}
+
+function usableDraft(text: string, title: string, headline: string): string {
+  if (!text) return "";
+  if (title && text === title) return "";
+  if (headline && text === headline) return "";
+  return text;
+}
+
+/**
+ * Read the full listing or update draft from the raw `/api/ai/listing` reply.
+ * Prefer `description`, `body`, and `draft`. Never fill the box with only `headline` or `title`.
+ */
+export function listingDraftFromPayload(payload: unknown, max: number): string {
+  const root = record(payload);
+  if (!root) return typeof payload === "string" ? clipDraft(payload, max) : "";
+  const obj = listingPayload(payload) ?? root;
+  const title = paragraphText(obj.title) || paragraphText(root.title);
+  const headline = paragraphText(obj.headline) || paragraphText(root.headline);
+  const candidates = [
+    paragraphText(obj.description),
+    paragraphText(root.description),
+    paragraphText(obj.body),
+    paragraphText(root.body),
+    typeof obj.draft === "string" || Array.isArray(obj.draft) ? paragraphText(obj.draft) : "",
+    typeof root.draft === "string" || Array.isArray(root.draft) ? paragraphText(root.draft) : "",
+    paragraphText(obj.draftText),
+    paragraphText(root.draftText),
+    paragraphText(obj.text),
+    paragraphText(root.text),
+  ];
+  for (const candidate of candidates) {
+    const text = usableDraft(candidate, title, headline);
+    if (text) return clipDraft(text, max);
+  }
+  const summary = usableDraft(paragraphText(obj.summary) || paragraphText(root.summary), title, headline);
+  if (summary) return clipDraft(summary, max);
+  const sections = obj.sections ?? root.sections;
+  if (Array.isArray(sections)) {
+    const joined = sections
+      .map((section) => paragraphText(record(section)?.body ?? record(section)?.text ?? record(section)?.content ?? section))
+      .filter(Boolean)
+      .join("\n\n");
+    const text = usableDraft(joined, title, headline);
+    if (text) return clipDraft(text, max);
+  }
+  return "";
+}
+
 /** Use only the server draft. Empty stays empty; nothing is invented to fill the box. */
 export function listingDraftText(result: AiResult, max: number): string {
-  const text = (result.summary || result.sections.map((section) => section.body).filter(Boolean).join("\n\n")).trim();
-  return text.slice(0, Math.max(0, max));
+  const title = (result.title || "").trim();
+  const summary = (result.summary || "").trim();
+  const text = usableDraft(summary, title, "") || result.sections.map((section) => section.body).filter(Boolean).join("\n\n");
+  return clipDraft(usableDraft(text, title, ""), max);
+}
+
+export function listingDraftTimedOut(reason: unknown): boolean {
+  if (!reason || typeof reason !== "object") return false;
+  const code = "code" in reason ? String((reason as { code?: unknown }).code ?? "") : "";
+  if (code === "timeout") return true;
+  const name = "name" in reason ? String((reason as { name?: unknown }).name ?? "") : "";
+  return name === "AbortError" || name === "TimeoutError";
 }
 
 export function listingDraftError(reason: unknown): { payment: boolean; unlock: boolean; message: string } {
@@ -47,6 +132,7 @@ export function listingDraftError(reason: unknown): { payment: boolean; unlock: 
   }
   if (isUnconfigured(reason)) return { payment: false, unlock: false, message: UNCONFIGURED_COPY };
   if (isMissingRoute(reason)) return { payment: false, unlock: false, message: MISSING_WORKFLOW_COPY };
+  if (listingDraftTimedOut(reason)) return { payment: false, unlock: false, message: LISTING_DRAFT_TIMEOUT_COPY };
   const message =
     reason instanceof Error
       ? reason.message
@@ -56,6 +142,6 @@ export function listingDraftError(reason: unknown): { payment: boolean; unlock: 
   return {
     payment: false,
     unlock: false,
-    message: message || "Stayblz AI could not draft this. Nothing was generated.",
+    message: message || LISTING_DRAFT_FAILED_COPY,
   };
 }

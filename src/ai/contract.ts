@@ -379,7 +379,7 @@ export function parseResult(value: unknown): AiResult | null {
   const obj = record(root.result) ?? record(root.draft) ?? root;
   const headline = text(obj.headline);
   const title = text(obj.title) || (/^draft for review\.?$/i.test(headline) ? "" : headline) || text(obj.nameLine);
-  const summary = text(obj.summary ?? obj.explanation ?? obj.briefing ?? obj.answer ?? obj.body ?? obj.text ?? obj.draftText);
+  const summary = text(obj.summary ?? obj.explanation ?? obj.briefing ?? obj.answer ?? obj.description ?? obj.body ?? obj.text ?? obj.draftText);
   const sections: AiResult["sections"] = [];
   const rawSections = obj.sections ?? obj.blocks;
   if (Array.isArray(rawSections)) {

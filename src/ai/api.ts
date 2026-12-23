@@ -1,7 +1,7 @@
 import { api, ApiError } from "../api";
 import { briefingHasVisibleContent, isMissingRoute, parseResult, parseStatus, parseUsage, toolById, type AiResult, type AiStatus, type AiUsage, type ToolId } from "./contract";
 
-/** Stayblz AI runs can outlast the default 45 s request limit. Listing drafts use 60 s. */
+/** Stayblz AI runs can outlast the default 45 s request limit. Listing drafts use 35 s. */
 export const AI_RUN_TIMEOUT_MS = 60_000;
 /** Structured race briefings are model work and can run past the default 45 s request limit. */
 export const RACE_BRIEFING_TIMEOUT_MS = 90_000;
