@@ -330,6 +330,51 @@
   .fw-step-name { display: none; }
 }
 .fw-discard { align-self: flex-start; min-height: 44px; margin-bottom: 8px; }
+/* The wizard is a full-screen layer at 200. Nested confirms, breed, papers, and status sheets must sit above it. */
+body:has(.fw) .modal-overlay,
+.modal-overlay:has(> .fw-discard-dlg),
+.modal-overlay:has(> .breed-sheet),
+.modal-overlay:has(> .cm-paper-dlg),
+.modal-overlay:has(> .cm-paper-viewer),
+.modal-overlay:has(> .dc-sheet) {
+  z-index: 230;
+}
+.modal-overlay:has(> .fw-discard-dlg) {
+  background: color-mix(in srgb, var(--gx-bg-solid, #0b1324) 42%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+.modal.fw-discard-dlg {
+  width: min(420px, 100%);
+  max-width: 100%;
+  padding: 0;
+  border-radius: 22px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-surface);
+  color: var(--gx-text);
+  box-shadow: var(--gx-shadow-lg), inset 0 1px 0 var(--gx-highlight);
+  -webkit-backdrop-filter: var(--gx-blur);
+  backdrop-filter: var(--gx-blur);
+}
+.fw-discard-confirm { display: grid; gap: 12px; color: var(--gx-text); }
+.fw-discard-confirm .dlg-title { margin: 0; color: var(--gx-text); }
+.fw-discard-confirm p { margin: 0; color: var(--gx-text-2); }
+.fw-discard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fw-discard-actions .cm-btn {
+  flex: 1 1 140px;
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 16px;
+  white-space: normal;
+}
+.fw .dc-cal { z-index: 12; }
+html[data-theme="dark"] .modal.fw-discard-dlg,
+.fw-discard-dlg.gx-layer[data-theme="dark"] {
+  background: var(--gx-surface);
+  color: var(--gx-text);
+  border-color: var(--gx-border);
+}
 .jc-forward { display: grid; gap: 8px; min-width: 0; }
 .jc-forward p { margin: 0; overflow-wrap: normal; word-break: normal; }
 .jc-address {
@@ -439,11 +484,11 @@
 .fw-photos, .jc-thumbs, .fw-legs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fw-photo-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .fw-photo-head h3, .fw-count { margin: 0; }
-.fw-count { font-weight: 800; color: var(--gx-accent); }
+.fw-count { font-weight: 800; color: var(--gx-text-2); }
 .fw-tile {
   position: relative;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   align-content: end;
   justify-items: center;
   min-height: 156px;
@@ -452,28 +497,28 @@
   border: 1px solid var(--gx-border);
   background: color-mix(in srgb, var(--gx-surface) 78%, transparent);
   box-shadow: inset 0 1px 0 var(--gx-highlight);
-  color: var(--gx-accent);
+  color: var(--gx-text-2);
   text-align: center;
   cursor: pointer;
 }
-.fw-tile strong { color: var(--gx-text); }
-.fw-angle { position: relative; display: grid; justify-items: center; width: 100%; }
-.fw-guide { width: 72px; height: 72px; }
-.fw-guide.is-line { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.fw-guide.is-line path, .fw-guide.is-line ellipse, .fw-guide.is-line circle { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.fw-angle-badge {
-  position: absolute;
-  top: 0;
-  right: 2px;
-  width: 46px;
-  height: 24px;
-  padding: 2px 4px;
-  border-radius: 999px;
-  background: var(--gx-surface-solid, #fff);
-  border: 1px solid var(--gx-border);
-  color: var(--gx-accent);
+.fw-tile strong,
+.dc-reg-tile strong,
+.jc-thumb figcaption,
+.reg-photo strong {
+  color: var(--gx-text-2);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
-.fw-angle-badge path, .fw-angle-badge circle { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.reg-angle-icon {
+  width: 56px;
+  height: 56px;
+  color: var(--gx-text-2);
+  flex: none;
+}
+.dc-reg-tile .reg-angle-icon { width: 48px; height: 48px; }
+.jc-add .reg-angle-icon { width: 44px; height: 44px; }
 .fw-leg-label { margin: 4px 0 0; font-size: 0.84rem; font-weight: 750; }
 .fw-tile img, .jc-thumbs img { width: 100%; height: 88px; object-fit: cover; border-radius: 12px; }
 .fw-check {
@@ -626,13 +671,22 @@
   min-height: 88px;
   display: grid;
   place-items: center;
-  gap: 4px;
+  gap: 6px;
   border-radius: 12px;
-  border: 1px dashed var(--gx-border);
-  background: linear-gradient(165deg, #f7fffb, #e7eef8);
-  color: var(--gx-accent);
-  font-size: 0.75rem;
-  font-weight: 750;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 78%, transparent);
+  box-shadow: inset 0 1px 0 var(--gx-highlight);
+  color: var(--gx-text-2);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+html[data-theme="dark"] .jc-add,
+.gx-layer[data-theme="dark"] .jc-add {
+  background: color-mix(in srgb, var(--gx-surface) 78%, transparent);
+  color: var(--gx-text-2);
+  border-color: var(--gx-border);
 }
 .jc-pane h3 { margin: 0; }
 .jc-tools { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
@@ -761,14 +815,28 @@
   min-width: 0;
   min-height: 0;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   align-content: start;
+  justify-items: center;
   overflow: visible;
-  padding: 10px;
+  padding: 12px 10px;
+  border: 1px solid var(--gx-border);
   background: color-mix(in srgb, var(--gx-surface) 72%, transparent);
+  box-shadow: inset 0 1px 0 var(--gx-highlight);
 }
 .dc-reg-tile img { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 12px; }
-.dc-reg-tile .cm-btn { position: relative; min-height: 44px; justify-content: center; }
+.dc-reg-tile .cm-btn { position: relative; width: 100%; min-height: 44px; justify-content: center; }
+html[data-theme="dark"] .fw-tile,
+html[data-theme="dark"] .dc-reg-tile.reg-photo,
+.gx-layer[data-theme="dark"] .fw-tile {
+  border-color: var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface) 78%, transparent);
+  color: var(--gx-text-2);
+}
+html[data-theme="dark"] .reg-angle-icon,
+.gx-layer[data-theme="dark"] .reg-angle-icon {
+  color: var(--gx-text-2);
+}
 .dc-field textarea { min-height: 88px; padding: 10px 12px; resize: none; }
 .dc-outline-wrap { margin: 0; display: grid; gap: 4px; justify-items: start; max-width: 100%; }
 .dc-outline-wrap figcaption { font-weight: 750; }

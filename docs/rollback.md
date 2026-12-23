@@ -2,7 +2,11 @@
 
 ## Marketplace Facebook Share Pack
 
-Added 2026-12-23, then merged with main `3036dbffa17eab263be5c88a16adf131dd9a0c89`. `/marketplace/:id` is a public listing page. Signed-out Message seller, Save, and Make offer / Inquire go to `/login?returnTo=/marketplace/:id`. After a listing is published, and from Share to Facebook on a card or listing, sellers get a group-safe post, a 1200×1200 photo card, and a Facebook share link. `/share/marketplace/:id` is rewritten to `/api/share/marketplace/:id`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `3036dbffa17eab263be5c88a16adf131dd9a0c89`.
+Added 2026-12-23, then merged with main `6eaeb45531f356248494473bdaa742025fc123f7`. `/marketplace/:id` is a public listing page. Signed-out Message seller, Save, and Make offer / Inquire go to `/login?returnTo=/marketplace/:id`. After a listing is published, and from Share to Facebook on a card or listing, sellers get a group-safe post, a 1200×1200 photo card, and a Facebook share link. `/share/marketplace/:id` is rewritten to `/api/share/marketplace/:id`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `6eaeb45531f356248494473bdaa742025fc123f7`.
+
+## Jockey Club discard confirmation and registration photo tiles
+
+Added 2026-12-23 on top of main `3036dbffa17eab263be5c88a16adf131dd9a0c89`. Discarding a Jockey Club filing draft now shows the confirmation above the wizard, and confirming it clears both the local draft and the "In progress at the Jockey Club" banner. Registration photo tiles use hairline angle marks. There is no frontend schema. To take it down, revert this pull request. Main before this update is `3036dbffa17eab263be5c88a16adf131dd9a0c89`.
 
 ## Stayblz AI listing and update drafts
 
