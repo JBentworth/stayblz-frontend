@@ -507,6 +507,129 @@
   border: 1px dashed var(--gx-border-strong);
   background: var(--gx-field);
 }
+.mc-file-stack {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.mc-file {
+  --mc-file-text: var(--gx-text, var(--ink, #0b1324));
+  --mc-file-muted: var(--gx-muted, var(--ink-soft, #64748b));
+  --mc-file-field: var(--gx-field, rgba(15, 23, 42, 0.04));
+  --mc-file-hover: var(--gx-hover, rgba(15, 23, 42, 0.05));
+  --mc-file-border: var(--gx-border, rgba(15, 23, 42, 0.08));
+  --mc-file-border-strong: var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  --mc-file-highlight: var(--gx-highlight, rgba(255, 255, 255, 0.9));
+  --mc-file-surface: var(--gx-surface-solid, #ffffff);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 16px;
+  border: 1px dashed var(--mc-file-border-strong);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--mc-file-surface) 42%, transparent), transparent 58%),
+    var(--mc-file-field);
+  color: var(--mc-file-text);
+  box-shadow: inset 0 1px 0 var(--mc-file-highlight);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+html[data-theme="dark"] .mc-file {
+  --mc-file-text: var(--gx-text, #ecf5ef);
+  --mc-file-muted: var(--gx-muted, #8daa99);
+  --mc-file-field: var(--gx-field, rgba(220, 255, 235, 0.045));
+  --mc-file-hover: var(--gx-hover, rgba(220, 255, 235, 0.07));
+  --mc-file-border: var(--gx-border, rgba(200, 255, 225, 0.1));
+  --mc-file-border-strong: var(--gx-border-strong, rgba(200, 255, 225, 0.18));
+  --mc-file-highlight: var(--gx-highlight, rgba(255, 255, 255, 0.07));
+  --mc-file-surface: var(--gx-surface-solid, #0b1f14);
+}
+.mc-file.is-drag {
+  border-color: var(--gx-text-2, var(--mc-file-text));
+  background: var(--mc-file-hover);
+}
+.mc-file.is-picked {
+  border-style: solid;
+}
+.mk-form .mc-file-hit {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.mk-form .mc-file-hit input.mc-file-input,
+:root[data-theme="light"] .mk-form .mc-file-hit input.mc-file-input,
+:root[data-theme="dark"] .mk-form .mc-file-hit input.mc-file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+  color: transparent;
+}
+.mc-file-kicker {
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mc-file-muted);
+}
+.mc-file-copy {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mc-file-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.mc-file-hint-touch { display: none; }
+.mc-file-clear {
+  align-self: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 6px 8px 6px 0;
+  padding: 0 12px;
+  border: 1px solid var(--mc-file-border);
+  border-radius: 12px;
+  background: var(--mc-file-field);
+  color: var(--mc-file-text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mc-file-clear:hover:not(:disabled) {
+  background: var(--mc-file-hover);
+  border-color: var(--mc-file-border-strong);
+}
+.mc-file:focus-within {
+  outline: 2px solid var(--gx-text-2, var(--mc-file-text));
+  outline-offset: 2px;
+}
+.mc-file-hit:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+@media (hover: none) {
+  .mc-file-hint-drag { display: none; }
+  .mc-file-hint-touch { display: inline; }
+}
 .mc-retry {
   border: 0;
   background: transparent;

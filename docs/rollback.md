@@ -1,5 +1,9 @@
 # Rollback
 
+## Marketplace List a horse file-upload rows
+
+Added 2026-12-23 on top of main `1ca997191da44a1a0038420fd66626e6d72a7a59`. The List a horse repository rows (registry papers, Coggins, PPE / vet report, X-rays, and scope report) use frosted-glass drop surfaces with a hidden native PDF picker, click-to-browse, drag-and-drop, the chosen filename, and Remove. There is no frontend schema. To take it down, revert this pull request. Main before this update is `1ca997191da44a1a0038420fd66626e6d72a7a59`. Work started from `fa9f67f48d22460aa5d4a1bb4c1a6492ab8c1bb3`.
+
 ## Horse page chart, header starts, and history loading
 
 Added 2026-12-23 on top of main `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`. Flagged `/h/ff_…` pages keep an open race chart across a history refetch, use the loaded race list for header Starts, and hide the career-history spinner once races are listed. Polling stops after 4 tries. The change stays off unless `/api/features` sends `horsePageHistory1223` or `VITE_FLAG_HORSE_PAGE_HISTORY_1223` is on. There is no frontend schema. To take it down, leave the flag off or revert this pull request. Main before this update is `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`.
