@@ -311,6 +311,20 @@ a.ph-follow-btn.is-on {
 }
 .ph-history { gap: 12px; }
 .ph-history-head { display: grid; gap: 4px; min-width: 0; }
+.ph-backfill {
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 6px;
+  cursor: pointer;
+  white-space: normal;
+  text-align: center;
+}
+.ph-backfill:disabled {
+  opacity: 0.72;
+  cursor: progress;
+}
+a.ph-backfill { color: var(--gx-text); }
 .ph-history h2 { margin: 0; font-size: 1.15rem; color: var(--gx-text); }
 .ph-history-count { margin: 0; color: var(--gx-text-2); font-size: 0.86rem; }
 .ph-refresh-pill {

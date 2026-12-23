@@ -357,3 +357,199 @@ test("historyRefreshing shows a status pill and reloads career starts once", asy
   expect(calls).toBeGreaterThanOrEqual(2);
   expect(calls).toBeLessThanOrEqual(3);
 });
+
+const member = {
+  id: "11111111-1111-4111-8111-111111111111",
+  username: "rita",
+  displayName: "Rita Fan",
+  role: "member",
+  platformRole: "member",
+  actingRole: null,
+  email: "rita@example.test",
+  emailVerified: true,
+  mfa: { enabled: false, verified: false },
+  profile: { firstName: "Rita", lastName: "Fan", country: "US", racingRole: "fan", communityRoles: [], organisation: "", city: "", bio: "" },
+  preferences: { marketingOptIn: false, updatesSeenAt: "2099-01-01T00:00:00Z", updatesPopup: false },
+};
+
+const lookupOffer = {
+  featureKey: "horse_web_lookup",
+  title: "Stayblz Horse Web Lookup",
+  description: "Look up one horse on the public web. Stayblz bills each live web lookup. A Stayblz record or a saved lookup is not billed. This is a Stayblz price.",
+  priceSummary: "Stayblz Horse Web Lookup — $0.10 per live web lookup",
+  priceCents: 10,
+  billingUnit: "per_lookup",
+  termsVersion: "2026-12-17",
+};
+
+async function mockSignedInHorse(
+  page: import("@playwright/test").Page,
+  options: {
+    historyBody: Record<string, unknown>;
+    stables?: { id: string; name: string; role: string }[];
+    backfill?: (route: import("@playwright/test").Route) => Promise<void> | void;
+  },
+) {
+  await page.addInitScript(() => localStorage.setItem("stayblz.session", "1"));
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") {
+      return route.fulfill({ json: { user: member, passSeconds: 3600 } });
+    }
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: options.stables ?? [] } });
+    if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [] } });
+    if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [] } });
+    if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air" } });
+    if (path === "/api/features") return route.fulfill({ json: {} });
+    if (path === "/api/public/racing-horses/history") return route.fulfill({ json: options.historyBody });
+    if (path === "/api/public/racing-horses/history/backfill" && request.method() === "POST") {
+      if (options.backfill) return options.backfill(route);
+      return route.fulfill({ status: 500, json: { error: "Backfill was not mocked." } });
+    }
+    if (path === `/api/public/horses/${ID}/share`) {
+      return route.fulfill({
+        json: {
+          id: ID,
+          name: "Guns Loaded",
+          source: "race_data",
+          breed: "Thoroughbred",
+          trainer: "Saffie A Joseph Jr",
+          starts: 0,
+          wins: 0,
+          earnings: null,
+          statsWindow: "none",
+          code: "gallops",
+        },
+      });
+    }
+    if (path === "/api/billing/overview") {
+      return route.fulfill({
+        json: {
+          settings: { mode: "test", enforcePaywalls: false },
+          provider: { name: "test", live: false },
+          profile: null,
+          methods: [],
+          subscriptions: [],
+          features: [],
+          trialUsed: [],
+          bills: [],
+          autopay: [],
+          billers: [],
+          catalog: [],
+        },
+      });
+    }
+    if (path === "/api/workspace/billing/feature-consents") {
+      return route.fulfill({ json: { hasPaymentMethod: true, features: [{ ...lookupOffer, approved: false, acceptedAt: null, acceptedByUserId: null }] } });
+    }
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+}
+
+test("the career search button stays hidden when web backfill is not offered", async ({ page }) => {
+  await mockHorse(page, { ...history, canBackfillWithWeb: false, webBackfillPriceCents: 10, sources: ["sporting_life"] });
+  await page.goto(`/h/${ID}`);
+  await expect(page.getByRole("heading", { name: "Race history" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Search full career/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Search full career/ })).toHaveCount(0);
+});
+
+test("the career search button shows the Stayblz $0.10 price when web backfill is offered", async ({ page }) => {
+  await mockHorse(page, {
+    careerStats: { starts: 2, wins: 0 },
+    races: [careerRace(0), careerRace(1)],
+    canBackfillWithWeb: true,
+    webBackfillPriceCents: 10,
+    sources: ["formfav"],
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/h/${ID}`);
+  const button = page.getByRole("link", { name: "Search full career ($0.10)" });
+  await expect(button).toBeVisible();
+  const box = await button.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByRole("link", { name: "Search full career ($0.10)" })).toBeVisible();
+  const desktop = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(desktop).toBeLessThanOrEqual(1);
+});
+
+test("a missing payment method sends the signed-in search to billing methods", async ({ page }) => {
+  await mockSignedInHorse(page, {
+    historyBody: {
+      careerStats: { starts: 2, wins: 0 },
+      races: [careerRace(0), careerRace(1)],
+      canBackfillWithWeb: true,
+      webBackfillPriceCents: 10,
+      sources: ["formfav"],
+    },
+    backfill: (route) =>
+      route.fulfill({
+        status: 402,
+        json: {
+          error: "Add a card or US bank account before a live web horse lookup.",
+          code: "PAYMENT_METHOD_REQUIRED",
+          featureKey: "horse_web_lookup",
+          title: lookupOffer.title,
+          description: lookupOffer.description,
+          priceSummary: lookupOffer.priceSummary,
+          priceCents: 10,
+          billingUnit: "per_lookup",
+          termsVersion: lookupOffer.termsVersion,
+          returnTo: `/billing/methods?returnTo=/h/${ID}`,
+        },
+      }),
+  });
+  await page.goto(`/h/${ID}`);
+  await page.getByRole("button", { name: "Search full career ($0.10)" }).click();
+  await expect(page).toHaveURL(new RegExp(`/billing/methods\\?returnTo=${encodeURIComponent(`/h/${ID}`)}`));
+  await expect(page.getByRole("heading", { name: "Billing", exact: true })).toBeVisible();
+});
+
+test("a successful career search updates the race history table in place", async ({ page }) => {
+  let posted: unknown = null;
+  await mockSignedInHorse(page, {
+    historyBody: {
+      careerStats: { starts: 2, wins: 0, earningsUsd: 0 },
+      races: [careerRace(0), careerRace(1)],
+      canBackfillWithWeb: true,
+      webBackfillPriceCents: 10,
+      sources: ["formfav"],
+    },
+    backfill: async (route) => {
+      posted = route.request().postDataJSON();
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      return route.fulfill({
+        json: {
+          careerStats: { starts: 4, wins: 1, earningsUsd: 18000 },
+          races: [
+            careerRace(0),
+            careerRace(1),
+            careerRace(2, { track: "Santa Anita", date: "2024-06-01", finish: 1, fieldSize: 8, source: "gemini_web" }),
+            careerRace(3, { track: "Del Mar", date: "2024-05-12", finish: 2, fieldSize: 9, source: "gemini_web" }),
+          ],
+          canBackfillWithWeb: false,
+          webBackfillPriceCents: 10,
+          sources: ["formfav", "gemini_web"],
+        },
+      });
+    },
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/h/${ID}`);
+  await expect(page.getByText("2 races in the log")).toBeVisible();
+  await page.getByRole("button", { name: "Search full career ($0.10)" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Searching public career records…" })).toBeVisible();
+  await expect(page.getByText("4 races in the log")).toBeVisible();
+  await expect(page.locator(".ph-rh-table").getByText("Santa Anita")).toBeVisible();
+  await expect(page.locator(".ph-rh-table").getByText("Del Mar")).toBeVisible();
+  await expect(page.locator(".ph-stats dd").nth(0)).toHaveText("4");
+  await expect(page.locator(".ph-stats dd").nth(1)).toHaveText("1");
+  await expect(page.getByRole("button", { name: /Search full career/ })).toHaveCount(0);
+  await expect(page.getByText("No results")).toHaveCount(0);
+  expect(posted).toEqual({ code: "gallops", name: "Guns Loaded", returnTo: `/h/${ID}` });
+});

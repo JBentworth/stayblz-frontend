@@ -235,7 +235,22 @@ export default function PublicHorse() {
             </aside>
             {showHistory ? (
               <div className="ph-primary">
-                <PublicHorseHistory history={history} loading={historyLoading} card={cardPedigree} />
+                <PublicHorseHistory
+                  history={history}
+                  loading={historyLoading}
+                  card={cardPedigree}
+                  backfill={
+                    horse.code
+                      ? {
+                          code: horse.code,
+                          name: horse.name,
+                          returnTo: `/h/${id}`,
+                          signedIn: !!user,
+                          onUpdated: setHistory,
+                        }
+                      : null
+                  }
+                />
               </div>
             ) : null}
           </div>
