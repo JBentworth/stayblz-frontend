@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 import { api } from "../../api";
 import { useAuth } from "../../auth";
 import Modal from "../Modal";
@@ -53,6 +53,15 @@ type Fields = Record<
   "name" | "price" | "breed" | "discipline" | "type" | "gender" | "color" | "age" | "heightIn" | "location" | "description",
   string
 >;
+type RepoKind = "registry" | "coggins" | "ppe" | "xrays" | "scope";
+const REPO_DROPS: readonly [RepoKind, string][] = [
+  ["registry", "Drop registry papers"],
+  ["coggins", "Drop Coggins"],
+  ["ppe", "Drop PPE / vet report"],
+  ["xrays", "Drop X-rays"],
+  ["scope", "Drop scope report"],
+];
+
 const EMPTY: Fields = {
   name: "",
   price: "",
@@ -185,6 +194,9 @@ export default function ListingForm({
   );
   const [videoRole, setVideoRole] = useState<CatalogVideoRole>("walk");
   const [videoUrl, setVideoUrl] = useState("");
+  const [repoFiles, setRepoFiles] = useState<Partial<Record<RepoKind, { id: string; name: string }>>>({});
+  const [repoDrag, setRepoDrag] = useState<RepoKind | null>(null);
+  const [repoBusy, setRepoBusy] = useState<RepoKind | null>(null);
   // New listings only: the seller ticks the Marketplace rules (MarketDisclaimer) before publishing. Not saved on the server yet.
   const [agreed, setAgreed] = useState(false);
 
@@ -323,6 +335,20 @@ export default function ListingForm({
     [],
   );
   const uploading = [...photos, ...documents].some((i) => i.status === "uploading");
+  useEffect(() => {
+    setRepoFiles((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const kind of Object.keys(next) as RepoKind[]) {
+        const file = next[kind];
+        if (file && !documents.some((item) => item.id === file.id)) {
+          delete next[kind];
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [documents]);
 
   async function pickHorse(horse: PrefillHorse) {
     if (prefillBusy || busy) return;
@@ -378,13 +404,17 @@ export default function ListingForm({
     }
   }
 
-  async function addRepositoryFile(file: File, kind: "registry" | "coggins" | "ppe" | "xrays" | "scope") {
+  async function addRepositoryFile(file: File, kind: RepoKind) {
+    const previous = repoFiles[kind];
+    setRepoBusy(kind);
+    setError("");
     try {
       const uploaded = await uploadDocument(file);
       setDocuments((current) => [
-        ...current,
+        ...current.filter((item) => item.id !== previous?.id),
         { key: uploaded.id, id: uploaded.id, kind: "document", status: "ready", name: uploaded.name || file.name, size: uploaded.size, fresh: true },
       ]);
+      setRepoFiles((current) => ({ ...current, [kind]: { id: uploaded.id, name: uploaded.name || file.name } }));
       setCatalog((current) => ({
         ...current,
         repository: {
@@ -398,7 +428,28 @@ export default function ListingForm({
       }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "That document couldn't be uploaded.");
+    } finally {
+      setRepoBusy((current) => (current === kind ? null : current));
     }
+  }
+
+  function clearRepositoryFile(kind: RepoKind) {
+    const current = repoFiles[kind];
+    if (!current) return;
+    setDocuments((list) => list.filter((item) => item.id !== current.id));
+    setRepoFiles((files) => {
+      const next = { ...files };
+      delete next[kind];
+      return next;
+    });
+  }
+
+  function dropRepositoryFile(event: DragEvent<HTMLDivElement>, kind: RepoKind) {
+    event.preventDefault();
+    setRepoDrag(null);
+    if (busy || repoBusy) return;
+    const file = event.dataTransfer.files?.[0];
+    if (file) void addRepositoryFile(file, kind);
   }
 
   function applyAiFacts(result: AiResult) {
@@ -672,30 +723,68 @@ export default function ListingForm({
               );
             })}
           </div>
-          <div className="mc-chip-row">
-            {(
-              [
-                ["registry", "Drop registry papers"],
-                ["coggins", "Drop Coggins"],
-                ["ppe", "Drop PPE / vet report"],
-                ["xrays", "Drop X-rays"],
-                ["scope", "Drop scope report"],
-              ] as const
-            ).map(([kind, label]) => (
-              <label key={kind} className="mc-drop">
-                {label}
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  disabled={busy}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void addRepositoryFile(file, kind);
+          <div className="mc-file-stack" role="group" aria-label="Repository documents">
+            {REPO_DROPS.map(([kind, label]) => {
+              const picked = repoFiles[kind];
+              const uploadingKind = repoBusy === kind;
+              return (
+                <div
+                  key={kind}
+                  className={`mc-file${repoDrag === kind ? " is-drag" : ""}${picked ? " is-picked" : ""}`}
+                  onDragEnter={(event) => {
+                    event.preventDefault();
+                    if (!busy && !repoBusy) setRepoDrag(kind);
                   }}
-                />
-              </label>
-            ))}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (!busy && !repoBusy) setRepoDrag(kind);
+                  }}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setRepoDrag(null);
+                  }}
+                  onDrop={(event) => dropRepositoryFile(event, kind)}
+                >
+                  <label className="mc-file-hit">
+                    <input
+                      className="mc-file-input"
+                      type="file"
+                      accept="application/pdf"
+                      disabled={busy || !!repoBusy}
+                      aria-label={label}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (file) void addRepositoryFile(file, kind);
+                      }}
+                    />
+                    <span className="mc-file-kicker">{label}</span>
+                    <span className="mc-file-copy">
+                      {uploadingKind ? (
+                        "Uploading…"
+                      ) : picked ? (
+                        picked.name
+                      ) : (
+                        <>
+                          <span className="mc-file-hint-drag">PDF · click to browse or drop a file</span>
+                          <span className="mc-file-hint-touch">PDF · tap to browse</span>
+                        </>
+                      )}
+                    </span>
+                  </label>
+                  {picked ? (
+                    <button
+                      type="button"
+                      className="mc-file-clear"
+                      disabled={busy || !!repoBusy}
+                      aria-label={`Remove ${picked.name}`}
+                      onClick={() => clearRepositoryFile(kind)}
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
           <div className="mc-chip-row" role="group" aria-label="In-foal status">
             {(
