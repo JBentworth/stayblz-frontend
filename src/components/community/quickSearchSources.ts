@@ -1,7 +1,12 @@
 import { api } from "../../api";
+import { noteFollow } from "../../alerts/alertContract";
 import { formFav, type IndexCode } from "../stayblz-data/formfavApi";
 import { olderHorseFacts } from "../stayblz-data/formfavUi";
 import { virtualHorsePath } from "../virtual/api";
+import { entryHitsFromBody, type EntryHit } from "./entrySearch";
+
+export type { EntryHit };
+export { dedupeEntryHits, entryHitsFromBody, entrySubtitle } from "./entrySearch";
 
 /**
  * The header search's extra places (boss, 2026-11-29: "one search … it should pull up where the horse is in the data"):
@@ -14,13 +19,40 @@ export type RaceHit = { name: string; code: IndexCode; countries: string[]; star
 export type VirtualHit = { id: string; name: string; breed: string; to: string };
 export type OlderHit = { key: string; name: string; code: IndexCode; source: "history" | "formfav"; facts: string; to: string };
 export type PublishedHit = { id: string; name: string; facts: string; to: string };
-
 export const raceHorsePath = (name: string, code: IndexCode) =>
   `/stayblz-data?tab=horses&q=${encodeURIComponent(name)}&horse=${encodeURIComponent(name)}&hcode=${code}`;
 /** A horse only FormFav knows (no race-by-race results here): Entries & Results → Horses opens its FormFav profile. */
 export const olderHorsePath = (name: string, code: IndexCode, runnerId: number | null | undefined) =>
   `${raceHorsePath(name, code)}&older=${runnerId ?? 0}`;
 export const raceSearchPath = (text: string) => `/stayblz-data?tab=horses&q=${encodeURIComponent(text)}`;
+
+/** Past and upcoming entries. A missing route or a failed read stays empty so the other search sources still show. */
+export async function searchUpcomingEntries(text: string, signal: AbortSignal, page?: { offset?: number; limit?: number }): Promise<EntryHit[]> {
+  const params = new URLSearchParams({ q: text });
+  if (page?.offset) params.set("offset", String(page.offset));
+  if (page?.limit) params.set("limit", String(page.limit));
+  try {
+    const body = await api.get<unknown>(`/api/search/upcoming-entries?${params.toString()}`, { signal });
+    return entryHitsFromBody(body);
+  } catch {
+    return [];
+  }
+}
+
+export async function followSearchHorse(name: string, code: IndexCode): Promise<void> {
+  await api.post("/api/my-racing/virtual", { source: "formfav", formfavName: name, formfavCode: code });
+  noteFollow();
+  void api.post("/api/alerts/events", { event: "search_result_follow", props: { horseName: name, code } }).catch(() => undefined);
+}
+
+export async function searchHorseFollowState(name: string, code: IndexCode, signal?: AbortSignal): Promise<boolean> {
+  try {
+    const row = await api.get<{ added?: boolean }>(`/api/my-racing/virtual/state?formfavName=${encodeURIComponent(name)}&formfavCode=${encodeURIComponent(code)}`, { signal });
+    return row.added === true;
+  } catch {
+    return false;
+  }
+}
 
 export async function searchRaceHorses(text: string, signal: AbortSignal): Promise<RaceHit[]> {
   const page = await formFav.horses({ offset: 0, limit: 4, q: text, codes: ["gallops", "harness"], countries: ["us", "ca"] }, signal);

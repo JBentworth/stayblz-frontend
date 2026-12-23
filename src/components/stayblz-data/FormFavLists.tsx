@@ -1,4 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { useFeatures } from "../../features/flags";
+import { searchUpcomingEntries, type EntryHit } from "../community/quickSearchSources";
+import SearchFollowButton from "../community/SearchFollowButton";
+import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import { Icon } from "../community/ui";
 import { dateLabel, ordinal } from "../racing/format";
 import { DetailShell, useDetail } from "./detail";
@@ -140,6 +145,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
         <Toggles label="Country" options={COUNTRIES} value={countries} onChange={(v) => set({ hcountry: listValue(v, COUNTRIES) })} />
       </div>
       <Coverage meta={meta} noun="Horses" onRefresh={() => setAttempt((a) => a + 1)} />
+      <EntryMatches query={query} />
       <PagedList<HorseRow, ListPage<HorseRow>>
         key={`horses|${codes}|${countries}|${query}|${attempt}`}
         load={(offset, signal) => formFav.horses({ offset, limit: PAGE_SIZE, q: query, codes, countries }, signal)}
@@ -190,6 +196,63 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
         />
       )}
     </>
+  );
+}
+
+const ENTRY_PAGE = 20;
+
+/** Past and upcoming entries for the horses search. Loads more as the list grows. */
+function EntryMatches({ query }: { query: string }) {
+  const on = useFeatures().searchUpcomingEntries1223;
+  const navigate = useNavigate();
+  const [hits, setHits] = useState<EntryHit[]>([]);
+  const [offset, setOffset] = useState(0);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setHits([]);
+    setOffset(0);
+    setMore(false);
+  }, [query, on]);
+
+  useEffect(() => {
+    if (!on || query.trim().length < 2) return;
+    const controller = new AbortController();
+    setLoading(true);
+    void searchUpcomingEntries(query.trim(), controller.signal, { offset, limit: ENTRY_PAGE }).then((page) => {
+      if (controller.signal.aborted) return;
+      setHits((current) => {
+        const seen = new Set(current.map((hit) => hit.name.toLowerCase()));
+        const added = page.filter((hit) => !seen.has(hit.name.toLowerCase()));
+        return offset === 0 ? page : [...current, ...added];
+      });
+      setMore(page.length >= ENTRY_PAGE);
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, [on, query, offset]);
+
+  if (!on || query.trim().length < 2) return null;
+  if (!loading && hits.length === 0) return null;
+  return (
+    <section className="sd-entry-matches" aria-label="Race entries">
+      {loading && hits.length === 0 ? <StayblzBriefLoader compact compactLabel="Searching race entries…" /> : null}
+      {hits.map((hit) => (
+        <div key={hit.id} className="sd-card gx-glass sd-ff-row sd-entry-row">
+          <button type="button" className="sd-entry-open" onClick={() => navigate(hit.to)}>
+            <strong className="sd-title">{hit.name}</strong>
+            <span className="sd-facts">{hit.subtitle}</span>
+          </button>
+          <SearchFollowButton hit={hit} />
+        </div>
+      ))}
+      {more ? (
+        <button type="button" className="sd-entry-more" onClick={() => setOffset((value) => value + ENTRY_PAGE)} disabled={loading}>
+          {loading ? "Loading more…" : "Load more horses"}
+        </button>
+      ) : null}
+    </section>
   );
 }
 

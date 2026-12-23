@@ -79,6 +79,8 @@ export type FeatureFlags = {
   horsePageHistory1223: boolean;
   /** Alert sheet keeps push as the primary action and email as a smaller second choice. Off unless /api/features says alertPromptPushFirst1223, or VITE_FLAG_ALERT_PROMPT_PUSH_FIRST_1223 is on. */
   alertPromptPushFirst1223: boolean;
+  /** Search past and upcoming race entries beyond the short race-data window. Off unless /api/features says searchUpcomingEntries1223, or VITE_FLAG_SEARCH_UPCOMING_ENTRIES_1223 is on. */
+  searchUpcomingEntries1223: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -124,6 +126,7 @@ const OFF: FeatureFlags = {
   horseAiFill: false,
   horsePageHistory1223: false,
   alertPromptPushFirst1223: false,
+  searchUpcomingEntries1223: false,
 };
 
 function flagOn(value: unknown) {
@@ -200,6 +203,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.hipAiPaywall = flagOn(source.hipAiPaywall) || viteHipAiPaywallOn();
   next.horsePageHistory1223 = flagOn(source.horsePageHistory1223) || viteHorsePageHistory1223On();
   next.alertPromptPushFirst1223 = flagOn(source.alertPromptPushFirst1223) || viteAlertPromptPushFirst1223On();
+  next.searchUpcomingEntries1223 = flagOn(source.searchUpcomingEntries1223) || viteSearchUpcomingEntries1223On();
   return next;
 }
 
@@ -251,6 +255,12 @@ function viteAlertPromptPushFirst1223On() {
   return raw === "on" || raw === "true" || raw === "1";
 }
 
+/** Preview switch for search across past and upcoming race entries. A missing value stays off. */
+function viteSearchUpcomingEntries1223On() {
+  const raw = String(import.meta.env.VITE_FLAG_SEARCH_UPCOMING_ENTRIES_1223 ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
 /** One request for the whole app. Later callers share the same result. A failed request is not stored. */
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);
@@ -265,7 +275,7 @@ export function loadFeatures(): Promise<FeatureFlags> {
         alertsOnServer = false;
         failed = true;
         pending = null;
-        return { ...OFF, alertSettings: viteAlertSettingsOn(), auctionCatalogReadable: viteAuctionCatalogReadableOn(), auctionListReadable: viteAuctionListReadableOn(), hipAnalysisGemini: viteHipAnalysisGeminiOn(), uxPolish1222: viteUxPolish1222On(), hipAiPaywall: viteHipAiPaywallOn(), horsePageHistory1223: viteHorsePageHistory1223On(), alertPromptPushFirst1223: viteAlertPromptPushFirst1223On() };
+        return { ...OFF, alertSettings: viteAlertSettingsOn(), auctionCatalogReadable: viteAuctionCatalogReadableOn(), auctionListReadable: viteAuctionListReadableOn(), hipAnalysisGemini: viteHipAnalysisGeminiOn(), uxPolish1222: viteUxPolish1222On(), hipAiPaywall: viteHipAiPaywallOn(), horsePageHistory1223: viteHorsePageHistory1223On(), alertPromptPushFirst1223: viteAlertPromptPushFirst1223On(), searchUpcomingEntries1223: viteSearchUpcomingEntries1223On() };
       });
   }
   return pending;

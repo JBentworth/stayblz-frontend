@@ -3,16 +3,21 @@ import { useAuth } from "../../auth";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { community, horseImageUrl, STATUS_LABELS, type SearchResults } from "./api";
 import {
+  dedupeEntryHits,
   raceSearchPath,
   searchMyVirtual,
   searchOlderHorses,
   searchPublishedHorses,
   searchRaceHorses,
+  searchUpcomingEntries,
+  type EntryHit,
   type OlderHit,
   type PublishedHit,
   type RaceHit,
   type VirtualHit,
 } from "./quickSearchSources";
+import SearchFollowButton from "./SearchFollowButton";
+import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import {
   catalogDisplayTitle,
   catalogHitLine,
@@ -33,18 +38,20 @@ export type Suggestion =
   | { kind: "race-horse"; id: string; to: string; label: string }
   | { kind: "older-horse"; id: string; to: string; label: string }
   | { kind: "published-horse"; id: string; to: string; label: string }
+  | { kind: "entry-horse"; id: string; to: string; label: string }
+  | { kind: "all-results"; id: string; to: string; label: string }
   | { kind: "catalog"; id: string; to: string; label: string }
   | { kind: "all-members"; id: string; to: string; label: string }
   | { kind: "records"; id: string; to: string; label: string };
 
 /** Opening one of these finds that exact horse or person (the rest are "see all" links). */
-export const DIRECT_KINDS: Suggestion["kind"][] = ["person", "horse", "virtual", "race-horse", "older-horse", "published-horse", "catalog"];
+export const DIRECT_KINDS: Suggestion["kind"][] = ["person", "horse", "virtual", "race-horse", "older-horse", "published-horse", "entry-horse", "catalog"];
 
 /**
  * Members and their horses, plus everywhere else a horse is found: your Virtual Stayblz list, US & Canada race data
  * (last 30 days), older US & Canada horses (race history and FormFav profiles) and the earlier published racing records.
  */
-export type QuickResults = SearchResults & { virtual: VirtualHit[]; raceHorses: RaceHit[]; older: OlderHit[]; published: PublishedHit[]; catalog: CatalogSearchHit[] };
+export type QuickResults = SearchResults & { virtual: VirtualHit[]; raceHorses: RaceHit[]; older: OlderHit[]; published: PublishedHit[]; catalog: CatalogSearchHit[]; entries: EntryHit[] };
 
 const raceId = (h: RaceHit) => `${h.code}|${h.name}`;
 
@@ -57,6 +64,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
   const { user } = useAuth();
   const featureFlags = useFeatures();
   const catalogOn = catalogScreensOn(featureFlags);
+  const entriesOn = featureFlags.searchUpcomingEntries1223;
   const [results, setResults] = useState<QuickResults | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -75,9 +83,9 @@ export function useQuickSearch(query: string, enabled: boolean) {
     setCatalogStatus(catalogOn ? "pending" : "");
     const t = window.setTimeout(() => {
       // Each place shows as soon as it answers; "no results" / "unavailable" only once all have.
-      let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [], older: [], published: [], catalog: [] };
+      let got: QuickResults = { people: [], horses: [], virtual: [], raceHorses: [], older: [], published: [], catalog: [], entries: [] };
       const withRaces = text.length >= 3;
-      const parts = (withRaces ? 5 : 3) + (catalogOn ? 1 : 0);
+      const parts = (withRaces ? 5 : 3) + (catalogOn ? 1 : 0) + (entriesOn ? 1 : 0);
       let settled = 0;
       let answered = 0;
       const finish = (patch?: Partial<QuickResults>) => {
@@ -119,6 +127,9 @@ export function useQuickSearch(query: string, enabled: boolean) {
       }
       (userId ? searchMyVirtual(text, userId, c.signal) : Promise.resolve([])).then((v) => finish({ virtual: v }), () => finish());
       searchPublishedHorses(text, c.signal).then((r) => finish({ published: r }), () => finish());
+      if (entriesOn) {
+        searchUpcomingEntries(text, c.signal, { limit: 8 }).then((r) => finish({ entries: r }), () => finish({ entries: [] }));
+      }
       if (withRaces) {
         const race = window.setTimeout(() => searchRaceHorses(text, c.signal).then((r) => finish({ raceHorses: r }), () => finish()), 220);
         // Older horses also ask FormFav's own search: wait a little longer so fast typing doesn't spend the allowance.
@@ -133,7 +144,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
       window.clearTimeout(t);
       c.abort();
     };
-  }, [text, enabled, userId, catalogOn]);
+  }, [text, enabled, userId, catalogOn, entriesOn]);
 
   const items: Suggestion[] = [];
   if (text.length >= 2) {
@@ -143,6 +154,18 @@ export function useQuickSearch(query: string, enabled: boolean) {
     for (const h of results?.raceHorses ?? []) items.push({ kind: "race-horse", id: raceId(h), to: h.to, label: h.name });
     for (const h of results?.older ?? []) items.push({ kind: "older-horse", id: h.key, to: h.to, label: h.name });
     for (const h of results?.published ?? []) items.push({ kind: "published-horse", id: h.id, to: h.to, label: h.name });
+    const taken = [
+      ...(results?.horses ?? []).map((h) => h.name),
+      ...(results?.virtual ?? []).map((h) => h.name),
+      ...(results?.raceHorses ?? []).map((h) => h.name),
+      ...(results?.older ?? []).map((h) => h.name),
+      ...(results?.published ?? []).map((h) => h.name),
+    ];
+    const entries = entriesOn ? dedupeEntryHits(results?.entries ?? [], taken).slice(0, 8) : [];
+    for (const h of entries) items.push({ kind: "entry-horse", id: h.id, to: h.to, label: h.name });
+    if (entriesOn && entries.length > 0) {
+      items.push({ kind: "all-results", id: "all-results", to: raceSearchPath(text), label: `See all results for "${text}"` });
+    }
     if (catalogOn) {
       for (const h of (results?.catalog ?? []).slice(0, 3)) items.push({ kind: "catalog", id: `${h.catalogPageId}:${h.matchReason}`, to: catalogHitPath(h, "/"), label: h.displayName });
     }
@@ -191,6 +214,7 @@ export function SearchSuggestions({
   const listRef = useRef<HTMLDivElement>(null);
   const featureFlags = useFeatures();
   const catalogOn = catalogScreensOn(featureFlags);
+  const entriesOn = featureFlags.searchUpcomingEntries1223;
   const text = query.trim();
   // Keep the highlighted row in view while using the arrow keys.
   useEffect(() => {
@@ -204,7 +228,9 @@ export function SearchSuggestions({
   const raceHorses = results?.raceHorses ?? [];
   const older = results?.older ?? [];
   const published = results?.published ?? [];
-  const horseHits = horses.length + virtual.length + raceHorses.length + older.length + published.length;
+  const takenNames = [...horses.map((h) => h.name), ...virtual.map((h) => h.name), ...raceHorses.map((h) => h.name), ...older.map((h) => h.name), ...published.map((h) => h.name)];
+  const entries = entriesOn ? dedupeEntryHits(results?.entries ?? [], takenNames).slice(0, 8) : [];
+  const horseHits = horses.length + virtual.length + raceHorses.length + older.length + published.length + entries.length;
   const catalog = catalogOn ? (results?.catalog ?? []).slice(0, 3) : [];
   const total = people.length + horseHits + catalog.length;
   const indexOf = (kind: Suggestion["kind"], itemId: string) => items.findIndex((i) => i.kind === kind && i.id === itemId);
@@ -226,7 +252,7 @@ export function SearchSuggestions({
       {!empty && (
         <div className="gx-suggest-status" aria-live="polite">
           {loading && total === 0 ? (
-            <><span className="gx-suggest-spinner" aria-hidden="true" /> Searching members, horses and race data…</>
+            entriesOn ? <StayblzBriefLoader compact compactLabel="Searching members, horses and race data…" /> : <><span className="gx-suggest-spinner" aria-hidden="true" /> Searching members, horses and race data…</>
           ) : failed ? (
             "Suggestions are unavailable. Press Enter to search the racing overview."
           ) : (
@@ -387,6 +413,45 @@ export function SearchSuggestions({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {entriesOn && loading && entries.length === 0 && total > 0 ? (
+        <div className="gx-suggest-pending" role="status">
+          <StayblzBriefLoader compact compactLabel="Searching race entries…" />
+        </div>
+      ) : null}
+
+      {entries.length > 0 && (
+        <div className="gx-suggest-group" role="group" aria-label="Race entries">
+          <div className="gx-suggest-head"><Icon.Flag /> Race entries</div>
+          {entries.map((h) => {
+            const i = indexOf("entry-horse", h.id);
+            return (
+              <div key={h.id} {...row(i)}>
+                <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Trophy /></span>
+                <span className="gx-suggest-text">
+                  <strong><Highlight text={h.name} query={text} /></strong>
+                  <small>{h.subtitle}</small>
+                </span>
+                <SearchFollowButton hit={h} />
+              </div>
+            );
+          })}
+          {(() => {
+            const i = indexOf("all-results", "all-results");
+            if (i < 0) return null;
+            return (
+              <div {...row(i)}>
+                <span className="gx-suggest-icon" aria-hidden="true"><Icon.Search /></span>
+                <span className="gx-suggest-text">
+                  <strong>{items[i]?.label}</strong>
+                  <small>Open every match</small>
+                </span>
+                <span className="gx-suggest-go" aria-hidden="true"><Icon.Arrow /></span>
+              </div>
+            );
+          })()}
         </div>
       )}
 

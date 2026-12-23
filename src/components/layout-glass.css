@@ -1611,6 +1611,31 @@ html[data-theme="dark"] .gx-layer,
   font-weight: 750;
   white-space: nowrap;
 }
+.gx-suggest-follow {
+  flex: none;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 45%, transparent);
+  background: var(--gx-accent-soft);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.gx-suggest-follow.is-following {
+  border-color: var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-muted);
+}
+.gx-suggest-row .gx-suggest-text { min-width: 0; }
+.gx-suggest-row .gx-suggest-text small { overflow: hidden; text-overflow: ellipsis; }
+.gx-suggest-group[aria-label="Race entries"] .gx-suggest-text small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
 .gx-suggest-foot { padding: 4px 0 2px; border-top: 1px solid var(--gx-border); }
 .gx-suggest-foot .gx-suggest-row { min-height: 46px; }
 .gx-suggest-foot .gx-suggest-icon { width: 32px; height: 32px; background: var(--gx-field-strong); color: var(--gx-text-2); }

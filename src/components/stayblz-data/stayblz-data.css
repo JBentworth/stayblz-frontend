@@ -402,6 +402,30 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 /* Horses / Stats A–Z lists (FormFavLists.tsx) */
 .sd-ff-coverage { margin: 0; font-size: 0.8rem; color: var(--gx-muted); }
 .sd-card.sd-ff-row { gap: 4px; }
+.sd-entry-matches { display: grid; gap: 8px; margin: 0 0 12px; }
+.sd-entry-row { display: flex; align-items: center; gap: 10px; }
+.sd-entry-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.sd-entry-more {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: inherit;
+  font-weight: 700;
+}
 .sd-pill.sd-ff-next { color: var(--gx-accent); background: var(--gx-accent-soft); }
 .sd-ff-career { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--gx-border); border-radius: 14px; }
 .sd-ff-career .sd-detail-head { padding-right: 0; }
