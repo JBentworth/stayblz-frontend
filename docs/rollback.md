@@ -1,5 +1,9 @@
 # Rollback
 
+## Marketplace crawler previews, default OG card, and gallery cover dedupe
+
+Added 2026-12-23 on top of main `3568164753e17fd9ef31f2a3f1887489858f2294`. Social crawlers requesting `/marketplace/:id` receive the listing Open Graph document. The site-wide fallback card is `/images/og-default.png` (1200×630). Signed-out galleries keep one copy of a repeated cover photo. There is no frontend schema. To take it down, revert this pull request. Main before this update is `3568164753e17fd9ef31f2a3f1887489858f2294`.
+
 ## Marketplace listing gallery and asking price
 
 Added 2026-12-23 on top of main `72eed67801b76a9cada16c941fd1fedb2850c6b2`. `/marketplace/:id` shows uncropped listing photos, the asking price for signed-out visitors, and a Marketplace back link. There is no frontend schema. To take it down, revert this pull request. Main before this update is `72eed67801b76a9cada16c941fd1fedb2850c6b2`.

@@ -198,6 +198,40 @@ test("public catalog page shows stored pedigree, papers copy, and a video fallba
   await expect(page.getByRole("dialog", { name: "Share to Facebook" })).toBeVisible();
 });
 
+test("signed-out gallery does not repeat the cover photo when the API sends an absolute photoUrl", async ({ page }) => {
+  const flyer = "ff82ece5-4a81-4325-b768-1c135a5756d7";
+  const pedigree = "552fa830-acba-42c1-9ca0-da555a353a72";
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") {
+      return route.fulfill({ status: 401, json: { error: "Sign in" } });
+    }
+    if (path === `/api/public/marketplace/listings/${ID}`) {
+      return route.fulfill({
+        json: {
+          listing: {
+            ...listing,
+            photoUrl: `https://stayblz-app.com/api/public/marketplace/photos/${flyer}`,
+            photos: [
+              { id: flyer, url: `https://stayblz-app.com/api/public/marketplace/photos/${flyer}` },
+              { id: pedigree, url: `https://stayblz-app.com/api/public/marketplace/photos/${pedigree}` },
+            ],
+          },
+        },
+      });
+    }
+    if (path === `/api/public/marketplace/photos/${flyer}` || path === `/api/public/marketplace/photos/${pedigree}`) {
+      return route.fulfill({ status: 200, contentType: "image/png", body: png });
+    }
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/marketplace/${ID}`);
+  await expect(page.getByRole("heading", { name: "Gold Furlong" })).toBeVisible();
+  await expect(page.locator(".mc-stage-count")).toHaveText("1 / 2");
+  await expect(page.getByRole("tab")).toHaveCount(2);
+});
+
 test("signed-in catalog page keeps Message, Save, and Inquire", async ({ page }) => {
   await mockSeller(page);
   await page.setViewportSize({ width: 1280, height: 900 });

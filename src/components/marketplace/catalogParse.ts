@@ -425,15 +425,44 @@ export function readDocuments(raw: unknown): CatalogDocument[] {
   });
 }
 
+function normalizeCatalogMediaUrl(value: string): string {
+  const url = value.trim();
+  if (url.startsWith("https://stayblz-app.com/")) return url.slice("https://stayblz-app.com".length);
+  if (url.startsWith("http://stayblz-app.com/")) return url.slice("http://stayblz-app.com".length);
+  return url;
+}
+
+function catalogMediaKeys(item: CatalogMedia): string[] {
+  const keys: string[] = [];
+  if (item.id) keys.push(`id:${item.id}`);
+  if (item.kind === "video") {
+    if (item.videoUrl) keys.push(`video:${normalizeCatalogMediaUrl(item.videoUrl)}`);
+    else {
+      const poster = normalizeCatalogMediaUrl(item.posterUrl || item.url || "");
+      if (poster) keys.push(`url:${poster}`);
+    }
+    return keys;
+  }
+  const url = normalizeCatalogMediaUrl(item.url || item.posterUrl || "");
+  if (url) keys.push(`url:${url}`);
+  return keys;
+}
+
 export function mediaFromUnknown(raw: unknown, fallbackPhoto?: string | null): CatalogMedia[] {
   const media: CatalogMedia[] = [];
   const seen = new Set<string>();
   const push = (item: CatalogMedia) => {
-    const key = item.id || item.url || item.videoUrl || item.posterUrl || "";
-    if (!key || seen.has(key)) return;
-    if (!item.url && !item.posterUrl && !item.videoUrl) return;
-    seen.add(key);
-    media.push(item);
+    const next: CatalogMedia = {
+      ...item,
+      url: item.url ? normalizeCatalogMediaUrl(item.url) : item.url,
+      posterUrl: item.posterUrl ? normalizeCatalogMediaUrl(item.posterUrl) : item.posterUrl,
+      videoUrl: item.videoUrl ? normalizeCatalogMediaUrl(item.videoUrl) : item.videoUrl,
+    };
+    const keys = catalogMediaKeys(next);
+    if (!keys.length || keys.some((key) => seen.has(key))) return;
+    if (!next.url && !next.posterUrl && !next.videoUrl) return;
+    for (const key of keys) seen.add(key);
+    media.push(next);
   };
   if (Array.isArray(raw)) {
     for (const item of raw) {
@@ -459,8 +488,9 @@ export function mediaFromUnknown(raw: unknown, fallbackPhoto?: string | null): C
       });
     }
   }
-  if (fallbackPhoto && !media.some((item) => item.url === fallbackPhoto)) {
-    media.unshift({ kind: "photo", url: fallbackPhoto });
+  const fallback = fallbackPhoto ? normalizeCatalogMediaUrl(fallbackPhoto) : "";
+  if (fallback && !media.some((item) => catalogMediaKeys(item).includes(`url:${fallback}`) || (item.id && fallback.endsWith(`/${item.id}`)))) {
+    media.unshift({ kind: "photo", url: fallback });
   }
   return media;
 }

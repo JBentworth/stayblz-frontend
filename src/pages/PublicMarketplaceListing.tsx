@@ -138,6 +138,7 @@ export default function PublicMarketplaceListing() {
             ...listing,
             ...(listing.catalog ?? {}),
             description: listing.description,
+            photoUrl: listing.photoUrl,
             photos: listing.photos,
             media: listing.media ?? listing.photos,
             documents: listing.documents,
