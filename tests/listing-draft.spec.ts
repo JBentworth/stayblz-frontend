@@ -115,7 +115,31 @@ async function install(
     if (path === `/api/community/people/${ME}/horses`) return route.fulfill({ json: { horses: [horse], restricted: false } });
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse } });
     if (path === "/api/community/feed" || path === "/api/community/feed/new" || path.endsWith("/posts")) {
-      return route.fulfill({ json: { posts: [], next: null, count: 0 } });
+      return route.fulfill({
+        json: {
+          posts: [
+            {
+              id: "33333333-3333-4333-8333-333333333333",
+              author: { id: ME, name: "Demo Owner", headline: "", isFollowing: false, me: true },
+              body: "A feed card that used to cover the horse picker.",
+              kind: "update",
+              result: null,
+              horse: null,
+              images: [],
+              likes: 0,
+              comments: 0,
+              liked: false,
+              mine: true,
+              editedAt: null,
+              createdAt: "2026-12-20T12:00:00Z",
+              visibility: "members",
+              shareable: true,
+            },
+          ],
+          next: null,
+          count: 1,
+        },
+      });
     }
     return route.fulfill({ json: {} });
   });
@@ -142,8 +166,51 @@ test("marketplace listing form drafts a description and never publishes it", asy
   await expect(dialog.getByText("Stayblz").first()).toBeVisible();
   await expect(dialog.getByText("Unraced mare by Into Mischief")).toBeVisible();
   expect(api.runs).toHaveLength(1);
-  expect(api.runs[0]).toMatchObject({ horse: "Sample Mare", kind: "listing" });
+  expect(api.runs[0]).toMatchObject({ horse: "Sample Mare", name: "Sample Mare", kind: "listing" });
   await expect(dialog.getByRole("button", { name: "Publish listing" })).toBeVisible();
+});
+
+test("marketplace listing form sends every populated field to the listing writer", async ({ page }) => {
+  const api = await install(page);
+  await page.goto("/marketplace");
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  await dialog.getByLabel("Horse name").fill("Go Marfa Go");
+  await dialog.getByLabel("Price (USD)").fill("25000");
+  await dialog.getByLabel("Breed").click();
+  await dialog.getByRole("option", { name: "Thoroughbred" }).click();
+  await dialog.getByLabel("Discipline").click();
+  await dialog.getByRole("option", { name: "Flat racing" }).click();
+  await dialog.getByLabel("Type").click();
+  await dialog.getByRole("option", { name: "Racehorse (in training)" }).click();
+  await dialog.getByLabel("Gender").click();
+  await dialog.getByRole("option", { name: "Gelding" }).click();
+  await dialog.getByLabel("Color").click();
+  await dialog.getByRole("option", { name: "Bay", exact: true }).click();
+  await dialog.getByLabel("Age (years)").fill("6");
+  await dialog.getByLabel("Height (hands)").click();
+  await dialog.getByRole("option", { name: "16.1 hh" }).click();
+  await dialog.getByLabel("Location").fill("Casper, WY");
+  await dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" }).click();
+  await expect(dialog.getByLabel(/^Description/)).toHaveValue("Sample Mare is a Thoroughbred by Into Mischief.");
+  expect(api.runs).toHaveLength(1);
+  expect(api.runs[0]).toMatchObject({
+    horse: "Go Marfa Go",
+    name: "Go Marfa Go",
+    breed: "Thoroughbred",
+    sex: "Gelding",
+    color: "Bay",
+    age: 6,
+    foaledYear: 2020,
+    type: "Racehorse (in training)",
+    category: "Racehorse (in training)",
+    discipline: "Flat racing",
+    price: 25000,
+    location: "Casper, WY",
+    height: "16.1 hh",
+    kind: "listing",
+    style: "fasig-tipton-catalog",
+  });
 });
 
 test("a listing 404 for a missing horse shows the server error", async ({ page }) => {
@@ -174,15 +241,54 @@ test("feed composer drafts a syndicate update after a horse is tagged", async ({
   await page.getByLabel("Write a post").click();
   await expect(page.getByRole("button", { name: "Draft update with Stayblz AI" })).toHaveCount(0);
   await page.getByRole("button", { name: "Tag one of your horses" }).click();
-  await page.getByRole("option", { name: "Sample Mare" }).click();
+  const option = page.getByRole("option", { name: "Sample Mare" });
+  await expect(option).toBeVisible();
+  const tap = await option.boundingBox();
+  expect(tap!.height).toBeGreaterThanOrEqual(44);
+  expect(tap!.width).toBeGreaterThanOrEqual(44);
+  const hitsOption = await option.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return hit === node || node.contains(hit);
+  });
+  expect(hitsOption).toBe(true);
+  await option.click();
   const draft = page.getByRole("button", { name: "Draft update with Stayblz AI" });
   await expect(draft).toBeVisible();
   await expect(draft).not.toContainText("$");
   await draft.click();
   await expect(page.getByLabel("Write a post")).toHaveValue("Sample Mare worked well this morning.");
   await expect(page.getByText("Draft only — review before posting")).toBeVisible();
-  expect(api.runs[0]).toMatchObject({ horse: "Sample Mare", sire: "Into Mischief", dam: "Leslie's Lady", horseId: HORSE, kind: "syndicate" });
-  await expect(page.getByRole("button", { name: "Post" })).toBeVisible();
+  expect(api.runs[0]).toMatchObject({
+    horse: "Sample Mare",
+    name: "Sample Mare",
+    sire: "Into Mischief",
+    dam: "Leslie's Lady",
+    horseId: HORSE,
+    breed: "Thoroughbred",
+    sex: "mare",
+    foaledYear: 2018,
+    color: "Bay",
+    kind: "syndicate",
+  });
+  await expect(page.getByRole("button", { name: "Post", exact: true })).toBeVisible();
+  await expect(page.locator("select")).toHaveCount(0);
+});
+
+test("feed horse picker click works on a phone and does not use a native select", async ({ page }) => {
+  await install(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/community");
+  await page.getByLabel("Write a post").click();
+  await page.getByRole("button", { name: "Tag one of your horses" }).click();
+  const option = page.getByRole("option", { name: "Sample Mare" });
+  await expect(option).toBeVisible();
+  const tap = await option.boundingBox();
+  expect(tap!.height).toBeGreaterThanOrEqual(44);
+  expect(tap!.width).toBeGreaterThanOrEqual(44);
+  await option.click();
+  await expect(page.getByRole("button", { name: "Draft update with Stayblz AI" })).toBeVisible();
+  await expect(page.locator("select")).toHaveCount(0);
 });
 
 test("share horse to feed drafts a caption without posting it", async ({ page }) => {
@@ -194,7 +300,15 @@ test("share horse to feed drafts a caption without posting it", async ({ page })
   const dialog = page.getByRole("dialog", { name: "Share Sample Mare to the Feed" });
   await dialog.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
   await expect(dialog.getByLabel("Caption (optional)")).toHaveValue("Sample Mare worked well this morning.");
-  expect(api.runs[0]).toMatchObject({ horse: "Sample Mare", horseId: HORSE, kind: "syndicate" });
+  expect(api.runs[0]).toMatchObject({
+    horse: "Sample Mare",
+    horseId: HORSE,
+    breed: "Thoroughbred",
+    sex: "mare",
+    foaledYear: 2018,
+    color: "Bay",
+    kind: "syndicate",
+  });
   await expect(dialog.getByRole("button", { name: "Share to Feed" })).toBeVisible();
 });
 
@@ -207,7 +321,7 @@ test("marketplace listing form fills the full multi-paragraph description", asyn
   await dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" }).click();
   await expect(dialog.getByLabel(/^Description/)).toHaveValue(FULL_DESCRIPTION);
   await expect(dialog.getByLabel(/^Description/)).not.toHaveValue("Go Marfa Go (Wyoming Bred)");
-  expect(api.runs[0]).toMatchObject({ horse: "Go Marfa Go", kind: "listing" });
+  expect(api.runs[0]).toMatchObject({ horse: "Go Marfa Go", name: "Go Marfa Go", kind: "listing" });
 });
 
 test("marketplace listing form does not fill only a headline", async ({ page }) => {

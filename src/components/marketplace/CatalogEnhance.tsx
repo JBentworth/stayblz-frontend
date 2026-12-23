@@ -8,6 +8,7 @@ import {
   listingDraftError,
   listingDraftFromPayload,
   listingDraftText,
+  type ListingDraftFacts,
 } from "../../ai/listingDraft";
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
 import "../../ai/ai.css";
@@ -19,6 +20,7 @@ export default function CatalogEnhance({
   sire,
   dam,
   horseId,
+  facts,
   max,
   disabled,
   onDraft,
@@ -28,6 +30,7 @@ export default function CatalogEnhance({
   sire?: string;
   dam?: string;
   horseId?: string;
+  facts?: ListingDraftFacts;
   max: number;
   disabled?: boolean;
   onDraft: (text: string, result: AiResult) => void;
@@ -71,7 +74,14 @@ export default function CatalogEnhance({
       const raw = await api.post<unknown>(
         "/api/ai/listing",
         {
-          ...listingDraftBody({ horse: name, sire, dam, horseId, kind: "listing" }),
+          ...listingDraftBody({
+            ...facts,
+            horse: name,
+            sire: facts?.sire ?? sire,
+            dam: facts?.dam ?? dam,
+            horseId,
+            kind: "listing",
+          }),
           style: "fasig-tipton-catalog",
         },
         { timeoutMs: CATALOG_ENHANCE_TIMEOUT_MS, signal: controller.signal },

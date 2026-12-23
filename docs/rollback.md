@@ -1,5 +1,9 @@
 # Rollback
 
+## Stayblz AI listing payload and Feed horse picker
+
+Added 2026-12-23 on top of main `aa68598999a633e261e20510bf1ab79b40c4355a`. Marketplace **1-Click Enhance with Stayblz AI** sends the filled listing facts to `/api/ai/listing`. Feed **Draft update with Stayblz AI** sends the tagged horse facts and keeps the 35 second wait. The Feed horse picker list sits above the feed so a click can tag a horse. There is no frontend schema. To take it down, revert this pull request. Main before this update is `aa68598999a633e261e20510bf1ab79b40c4355a`.
+
 ## Marketplace crawler previews, default OG card, and gallery cover dedupe
 
 Added 2026-12-23 on top of main `3568164753e17fd9ef31f2a3f1887489858f2294`. Social crawlers requesting `/marketplace/:id` receive the listing Open Graph document. The site-wide fallback card is `/images/og-default.png` (1200×630). Signed-out galleries keep one copy of a repeated cover photo. There is no frontend schema. To take it down, revert this pull request. Main before this update is `3568164753e17fd9ef31f2a3f1887489858f2294`.

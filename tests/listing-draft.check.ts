@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseResult } from "../src/ai/contract.ts";
 import {
+  foaledYearFromAge,
   listingDraftBody,
   listingDraftError,
   listingDraftFromPayload,
@@ -11,22 +12,73 @@ import {
   LISTING_DRAFT_TIMEOUT_MS,
 } from "../src/ai/listingDraft.ts";
 
-test("listing drafts wait 35 seconds and send only known horse facts", () => {
+test("listing drafts wait 35 seconds and send every populated horse fact", () => {
   assert.equal(LISTING_DRAFT_TIMEOUT_MS, 35_000);
   assert.deepEqual(listingDraftBody({ horse: " Sample Mare ", sire: " Into Mischief ", dam: "", kind: "listing" }), {
     horse: "Sample Mare",
+    name: "Sample Mare",
+    horseName: "Sample Mare",
     sire: "Into Mischief",
-    dam: "",
     kind: "listing",
   });
   assert.deepEqual(
     listingDraftBody({ horse: "Sample Mare", sire: "Into Mischief", dam: "Leslie's Lady", horseId: "horse-1", kind: "syndicate" }),
     {
       horse: "Sample Mare",
+      name: "Sample Mare",
+      horseName: "Sample Mare",
       sire: "Into Mischief",
       dam: "Leslie's Lady",
       horseId: "horse-1",
       kind: "syndicate",
+    },
+  );
+  assert.equal(foaledYearFromAge(8, 2026), 2018);
+  assert.deepEqual(
+    listingDraftBody({
+      horse: "Go Marfa Go",
+      kind: "listing",
+      breed: "Thoroughbred",
+      sex: "Gelding",
+      gender: "gelding",
+      age: 6,
+      foaledYear: 2020,
+      color: "Bay",
+      type: "Racehorse (in training)",
+      category: "Racehorse (in training)",
+      discipline: "Flat racing",
+      price: 25000,
+      location: "Casper, WY",
+      sire: "Into Mischief",
+      dam: "Leslie's Lady",
+      description: "Steady worker.",
+      notes: "Steady worker.",
+      height: "16.1 hh",
+      heightIn: 65,
+    }),
+    {
+      horse: "Go Marfa Go",
+      name: "Go Marfa Go",
+      horseName: "Go Marfa Go",
+      kind: "listing",
+      sire: "Into Mischief",
+      dam: "Leslie's Lady",
+      sex: "Gelding",
+      gender: "gelding",
+      breed: "Thoroughbred",
+      color: "Bay",
+      location: "Casper, WY",
+      description: "Steady worker.",
+      type: "Racehorse (in training)",
+      category: "Racehorse (in training)",
+      discipline: "Flat racing",
+      notes: "Steady worker.",
+      height: "16.1 hh",
+      heightIn: 65,
+      age: 6,
+      foaledYear: 2020,
+      year: 2020,
+      price: 25000,
     },
   );
 });

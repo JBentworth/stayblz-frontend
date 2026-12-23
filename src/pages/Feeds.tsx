@@ -4,7 +4,7 @@ import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
 import { community, errorText, money, type Person, type Post } from "../components/community/api";
 import { exampleFeedPost, shareExamplesOn } from "../share/examples";
-import { Avatar, Composer, Empty, FollowButton, Icon, PersonCard, PostCard, Skeletons } from "../components/community/ui";
+import { Avatar, Composer, Empty, FollowButton, Icon, PersonCard, PostCard, Skeletons, type ComposerHorse } from "../components/community/ui";
 import LoadNotice from "../components/load/LoadNotice";
 import { runTimed, useTimedLoad } from "../components/load/useTimedLoad";
 
@@ -24,7 +24,7 @@ export default function Feeds() {
   const tab = params.get("tab") === "members" ? "members" : "feed";
   const scope: Scope = params.get("scope") === "following" ? "following" : "all";
   const [me, setMe] = useState<Person | null>(null);
-  const [myHorses, setMyHorses] = useState<{ id: string; name: string; sire?: string; dam?: string }[]>([]);
+  const [myHorses, setMyHorses] = useState<ComposerHorse[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -35,7 +35,25 @@ export default function Feeds() {
         setMe(r.person);
         if (r.person) {
           const h = await community.personHorses(r.person.id);
-          if (live) setMyHorses(h.horses.map((x) => ({ id: x.id, name: x.name, sire: x.sire, dam: x.dam })));
+          if (live) {
+            setMyHorses(
+              h.horses.map((x) => ({
+                id: x.id,
+                name: x.name,
+                sire: x.sire,
+                dam: x.dam,
+                damSire: x.damSire,
+                breed: x.breed,
+                sex: x.sex,
+                foaledYear: x.foaledYear,
+                color: x.color,
+                location: x.location,
+                description: x.description,
+                trainer: x.trainer,
+                status: x.status,
+              })),
+            );
+          }
         }
       })
       .catch(() => undefined);

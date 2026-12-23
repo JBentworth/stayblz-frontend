@@ -388,6 +388,7 @@ a.cm-btn.cm-btn-primary:hover,
 .cm-tool-select { position: relative; }
 .cm-horse-pick {
   max-width: 150px;
+  min-width: 44px;
   min-height: 44px;
   border: 0;
   background: transparent;
@@ -412,11 +413,23 @@ a.cm-btn.cm-btn-primary:hover,
   padding: 6px;
   list-style: none;
   border-radius: 14px;
+  pointer-events: auto;
+  box-sizing: border-box;
+}
+.cm-horse-menu *,
+.cm-horse-menu *::before,
+.cm-horse-menu *::after { box-sizing: border-box; }
+.cm-horse-menu.is-portal {
+  position: fixed;
+  z-index: 90;
+  right: auto;
+  pointer-events: auto;
 }
 .cm-horse-menu button {
   display: flex;
   align-items: center;
   width: 100%;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 10px;
   border: 0;
@@ -426,6 +439,7 @@ a.cm-btn.cm-btn-primary:hover,
   font: inherit;
   text-align: left;
   cursor: pointer;
+  pointer-events: auto;
 }
 .cm-horse-menu button[aria-selected="true"],
 .cm-horse-menu button:hover,

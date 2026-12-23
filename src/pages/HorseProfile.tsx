@@ -467,7 +467,21 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             {horse.mine && user && (
               <Composer
                 me={{ id: user.id, name: user.displayName }}
-                horses={[{ id: horse.id, name: horse.name, sire: horse.sire, dam: horse.dam }]}
+                horses={[{
+                  id: horse.id,
+                  name: horse.name,
+                  sire: horse.sire,
+                  dam: horse.dam,
+                  damSire: horse.damSire,
+                  breed: horse.breed,
+                  sex: horse.sex,
+                  foaledYear: horse.foaledYear,
+                  color: horse.color,
+                  location: horse.location,
+                  description: horse.description,
+                  trainer: horse.trainer,
+                  status: horse.status,
+                }]}
                 presetHorseId={horse.id}
                 onPosted={(p) => setPosts((list) => [p, ...(list ?? [])])}
               />

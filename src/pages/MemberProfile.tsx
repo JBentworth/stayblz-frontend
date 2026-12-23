@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { community, errorText, money, type Horse, type Person, type PersonLite, type Post } from "../components/community/api";
-import { Avatar, Composer, Empty, FollowButton, HorseCard, Icon, PostCard, Skeletons } from "../components/community/ui";
+import { Avatar, Composer, Empty, FollowButton, HorseCard, Icon, PostCard, Skeletons, type ComposerHorse } from "../components/community/ui";
 import { canUse } from "../components/account/roles";
 import { fmt } from "../appTime";
 
@@ -175,7 +175,7 @@ function PostsTab({ person, canPost, meUser }: { person: Person; canPost: boolea
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [myHorses, setMyHorses] = useState<{ id: string; name: string; sire?: string; dam?: string }[]>([]);
+  const [myHorses, setMyHorses] = useState<ComposerHorse[]>([]);
   useEffect(() => {
     let live = true;
     community
@@ -186,7 +186,31 @@ function PostsTab({ person, canPost, meUser }: { person: Person; canPost: boolea
         setNext(r.next);
       })
       .catch(() => live && setPosts([]));
-    if (canPost) void community.personHorses(person.id).then((r) => live && setMyHorses(r.horses.map((h) => ({ id: h.id, name: h.name, sire: h.sire, dam: h.dam })))).catch(() => undefined);
+    if (canPost) {
+      void community
+        .personHorses(person.id)
+        .then((r) => {
+          if (!live) return;
+          setMyHorses(
+            r.horses.map((h) => ({
+              id: h.id,
+              name: h.name,
+              sire: h.sire,
+              dam: h.dam,
+              damSire: h.damSire,
+              breed: h.breed,
+              sex: h.sex,
+              foaledYear: h.foaledYear,
+              color: h.color,
+              location: h.location,
+              description: h.description,
+              trainer: h.trainer,
+              status: h.status,
+            })),
+          );
+        })
+        .catch(() => undefined);
+    }
     return () => {
       live = false;
     };

@@ -12,6 +12,7 @@ import {
   listingDraftError,
   listingDraftFromPayload,
   listingDraftText,
+  type ListingDraftFacts,
   type ListingDraftKind,
 } from "./listingDraft";
 import StayblzAiIcon from "./StayblzAiIcon";
@@ -54,6 +55,7 @@ export default function ListingDraft({
   sire,
   dam,
   horseId,
+  facts,
   max,
   disabled,
   onDraft,
@@ -66,6 +68,7 @@ export default function ListingDraft({
   sire?: string;
   dam?: string;
   horseId?: string;
+  facts?: ListingDraftFacts;
   max: number;
   disabled?: boolean;
   onDraft: (text: string, result: AiResult) => void;
@@ -134,10 +137,21 @@ export default function ListingDraft({
 
     try {
       const raw = await Promise.race([
-        api.post<unknown>("/api/ai/listing", listingDraftBody({ horse: name, sire, dam, horseId, kind }), {
-          timeoutMs: LISTING_DRAFT_TIMEOUT_MS,
-          signal: controller.signal,
-        }),
+        api.post<unknown>(
+          "/api/ai/listing",
+          listingDraftBody({
+            ...facts,
+            horse: name,
+            sire: facts?.sire ?? sire,
+            dam: facts?.dam ?? dam,
+            horseId,
+            kind,
+          }),
+          {
+            timeoutMs: LISTING_DRAFT_TIMEOUT_MS,
+            signal: controller.signal,
+          },
+        ),
         watchdog,
       ]);
       if (!alive.current || id !== runId.current) return;
