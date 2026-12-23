@@ -47,6 +47,8 @@ export type HorseSharePreview = {
   profilePath: string;
   /** formfav code, when this is a race-data horse. */
   code: "gallops" | "harness" | null;
+  /** Public summary when the share payload actually sent one. */
+  description: string;
 };
 
 export type HorseShareInput = {
@@ -219,6 +221,7 @@ function blank(partial: Partial<HorseSharePreview> & { id: string; name: string 
     careerStats: null,
     profilePath: `/h/${partial.id}?promptFollow=1`,
     code: null,
+    description: "",
     ...partial,
   };
 }
@@ -295,6 +298,7 @@ export function previewFromHorse(input: HorseShareInput): HorseSharePreview {
     logCount: input.logCount ?? null,
     statsWindow: null,
     careerStats: null,
+    description: "",
   };
 
   if (input.communityHorseId) {
@@ -407,5 +411,6 @@ export function parseHorseSharePayload(id: string, body: unknown): HorseSharePre
     careerStats,
     profilePath: fallback.includes("promptFollow") ? fallback : `${fallback}${fallback.includes("?") ? "&" : "?"}promptFollow=1`,
     code,
+    description: text(horse.description ?? horse.bio ?? horse.summary ?? root.description),
   };
 }

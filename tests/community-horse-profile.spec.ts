@@ -1,0 +1,333 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+
+const ARTIFACTS = "/opt/cursor/artifacts";
+
+function ffId(payload: Record<string, unknown>) {
+  return `ff_${Buffer.from(JSON.stringify(payload)).toString("base64url")}`;
+}
+
+const CLASSIC = ffId({
+  code: "gallops",
+  name: "Classic Legacy (KY)",
+  breed: "Thoroughbred",
+  trainer: "Cipriano Contreras",
+  sire: "Into Mischief",
+  dam: "Distorted Legacy",
+  starts: 4,
+  wins: 1,
+  places: 1,
+  log: 4,
+});
+const HARNESS = ffId({
+  code: "harness",
+  name: "Night Line",
+  breed: "Harness",
+  trainer: "A Driver",
+  sire: " muscle Hill",
+  dam: "Pace Maker",
+  starts: 8,
+  wins: 2,
+  places: 2,
+  log: 8,
+});
+const UPCOMING = ffId({
+  code: "gallops",
+  name: "First Ask",
+  breed: "Thoroughbred",
+  trainer: "New Barn",
+  sire: "Curlin",
+  dam: "Open Gate",
+  starts: 0,
+  wins: 0,
+  places: 0,
+  log: 0,
+});
+const HISTORIC = ffId({
+  code: "gallops",
+  name: "Old Record",
+  breed: "Thoroughbred",
+  trainer: "Past Barn",
+  sire: "Tapit",
+  dam: "Last Dance",
+  starts: 12,
+  wins: 3,
+  places: 2,
+  log: 12,
+});
+const THOROUGHBRED = ffId({
+  code: "gallops",
+  name: "Plain Gallop",
+  breed: "Thoroughbred",
+  trainer: "Lane Farm",
+  sire: "Gun Runner",
+  dam: "Fast Lane",
+  starts: 6,
+  wins: 2,
+  places: 1,
+  log: 6,
+});
+
+const member = {
+  id: "11111111-1111-4111-8111-111111111111",
+  username: "rita",
+  displayName: "Rita Fan",
+  role: "member",
+  platformRole: "member",
+  actingRole: null,
+  email: "rita@example.test",
+  emailVerified: true,
+  mfa: { enabled: false, verified: false },
+  profile: { firstName: "Rita", lastName: "Fan", country: "US", racingRole: "fan", communityRoles: [], organisation: "", city: "", bio: "" },
+  preferences: { marketingOptIn: false, updatesSeenAt: "2099-01-01T00:00:00Z", updatesPopup: false },
+};
+
+const racingId = "h0000001-0000-4000-8000-000000000099";
+
+type HorseKind = "classic" | "thoroughbred" | "harness" | "upcoming" | "historic";
+
+function shareFor(kind: HorseKind) {
+  if (kind === "classic") {
+    return { id: CLASSIC, name: "Classic Legacy (KY)", source: "race_data", breed: "Thoroughbred", trainer: "Cipriano Contreras", sire: "Into Mischief", dam: "Distorted Legacy", sex: "Gelding", age: "5 yrs", color: "Bay", starts: 4, wins: 1, code: "gallops", careerStats: { starts: 4, wins: 1, earningsUsd: 48200 } };
+  }
+  if (kind === "harness") {
+    return { id: HARNESS, name: "Night Line", source: "race_data", breed: "Harness", trainer: "A Driver", sire: "Muscle Hill", dam: "Pace Maker", sex: "Gelding", age: "6 yrs", starts: 8, wins: 2, code: "harness", careerStats: { starts: 8, wins: 2, earningsUsd: 91000 } };
+  }
+  if (kind === "upcoming") {
+    return { id: UPCOMING, name: "First Ask", source: "race_data", breed: "Thoroughbred", trainer: "New Barn", sire: "Curlin", dam: "Open Gate", starts: 0, wins: 0, code: "gallops" };
+  }
+  if (kind === "historic") {
+    return { id: HISTORIC, name: "Old Record", source: "race_data", breed: "Thoroughbred", trainer: "Past Barn", sire: "Tapit", dam: "Last Dance", sex: "Mare", age: "9 yrs", starts: 12, wins: 3, code: "gallops", careerStats: { starts: 12, wins: 3, earningsUsd: 210000 } };
+  }
+  return { id: THOROUGHBRED, name: "Plain Gallop", source: "race_data", breed: "Thoroughbred", trainer: "Lane Farm", sire: "Gun Runner", dam: "Fast Lane", sex: "Colt", age: "3 yrs", starts: 6, wins: 2, code: "gallops", careerStats: { starts: 6, wins: 2, earningsUsd: 64000 } };
+}
+
+function historyFor(kind: HorseKind) {
+  if (kind === "upcoming") {
+    return {
+      statsWindow: "none",
+      upcoming: { status: "entered", date: "2026-12-26", track: "Oaklawn Park", raceNumber: 7, distance: "6 furlongs", surface: "dirt", postTime: "4:15 PM", jockey: "J Rider", raceClass: "Maiden", purse: 80000, fieldSize: 9, morningLine: "5-2" },
+      races: [],
+    };
+  }
+  if (kind === "classic") {
+    return {
+      statsWindow: "career",
+      careerStats: { starts: 4, wins: 1, earningsUsd: 48200 },
+      upcoming: { status: "entered", date: "2026-12-26", track: "Oaklawn Park", raceNumber: 7, distance: "6 furlongs", surface: "dirt", postTime: "3:40 PM", jockey: "J Rider", trainer: "Cipriano Contreras", raceClass: "Allowance", purse: 120000, claimingPrice: null, fieldSize: 8, weight: "122", morningLine: "6-1" },
+      races: [
+        { date: "2026-11-02", track: "Churchill Downs", raceNumber: 4, finish: 1, fieldSize: 8, distance: "6.5f", surface: "dirt", raceClass: "Allowance", purse: 90000, earningsUsd: 54000, chartUrl: "https://example.test/chart" },
+        { date: "2026-10-11", track: "Keeneland", raceNumber: 7, finish: 2, fieldSize: 9, distance: "6f", surface: "dirt", raceClass: "Allowance", purse: 80000 },
+        { date: "2026-09-01", track: "Ellis Park", raceNumber: 3, finish: 3, fieldSize: 7, distance: "6f", surface: "dirt", raceClass: "Claiming", purse: 40000 },
+        { date: "2026-08-01", track: "Ellis Park", raceNumber: 8, finish: 5, fieldSize: 8, distance: "1 mile", surface: "dirt", raceClass: "Allowance", purse: 30000 },
+      ],
+    };
+  }
+  if (kind === "harness") {
+    return {
+      statsWindow: "career",
+      careerStats: { starts: 8, wins: 2, earningsUsd: 91000 },
+      races: [
+        { date: "2026-11-20", track: "Meadowlands", raceNumber: 5, finish: 1, fieldSize: 8, distance: "1 mile", surface: "synthetic", raceClass: "Open Pace", purse: 50000, earningsUsd: 25000 },
+        { date: "2026-10-02", track: "Yonkers", raceNumber: 3, finish: 2, fieldSize: 7, distance: "1 mile", surface: "synthetic", raceClass: "Claiming Pace", purse: 20000 },
+      ],
+    };
+  }
+  if (kind === "historic") {
+    return {
+      statsWindow: "career",
+      careerStats: { starts: 12, wins: 3, earningsUsd: 210000 },
+      races: [{ date: "2019-10-05", track: "Santa Anita", raceNumber: 8, finish: 3, fieldSize: 10, distance: "6.5f", surface: "dirt", raceClass: "L.A. Woman Stakes (Gr. 3)", purse: 100000, earningsUsd: 12000 }],
+    };
+  }
+  return {
+    statsWindow: "career",
+    careerStats: { starts: 6, wins: 2, earningsUsd: 64000 },
+    races: [
+      { date: "2026-11-08", track: "Aqueduct", raceNumber: 2, finish: 1, fieldSize: 7, distance: "6f", surface: "dirt", raceClass: "Maiden", purse: 70000, earningsUsd: 38500 },
+      { date: "2026-10-01", track: "Belmont Park", raceNumber: 4, finish: 4, fieldSize: 8, distance: "6f", surface: "turf", raceClass: "Maiden", purse: 70000 },
+    ],
+  };
+}
+
+async function mockSignedIn(page: Page, opts: { flag?: unknown; kind?: HorseKind; profilePath?: string; guest?: boolean; theme?: "light" | "dark" } = {}) {
+  const kind = opts.kind ?? "classic";
+  const share = { ...shareFor(kind), profilePath: opts.profilePath };
+  await page.addInitScript(({ theme, guest }) => {
+    if (!guest) localStorage.setItem("stayblz.session", "1");
+    localStorage.setItem("stayblz.theme", theme);
+  }, { theme: opts.theme ?? "light", guest: !!opts.guest });
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (opts.guest && (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh")) return route.fulfill({ status: 401, json: { error: "Sign in" } });
+    if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/features") {
+      const flags: Record<string, unknown> = { horsePageHistory1223: true };
+      if (opts.flag !== undefined) flags.communityHorseProfile1223 = opts.flag;
+      return route.fulfill({ json: flags });
+    }
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false } });
+    if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [] } });
+    if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air" } });
+    if (path.startsWith("/api/public/horses/") && path.endsWith("/share")) return route.fulfill({ json: share });
+    if (path.startsWith("/api/public/horses/") && path.endsWith("/claim-value")) return route.fulfill({ json: { stored: false } });
+    if (path === "/api/public/racing-horses/history") return route.fulfill({ json: historyFor(kind) });
+    if (path === "/api/public/racing-horses/share") return route.fulfill({ json: share });
+    if (path === "/api/my-racing/virtual/state") return route.fulfill({ json: { added: false, id: null } });
+    if (path === "/api/public/racing/search") return route.fulfill({ json: { horses: [] } });
+    if (path === "/api/tv/workouts") return route.fulfill({ json: { workouts: [] } });
+    if (path === `/api/public/racing/horses/${racingId}`) {
+      return route.fulfill({
+        json: {
+          horse: { id: racingId, name: "Harbour Light", country: "IRE", foaled: 2019, sex: "mare", color: "Chestnut", sire: "Sea The Stars", dam: "Quiet Bay", damSire: "Galileo", breeder: "", breed: "thoroughbred" },
+          stats: { starts: 2, wins: 1, places: 0, shows: 1, earnings: 12000, currency: "USD" },
+          starts: [
+            { runnerId: "r1", raceId: "race-1", dayId: "d1", date: "2026-10-05", track: "Santa Anita", trackCode: "SA", race: 5, raceName: "Allowance", type: "allowance", grade: null, status: "official", distance: "6.5f", surface: "dirt", horse: { id: racingId, name: "Harbour Light" }, jockey: null, trainer: { id: "t1", name: "Tess Trainer", kind: "trainer" }, owner: null, program: "3", scratched: false, finish: 1, lengths: null, odds: 4, earnings: 7200, field: 8 },
+            { runnerId: "r2", raceId: "race-2", dayId: "d2", date: "2026-09-01", track: "Del Mar", trackCode: "DMR", race: 6, raceName: "", type: "claiming", grade: null, status: "official", distance: "6f", surface: "dirt", horse: { id: racingId, name: "Harbour Light" }, jockey: null, trainer: null, owner: null, program: "1", scratched: false, finish: 3, lengths: null, odds: 8, earnings: null, field: 7 },
+          ],
+          workouts: [{ id: "w1", date: "2026-10-01", horse: { id: racingId, name: "Harbour Light" }, track: { id: "t1", code: "SA", name: "Santa Anita", country: "US", region: "CA", breed: "thoroughbred" }, distance: "4f", distanceValue: 4, distanceUnit: "furlongs", surface: "dirt", time: "48.2", timeSeconds: 48.2, rank: 1, rankOf: 12, note: "Handily" }],
+          history: [],
+        },
+      });
+    }
+    if (path === "/api/my-racing/follows/state") return route.fulfill({ json: { state: { horse: true, family: false, person: false, relatives: 0, total: 1 } } });
+    if (path === "/api/my-racing/follows") return route.fulfill({ json: { follows: [] } });
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+}
+
+async function noOverflow(page: Page) {
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `${width}px`).toBeLessThanOrEqual(1);
+  }
+}
+
+async function ownerToolsHidden(page: Page) {
+  await expect(page.getByRole("link", { name: "Care" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Edit horse/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Fill from public info/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Link to a racing horse/ })).toHaveCount(0);
+  await expect(page.getByText("Share a horse update")).toHaveCount(0);
+}
+
+test("signed-in Classic Legacy uses the community profile when the flag is on", async ({ page }) => {
+  await mkdir(ARTIFACTS, { recursive: true });
+  await mockSignedIn(page, { flag: "on", kind: "classic" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/h/${CLASSIC}`);
+  await expect(page.getByRole("heading", { name: "Classic Legacy (KY)" })).toBeVisible();
+  await expect(page.locator(".cm-horse-hero")).toBeVisible();
+  await expect(page.getByText("Unverified")).toBeVisible();
+  await expect(page.getByText("Stayblz does not establish legal ownership.")).toBeVisible();
+  await expect(page.locator(".cm-big-stats")).toContainText("Starts");
+  await expect(page.locator(".cm-big-stats")).toContainText("4");
+  await expect(page.locator(".cm-big-stats")).toContainText("1-1-1");
+  await expect(page.locator(".cm-big-stats")).toContainText("25%");
+  await expect(page.locator(".cm-big-stats")).toContainText("$48,200");
+  await expect(page.getByRole("heading", { name: "Details" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Performance history" })).toBeVisible();
+  await expect(page.locator(".cm-card-head").getByText("Last raced")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Race data" })).toBeVisible();
+  await expect(page.getByText("Oaklawn Park")).toBeVisible();
+  await expect(page.locator(".cm-table")).toContainText("$54,000");
+  const earningsBox = await page.locator(".cm-table").getByText("$54,000").boundingBox();
+  const tableBox = await page.locator(".cm-table").boundingBox();
+  expect(earningsBox && tableBox && earningsBox.x + earningsBox.width <= tableBox.x + tableBox.width + 1).toBeTruthy();
+  await expect(page.locator(".cm-table")).toContainText("—");
+  await expect(page.locator(".cm-table")).not.toContainText("$80,000");
+  await expect(page.getByRole("link", { name: "Chart" })).toBeVisible();
+  await ownerToolsHidden(page);
+  await expect(page.getByRole("heading", { name: /About / })).toHaveCount(0);
+  await noOverflow(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: `${ARTIFACTS}/community-horse-classic-desktop-light.png`, fullPage: true });
+});
+
+test("mobile dark Classic Legacy keeps the community profile", async ({ page }) => {
+  await mkdir(ARTIFACTS, { recursive: true });
+  await mockSignedIn(page, { flag: "on", kind: "classic", theme: "dark" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/h/${CLASSIC}`);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("heading", { name: "Classic Legacy (KY)" })).toBeVisible();
+  await expect(page.locator(".cm-horse-hero")).toBeVisible();
+  await ownerToolsHidden(page);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.locator(".cm-horse-page").evaluate((node) => { node.scrollTop = 0; });
+  await expect(page.getByRole("heading", { name: "Classic Legacy (KY)" })).toBeVisible();
+  await page.screenshot({ path: `${ARTIFACTS}/community-horse-classic-mobile-dark.png` });
+});
+
+test("flag off and a boolean true flag keep the earlier signed-in preview", async ({ page }) => {
+  await mkdir(ARTIFACTS, { recursive: true });
+  await mockSignedIn(page, { kind: "classic" });
+  await page.goto(`/h/${CLASSIC}`);
+  await expect(page.locator(".ph-hero-card")).toBeVisible();
+  await expect(page.locator(".cm-horse-hero")).toHaveCount(0);
+  await page.screenshot({ path: `${ARTIFACTS}/community-horse-flag-off.png`, fullPage: true });
+
+  await mockSignedIn(page, { flag: true, kind: "classic" });
+  await page.goto(`/h/${CLASSIC}`);
+  await expect(page.locator(".ph-hero-card")).toBeVisible();
+  await expect(page.locator(".cm-big-stats")).toHaveCount(0);
+});
+
+test("signed-out visitors keep the public preview and join prompt", async ({ page }) => {
+  await mockSignedIn(page, { flag: "on", kind: "classic", guest: true });
+  await page.goto(`/h/${CLASSIC}`);
+  await expect(page.getByRole("heading", { name: "Classic Legacy (KY)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create a free Stayblz account" })).toBeVisible();
+  await expect(page.locator(".cm-horse-hero")).toHaveCount(0);
+});
+
+test("signed-in /h/ follows a community profilePath redirect", async ({ page }) => {
+  await mockSignedIn(page, { flag: "on", kind: "classic", profilePath: "/community/horses/0e0c26eb-ead1-4e28-878e-c8bef6bc4c83" });
+  await page.route("**/api/community/horses/**", (route) => route.fulfill({ status: 404, json: { error: "missing" } }));
+  await page.goto(`/h/${CLASSIC}`);
+  await expect(page).toHaveURL(/\/community\/horses\/0e0c26eb-ead1-4e28-878e-c8bef6bc4c83/);
+});
+
+for (const kind of ["thoroughbred", "harness", "upcoming", "historic"] as HorseKind[]) {
+  test(`signed-in ${kind} horse shows the community profile`, async ({ page }) => {
+    await mockSignedIn(page, { flag: "on", kind });
+    const id = kind === "thoroughbred" ? THOROUGHBRED : kind === "harness" ? HARNESS : kind === "upcoming" ? UPCOMING : HISTORIC;
+    const name = kind === "thoroughbred" ? "Plain Gallop" : kind === "harness" ? "Night Line" : kind === "upcoming" ? "First Ask" : "Old Record";
+    await page.goto(`/h/${id}`);
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.locator(".cm-horse-hero")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Performance history" })).toBeVisible();
+    await ownerToolsHidden(page);
+    if (kind === "upcoming") {
+      await expect(page.getByText("No finished races are on the public record")).toBeVisible();
+      await expect(page.getByText("Oaklawn Park")).toBeVisible();
+      await expect(page.locator(".cm-big-stats")).toContainText("—");
+    }
+    if (kind === "historic") await expect(page.locator(".cm-card-head").getByText("Last raced")).toBeVisible();
+    if (kind === "harness") await expect(page.locator(".cm-horse-sub")).toContainText("Harness");
+    await noOverflow(page);
+  });
+}
+
+test("followed racing horse uses the community profile", async ({ page }) => {
+  await mkdir(ARTIFACTS, { recursive: true });
+  await mockSignedIn(page, { flag: "on" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/racing/horses/${racingId}`);
+  await expect(page.getByRole("heading", { name: "Harbour Light (IRE)" })).toBeVisible();
+  await expect(page.locator(".cm-horse-hero")).toBeVisible();
+  const layoutCols = await page.locator(".ch-layout").evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+  expect(layoutCols.split(" ").length, layoutCols).toBe(1);
+  await expect(page.locator(".cm-big-stats")).toContainText("$12,000");
+  await expect(page.getByRole("heading", { name: "Workouts" })).toBeVisible();
+  await expect(page.locator(".cm-table")).toContainText("$7,200");
+  await expect(page.locator(".cm-table")).toContainText("—");
+  await ownerToolsHidden(page);
+  await noOverflow(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: `${ARTIFACTS}/community-horse-racing-desktop-light.png`, fullPage: true });
+});

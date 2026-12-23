@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
@@ -24,12 +24,16 @@ import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
 import { careerRaceCount, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
 import { displaySex, horseSexLabel, resolveBreed } from "../share/horseDisplay";
-import { useFeatures } from "../features/flags";
+import { useFeatureGate, useFeatures } from "../features/flags";
+import { viewFromPublicHorse } from "../components/horses/communityHorseModel";
+import { loadPublicHorseWorkouts, type HorseWorkout } from "../share/horseProfile";
 import HorseCatalogLink from "../share/HorseCatalogLink";
 import HorsePageShare from "../share/HorsePageShare";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
+
+const CommunityHorseProfile = lazy(() => import("../components/horses/CommunityHorseProfile"));
 
 /**
  * /h/:id — a horse shared outside Stayblz.
@@ -40,7 +44,9 @@ import "./public-horse.css";
 export default function PublicHorse() {
   const { user } = useAuth();
   const flags = useFeatures();
+  const featureGate = useFeatureGate();
   const historyPage = flags.horsePageHistory1223;
+  const communityProfile = !!user && featureGate.ready && featureGate.flags.communityHorseProfile1223;
   const { id = "" } = useParams();
   const location = useLocation();
   const seed = HORSE_SHARE_ID.test(id) ? previewFromShareId(id) : null;
@@ -51,7 +57,8 @@ export default function PublicHorse() {
   const [claimCareer, setClaimCareer] = useState<ClaimCareerRecord | null>(null);
   const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "" });
   const [claimSex, setClaimSex] = useState("");
-  const [cardPedigree, setCardPedigree] = useState({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null as number | null, jockey: "", trainer: "", post: "" });
+  const [cardPedigree, setCardPedigree] = useState({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null as number | null, jockey: "", trainer: "", post: "", morningLine: "" });
+  const [workouts, setWorkouts] = useState<HorseWorkout[]>([]);
 
   useEffect(() => {
     if (!HORSE_SHARE_ID.test(id)) {
@@ -187,7 +194,7 @@ export default function PublicHorse() {
 
   useEffect(() => {
     if (!id.startsWith("ff_") || !horse?.name || !horse.code) {
-      setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "" });
+      setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "", morningLine: "" });
       return;
     }
     const controller = new AbortController();
@@ -206,18 +213,81 @@ export default function PublicHorse() {
           jockey: facts?.jockey?.trim() || "",
           trainer: facts?.trainer?.trim() || "",
           post: facts?.post?.trim() || "",
+          morningLine: facts?.morningLine?.trim() || "",
         });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "" });
+        if (!controller.signal.aborted) setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "", morningLine: "" });
       });
     return () => controller.abort();
   }, [history, horse?.code, horse?.name, id]);
+
+  useEffect(() => {
+    if (!communityProfile || !horse?.name) {
+      setWorkouts([]);
+      return;
+    }
+    const controller = new AbortController();
+    loadPublicHorseWorkouts(horse.name, controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setWorkouts(rows);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setWorkouts([]);
+      });
+    return () => controller.abort();
+  }, [communityProfile, horse?.name]);
 
   const destination = horseReturn(id, location.search, horse);
   if (user && horse && isHorseProfilePath(horse.profilePath)) {
     const next = allowedDestination(horse.profilePath) ? horse.profilePath : `/community/horses/${id}?promptFollow=1`;
     return <Navigate to={next} replace />;
+  }
+
+  if (user && !featureGate.ready) {
+    return <p className="ph-quiet-note" role="status">Loading this horse…</p>;
+  }
+
+  if (communityProfile && phase === "ready" && horse) {
+    const view = viewFromPublicHorse({
+      horse,
+      history,
+      claim: claimCareer,
+      claimPedigree,
+      claimSex,
+      card: {
+        sire: cardPedigree.sire,
+        dam: cardPedigree.dam,
+        damSire: cardPedigree.damSire,
+        distance: cardPedigree.distance,
+        raceClass: cardPedigree.raceClass,
+        track: cardPedigree.track,
+        raceDate: cardPedigree.raceDate,
+        raceNumber: cardPedigree.raceNumber,
+        jockey: cardPedigree.jockey,
+        trainer: cardPedigree.trainer,
+        post: cardPedigree.post,
+        morningLine: cardPedigree.morningLine,
+      },
+      workouts,
+    });
+    const raceFollow = !!horse.code;
+    const profile = (
+      <Suspense fallback={<p className="ph-quiet-note" role="status">Loading this horse…</p>}>
+        <CommunityHorseProfile
+          view={view}
+          loading={false}
+          banner={raceFollow ? <RaceFollowBanner /> : null}
+          actions={
+            <>
+              {raceFollow ? <RaceHeroFollowButton /> : null}
+              <HorsePageShare horse={horse} history={history} claimCareer={claimCareer} />
+            </>
+          }
+        />
+      </Suspense>
+    );
+    return raceFollow ? <RaceFollowProvider horse={horse}>{profile}</RaceFollowProvider> : profile;
   }
 
   const showHistory = id.startsWith("ff_");

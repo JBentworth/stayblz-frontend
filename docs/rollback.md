@@ -1,5 +1,9 @@
 # Rollback
 
+## Community horse profile for signed-in search and racing pages
+
+Added 2026-12-23 on top of main `9c77c7c1519312649385145c5e80fb32f215e093`. Signed-in visitors opening `/h/…`, including `/h/ff_…`, and `/racing/horses/:id` can see the community frosted-glass horse profile. The change stays off unless `/api/features` sends `communityHorseProfile1223` as the exact string `"on"`, or `VITE_FLAG_COMMUNITY_HORSE_PROFILE_1223` is `"on"`. Signed-out `/h/…` keeps the public preview and join prompt. There is no frontend schema. To take it down, leave the flag off or revert this pull request. Main before this update is `9c77c7c1519312649385145c5e80fb32f215e093`.
+
 ## Frosted-glass look restored
 
 Added 2026-12-23 on top of main `6c81bbe11f2b86fd06ca09aef0e9353fe8eb34a6`. The v0.42 flat white and dark-green redesign is rolled back to the pre-v0.42 frosted-glass appearance. Later marketplace, Feed cue, auction, and upcoming-entry search work stays. Bundled v0.42 bug fixes stay: capitals-only file renames, Google/passkey name checks, password Show and live rules, signed-out `/stables` styles, and the 320px public header. There is no frontend schema. To take it down, revert this pull request. Main before this update is `6c81bbe11f2b86fd06ca09aef0e9353fe8eb34a6`.
