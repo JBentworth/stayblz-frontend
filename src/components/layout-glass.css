@@ -1577,6 +1577,27 @@ html[data-theme="dark"] .gx-layer,
 .gx-suggest-text strong em { font-style: normal; font-weight: 500; color: var(--gx-muted); }
 .gx-suggest-text small { font-size: 0.74rem; color: var(--gx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gx-suggest-text mark { background: none; color: var(--gx-accent); font-weight: 800; }
+.gx-suggest-text mark.is-plain { color: var(--gx-text); }
+.gx-suggest-thumb.is-empty.is-slate { color: var(--gx-text-2); background: var(--gx-field); }
+.gx-suggest-entry-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid var(--gx-border);
+  border-radius: 999px;
+  color: var(--gx-text);
+  background: var(--gx-field);
+  font-size: 0.68rem;
+  font-weight: 650;
+  vertical-align: middle;
+}
+.gx-suggest-group[aria-label="Race entries"] .gx-suggest-head svg { color: var(--gx-text-2); }
+.gx-suggest-group[aria-label="Race entries"] .gx-suggest-follow {
+  border-color: var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-text);
+}
 .gx-suggest-meta { flex: none; font-family: var(--gx-mono); font-size: 0.72rem; color: var(--gx-muted); }
 .gx-suggest-status-chip {
   flex: none;
@@ -1613,8 +1634,9 @@ html[data-theme="dark"] .gx-layer,
 }
 .gx-suggest-follow {
   flex: none;
-  min-height: 36px;
-  padding: 0 10px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--gx-accent) 45%, transparent);
   background: var(--gx-accent-soft);

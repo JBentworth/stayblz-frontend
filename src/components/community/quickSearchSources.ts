@@ -3,10 +3,10 @@ import { noteFollow } from "../../alerts/alertContract";
 import { formFav, type IndexCode } from "../stayblz-data/formfavApi";
 import { olderHorseFacts } from "../stayblz-data/formfavUi";
 import { virtualHorsePath } from "../virtual/api";
-import { entryHitsFromBody, type EntryHit } from "./entrySearch";
+import { entryPageFromBody, type EntryHit, type EntrySearchPage } from "./entrySearch";
 
-export type { EntryHit };
-export { dedupeEntryHits, entryHitsFromBody, entrySubtitle } from "./entrySearch";
+export type { EntryHit, EntrySearchPage };
+export { dedupeEntryHits, entryHitsFromBody, entryPageFromBody, entrySubtitle } from "./entrySearch";
 
 /**
  * The header search's extra places (boss, 2026-11-29: "one search … it should pull up where the horse is in the data"):
@@ -26,17 +26,37 @@ export const olderHorsePath = (name: string, code: IndexCode, runnerId: number |
   `${raceHorsePath(name, code)}&older=${runnerId ?? 0}`;
 export const raceSearchPath = (text: string) => `/stayblz-data?tab=horses&q=${encodeURIComponent(text)}`;
 
-/** Past and upcoming entries. A missing route or a failed read stays empty so the other search sources still show. */
-export async function searchUpcomingEntries(text: string, signal: AbortSignal, page?: { offset?: number; limit?: number }): Promise<EntryHit[]> {
+function aborted(signal: AbortSignal, error: unknown) {
+  return signal.aborted || (error instanceof DOMException && error.name === "AbortError");
+}
+
+async function readUpcomingEntries(text: string, signal: AbortSignal, page?: { offset?: number; limit?: number }): Promise<EntrySearchPage> {
   const params = new URLSearchParams({ q: text });
   if (page?.offset) params.set("offset", String(page.offset));
   if (page?.limit) params.set("limit", String(page.limit));
+  const body = await api.get<unknown>(`/api/search/upcoming-entries?${params.toString()}`, { signal, cache: "no-store" });
+  return entryPageFromBody(body);
+}
+
+/** Past and upcoming entries. Retries once after a failed or empty read. Abort still cancels. */
+export async function searchUpcomingEntriesPage(
+  text: string,
+  signal: AbortSignal,
+  page?: { offset?: number; limit?: number },
+): Promise<EntrySearchPage> {
   try {
-    const body = await api.get<unknown>(`/api/search/upcoming-entries?${params.toString()}`, { signal });
-    return entryHitsFromBody(body);
-  } catch {
-    return [];
+    const first = await readUpcomingEntries(text, signal, page);
+    if (first.hits.length > 0 || first.total > 0 || page?.offset) return first;
+  } catch (error) {
+    if (aborted(signal, error)) throw error;
   }
+  if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+  return readUpcomingEntries(text, signal, page);
+}
+
+/** Header dropdown helper: the hit list from `searchUpcomingEntriesPage`. */
+export async function searchUpcomingEntries(text: string, signal: AbortSignal, page?: { offset?: number; limit?: number }): Promise<EntryHit[]> {
+  return (await searchUpcomingEntriesPage(text, signal, page)).hits;
 }
 
 export async function followSearchHorse(name: string, code: IndexCode): Promise<void> {

@@ -54,6 +54,7 @@ import BackButton from "./ui/BackButton";
 import { useConfirm } from "./ui/Confirm";
 import DialogHead from "./ui/DialogHead";
 import { DIRECT_KINDS, SearchSuggestions, useQuickSearch, type Suggestion } from "./community/SearchSuggestions";
+import { raceSearchPath } from "./community/quickSearchSources";
 import AvatarFace from "./account/AvatarFace";
 // Shown on other pages while a Paddock call is going; loads only when there is one.
 const MiniCall = lazy(() => import("./paddock/MiniCall"));
@@ -810,6 +811,13 @@ function LayoutFrame() {
             // A single member or horse match (anywhere it was found) opens it straight away.
             const direct = suggestions.items.filter((i) => DIRECT_KINDS.includes(i.kind));
             if (activeSuggestion >= 0 && suggestions.items[activeSuggestion]) return pickSuggestion(suggestions.items[activeSuggestion]);
+            if (featureFlags.searchUpcomingEntries1223 && query.trim().length >= 2) {
+              setSearchOpen(false);
+              setSuggestOpen(false);
+              searchRef.current?.blur();
+              navigate(raceSearchPath(query.trim()));
+              return;
+            }
             if (direct.length === 1 && !suggestions.loading) return pickSuggestion(direct[0]);
             setSearchOpen(false);
             setSuggestOpen(false);
@@ -878,6 +886,8 @@ function LayoutFrame() {
               loading={suggestions.loading}
               failed={suggestions.failed}
               catalogStatus={suggestions.catalogStatus}
+              entriesPending={suggestions.entriesPending}
+              entriesFailed={suggestions.entriesFailed}
               active={activeSuggestion}
               onHover={setActiveSuggestion}
               onPick={pickSuggestion}

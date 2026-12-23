@@ -13,6 +13,7 @@ export default function PagedList<T, P extends Page<T> = Page<T>>({
   emptyHint = "Try another track or search.",
   onPage,
   className,
+  hideEmpty = false,
 }: {
   load: (offset: number, signal: AbortSignal) => Promise<P>;
   idOf: (item: T) => string;
@@ -23,6 +24,8 @@ export default function PagedList<T, P extends Page<T> = Page<T>>({
   /** Every page as it arrives (for anything else the list's answer carries). */
   onPage?: (page: P) => void;
   className?: string;
+  /** Keep the empty box off while another search on the same page already found matches, or is still looking. */
+  hideEmpty?: boolean;
 }) {
   const [items, setItems] = useState<T[] | null>(null);
   const [next, setNext] = useState<number | null>(null);
@@ -88,9 +91,9 @@ export default function PagedList<T, P extends Page<T> = Page<T>>({
     return () => io.disconnect();
   }, [next, error, fetchPage, items]);
 
-  if (items === null) return <Skeletons kind="card" count={6} />;
+  if (items === null) return hideEmpty ? null : <Skeletons kind="card" count={6} />;
   if (!items.length)
-    return error ? (
+    return hideEmpty ? null : error ? (
       <div className="cm-error" role="alert">
         {error}{" "}
         <button type="button" className="cm-link" onClick={() => void fetchPage(0)}>

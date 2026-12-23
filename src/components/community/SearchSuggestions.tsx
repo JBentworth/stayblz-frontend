@@ -9,7 +9,7 @@ import {
   searchOlderHorses,
   searchPublishedHorses,
   searchRaceHorses,
-  searchUpcomingEntries,
+  searchUpcomingEntriesPage,
   type EntryHit,
   type OlderHit,
   type PublishedHit,
@@ -68,6 +68,8 @@ export function useQuickSearch(query: string, enabled: boolean) {
   const [results, setResults] = useState<QuickResults | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [entriesPending, setEntriesPending] = useState(false);
+  const [entriesFailed, setEntriesFailed] = useState(false);
   const [catalogStatus, setCatalogStatus] = useState<CatalogResolve>("");
   const text = query.trim();
   const userId = user?.id ?? "";
@@ -75,11 +77,15 @@ export function useQuickSearch(query: string, enabled: boolean) {
     if (!enabled || text.length < 2) {
       setResults(null);
       setLoading(false);
+      setEntriesPending(false);
+      setEntriesFailed(false);
       setCatalogStatus("");
       return;
     }
     const c = new AbortController();
     setLoading(true);
+    setEntriesPending(entriesOn);
+    setEntriesFailed(false);
     setCatalogStatus(catalogOn ? "pending" : "");
     const t = window.setTimeout(() => {
       // Each place shows as soon as it answers; "no results" / "unavailable" only once all have.
@@ -128,7 +134,20 @@ export function useQuickSearch(query: string, enabled: boolean) {
       (userId ? searchMyVirtual(text, userId, c.signal) : Promise.resolve([])).then((v) => finish({ virtual: v }), () => finish());
       searchPublishedHorses(text, c.signal).then((r) => finish({ published: r }), () => finish());
       if (entriesOn) {
-        searchUpcomingEntries(text, c.signal, { limit: 8 }).then((r) => finish({ entries: r }), () => finish({ entries: [] }));
+        searchUpcomingEntriesPage(text, c.signal, { limit: 8 }).then(
+          (page) => {
+            if (c.signal.aborted) return;
+            setEntriesPending(false);
+            setEntriesFailed(false);
+            finish({ entries: page.hits });
+          },
+          () => {
+            if (c.signal.aborted) return;
+            setEntriesPending(false);
+            setEntriesFailed(true);
+            finish({ entries: [] });
+          },
+        );
       }
       if (withRaces) {
         const race = window.setTimeout(() => searchRaceHorses(text, c.signal).then((r) => finish({ raceHorses: r }), () => finish()), 220);
@@ -164,25 +183,28 @@ export function useQuickSearch(query: string, enabled: boolean) {
     const entries = entriesOn ? dedupeEntryHits(results?.entries ?? [], taken).slice(0, 8) : [];
     for (const h of entries) items.push({ kind: "entry-horse", id: h.id, to: h.to, label: h.name });
     if (entriesOn && entries.length > 0) {
-      items.push({ kind: "all-results", id: "all-results", to: raceSearchPath(text), label: `See all results for "${text}"` });
+      items.push({ kind: "all-results", id: "all-results", to: raceSearchPath(text), label: "See all race entries" });
     }
     if (catalogOn) {
       for (const h of (results?.catalog ?? []).slice(0, 3)) items.push({ kind: "catalog", id: `${h.catalogPageId}:${h.matchReason}`, to: catalogHitPath(h, "/"), label: h.displayName });
     }
     items.push({ kind: "all-members", id: "all-members", to: `/community?tab=members&q=${encodeURIComponent(text)}`, label: "See all matching members" });
-    items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
+    // When race-entry matches already offer the Horses list, the second race-horse footer is the same destination.
+    if (!(entriesOn && entries.length > 0)) {
+      items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
+    }
   }
-  return { results, items, loading, failed, catalogStatus };
+  return { results, items, loading, failed, catalogStatus, entriesPending, entriesFailed };
 }
 
 /** Wraps the matched part of a name in <mark>. */
-function Highlight({ text, query }: { text: string; query: string }) {
+function Highlight({ text, query, plain = false }: { text: string; query: string; plain?: boolean }) {
   const i = text.toLowerCase().indexOf(query.toLowerCase());
   if (!query || i < 0) return <>{text}</>;
   return (
     <>
       {text.slice(0, i)}
-      <mark>{text.slice(i, i + query.length)}</mark>
+      <mark className={plain ? "is-plain" : undefined}>{text.slice(i, i + query.length)}</mark>
       {text.slice(i + query.length)}
     </>
   );
@@ -196,6 +218,8 @@ export function SearchSuggestions({
   loading,
   failed,
   catalogStatus = "",
+  entriesPending = false,
+  entriesFailed = false,
   active,
   onHover,
   onPick,
@@ -207,6 +231,8 @@ export function SearchSuggestions({
   loading: boolean;
   failed: boolean;
   catalogStatus?: CatalogResolve;
+  entriesPending?: boolean;
+  entriesFailed?: boolean;
   active: number;
   onHover: (index: number) => void;
   onPick: (item: Suggestion) => void;
@@ -234,7 +260,7 @@ export function SearchSuggestions({
   const catalog = catalogOn ? (results?.catalog ?? []).slice(0, 3) : [];
   const total = people.length + horseHits + catalog.length;
   const indexOf = (kind: Suggestion["kind"], itemId: string) => items.findIndex((i) => i.kind === kind && i.id === itemId);
-  const empty = !loading && !failed && results && !total;
+  const empty = !loading && !failed && !entriesPending && !entriesFailed && results && !total;
   const row = (index: number) => ({
     id: `${id}-opt-${index}`,
     role: "option" as const,
@@ -254,7 +280,11 @@ export function SearchSuggestions({
           {loading && total === 0 ? (
             entriesOn ? <StayblzBriefLoader compact compactLabel="Searching members, horses and race data…" /> : <><span className="gx-suggest-spinner" aria-hidden="true" /> Searching members, horses and race data…</>
           ) : failed ? (
-            "Suggestions are unavailable. Press Enter to search the racing overview."
+            "Suggestions are unavailable. Press Enter to search all race horses."
+          ) : entriesFailed && total === 0 ? (
+            "Race entries could not be loaded. Press Enter to search all race horses."
+          ) : entriesPending && total > 0 ? (
+            <>{total} match{total === 1 ? "" : "es"} so far</>
           ) : (
             <>{total} match{total === 1 ? "" : "es"}</>
           )}
@@ -416,10 +446,16 @@ export function SearchSuggestions({
         </div>
       )}
 
-      {entriesOn && loading && entries.length === 0 && total > 0 ? (
+      {entriesOn && entriesPending && entries.length === 0 ? (
         <div className="gx-suggest-pending" role="status">
           <StayblzBriefLoader compact compactLabel="Searching race entries…" />
         </div>
+      ) : null}
+
+      {entriesOn && entriesFailed && entries.length === 0 ? (
+        <p className="gx-suggest-pending" role="status">
+          Race entries could not be loaded. Press Enter to search all race horses.
+        </p>
       ) : null}
 
       {entries.length > 0 && (
@@ -429,10 +465,14 @@ export function SearchSuggestions({
             const i = indexOf("entry-horse", h.id);
             return (
               <div key={h.id} {...row(i)}>
-                <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Trophy /></span>
+                <span className="gx-suggest-thumb is-empty is-slate" aria-hidden="true"><Icon.Trophy /></span>
                 <span className="gx-suggest-text">
-                  <strong><Highlight text={h.name} query={text} /></strong>
-                  <small>{h.subtitle}</small>
+                  <strong>
+                    <Highlight text={h.name} query={text} plain />
+                    {h.badge ? <span className="gx-suggest-entry-badge">{h.badge}</span> : null}
+                  </strong>
+                  {h.subtitle ? <small>{h.subtitle}</small> : null}
+                  {h.pedigree || h.trainer ? <small>{[h.pedigree, h.trainer].filter(Boolean).join(" · ")}</small> : null}
                 </span>
                 <SearchFollowButton hit={h} />
               </div>
@@ -446,7 +486,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-icon" aria-hidden="true"><Icon.Search /></span>
                 <span className="gx-suggest-text">
                   <strong>{items[i]?.label}</strong>
-                  <small>Open every match</small>
+                  <small>Opens Entries &amp; Results → Horses</small>
                 </span>
                 <span className="gx-suggest-go" aria-hidden="true"><Icon.Arrow /></span>
               </div>
@@ -456,14 +496,21 @@ export function SearchSuggestions({
       )}
 
       <div className="gx-suggest-foot" role="group" aria-label="More results">
-        {(["all-members", "records"] as const).map((kind) => {
+        {(entries.length > 0 ? (["all-members"] as const) : (["all-members", "records"] as const)).map((kind) => {
           const i = indexOf(kind, kind);
+          if (i < 0) return null;
           return (
             <div key={kind} {...row(i)}>
               <span className="gx-suggest-icon" aria-hidden="true">{kind === "records" ? <Icon.Flag /> : <Icon.Search />}</span>
               <span className="gx-suggest-text">
                 <strong>{items[i]?.label}</strong>
-                <small>for “{text}”</small>
+                <small>
+                  {kind === "records"
+                    ? entriesOn
+                      ? "Opens Entries & Results → Horses"
+                      : `for “${text}”`
+                    : "Opens the Members directory"}
+                </small>
               </span>
               <span className="gx-suggest-go" aria-hidden="true"><Icon.Arrow /></span>
             </div>
