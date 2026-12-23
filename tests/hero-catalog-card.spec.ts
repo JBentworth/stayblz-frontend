@@ -137,7 +137,7 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
   await expect(catalog.getByRole("link", { name: "Fasig-Tipton catalogs" })).toHaveCount(0);
   await expect(catalog.getByText("No results")).toHaveCount(0);
   await expect(catalog.locator("select")).toHaveCount(0);
-  await expect(catalog.getByRole("button", { name: "Wrong horse?" })).toBeVisible();
+  await expect(catalog.getByRole("button", { name: "Search different catalog details" })).toBeVisible();
   await expect(catalog.getByLabel("Sire")).toHaveCount(0);
   const alert = catalog.getByRole("button", { name: "Alert me when found" });
   const alertBox = await alert.boundingBox();
@@ -155,7 +155,7 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
   showMatch = true;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${HORSE}`);
-  await expect(catalog.getByText("Suggested match · Not verified").first()).toBeVisible();
+  await expect(catalog.getByText("Possible catalog match").first()).toBeVisible();
   await expect(catalog.getByText("Heritage Place Yearling")).toBeVisible();
   await expect(catalog.getByText(/Hip 42/)).toBeVisible();
   await expect(catalog.getByText("Golden Boi × Jess Mas").first()).toBeVisible();

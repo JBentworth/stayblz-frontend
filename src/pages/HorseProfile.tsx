@@ -311,7 +311,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
           )}
           {ownerActions && (
             <SectionBoundary label="Sale catalog">
-              <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} />
+              <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} mine={horse.mine} />
             </SectionBoundary>
           )}
           {flags.ownershipStates && (
