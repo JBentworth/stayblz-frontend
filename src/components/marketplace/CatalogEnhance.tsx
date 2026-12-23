@@ -3,7 +3,12 @@ import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { useAiOptional } from "../../ai/context";
 import { hasSuite, parseResult, type AiResult } from "../../ai/contract";
-import { listingDraftBody, listingDraftError, listingDraftText } from "../../ai/listingDraft";
+import {
+  listingDraftBody,
+  listingDraftError,
+  listingDraftFromPayload,
+  listingDraftText,
+} from "../../ai/listingDraft";
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
 import "../../ai/ai.css";
 
@@ -63,28 +68,28 @@ export default function CatalogEnhance({
     setError("");
     setUnlock(false);
     try {
-      const next = parseResult(
-        await api.post<unknown>(
-          "/api/ai/listing",
-          {
-            ...listingDraftBody({ horse: name, sire, dam, horseId, kind: "listing" }),
-            style: "fasig-tipton-catalog",
-          },
-          { timeoutMs: CATALOG_ENHANCE_TIMEOUT_MS, signal: controller.signal },
-        ),
+      const raw = await api.post<unknown>(
+        "/api/ai/listing",
+        {
+          ...listingDraftBody({ horse: name, sire, dam, horseId, kind: "listing" }),
+          style: "fasig-tipton-catalog",
+        },
+        { timeoutMs: CATALOG_ENHANCE_TIMEOUT_MS, signal: controller.signal },
       );
-      if (!next) {
-        setError("Stayblz AI returned no catalog draft.");
-        return;
-      }
-      const text = listingDraftText(next, max);
+      const next = parseResult(raw);
+      const text = listingDraftFromPayload(raw, max) || (next ? listingDraftText(next, max) : "");
       if (!text) {
         setError("Stayblz AI returned no catalog draft.");
         return;
       }
-      onDraft(text, next);
-      onFacts?.(next);
-      access.noteUsage(next.usage);
+      const result = next ?? parseResult({ body: text });
+      if (!result) {
+        setError("Stayblz AI returned no catalog draft.");
+        return;
+      }
+      onDraft(text, result);
+      onFacts?.(result);
+      access.noteUsage(result.usage);
     } catch (reason) {
       if (controller.signal.aborted) {
         setError("Stayblz AI took longer than 35 seconds. Try again.");
