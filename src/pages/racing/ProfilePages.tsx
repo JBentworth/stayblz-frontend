@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Empty, LoadNotice, RacingHead, useRacing } from "../../components/racing/RacingParts";
 import { breedLabels, dateLabel, earnings, money, odds, ordinal, surfaceLabels, winPct } from "../../components/racing/format";
@@ -12,6 +12,9 @@ import AddToVirtualButton from "../../components/virtual/AddToVirtualButton";
 import { isNorthAmerica } from "../../components/virtual/api";
 import AuctionHistory from "../../components/auction/AuctionHistory";
 import SaleCatalogSection from "../../components/auction/SaleCatalogSection";
+import { useFeatureGate } from "../../features/flags";
+import { viewFromRacingHorse } from "../../components/horses/communityHorseModel";
+const CommunityHorseProfile = lazy(() => import("../../components/horses/CommunityHorseProfile"));
 
 export function StatTiles({ stats }: { stats: Stats }) {
   const tiles = [
@@ -109,6 +112,8 @@ const notPublished = (what: string) => (
 export function HorsePage() {
   const { id = "" } = useParams();
   const [sharing, setSharing] = useState(false);
+  const featureGate = useFeatureGate();
+  const communityProfile = featureGate.ready && featureGate.flags.communityHorseProfile1223;
   const { data, loading, error, missing, retry } = useRacing<{ horse: Horse; stats: Stats; starts: Start[]; workouts: Workout[]; history?: HistoryStart[] }>(
     `/api/public/racing/horses/${encodeURIComponent(id)}`,
   );
@@ -123,6 +128,62 @@ export function HorsePage() {
         horse.breeder ? `Bred by ${horse.breeder}` : "",
       ].filter(Boolean)
     : [];
+  if (!featureGate.ready) {
+    return (
+      <div className="rc-page">
+        <p className="rc-muted" role="status">Loading this horse…</p>
+      </div>
+    );
+  }
+  if (communityProfile) {
+    const view = horse && data
+      ? viewFromRacingHorse({
+          horse,
+          stats: data.stats ?? null,
+          starts: Array.isArray(data.starts) ? data.starts : [],
+          history: Array.isArray(data.history) ? data.history : [],
+          workouts: Array.isArray(data.workouts) ? data.workouts : [],
+        })
+      : null;
+    return (
+      <div className="rc-page">
+        {horse && <RacingFollowPrompt id={horse.id} name={horse.name} />}
+        <LoadNotice loading={loading && !data} error={error} retry={retry} />
+        <Suspense fallback={<p className="rc-muted" role="status">Loading this horse…</p>}>
+        <CommunityHorseProfile
+          view={view}
+          loading={loading && !data}
+          actions={
+            horse ? (
+              <>
+                <FollowButtons target="horse" id={horse.id} name={horse.name} />
+                <button type="button" className="btn btn-quiet ch-share" onClick={() => setSharing(true)}>Share</button>
+              </>
+            ) : undefined
+          }
+        />
+        </Suspense>
+        {sharing && horse && (
+          <HorseShareSheet
+            horse={previewFromHorse({
+              name: horse.name,
+              breed: breedLabels[horse.breed],
+              sex: horse.sex,
+              foaledYear: horse.foaled,
+              color: horse.color,
+              sire: horse.sire,
+              dam: horse.dam,
+              racingHorseId: horse.id,
+              starts: data?.stats?.starts,
+              wins: data?.stats?.wins,
+              earningsCents: data?.stats?.earnings != null ? Math.round(data.stats.earnings * 100) : null,
+            })}
+            onClose={() => setSharing(false)}
+          />
+        )}
+      </div>
+    );
+  }
   return (
     <div className="rc-page">
       {horse && <RacingFollowPrompt id={horse.id} name={horse.name} />}

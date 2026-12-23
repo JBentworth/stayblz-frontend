@@ -139,6 +139,10 @@ function nameKey(value: string): string {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+export async function loadPublicHorseWorkouts(name: string, signal?: AbortSignal): Promise<HorseWorkout[]> {
+  return loadWorkouts(name, signal);
+}
+
 async function loadWorkouts(name: string, signal?: AbortSignal): Promise<HorseWorkout[]> {
   const found: HorseWorkout[] = [];
   const seen = new Set<string>();

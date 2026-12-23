@@ -44,6 +44,13 @@ export type HorseHistoryEntry = {
   post: string;
   jockey: string;
   trainer: string;
+  raceClass?: string;
+  purse?: string;
+  claimingPrice?: string;
+  fieldSize?: number | null;
+  weight?: string;
+  odds?: string;
+  morningLine?: string;
 };
 
 export type HorseRaceStatus = "finished" | "entered" | "scratched" | "";
@@ -76,6 +83,8 @@ export type HorseHistoryRace = {
   video: HorseRaceVideo | null;
   chart: unknown;
   chartPath: string;
+  /** This horse's earnings for the race. Never filled from the race purse. */
+  earnings?: string;
 };
 
 export type HorseHistory = {
@@ -331,6 +340,13 @@ export function parseHistoryEntry(value: unknown): HorseHistoryEntry | null {
     post: postLabel(row),
     jockey: text(pick(row, ["jockey", "jockeyName", "jockey_name"])),
     trainer: text(pick(row, ["trainer", "trainerName", "trainer_name"])),
+    raceClass: text(pick(row, ["class", "raceClass", "race_class", "raceName", "race_name", "raceType", "race_type"])),
+    purse: moneyField(row, ["purse", "purseAmount", "purseUsd", "purse_usd"], ["purseCents", "purse_cents"]),
+    claimingPrice: moneyField(row, ["claimingPrice", "claiming_price", "claim"], ["claimingPriceCents", "claiming_price_cents"]),
+    fieldSize: num(pick(row, ["field", "fieldSize", "field_size", "runners"])),
+    weight: figureField(pick(row, ["weight", "weightLbs", "weight_lbs", "carriedWeight"])),
+    odds: oddsField(pick(row, ["odds", "finalOdds", "final_odds"])),
+    morningLine: oddsField(pick(row, ["morningLine", "morning_line", "mlOdds", "ml_odds", "ml"])),
   };
 }
 
@@ -385,7 +401,13 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
     video,
     chart: row.chart && typeof row.chart === "object" ? row.chart : pick(row, ["raceChart", "race_chart", "finishOrder", "finish_order", "finishingOrder", "finishing_order", "runners", "results"]) ?? null,
     chartPath: text(pick(row, ["chartPath", "chart_path"])),
+    earnings: horseRaceEarnings(row),
   };
+}
+
+/** Horse earnings only. Purse and claiming price stay on their own fields. */
+function horseRaceEarnings(row: Record<string, unknown>): string {
+  return moneyField(row, ["earnings", "earningsUsd", "earnings_usd", "horseEarnings", "horse_earnings"], ["earningsCents", "earnings_cents"]);
 }
 
 function list(value: unknown): unknown[] {
@@ -419,6 +441,13 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
           post: "",
           jockey: openEntered.jockey,
           trainer: openEntered.trainer,
+          raceClass: openEntered.raceClass || openEntered.raceType,
+          purse: openEntered.purse,
+          claimingPrice: openEntered.claimingPrice,
+          fieldSize: openEntered.field,
+          weight: "",
+          odds: openEntered.odds,
+          morningLine: "",
         }
       : null);
   const upcoming = upcomingCandidate && !finished.has(raceIdentity(upcomingCandidate)) ? upcomingCandidate : null;
