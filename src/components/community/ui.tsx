@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { CatalogEntry } from "../auction/CatalogEntry";
@@ -675,6 +675,158 @@ function Comments({ postId, onCount }: { postId: string; onCount: (n: number) =>
 
 type Pending = { key: string; file: File; preview: string; id?: string; error?: string };
 
+export type ComposerHorse = {
+  id: string;
+  name: string;
+  sire?: string;
+  dam?: string;
+  damSire?: string | null;
+  breed?: string;
+  sex?: string;
+  foaledYear?: number | null;
+  color?: string;
+  location?: string;
+  description?: string;
+  trainer?: string;
+  status?: string;
+};
+
+function horseDraftFacts(horse: ComposerHorse) {
+  return {
+    sire: horse.sire,
+    dam: horse.dam,
+    damSire: horse.damSire ?? undefined,
+    breed: horse.breed,
+    sex: horse.sex,
+    foaledYear: horse.foaledYear,
+    color: horse.color,
+    location: horse.location,
+    description: horse.description,
+    trainer: horse.trainer,
+    status: horse.status,
+  };
+}
+
+/** Glass horse list for the Feed composer. Portaled so feed cards cannot cover the options. */
+function HorseTagPicker({
+  horses,
+  horseId,
+  onPick,
+}: {
+  horses: ComposerHorse[];
+  horseId: string;
+  onPick: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [box, setBox] = useState<{ top: number; left: number; width: number } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLUListElement>(null);
+  const tagged = horses.find((horse) => horse.id === horseId) ?? null;
+
+  useLayoutEffect(() => {
+    if (!open || !root.current) {
+      setBox(null);
+      return;
+    }
+    const place = () => {
+      const trigger = root.current?.getBoundingClientRect();
+      if (!trigger) return;
+      const width = Math.min(280, Math.max(180, window.innerWidth - 32));
+      let left = trigger.left;
+      if (left + width > window.innerWidth - 16) left = Math.max(16, window.innerWidth - 16 - width);
+      const estimated = Math.min(280, 56 + horses.length * 44);
+      const below = trigger.bottom + 6;
+      const top = below + estimated > window.innerHeight - 12 && trigger.top > estimated ? trigger.top - estimated - 6 : below;
+      setBox({ top, left, width });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, horses.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (root.current?.contains(target) || menu.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="cm-tool cm-tool-select" ref={root}>
+      <Icon.Horse />
+      <button
+        type="button"
+        className="cm-horse-pick"
+        aria-label="Tag one of your horses"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {tagged?.name || "Tag a horse"}
+      </button>
+      {open && box
+        ? createPortal(
+            <ul
+              ref={menu}
+              className="cm-horse-menu gx-glass is-portal"
+              role="listbox"
+              aria-label="Tag one of your horses"
+              style={{ top: box.top, left: box.left, width: box.width }}
+            >
+              <li>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={!horseId}
+                  onClick={() => {
+                    onPick("");
+                    setOpen(false);
+                  }}
+                >
+                  Tag a horse
+                </button>
+              </li>
+              {horses.map((horse) => (
+                <li key={horse.id}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={horse.id === horseId}
+                    onClick={() => {
+                      onPick(horse.id);
+                      setOpen(false);
+                    }}
+                  >
+                    {horse.name}
+                  </button>
+                </li>
+              ))}
+            </ul>,
+            document.body,
+          )
+        : null}
+    </div>
+  );
+}
+
 export function Composer({
   me,
   horses,
@@ -683,7 +835,7 @@ export function Composer({
   onPosted,
 }: {
   me: { id: string; name: string };
-  horses: { id: string; name: string; sire?: string; dam?: string }[];
+  horses: ComposerHorse[];
   isStaff?: boolean;
   presetHorseId?: string;
   onPosted: (post: Post) => void;
@@ -695,19 +847,9 @@ export function Composer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
-  const [horseMenu, setHorseMenu] = useState(false);
   const [draftResult, setDraftResult] = useState<AiResult | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const horsePick = useRef<HTMLDivElement>(null);
   const tagged = horses.find((horse) => horse.id === horseId) ?? null;
-  useEffect(() => {
-    if (!horseMenu) return;
-    const close = (event: PointerEvent) => {
-      if (!horsePick.current?.contains(event.target as Node)) setHorseMenu(false);
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [horseMenu]);
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.preview)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function addFiles(files: FileList | null) {
@@ -801,9 +943,8 @@ export function Composer({
           loadingLabel="Drafting update…"
           kind="syndicate"
           horse={tagged.name}
-          sire={tagged.sire}
-          dam={tagged.dam}
           horseId={tagged.id}
+          facts={horseDraftFacts(tagged)}
           max={2000}
           disabled={busy}
           onDraft={(text) => {
@@ -825,35 +966,14 @@ export function Composer({
             </button>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
             {horses.length > 0 && !presetHorseId && (
-              <div className="cm-tool cm-tool-select" ref={horsePick}>
-                <Icon.Horse />
-                <button
-                  type="button"
-                  className="cm-horse-pick"
-                  aria-label="Tag one of your horses"
-                  aria-haspopup="listbox"
-                  aria-expanded={horseMenu}
-                  onClick={() => setHorseMenu((value) => !value)}
-                >
-                  {tagged?.name || "Tag a horse"}
-                </button>
-                {horseMenu ? (
-                  <ul className="cm-horse-menu gx-glass" role="listbox" aria-label="Tag one of your horses">
-                    <li>
-                      <button type="button" role="option" aria-selected={!horseId} onClick={() => { setHorseId(""); setHorseMenu(false); setDraftResult(null); }}>
-                        Tag a horse
-                      </button>
-                    </li>
-                    {horses.map((h) => (
-                      <li key={h.id}>
-                        <button type="button" role="option" aria-selected={h.id === horseId} onClick={() => { setHorseId(h.id); setHorseMenu(false); }}>
-                          {h.name}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
+              <HorseTagPicker
+                horses={horses}
+                horseId={horseId}
+                onPick={(id) => {
+                  setHorseId(id);
+                  if (!id) setDraftResult(null);
+                }}
+              />
             )}
             {isStaff && (
               <button

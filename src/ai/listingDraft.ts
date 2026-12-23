@@ -1,3 +1,4 @@
+import { zoneParts } from "../appTime";
 import {
   MISSING_WORKFLOW_COPY,
   UNCONFIGURED_COPY,
@@ -16,23 +17,111 @@ export const LISTING_DRAFT_FAILED_COPY = "Stayblz AI could not draft this. Nothi
 
 export type ListingDraftKind = "listing" | "syndicate";
 
-export type ListingDraftRequest = {
-  horse: string;
+/** Facts `/api/ai/listing` reads through `enteredListingFacts` and nearby aliases. */
+export type ListingDraftFacts = {
   sire?: string;
   dam?: string;
+  damSire?: string;
+  sex?: string;
+  gender?: string;
+  breed?: string;
+  foaledYear?: number | string | null;
+  year?: number | string | null;
+  age?: number | string | null;
+  color?: string;
+  location?: string;
+  description?: string;
+  price?: number | string | null;
+  trainer?: string;
+  status?: string;
+  type?: string;
+  category?: string;
+  discipline?: string;
+  notes?: string;
+  height?: string;
+  heightIn?: number | string | null;
+};
+
+export type ListingDraftRequest = ListingDraftFacts & {
+  horse: string;
   horseId?: string;
   kind: ListingDraftKind;
 };
 
-export function listingDraftBody(input: ListingDraftRequest): Record<string, string> {
-  const body: Record<string, string> = {
-    horse: input.horse.trim(),
-    sire: (input.sire ?? "").trim(),
-    dam: (input.dam ?? "").trim(),
+export type ListingDraftPayload = Record<string, string | number>;
+
+function whole(value: unknown): number | null {
+  if (typeof value === "number" && Number.isInteger(value)) return value;
+  if (typeof value === "string" && /^-?\d+$/.test(value.trim())) return Number(value.trim());
+  return null;
+}
+
+function putText(body: ListingDraftPayload, key: string, value: unknown) {
+  const text = String(value ?? "").trim();
+  if (text) body[key] = text;
+}
+
+function putNumber(body: ListingDraftPayload, key: string, value: unknown) {
+  const next = whole(value);
+  if (next != null) body[key] = next;
+}
+
+/** Marketplace age is whole years. `/api/ai/listing` only keeps foaledYear when it is an integer. */
+export function foaledYearFromAge(age: number | string | null | undefined, nowYear = zoneParts().year): number | null {
+  const years = whole(age);
+  if (years == null || years < 0 || years > 50) return null;
+  return nowYear - years;
+}
+
+function listingPrice(value: unknown): number | string | null {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) return Math.round(value);
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  const digits = raw.replace(/[^\d.]/g, "");
+  const amount = Number(digits);
+  if (Number.isFinite(amount) && amount > 0) return Math.round(amount);
+  return raw;
+}
+
+/**
+ * Body for `POST /api/ai/listing`. Sends every populated horse fact the writer reads:
+ * name, sire, dam, sex, breed, foaledYear, color, location, description, price, trainer, status,
+ * plus Marketplace category, discipline, notes, and height when those were filled in.
+ */
+export function listingDraftBody(input: ListingDraftRequest): ListingDraftPayload {
+  const horse = input.horse.trim();
+  const body: ListingDraftPayload = {
+    horse,
+    name: horse,
+    horseName: horse,
     kind: input.kind,
   };
-  const horseId = (input.horseId ?? "").trim();
-  if (horseId) body.horseId = horseId;
+  putText(body, "horseId", input.horseId);
+  putText(body, "sire", input.sire);
+  putText(body, "dam", input.dam);
+  putText(body, "damSire", input.damSire);
+  putText(body, "sex", input.sex || input.gender);
+  putText(body, "gender", input.gender || input.sex);
+  putText(body, "breed", input.breed);
+  putText(body, "color", input.color);
+  putText(body, "location", input.location);
+  putText(body, "description", input.description);
+  putText(body, "trainer", input.trainer);
+  putText(body, "status", input.status);
+  putText(body, "type", input.type || input.category);
+  putText(body, "category", input.category || input.type);
+  putText(body, "discipline", input.discipline);
+  putText(body, "notes", input.notes);
+  putText(body, "height", input.height);
+  putNumber(body, "heightIn", input.heightIn);
+  putNumber(body, "age", input.age);
+  const foaledYear = whole(input.foaledYear) ?? whole(input.year) ?? foaledYearFromAge(input.age);
+  if (foaledYear != null) {
+    body.foaledYear = foaledYear;
+    body.year = foaledYear;
+  }
+  const price = listingPrice(input.price);
+  if (price != null) body.price = price;
   return body;
 }
 

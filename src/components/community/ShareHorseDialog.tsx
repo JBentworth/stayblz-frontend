@@ -94,9 +94,20 @@ export default function ShareHorseDialog({
                 loadingLabel="Drafting update…"
                 kind="syndicate"
                 horse={horse.name}
-                sire={horse.sire}
-                dam={horse.dam}
                 horseId={horse.id}
+                facts={{
+                  sire: horse.sire,
+                  dam: horse.dam,
+                  damSire: horse.damSire ?? undefined,
+                  breed: horse.breed,
+                  sex: horse.sex,
+                  foaledYear: horse.foaledYear,
+                  color: horse.color,
+                  location: horse.location,
+                  description: horse.description,
+                  trainer: horse.trainer,
+                  status: horse.status,
+                }}
                 max={2000}
                 disabled={busy}
                 onDraft={(text) => setBody(text)}

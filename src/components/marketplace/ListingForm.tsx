@@ -14,6 +14,8 @@ import {
   HEIGHTS,
   PRICE_MAX,
   TYPES,
+  formatHands,
+  labelOf,
   type Listing,
   type ListingInput,
 } from "./options";
@@ -25,6 +27,7 @@ import { ageFromYear, matchChoice, sexCode, yearFrom } from "../../horses/public
 import { usePublicHorseLookup } from "../../horses/usePublicHorseLookup";
 import { SEX_LABELS, type HorseSex } from "../community/api";
 import { ListingDraftMeta } from "../../ai/ListingDraft";
+import { foaledYearFromAge } from "../../ai/listingDraft";
 import type { AiResult } from "../../ai/contract";
 import ListingSelect from "./ListingSelect";
 import CatalogEnhance from "./CatalogEnhance";
@@ -760,9 +763,28 @@ export default function ListingForm({
             </label>
             <CatalogEnhance
               horse={fields.name}
-              sire={catalog.pedigree.sire || lookup.found?.profile.fields.sire}
-              dam={catalog.pedigree.dam || lookup.found?.profile.fields.dam}
               horseId={catalog.horseId}
+              facts={{
+                sire: catalog.pedigree.sire || lookup.found?.profile.fields.sire,
+                dam: catalog.pedigree.dam || lookup.found?.profile.fields.dam,
+                damSire: catalog.pedigree.damSire || lookup.found?.profile.fields.damSire,
+                trainer: lookup.found?.profile.fields.trainer,
+                sex: fields.gender ? labelOf(GENDERS, fields.gender) : "",
+                gender: fields.gender,
+                breed: fields.breed ? labelOf(BREEDS, fields.breed) : "",
+                age: fields.age,
+                foaledYear: foaledYearFromAge(fields.age),
+                color: fields.color ? labelOf(COLORS, fields.color) : "",
+                location: fields.location,
+                description: fields.description,
+                notes: fields.description,
+                price: digits(fields.price) ? Number(digits(fields.price)) : "",
+                type: fields.type ? labelOf(TYPES, fields.type) : "",
+                category: fields.type ? labelOf(TYPES, fields.type) : "",
+                discipline: fields.discipline ? labelOf(DISCIPLINES, fields.discipline) : "",
+                heightIn: fields.heightIn,
+                height: fields.heightIn ? formatHands(Number(fields.heightIn)) : "",
+              }}
               max={DESCRIPTION_MAX}
               disabled={busy || media.loading}
               onDraft={(text) => set("description")(text)}
