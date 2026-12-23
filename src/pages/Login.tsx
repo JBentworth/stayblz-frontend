@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "../components/auth/AuthLayout";
 import AuthForm from "../components/auth/AuthForm";
+import Brand from "../components/Brand";
 import { allowedDestination } from "../authDestination";
 import { googleProblemText } from "../components/auth/providers";
 import { attributionSearch } from "../share/links";
@@ -35,25 +36,49 @@ export default function Login() {
     const search = params.toString();
     navigate({ pathname: location.pathname, search: search ? `?${search}` : "" }, { replace: true, state: location.state });
   }, [googleProblem, location.pathname, location.search, location.state, navigate]);
+  const [showHero, setShowHero] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 881px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 881px)");
+    const sync = () => setShowHero(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   return (
     <AuthLayout>
-      <AuthForm
-        mode={mode}
-        destination={destination}
-        intent={intent}
-        googleProblem={googleProblem}
-        firstNotice={state?.passwordChanged === true ? "Password changed. Log in with your new one." : ""}
-        onModeChange={(next) => {
-          const kept = new URLSearchParams(attributionSearch(location.search));
-          if (allowedDestination(destination) && destination !== "/dashboard") kept.set("returnTo", destination);
-          const search = kept.toString();
-          navigate(
-            { pathname: next === "signup" ? "/signup" : "/login", search: search ? `?${search}` : "" },
-            { replace: true, state: { destination, intent } },
-          );
-        }}
-      />
+      <div className="au-split gx-glass">
+        <aside className="au-visual" aria-hidden="true">
+          {showHero ? <img src="/images/racing-editorial.jpg" alt="" fetchPriority="high" /> : null}
+          <div className="au-visual-copy">
+            <Brand />
+            <p>
+              Know the horse.
+              <br />
+              Read the race.
+            </p>
+            <small>THE RACING LEDGER</small>
+          </div>
+        </aside>
+        <div className="au-panel">
+          <AuthForm
+            mode={mode}
+            destination={destination}
+            intent={intent}
+            googleProblem={googleProblem}
+            firstNotice={state?.passwordChanged === true ? "Password changed. Log in with your new one." : ""}
+            onModeChange={(next) => {
+              const kept = new URLSearchParams(attributionSearch(location.search));
+              if (allowedDestination(destination) && destination !== "/dashboard") kept.set("returnTo", destination);
+              const search = kept.toString();
+              navigate(
+                { pathname: next === "signup" ? "/signup" : "/login", search: search ? `?${search}` : "" },
+                { replace: true, state: { destination, intent } },
+              );
+            }}
+          />
+        </div>
+      </div>
     </AuthLayout>
   );
 }

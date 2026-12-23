@@ -46,8 +46,8 @@ for (const width of WIDTHS) {
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await page.waitForTimeout(120);
         const gap = await page.locator(".gx-tabbar").evaluate((el) => Math.round(window.innerHeight - el.getBoundingClientRect().bottom));
-        // On the bottom edge since 2026-12-22 (design/frame.css): nothing of the page shows below it.
-        expect(gap, `${path}: tab bar should sit at the bottom of the screen`).toBe(0);
+        expect(gap, `${path}: tab bar should sit at the bottom of the screen`).toBeGreaterThanOrEqual(8);
+        expect(gap, `${path}: tab bar should sit at the bottom of the screen`).toBeLessThanOrEqual(14);
       }
     }
   });

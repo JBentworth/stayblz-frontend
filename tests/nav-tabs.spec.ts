@@ -28,8 +28,8 @@ test("the phone bar starts with Overview, Feeds, Market, Chat, and Menu", async 
     expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
   }
   const gap = await bar.evaluate((el) => Math.round(window.innerHeight - el.getBoundingClientRect().bottom));
-  // Since 2026-12-22 the bar sits on the bottom edge (design/frame.css), the home-indicator strip inside it.
-  expect(gap).toBe(0);
+  expect(gap).toBeGreaterThanOrEqual(8);
+  expect(gap).toBeLessThanOrEqual(10);
   const reserved = await page.locator(".gx-main").evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
   const barBox = await bar.boundingBox();
   expect(reserved).toBeGreaterThanOrEqual(Math.round((barBox?.height ?? 66) + gap));

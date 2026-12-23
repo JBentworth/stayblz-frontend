@@ -1,17 +1,17 @@
 /* ————— Stayblz shared tokens (older pages, dialogs, status screens) —————
    The site look is the glass theme (`--gx-*` in components/layout-glass.css). These older token
    names are kept so existing pages keep working, but their values now follow the glass palette:
-   since 2026-12-22 the second-edition palette of design/tokens.css (flat greys, turf green). The names say
+   light = cool slate + white + emerald; dark = deep forest + mint (2026-11-18). The names say
    "gold" for history only: they mean "accent". New work uses `--gx-*` directly. */
 
 :root {
   /* Bumps the hashed CSS filename so a stale immutable CDN copy is not reused. */
   --stayblz-asset-rev: 3;
   /* shared */
-  --gold: #62cfa0;
-  --gold-bright: #7bdcb2;
-  --gold-dim: #3e9a74;
-  --on-accent: #06231a;
+  --gold: #5fe3a9;
+  --gold-bright: #8af0c4;
+  --gold-dim: #3fae80;
+  --on-accent: #062016;
   --turf: #2e8560;
   --turf-deep: #1e6b48;
   --radius: 12px;
@@ -23,82 +23,82 @@
   font-family: 'Archivo', system-ui, -apple-system, sans-serif;
 
   /* dark (default) */
-  --bg: #0e1513;
-  --bg-glow-a: transparent;
-  --bg-glow-b: transparent;
-  --surface: #141d1a;
-  --surface-b: #121a17;
-  --surface-2: #1a2521;
-  --surface-3: #1f2c27;
-  --line: #26332e;
-  --line-soft: #1d2924;
-  --ink: #edf2ef;
-  --ink-soft: #c5d0ca;
-  --ink-faint: #97a69f;
-  --gold-ink: #62cfa0;          /* accent used as text */
-  --gold-tint: rgba(98, 207, 160, 0.14);
-  --gold-tint-soft: rgba(98, 207, 160, 0.07);
-  --input-bg: #101815;
-  --input-placeholder: #7d8c86;
-  --danger: #ff9a92;
-  --danger-tint: rgba(255, 154, 146, 0.12);
-  --danger-line: rgba(255, 154, 146, 0.45);
-  --danger-ink: #ffb4ad;
-  --amber: #eabf62;
-  --green-ink: #62cfa0;
-  --green-tint: rgba(98, 207, 160, 0.14);
-  --green-line: rgba(98, 207, 160, 0.4);
-  --bar-track: #1a2521;
+  --bg: #08170f;
+  --bg-glow-a: rgba(95, 227, 169, 0.05);
+  --bg-glow-b: rgba(67, 198, 192, 0.06);
+  --surface: #0e2418;
+  --surface-b: #0b1f14;
+  --surface-2: #13301f;
+  --surface-3: #193a27;
+  --line: #24453a;
+  --line-soft: #1a3627;
+  --ink: #ecf5ef;
+  --ink-soft: #a9c2b4;
+  --ink-faint: #7a9686;
+  --gold-ink: #7deab9;          /* accent used as text */
+  --gold-tint: rgba(95, 227, 169, 0.14);
+  --gold-tint-soft: rgba(95, 227, 169, 0.07);
+  --input-bg: #0a1d13;
+  --input-placeholder: #6d8a7a;
+  --danger: #fb7185;
+  --danger-tint: rgba(251, 113, 133, 0.12);
+  --danger-line: rgba(251, 113, 133, 0.45);
+  --danger-ink: #fda4af;
+  --amber: #f2c94c;
+  --green-ink: #7deab9;
+  --green-tint: rgba(95, 227, 169, 0.14);
+  --green-line: rgba(95, 227, 169, 0.4);
+  --bar-track: #0a1d13;
   --shadow: 0 1px 2px rgba(0, 12, 6, 0.4);
   --shadow-pop: 0 14px 40px -16px rgba(0, 12, 6, 0.75);
   --scrim: rgba(2, 10, 6, 0.62);
-  --selection: rgba(98, 207, 160, 0.28);
-  --grid-line: transparent;
-  --gx-line: #26332e;
-  --gx-ink: #edf2ef;
-  --gx-surface-2: #1a2521;
+  --selection: rgba(95, 227, 169, 0.28);
+  --grid-line: rgba(220, 255, 235, 0.035);
+  --gx-line: rgba(200, 255, 225, 0.14);
+  --gx-ink: #ecf5ef;
+  --gx-surface-2: rgba(220, 255, 235, 0.06);
 }
 
 :root[data-theme='light'] {
   /* Deep enough for white text on it (about 5:1). */
-  --gold: #0b6b4d;
-  --gold-bright: #0d7f5c;
-  --gold-dim: #8cc4ae;
+  --gold: #0a7f5e;
+  --gold-bright: #0d9f74;
+  --gold-dim: #6fcfae;
   --on-accent: #ffffff;
-  --bg: #f4f6f5;
-  --bg-glow-a: transparent;
-  --bg-glow-b: transparent;
+  --bg: #eef2f9;
+  --bg-glow-a: rgba(255, 255, 255, 0.7);
+  --bg-glow-b: rgba(13, 159, 116, 0.06);
   --surface: #ffffff;
-  --surface-b: #f8faf9;
-  --surface-2: #eef1ef;
-  --surface-3: #e4e9e6;
-  --line: #dde2df;
-  --line-soft: #e8ece9;
-  --ink: #12181a;
-  --ink-soft: #3a4544;
-  --ink-faint: #5b6765;
-  --gold-ink: #0b6b4d;
-  --gold-tint: rgba(11, 107, 77, 0.1);
-  --gold-tint-soft: rgba(11, 107, 77, 0.05);
+  --surface-b: #f7f9fc;
+  --surface-2: #eef2f7;
+  --surface-3: #e2e8f0;
+  --line: #dbe2ec;
+  --line-soft: #e8edf4;
+  --ink: #0b1324;
+  --ink-soft: #475569;
+  --ink-faint: #8391a7;
+  --gold-ink: #0b7d5c;
+  --gold-tint: rgba(13, 159, 116, 0.12);
+  --gold-tint-soft: rgba(13, 159, 116, 0.06);
   --input-bg: #ffffff;
-  --input-placeholder: #7a8582;
-  --danger: #b3261e;
-  --danger-tint: rgba(179, 38, 30, 0.08);
-  --danger-line: rgba(179, 38, 30, 0.35);
-  --danger-ink: #8f1d17;
-  --amber: #8a5a00;
-  --green-ink: #0b6b4d;
-  --green-tint: rgba(11, 107, 77, 0.1);
-  --green-line: rgba(11, 107, 77, 0.4);
-  --bar-track: #e4e9e6;
+  --input-placeholder: #94a3b8;
+  --danger: #e11d48;
+  --danger-tint: rgba(225, 29, 72, 0.08);
+  --danger-line: rgba(225, 29, 72, 0.35);
+  --danger-ink: #be123c;
+  --amber: #b45309;
+  --green-ink: #0b7d5c;
+  --green-tint: rgba(13, 159, 116, 0.12);
+  --green-line: rgba(13, 159, 116, 0.4);
+  --bar-track: #e2e8f0;
   --shadow: 0 1px 2px rgba(30, 41, 59, 0.08);
   --shadow-pop: 0 10px 30px -12px rgba(30, 41, 59, 0.25);
   --scrim: rgba(15, 23, 42, 0.42);
-  --selection: rgba(11, 107, 77, 0.2);
-  --grid-line: transparent;
-  --gx-line: #dde2df;
-  --gx-ink: #12181a;
-  --gx-surface-2: #eef1ef;
+  --selection: rgba(13, 159, 116, 0.22);
+  --grid-line: rgba(15, 23, 42, 0.04);
+  --gx-line: rgba(15, 23, 42, 0.12);
+  --gx-ink: #0b1324;
+  --gx-surface-2: rgba(15, 23, 42, 0.04);
 }
 
 * { box-sizing: border-box; }
@@ -125,13 +125,18 @@ html:has(.lc-hip-page.is-readable) #root {
   height: auto;
 }
 /* Same colour as the splash, so the home-indicator strip is never the browser's white. */
-html { background-color: #0e1513; font-size: 106.25%; }
-html[data-theme="light"] { background-color: #f4f6f5; }
+html { background-color: #08170f; font-size: 106.25%; }
+html[data-theme="light"] { background-color: #eef2f9; }
 
 body {
   margin: 0;
   color: var(--ink);
-  background: var(--bg);
+  background:
+    radial-gradient(1100px 500px at 85% -10%, var(--bg-glow-a), transparent 60%),
+    radial-gradient(900px 600px at -10% 110%, var(--bg-glow-b), transparent 55%),
+    repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 48px),
+    var(--bg);
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;

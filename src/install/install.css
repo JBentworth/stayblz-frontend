@@ -51,6 +51,7 @@
 }
 .ig-steps {
   display: grid;
+  gap: 10px;
   margin: 14px 0 0;
   padding: 0;
   list-style: none;
@@ -60,8 +61,10 @@
   grid-template-columns: 28px 1fr;
   gap: 12px;
   align-items: start;
-  padding: 14px 0;
-  border-top: 1px solid var(--gx-border);
+  padding: 12px 14px;
+  border: 1px solid var(--gx-border);
+  border-radius: var(--gx-radius-sm);
+  background: var(--gx-field);
   color: var(--gx-text);
   font-size: 15px;
   line-height: 1.6;

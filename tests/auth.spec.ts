@@ -219,13 +219,13 @@ test("confirmation layout stays readable across phone, tablet and wide desktop",
     await expect(page.getByRole("link", { name: "Continue to Stayblz" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const card = await page.locator(".au-solo").boundingBox();
-    if (width >= 1024) expect(card!.width).toBeGreaterThan(340); // the form column beside the silks wall
+    if (width >= 1024) expect(card!.width).toBeGreaterThan(400);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: "test-results/confirmation-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 375, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+  expect(await page.locator(".au-emblem").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   await page.screenshot({ path: "test-results/confirmation-mobile.png", fullPage: true });
 });
 test("a new account's verified page leads to Finish your profile, which saves country and role", async ({ page }) => {
@@ -755,7 +755,7 @@ test("the password box stays readable while typing, even after a public page loa
     return { background: style.backgroundColor, color: style.color };
   });
   expect(look.background).not.toBe("rgb(27, 48, 35)"); // the retired dark-green focus colour
-  expect(look.color).toBe("rgb(18, 24, 26)");
+  expect(look.color).toBe("rgb(11, 19, 36)");
 });
 
 test("sign-up rejects a fake name immediately and does not send the account request", async ({ page }) => {

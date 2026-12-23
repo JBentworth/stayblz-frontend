@@ -19,8 +19,6 @@ type Props = {
   busy: boolean;
   search: string;
   onBusy: (busy: boolean) => void;
-  /** True while Google's "add your name and agreement" form is open, so the email form can step aside. */
-  onFinishing: (open: boolean) => void;
   onError: (message: string) => void;
   onSignedIn: (user: User, token?: string) => void;
 };
@@ -37,10 +35,10 @@ function FaceMark() {
 }
 
 /**
- * Google and device passkeys, under the email form. Hidden until the API says that option is on.
+ * Google and device passkeys above the email form. Hidden until the API says that option is on.
  * A browser without passkeys gets a short note instead of a button that can't work.
  */
-export default function OtherSignIn({ mode, remember, agreed, firstName, lastName, busy, search, onBusy, onFinishing, onError, onSignedIn }: Props) {
+export default function OtherSignIn({ mode, remember, agreed, firstName, lastName, busy, search, onBusy, onError, onSignedIn }: Props) {
   const [theme] = useTheme();
   const [google, setGoogle] = useState(false);
   const [clientId, setClientId] = useState("");
@@ -58,11 +56,6 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
   const latest = useRef({ mode, remember, agreed, firstName, lastName, search });
   latest.current = { mode, remember, agreed, firstName, lastName, search };
   const label = deviceSignInLabel();
-  const finishing = finish !== null;
-  useEffect(() => {
-    onFinishing(finishing);
-    return () => onFinishing(false);
-  }, [finishing, onFinishing]);
 
   useEffect(() => {
     let live = true;
@@ -242,7 +235,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
 
   return (
     <div className="au-alt">
-      {!finish && <p className="au-or">or</p>}
+      <p className="au-alt-kicker">Other ways</p>
       {google && !finish && <div className="au-google-slot" ref={googleSlot} />}
       {googleProblem ? <p className="au-alt-note" role="alert">{googleProblem}</p> : null}
       {finish && (
@@ -313,22 +306,20 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
           <button className="au-submit" type="submit" disabled={held}>
             {busy ? "Creating your account…" : "Create account"}
           </button>
-          <button type="button" className="au-back" onClick={() => setFinish(null)} disabled={held}>
-            Use email and password instead
-          </button>
         </form>
       )}
-      {showPasskey && !finish && support === "ready" && (
+      {showPasskey && support === "ready" && (
         <button type="button" className="au-passkey" onClick={() => void startPasskey()} disabled={held}>
           <FaceMark />
           {pending === "passkey" ? "Waiting for this device…" : label}
         </button>
       )}
-      {showPasskey && !finish && support === "none" && (
+      {showPasskey && support === "none" && (
         <p className="au-alt-note" role="note">
           This browser can't use Face ID, a fingerprint, or a device passkey.
         </p>
       )}
+      <p className="au-or">or</p>
     </div>
   );
 }

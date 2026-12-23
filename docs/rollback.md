@@ -1,5 +1,9 @@
 # Rollback
 
+## Frosted-glass look restored
+
+Added 2026-12-23 on top of main `6c81bbe11f2b86fd06ca09aef0e9353fe8eb34a6`. The v0.42 flat white and dark-green redesign is rolled back to the pre-v0.42 frosted-glass appearance. Later marketplace, Feed cue, auction, and upcoming-entry search work stays. Bundled v0.42 bug fixes stay: capitals-only file renames, Google/passkey name checks, password Show and live rules, signed-out `/stables` styles, and the 320px public header. There is no frontend schema. To take it down, revert this pull request. Main before this update is `6c81bbe11f2b86fd06ca09aef0e9353fe8eb34a6`.
+
 ## Feed and share AI drafts keep the typed cue
 
 Added 2026-12-23 on top of main `347bb405aae3fb2c42e829bbe4821b049c75ea5f`, then merged with main `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`, `7ff1af806f8a4872e9c641c255432e6991bea905`, `1ca997191da44a1a0038420fd66626e6d72a7a59`, and `da34818b792557a97a34069367dabd412e30c375`. Feed **Draft update with Stayblz AI** and Share horse send the typed update or caption as `notes` on `POST /api/ai/listing`. Blank cues are omitted. Marketplace **1-Click Enhance with Stayblz AI** still sends the listing description as `notes`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `da34818b792557a97a34069367dabd412e30c375`.

@@ -795,7 +795,7 @@ function LayoutFrame() {
             <Brand />
           </span>
           <span className="gx-brand-text">
-            STAYBLZ
+            STAYBLZ<small>THE RACING LEDGER</small>
           </span>
           <em className="gx-version" title={VERSION_TITLE}>
             {VERSION_LABEL}
@@ -994,7 +994,7 @@ function LayoutFrame() {
       {open && (
         <Modal label="Navigation" className="modal-drawer gx-drawer-modal" onClose={closeMenu}>
           <div className="gx-drawer" data-theme={isDark ? "dark" : "light"}>
-            <DialogHead title="Menu" onClose={closeMenu} closeLabel="Close menu" />
+            <DialogHead title="Menu" kicker="Stayblz" onClose={closeMenu} closeLabel="Close menu" />
             <Link to="/account" className="gx-drawer-account" onClick={closeMenu}>
               <span className="gx-avatar"><AvatarFace id={user?.id}>{initialsOf(user?.displayName)}</AvatarFace></span>
               <span className="gx-account-text">

@@ -4,7 +4,6 @@ import { useAuth } from "../auth";
 import { api } from "../api";
 import { isInvalidPersonName, personNameApiMessage, validateRealPersonName } from "../realPersonName";
 import AuthLayout from "../components/auth/AuthLayout";
-import NameTag from "../components/auth/NameTag";
 import CommunityRoleFields from "../components/account/CommunityRoleFields";
 import { countries } from "../components/landing/countries";
 import InstallGuide, { AppGlyph } from "../install/InstallGuide";
@@ -86,8 +85,7 @@ function WelcomeSteps() {
 
   return (
     <AuthLayout>
-      <NameTag name={first || null} />
-      <section className="au-solo is-wide" aria-labelledby="welcome-title">
+      <section className="au-solo is-wide gx-glass" aria-labelledby="welcome-title">
         <span className="au-step">Step {step} of 2</span>
         {step === 1 ? (
           <>
@@ -180,12 +178,6 @@ function WelcomeSteps() {
   );
 }
 
-const BellGlyph = () => (
-  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16ZM10 21h4" />
-  </svg>
-);
-
 /** Step 2: the app and notifications on this device. Each card says when it's done. */
 function DeviceStep({ onDone }: { onDone: () => void }) {
   const { installed, platform } = useInstall();
@@ -214,7 +206,7 @@ function DeviceStep({ onDone }: { onDone: () => void }) {
         </button>
         <button type="button" className={`wl-card${notifyDone ? " is-done" : ""}`} onClick={() => setNotifyOpen(true)}>
           <span className="wl-card-icon" aria-hidden="true">
-            {notifyDone ? "✓" : <BellGlyph />}
+            {notifyDone ? "✓" : "🔔"}
           </span>
           <span>
             <strong>{notifyDone ? "Notifications are on" : "Turn on notifications"}</strong>
