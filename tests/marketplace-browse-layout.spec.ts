@@ -174,7 +174,7 @@ async function assertCardLayout(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 
   for (const name of ["Foal In Utero", "Go Marfa Go (Wyoming Bred)", "Night Time ($700k+ LTE)"]) {
-    const card = page.getByRole("article", { name: new RegExp(name.replace(/[()$+]/g, "\\$&")) });
+    const card = page.getByRole("article", { name });
     await expect(card.getByText("Your listing")).toBeVisible();
     await expect(card.getByRole("button", { name: /Share .* to Facebook/ })).toBeVisible();
     const boxes = await card.evaluate((article) => {
