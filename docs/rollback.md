@@ -2,7 +2,7 @@
 
 ## Horse editor AI Fill
 
-Added 2026-12-23. The Add Horse and edit Details tab shows **AI Fill ($0.10)** only when `/api/features` sends `horseAiFill` true. A missing key hides the panel. Leave the flag off to keep the earlier form. The lookup uses the existing `horse_web_lookup` Stayblz price and consent sheet. There is no frontend schema. To take it down, leave `horseAiFill` off or revert this pull request.
+Updated 2026-12-23. The Add Horse and edit header shows **AI Fill** only when `/api/features` sends `horseAiFill` true. A missing key hides the button. Leave the flag off to keep the earlier form. The lookup uses the existing `horse_web_lookup` Stayblz price and consent sheet. There is no frontend schema. To take it down, leave `horseAiFill` off or revert this pull request.
 
 ## Administration Accounts search and delete
 

@@ -11,8 +11,7 @@ const STATUS_LABELS: Record<HorseStatus, string> = {
 };
 import { foalingStateCode, sexCode, yearFrom } from "./publicProfile";
 
-export const AI_FILL_PRICE_LABEL = "$0.10";
-export const AI_FILL_BUTTON = `AI Fill (${AI_FILL_PRICE_LABEL})`;
+export const AI_FILL_BUTTON = "AI Fill";
 
 export const AI_FILL_FIELD_LABEL: Record<string, string> = {
   name: "Horse name",
@@ -150,10 +149,10 @@ function statusCode(value: string): HorseStatus | "" {
 function readProfile(body: Record<string, unknown> | null): HorseAiFillProfile {
   if (!body) return { ...EMPTY_PROFILE };
   return {
-    name: text(body.name, 80),
+    name: text(body.name ?? body.horseName, 80),
     breed: text(body.breed, 60),
     sex: text(body.sex, 24),
-    foaledYear: year(body.foaledYear ?? body.foalingYear),
+    foaledYear: year(body.foaledYear ?? body.foalingYear ?? body.foaled_year),
     color: text(body.color ?? body.colour, 40),
     sire: text(body.sire, 80),
     dam: text(body.dam, 80),
@@ -161,18 +160,38 @@ function readProfile(body: Record<string, unknown> | null): HorseAiFillProfile {
     status: text(body.status, 40),
     trainer: text(body.trainer, 80),
     location: text(body.location, 80),
-    stateBred: text(body.stateBred ?? body.foalingState ?? body.foaledIn, 40),
+    stateBred: text(body.stateBred ?? body.foalingState ?? body.foaledIn ?? body.state_bred, 40),
     inFoalTo: text(body.inFoalTo ?? body.in_foal_to, 80),
     coverDate: text(body.coverDate ?? body.cover_date, 10),
     description: text(body.description, 4000),
   };
 }
 
+function profileHasFacts(profile: HorseAiFillProfile): boolean {
+  return Boolean(
+    profile.breed ||
+      profile.sex ||
+      profile.foaledYear ||
+      profile.color ||
+      profile.dam ||
+      profile.damSire ||
+      profile.trainer ||
+      profile.location ||
+      profile.stateBred ||
+      profile.description,
+  );
+}
+
+function profileSource(root: Record<string, unknown>): Record<string, unknown> | null {
+  return record(root.profile) ?? record(root.horse) ?? record(record(root.data)?.profile) ?? record(root.data);
+}
+
 /** Read a POST /api/horses/ai-fill payload. An explicit unmatched answer stays unmatched. */
 export function parseHorseAiFill(body: unknown): HorseAiFillAnswer {
   const root = record(body) ?? {};
-  const profile = readProfile(record(root.profile));
-  const matched = root.matched === true;
+  const nested = profileSource(root);
+  const profile = readProfile(nested ?? (root.matched === false ? null : root));
+  const matched = root.matched === false ? false : root.matched === true || profileHasFacts(profile);
   return {
     matched,
     partial: root.partial === true,
@@ -184,6 +203,13 @@ export function parseHorseAiFill(body: unknown): HorseAiFillAnswer {
   };
 }
 
+export function aiFillMissingLabels(form: Pick<HorseInput, "name" | "sire" | "dam">, unregistered: boolean): string[] {
+  if (unregistered) {
+    return [!form.sire.trim() ? "Sire" : "", !form.dam.trim() ? "Dam" : ""].filter(Boolean);
+  }
+  return [!form.name.trim() ? "Horse name" : "", !form.sire.trim() ? "Sire" : ""].filter(Boolean);
+}
+
 export function aiFillReady(form: Pick<HorseInput, "name" | "sire" | "dam">, unregistered: boolean): boolean {
   if (unregistered) return Boolean(form.sire.trim() && form.dam.trim());
   return Boolean(form.name.trim() && form.sire.trim());
@@ -191,9 +217,9 @@ export function aiFillReady(form: Pick<HorseInput, "name" | "sire" | "dam">, unr
 
 export function aiFillHint(unregistered: boolean): string {
   if (unregistered) {
-    return "Enter sire + dam to AI Fill ($0.10). For unregistered horses, AI Fill pulls verified pedigree and parent details, such as breed and the dam's sire, and leaves unknown fields blank.";
+    return "Enter sire + dam to AI Fill. For unregistered horses, AI Fill pulls verified pedigree and parent details, such as breed and the dam's sire, and leaves unknown fields blank.";
   }
-  return "Enter horse name + sire to AI Fill ($0.10).";
+  return "Enter horse name + sire to AI Fill.";
 }
 
 function currentValue(form: HorseInput, field: keyof HorseInput): string {

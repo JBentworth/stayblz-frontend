@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HorseInput } from "../src/components/community/api.ts";
 import {
+  aiFillMissingLabels,
   aiFillReady,
   applyHorseAiFillWrites,
   parseHorseAiFill,
@@ -85,4 +86,28 @@ test("a matched profile fills blanks and leaves a typed colour alone", () => {
 test("an unmatched answer stays unmatched", () => {
   const answer = parseHorseAiFill({ matched: false, partial: false, profile: {}, filledFields: [], missingFields: [], sources: [], note: null });
   assert.equal(answer.matched, false);
+});
+
+test("a nested or root profile still maps verified fields", () => {
+  const nested = parseHorseAiFill({
+    matched: true,
+    profile: { breed: "Quarter Horse", sex: "mare", foaledYear: 2018, colour: "Sorrel", dam: "Cashing In" },
+  });
+  assert.equal(nested.matched, true);
+  assert.equal(nested.profile.breed, "Quarter Horse");
+  assert.equal(nested.profile.color, "Sorrel");
+  const rooted = parseHorseAiFill({
+    breed: "Quarter Horse",
+    sex: "mare",
+    foaledYear: 2018,
+    dam: "Cashing In",
+  });
+  assert.equal(rooted.matched, true);
+  assert.equal(rooted.profile.dam, "Cashing In");
+});
+
+test("missing labels name the two fields AI Fill still needs", () => {
+  assert.deepEqual(aiFillMissingLabels({ name: "", sire: "", dam: "" }, false), ["Horse name", "Sire"]);
+  assert.deepEqual(aiFillMissingLabels({ name: "Perfect Practice", sire: "", dam: "" }, false), ["Sire"]);
+  assert.deepEqual(aiFillMissingLabels({ name: "", sire: "One Famous Eagle", dam: "" }, true), ["Dam"]);
 });

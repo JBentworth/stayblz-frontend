@@ -138,7 +138,12 @@ export default function HorseEditor({
   useEffect(() => {
     // A new horse starts in the name field (autoFocus); an existing one starts on Close.
     if (horseId && !focusField) closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && void closeRefFn.current();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // AI Fill and billing sheets sit above this editor; Escape closes those first.
+      if (document.querySelector(".haf-pop, .modal-overlay")) return;
+      void closeRefFn.current();
+    };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -241,9 +246,12 @@ export default function HorseEditor({
               !id && <p className="cm-ed-sub">Start with the basics. Photos and race records come next.</p>
             )}
           </div>
-          <button ref={closeRef} type="button" className="cm-icon-btn cm-ed-close" aria-label="Close" onClick={() => void requestClose()}>
-            <Icon.Close />
-          </button>
+          <div className="cm-ed-head-actions">
+            <div id="horse-ai-fill-slot" className="cm-ed-ai-slot" />
+            <button ref={closeRef} type="button" className="cm-icon-btn cm-ed-close" aria-label="Close" onClick={() => void requestClose()}>
+              <Icon.Close />
+            </button>
+          </div>
         </header>
 
         <nav className="cm-steps" aria-label="Horse sections">
@@ -503,6 +511,16 @@ function DetailsForm({
   const breedLocked = locked || papersLocked;
   return (
     <form className="cm-ed-form" onSubmit={submit} noValidate>
+      <HorseAiFill
+        form={f}
+        locks={{ breed: breedLocked, raceData: locked }}
+        initialStatus={base.status}
+        onForm={(next) => {
+          setF(next);
+          setSaved(false);
+          setSent(false);
+        }}
+      />
       {horse?.mine ? (
         <PublicFactsFill
           horse={horse}
@@ -634,16 +652,6 @@ function DetailsForm({
             </>
           )}
         </div>
-        <HorseAiFill
-          form={f}
-          locks={{ breed: breedLocked, raceData: locked }}
-          initialStatus={base.status}
-          onForm={(next) => {
-            setF(next);
-            setSaved(false);
-            setSent(false);
-          }}
-        />
       </Section>
 
       <Section n="04" title="About" hint="Optional">
