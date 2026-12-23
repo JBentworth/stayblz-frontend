@@ -43,17 +43,25 @@ export function OlderHorses({
   codes,
   onOpen,
   foundElsewhere = false,
+  searchPending = false,
+  onStatus,
 }: {
   q: string;
   codes: IndexCode[];
   onOpen: (h: OlderHorse) => void;
   /** Upcoming-entry search already found this horse, so an older-records miss is not a missing horse. */
   foundElsewhere?: boolean;
+  /** Another horse search on this page is still running, so a miss would be a false empty state. */
+  searchPending?: boolean;
+  onStatus?: (status: { loading: boolean; hits: number }) => void;
 }) {
   const { rows, error } = useOlderHorses(q, codes);
+  useEffect(() => {
+    onStatus?.({ loading: q.trim().length >= OLDER_MIN && rows === null && !error, hits: rows?.length ?? 0 });
+  }, [error, onStatus, q, rows]);
   if (q.trim().length < OLDER_MIN) return null;
-  if (foundElsewhere && !error && (rows === null || rows.length === 0)) {
-    return rows === null ? (
+  if ((foundElsewhere || searchPending) && !error && (rows === null || rows.length === 0)) {
+    return rows === null || searchPending ? (
       <p className="sd-muted" role="status">Searching older records…</p>
     ) : (
       <p className="sd-muted" role="status">No older race-by-race history for “{q.trim()}” in Stayblz records.</p>
@@ -70,7 +78,11 @@ export function OlderHorses({
       ) : rows === null ? (
         <p className="sd-muted" role="status">Searching older records…</p>
       ) : rows.length === 0 ? (
-        <p className="sd-muted" role="status">No older US or Canada horse called “{q.trim()}”.</p>
+        searchPending ? (
+          <p className="sd-muted" role="status">Searching older records…</p>
+        ) : (
+          <p className="sd-muted" role="status">No older US or Canada horse called “{q.trim()}”.</p>
+        )
       ) : (
         <div className="cm-grid sd-grid">
           {rows.map((h) => (

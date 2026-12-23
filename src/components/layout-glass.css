@@ -1651,6 +1651,20 @@ html[data-theme="dark"] .gx-layer,
   background: var(--gx-field);
   color: var(--gx-muted);
 }
+.gx-suggest-follow.is-pending {
+  min-width: 5.75rem;
+  border-color: var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-muted);
+  cursor: progress;
+}
+.gx-suggest-follow-pending {
+  display: block;
+  width: 3.4rem;
+  height: 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gx-muted) 40%, transparent);
+}
 .gx-suggest-row .gx-suggest-text { min-width: 0; }
 .gx-suggest-row .gx-suggest-text small { overflow: visible; text-overflow: unset; white-space: normal; }
 .gx-suggest-group[aria-label="Race entries"] .gx-suggest-text small {

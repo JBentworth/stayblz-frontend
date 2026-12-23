@@ -8,7 +8,7 @@ import { followSearchHorse, searchHorseFollowState, type EntryHit } from "./quic
 export default function SearchFollowButton({ hit }: { hit: EntryHit }) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [following, setFollowing] = useState(false);
+  const [following, setFollowing] = useState<boolean | null>(user ? null : false);
   const [busy, setBusy] = useState(false);
   const followName = hit.followName || hit.name;
 
@@ -17,6 +17,7 @@ export default function SearchFollowButton({ hit }: { hit: EntryHit }) {
       setFollowing(false);
       return;
     }
+    setFollowing(null);
     const controller = new AbortController();
     void searchHorseFollowState(followName, hit.code, controller.signal).then((added) => {
       if (!controller.signal.aborted) setFollowing(added);
@@ -24,16 +25,20 @@ export default function SearchFollowButton({ hit }: { hit: EntryHit }) {
     return () => controller.abort();
   }, [user, followName, hit.code]);
 
+  const pending = following === null;
   return (
     <button
       type="button"
-      className={`gx-suggest-follow${following ? " is-following" : ""}`}
-      disabled={busy || following}
+      className={`gx-suggest-follow${following ? " is-following" : ""}${pending ? " is-pending" : ""}`}
+      disabled={busy || pending || following === true}
+      aria-busy={pending || busy}
+      aria-pressed={following === true}
+      aria-label={pending ? "Checking follow status" : undefined}
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (following || busy) return;
+        if (following || busy || pending) return;
         if (!user) {
           const join = hit.to.includes("?") ? "&" : "?";
           const returnTo = `${hit.to}${join}promptFollow=1`;
@@ -49,7 +54,7 @@ export default function SearchFollowButton({ hit }: { hit: EntryHit }) {
           .finally(() => setBusy(false));
       }}
     >
-      {following ? "Following" : busy ? "Following…" : "Follow"}
+      {pending ? <span className="gx-suggest-follow-pending" aria-hidden="true" /> : following ? "Following" : busy ? "Following…" : "Follow"}
     </button>
   );
 }

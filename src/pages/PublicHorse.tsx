@@ -31,6 +31,29 @@ import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
 
+const emptyCardFacts = {
+  sire: "",
+  dam: "",
+  damSire: "",
+  distance: "",
+  surface: "",
+  raceClass: "",
+  purse: "",
+  claimingPrice: "",
+  fieldSize: null as number | null,
+  morningLine: "",
+  weight: "",
+  sex: "",
+  age: "",
+  foalYear: "",
+  track: "",
+  raceDate: "",
+  raceNumber: null as number | null,
+  jockey: "",
+  trainer: "",
+  post: "",
+};
+
 /**
  * /h/:id — a horse shared outside Stayblz.
  * Signed out: a public preview, a hero Follow that sends people to sign in, and a free-account prompt that keeps ref, utm_*, and returnTo.
@@ -51,7 +74,8 @@ export default function PublicHorse() {
   const [claimCareer, setClaimCareer] = useState<ClaimCareerRecord | null>(null);
   const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "" });
   const [claimSex, setClaimSex] = useState("");
-  const [cardPedigree, setCardPedigree] = useState({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null as number | null, jockey: "", trainer: "", post: "" });
+  const [claimAge, setClaimAge] = useState("");
+  const [cardPedigree, setCardPedigree] = useState(emptyCardFacts);
 
   useEffect(() => {
     if (!HORSE_SHARE_ID.test(id)) {
@@ -110,13 +134,9 @@ export default function PublicHorse() {
   useEffect(() => {
     const local = previewFromShareId(id);
     const name = horse?.name || local?.name || "";
-    if (!id.startsWith("ff_") || !name) {
-      setHistory(null);
-      setHistoryLoading(false);
-      return;
-    }
     const code = horse?.code || local?.code;
-    if (!code) {
+    const raceData = id.startsWith("ff_") || !!horse?.raceData || !!code;
+    if (!raceData || !name || !code) {
       setHistory(null);
       setHistoryLoading(false);
       return;
@@ -153,13 +173,14 @@ export default function PublicHorse() {
       controller.abort();
       window.clearTimeout(refreshTimer);
     };
-  }, [horse?.code, horse?.name, id]);
+  }, [horse?.code, horse?.name, horse?.raceData, id]);
 
   useEffect(() => {
     if (!id.startsWith("ff_")) {
       setClaimCareer(null);
       setClaimPedigree({ sire: "", dam: "", damSire: "" });
       setClaimSex("");
+      setClaimAge("");
       return;
     }
     const controller = new AbortController();
@@ -175,19 +196,21 @@ export default function PublicHorse() {
           damSire: typeof root?.damSire === "string" ? root.damSire.trim() : "",
         });
         setClaimSex(typeof root?.sexLine === "string" ? root.sexLine : typeof root?.sex === "string" ? root.sex : "");
+        setClaimAge(typeof root?.age === "number" ? `${root.age}yo` : typeof root?.age === "string" ? root.age.trim() : "");
       })
       .catch(() => {
         if (controller.signal.aborted) return;
         setClaimCareer(null);
         setClaimPedigree({ sire: "", dam: "", damSire: "" });
         setClaimSex("");
+        setClaimAge("");
       });
     return () => controller.abort();
   }, [id]);
 
   useEffect(() => {
-    if (!id.startsWith("ff_") || !horse?.name || !horse.code) {
-      setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "" });
+    if (!horse?.name || !horse.code) {
+      setCardPedigree(emptyCardFacts);
       return;
     }
     const controller = new AbortController();
@@ -199,7 +222,16 @@ export default function PublicHorse() {
           dam: facts?.dam?.trim() || "",
           damSire: facts?.damSire?.trim() || "",
           distance: facts?.distance?.trim() || "",
+          surface: facts?.surface?.trim() || "",
           raceClass: facts?.raceClass?.trim() || "",
+          purse: facts?.purse?.trim() || "",
+          claimingPrice: facts?.claimingPrice?.trim() || "",
+          fieldSize: facts?.fieldSize ?? null,
+          morningLine: facts?.morningLine?.trim() || "",
+          weight: facts?.weight?.trim() || "",
+          sex: facts?.sex?.trim() || "",
+          age: facts?.age?.trim() || "",
+          foalYear: facts?.foalYear?.trim() || "",
           track: facts?.track?.trim() || "",
           raceDate: facts?.raceDate?.trim() || "",
           raceNumber: facts?.raceNumber ?? null,
@@ -209,7 +241,7 @@ export default function PublicHorse() {
         });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "" });
+        if (!controller.signal.aborted) setCardPedigree(emptyCardFacts);
       });
     return () => controller.abort();
   }, [history, horse?.code, horse?.name, id]);
@@ -220,7 +252,7 @@ export default function PublicHorse() {
     return <Navigate to={next} replace />;
   }
 
-  const showHistory = id.startsWith("ff_");
+  const showHistory = id.startsWith("ff_") || !!horse?.code;
   const body = (
     <div className={`ph${user ? " ph-signed-in" : ""}`}>
       {phase === "loading" && <p className="ph-quiet-note" role="status">Loading this horse…</p>}
@@ -238,6 +270,7 @@ export default function PublicHorse() {
             claimCareer={claimCareer}
             claimPedigree={claimPedigree}
             claimSex={claimSex}
+            claimAge={claimAge}
             cardPedigree={cardPedigree}
             signedIn={!!user}
             destination={destination}
@@ -289,6 +322,7 @@ function HorseCard({
   claimCareer,
   claimPedigree,
   claimSex,
+  claimAge,
   cardPedigree,
   signedIn,
   destination,
@@ -300,7 +334,8 @@ function HorseCard({
   claimCareer: ClaimCareerRecord | null;
   claimPedigree: { sire: string; dam: string; damSire: string };
   claimSex: string;
-  cardPedigree: { sire: string; dam: string; damSire: string; distance: string; raceClass: string; track: string; raceDate: string; raceNumber: number | null; jockey: string; trainer: string; post: string };
+  claimAge: string;
+  cardPedigree: typeof emptyCardFacts;
   signedIn: boolean;
   destination: string;
   search: string;
@@ -308,7 +343,7 @@ function HorseCard({
 }) {
   const sire = horse.sire || claimPedigree.sire || cardPedigree.sire;
   const dam = horse.dam || claimPedigree.dam || cardPedigree.dam;
-  const damSire = claimPedigree.damSire || cardPedigree.damSire;
+  const damSire = claimPedigree.damSire || history?.damSire || cardPedigree.damSire;
   const race = enteredRaces(history)[0] ?? pastRaces(history)[0];
   const breed = resolveBreed({
     code: horse.code,
@@ -319,9 +354,11 @@ function HorseCard({
     sire,
   });
   const sex = historyPage
-    ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(claimSex)
-    : displaySex(horse.sex);
-  const facts = [breed, historyPage ? "" : sex, horse.age, horse.color].filter(Boolean).join(" · ");
+    ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(claimSex) || horseSexLabel(cardPedigree.sex)
+    : displaySex(horse.sex) || displaySex(history?.sex) || displaySex(claimSex) || displaySex(cardPedigree.sex);
+  const foalYear = history?.foalYear || (cardPedigree.foalYear ? Number(cardPedigree.foalYear) : null);
+  const age = horse.age || history?.age || claimAge || cardPedigree.age || (foalYear ? `Foaled ${foalYear}` : "");
+  const facts = [breed, historyPage ? "" : sex, age, horse.color].filter(Boolean).join(" · ");
   const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
   const stats = resolveHeaderStats(horse, history, claimCareer, { preferLoadedHistory: historyPage });
   const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");
@@ -545,6 +582,13 @@ function RaceHeroFollowButton() {
       </Link>
     );
   }
+  if (follow.following === null) {
+    return (
+      <button type="button" className="ph-follow-btn is-pending" disabled aria-busy="true" aria-label="Checking follow status">
+        <span className="ph-follow-pending" aria-hidden="true" />
+      </button>
+    );
+  }
   const on = follow.following === true;
   return (
     <>
@@ -552,7 +596,7 @@ function RaceHeroFollowButton() {
         type="button"
         className={`ph-follow-btn${on ? " is-on" : ""}`}
         aria-pressed={on}
-        disabled={follow.busy || follow.following === null}
+        disabled={follow.busy}
         onClick={() => (on ? follow.unfollow() : follow.follow())}
       >
         {on ? <CheckMark /> : <BellPlus />}

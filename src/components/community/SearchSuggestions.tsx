@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth";
-import { catalogScreensOn, useFeatures } from "../../features/flags";
+import { catalogScreensOn, useFeatureGate, useFeatures } from "../../features/flags";
 import { community, horseImageUrl, STATUS_LABELS, type SearchResults } from "./api";
 import {
   hideRowsCoveredByEntries,
@@ -62,7 +62,8 @@ const raceId = (h: RaceHit) => `${h.code}|${h.name}`;
  */
 export function useQuickSearch(query: string, enabled: boolean) {
   const { user } = useAuth();
-  const featureFlags = useFeatures();
+  const featureGate = useFeatureGate();
+  const featureFlags = featureGate.flags;
   const catalogOn = catalogScreensOn(featureFlags);
   const entriesOn = featureFlags.searchUpcomingEntries1223;
   const [results, setResults] = useState<QuickResults | null>(null);
@@ -80,6 +81,11 @@ export function useQuickSearch(query: string, enabled: boolean) {
       setEntriesPending(false);
       setEntriesFailed(false);
       setCatalogStatus("");
+      return;
+    }
+    if (!featureGate.ready) {
+      setLoading(true);
+      setEntriesPending(true);
       return;
     }
     const c = new AbortController();
@@ -163,7 +169,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
       window.clearTimeout(t);
       c.abort();
     };
-  }, [text, enabled, userId, catalogOn, entriesOn]);
+  }, [text, enabled, userId, catalogOn, entriesOn, featureGate.ready]);
 
   const items: Suggestion[] = [];
   if (text.length >= 2) {

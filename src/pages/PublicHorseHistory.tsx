@@ -6,8 +6,10 @@ import StayblzBriefLoader from "../ai/StayblzBriefLoader";
 import { askPaidFeature, billingMethodsHref, paidFeatureBlock } from "../components/billing/PaidFeature";
 import {
   enteredRaces,
+  entryFromRace,
   finishCompact,
   finishSpoken,
+  mergeEnteredEntry,
   openUpcoming,
   parseHorseHistory,
   pastRaces,
@@ -15,7 +17,9 @@ import {
   raceTypeLabel,
   timeFigLabel,
   tripLabel,
+  type EntryCardFacts,
   type HorseHistory,
+  type HorseHistoryEntry,
   type HorseHistoryRace,
   type HorsePhoto,
 } from "../share/horseHistory";
@@ -138,7 +142,7 @@ export default function PublicHorseHistory({
 }: {
   history: HorseHistory | null;
   loading: boolean;
-  card?: { distance: string; track: string; raceDate: string; raceNumber: number | null; jockey: string; trainer: string; post: string } | null;
+  card?: (EntryCardFacts & { distance?: string; track?: string; raceDate?: string; raceNumber?: number | null; jockey?: string; trainer?: string; post?: string }) | null;
   backfill?: {
     code: string;
     name: string;
@@ -314,35 +318,25 @@ export default function PublicHorseHistory({
       {!historyPage && history?.historyRefreshing ? (
         <p className="ph-refresh-pill" role="status">Loading full career history…</p>
       ) : null}
-      {upcoming ? <UpcomingEntry entry={upcoming} /> : null}
-      {!upcoming && entered[0] ? (
-        <UpcomingEntry
-          entry={{
-            status: "Entered",
-            date: entered[0].date,
-            track: entered[0].track,
-            raceNumber: entered[0].raceNumber,
-            distance: entered[0].distance,
-            surface: entered[0].surface,
-            post: "",
-            jockey: entered[0].jockey,
-            trainer: entered[0].trainer,
-          }}
-        />
-      ) : null}
+      {upcoming ? <UpcomingEntry entry={mergeEnteredEntry(upcoming, entered[0], card)} /> : null}
+      {!upcoming && entered[0] ? <UpcomingEntry entry={entryFromRace(entered[0], card)} /> : null}
       {!upcoming && !entered[0] && cardOpen && card ? (
         <UpcomingEntry
-          entry={{
-            status: "Entered",
-            date: card.raceDate,
-            track: card.track,
-            raceNumber: card.raceNumber,
-            distance: card.distance,
-            surface: "",
-            post: card.post,
-            jockey: card.jockey,
-            trainer: card.trainer,
-          }}
+          entry={mergeEnteredEntry(
+            {
+              status: "Entered",
+              date: card.raceDate ?? "",
+              track: card.track ?? "",
+              raceNumber: card.raceNumber ?? null,
+              distance: card.distance ?? "",
+              surface: card.surface ?? "",
+              post: card.post ?? "",
+              jockey: card.jockey ?? "",
+              trainer: card.trainer ?? "",
+            },
+            null,
+            card,
+          )}
         />
       ) : null}
       {!loading && races.length === 0 && !upcoming && !entered[0] && !cardOpen ? (
@@ -420,16 +414,22 @@ export default function PublicHorseHistory({
   );
 }
 
-function UpcomingEntry({ entry }: { entry: NonNullable<HorseHistory["upcoming"]> }) {
+function UpcomingEntry({ entry }: { entry: HorseHistoryEntry }) {
   const bits = [
     entry.date ? dayLabel(entry.date) : "",
     entry.track,
     entry.raceNumber != null ? `Race ${entry.raceNumber}` : "",
     entry.distance ? `Distance ${displayDistance(entry.distance)}` : "",
     surfaceLabel(entry.surface),
+    entry.raceClass || "",
     postLabel(entry.post),
     entry.jockey ? `Jockey ${entry.jockey}` : "",
     entry.trainer ? `Trainer ${entry.trainer}` : "",
+    entry.purse ? `Purse ${entry.purse}` : "",
+    entry.claimingPrice ? `Claim ${entry.claimingPrice}` : "",
+    entry.fieldSize ? `Field ${entry.fieldSize}` : "",
+    entry.odds ? `ML ${entry.odds}` : "",
+    entry.weight ? `Weight ${entry.weight}` : "",
   ].filter(Boolean);
   return (
     <article className="ph-entry-now">
