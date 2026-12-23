@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useFeatures } from "../../features/flags";
-import { searchUpcomingEntries, type EntryHit } from "../community/quickSearchSources";
+import { searchUpcomingEntriesPage, type EntryHit } from "../community/quickSearchSources";
 import SearchFollowButton from "../community/SearchFollowButton";
 import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import { Icon } from "../community/ui";
@@ -44,8 +44,22 @@ function useSearch(initial = "") {
   return { q, setQ, query };
 }
 
-function Coverage({ meta, noun, onRefresh }: { meta: ListMeta | null; noun: string; onRefresh: () => void }) {
+function Coverage({
+  meta,
+  noun,
+  onRefresh,
+  entriesOn = false,
+  latestEntryDate = "",
+}: {
+  meta: ListMeta | null;
+  noun: string;
+  onRefresh: () => void;
+  entriesOn?: boolean;
+  latestEntryDate?: string;
+}) {
   if (!meta) return null;
+  const to = latestEntryDate && latestEntryDate > meta.coverage.to ? latestEntryDate : meta.coverage.to;
+  const source = entriesOn ? `${noun} from US and Canada race cards and upcoming entries` : `${noun} from US and Canada race cards`;
   return (
     <p className="sd-ff-coverage" role="note">
       {savedRacingNote(meta) ? (
@@ -58,7 +72,7 @@ function Coverage({ meta, noun, onRefresh }: { meta: ListMeta | null; noun: stri
           </button>
         </>
       ) : (
-        `${noun} from US and Canada race cards, ${shortDay(meta.coverage.from)} – ${shortDay(meta.coverage.to)}. A–Z.`
+        `${source}, ${shortDay(meta.coverage.from)} – ${shortDay(to)}. A–Z.`
       )}
     </p>
   );
@@ -133,6 +147,8 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
     if (!next && params.has("older")) set({ horse: "", hcode: "", older: "" });
   };
   const [race, setRace] = useState<RaceWhere | null>(null);
+  const entriesOn = useFeatures().searchUpcomingEntries1223;
+  const [entryStatus, setEntryStatus] = useState({ hits: 0, loading: false, latestDate: "", settled: false });
 
   return (
     <>
@@ -144,20 +160,29 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
         <Toggles label="Code" options={LIST_CODES} value={codes} onChange={(v) => set({ hcodes: listValue(v, LIST_CODES) })} />
         <Toggles label="Country" options={COUNTRIES} value={countries} onChange={(v) => set({ hcountry: listValue(v, COUNTRIES) })} />
       </div>
-      <Coverage meta={meta} noun="Horses" onRefresh={() => setAttempt((a) => a + 1)} />
-      <EntryMatches query={query} />
+      <Coverage
+        meta={meta}
+        noun="Horses"
+        onRefresh={() => setAttempt((a) => a + 1)}
+        entriesOn={entriesOn}
+        latestEntryDate={entryStatus.latestDate}
+      />
+      <EntryMatches query={query} onStatus={setEntryStatus} />
       <PagedList<HorseRow, ListPage<HorseRow>>
         key={`horses|${codes}|${countries}|${query}|${attempt}`}
         load={(offset, signal) => formFav.horses({ offset, limit: PAGE_SIZE, q: query, codes, countries }, signal)}
         onPage={setMeta}
         idOf={(h) => `${h.code}|${h.name}`}
         noun="horses"
+        hideEmpty={entriesOn && query.trim().length >= 2 && (!entryStatus.settled || entryStatus.loading || entryStatus.hits > 0)}
         empty={meta?.building ? "Gathering horses…" : "No horses match"}
         emptyHint={
           meta?.building
             ? "The list fills in as the last 30 days are read. Try Refresh in a minute."
             : query.length >= 3
-              ? "Not in the last 30 days of US and Canada racing. Older horses are listed below."
+              ? entriesOn
+                ? "No upcoming entry or last-30-day start matched that name. Older horses are listed below."
+                : "Not in the last 30 days of US and Canada racing. Older horses are listed below."
               : "Try another name, code or country. Type 3 letters or more to search older horses too."
         }
         render={(h) => <HorseCard horse={h} onOpen={() => setOpen({ name: h.name, code: h.code })} />}
@@ -165,6 +190,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
       <OlderHorses
         q={query}
         codes={codes}
+        foundElsewhere={entriesOn && entryStatus.hits > 0}
         onOpen={(h) => (h.source === "history" ? setOpen({ name: h.name, code: h.code }) : setOlderOpen(h))}
       />
       {olderOpen && <OlderHorseDialog horse={olderOpen} onClose={() => setOlderOpen(null)} />}
@@ -201,51 +227,90 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
 
 const ENTRY_PAGE = 20;
 
+type EntryStatus = { hits: number; loading: boolean; latestDate: string; settled: boolean };
+
+function latestRaceDate(rows: EntryHit[], fallback = "") {
+  return rows.reduce((latest, hit) => (hit.raceDate > latest ? hit.raceDate : latest), fallback);
+}
+
 /** Past and upcoming entries for the horses search. Loads more as the list grows. */
-function EntryMatches({ query }: { query: string }) {
+function EntryMatches({ query, onStatus }: { query: string; onStatus: (status: EntryStatus) => void }) {
   const on = useFeatures().searchUpcomingEntries1223;
   const navigate = useNavigate();
   const [hits, setHits] = useState<EntryHit[]>([]);
+  const hitsRef = useRef(hits);
+  hitsRef.current = hits;
   const [offset, setOffset] = useState(0);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setHits([]);
     setOffset(0);
     setMore(false);
+    setFailed(false);
   }, [query, on]);
 
   useEffect(() => {
-    if (!on || query.trim().length < 2) return;
+    if (!on || query.trim().length < 2) {
+      onStatus({ hits: 0, loading: false, latestDate: "", settled: true });
+      return;
+    }
     const controller = new AbortController();
+    const current = offset === 0 ? [] : hitsRef.current;
     setLoading(true);
-    void searchUpcomingEntries(query.trim(), controller.signal, { offset, limit: ENTRY_PAGE }).then((page) => {
-      if (controller.signal.aborted) return;
-      setHits((current) => {
-        const seen = new Set(current.map((hit) => hit.name.toLowerCase()));
-        const added = page.filter((hit) => !seen.has(hit.name.toLowerCase()));
-        return offset === 0 ? page : [...current, ...added];
+    setFailed(false);
+    onStatus({ hits: current.length, loading: true, latestDate: latestRaceDate(current), settled: false });
+    void searchUpcomingEntriesPage(query.trim(), controller.signal, { offset, limit: ENTRY_PAGE })
+      .then((page) => {
+        if (controller.signal.aborted) return;
+        const base = offset === 0 ? [] : hitsRef.current;
+        const seen = new Set(base.map((hit) => hit.name.toLowerCase()));
+        const added = page.hits.filter((hit) => !seen.has(hit.name.toLowerCase()));
+        const next = offset === 0 ? page.hits : [...base, ...added];
+        setHits(next);
+        setMore(page.hasMore);
+        setLoading(false);
+        onStatus({ hits: next.length, loading: false, latestDate: latestRaceDate(next, page.latestDate), settled: true });
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setFailed(true);
+        setLoading(false);
+        onStatus({ hits: hitsRef.current.length, loading: false, latestDate: latestRaceDate(hitsRef.current), settled: true });
       });
-      setMore(page.length >= ENTRY_PAGE);
-      setLoading(false);
-    });
     return () => controller.abort();
-  }, [on, query, offset]);
+  }, [on, query, offset, attempt, onStatus]);
 
   if (!on || query.trim().length < 2) return null;
-  if (!loading && hits.length === 0) return null;
+  if (!loading && !failed && hits.length === 0) return null;
   return (
     <section className="sd-entry-matches" aria-label="Race entries">
       {loading && hits.length === 0 ? <StayblzBriefLoader compact compactLabel="Searching race entries…" /> : null}
+      {failed && hits.length === 0 ? (
+        <p className="cm-error" role="alert">
+          Race entries could not be loaded.{" "}
+          <button type="button" className="cm-link" onClick={() => setAttempt((value) => value + 1)}>
+            Try again
+          </button>
+        </p>
+      ) : null}
       {hits.map((hit) => (
-        <div key={hit.id} className="sd-card gx-glass sd-ff-row sd-entry-row">
+        <article key={hit.id} className="sd-card gx-glass sd-ff-row sd-entry-row">
           <button type="button" className="sd-entry-open" onClick={() => navigate(hit.to)}>
+            <span className="sd-card-top">
+              <span className="sd-track">{hit.code === "harness" ? "Harness" : "Thoroughbred"}</span>
+              <span className="sd-pill sd-ff-next">{hit.badge}</span>
+            </span>
             <strong className="sd-title">{hit.name}</strong>
-            <span className="sd-facts">{hit.subtitle}</span>
+            {hit.subtitle ? <span className="sd-facts">{hit.subtitle}</span> : null}
+            {hit.pedigree ? <span className="sd-facts">{hit.pedigree}</span> : null}
+            {hit.trainer ? <span className="sd-facts">Trainer {hit.trainer}</span> : null}
           </button>
           <SearchFollowButton hit={hit} />
-        </div>
+        </article>
       ))}
       {more ? (
         <button type="button" className="sd-entry-more" onClick={() => setOffset((value) => value + ENTRY_PAGE)} disabled={loading}>

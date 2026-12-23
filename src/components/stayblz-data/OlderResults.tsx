@@ -38,9 +38,27 @@ export function useOlderHorses(q: string, codes: IndexCode[] = ["gallops", "harn
   return useOlder<OlderHorse>(q, (signal) => formFav.olderHorses(q.trim(), codes, signal), [codes.join(",")]);
 }
 
-export function OlderHorses({ q, codes, onOpen }: { q: string; codes: IndexCode[]; onOpen: (h: OlderHorse) => void }) {
+export function OlderHorses({
+  q,
+  codes,
+  onOpen,
+  foundElsewhere = false,
+}: {
+  q: string;
+  codes: IndexCode[];
+  onOpen: (h: OlderHorse) => void;
+  /** Upcoming-entry search already found this horse, so an older-records miss is not a missing horse. */
+  foundElsewhere?: boolean;
+}) {
   const { rows, error } = useOlderHorses(q, codes);
   if (q.trim().length < OLDER_MIN) return null;
+  if (foundElsewhere && !error && (rows === null || rows.length === 0)) {
+    return rows === null ? (
+      <p className="sd-muted" role="status">Searching older records…</p>
+    ) : (
+      <p className="sd-muted" role="status">No older race-by-race history for “{q.trim()}” in Stayblz records.</p>
+    );
+  }
   return (
     <section className="sd-older" aria-label="Older horses">
       <header className="sd-older-head">

@@ -1,6 +1,41 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dedupeEntryHits, entryHitsFromBody, entrySubtitle } from "../src/components/community/entrySearch.ts";
+import { dedupeEntryHits, entryHitsFromBody, entryPageFromBody, entrySubtitle } from "../src/components/community/entrySearch.ts";
+
+const liveClassic = {
+  query: "Classic Legacy",
+  limit: 20,
+  offset: 0,
+  total: 1,
+  hasMore: false,
+  results: [
+    {
+      horseName: "Classic Legacy",
+      horseKey: "gallops|classic legacy",
+      code: "gallops",
+      sex: null,
+      foalYear: null,
+      age: 0,
+      sire: "Into Mischief",
+      dam: "Distorted Legacy",
+      trainer: "Cipriano Contreras",
+      nextEntry: {
+        track: "Oaklawn Park",
+        raceDate: "2026-12-26",
+        raceNumber: 7,
+        postPosition: 7,
+        finishPosition: null,
+        trainer: "Cipriano Contreras",
+      },
+      lastRace: null,
+      when: "Entered",
+      isFollowed: false,
+      profilePath: "/h/gallops%7Cclassic%20legacy",
+      historyPath: "/api/public/racing-horses/history?code=gallops&name=Classic%20Legacy",
+      follow: { source: "formfav", formfavName: "Classic Legacy", formfavCode: "gallops" },
+    },
+  ],
+};
 
 test("entry search labels future and past rows and keeps one row per horse", () => {
   assert.equal(
@@ -23,4 +58,21 @@ test("entry search labels future and past rows and keeps one row per horse", () 
   assert.equal(hits.some((hit) => hit.to.includes("equibase")), false);
   assert.equal(hits.filter((hit) => hit.name === "Classic Legacy").length, 1);
   assert.deepEqual(dedupeEntryHits(hits, ["Classic Legacy"]).map((hit) => hit.name), ["Offsite", "Other Horse"]);
+});
+
+test("live upcoming-entries payload keeps nested entry facts and a working horse page", () => {
+  const page = entryPageFromBody(liveClassic);
+  assert.equal(page.total, 1);
+  assert.equal(page.hasMore, false);
+  assert.equal(page.latestDate, "2026-12-26");
+  assert.equal(page.hits.length, 1);
+  const hit = page.hits[0];
+  assert.equal(hit?.name, "Classic Legacy");
+  assert.equal(hit?.subtitle, "Entered Oaklawn Park · Sat Dec 26 · R7 · PP 7");
+  assert.equal(hit?.pedigree, "Into Mischief × Distorted Legacy");
+  assert.equal(hit?.trainer, "Cipriano Contreras");
+  assert.equal(hit?.badge, "Entered");
+  assert.equal(hit?.to.startsWith("/h/ff_"), true);
+  assert.equal(hit?.to.includes("gallops|"), false);
+  assert.equal(hit?.to.includes("%7C"), false);
 });

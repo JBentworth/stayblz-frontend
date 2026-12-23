@@ -1613,8 +1613,9 @@ html[data-theme="dark"] .gx-layer,
 }
 .gx-suggest-follow {
   flex: none;
-  min-height: 36px;
-  padding: 0 10px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--gx-accent) 45%, transparent);
   background: var(--gx-accent-soft);
