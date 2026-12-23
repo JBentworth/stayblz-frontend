@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { useFeatures } from "../../features/flags";
+import { useFeatureGate } from "../../features/flags";
 import { searchUpcomingEntriesPage, type EntryHit } from "../community/quickSearchSources";
 import SearchFollowButton from "../community/SearchFollowButton";
 import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
@@ -147,8 +147,14 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
     if (!next && params.has("older")) set({ horse: "", hcode: "", older: "" });
   };
   const [race, setRace] = useState<RaceWhere | null>(null);
-  const entriesOn = useFeatures().searchUpcomingEntries1223;
+  const features = useFeatureGate();
+  const entriesOn = features.flags.searchUpcomingEntries1223;
   const [entryStatus, setEntryStatus] = useState({ hits: 0, loading: false, latestDate: "", settled: false });
+  const [olderStatus, setOlderStatus] = useState({ loading: false, hits: 0 });
+  const searchBusy =
+    !features.ready ||
+    olderStatus.loading ||
+    (query.trim().length >= 2 && entriesOn && (!entryStatus.settled || entryStatus.loading));
 
   return (
     <>
@@ -174,7 +180,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
         onPage={setMeta}
         idOf={(h) => `${h.code}|${h.name}`}
         noun="horses"
-        hideEmpty={entriesOn && query.trim().length >= 2 && (!entryStatus.settled || entryStatus.loading || entryStatus.hits > 0)}
+        hideEmpty={searchBusy || (entriesOn && entryStatus.hits > 0) || olderStatus.hits > 0}
         empty={meta?.building ? "Gathering horses…" : "No horses match"}
         emptyHint={
           meta?.building
@@ -191,6 +197,8 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
         q={query}
         codes={codes}
         foundElsewhere={entriesOn && entryStatus.hits > 0}
+        searchPending={searchBusy}
+        onStatus={setOlderStatus}
         onOpen={(h) => (h.source === "history" ? setOpen({ name: h.name, code: h.code }) : setOlderOpen(h))}
       />
       {olderOpen && <OlderHorseDialog horse={olderOpen} onClose={() => setOlderOpen(null)} />}
@@ -235,7 +243,8 @@ function latestRaceDate(rows: EntryHit[], fallback = "") {
 
 /** Past and upcoming entries for the horses search. Loads more as the list grows. */
 function EntryMatches({ query, onStatus }: { query: string; onStatus: (status: EntryStatus) => void }) {
-  const on = useFeatures().searchUpcomingEntries1223;
+  const features = useFeatureGate();
+  const on = features.flags.searchUpcomingEntries1223;
   const navigate = useNavigate();
   const [hits, setHits] = useState<EntryHit[]>([]);
   const hitsRef = useRef(hits);
@@ -254,6 +263,10 @@ function EntryMatches({ query, onStatus }: { query: string; onStatus: (status: E
   }, [query, on]);
 
   useEffect(() => {
+    if (!features.ready) {
+      onStatus({ hits: 0, loading: true, latestDate: "", settled: false });
+      return;
+    }
     if (!on || query.trim().length < 2) {
       onStatus({ hits: 0, loading: false, latestDate: "", settled: true });
       return;
@@ -282,9 +295,9 @@ function EntryMatches({ query, onStatus }: { query: string; onStatus: (status: E
         onStatus({ hits: hitsRef.current.length, loading: false, latestDate: latestRaceDate(hitsRef.current), settled: true });
       });
     return () => controller.abort();
-  }, [on, query, offset, attempt, onStatus]);
+  }, [features.ready, on, query, offset, attempt, onStatus]);
 
-  if (!on || query.trim().length < 2) return null;
+  if (!features.ready || !on || query.trim().length < 2) return null;
   if (!loading && !failed && hits.length === 0) return null;
   return (
     <section className="sd-entry-matches" aria-label="Race entries">

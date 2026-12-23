@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import { dateLabel, ordinal } from "../racing/format";
 import {
   enteredRaces,
+  entryFromRace,
   finishField,
   logLabel,
+  mergeEnteredEntry,
   openUpcoming,
   pastRaces,
   raceHasResult,
@@ -156,7 +158,11 @@ export default function HorseProfileBody({
   const pageHref = horseSharePath(code, horse?.name ?? name, trainer, { breed, sire, dam, damSire });
   const windowStarts = horse?.history ?? [];
   const sex = displaySex(known(share?.sex) || known(claim?.sex) || known(facts.sex));
-  const identity = [sex, known(share?.age) || known(claim?.age) || known(facts.age), known(share?.color)]
+  const identity = [
+    sex,
+    known(share?.age) || known(claim?.age) || known(facts.age) || (facts.foalYear ? `Foaled ${facts.foalYear}` : "") || (history?.foalYear ? `Foaled ${history.foalYear}` : ""),
+    known(share?.color),
+  ]
     .filter(Boolean)
     .join(" · ");
   const cardRaceOpen = Boolean(facts.raceNumber) && !raceHasResult(history, facts.raceDate, facts.track, facts.raceNumber);
@@ -239,7 +245,7 @@ export default function HorseProfileBody({
         <h3 id="hp-upcoming">Upcoming entries</h3>
         {upcoming || entered.length || nextEntryOpen || cardRaceOpen ? (
           <ul className="hp-races">
-            {upcoming ? <EntryRow entry={upcoming} facts={facts} onRace={onRace} code={code} /> : null}
+            {upcoming ? <EntryRow entry={mergeEnteredEntry(upcoming, entered[0], facts)} facts={facts} onRace={onRace} code={code} /> : null}
             {!upcoming && nextEntryOpen && horse?.nextEntry ? (
               <EntryRow
                 entry={{
@@ -289,17 +295,7 @@ export default function HorseProfileBody({
               .map((race) => (
                 <EntryRow
                   key={race.id}
-                  entry={{
-                    status: "Entered",
-                    date: race.date,
-                    track: race.track,
-                    raceNumber: race.raceNumber,
-                    distance: race.distance,
-                    surface: race.surface,
-                    post: facts.post ?? "",
-                    jockey: race.jockey || jockey,
-                    trainer: race.trainer || trainer,
-                  }}
+                  entry={entryFromRace(race, facts)}
                   facts={facts}
                   onRace={onRace}
                   code={code}
@@ -426,13 +422,26 @@ function EntryRow({
             country: facts.country || "us",
           }
         : null;
-  const raceLabel = entry.raceNumber != null ? `Race ${entry.raceNumber}` : "";
-  const distance = distanceLabel(entry.distance || facts.distance);
-  const meta = [entry.status, postLabel(entry.post || facts.post), entry.surface].filter(Boolean);
+  const merged = mergeEnteredEntry(entry, null, facts);
+  const raceLabel = merged.raceNumber != null ? `Race ${merged.raceNumber}` : "";
+  const distance = distanceLabel(merged.distance || facts.distance);
+  const meta = [
+    merged.status,
+    postLabel(merged.post || facts.post),
+    merged.surface,
+    merged.raceClass,
+    merged.jockey ? `Jockey ${merged.jockey}` : "",
+    merged.trainer ? `Trainer ${merged.trainer}` : "",
+    merged.purse ? `Purse ${merged.purse}` : "",
+    merged.claimingPrice ? `Claim ${merged.claimingPrice}` : "",
+    merged.fieldSize ? `Field ${merged.fieldSize}` : "",
+    merged.odds ? `ML ${merged.odds}` : "",
+    merged.weight ? `Weight ${merged.weight}` : "",
+  ].filter(Boolean);
   return (
     <li className="hp-race">
       <p className="hp-race-when">
-        {[entry.date ? shortDay(entry.date) : "", entry.track].filter(Boolean).join(" · ")}
+        {[merged.date ? shortDay(merged.date) : "", merged.track].filter(Boolean).join(" · ")}
         {raceLabel ? <> · <span className="hp-nowrap">{raceLabel}</span></> : null}
       </p>
       {meta.length || distance ? (

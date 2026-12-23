@@ -44,6 +44,30 @@ export type HorseHistoryEntry = {
   post: string;
   jockey: string;
   trainer: string;
+  raceClass?: string;
+  purse?: string;
+  claimingPrice?: string;
+  fieldSize?: number | null;
+  odds?: string;
+  weight?: string;
+};
+
+export type EntryCardFacts = {
+  distance?: string | null;
+  surface?: string | null;
+  raceClass?: string | null;
+  purse?: string | null;
+  claimingPrice?: string | null;
+  fieldSize?: number | string | null;
+  jockey?: string | null;
+  trainer?: string | null;
+  post?: string | null;
+  morningLine?: string | null;
+  odds?: string | null;
+  weight?: string | null;
+  track?: string | null;
+  raceDate?: string | null;
+  raceNumber?: number | null;
 };
 
 export type HorseRaceStatus = "finished" | "entered" | "scratched" | "";
@@ -90,6 +114,9 @@ export type HorseHistory = {
   canBackfillWithWeb: boolean;
   webBackfillPriceCents: number;
   sex: string;
+  damSire: string;
+  age: string;
+  foalYear: number | null;
 };
 
 export type ClaimCareerRecord = {
@@ -331,6 +358,12 @@ export function parseHistoryEntry(value: unknown): HorseHistoryEntry | null {
     post: postLabel(row),
     jockey: text(pick(row, ["jockey", "jockeyName", "jockey_name"])),
     trainer: text(pick(row, ["trainer", "trainerName", "trainer_name"])),
+    raceClass: text(pick(row, ["class", "raceClass", "race_class", "raceName", "race_name"])),
+    purse: moneyField(row, ["purse", "purseAmount", "purseUsd", "purse_usd"], ["purseCents", "purse_cents"]),
+    claimingPrice: moneyField(row, ["claimingPrice", "claiming_price"], ["claimingPriceCents", "claiming_price_cents"]),
+    fieldSize: num(pick(row, ["field", "fieldSize", "field_size", "runners"])),
+    odds: oddsField(pick(row, ["odds", "morningLine", "morning_line", "mlOdds", "ml_odds"])),
+    weight: figureField(pick(row, ["weight", "weightLbs", "weight_lbs"])),
   };
 }
 
@@ -419,6 +452,11 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
           post: "",
           jockey: openEntered.jockey,
           trainer: openEntered.trainer,
+          raceClass: openEntered.raceClass,
+          purse: openEntered.purse,
+          claimingPrice: openEntered.claimingPrice,
+          fieldSize: openEntered.field,
+          odds: openEntered.odds,
         }
       : null);
   const upcoming = upcomingCandidate && !finished.has(raceIdentity(upcomingCandidate)) ? upcomingCandidate : null;
@@ -437,7 +475,84 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
       text(pick(horse, ["sexLabel", "sex_label", "sex"])) ||
       text(pick(root, ["sexLabel", "sex_label", "sex"])) ||
       text(pick(rec(root.formfavCareer) ?? rec(root.formfav_career) ?? {}, ["sex"])),
+    damSire:
+      text(pick(horse, ["damSire", "dam_sire", "broodmareSire"])) ||
+      text(pick(root, ["damSire", "dam_sire", "broodmareSire"])),
+    age: text(pick(horse, ["age"])) || text(pick(root, ["age"])),
+    foalYear: num(pick(horse, ["foalYear", "foaledYear", "foaled_year"])) ?? num(pick(root, ["foalYear", "foaledYear", "foaled_year"])),
   };
+}
+
+function knownText(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function fillKnown(current: string | undefined, ...fallbacks: unknown[]): string {
+  const kept = knownText(current);
+  if (kept) return kept;
+  for (const value of fallbacks) {
+    const next = knownText(value);
+    if (next) return next;
+  }
+  return "";
+}
+
+function fillCount(current: number | null | undefined, ...fallbacks: unknown[]): number | null {
+  if (typeof current === "number" && Number.isFinite(current) && current > 0) return current;
+  for (const value of fallbacks) {
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
+    if (typeof value === "string" && value.trim() && Number.isFinite(Number(value)) && Number(value) > 0) return Number(value);
+  }
+  return current ?? null;
+}
+
+/** Keep history values when they are present, and fill blanks from the entered race or the loaded race card. */
+export function mergeEnteredEntry(
+  entry: HorseHistoryEntry,
+  race?: HorseHistoryRace | null,
+  card?: EntryCardFacts | null,
+): HorseHistoryEntry {
+  return {
+    ...entry,
+    date: fillKnown(entry.date, race?.date, card?.raceDate),
+    track: fillKnown(entry.track, race?.track, card?.track),
+    raceNumber: entry.raceNumber ?? race?.raceNumber ?? card?.raceNumber ?? null,
+    distance: fillKnown(entry.distance, race?.distance, card?.distance),
+    surface: fillKnown(entry.surface, race?.surface, card?.surface),
+    post: fillKnown(entry.post, card?.post),
+    jockey: fillKnown(entry.jockey, race?.jockey, card?.jockey),
+    trainer: fillKnown(entry.trainer, race?.trainer, card?.trainer),
+    raceClass: fillKnown(entry.raceClass, race?.raceClass, card?.raceClass),
+    purse: fillKnown(entry.purse, race?.purse, card?.purse),
+    claimingPrice: fillKnown(entry.claimingPrice, race?.claimingPrice, card?.claimingPrice),
+    fieldSize: fillCount(entry.fieldSize, race?.field, card?.fieldSize),
+    odds: fillKnown(entry.odds, race?.odds, card?.morningLine, card?.odds),
+    weight: fillKnown(entry.weight, card?.weight),
+  };
+}
+
+export function entryFromRace(race: HorseHistoryRace, card?: EntryCardFacts | null): HorseHistoryEntry {
+  return mergeEnteredEntry(
+    {
+      status: race.status === "scratched" ? "Scratched" : "Entered",
+      date: race.date,
+      track: race.track,
+      raceNumber: race.raceNumber,
+      distance: race.distance,
+      surface: race.surface,
+      post: "",
+      jockey: race.jockey,
+      trainer: race.trainer,
+      raceClass: race.raceClass,
+      purse: race.purse,
+      claimingPrice: race.claimingPrice,
+      fieldSize: race.field,
+      odds: race.odds,
+    },
+    race,
+    card,
+  );
 }
 
 function parseHistorySources(value: unknown): string[] {

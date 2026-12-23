@@ -88,6 +88,7 @@ export default function FollowButtons({ target, id, name }: { target: "horse" | 
   }
 
   const main: FollowKind = target === "horse" ? "horse" : "person";
+  const pending = state === null;
   const following = state?.[main] ?? false;
   const family = state?.family ?? false;
   const relatives = state?.relatives ?? 0;
@@ -96,23 +97,25 @@ export default function FollowButtons({ target, id, name }: { target: "horse" | 
       <div className="rc-follow-row">
         <button
           type="button"
-          className={`btn rc-follow${following ? " is-on" : " btn-quiet"}`}
+          className={`btn rc-follow${following ? " is-on" : " btn-quiet"}${pending ? " is-pending" : ""}`}
           aria-pressed={following}
-          disabled={busy === main}
+          aria-busy={pending}
+          aria-label={pending ? `Checking follow status for ${name}` : undefined}
+          disabled={pending || busy === main}
           onClick={() => toggle(main)}
         >
-          <Star on={following} /> {following ? "Following" : "Follow"}
+          {pending ? "Checking…" : <><Star on={following} /> {following ? "Following" : "Follow"}</>}
         </button>
         {target === "horse" && (
           <button
             type="button"
             className={`btn rc-follow${family ? " is-on" : " btn-quiet"}`}
             aria-pressed={family}
-            disabled={busy === "family"}
+            disabled={pending || busy === "family"}
             onClick={() => toggle("family")}
             title="Sire, dam, brothers and sisters out of the same dam, and foals"
           >
-            <Tree /> {family ? "Following family" : "Follow family"}
+            <Tree /> {pending ? "Checking…" : family ? "Following family" : "Follow family"}
           </button>
         )}
       </div>
