@@ -199,6 +199,23 @@ async function assertCardLayout(page: Page) {
     });
     expect(boxes.type && boxes.mine && boxes.seller && boxes.share && boxes.edit && boxes.remove).toBeTruthy();
     expect(overlaps(boxes.type!, boxes.mine!)).toBe(false);
+    const typeFit = await card.locator(".mp-type").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        title: el.getAttribute("title"),
+        text: el.textContent ?? "",
+        width: el.getBoundingClientRect().width,
+        cardWidth: el.closest(".mp-card")!.getBoundingClientRect().width,
+        overflow: style.overflow,
+        ellipsis: style.textOverflow,
+        clipped: el.scrollWidth > el.clientWidth + 1,
+      };
+    });
+    expect(typeFit.title).toBe(typeFit.text);
+    expect(typeFit.overflow).toBe("hidden");
+    expect(typeFit.ellipsis).toBe("ellipsis");
+    if (typeFit.text === "Foal") expect(typeFit.width).toBeLessThan(typeFit.cardWidth * 0.4);
+    if (typeFit.clipped) expect(typeFit.ellipsis).toBe("ellipsis");
     expect(overlaps(boxes.seller!, boxes.share!)).toBe(false);
     expect(overlaps(boxes.share!, boxes.edit!)).toBe(false);
     expect(overlaps(boxes.edit!, boxes.remove!)).toBe(false);

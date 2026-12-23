@@ -496,7 +496,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   pointer-events: none;
 }
@@ -505,25 +505,28 @@
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  padding: 4px 10px;
+  padding: 4px 8px;
   border-radius: 999px;
   font-size: 0.64rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   -webkit-backdrop-filter: var(--gx-blur);
   backdrop-filter: var(--gx-blur);
 }
 .mp-type {
-  flex: 1 1 auto;
+  display: block;
+  flex: 0 1 auto;
+  width: fit-content;
   min-width: 0;
-  max-width: calc(100% - 7.75rem);
+  max-width: calc(100% - 7.25rem);
   color: var(--gx-text-2);
   background: var(--gx-surface-strong);
   border: 1px solid var(--gx-border);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 16px;
 }
 .mp-media-badges:not(:has(.mp-mine)) .mp-type {
   max-width: 100%;
