@@ -36,7 +36,6 @@ import HorseNominations from "../nominations/HorseNominations";
 import { displayBreed } from "../displayBreed";
 import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
-import AiLaunch from "../ai/AiLaunch";
 import PublicFactsFill from "../horses/PublicFactsFill";
 
 function cleanRaceNote(note: string | null | undefined): string {
@@ -282,11 +281,6 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             </button>
           </div>
           <p className="cm-horse-sub">{[displayBreed(horse.breed), age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
-          <AiLaunch
-            tool="listing"
-            label="AI Listing & Update"
-            prefill={{ horse: horse.name, horseId: horse.id, sire: horse.sire, dam: horse.dam, source: "horse-profile" }}
-          />
           {horse.mine ? <PublicFactsFill horse={horse} onSaved={(next) => setHorse((cur) => (cur ? { ...cur, ...next } : next))} /> : null}
           {trainer && barn && (
             <div className="sg-stable-summary gx-glass">
@@ -473,7 +467,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             {horse.mine && user && (
               <Composer
                 me={{ id: user.id, name: user.displayName }}
-                horses={[{ id: horse.id, name: horse.name }]}
+                horses={[{ id: horse.id, name: horse.name, sire: horse.sire, dam: horse.dam }]}
                 presetHorseId={horse.id}
                 onPosted={(p) => setPosts((list) => [p, ...(list ?? [])])}
               />

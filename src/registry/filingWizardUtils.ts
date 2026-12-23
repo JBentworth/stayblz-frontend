@@ -148,6 +148,14 @@ export function clearDraft(horseId: string, formKey: string) {
   localStorage.removeItem(draftKey(horseId, formKey));
 }
 
+export function jcProgressKey(horseId: string, formKey: string) {
+  return `stayblz.jc-progress.${horseId}.${formKey}`;
+}
+
+export function clearJcProgress(horseId: string, formKey: string) {
+  localStorage.removeItem(jcProgressKey(horseId, formKey));
+}
+
 /** Button taps from the horse profile to sent. Typing and chip edits are not counted. */
 export function tapCount(input: {
   jc: boolean;
@@ -167,10 +175,6 @@ export function tapCount(input: {
   if (input.card) taps += 1;
   taps += 2;
   return taps;
-}
-
-export function jcProgressKey(horseId: string, formKey: string) {
-  return `stayblz.jc-progress.${horseId}.${formKey}`;
 }
 
 /** The one form File next should open. Unregistered horses start registration. A transfer in progress starts the transfer. */

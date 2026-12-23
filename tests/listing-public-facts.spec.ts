@@ -120,36 +120,21 @@ async function install(page: Page, listing: "ok" | "missing-horse" | "missing-ro
   return { patches, records };
 }
 
-test("listing drawer shows highlights, public facts, copy, and notChecked", async ({ page }) => {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+test("the horse page no longer opens a standalone listing writer", async ({ page }) => {
+  await install(page, "ok");
+  await page.goto(`/community/horses/${HORSE}`);
+  await expect(page.getByRole("heading", { name: "Sample Mare" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "AI Listing & Update" })).toHaveCount(0);
+  await expect(page.getByText("Listing & Syndicate Writer")).toHaveCount(0);
+});
+
+test("Stayblz AI hub does not open the listing writer from a tool link", async ({ page }) => {
   await install(page, "ok");
   await page.goto(`/ai?tool=listing&horse=Sample%20Mare&horseId=${HORSE}&sire=Into%20Mischief`);
-  await page.getByRole("button", { name: "Run Stayblz AI" }).click();
-  await expect(page.getByText("Sample Mare is a Thoroughbred by Into Mischief.")).toBeVisible();
-  await expect(page.getByText("Highlights")).toBeVisible();
-  await expect(page.getByText("Unraced mare by Into Mischief")).toBeVisible();
-  await expect(page.getByText("Public facts found")).toBeVisible();
-  await expect(page.getByText("Into Mischief").first()).toBeVisible();
-  await expect(page.getByText("Stayblz").first()).toBeVisible();
-  await expect(page.getByText("Not checked").first()).toBeVisible();
-  await expect(page.getByText("Vet")).toBeVisible();
-  await page.getByRole("button", { name: "Copy" }).click();
-  await expect(page.getByText("Draft copied.")).toBeVisible();
-});
-
-test("a listing 404 for a missing horse shows the server error", async ({ page }) => {
-  await install(page, "missing-horse");
-  await page.goto(`/ai?tool=listing&horse=Sample%20Mare&horseId=${HORSE}`);
-  await page.getByRole("button", { name: "Run Stayblz AI" }).click();
-  await expect(page.getByText("That horse was not found.")).toBeVisible();
-  await expect(page.getByText("This Stayblz AI workflow isn't on this server yet")).toHaveCount(0);
-});
-
-test("a missing listing route still says the workflow is not on this server", async ({ page }) => {
-  await install(page, "missing-route");
-  await page.goto(`/ai?tool=listing&horse=Sample%20Mare`);
-  await page.getByRole("button", { name: "Run Stayblz AI" }).click();
-  await expect(page.getByText("This Stayblz AI workflow isn't on this server yet. Nothing was generated.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stayblz AI", level: 1 })).toBeVisible();
+  await expect(page.getByText("Listing & Syndicate Writer")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Run Stayblz AI" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Barn Copilot/ })).toBeVisible();
 });
 
 test("owner can fill blank public facts and leave a filled sire unchecked", async ({ page }) => {

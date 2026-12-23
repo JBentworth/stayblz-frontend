@@ -8,6 +8,7 @@ import { GlassDate } from "./DocumentCenter";
 import {
   JOCKEY_CLUB_IR,
   clearDraft,
+  clearJcProgress,
   draftHasWork,
   jcSurface,
   openJockeyClubWindow,
@@ -22,6 +23,7 @@ import {
 } from "./filingWizardUtils";
 import { registryFilings } from "./api";
 import SignHere from "./SignHere";
+import PhotoAngleIcon from "./PhotoAngleIcon";
 import {
   FACE_LABEL,
   FACE_MARKS,
@@ -58,6 +60,7 @@ export default function FilingWizard({
   onClose,
   onSubmitted,
   onJcOpened,
+  onDiscarded,
 }: {
   horse: HorseDetail;
   doc: RegistryForm;
@@ -65,6 +68,7 @@ export default function FilingWizard({
   onClose: () => void;
   onSubmitted: (status: "submitted", method: FilingMethod) => void;
   onJcOpened?: () => void;
+  onDiscarded?: () => void;
 }) {
   const photos = useRegistrationPhotos(horse.id);
   const steps = wizardSteps(doc, registry);
@@ -112,12 +116,14 @@ export default function FilingWizard({
 
   function discardDraft() {
     clearDraft(horse.id, doc.key);
+    clearJcProgress(horse.id, doc.key);
     resetRegistrationPhotos(horse.id);
     setIndex(0);
     setSpeed("");
     setPayment("");
     setAnswers({});
     setDiscardOpen(false);
+    onDiscarded?.();
   }
 
   function advance() {
@@ -367,13 +373,13 @@ export default function FilingWizard({
         </div>
       </div>
       {discardOpen && (
-        <Modal label="Discard this draft?" role="alertdialog" className="modal-sm gx-glass" onClose={() => setDiscardOpen(false)}>
-          <div className="dlg">
+        <Modal label="Discard this draft?" role="alertdialog" className="modal-sm gx-layer gx-glass fw-discard-dlg" onClose={() => setDiscardOpen(false)}>
+          <div className="dlg fw-discard-confirm">
             <h2 className="dlg-title">Discard this draft?</h2>
             <p>This removes the filing started on this device. Nothing has been sent to the registry.</p>
-            <div className="fw-actions">
-              <button type="button" className="cm-btn cm-btn-primary" onClick={discardDraft}>Discard draft</button>
-              <button type="button" className="cm-btn" onClick={() => setDiscardOpen(false)}>Keep it</button>
+            <div className="fw-discard-actions">
+              <button type="button" className="cm-btn" onClick={() => setDiscardOpen(false)}>Cancel</button>
+              <button type="button" className="cm-btn cm-btn-danger" onClick={discardDraft}>Discard</button>
             </div>
           </div>
         </Modal>
@@ -421,7 +427,7 @@ function Photos({ photos, onFile }: { photos: ReturnType<typeof useRegistrationP
 function CameraTile({ angle, preview, busy, onFile }: { angle: RegAngle; preview: string | null; busy: boolean; onFile: (file: File) => void }) {
   return (
     <label className={`fw-tile${preview ? " has-photo" : ""}`}>
-      {preview ? <img src={preview} alt="" /> : <AngleGuide angle={angle} />}
+      {preview ? <img src={preview} alt="" /> : <PhotoAngleIcon angle={angle} />}
       <strong>{ANGLE_LABEL[angle]}</strong>
       {busy && <small>Checking…</small>}
       {preview && <span className="fw-check" aria-hidden="true">✓</span>}
@@ -431,68 +437,6 @@ function CameraTile({ angle, preview, busy, onFile }: { angle: RegAngle; preview
         event.target.value = "";
       }} />
     </label>
-  );
-}
-
-/** Side horse is the Tabler outline. Front and rear are their own views, and every tile gets a direction badge. */
-function AngleGuide({ angle }: { angle: RegAngle }) {
-  return (
-    <span className="fw-angle">
-      {angle === "front" ? <FrontHorse /> : angle === "rear" ? <RearHorse /> : <SideHorse flip={angle === "right"} />}
-      <AngleBadge angle={angle} />
-    </span>
-  );
-}
-
-function SideHorse({ flip }: { flip: boolean }) {
-  return (
-    <svg className="fw-guide is-line" viewBox="0 0 24 24" aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
-      <path d="M7 10l-.85 8.507a1.357 1.357 0 0 0 1.35 1.493h.146a2 2 0 0 0 1.857 -1.257l.994 -2.486a2 2 0 0 1 1.857 -1.257h1.292a2 2 0 0 1 1.857 1.257l.994 2.486a2 2 0 0 0 1.857 1.257h.146a1.37 1.37 0 0 0 1.364 -1.494l-.864 -9.506h-8c0 -3 -3 -5 -6 -5l-3 6l2 2l3 -2" />
-      <path d="M22 14v-2a3 3 0 0 0 -3 -3" />
-    </svg>
-  );
-}
-
-function FrontHorse() {
-  return (
-    <svg className="fw-guide is-line" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M8 9 9.2 3.5 11.5 8" />
-      <path d="M16 9 14.8 3.5 12.5 8" />
-      <ellipse cx="12" cy="11" rx="3.6" ry="3" />
-      <path d="M9.2 13.2c.8 1.4 1.6 2 2.8 2s2-.6 2.8-2" />
-      <path d="M8.5 14.5 7 21" />
-      <path d="M15.5 14.5 17 21" />
-      <path d="M10 14.2h4" />
-    </svg>
-  );
-}
-
-function RearHorse() {
-  return (
-    <svg className="fw-guide is-line" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 3.5c1.6 2.2 1.4 4.4.2 6.2" />
-      <ellipse cx="12" cy="12" rx="5" ry="3.4" />
-      <path d="M8 14.8 6.8 21" />
-      <path d="M16 14.8 17.2 21" />
-      <path d="M10.5 12.2h3" />
-    </svg>
-  );
-}
-
-function AngleBadge({ angle }: { angle: RegAngle }) {
-  const arrow = angle === "left"
-    ? "M34 10H24M27 7l-4 3 4 3"
-    : angle === "right"
-      ? "M24 10h10M31 7l4 3-4 3"
-      : angle === "front"
-        ? "M29 6v10M26 13l3 4 3-4"
-        : "M29 16V6M26 9l3-4 3 4";
-  return (
-    <svg className="fw-angle-badge" viewBox="0 0 40 20" aria-hidden="true">
-      <path d="M1 10s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6z" />
-      <circle cx="10" cy="10" r="2" />
-      <path d={arrow} />
-    </svg>
   );
 }
 
@@ -731,7 +675,7 @@ function JcWorkspace({
             <figure key={angle} className="jc-thumb">
               {photos.slots[angle].preview ? <img src={photos.slots[angle].preview!} alt="" /> : (
                 <span className="jc-add">
-                  <AngleGuide angle={angle} />
+                  <PhotoAngleIcon angle={angle} />
                   Add photo
                 </span>
               )}

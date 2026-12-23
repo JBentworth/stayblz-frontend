@@ -2,7 +2,15 @@
 
 ## Horse profile sale catalog match card
 
-Updated 2026-12-23. A horse profile Sale catalog card reads saved matches from `suggestions` on `GET /api/horses/:id/catalog-pages`, and confirm, dismiss, and unlink send the horse id. Exact matches no longer ask "Is this {name}?", possible matches use Link / Not this horse for the owner, and a linked hip shows a slate Linked badge. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7af9ad73b896c6e653b855646bf858808eb16c19`.
+Updated 2026-12-23. A horse profile Sale catalog card reads saved matches from `suggestions` on `GET /api/horses/:id/catalog-pages`, and confirm, dismiss, and unlink send the horse id. Exact matches no longer ask "Is this {name}?", possible matches use Link / Not this horse for the owner, and a linked hip shows a slate Linked badge. There is no frontend schema. To take it down, revert this pull request. Main before this update is `6eaeb45531f356248494473bdaa742025fc123f7`.
+
+## Jockey Club discard confirmation and registration photo tiles
+
+Added 2026-12-23 on top of main `3036dbffa17eab263be5c88a16adf131dd9a0c89`. Discarding a Jockey Club filing draft now shows the confirmation above the wizard, and confirming it clears both the local draft and the "In progress at the Jockey Club" banner. Registration photo tiles use hairline angle marks. There is no frontend schema. To take it down, revert this pull request. Main before this update is `3036dbffa17eab263be5c88a16adf131dd9a0c89`.
+
+## Stayblz AI listing and update drafts
+
+Added 2026-12-23 on top of main `7af9ad73b896c6e653b855646bf858808eb16c19`. Marketplace listings and Feed / Share horse posts can draft text with Stayblz AI in the form itself. The standalone Listing & Syndicate Writer entry points are removed. Drafts stay editable and are never published automatically. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7af9ad73b896c6e653b855646bf858808eb16c19`.
 
 ## Horse editor AI Fill
 
