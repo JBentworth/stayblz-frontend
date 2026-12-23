@@ -125,6 +125,15 @@ test("public facts keep the older suggestion shape and add the richer fields", (
   assert.equal(rich.records[0]?.record.notes.includes("98"), true);
 });
 
+test("a suggested bio stays whole past 255 characters", () => {
+  const bio = `KCross Poolboy is a 2019 Quarter Horse gelding.\n\n${"He won at Los Alamitos and stayed sound in training. ".repeat(24)}`.trim();
+  assert.ok(bio.length > 1200);
+  const profile = parsePublicProfile({ ...POOLBOY, suggestedBio: bio });
+  assert.equal(profile.suggestedBio, bio);
+  assert.ok(profile.suggestedBio.length > 255);
+  assert.equal(profile.suggestedBio.includes("\n\n"), true);
+});
+
 test("foaling year, state, and age come from the public values", () => {
   assert.equal(yearFrom("2019-04-12"), "2019");
   assert.equal(foalingStateCode("Oklahoma"), "OK");

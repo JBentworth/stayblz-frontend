@@ -2,7 +2,11 @@
 
 ## Stayblz AI writer timeout and full description fill
 
-Updated 2026-12-23 on top of main `13afe1e5879c45ad4e515701ae705ed883771115`. Feed and Share horse **Draft update with Stayblz AI** now abort after 35 seconds, show an inline error, and re-enable the button. Marketplace **Write description with Stayblz AI** fills the full `description` / `body` / `draft` text. There is no frontend schema. To take it down, revert this pull request. Main before this update is `13afe1e5879c45ad4e515701ae705ed883771115`.
+Updated 2026-12-23 on top of main `4740bef6cdd00c1fc2f00faeb48caa1e471788ea`. Feed and Share horse **Draft update with Stayblz AI** now abort after 35 seconds, show an inline error, and re-enable the button. Marketplace **Write description with Stayblz AI** fills the full `description` / `body` / `draft` text. There is no frontend schema. To take it down, revert this pull request. Main before this update is `4740bef6cdd00c1fc2f00faeb48caa1e471788ea`.
+
+## My horses refresh and About length
+
+Added 2026-12-23 on top of main `13afe1e5879c45ad4e515701ae705ed883771115`. Creating, editing, or removing a horse updates the My horses list and stats without a full reload. The Add Horse About field keeps a multi-sentence bio up to 4,000 characters. There is no frontend schema. To take it down, revert this pull request. Main before this update is `13afe1e5879c45ad4e515701ae705ed883771115`.
 
 ## Marketplace Facebook Share Pack
 
