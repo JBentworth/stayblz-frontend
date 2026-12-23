@@ -150,7 +150,21 @@ export default function ListingDetails({
                     className={`mkm-thumb${i === index ? " is-active" : ""}${p.kind === "video" ? " is-video" : ""}`}
                     onClick={() => setIndex(i)}
                   >
-                    {picture ? <img src={picture} alt="" loading="lazy" /> : <span className="mkm-thumb-blank" />}
+                    {picture ? (
+                      <img
+                        src={picture}
+                        alt=""
+                        loading="lazy"
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none";
+                          const fallback = event.currentTarget.nextElementSibling;
+                          if (fallback instanceof HTMLElement) fallback.hidden = false;
+                        }}
+                      />
+                    ) : null}
+                    <span className="mkm-thumb-fallback" hidden={!!picture}>
+                      {p.kind === "video" ? "Video" : "Photo"}
+                    </span>
                     {p.kind === "video" && (
                       <span className="mkm-thumb-play" aria-hidden="true">
                         <PlayIcon size={12} />
