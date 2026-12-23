@@ -2,7 +2,11 @@
 
 ## Marketplace Facebook Share Pack
 
-Added 2026-12-23 on top of main `7af9ad73b896c6e653b855646bf858808eb16c19`. `/marketplace/:id` is a public listing page. Signed-out Message seller, Save, and Make offer / Inquire go to `/login?returnTo=/marketplace/:id`. After a listing is published, and from Share to Facebook on a card or listing, sellers get a group-safe post, a 1200×1200 photo card, and a Facebook share link. `/share/marketplace/:id` is rewritten to `/api/share/marketplace/:id`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7af9ad73b896c6e653b855646bf858808eb16c19`.
+Added 2026-12-23, then merged with main `3036dbffa17eab263be5c88a16adf131dd9a0c89`. `/marketplace/:id` is a public listing page. Signed-out Message seller, Save, and Make offer / Inquire go to `/login?returnTo=/marketplace/:id`. After a listing is published, and from Share to Facebook on a card or listing, sellers get a group-safe post, a 1200×1200 photo card, and a Facebook share link. `/share/marketplace/:id` is rewritten to `/api/share/marketplace/:id`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `3036dbffa17eab263be5c88a16adf131dd9a0c89`.
+
+## Stayblz AI listing and update drafts
+
+Added 2026-12-23 on top of main `7af9ad73b896c6e653b855646bf858808eb16c19`. Marketplace listings and Feed / Share horse posts can draft text with Stayblz AI in the form itself. The standalone Listing & Syndicate Writer entry points are removed. Drafts stay editable and are never published automatically. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7af9ad73b896c6e653b855646bf858808eb16c19`.
 
 ## Horse editor AI Fill
 
