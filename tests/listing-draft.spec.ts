@@ -74,7 +74,7 @@ async function install(
         return route.fulfill({ status: 500, json: { error: "Stayblz AI couldn't finish that. Try again." } });
       }
       if (listing === "slow") await new Promise((resolve) => setTimeout(resolve, 400));
-      const body = route.request().postDataJSON() as { kind?: string };
+      const body = route.request().postDataJSON() as { kind?: string; notes?: string };
       if (listing === "full-description" || listing === "headline-only") {
         return route.fulfill({
           json: {
@@ -87,13 +87,19 @@ async function install(
           },
         });
       }
+      const notes = typeof body.notes === "string" ? body.notes.trim() : "";
+      const grounded =
+        body.kind === "syndicate"
+          ? "Sample Mare is a Thoroughbred on Stayblz. The status on file is racing."
+          : "Sample Mare is a Thoroughbred by Into Mischief.";
       return route.fulfill({
         json: {
           title: body.kind === "syndicate" ? "Syndicate update" : "Sale listing",
-          body:
-            body.kind === "syndicate"
+          body: notes
+            ? `${notes.replace(/\.$/, "")}. ${grounded}`
+            : body.kind === "syndicate"
               ? "Sample Mare worked well this morning."
-              : "Sample Mare is a Thoroughbred by Into Mischief.",
+              : grounded,
           highlights: ["Unraced mare by Into Mischief"],
           facts: [{ label: "Sire", value: "Into Mischief", source: "Stayblz" }],
           sources: ["Stayblz"],
@@ -271,6 +277,7 @@ test("feed composer drafts a syndicate update after a horse is tagged", async ({
     color: "Bay",
     kind: "syndicate",
   });
+  expect(api.runs[0]).not.toHaveProperty("notes");
   await expect(page.getByRole("button", { name: "Post", exact: true })).toBeVisible();
   await expect(page.locator("select")).toHaveCount(0);
 });
@@ -309,6 +316,7 @@ test("share horse to feed drafts a caption without posting it", async ({ page })
     color: "Bay",
     kind: "syndicate",
   });
+  expect(api.runs[0]).not.toHaveProperty("notes");
   await expect(dialog.getByRole("button", { name: "Share to Feed" })).toBeVisible();
 });
 
@@ -372,6 +380,132 @@ test("share horse feed draft recovers after an error and can retry", async ({ pa
   expect(api.runs[0]).toMatchObject({ horse: "Sample Mare", sire: "Into Mischief", dam: "Leslie's Lady", horseId: HORSE, kind: "syndicate" });
   const tap = await dialog.getByRole("button", { name: "Draft update with Stayblz AI" }).boundingBox();
   expect(tap!.height).toBeGreaterThanOrEqual(44);
+});
+
+const CUE = "Morning gallop went well";
+const CUE_DRAFT = "Morning gallop went well. Sample Mare is a Thoroughbred on Stayblz. The status on file is racing.";
+
+async function tagSampleMare(page: Page) {
+  await page.getByLabel("Write a post").click();
+  await page.getByRole("button", { name: "Tag one of your horses" }).click();
+  await page.getByRole("option", { name: "Sample Mare" }).click();
+  await expect(page.getByRole("button", { name: "Draft update with Stayblz AI" })).toBeVisible();
+}
+
+test("feed composer sends a typed cue as notes and keeps the returned draft", async ({ page }) => {
+  const api = await install(page);
+  await page.goto("/community");
+  await page.getByLabel("Write a post").click();
+  await page.getByLabel("Write a post").fill(`  ${CUE}  `);
+  await tagSampleMare(page);
+  await expect(page.getByLabel("Write a post")).toHaveValue(`  ${CUE}  `);
+  await page.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
+  await expect(page.getByLabel("Write a post")).toHaveValue(CUE_DRAFT);
+  expect(api.runs).toHaveLength(1);
+  expect(api.runs[0]).toMatchObject({
+    horse: "Sample Mare",
+    horseId: HORSE,
+    kind: "syndicate",
+    notes: CUE,
+  });
+});
+
+test("feed composer omits blank notes and still fills a grounded draft", async ({ page }) => {
+  const api = await install(page);
+  await page.goto("/community");
+  await tagSampleMare(page);
+  await page.getByLabel("Write a post").fill("   ");
+  await page.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
+  await expect(page.getByLabel("Write a post")).toHaveValue("Sample Mare worked well this morning.");
+  expect(api.runs).toHaveLength(1);
+  expect(api.runs[0]).toMatchObject({ horse: "Sample Mare", horseId: HORSE, kind: "syndicate" });
+  expect(api.runs[0]).not.toHaveProperty("notes");
+});
+
+test("feed composer keeps a typed cue after an error and does not double it on retry", async ({ page }) => {
+  const api = await install(page, "fail-then-ok");
+  await page.goto("/community");
+  await page.getByLabel("Write a post").click();
+  await page.getByLabel("Write a post").fill(CUE);
+  await tagSampleMare(page);
+  await page.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
+  await expect(page.locator(".cm-composer").getByRole("alert")).toHaveText("Stayblz AI couldn't finish that. Try again.");
+  await expect(page.getByLabel("Write a post")).toHaveValue(CUE);
+  await expect(page.getByRole("button", { name: "Draft update with Stayblz AI" })).toBeEnabled();
+  await page.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
+  await expect(page.getByLabel("Write a post")).toHaveValue(CUE_DRAFT);
+  expect(api.runs).toHaveLength(2);
+  expect(api.runs[0]).toMatchObject({ notes: CUE, kind: "syndicate" });
+  expect(api.runs[1]).toMatchObject({ notes: CUE, kind: "syndicate" });
+  expect(String((api.runs[1] as { notes?: string }).notes)).not.toContain(`${CUE}. ${CUE}`);
+});
+
+test("share horse dialog sends a typed caption as notes and keeps the returned draft", async ({ page }) => {
+  const api = await install(page);
+  await page.goto("/account/horses");
+  await page.getByRole("button", { name: "Share Sample Mare", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Share Sample Mare" });
+  await sheet.getByRole("button", { name: "Post to the Feed" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share Sample Mare to the Feed" });
+  await dialog.getByLabel("Caption (optional)").fill(`  ${CUE}  `);
+  await dialog.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
+  await expect(dialog.getByLabel("Caption (optional)")).toHaveValue(CUE_DRAFT);
+  expect(api.runs).toHaveLength(1);
+  expect(api.runs[0]).toMatchObject({
+    horse: "Sample Mare",
+    horseId: HORSE,
+    kind: "syndicate",
+    notes: CUE,
+  });
+});
+
+test("share horse dialog omits blank notes and still fills a grounded draft", async ({ page }) => {
+  const api = await install(page);
+  await page.goto("/account/horses");
+  await page.getByRole("button", { name: "Share Sample Mare", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Share Sample Mare" });
+  await sheet.getByRole("button", { name: "Post to the Feed" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share Sample Mare to the Feed" });
+  await dialog.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
+  await expect(dialog.getByLabel("Caption (optional)")).toHaveValue("Sample Mare worked well this morning.");
+  expect(api.runs).toHaveLength(1);
+  expect(api.runs[0]).not.toHaveProperty("notes");
+});
+
+test("share horse dialog keeps a typed caption after an error and does not double it on retry", async ({ page }) => {
+  const api = await install(page, "fail-then-ok");
+  await page.goto("/account/horses");
+  await page.getByRole("button", { name: "Share Sample Mare", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Share Sample Mare" });
+  await sheet.getByRole("button", { name: "Post to the Feed" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share Sample Mare to the Feed" });
+  await dialog.getByLabel("Caption (optional)").fill(CUE);
+  await dialog.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByLabel("Caption (optional)")).toHaveValue(CUE);
+  await dialog.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
+  await expect(dialog.getByLabel("Caption (optional)")).toHaveValue(CUE_DRAFT);
+  expect(api.runs).toHaveLength(2);
+  expect(api.runs[0]).toMatchObject({ notes: CUE });
+  expect(api.runs[1]).toMatchObject({ notes: CUE });
+});
+
+test("marketplace listing form still sends description notes and does not drop them", async ({ page }) => {
+  const api = await install(page);
+  await page.goto("/marketplace");
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  await dialog.getByLabel("Horse name").fill("Sample Mare");
+  await dialog.getByLabel(/^Description/).fill("Steady worker.");
+  await dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" }).click();
+  await expect(dialog.getByLabel(/^Description/)).toHaveValue("Steady worker. Sample Mare is a Thoroughbred by Into Mischief.");
+  expect(api.runs).toHaveLength(1);
+  expect(api.runs[0]).toMatchObject({
+    horse: "Sample Mare",
+    kind: "listing",
+    notes: "Steady worker.",
+    description: "Steady worker.",
+  });
 });
 
 test("listing draft controls fit phone and desktop", async ({ page }) => {

@@ -1,5 +1,9 @@
 # Rollback
 
+## Feed and share AI drafts keep the typed cue
+
+Added 2026-12-23 on top of main `347bb405aae3fb2c42e829bbe4821b049c75ea5f`, then merged with main `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`, `7ff1af806f8a4872e9c641c255432e6991bea905`, `1ca997191da44a1a0038420fd66626e6d72a7a59`, and `da34818b792557a97a34069367dabd412e30c375`. Feed **Draft update with Stayblz AI** and Share horse send the typed update or caption as `notes` on `POST /api/ai/listing`. Blank cues are omitted. Marketplace **1-Click Enhance with Stayblz AI** still sends the listing description as `notes`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `da34818b792557a97a34069367dabd412e30c375`.
+
 ## Marketplace List a horse file-upload rows
 
 Added 2026-12-23 on top of main `1ca997191da44a1a0038420fd66626e6d72a7a59`. The List a horse repository rows (registry papers, Coggins, PPE / vet report, X-rays, and scope report) use frosted-glass drop surfaces with a hidden native PDF picker, click-to-browse, drag-and-drop, the chosen filename, and Remove. There is no frontend schema. To take it down, revert this pull request. Main before this update is `1ca997191da44a1a0038420fd66626e6d72a7a59`. Work started from `fa9f67f48d22460aa5d4a1bb4c1a6492ab8c1bb3`.
