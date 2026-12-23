@@ -24,7 +24,7 @@ export default function Feeds() {
   const tab = params.get("tab") === "members" ? "members" : "feed";
   const scope: Scope = params.get("scope") === "following" ? "following" : "all";
   const [me, setMe] = useState<Person | null>(null);
-  const [myHorses, setMyHorses] = useState<{ id: string; name: string }[]>([]);
+  const [myHorses, setMyHorses] = useState<{ id: string; name: string; sire?: string; dam?: string }[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -35,7 +35,7 @@ export default function Feeds() {
         setMe(r.person);
         if (r.person) {
           const h = await community.personHorses(r.person.id);
-          if (live) setMyHorses(h.horses.map((x) => ({ id: x.id, name: x.name })));
+          if (live) setMyHorses(h.horses.map((x) => ({ id: x.id, name: x.name, sire: x.sire, dam: x.dam })));
         }
       })
       .catch(() => undefined);
