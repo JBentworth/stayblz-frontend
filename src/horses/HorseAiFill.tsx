@@ -20,7 +20,7 @@ import {
   undoHorseAiFillWrites,
   type HorseAiFillLocks,
   type HorseAiFillWrite,
-} from "./horseAiFill";
+} from "./horseAiFillRules";
 import "./horseAiFill.css";
 
 const SLOT_ID = "horse-ai-fill-slot";

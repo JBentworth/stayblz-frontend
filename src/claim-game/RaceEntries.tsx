@@ -21,7 +21,7 @@ import {
   type RaceSex,
   type RaceSignal,
   type RaceSort,
-} from "./raceEntries";
+} from "./raceEntryRules";
 
 type EntryChoice = {
   track: string;

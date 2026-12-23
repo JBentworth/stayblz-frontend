@@ -1,0 +1,79 @@
+/* The colours room (design/Silks.tsx). Flat drawings on a plain wall; the wall colour is --sk-wall. */
+.sk {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.sk-hook {
+  fill: none;
+  stroke: var(--sk-rail, currentColor);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.sk-fold {
+  fill: #000;
+  opacity: 0.17;
+}
+.sk-wall {
+  overflow: hidden;
+  background: var(--sk-wall);
+}
+.sk-rails {
+  display: grid;
+  grid-template-columns: repeat(var(--sk-columns, 5), minmax(0, 1fr));
+}
+/* Each place carries its own bit of rail, so the rails run on across the row. */
+.sk-place {
+  position: relative;
+  display: block;
+  padding: 0 9%;
+  border-top: 2px solid var(--sk-rail);
+}
+.sk-hang {
+  display: block;
+  transform-origin: 50% 0;
+}
+.sk-hang.is-new {
+  animation: sk-drop 520ms cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+@media (hover: hover) {
+  .sk-place:hover .sk-hang {
+    animation: sk-swing 900ms ease-in-out;
+  }
+}
+.sk-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 13%;
+  max-width: 96%;
+  overflow: hidden;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: #fff;
+  color: #12181a;
+  font: 700 clamp(12px, 1.25vw, 19px) / 1.2 var(--gx-display, "Archivo", sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-2deg);
+}
+@keyframes sk-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) rotate(-5deg);
+  }
+}
+@keyframes sk-swing {
+  25% {
+    transform: rotate(4deg);
+  }
+  60% {
+    transform: rotate(-2.5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-hang.is-new,
+  .sk-place:hover .sk-hang {
+    animation: none;
+  }
+}

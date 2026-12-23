@@ -1,22 +1,21 @@
 /* ==========================================================================
-   Stayblz account pages: log in / sign up, email links, "Finish your profile".
-   Glass theme only (--gx-* from components/layout-glass.css via .gx-layer), light + dark.
+   Stayblz account pages: log in / sign up, email links, 2-step login, "This wasn't me", "Finish your profile".
+   Words on a plain panel, the colours room (design/silks.css) beside them. Colours: design/tokens.css. Guide: docs/design.md.
    ========================================================================== */
 
 .au-page {
   --ld-forest: var(--gx-bg-solid); /* the crest's inner lines (components/Brand.tsx) */
-  --au-gutter: clamp(16px, 4vw, 40px);
+  --au-gutter: clamp(20px, 5vw, 56px);
   position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template: "top" auto "wall" auto "main" 1fr "foot" auto / minmax(0, 1fr);
   min-height: 100vh;
   min-height: -webkit-fill-available;
   min-height: 100dvh;
   padding-top: env(safe-area-inset-top, 0px);
-  background: var(--gx-bg);
+  background: var(--gx-bg-solid);
   color: var(--gx-text);
-  font: 16px/1.55 "Archivo", system-ui, sans-serif;
+  font: 16px/1.5 "Archivo", system-ui, sans-serif;
 }
 .au-page *,
 .au-page *::before,
@@ -30,10 +29,10 @@
 .au-skip {
   position: absolute;
   left: 12px;
-  top: -60px;
+  top: -80px;
   z-index: 50;
-  padding: 10px 16px;
-  border-radius: 999px;
+  padding: 12px 16px;
+  border-radius: var(--gx-radius-sm);
   background: var(--gx-accent);
   color: var(--gx-accent-ink);
   font-weight: 700;
@@ -42,314 +41,232 @@
 .au-skip:focus {
   top: 12px;
 }
+.au-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* ---------- Top bar ---------- */
 .au-top {
+  grid-area: top;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  width: min(1120px, 100%);
-  margin: 0 auto;
-  padding: 16px var(--au-gutter);
+  padding: 10px var(--au-gutter);
 }
 .au-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  min-height: 44px;
   color: var(--gx-text);
   text-decoration: none;
 }
-.au-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: var(--gx-surface-strong);
-  border: 1px solid var(--gx-border);
-  box-shadow: var(--gx-shadow);
-}
-.au-brand-mark svg {
-  width: 28px;
-  height: 28px;
+.au-brand svg {
+  width: 34px;
+  height: 34px;
 }
 .au-brand-name {
+  font-size: 18px;
   font-weight: 800;
-  font-size: 16px;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.04em;
 }
 .au-top-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
+  margin-right: -10px;
 }
 
-/* ---------- Main area ---------- */
+/* ---------- The wall: one row above the form, or the whole right side ---------- */
+.au-visual {
+  grid-area: wall;
+  height: 104px;
+}
+.au-visual .sk-rails {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 78px;
+  justify-content: center;
+}
+.au-visual .sk-place {
+  padding: 0 5px;
+}
+.au-visual .sk-tag {
+  bottom: 14%;
+  padding: 2px 7px;
+  font-size: 13px;
+}
+
+/* ---------- The words ---------- */
 .au-main {
-  flex: 1;
+  grid-area: main;
   display: grid;
-  place-items: center;
-  padding: 8px var(--au-gutter) 28px;
+  justify-items: center;
+  align-items: start;
+  padding: 26px var(--au-gutter) 36px;
   outline: none;
 }
-
-/* Log in / sign up: photo on the left, the form on the right (form only on phones). */
-.au-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  width: min(1040px, 100%);
-  min-height: 640px;
-  border-radius: 28px;
-  overflow: hidden;
-  animation: au-rise 260ms var(--gx-ease) both;
-}
-.au-visual {
-  position: relative;
-  isolation: isolate;
-  margin: 10px 0 10px 10px;
-  border-radius: 20px;
-  overflow: hidden;
-  background: #0d2318;
-}
-.au-visual img {
-  position: absolute;
-  inset: 0;
+.au-card,
+.au-solo {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 58% center;
+  max-width: 420px;
+  min-width: 0;
 }
-.au-visual::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(6, 20, 13, 0.05) 35%, rgba(6, 20, 13, 0.82) 100%);
-}
-.au-visual-copy {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 1;
-  display: grid;
-  gap: 12px;
-  padding: clamp(24px, 3.4vw, 40px);
-  color: #fff;
-  --ld-forest: #0d2318;
-}
-.au-visual-copy svg {
-  width: 44px;
-  height: 44px;
-  color: #fff;
-}
-.au-visual-copy p {
-  margin: 0;
-  font-size: clamp(24px, 2.6vw, 32px);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-.au-visual-copy small {
-  font-family: var(--gx-mono);
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  opacity: 0.78;
-}
-.au-panel {
-  display: grid;
-  place-items: center;
-  padding: clamp(28px, 4vw, 52px) clamp(22px, 4vw, 52px);
-}
-
-/* ---------- The card ---------- */
+/* 400px is the widest button Google draws, so its button lines up with ours. */
 .au-card {
-  width: 100%;
   max-width: 400px;
 }
+.au-solo.is-wide {
+  max-width: 480px;
+}
+
+/* "Log in" and "Sign up" are the title and the switch in one. */
 .au-tabs {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 4px;
-  border: 1px solid var(--gx-border);
-  border-radius: 14px;
-  background: var(--gx-field);
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
 }
 .au-tabs button {
-  position: relative;
-  z-index: 1;
-  height: 44px;
+  min-height: 48px;
+  padding: 0 0 4px;
   border: 0;
-  border-radius: 10px;
+  border-bottom: 3px solid transparent;
   background: none;
   color: var(--gx-muted);
-  font: 650 14px/1 "Archivo", system-ui, sans-serif;
+  font: 700 clamp(33px, 9.4vw, 44px) / 1.05 var(--gx-display);
+  letter-spacing: -0.012em;
   cursor: pointer;
-  transition: color 160ms var(--gx-ease);
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.au-tabs button:hover {
+  color: var(--gx-text);
 }
 .au-tabs button[aria-selected="true"] {
+  border-color: var(--gx-accent);
   color: var(--gx-text);
 }
-.au-tabs-pill {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc(50% - 4px);
-  border-radius: 10px;
-  background: var(--gx-surface-solid);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 4px 12px -6px rgba(15, 23, 42, 0.2);
-  transition: transform 220ms var(--gx-ease);
+.au-head h1:not(.au-sr),
+.au-inbox-title,
+.au-solo h1 {
+  margin: 0 0 10px;
+  font: 700 clamp(33px, 9.4vw, 44px) / 1.03 var(--gx-display);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  outline: none;
 }
-.au-tabs-pill.is-right {
-  transform: translateX(100%);
-}
-.au-head h1 {
-  margin: 24px 0 6px;
-  font-size: clamp(25px, 3vw, 30px);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-.au-head p {
+.au-head p,
+.au-solo .au-lede,
+.au-inbox-text {
   margin: 0;
-  color: var(--gx-muted);
-  font-size: 15.5px;
+  max-width: 44ch;
+  color: var(--gx-text-2);
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
-.au-form {
-  display: grid;
-  gap: 14px;
+.au-tabs + .au-body .au-head p {
+  margin-top: 14px;
+}
+.au-step {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--gx-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+.au-optional {
+  color: var(--gx-muted);
+  font-weight: 400;
+}
+/* "Checking your link…": the same moving line as the first-load screen. */
+.au-line {
+  display: block;
+  width: 132px;
+  height: 3px;
   margin-top: 22px;
-}
-
-/* Google and device passkeys. The G keeps Google's brand colors; the control is Stayblz glass. */
-.au-alt {
-  display: grid;
-  gap: 10px;
-  margin-top: 18px;
-}
-.au-alt-kicker,
-.au-or {
-  margin: 0;
-  color: var(--gx-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.au-google-slot,
-.au-passkey,
-.au-alt-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 48px;
-  margin: 0;
-  padding: 12px 16px;
-  border: 1px solid var(--gx-border-strong);
-  border-radius: 14px;
-  background: var(--gx-surface-strong);
-  color: var(--gx-text);
-  box-shadow: inset 0 1px 0 var(--gx-highlight);
-  font: 650 15px/1.3 "Archivo", system-ui, sans-serif;
-  text-align: center;
-}
-.au-passkey {
-  cursor: pointer;
-}
-.au-passkey:hover:not(:disabled) {
-  border-color: var(--gx-text-2);
-}
-.au-passkey:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.au-google-slot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  padding: 4px;
   overflow: hidden;
-}
-.au-google-finish {
-  display: grid;
-  gap: 12px;
-}
-.au-passkey svg {
-  flex: none;
-  color: var(--gx-text);
-}
-.au-alt-note {
-  color: var(--gx-muted);
-  font-size: 14.5px;
-  font-weight: 550;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.au-or {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 12px;
-}
-.au-or::before,
-.au-or::after {
-  content: "";
-  height: 1px;
   background: var(--gx-border);
 }
+.au-line::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--gx-accent);
+  animation: au-line 1.1s ease-in-out infinite;
+}
 
-/* Fields (ours and PasswordField's .ld-field). */
+/* ---------- Fields (ours and PasswordField's .ld-field) ---------- */
+.au-form,
+.au-google-finish {
+  display: grid;
+  gap: 16px;
+  margin-top: 22px;
+}
 .au-field,
-.au-card .ld-field,
-.au-solo .ld-field {
+.au-page .ld-field,
+.au-page .roles .roles-field {
   display: grid;
   gap: 6px;
   margin: 0;
+  color: var(--gx-text);
+  font-size: 15px;
+  font-weight: 600;
 }
 .au-field > span,
-.au-card .ld-field > label,
-.au-solo .ld-field > label {
-  color: var(--gx-text-2);
-  font-size: 14px;
-  font-weight: 650;
+.au-page .ld-field > label {
+  color: var(--gx-text);
+  font-size: 15px;
+  font-weight: 600;
 }
 .au-page :is(.au-field, .ld-field) :is(input, select),
 .au-page .roles select {
   width: 100%;
+  min-width: 0;
   height: 48px;
-  padding: 0 14px;
+  padding: 0 13px;
   border: 1px solid var(--gx-border-strong);
-  border-radius: 12px;
+  border-radius: var(--gx-radius-sm);
   background: var(--gx-field-strong);
   color: var(--gx-text);
-  font: 16px/1.2 "Archivo", system-ui, sans-serif;
-  transition: border-color 140ms var(--gx-ease), box-shadow 140ms var(--gx-ease);
+  font: 500 16px/1.2 "Archivo", system-ui, sans-serif;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
   -webkit-appearance: none;
   appearance: none;
 }
 .au-page :is(.au-field, .ld-field) select,
 .au-page .roles select {
-  padding-right: 38px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237b8784' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 14px center;
+  background-position: right 13px center;
+  text-overflow: ellipsis;
 }
-.au-page :is(.au-field, .ld-field) :is(input, select)::placeholder {
+.au-page :is(.au-field, .ld-field) :is(input, select):hover,
+.au-page .roles select:hover {
+  border-color: var(--gx-muted);
+}
+.au-page :is(.au-field, .ld-field) input::placeholder {
   color: var(--gx-muted);
-  opacity: 0.75;
+  opacity: 0.8;
 }
 .au-page :is(.au-field, .ld-field) :is(input, select):focus,
 .au-page .roles select:focus {
   outline: none;
   /* Set here on purpose: the old public-page sheet (landing.css, loaded once any public page was opened)
      paints a focused .ld-field input dark green, which made typed passwords unreadable in light mode. */
-  background: var(--gx-field-strong);
+  background-color: var(--gx-field-strong);
   color: var(--gx-text);
   border-color: var(--gx-accent);
-  box-shadow: 0 0 0 4px var(--gx-accent-soft);
+  box-shadow: 0 0 0 1px var(--gx-accent);
 }
 .au-page :is(.au-field, .ld-field) input:user-invalid,
 .au-page :is(.au-field, .ld-field) input[aria-invalid="true"] {
@@ -367,95 +284,89 @@
   display: block;
 }
 .au-page .ld-password input {
-  padding-right: 70px;
+  padding-right: 72px;
 }
 .au-page .ld-password button {
   position: absolute;
-  top: 50%;
-  right: 6px;
-  height: 36px;
-  padding: 0 10px;
+  top: 2px;
+  right: 2px;
+  height: 44px;
+  padding: 0 13px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 6px;
   background: none;
-  color: var(--gx-accent);
-  font: 650 12.5px/1 "Archivo", system-ui, sans-serif;
-  transform: translateY(-50%);
+  color: var(--gx-text-2);
+  font: 600 14.5px/1 "Archivo", system-ui, sans-serif;
   cursor: pointer;
 }
 .au-page .ld-password button:hover {
-  background: var(--gx-accent-soft);
+  color: var(--gx-accent);
 }
 .au-field-row {
   position: relative;
 }
 .au-forgot {
   position: absolute;
-  top: -2px;
+  top: -12px;
   right: 0;
+  min-height: 44px;
 }
 .au-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .au-rules {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: -6px 0 0;
+  gap: 2px 14px;
+  margin: -8px 0 0;
   padding: 0;
   list-style: none;
   color: var(--gx-muted);
-  font-size: 13.5px;
-}
-.au-rules li {
-  transition: color 160ms var(--gx-ease);
+  font-size: 14px;
 }
 .au-rules li.is-ok {
   color: var(--gx-accent);
-  font-weight: 650;
+  font-weight: 600;
 }
 .au-check {
   display: grid;
-  grid-template-columns: 44px 1fr;
+  grid-template-columns: 22px minmax(0, 1fr);
   gap: 10px;
-  align-items: center;
-  min-height: 44px;
+  align-items: start;
+  padding: 4px 0;
   color: var(--gx-text);
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.45;
   cursor: pointer;
 }
 .au-check input {
   width: 22px;
   height: 22px;
   margin: 0;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--gx-border-strong);
-  border-radius: 7px;
-  background: var(--gx-surface-strong);
-  box-shadow: inset 0 1px 0 var(--gx-highlight);
+  border: 1.5px solid var(--gx-muted);
+  border-radius: 5px;
+  background: var(--gx-field-strong) center / 15px no-repeat;
+  -webkit-appearance: none;
   appearance: none;
+  cursor: pointer;
 }
 .au-check input:checked {
-  border-color: transparent;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.4 6.2 4.7 8.6 9.6 3.4' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
-    linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
-  background-repeat: no-repeat;
-  background-position: center, center;
-  background-size: 14px 14px, 100% 100%;
+  border-color: var(--gx-accent);
+  background-color: var(--gx-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.3 4.700 9 10 3.3' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 html[data-theme="dark"] .au-check input:checked {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.4 6.2 4.7 8.6 9.6 3.4' fill='none' stroke='%23062016' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
-    linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.3 4.700 9 10 3.3' fill='none' stroke='%2306231a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .au-check small {
   display: block;
   color: var(--gx-muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
+
+/* ---------- Buttons and links ---------- */
 .au-inline,
 .au-link {
   padding: 0;
@@ -463,542 +374,507 @@ html[data-theme="dark"] .au-check input:checked {
   background: none;
   color: var(--gx-accent);
   font: inherit;
-  font-weight: 650;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 3px;
   cursor: pointer;
 }
-.au-inline {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
+.au-inline:hover,
 .au-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-color: currentColor;
 }
 .au-forgot.au-link {
-  font-size: 14px;
+  font-size: 15px;
 }
-
-/* ---------- Buttons ---------- */
-.au-submit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 50px;
-  margin-top: 4px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
-  color: var(--gx-accent-ink);
-  font: 700 15.5px/1 "Archivo", system-ui, sans-serif;
-  text-decoration: none;
-  box-shadow: 0 12px 26px -14px var(--gx-accent), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  cursor: pointer;
-  transition: filter 140ms var(--gx-ease), transform 120ms var(--gx-ease), opacity 140ms;
-}
-.au-submit:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-.au-submit:active:not(:disabled) {
-  transform: scale(0.985);
-}
-.au-submit:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.au-quiet {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--gx-border-strong);
-  border-radius: 12px;
-  background: var(--gx-surface-strong);
-  color: var(--gx-text);
-  font: 650 14px/1.2 "Archivo", system-ui, sans-serif;
-  text-decoration: none;
-  cursor: pointer;
-  transition: border-color 140ms var(--gx-ease), color 140ms var(--gx-ease);
-}
-.au-quiet:hover:not(:disabled) {
-  border-color: var(--gx-accent);
-  color: var(--gx-accent);
-}
-.au-quiet:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.au-back {
+.au-submit,
+.au-quiet,
+.au-passkey {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  margin: 8px auto 0;
-  padding: 0 12px;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 18px;
+  border: 1px solid var(--gx-accent);
+  border-radius: var(--gx-radius-sm);
+  background: var(--gx-accent);
+  color: var(--gx-accent-ink);
+  font: 650 16px/1.2 "Archivo", system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.au-submit:hover:not(:disabled) {
+  border-color: var(--gx-accent-hover);
+  background: var(--gx-accent-hover);
+}
+.au-submit:active:not(:disabled),
+.au-quiet:active:not(:disabled),
+.au-passkey:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.au-submit:disabled,
+.au-quiet:disabled,
+.au-passkey:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.au-quiet,
+.au-passkey {
+  border-color: var(--gx-border-strong);
+  background: transparent;
+  color: var(--gx-text);
+}
+.au-quiet:hover:not(:disabled),
+.au-passkey:hover:not(:disabled) {
+  border-color: var(--gx-text-2);
+  background: var(--gx-field);
+}
+.au-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
   border: 0;
   background: none;
-  color: var(--gx-muted);
-  font: 650 14px/1 "Archivo", system-ui, sans-serif;
+  color: var(--gx-text-2);
+  font: 600 15px/1 "Archivo", system-ui, sans-serif;
+  text-decoration: none;
   cursor: pointer;
 }
 .au-back:hover {
-  color: var(--gx-text);
+  color: var(--gx-accent);
+}
+
+/* Google and this device, under the email form. Google draws its own button in its own colours. */
+.au-alt {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.au-or {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 4px;
+  color: var(--gx-muted);
+  font-size: 15px;
+}
+.au-or::before,
+.au-or::after {
+  content: "";
+  height: 1px;
+  background: var(--gx-border);
+}
+.au-google-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  overflow: hidden;
+  border-radius: 4px;
+  color-scheme: light;
+}
+.au-google-finish {
+  margin-top: 6px;
+}
+.au-alt-note {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 14.5px;
+  line-height: 1.5;
 }
 
 /* ---------- Messages ---------- */
 .au-msg,
-.au-intent {
-  margin: 16px 0 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  font-size: 14.5px;
+.au-intent,
+.au-kept {
+  margin: 18px 0 0;
+  padding: 11px 14px;
+  border-radius: var(--gx-radius-sm);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font-size: 15px;
   line-height: 1.5;
+  scroll-margin: 90px;
+}
+.au-msg a {
+  color: inherit;
+  font-weight: 650;
 }
 .au-msg.is-error {
-  border: 1px solid color-mix(in srgb, var(--gx-danger) 30%, transparent);
-  background: color-mix(in srgb, var(--gx-danger) 9%, transparent);
+  background: var(--gx-danger-soft);
   color: var(--gx-danger);
 }
 .au-msg.is-ok,
 .au-intent {
-  border: 1px solid color-mix(in srgb, var(--gx-accent) 30%, transparent);
   background: var(--gx-accent-soft);
-  color: var(--gx-text);
+}
+.au-form > .au-msg,
+.au-kept {
+  margin: 0;
 }
 .au-kept {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--gx-field);
-  color: var(--gx-muted);
-  font-size: 13.5px;
+  gap: 12px;
+}
+.au-kept .au-link {
+  min-height: 32px;
 }
 .au-switch {
-  margin: 22px 0 0;
-  color: var(--gx-muted);
+  margin: 20px 0 0;
+  color: var(--gx-text-2);
   font-size: 15px;
-  text-align: center;
 }
-.au-switch a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.au-switch .au-link {
   min-height: 44px;
-  min-width: 44px;
 }
 .au-small {
-  margin: 12px 0 0;
+  margin: 0;
   color: var(--gx-muted);
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.5;
 }
 
-/* ---------- Check your inbox ---------- */
-.au-inbox {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-}
-.au-envelope {
-  display: grid;
-  place-items: center;
-  width: 92px;
-  height: 92px;
-  margin-bottom: 18px;
-  border-radius: 28px;
-  background: var(--gx-accent-soft);
-  animation: au-pop 320ms var(--gx-ease) both;
-}
-.au-env-back {
-  fill: var(--gx-surface-solid);
-  stroke: var(--gx-text);
-  stroke-width: 2;
-}
-.au-env-flap {
-  stroke: var(--gx-text);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.au-env-dot {
-  fill: var(--gx-accent);
-}
-.au-env-tick {
-  stroke: var(--gx-accent-ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.au-inbox-title {
-  margin: 0 0 8px;
-  font-size: clamp(24px, 3vw, 28px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  outline: none;
-}
-.au-inbox-text {
-  margin: 0 0 6px;
-  color: var(--gx-text-2);
-  font-size: 16px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
+/* ---------- Check your inbox, and other pages that end in a choice ---------- */
 .au-inbox-text strong {
   color: var(--gx-text);
 }
 .au-webmail {
-  margin-top: 14px;
+  margin-top: 22px;
+}
+.au-inbox .au-small {
+  margin-top: 16px;
 }
 .au-inbox-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   gap: 10px;
-  width: 100%;
   margin-top: 16px;
 }
-
-/* ---------- Single card pages (email link, This wasn't me, Finish your profile) ---------- */
-.au-solo {
-  width: min(460px, 100%);
-  padding: clamp(28px, 4vw, 40px) clamp(20px, 4vw, 36px);
-  border-radius: 26px;
-  text-align: center;
-  animation: au-rise 260ms var(--gx-ease) both;
-}
-.au-solo.is-wide {
-  width: min(600px, 100%);
-  text-align: left;
-}
-.au-solo h1 {
-  margin: 0 0 8px;
-  font-size: clamp(24px, 3vw, 30px);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-.au-solo .au-lede {
-  margin: 0;
-  color: var(--gx-text-2);
-  font-size: 16px;
-  line-height: 1.6;
-}
-.au-emblem {
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 84px;
-  margin: 0 auto 18px;
-  border-radius: 50%;
-  background: var(--gx-accent-soft);
-  color: var(--gx-accent);
-  animation: au-pop 320ms var(--gx-ease) both;
-}
-.au-emblem.is-error {
-  background: color-mix(in srgb, var(--gx-danger) 12%, transparent);
-  color: var(--gx-danger);
-}
-.au-emblem svg {
-  width: 40px;
-  height: 40px;
-}
-.au-spin {
-  width: 36px;
-  height: 36px;
-  border: 3px solid var(--gx-accent-soft);
-  border-top-color: var(--gx-accent);
-  border-radius: 50%;
-  animation: au-spin 0.8s linear infinite;
+.au-inbox .au-back {
+  margin-top: 8px;
 }
 .au-actions {
   display: grid;
   gap: 10px;
   margin-top: 24px;
 }
-.au-solo .au-form {
+
+/* An invitation opened signed out (care/InvitePage, pages/ClientInvite): their own card, without the card. */
+.au-invite > section {
+  display: grid;
+  justify-items: stretch;
+  gap: 8px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--gx-text-2);
   text-align: left;
 }
-.au-step {
-  display: inline-block;
-  margin-bottom: 10px;
-  color: var(--gx-accent);
-  font-family: var(--gx-mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-.au-section-title {
-  margin: 8px 0 -2px;
+.au-invite > section h1 {
   color: var(--gx-text);
-  font-size: 15px;
-  font-weight: 750;
 }
-.au-optional {
+.au-invite > section p {
+  margin: 0;
+  text-align: left;
+}
+.au-invite :is(.care-kicker, .bl-kicker) {
+  justify-self: start;
+  padding: 0;
+  background: none;
   color: var(--gx-muted);
-  font-weight: 500;
+  font: 600 15px/1.5 "Archivo", system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
-/* The role picker inside "Finish your profile". */
-.au-page .roles .roles-field,
-.au-page .roles .ld-field {
+.au-invite :is(.care-actions, .bl-invite-actions) {
   display: grid;
-  gap: 6px;
-  color: var(--gx-text-2);
-  font-size: 14px;
-  font-weight: 650;
+  gap: 10px;
+  width: 100%;
+  margin-top: 16px;
+}
+.au-invite :is(.cm-btn, .bl-cta, .bl-glass-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--gx-border-strong);
+  border-radius: var(--gx-radius-sm);
+  background: none;
+  box-shadow: none;
+  color: var(--gx-text);
+  font: 650 16px/1.2 "Archivo", system-ui, sans-serif;
+}
+.au-invite :is(.cm-btn-primary, .bl-cta) {
+  border-color: var(--gx-accent);
+  background: var(--gx-accent);
+  color: var(--gx-accent-ink);
+}
+
+/* ---------- Finish your profile ---------- */
+.au-page .roles {
+  margin: 0;
 }
 .au-page .roles-hint {
-  margin: 6px 0 0;
+  margin: 6px 0 0 !important;
   color: var(--gx-muted);
-  font-size: 13.5px;
+  font-size: 14.5px;
+  opacity: 1;
 }
-.au-page .roles-more {
-  margin-top: 10px;
-  border: 1px solid var(--gx-border);
-  border-radius: 12px;
-  background: var(--gx-field);
+.au-page .roles .roles-more {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  border-block: 1px solid var(--gx-border);
+  border-radius: 0;
+  background: none;
 }
 .au-page .roles-more summary {
-  padding: 12px 14px;
+  gap: 4px 6px;
+  min-height: 48px;
   color: var(--gx-text);
-  font-size: 14.5px;
-  font-weight: 650;
-  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+}
+.au-page .roles-more summary::marker {
+  content: none;
+}
+.au-page .roles-more summary::-webkit-details-marker {
+  display: none;
+}
+.au-page .roles-more summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: -4px 4px 0 auto;
+  border-right: 2px solid var(--gx-muted);
+  border-bottom: 2px solid var(--gx-muted);
+  transform: rotate(45deg);
+}
+.au-page .roles-more[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
 }
 .au-page .roles-more summary span {
   color: var(--gx-muted);
-  font-weight: 500;
-}
-.au-page .roles-more fieldset {
-  margin: 0;
-  padding: 0 14px 12px;
-  border: 0;
-}
-.au-page .roles-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin-top: 10px;
+  opacity: 1;
 }
 .au-page .roles-group-label {
-  flex-basis: 100%;
   color: var(--gx-muted);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 1;
 }
 .au-page .roles-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
+  min-height: 36px;
   color: var(--gx-text);
-  font-size: 14.5px;
+  font-size: 15px;
+  font-weight: 400;
 }
 .au-page .roles-check input {
+  width: 18px;
+  height: 18px;
   accent-color: var(--gx-accent);
 }
 .au-page .roles-count {
-  margin: 10px 0 0;
   color: var(--gx-muted);
-  font-size: 13px;
-}
-.au-page .roles-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+  font-size: 14px;
+  opacity: 1;
 }
 
 /* The 2-step login code. */
 .au-page .au-field input.au-code {
-  height: 56px;
-  font: 700 24px/1 var(--gx-mono);
-  letter-spacing: 0.4em;
+  height: 64px;
+  font: 700 38px/1 var(--gx-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
   text-align: center;
 }
 
 /* "Get Stayblz on this device" (Finish your profile, step 2). */
 .wl-cards {
-  display: grid;
-  gap: 10px;
-  margin-top: 20px;
+  margin-top: 22px;
+  border-top: 1px solid var(--gx-border);
 }
 .wl-card {
   display: grid;
-  grid-template-columns: 46px 1fr;
+  grid-template-columns: 30px minmax(0, 1fr) 10px;
   gap: 14px;
   align-items: center;
   width: 100%;
-  padding: 14px 16px;
-  border: 1px solid var(--gx-border-strong);
-  border-radius: 16px;
-  background: var(--gx-surface-strong);
+  min-height: 76px;
+  padding: 14px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--gx-border);
+  background: none;
   color: var(--gx-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 140ms var(--gx-ease), transform 120ms var(--gx-ease);
+}
+.wl-card::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--gx-muted);
+  border-right: 2px solid var(--gx-muted);
+  transform: rotate(45deg);
 }
 .wl-card:hover {
-  border-color: var(--gx-accent);
-}
-.wl-card:active {
-  transform: scale(0.99);
+  background: var(--gx-field);
 }
 .wl-card strong {
   display: block;
-  font-size: 16px;
+  font-size: 16.5px;
+  font-weight: 650;
 }
 .wl-card small {
   display: block;
-  margin-top: 2px;
+  margin-top: 1px;
   color: var(--gx-muted);
-  font-size: 14px;
+  font-size: 14.5px;
 }
 .wl-card-icon {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  background: var(--gx-accent-soft);
-  color: var(--gx-accent);
-  font-size: 21px;
+  color: var(--gx-text-2);
+  font-size: 20px;
   font-weight: 800;
 }
 .wl-card.is-done .wl-card-icon {
-  background: var(--gx-accent);
-  color: var(--gx-accent-ink);
+  color: var(--gx-accent);
 }
 
 /* ---------- Footer ---------- */
 .au-foot {
+  grid-area: foot;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 18px;
-  width: min(1120px, 100%);
-  margin: 0 auto;
-  padding: 14px var(--au-gutter) calc(18px + env(safe-area-inset-bottom, 0px));
+  gap: 0 18px;
+  padding: 8px var(--au-gutter) calc(12px + env(safe-area-inset-bottom, 0px));
   color: var(--gx-muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .au-foot nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 0 18px;
 }
 .au-foot a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  min-width: 44px;
-  color: var(--gx-muted);
+  color: var(--gx-text-2);
   text-decoration: none;
 }
 .au-foot a:hover {
-  color: var(--gx-text);
+  color: var(--gx-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* ---------- Sizes ---------- */
-@media (max-width: 880px) {
-  .au-split {
-    grid-template-columns: 1fr;
-    width: min(480px, 100%);
-    min-height: 0;
-    border-radius: 24px;
-  }
-  .au-visual {
-    display: none;
-  }
-}
-@media (max-width: 520px) {
-  .au-top {
-    padding-top: 12px;
-    padding-bottom: 12px;
-  }
-  .au-top-actions .ig-chip {
-    padding: 0 11px;
-    font-size: 13.5px;
-  }
-  .au-main {
-    align-items: start;
-    padding-top: 4px;
-  }
-  .au-panel {
-    padding: 22px 18px 26px;
-  }
-  .au-head h1 {
-    margin-top: 20px;
-  }
-  .au-inbox-actions {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 380px) {
-  .au-pair {
-    grid-template-columns: 1fr;
-  }
+@media (max-width: 360px) {
   .au-brand-name {
     display: none;
   }
 }
-@media (min-width: 1800px) {
-  .au-split {
-    width: 1180px;
-    min-height: 720px;
+/* Short screens and an open keyboard: the form needs the room more than the picture does. */
+@media (max-width: 899px) and (max-height: 620px) {
+  .au-visual {
+    display: none;
+  }
+}
+html.kb-open .au-visual {
+  display: none;
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  .au-visual {
+    height: 132px;
+  }
+  .au-visual .sk-rails {
+    grid-auto-columns: 98px;
+  }
+  .au-main {
+    padding-top: 48px;
+  }
+}
+@media (min-width: 900px) {
+  .au-page {
+    grid-template: "top wall" auto "main wall" 1fr "foot wall" auto / minmax(460px, 41fr) minmax(0, 59fr);
+  }
+  .au-visual {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+  }
+  .au-visual .sk-rails {
+    grid-template-columns: repeat(var(--sk-columns), minmax(0, 1fr));
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    justify-content: stretch;
+    /* The first rail sits just above the window, so the wall looks like part of a longer one. */
+    margin-top: -1.4vw;
+  }
+  .au-visual .sk-place {
+    padding: 0 9%;
+  }
+  .au-visual .sk-tag {
+    bottom: 13%;
+    padding: 4px 10px;
+    font-size: clamp(13px, 1.25vw, 22px);
+  }
+  .au-main {
+    align-items: center;
+    padding-block: 20px 32px;
+  }
+}
+@media (min-width: 1900px) {
+  .au-solo,
+  .au-solo.is-wide {
+    max-width: 480px;
   }
 }
 
-@keyframes au-rise {
+@keyframes au-line {
   from {
-    opacity: 0;
-    transform: translateY(10px);
+    transform: translateX(-110%);
   }
   to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes au-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes au-spin {
-  to {
-    transform: rotate(360deg);
+    transform: translateX(270%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .au-split,
-  .au-solo,
-  .au-envelope,
-  .au-emblem {
+  .au-page *,
+  .au-page *::before,
+  .au-page *::after {
+    transition: none !important;
+  }
+  .au-line::after {
+    width: 100%;
+    opacity: 0.6;
     animation: none;
-  }
-  .au-tabs-pill,
-  .au-submit,
-  .au-quiet {
-    transition: none;
-  }
-  .au-spin {
-    animation-duration: 2.4s;
   }
 }

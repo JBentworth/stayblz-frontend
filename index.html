@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <meta name="theme-color" content="#eef2f9" />
+    <meta name="theme-color" content="#f4f6f5" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Stayblz" />
@@ -27,7 +27,7 @@
         } catch (e) {}
         document.documentElement.dataset.theme = theme;
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "dark" ? "#08170f" : "#eef2f9");
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#0e1513" : "#f4f6f5");
       })();
     </script>
     <title>Stayblz</title>
@@ -64,12 +64,11 @@
             <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
               <path d="M24 3 42 10v15c0 10-10 17-18 20C16 42 6 35 6 25V10L24 3Z" stroke="currentColor" stroke-width="1.4" />
               <path d="M15 34c1-8 6-9 8-14l-7 3-2-3 8-7 1-5 5 5c7 4 9 12 8 21H15Z" fill="currentColor" />
-              <path d="m25 14 5 4-4 3M13 38h23" stroke="#142820" stroke-width="1.5" />
-              <circle cx="24.5" cy="16.5" r="1" fill="#142820" />
+              <path d="m25 14 5 4-4 3M13 38h23" stroke="var(--sb-cut, #142820)" stroke-width="1.5" />
+              <circle cx="24.5" cy="16.5" r="1" fill="var(--sb-cut, #142820)" />
             </svg>
           </div>
-          <strong class="sb-startup-name">STAYBLZ<span>.</span></strong>
-          <span class="sb-startup-ledger">THE RACING LEDGER</span>
+          <strong class="sb-startup-name">STAYBLZ</strong>
           <div class="sb-startup-line" aria-hidden="true"></div>
           <p class="sb-startup-message">Opening Stayblz…</p>
           <noscript>Enable JavaScript to open Stayblz.</noscript>

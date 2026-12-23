@@ -27,7 +27,7 @@ import { ageFromYear, matchChoice, sexCode, yearFrom } from "../../horses/public
 import { usePublicHorseLookup } from "../../horses/usePublicHorseLookup";
 import { SEX_LABELS, type HorseSex } from "../community/api";
 import { ListingDraftMeta } from "../../ai/ListingDraft";
-import { foaledYearFromAge } from "../../ai/listingDraft";
+import { foaledYearFromAge } from "../../ai/listingDraftRules";
 import type { AiResult } from "../../ai/contract";
 import ListingSelect from "./ListingSelect";
 import CatalogEnhance from "./CatalogEnhance";

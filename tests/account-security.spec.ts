@@ -170,3 +170,29 @@ test("admins can still edit their own profile", async ({ page }) => {
   await expect(page.getByLabel("First name")).toBeEnabled();
   await expect(page.getByRole("button", { name: "Save profile" })).toBeVisible();
 });
+
+test("change password: Show button, live rules, then the log in page says it worked", async ({ page }) => {
+  await signedIn(page, { ...base, role: "customer", platformRole: "customer", actingRole: null });
+  const sent: unknown[] = [];
+  await page.route("**/api/auth/password", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/account/security");
+  const password = page.getByLabel("New password", { exact: true });
+  const rules = page.getByRole("list", { name: "Password needs" });
+  await expect(rules.locator(".is-ok")).toHaveCount(0);
+  await password.fill("BrandNewPassword123");
+  await expect(rules.locator(".is-ok")).toHaveCount(4);
+  await page.getByRole("button", { name: "Show new password", exact: true }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByLabel("Confirm new password", { exact: true }).fill("Different1234567");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.locator(".acct-password").getByRole("alert")).toHaveText("Passwords do not match.");
+  expect(sent).toEqual([]);
+  await page.getByLabel("Confirm new password", { exact: true }).fill("BrandNewPassword123");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByText("Password changed. Log in with your new one.")).toBeVisible();
+  expect(sent).toEqual([{ password: "BrandNewPassword123", confirmPassword: "BrandNewPassword123" }]);
+});

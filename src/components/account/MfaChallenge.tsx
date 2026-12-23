@@ -36,13 +36,7 @@ export default function MfaChallenge() {
 
   return (
     <AuthLayout>
-      <section className="au-solo gx-glass" aria-labelledby="mfa-title">
-        <div className="au-emblem" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="6" y="2.5" width="12" height="19" rx="3" />
-            <path d="M10 6.5h4M9.5 14l2 2 3.5-4" />
-          </svg>
-        </div>
+      <section className="au-solo" aria-labelledby="mfa-title">
         <h1 id="mfa-title">2-step login</h1>
         <p className="au-lede">
           Open your authenticator app and enter the 6-digit Stayblz code

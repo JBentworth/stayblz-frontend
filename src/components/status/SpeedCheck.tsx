@@ -80,14 +80,12 @@ export default function SpeedCheck({ online, server, serverKnown }: { online: bo
   const share = result ? serverShare(result) : null;
 
   return (
-    <section className={`svc-card spd is-${tone}`} aria-labelledby="spd-title">
+    <section className={`svc-part spd is-${tone}`} aria-labelledby="spd-title">
       <h2 id="spd-title">Speed check: is it my internet or Stayblz?</h2>
-      <div className="svc-verdict spd-verdict" role="status" aria-live="polite">
-        <span className="svc-light" aria-hidden="true" />
-        <div>
-          <h3>{step && !result ? STEP[step] : title}</h3>
-          <p>{step && !result ? "This takes a few seconds." : text}</p>
-        </div>
+      <div className="svc-part-body">
+      <div className="spd-verdict" role="status" aria-live="polite">
+        <h3>{step && !result ? STEP[step] : title}</h3>
+        <p>{step && !result ? "This takes a few seconds." : text}</p>
       </div>
 
       <div className="spd-groups">
@@ -151,6 +149,7 @@ export default function SpeedCheck({ online, server, serverKnown }: { online: bo
         <button type="button" className="btn btn-quiet" onClick={() => void run()} disabled={!!step}>
           {step ? STEP[step] : result ? "Run again" : "Check speed"}
         </button>
+      </div>
       </div>
     </section>
   );

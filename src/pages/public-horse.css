@@ -226,7 +226,8 @@ a.ph-follow-btn.is-on {
 .ph-join { display: grid; gap: 8px; padding: 16px; border-radius: 20px; }
 .ph-join h2 { margin: 0; font-size: 1.25rem; }
 .ph-join p { margin: 0; color: var(--gx-text-2); }
-.ph-cta {
+/* ".landing" on purpose: it must beat ".landing a", which turned this button's words dark. */
+.landing .ph-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;

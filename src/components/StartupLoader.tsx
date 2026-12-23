@@ -40,10 +40,7 @@ export default function StartupLoader() {
           {/* The ink crest (same as the header logo), coloured by the theme. */}
           <StayblzCrest />
         </div>
-        <strong className="sb-startup-name">
-          STAYBLZ<span>.</span>
-        </strong>
-        <span className="sb-startup-ledger">THE RACING LEDGER</span>
+        <strong className="sb-startup-name">STAYBLZ</strong>
         <div className="sb-startup-line" aria-hidden="true" />
         <p className="sb-startup-message">
           {stage === 0

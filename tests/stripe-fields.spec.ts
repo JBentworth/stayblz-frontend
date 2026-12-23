@@ -163,7 +163,7 @@ test("pay link with Stripe: Stripe's own card fields, only Stripe's card id is s
   const [[, elements]] = await callsNamed(page, "elements");
   expect(elements).toMatchObject({ mode: "setup", currency: "usd", allowedPaymentMethodTypes: ["card"], paymentMethodCreation: "manual", locale: "en" });
   // Dark mode: Stripe's dark base with Stayblz's own green and text.
-  expect(elements).toMatchObject({ appearance: { theme: "night", variables: { colorPrimary: "#5fe3a9", colorText: "#ecf5ef", colorBackground: "#0b1f14" } } });
+  expect(elements).toMatchObject({ appearance: { theme: "night", variables: { colorPrimary: "#62cfa0", colorText: "#edf2ef", colorBackground: "#18231f" } } });
   const [[, , options]] = await callsNamed(page, "create");
   expect(options).toMatchObject({ wallets: { applePay: "never", googlePay: "never", link: "never" }, fields: { billingDetails: { name: "never" } } });
   // Used once: Stripe must not ask to charge the card again later.
@@ -248,7 +248,7 @@ test("saving a card with Stripe: Stripe checks it first (setup), then only its i
   expect(options).not.toHaveProperty("terms");
   // Light mode: Stripe's light base with Stayblz's own green and text.
   const [[, elements]] = await callsNamed(page, "elements");
-  expect(elements).toMatchObject({ appearance: { theme: "stripe", variables: { colorPrimary: "#0d9f74", colorText: "#0b1324", colorBackground: "#ffffff" } } });
+  expect(elements).toMatchObject({ appearance: { theme: "stripe", variables: { colorPrimary: "#0b6b4d", colorText: "#12181a", colorBackground: "#ffffff" } } });
   // Bank accounts aren't offered with Stripe yet.
   await expect(dialog.getByRole("radio", { name: "Bank account (ACH)" })).toHaveCount(0);
 
@@ -277,7 +277,7 @@ test("Stripe's fields follow a theme change without being drawn again", async ({
   await page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", { key: "stayblz.theme", newValue: "dark" })));
   await expect.poll(async () => (await callsNamed(page, "elements.update")).some((c) => JSON.stringify(c).includes('"night"'))).toBe(true);
   const updates = await callsNamed(page, "elements.update");
-  expect(updates.at(-1)).toMatchObject(["elements.update", { appearance: { theme: "night", variables: { colorPrimary: "#5fe3a9" } } }]);
+  expect(updates.at(-1)).toMatchObject(["elements.update", { appearance: { theme: "night", variables: { colorPrimary: "#62cfa0" } } }]);
   expect(await callsNamed(page, "create")).toHaveLength(1);
   await expect(box.getByLabel("Name on the card")).toHaveValue("Joe Jones");
 });

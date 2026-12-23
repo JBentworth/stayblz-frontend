@@ -7,6 +7,7 @@ import AuthLayout from "../components/auth/AuthLayout";
 import { passwordRules } from "../components/auth/inbox";
 import PasswordField from "../components/PasswordField";
 import { profileComplete } from "./Welcome";
+import NameTag from "../components/auth/NameTag";
 import type { User } from "../types";
 
 // With 2-step login on, the app shows the 2-step screen and then opens this page again. The link's
@@ -15,24 +16,6 @@ import type { User } from "../types";
 let confirmationApplied = false;
 
 type Step = "working" | "verified" | "password" | "done" | "error";
-
-const Check = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="m5 12.5 4.5 4.5L19 7.5" />
-  </svg>
-);
-const Lock = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="5" y="11" width="14" height="10" rx="2.5" />
-    <path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2" />
-  </svg>
-);
-const Alert = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-    <path d="M12 7v6M12 17h.01" />
-    <circle cx="12" cy="12" r="9.5" />
-  </svg>
-);
 
 /** Opening the link in a Stayblz email: verify the account, or choose a new password (reset / invitation). */
 export default function AuthConfirm() {
@@ -88,10 +71,8 @@ export default function AuthConfirm() {
   const needsProfile = !!account && !profileComplete(account);
   return (
     <AuthLayout>
-      <section className="au-solo gx-glass" aria-labelledby="confirm-title" aria-busy={step === "working"}>
-        <div className={`au-emblem${step === "error" ? " is-error" : ""}`} aria-hidden="true">
-          {step === "working" ? <span className="au-spin" /> : step === "error" ? <Alert /> : step === "password" ? <Lock /> : <Check />}
-        </div>
+      <NameTag name={first && step !== "error" ? first : null} />
+      <section className="au-solo" aria-labelledby="confirm-title" aria-busy={step === "working"}>
         <div role={step === "error" ? undefined : "status"} aria-live={step === "error" ? undefined : "polite"} key={step}>
           <h1 id="confirm-title">
             {
@@ -114,6 +95,7 @@ export default function AuthConfirm() {
             {step === "done" && "Log in with your new password."}
             {step === "error" && (error || "Links work once and expire after an hour.")}
           </p>
+          {step === "working" && <span className="au-line" aria-hidden="true" />}
         </div>
         {step === "password" && (
           <form className="au-form" onSubmit={save} aria-label="Choose a new password">

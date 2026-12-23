@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Brand from "../Brand";
-import { PublicAmbient } from "../PublicHeader";
+import Saddlecloth from "./Saddlecloth";
 import { netStatus } from "../../netStatus";
 import { VERSION_LABEL } from "../../version";
 import "./status.css";
@@ -58,65 +58,6 @@ const copy: Record<StatusKind, { code: string; title: string; message: string }>
   },
 };
 
-/** One line drawing per situation, in the page's own ink (no pictures to download). */
-const ICONS: Record<StatusKind, ReactNode> = {
-  "not-found": (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
-    </>
-  ),
-  error: (
-    <>
-      <path d="M12 3 2.5 19.5h19L12 3Z" />
-      <path d="M12 10v4.5M12 17.2v.3" />
-    </>
-  ),
-  offline: (
-    <>
-      <path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4.3-2.6M19 13a10 10 0 0 0-5.4-2.9M2 9.5a15 15 0 0 1 4.6-3M22 9.5a15 15 0 0 0-10.6-4" />
-      <path d="M12 20v.3" />
-    </>
-  ),
-  server: (
-    <>
-      <rect x="3.5" y="4" width="17" height="6.5" rx="2" />
-      <rect x="3.5" y="13.5" width="17" height="6.5" rx="2" />
-      <path d="M7 7.2v.2M7 16.7v.2" />
-    </>
-  ),
-  unavailable: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3.2 2" />
-    </>
-  ),
-  restricted: (
-    <>
-      <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
-      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
-    </>
-  ),
-  outdated: (
-    <>
-      <path d="M20 5v5h-5" />
-      <path d="M19.5 10A8 8 0 1 0 20 14" />
-    </>
-  ),
-  notice: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 8v5M12 16v.3" />
-    </>
-  ),
-  done: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m8 12.5 2.8 2.8L16.2 9.5" />
-    </>
-  ),
-};
-
 interface Props {
   kind: StatusKind;
   title?: string;
@@ -166,15 +107,9 @@ export default function StatusPage({ kind, title, message, standalone, actions, 
   const checks = useComeBack(kind, retry);
   const waiting = kind === "offline" || kind === "server";
   const body = (
-    <section className={`status-card gx-glass status-${kind}`} aria-labelledby="status-title">
-      <span className="status-badge" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-          {ICONS[kind]}
-        </svg>
-      </span>
-      <span className="status-code" aria-hidden="true">
-        {text.code}
-      </span>
+    <section className={`status-card${standalone ? "" : " gx-glass"} status-${kind}`} aria-labelledby="status-title">
+      <Saddlecloth kind={kind} code={text.code} />
+      <div className="status-words">
       <h1 id="status-title">{title ?? text.title}</h1>
       <p>{message ?? text.message}</p>
       {waiting && !actions && (
@@ -222,18 +157,16 @@ export default function StatusPage({ kind, title, message, standalone, actions, 
           {fmtTime(Date.now(), { hour: "numeric", minute: "2-digit", timeZoneName: "short" })} · {VERSION_LABEL}
         </p>
       )}
+      </div>
     </section>
   );
   if (!standalone) return <div className="status-inline">{body}</div>;
   return (
     <div className="status-shell gx-layer gx-public">
-      <PublicAmbient />
       <header className="status-head">
         <Link to="/" className="status-brand" aria-label="Stayblz home">
           <Brand />
-          <strong>
-            STAYBLZ<span>.</span>
-          </strong>
+          <strong>STAYBLZ</strong>
         </Link>
       </header>
       <main className="status-main">{body}</main>

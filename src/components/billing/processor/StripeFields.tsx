@@ -145,27 +145,27 @@ async function collectCard({ stripe, elements }: Drawn, holderName: string, { pu
   }
 }
 
-/** Fallbacks for the theme tokens below (the same values as layout-glass.css), for a form drawn outside the glass shell. */
+/** Fallbacks for the theme tokens below (the same values as design/tokens.css), for a form drawn outside the app. */
 const FALLBACK: Record<Theme, Record<string, string>> = {
   light: {
-    "--gx-accent": "#0d9f74",
+    "--gx-accent": "#0b6b4d",
     "--gx-surface-solid": "#ffffff",
-    "--gx-text": "#0b1324",
-    "--gx-text-2": "#334155",
-    "--gx-muted": "#64748b",
-    "--gx-danger": "#e11d48",
-    "--gx-field-strong": "rgba(255, 255, 255, 0.9)",
-    "--gx-border-strong": "rgba(15, 23, 42, 0.14)",
+    "--gx-text": "#12181a",
+    "--gx-text-2": "#3a4544",
+    "--gx-muted": "#5b6765",
+    "--gx-danger": "#b3261e",
+    "--gx-field-strong": "#ffffff",
+    "--gx-border-strong": "#b9c2bd",
   },
   dark: {
-    "--gx-accent": "#5fe3a9",
-    "--gx-surface-solid": "#0b1f14",
-    "--gx-text": "#ecf5ef",
-    "--gx-text-2": "#c4d6cb",
-    "--gx-muted": "#8daa99",
-    "--gx-danger": "#fb7185",
-    "--gx-field-strong": "rgba(220, 255, 235, 0.08)",
-    "--gx-border-strong": "rgba(200, 255, 225, 0.18)",
+    "--gx-accent": "#62cfa0",
+    "--gx-surface-solid": "#18231f",
+    "--gx-text": "#edf2ef",
+    "--gx-text-2": "#c5d0ca",
+    "--gx-muted": "#97a69f",
+    "--gx-danger": "#ff9a92",
+    "--gx-field-strong": "#101815",
+    "--gx-border-strong": "#44544d",
   },
 };
 // Stripe's main colours take hex only (no rgba() and no var()); the rules below also take rgba().
@@ -195,7 +195,7 @@ function appearanceFor(node: HTMLElement | null, theme: Theme): Appearance {
       fontFamily: '"Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
       // 16px: smaller text makes phones zoom in when a field is tapped.
       fontSizeBase: "17px",
-      borderRadius: "10px",
+      borderRadius: "8px",
       gridRowSpacing: "10px",
       gridColumnSpacing: "10px",
     },
