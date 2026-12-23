@@ -1,14 +1,19 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api, ApiError } from "../api";
 import { fmtDay, fmtTime } from "../appTime";
+import { askPaidFeature, billingMethodsHref, paidFeatureBlock } from "../components/billing/PaidFeature";
 import {
   enteredRaces,
   finishCompact,
   openUpcoming,
+  parseHorseHistory,
   pastRaces,
   raceHasResult,
   raceTypeLabel,
   timeFigLabel,
   tripLabel,
+  webBackfillPriceLabel,
   type HorseHistory,
   type HorseHistoryRace,
   type HorsePhoto,
@@ -121,26 +126,103 @@ export default function PublicHorseHistory({
   history,
   loading,
   card,
+  backfill,
 }: {
   history: HorseHistory | null;
   loading: boolean;
   card?: { distance: string; track: string; raceDate: string; raceNumber: number | null; jockey: string; trainer: string; post: string } | null;
+  backfill?: {
+    code: string;
+    name: string;
+    returnTo: string;
+    signedIn: boolean;
+    onUpdated: (history: HorseHistory) => void;
+  } | null;
 }) {
   const titleId = useId();
   const playerRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
   const [playing, setPlaying] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [backfillBusy, setBackfillBusy] = useState(false);
+  const [backfillNotice, setBackfillNotice] = useState("");
+  const [backfillError, setBackfillError] = useState("");
   const races = [...pastRaces(history)].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.raceNumber ?? 0) - (a.raceNumber ?? 0));
   const visible = showAll ? races : races.slice(0, PREVIEW_RACES);
   const entered = enteredRaces(history);
   const upcoming = openUpcoming(history);
   const cardOpen = Boolean(card?.raceNumber) && !raceHasResult(history, card?.raceDate, card?.track, card?.raceNumber ?? null);
   const playingRace = visible.find((race) => race.id === playing) ?? races.find((race) => race.id === playing) ?? null;
+  const showBackfill = Boolean(backfill && history?.canBackfillWithWeb);
+  const priceLabel = webBackfillPriceLabel(history?.webBackfillPriceCents ?? 10);
+  const backfillLabel = `Search full career (${priceLabel})`;
 
   useEffect(() => {
     if (!playing) return;
     playerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [playing]);
+
+  async function runBackfill() {
+    if (!backfill || backfillBusy) return;
+    if (!backfill.signedIn) {
+      navigate(`/login?returnTo=${encodeURIComponent(backfill.returnTo)}`, {
+        state: { destination: backfill.returnTo, intent: "search this horse's full career" },
+      });
+      return;
+    }
+    setBackfillBusy(true);
+    setBackfillError("");
+    setBackfillNotice("");
+    const before = pastRaces(history).length;
+    const postLookup = () =>
+      api.post<unknown>(
+        "/api/public/racing-horses/history/backfill",
+        { code: backfill.code, name: backfill.name, returnTo: backfill.returnTo },
+        { timeoutMs: 90_000 },
+      );
+    const applyResult = (body: unknown) => {
+      const parsed = parseHorseHistory(body);
+      if (!parsed) {
+        setBackfillError("The career search finished, but the updated races could not be read. Try again.");
+        return;
+      }
+      backfill.onUpdated(parsed);
+      if (pastRaces(parsed).length <= before) {
+        setBackfillNotice("No additional public starts were found for this horse.");
+      }
+    };
+    try {
+      let body: unknown;
+      try {
+        body = await postLookup();
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          navigate(`/login?returnTo=${encodeURIComponent(backfill.returnTo)}`, {
+            state: { destination: backfill.returnTo, intent: "search this horse's full career" },
+          });
+          return;
+        }
+        if (error instanceof ApiError && error.status === 402 && error.code === "PAYMENT_METHOD_REQUIRED") {
+          navigate(billingMethodsHref(backfill.returnTo, "horse_web_lookup"));
+          return;
+        }
+        const blocked = paidFeatureBlock(error);
+        if (!(blocked && error instanceof ApiError && error.code === "FEATURE_CONSENT_REQUIRED")) throw error;
+        const approved = await askPaidFeature(blocked.feature, true);
+        if (!approved) return;
+        body = await postLookup();
+      }
+      applyResult(body);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 402 && error.code === "PAYMENT_METHOD_REQUIRED") {
+        navigate(billingMethodsHref(backfill.returnTo, "horse_web_lookup"));
+        return;
+      }
+      setBackfillError(error instanceof Error ? error.message : "The career search could not finish. Try again.");
+    } finally {
+      setBackfillBusy(false);
+    }
+  }
 
   return (
     <section className="ph-card gx-glass ph-history" aria-labelledby={titleId}>
@@ -148,8 +230,26 @@ export default function PublicHorseHistory({
         <p className="ph-kicker">Race record</p>
         <h2 id={titleId}>Race history</h2>
         {races.length ? <p className="ph-history-count ph-num">{races.length} {races.length === 1 ? "start" : "starts"}</p> : null}
+        {showBackfill ? (
+          backfill?.signedIn ? (
+            <button type="button" className="ph-quiet ph-backfill" onClick={() => void runBackfill()} disabled={backfillBusy}>
+              {backfillBusy ? "Searching public career records…" : backfillLabel}
+            </button>
+          ) : (
+            <Link
+              className="ph-quiet ph-backfill"
+              to={`/login?returnTo=${encodeURIComponent(backfill?.returnTo ?? "")}`}
+              state={{ destination: backfill?.returnTo, intent: "search this horse's full career" }}
+            >
+              {backfillLabel}
+            </Link>
+          )
+        ) : null}
       </header>
       {loading ? <p className="ph-quiet-note" role="status">Checking stored races…</p> : null}
+      {backfillBusy ? <p className="ph-quiet-note" role="status">Searching public career records…</p> : null}
+      {backfillNotice ? <p className="ph-quiet-note" role="status">{backfillNotice}</p> : null}
+      {backfillError ? <p className="ph-follow-error" role="alert">{backfillError}</p> : null}
       {history?.historyRefreshing ? (
         <p className="ph-refresh-pill" role="status">Loading full career history…</p>
       ) : null}

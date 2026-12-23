@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ApiError } from "../../api";
-import { useStableApi, useWorkspace } from "../../workspace";
+import { api, ApiError } from "../../api";
+import { useWorkspace } from "../../workspace";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import "./paid-feature.css";
 
-export type PaidFeatureKey = "sms" | "bank_link" | "ai_collections" | "postgrid_mail";
+export type PaidFeatureKey = "sms" | "bank_link" | "ai_collections" | "postgrid_mail" | "horse_web_lookup";
 
 export interface PaidFeatureOffer {
   featureKey: string;
@@ -31,8 +31,43 @@ export const PAID_FEATURE_TITLES: Record<string, string> = {
   bank_link: "Stayblz Bank & Profit Linking",
   ai_collections: "Stayblz Automated Collections",
   postgrid_mail: "Stayblz Mailed Checks & Notices",
+  horse_web_lookup: "Stayblz Horse Web Lookup",
   claim_game: "Claim Game",
 };
+
+const CONSENT_PATH = "/api/workspace/billing/feature-consents";
+
+/** Billing methods URL that returns to the page that asked for a card or bank account. */
+export function billingMethodsHref(returnTo: string, featureKey?: string) {
+  const safe = safeReturnTo(returnTo) ?? "/billing";
+  const params = new URLSearchParams({ returnTo: safe });
+  if (featureKey) params.set("feature", featureKey);
+  return `/billing/methods?${params.toString()}`;
+}
+
+async function loadFeatureConsents(stableId: string | null): Promise<ConsentList> {
+  if (stableId) {
+    return api.get<ConsentList>(CONSENT_PATH, { headers: { "X-Stayblz-Stable": stableId } });
+  }
+  const [body, overview] = await Promise.all([
+    api.get<ConsentList>(CONSENT_PATH),
+    api.get<{ methods?: unknown[] }>("/api/billing/overview").catch(() => ({ methods: [] })),
+  ]);
+  return {
+    ...body,
+    hasPaymentMethod: Array.isArray(overview.methods) && overview.methods.length > 0,
+  };
+}
+
+async function saveFeatureConsent(feature: PaidFeatureOffer, stableId: string | null) {
+  const body = {
+    featureKey: feature.featureKey,
+    accepted: true,
+    termsVersion: feature.termsVersion,
+  };
+  if (stableId) return api.post(CONSENT_PATH, body, { headers: { "X-Stayblz-Stable": stableId } });
+  return api.post(CONSENT_PATH, body);
+}
 
 export function safeReturnTo(value: string | null) {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("://") || value.includes("\\")) return null;
@@ -92,21 +127,20 @@ export function paidFeatureBlock(error: unknown): { feature: PaidFeatureOffer; h
 }
 
 export function usePaidFeature(featureKey: PaidFeatureKey) {
-  const stableApi = useStableApi();
   const { active } = useWorkspace();
   const [list, setList] = useState<ConsentList | null>(null);
   const reload = useCallback(async () => {
-    if (!active?.id) {
+    if (!active?.id && featureKey !== "horse_web_lookup") {
       setList(null);
       return;
     }
     try {
-      const body = await stableApi.get<ConsentList>("/api/workspace/billing/feature-consents");
+      const body = await loadFeatureConsents(active?.id ?? null);
       if (Array.isArray(body.features)) setList(body);
     } catch {
       setList(null);
     }
-  }, [stableApi, active?.id]);
+  }, [active?.id, featureKey]);
   useEffect(() => {
     void reload();
   }, [reload]);
@@ -122,7 +156,6 @@ export function usePaidFeature(featureKey: PaidFeatureKey) {
 
 /** Mount once inside the stable workspace. Opens the price approval before a paid feature runs. */
 export default function PaidFeatureHost() {
-  const stableApi = useStableApi();
   const { active } = useWorkspace();
   const location = useLocation();
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -146,21 +179,22 @@ export default function PaidFeatureHost() {
   }, []);
 
   useEffect(() => {
-    if (!ask || !active?.id) return;
+    if (!ask) return;
+    if (!active?.id && ask.feature.featureKey !== "horse_web_lookup") return;
     let gone = false;
-    stableApi.get<ConsentList>("/api/workspace/billing/feature-consents").then((body) => {
-      if (gone || !Array.isArray(body.features)) return;
-      setHasMethod(body.hasPaymentMethod === true);
+    loadFeatureConsents(active?.id ?? null).then((body) => {
+      if (gone) return;
+      if (body.hasPaymentMethod === true) setHasMethod(true);
     }).catch(() => undefined);
     return () => {
       gone = true;
     };
-  }, [ask, stableApi, active?.id]);
+  }, [ask, active?.id]);
 
   if (!ask) return null;
   const feature = ask.feature;
   const returnTo = `${location.pathname}${location.search}`;
-  const addCard = `/billing/methods?returnTo=${encodeURIComponent(returnTo)}&feature=${encodeURIComponent(feature.featureKey)}`;
+  const addCard = billingMethodsHref(returnTo, feature.featureKey);
 
   function close(ok: boolean) {
     const done = current;
@@ -174,11 +208,7 @@ export default function PaidFeatureHost() {
     setBusy(true);
     setError("");
     try {
-      await stableApi.post("/api/workspace/billing/feature-consents", {
-        featureKey: feature.featureKey,
-        accepted: true,
-        termsVersion: feature.termsVersion,
-      });
+      await saveFeatureConsent(feature, active?.id ?? null);
       close(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The approval couldn't be saved.");

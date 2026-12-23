@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { careerRaceCount, enteredRaces, finishCompact, logLabel, parseClaimCareerRecord, parseHorseHistory, parseRaceVideo, pastRaces, resolveHeaderStats, timeFigLabel, tripLabel } from "../src/share/horseHistory.ts";
+import { careerRaceCount, enteredRaces, finishCompact, logLabel, parseClaimCareerRecord, parseHorseHistory, parseRaceVideo, pastRaces, resolveHeaderStats, timeFigLabel, tripLabel, webBackfillPriceLabel } from "../src/share/horseHistory.ts";
 import { displayDistance, displaySex, formatSales, resolveBreed } from "../src/share/horseDisplay.ts";
 
 test("history parser keeps race clips, career stats, and verified photos", () => {
@@ -193,4 +193,22 @@ test("career history parser keeps additive Equibase fields and stays quiet on th
   assert.equal(full?.races[0]?.video?.youtubeId, "abcdefghijk");
   assert.equal(timeFigLabel(full!.races[0]!), "1:10.24 · 88");
   assert.equal(tripLabel(full!.races[0]!), "6 furlongs Dirt · Fast");
+});
+
+test("history parser keeps web backfill flags and stays quiet on the live shape", () => {
+  const live = parseHorseHistory({ races: [] });
+  assert.deepEqual(live?.sources, []);
+  assert.equal(live?.canBackfillWithWeb, false);
+  assert.equal(live?.webBackfillPriceCents, 10);
+  assert.equal(webBackfillPriceLabel(live?.webBackfillPriceCents ?? 10), "$0.10");
+
+  const flagged = parseHorseHistory({
+    sources: ["formfav", "gemini_web", "gemini_web"],
+    canBackfillWithWeb: true,
+    webBackfillPriceCents: 10,
+    races: [],
+  });
+  assert.deepEqual(flagged?.sources, ["formfav", "gemini_web"]);
+  assert.equal(flagged?.canBackfillWithWeb, true);
+  assert.equal(flagged?.webBackfillPriceCents, 10);
 });

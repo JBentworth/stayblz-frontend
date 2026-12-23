@@ -84,6 +84,9 @@ export type HorseHistory = {
   races: HorseHistoryRace[];
   videoCoverageNote: string;
   historyRefreshing: boolean;
+  sources: string[];
+  canBackfillWithWeb: boolean;
+  webBackfillPriceCents: number;
 };
 
 export type ClaimCareerRecord = {
@@ -422,7 +425,35 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
     races,
     videoCoverageNote: text(root.videoCoverageNote ?? root.video_coverage_note ?? horse.videoCoverageNote),
     historyRefreshing: root.historyRefreshing === true || root.history_refreshing === true || horse.historyRefreshing === true,
+    sources: parseHistorySources(root.sources ?? horse.sources),
+    canBackfillWithWeb: root.canBackfillWithWeb === true || root.can_backfill_with_web === true || horse.canBackfillWithWeb === true,
+    webBackfillPriceCents: parseWebBackfillPriceCents(root.webBackfillPriceCents ?? root.web_backfill_price_cents ?? horse.webBackfillPriceCents),
   };
+}
+
+function parseHistorySources(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const sources: string[] = [];
+  for (const item of value) {
+    const source = text(item);
+    if (!source || seen.has(source)) continue;
+    seen.add(source);
+    sources.push(source);
+  }
+  return sources;
+}
+
+function parseWebBackfillPriceCents(value: unknown): number {
+  const cents = num(value);
+  if (cents == null || cents < 0) return 10;
+  return Math.round(cents);
+}
+
+/** Stayblz price for the signed-in career lookup, such as `$0.10`. */
+export function webBackfillPriceLabel(cents: number): string {
+  const value = Number.isFinite(cents) && cents >= 0 ? Math.round(cents) : 10;
+  return `$${(value / 100).toFixed(2)}`;
 }
 
 function raceIdentity(race: { date: string; track: string; raceNumber: number | null }): string {
