@@ -9,6 +9,7 @@ import ListingDetails from "../components/marketplace/ListingDetails";
 import MessageSellerDialog from "../components/marketplace/MessageSellerDialog";
 import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
 import FacebookSharePack from "../components/marketplace/FacebookSharePack";
+import ListingSelect from "../components/marketplace/ListingSelect";
 import { getListing, pictureUrl } from "../components/marketplace/media";
 import { parsePedigreeFromText, type MarketplaceShareListing } from "../share/marketplaceShare";
 import {
@@ -33,6 +34,7 @@ import { useConfirm } from "../components/ui/Confirm";
 import "../components/overview/overview.css";
 import "../components/marketplace/marketplace.css";
 import "../components/marketplace/marketplace-glass.css";
+import "../components/marketplace/marketplace-media.css";
 import { fmtDate } from "../appTime";
 
 /** Every filter lives in the address, so Back, refresh and shared links keep it. */
@@ -443,25 +445,35 @@ export default function Marketplace() {
       <fieldset key={f.label} className="mp-field mp-range">
         <legend>{f.label}</legend>
         <div className="mp-range-row">
-          <select aria-label={`${f.label} from`} value={min} onChange={(e) => update({ [f.min]: e.target.value })}>
-            <option value="">No min</option>
-            {f.options.map((o) => (
-              <option key={o.value} value={o.value} disabled={!!max && +o.value > +max}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <ListingSelect
+            id={`mp-${f.min}`}
+            label={`${f.label} from`}
+            hideLabel
+            placeholder="No min"
+            value={min}
+            className={min ? "is-set" : undefined}
+            options={[
+              { value: "", label: "No min" },
+              ...f.options.map((o) => ({ ...o, disabled: !!max && +o.value > +max })),
+            ]}
+            onChange={(value) => update({ [f.min]: value })}
+          />
           <span className="mp-range-sep" aria-hidden="true">
             –
           </span>
-          <select aria-label={`${f.label} up to`} value={max} onChange={(e) => update({ [f.max]: e.target.value })}>
-            <option value="">No max</option>
-            {f.options.map((o) => (
-              <option key={o.value} value={o.value} disabled={!!min && +o.value < +min}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <ListingSelect
+            id={`mp-${f.max}`}
+            label={`${f.label} up to`}
+            hideLabel
+            placeholder="No max"
+            value={max}
+            className={max ? "is-set" : undefined}
+            options={[
+              { value: "", label: "No max" },
+              ...f.options.map((o) => ({ ...o, disabled: !!min && +o.value < +min })),
+            ]}
+            onChange={(value) => update({ [f.max]: value })}
+          />
         </div>
       </fieldset>
     );
@@ -504,21 +516,16 @@ export default function Marketplace() {
         {RANGE_FILTERS.slice(0, 1).map(range)}
         <div className="mp-divider" role="presentation" />
         {CHOICE_FILTERS.map((f) => (
-          <label key={f.key} className="mp-field">
-            <span className="mp-field-label">{f.label}</span>
-            <select
-              className={filters.get(f.key) ? "is-set" : undefined}
-              value={filters.get(f.key) ?? ""}
-              onChange={(e) => update({ [f.key]: e.target.value })}
-            >
-              <option value="">Any {f.label.toLowerCase()}</option>
-              {f.options.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ListingSelect
+            key={f.key}
+            id={`mp-${f.key}`}
+            label={f.label}
+            placeholder={`Any ${f.label.toLowerCase()}`}
+            value={filters.get(f.key) ?? ""}
+            className={`mp-field${filters.get(f.key) ? " is-set" : ""}`}
+            options={[{ value: "", label: `Any ${f.label.toLowerCase()}` }, ...f.options]}
+            onChange={(value) => update({ [f.key]: value })}
+          />
         ))}
         <div className="mp-divider" role="presentation" />
         {RANGE_FILTERS.slice(1).map(range)}
@@ -597,23 +604,21 @@ export default function Marketplace() {
             <FilterIcon /> Filters
             {activeCount > 0 && <span className="mp-count-pill">{activeCount}</span>}
           </button>
-          <label className="mp-sort">
+          <div className="mp-sort">
             <span>Sort</span>
-            <select
+            <ListingSelect
+              id="mp-sort"
+              label="Sort"
+              hideLabel
               value={filters.get("sort") ?? "newest"}
-              onChange={(e) =>
+              options={SORTS}
+              onChange={(value) =>
                 update({
-                  sort: e.target.value === "newest" ? "" : e.target.value,
+                  sort: value === "newest" ? "" : value,
                 })
               }
-            >
-              {SORTS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
           <div className="mp-seg mp-view" role="group" aria-label="Layout">
             <button type="button" aria-pressed={view === "grid"} aria-label="Grid view" title="Grid view" onClick={() => setView("grid")}>
               <GridIcon />
@@ -826,7 +831,10 @@ function ListingCard({
         {l.cover ? (
           <>
             {picture ? (
-              <img className="mkm-card-img" src={picture} alt="" loading="lazy" decoding="async" />
+              <>
+                <img className="mkm-card-blur" src={picture} alt="" loading="eager" decoding="async" aria-hidden="true" />
+                <img className="mkm-card-img" src={picture} alt="" loading="eager" decoding="async" />
+              </>
             ) : (
               <span className="mkm-card-img mkm-card-noposter" aria-hidden="true" />
             )}
@@ -842,8 +850,10 @@ function ListingCard({
             <HorsePortrait coat={coat.coat} mane={coat.mane} blaze={coat.blaze} size={84} title={l.name} />
           </>
         )}
-        <span className="mp-type">{labelOf(TYPES, l.type)}</span>
-        {l.mine && <span className="mp-mine">Your listing</span>}
+        <span className="mp-media-badges">
+          <span className="mp-type" title={labelOf(TYPES, l.type)}>{labelOf(TYPES, l.type)}</span>
+          {l.mine && <span className="mp-mine">Your listing</span>}
+        </span>
         {l.featured && <span className="mp-featured">Featured</span>}
         {(media > 0 || l.documentCount > 0) && (
           <span className="mkm-card-counts" aria-hidden="true">
@@ -910,7 +920,7 @@ function ListingCard({
           <span className="mp-seller-avatar" aria-hidden="true">
             {(seller ?? "?").charAt(0).toUpperCase()}
           </span>
-          <span>
+          <span className="mp-seller-copy">
             <span className="mp-seller-name">
               {l.mine ? (
                 "Listed by you"

@@ -191,15 +191,17 @@ test("listings show every field and filters go to the server in the address", as
   await expect(page.locator(".mp-count").getByText("2 horses")).toBeVisible();
 
   const filters = page.getByRole("complementary", { name: "Filter horses" });
-  await filters.getByRole("combobox", { name: "Breed" }).selectOption("quarter-horse");
+  await pickBrowseChoice(filters, "Breed", "Quarter Horse");
   await expect(page).toHaveURL(/breed=quarter-horse/);
   await expect(page.getByRole("article")).toHaveCount(1);
-  await filters.getByRole("combobox", { name: "Price from" }).selectOption("10000");
+  await pickBrowseChoice(filters, "Price from", "$10,000");
   await expect(page.getByRole("heading", { name: "No horses match these filters." })).toBeVisible();
-  await filters.getByRole("combobox", { name: "Height from" }).selectOption("60");
-  await filters.getByRole("combobox", { name: "Age (years) up to" }).selectOption("10");
-  for (const name of ["Discipline", "Type", "Gender", "Color"])
-    await expect(filters.getByRole("combobox", { name })).toBeVisible();
+  await pickBrowseChoice(filters, "Height from", "15.0 hh");
+  await pickBrowseChoice(filters, "Age (years) up to", "10");
+  for (const name of ["Breed", "Discipline", "Type", "Gender", "Color", "Price from", "Price up to"])
+    await expect(filters.getByRole("button", { name })).toBeVisible();
+  await expect(page.locator(".mp select")).toHaveCount(0);
+  await expect(page.locator('.mp input[type="checkbox"]')).toHaveCount(0);
   await filters.getByRole("searchbox").fill("Ocala");
   await expect.poll(() => state.queries.at(-1)).toContain("location=Ocala");
   const last = new URLSearchParams(state.queries.at(-1));
@@ -389,6 +391,11 @@ async function recordClip(page: Page): Promise<Buffer> {
 async function pickChoice(dialog: ReturnType<Page["getByRole"]>, label: string, option: string) {
   await dialog.getByLabel(label, { exact: true }).click();
   await dialog.getByRole("option", { name: option, exact: true }).click();
+}
+
+async function pickBrowseChoice(scope: ReturnType<Page["getByRole"]>, label: string, option: string) {
+  await scope.getByRole("button", { name: label, exact: true }).click();
+  await scope.getByRole("option", { name: option, exact: true }).click();
 }
 
 async function fillHorse(dialog: ReturnType<Page["getByRole"]>, name: string) {
