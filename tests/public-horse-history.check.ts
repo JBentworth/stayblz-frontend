@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { careerRaceCount, enteredRaces, finishCompact, logLabel, parseClaimCareerRecord, parseHorseHistory, parseRaceVideo, pastRaces, resolveHeaderStats, timeFigLabel, tripLabel, webBackfillPriceLabel } from "../src/share/horseHistory.ts";
-import { displayDistance, displaySex, formatSales, resolveBreed } from "../src/share/horseDisplay.ts";
+import { careerRaceCount, enteredRaces, finishCompact, finishSpoken, logLabel, parseClaimCareerRecord, parseHorseHistory, parseRaceVideo, pastRaces, resolveHeaderStats, timeFigLabel, tripLabel, webBackfillPriceLabel } from "../src/share/horseHistory.ts";
+import { chartFromRace, parseRaceChart } from "../src/share/horseChartParse.ts";
+import { displayDistance, displaySex, formatSales, horseSexLabel, resolveBreed } from "../src/share/horseDisplay.ts";
 
 test("history parser keeps race clips, career stats, and verified photos", () => {
   const history = parseHorseHistory({
@@ -126,7 +127,33 @@ test("a finished race is not also an entry, and labels stay user-facing", () => 
   assert.equal(resolveBreed({ code: "gallops", storedBreed: "", distance: "" }), "");
   assert.equal(displayDistance("320m"), "350y");
   assert.equal(displaySex("Sex: GELDING — NO BREEDING FUTURE."), "Gelding");
+  assert.equal(horseSexLabel("stallion"), "Stallion");
+  assert.equal(horseSexLabel("Horse"), "Stallion");
+  assert.equal(horseSexLabel("Sex: ENTIRE HORSE (ungelded male)"), "Stallion");
+  assert.equal(horseSexLabel("filly"), "Filly");
+  assert.equal(horseSexLabel(""), "");
   assert.equal(formatSales("OBSAPR'20 $550K · $550,000"), "OBS April 2020 · $550,000");
+});
+
+test("spoken finishes and in-app charts keep missing fields quiet", () => {
+  const history = parseHorseHistory({
+    sex: "stallion",
+    races: [{ date: "2026-12-02", track: "Mahoning Valley", raceNumber: 4, finish: 5, fieldSize: 7, jockey: "Luis Negron", odds: "9/4" }],
+  });
+  assert.equal(history?.sex, "stallion");
+  assert.equal(finishSpoken(history!.races[0]!), "Finished 5th of 7");
+  assert.equal(finishSpoken({ ...history!.races[0]!, finish: 1, field: 8 }), "Finished 1st of 8");
+  const chart = parseRaceChart({
+    finishingOrder: [
+      { finish: 1, name: "Winner", margin: "", odds: "2/1", jockey: "A Rider" },
+      { finish: 5, name: "Chiringo", margin: "3 1/2", odds: "9/4", jockey: "Luis Negron" },
+    ],
+  });
+  assert.equal(chart?.runners.length, 2);
+  assert.equal(chart?.runners[1]?.margin, "3 1/2");
+  const fallback = chartFromRace(history!.races[0]!, "Chiringo");
+  assert.equal(fallback.runners[0]?.name, "Chiringo");
+  assert.equal(fallback.runners[0]?.odds, "9/4");
 });
 
 test("career history parser keeps additive Equibase fields and stays quiet on the live shape", () => {

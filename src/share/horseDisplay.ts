@@ -111,6 +111,26 @@ export function displaySex(value: string | null | undefined): string {
   return first ? titleCase(first) : "";
 }
 
+const HORSE_SEXES = ["Colt", "Filly", "Gelding", "Mare", "Stallion", "Ridgling"] as const;
+
+/**
+ * Racing sex for the horse-page header. Keeps Stallion instead of collapsing an older intact male to Horse.
+ * Unknown or empty values stay blank so the header can hide the chip.
+ */
+export function horseSexLabel(value: string | null | undefined): string {
+  const raw = (value ?? "").replace(/^sex:\s*/i, "").trim();
+  if (!raw) return "";
+  if (/\bridging\b/i.test(raw)) return "Ridgling";
+  if (/gelding/i.test(raw)) return "Gelding";
+  if (/\bfilly\b/i.test(raw)) return "Filly";
+  if (/\bmare\b/i.test(raw)) return "Mare";
+  if (/\bcolt\b/i.test(raw)) return "Colt";
+  if (/\bstallion\b/i.test(raw) || /entire horse|ungelded/i.test(raw)) return "Stallion";
+  if (/^horse$/i.test(raw.split(/[—,.(]/)[0]?.trim() ?? "")) return "Stallion";
+  const shown = displaySex(raw);
+  return (HORSE_SEXES as readonly string[]).includes(shown) ? shown : shown === "Horse" ? "Stallion" : "";
+}
+
 function saleYear(value: string): string {
   if (value.length === 4) return value;
   const year = Number(value);

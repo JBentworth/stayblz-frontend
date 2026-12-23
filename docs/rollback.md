@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse page sex, career history, spoken finishes, and in-app charts
+
+Added 2026-12-23 on top of main `fa9f67f48d22460aa5d4a1bb4c1a6492ab8c1bb3`. `/h/ff_…` shows racing sex next to the name, loads full career history from the FormFav token, spells each finish, highlights wins, and opens Chart inside the app. The change stays off unless `/api/features` sends `horsePageHistory1223` or `VITE_FLAG_HORSE_PAGE_HISTORY_1223` is on. Leave the flag off to keep the earlier horse page. There is no frontend schema. To take it down, leave the flag off or revert this pull request. Main before this update is `fa9f67f48d22460aa5d4a1bb4c1a6492ab8c1bb3`.
+
 ## Marketplace browse card layout
 
 Added 2026-12-23 on top of main `9be98a3836ee5ac4cbda3d6d6e0e7d90b18a0c7e`. `/marketplace` cards keep seller details, share, and owner actions on separate rows, show uncropped cover photos, and use glass filter lists. There is no frontend schema. To take it down, revert this pull request. Main before this update is `9be98a3836ee5ac4cbda3d6d6e0e7d90b18a0c7e`.

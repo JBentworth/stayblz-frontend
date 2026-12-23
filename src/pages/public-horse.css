@@ -167,6 +167,18 @@ a.ph-follow-btn.is-on {
 .ph-kicker.is-race { color: var(--gx-warn, #d97706); }
 .ph-id h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 1.8rem); overflow-wrap: anywhere; }
 .ph-id p { margin: 0; color: var(--gx-text-2); overflow-wrap: anywhere; }
+.ph-sex-near {
+  margin: 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font-size: 0.82rem;
+  font-weight: 750;
+}
 .ph-share {
   display: inline-flex;
   align-items: center;
@@ -375,6 +387,7 @@ a.ph-backfill { color: var(--gx-text); }
 .ph-rh-table-wrap { display: none; min-width: 0; overflow-x: auto; }
 .ph-rh-table {
   width: 100%;
+  max-width: 100%;
   border-collapse: collapse;
   table-layout: auto;
   font-variant-numeric: tabular-nums;
@@ -433,9 +446,49 @@ a.ph-backfill { color: var(--gx-text); }
   color: var(--gx-text);
   font-weight: 750;
 }
-.ph-rh-finish.is-p1 {
+.ph-rh-finish.is-p1,
+.ph-rh-finish.is-win {
   color: color-mix(in srgb, var(--gx-warn) 72%, var(--gx-text));
-  background: color-mix(in srgb, var(--gx-warn) 14%, transparent);
+  background: color-mix(in srgb, var(--gx-warn) 18%, transparent);
+}
+.ph-rh-finish.is-spoken {
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.ph-rh-table td:has(.ph-rh-finish.is-spoken) {
+  width: auto;
+  white-space: nowrap;
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .ph-rh-table .ph-rh-finish.is-spoken,
+  .ph-rh-table td:has(.ph-rh-finish.is-spoken) {
+    white-space: normal;
+  }
+}
+.ph-rh-card .ph-rh-finish.is-spoken {
+  white-space: normal;
+}
+.ph-rh-card .ph-rh-finish.is-spoken {
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gx-field);
+}
+.ph-rh-card.is-win,
+.ph-rh-table tr.is-win td {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--gx-warn) 78%, transparent);
+}
+.ph-rh-card.is-win .ph-rh-finish.is-spoken,
+.ph-rh-card.is-win .ph-rh-finish.is-win {
+  color: color-mix(in srgb, var(--gx-warn) 72%, var(--gx-text));
+  background: color-mix(in srgb, var(--gx-warn) 16%, transparent);
 }
 .ph-rh-finish.is-p2,
 .ph-rh-finish.is-p3 {
@@ -502,6 +555,49 @@ a.ph-backfill { color: var(--gx-text); }
   margin-top: 4px;
 }
 .ph-rh-more { justify-content: center; width: fit-content; }
+.ph-history .ai-brief-wait.is-compact { margin: 0; }
+.ph-chart {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 16px;
+}
+.ph-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.ph-chart-head h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.ph-chart-facts { margin: 4px 0 0; color: var(--gx-text-2); font-size: 0.86rem; overflow-wrap: anywhere; }
+.ph-chart-close { justify-content: center; }
+.ph-chart-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ph-chart-order li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--gx-field);
+}
+.ph-chart-order li.is-win {
+  background: color-mix(in srgb, var(--gx-warn) 14%, var(--gx-field));
+}
+.ph-chart-fin { font-weight: 800; }
+.ph-chart-order strong { display: block; overflow-wrap: anywhere; }
+.ph-chart-order small { display: block; color: var(--gx-text-2); overflow-wrap: anywhere; }
+.ph-rh-chart-row td { background: transparent; }
 .ph-player { display: grid; gap: 8px; min-width: 0; }
 .ph-player iframe {
   display: block;
@@ -540,6 +636,9 @@ a.ph-backfill { color: var(--gx-text); }
   }
   .ph-rh-table-wrap { display: block; }
   .ph-rh-cards { display: none; }
+  .ph-rh-table { font-size: 0.76rem; }
+  .ph-rh-table th,
+  .ph-rh-table td { padding: 7px 4px; }
 }
 @media (min-width: 1024px) {
   .ph { gap: 16px; }
@@ -561,7 +660,7 @@ a.ph-backfill { color: var(--gx-text); }
     align-items: baseline;
   }
   .ph-rh-table th,
-  .ph-rh-table td { padding: 8px 8px; }
+  .ph-rh-table td { padding: 8px 6px; }
 }
 @media (max-width: 420px) {
   .ph-hero { grid-template-columns: 72px minmax(0, 1fr); }

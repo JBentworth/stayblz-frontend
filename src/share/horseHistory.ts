@@ -74,6 +74,7 @@ export type HorseHistoryRace = {
   replayUrl: string;
   source: string;
   video: HorseRaceVideo | null;
+  chart: unknown;
 };
 
 export type HorseHistory = {
@@ -87,6 +88,7 @@ export type HorseHistory = {
   sources: string[];
   canBackfillWithWeb: boolean;
   webBackfillPriceCents: number;
+  sex: string;
 };
 
 export type ClaimCareerRecord = {
@@ -376,10 +378,11 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
     rating: figureField(pick(row, ["rating", "speed", "speedFigure", "speed_figure", "officialRating", "official_rating", "fig"])),
     winnerTime: figureField(pick(row, ["winnerTime", "winner_time", "winningTime", "winning_time"])),
     finalTime: figureField(pick(row, ["finalTime", "final_time", "time"])),
-    chartUrl: httpsUrl(pick(row, ["chartUrl", "chart_url", "chart"])),
+    chartUrl: httpsUrl(pick(row, ["chartUrl", "chart_url"])) || (typeof row.chart === "string" ? httpsUrl(row.chart) : ""),
     replayUrl,
     source: text(pick(row, ["source"])),
     video,
+    chart: row.chart && typeof row.chart === "object" ? row.chart : pick(row, ["raceChart", "race_chart", "finishingOrder", "finishing_order", "runners", "results"]) ?? null,
   };
 }
 
@@ -428,6 +431,7 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
     sources: parseHistorySources(root.sources ?? horse.sources),
     canBackfillWithWeb: root.canBackfillWithWeb === true || root.can_backfill_with_web === true || horse.canBackfillWithWeb === true,
     webBackfillPriceCents: parseWebBackfillPriceCents(root.webBackfillPriceCents ?? root.web_backfill_price_cents ?? horse.webBackfillPriceCents),
+    sex: text(pick(horse, ["sexLabel", "sex_label", "sex"])) || text(pick(root, ["sexLabel", "sex_label", "sex"])),
   };
 }
 
@@ -619,6 +623,20 @@ export function finishCompact(race: HorseHistoryRace): string {
   if (race.finish != null && race.field != null) return `${race.finish}/${race.field}`;
   if (race.finish != null) return String(race.finish);
   if (race.field != null) return `—/${race.field}`;
+  return "";
+}
+
+function ordinalPlace(n: number): string {
+  const suffix = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix}`;
+}
+
+/** Spoken finish for a race card, such as `Finished 5th of 7`. */
+export function finishSpoken(race: HorseHistoryRace): string {
+  if (race.status === "scratched") return "Scratched";
+  if (race.finish != null && race.field != null) return `Finished ${ordinalPlace(race.finish)} of ${race.field}`;
+  if (race.finish != null) return `Finished ${ordinalPlace(race.finish)}`;
+  if (race.field != null) return `Field of ${race.field}`;
   return "";
 }
 
