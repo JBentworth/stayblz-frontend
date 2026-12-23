@@ -21,6 +21,8 @@ import { createRequestId } from "../../requestId";
 import { PlayIcon } from "./ListingMedia";
 import FeatureListing from "../billing/FeatureListing";
 import MarketDisclaimer from "./MarketDisclaimer";
+import FacebookSharePack from "./FacebookSharePack";
+import { parsePedigreeFromText } from "../../share/marketplaceShare";
 import "./marketplace-media.css";
 
 const I = {
@@ -57,6 +59,7 @@ export default function ListingDetails({
   });
   const [index, setIndex] = useState(0);
   const [reload, setReload] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     const c = new AbortController();
@@ -221,6 +224,9 @@ export default function ListingDetails({
             {l.mine ? "Listed by you" : <>Listed by <b>{l.sellerName}</b></>}
           </p>
           {!l.mine && !state.error && <MessageSeller listing={l} />}
+          <button type="button" className="btn btn-quiet mkm-edit" onClick={() => setShareOpen(true)}>
+            Share to Facebook
+          </button>
           {l.mine && onEdit && (
             <button type="button" className="btn btn-primary mkm-edit" onClick={() => onEdit(l)}>
               Edit listing
@@ -237,6 +243,27 @@ export default function ListingDetails({
           )}
         </section>
       </div>
+      {shareOpen && (
+        <FacebookSharePack
+          listing={{
+            id: l.id,
+            name: l.name,
+            ...parsePedigreeFromText(l.description ?? ""),
+            breed: l.breed,
+            discipline: l.discipline,
+            type: l.type,
+            gender: l.gender,
+            color: l.color,
+            age: l.age,
+            heightIn: l.heightIn,
+            location: l.location,
+            description: l.description,
+            photoUrl: current ? pictureUrl(current) : null,
+            price: l.price,
+          }}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
     </Modal>
   );
 }

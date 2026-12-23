@@ -1,0 +1,96 @@
+import { api, ApiError } from "../../api";
+import { getListing, mediaUrl, pictureUrl } from "./media";
+import type { Listing } from "./options";
+import { isMarketplaceListingId, parsePedigreeFromText } from "../../share/marketplaceShare";
+import {
+  parsePublicMarketplaceListing,
+  type PublicMarketplaceListing,
+} from "../../share/marketplacePublicParse";
+
+export type { PublicMarketplaceListing, PublicMarketplacePhoto } from "../../share/marketplacePublicParse";
+export { parsePublicMarketplaceListing };
+
+function listingFromMember(listing: Listing): PublicMarketplaceListing {
+  const photos = (listing.media ?? (listing.cover ? [listing.cover] : [])).flatMap((item) => {
+    const url = pictureUrl(item);
+    return url ? [{ id: item.id, url }] : [];
+  });
+  const pedigree = parsePedigreeFromText(listing.description ?? "");
+  return {
+    id: listing.id,
+    name: listing.name,
+    sire: pedigree.sire,
+    dam: pedigree.dam,
+    breed: listing.breed,
+    discipline: listing.discipline,
+    type: listing.type,
+    gender: listing.gender,
+    color: listing.color,
+    age: listing.age,
+    heightIn: listing.heightIn,
+    location: listing.location,
+    description: listing.description ?? "",
+    photoUrl: photos[0]?.url ?? null,
+    price: listing.price,
+    photos,
+    documents: listing.documents ?? [],
+    sellerName: listing.sellerName,
+    mine: listing.mine,
+    verified: listing.documents?.length ? ["Papers on file"] : [],
+  };
+}
+
+async function readJson(path: string, signal?: AbortSignal): Promise<unknown | null> {
+  try {
+    return await api.get<unknown>(path, { signal });
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 401 || error.status === 403)) return null;
+    throw error;
+  }
+}
+
+async function fromPublicCatalog(id: string, signal?: AbortSignal): Promise<PublicMarketplaceListing | null> {
+  for (let page = 0; page < 8; page++) {
+    const body = await readJson(`/api/public/marketplace?page=${page}`, signal);
+    const root = body && typeof body === "object" ? (body as { listings?: unknown; more?: unknown }) : null;
+    const listings = Array.isArray(root?.listings) ? root.listings : [];
+    const found = listings.find((item) => item && typeof item === "object" && (item as { id?: string }).id === id);
+    if (found) return parsePublicMarketplaceListing(id, { listing: found });
+    if (!root?.more) break;
+  }
+  return null;
+}
+
+/** Load a listing for the public page. Signed-in members get the full member record first. */
+export async function loadPublicMarketplaceListing(
+  id: string,
+  options: { signedIn: boolean; signal?: AbortSignal },
+): Promise<PublicMarketplaceListing> {
+  if (!isMarketplaceListingId(id)) throw new Error("This listing isn't available.");
+  if (options.signedIn) {
+    try {
+      return listingFromMember(await getListing(id, options.signal));
+    } catch (error) {
+      if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403 && error.status !== 404)) {
+        if (!(error instanceof Error) || !/couldn't be loaded/i.test(error.message)) throw error;
+      }
+    }
+  }
+  const attempts = [
+    `/api/share/marketplace/${encodeURIComponent(id)}`,
+    `/api/public/marketplace/${encodeURIComponent(id)}`,
+    `/api/public/marketplace/listings/${encodeURIComponent(id)}`,
+  ];
+  for (const path of attempts) {
+    const body = await readJson(path, options.signal);
+    const parsed = body ? parsePublicMarketplaceListing(id, body) : null;
+    if (parsed) return parsed;
+  }
+  const fallback = await fromPublicCatalog(id, options.signal);
+  if (fallback) return fallback;
+  throw new Error("This listing is no longer available.");
+}
+
+export function memberMediaUrl(fileId: string) {
+  return mediaUrl(fileId);
+}

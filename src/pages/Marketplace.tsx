@@ -8,7 +8,9 @@ import ListingForm from "../components/marketplace/ListingForm";
 import ListingDetails from "../components/marketplace/ListingDetails";
 import MessageSellerDialog from "../components/marketplace/MessageSellerDialog";
 import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
+import FacebookSharePack from "../components/marketplace/FacebookSharePack";
 import { getListing, pictureUrl } from "../components/marketplace/media";
+import { parsePedigreeFromText, type MarketplaceShareListing } from "../share/marketplaceShare";
 import {
   AGE_FILTER,
   BREEDS,
@@ -226,6 +228,7 @@ export default function Marketplace() {
   const [viewing, setViewing] = useState<Listing | null>(null);
   // The listing whose seller is being messaged (a card's "Message" button).
   const [messaging, setMessaging] = useState<Listing | null>(null);
+  const [sharePack, setSharePack] = useState<{ listing: MarketplaceShareListing; justPublished: boolean } | null>(null);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
@@ -368,6 +371,10 @@ export default function Marketplace() {
     if (created) {
       setNotice(`${listing.name} is now listed on the marketplace.`);
       setVersion((v) => v + 1);
+      setSharePack({ listing: shareFromListing(listing), justPublished: true });
+      void getListing(listing.id)
+        .then((full) => setSharePack({ listing: shareFromListing(full), justPublished: true }))
+        .catch(() => undefined);
     } else {
       setNotice(`Changes to ${listing.name} were saved.`);
       setListings((s) => ({
@@ -722,6 +729,7 @@ export default function Marketplace() {
                       busy={removing === l.id}
                       onOpen={() => setViewing(l)}
                       onMessage={() => setMessaging(l)}
+                      onShare={() => setSharePack({ listing: shareFromListing(l), justPublished: false })}
                       onEdit={() => setForm({ editing: l })}
                       onRemove={() => void remove(l)}
                     />
@@ -749,8 +757,37 @@ export default function Marketplace() {
         />
       )}
       {form && <ListingForm editing={form.editing} onClose={() => setForm(null)} onSaved={saved} />}
+      {sharePack && (
+        <FacebookSharePack
+          listing={sharePack.listing}
+          justPublished={sharePack.justPublished}
+          onClose={() => setSharePack(null)}
+        />
+      )}
     </div>
   );
+}
+
+function shareFromListing(listing: Listing): MarketplaceShareListing {
+  const pedigree = parsePedigreeFromText(listing.description ?? "");
+  const photo = listing.cover ? pictureUrl(listing.cover) : listing.media?.[0] ? pictureUrl(listing.media[0]) : null;
+  return {
+    id: listing.id,
+    name: listing.name,
+    sire: pedigree.sire,
+    dam: pedigree.dam,
+    breed: listing.breed,
+    discipline: listing.discipline,
+    type: listing.type,
+    gender: listing.gender,
+    color: listing.color,
+    age: listing.age,
+    heightIn: listing.heightIn,
+    location: listing.location,
+    description: listing.description,
+    photoUrl: photo,
+    price: listing.price,
+  };
 }
 
 function ListingCard({
@@ -759,6 +796,7 @@ function ListingCard({
   busy,
   onOpen,
   onMessage,
+  onShare,
   onEdit,
   onRemove,
 }: {
@@ -767,6 +805,7 @@ function ListingCard({
   busy: boolean;
   onOpen: () => void;
   onMessage: () => void;
+  onShare: () => void;
   onEdit: () => void;
   onRemove: () => void;
 }) {
@@ -902,6 +941,15 @@ function ListingCard({
               <ChatIcon /> Message
             </button>
           )}
+          <button
+            type="button"
+            className="mp-btn"
+            onClick={onShare}
+            disabled={busy}
+            aria-label={`Share ${l.name} to Facebook`}
+          >
+            Share to Facebook
+          </button>
           {l.mine && (
             <button type="button" className="mp-icon-btn" onClick={onEdit} disabled={busy} aria-label={`Edit ${l.name}`} title="Edit">
               <EditIcon />

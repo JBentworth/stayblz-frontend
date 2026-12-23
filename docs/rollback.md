@@ -1,5 +1,9 @@
 # Rollback
 
+## Marketplace Facebook Share Pack
+
+Added 2026-12-23 on top of main `7af9ad73b896c6e653b855646bf858808eb16c19`. `/marketplace/:id` is a public listing page. Signed-out Message seller, Save, and Make offer / Inquire go to `/login?returnTo=/marketplace/:id`. After a listing is published, and from Share to Facebook on a card or listing, sellers get a group-safe post, a 1200×1200 photo card, and a Facebook share link. `/share/marketplace/:id` is rewritten to `/api/share/marketplace/:id`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7af9ad73b896c6e653b855646bf858808eb16c19`.
+
 ## Horse editor AI Fill
 
 Updated 2026-12-23. The Add Horse and edit header shows **AI Fill** only when `/api/features` sends `horseAiFill` true. A missing key hides the button. Leave the flag off to keep the earlier form. The lookup uses the existing `horse_web_lookup` Stayblz price and consent sheet. There is no frontend schema. To take it down, leave `horseAiFill` off or revert this pull request. Guided-sheet typing keeps focus in the active field, and the header button uses the shared Stayblz AI pill.
