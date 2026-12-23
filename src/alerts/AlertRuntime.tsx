@@ -8,13 +8,14 @@ import { useNotifications } from "../notifications/NotificationsContext";
 import {
   alertRefId,
   promptAllowed,
+  promptGapOpen,
   pushPermissionDenied,
   rememberPromptDismissed,
   rememberSignupAsked,
   signupPromptDue,
 } from "./alertContract";
 import { alertsApi } from "./alertsApi";
-import { offerPushPrompt, onPushPrompt, PROMPT_BENEFIT, promptTitle, type PushPromptRequest } from "./alertPrompt";
+import { offerPushPrompt, onPushPrompt, PROMPT_BENEFIT, promptTitle, sheetHorseName, type PushPromptRequest } from "./alertPrompt";
 import "./alert-settings.css";
 
 function BellIcon() {
@@ -52,17 +53,21 @@ export function AlertOpenTracker() {
 export function PushOptInPrompt() {
   const features = useFeatureGate();
   const flags = features.flags;
+  const pushFirst = flags.alertPromptPushFirst1223;
   const { user } = useAuth();
   const n = useNotifications();
   const [request, setRequest] = useState<PushPromptRequest | null>(null);
   const [fallback, setFallback] = useState(false);
   const [note, setNote] = useState("");
   const pending = useRef<PushPromptRequest | null>(null);
+  const blocked = n.permission === "denied" || pushPermissionDenied();
+  const pushOff = fallback || blocked;
 
   function canAsk(next: PushPromptRequest) {
-    if (!flags.alertSettings || n.pushState === "on" || pushPermissionDenied()) return false;
-    if (next.reason === "enable-push") return true;
-    return promptAllowed();
+    if (!flags.alertSettings || n.pushState === "on") return false;
+    if (!pushFirst && pushPermissionDenied()) return false;
+    if (next.reason === "enable-push") return pushFirst ? promptGapOpen() : true;
+    return pushFirst ? promptGapOpen() : promptAllowed();
   }
 
   useEffect(() => {
@@ -72,36 +77,41 @@ export function PushOptInPrompt() {
         return;
       }
       if (!canAsk(next)) return;
-      setFallback(false);
-      setNote("");
+      setFallback(pushFirst && blocked);
+      setNote(pushFirst && blocked ? "Notifications are blocked. Open this browser’s site settings, allow notifications for Stayblz, then tap Allow notifications." : "");
       setRequest(next);
       void alertsApi.promptEvent(next.reason);
     });
-  }, [features.ready, flags.alertSettings, n.pushState, n.permission]);
+  }, [features.ready, flags.alertSettings, pushFirst, n.pushState, n.permission]);
 
   useEffect(() => {
     const next = pending.current;
     if (!next || !features.ready) return;
     pending.current = null;
     if (!canAsk(next)) return;
+    setFallback(pushFirst && blocked);
+    setNote(pushFirst && blocked ? "Notifications are blocked. Open this browser’s site settings, allow notifications for Stayblz, then tap Allow notifications." : "");
     setRequest(next);
-  }, [features.ready, flags.alertSettings, n.pushState, n.permission]);
+  }, [features.ready, flags.alertSettings, pushFirst, n.pushState, n.permission]);
 
   useEffect(() => {
-    if (!flags.alertSettings || n.pushState === "on" || !signupPromptDue() || !promptAllowed()) return;
+    if (!flags.alertSettings || n.pushState === "on" || !signupPromptDue()) return;
+    if (pushFirst ? !promptGapOpen() : !promptAllowed()) return;
     rememberSignupAsked();
+    setFallback(pushFirst && blocked);
     setRequest({ reason: "signup" });
-  }, [flags.alertSettings, n.pushState, n.permission]);
+  }, [flags.alertSettings, pushFirst, n.pushState, n.permission]);
 
   useEffect(() => {
-    if (!features.ready || !flags.alertSettings || !user || n.pushState === "on" || !promptAllowed()) return;
+    if (!features.ready || !flags.alertSettings || !user || n.pushState === "on") return;
+    if (pushFirst ? !promptGapOpen() : !promptAllowed()) return;
     const controller = new AbortController();
     raceWatch(controller.signal)
       .then((body) => {
         const entered = body.horses?.find((horse) => horse.race?.nextEntry);
         const entry = entered?.race?.nextEntry;
-        const horseName = entered?.name ?? "";
-        if (!entered || !entry || !promptAllowed() || (flags.uxPolish1222 && horseNameMissing(entered.name))) return;
+        const horseName = pushFirst ? sheetHorseName(entered?.raceData?.name, entered?.name) : (entered?.name ?? "");
+        if (!entered || !entry || (pushFirst ? !promptGapOpen() : !promptAllowed()) || (flags.uxPolish1222 && horseNameMissing(entered.name))) return;
         const key = `stayblz.alerts.entryAsked.${entered.key}.${entry.date ?? ""}.${entry.raceNumber ?? ""}`;
         try {
           if (sessionStorage.getItem(key)) return;
@@ -113,7 +123,7 @@ export function PushOptInPrompt() {
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [features.ready, flags.alertSettings, flags.uxPolish1222, user, n.pushState, n.permission]);
+  }, [features.ready, flags.alertSettings, flags.uxPolish1222, pushFirst, user, n.pushState, n.permission]);
 
   if (!request) return null;
 
@@ -126,15 +136,28 @@ export function PushOptInPrompt() {
         return;
       }
       if (answer === "denied" || pushPermissionDenied()) {
+        if (pushFirst) {
+          setFallback(true);
+          setNote("Notifications are blocked. Open this browser’s site settings, allow notifications for Stayblz, then tap Allow notifications.");
+          return;
+        }
         rememberPromptDismissed();
         setRequest(null);
         return;
       }
       setFallback(true);
-      setNote("Push stayed off. Email can still send these alerts.");
+      setNote(pushFirst ? "Push is still off. Tap Allow notifications to try again." : "Push stayed off. Email can still send these alerts.");
     } catch (reason) {
       setFallback(true);
-      setNote(reason instanceof Error ? reason.message : "Push stayed off. Email can still send these alerts.");
+      setNote(
+        pushFirst
+          ? reason instanceof Error
+            ? reason.message
+            : "Push is still off. Tap Allow notifications to try again."
+          : reason instanceof Error
+            ? reason.message
+            : "Push stayed off. Email can still send these alerts.",
+      );
     }
   }
 
@@ -154,30 +177,46 @@ export function PushOptInPrompt() {
     setRequest(null);
   }
 
+  const titleRequest = pushFirst ? { ...request, horseName: sheetHorseName(request.horseName) } : request;
+
   return (
     <>
       <button type="button" className="as-backdrop" aria-label="Maybe later" onClick={dismiss} />
       <div className="as-prompt" role="dialog" aria-modal="true" aria-labelledby="as-prompt-title">
-        <h2 id="as-prompt-title">{promptTitle(request)}</h2>
+        <h2 id="as-prompt-title">{promptTitle(titleRequest)}</h2>
         <p className="as-benefit">{PROMPT_BENEFIT}</p>
         {note && <p role="status">{note}</p>}
         <div className="as-actions">
-          {!fallback && (
-            <button type="button" className="as-turnon" onClick={() => void turnOnPush()}>
-              <BellIcon />
-              Turn on alerts
-            </button>
-          )}
-          {fallback && (
-            <button type="button" className="as-turnon" onClick={() => void turnOnEmail()}>
-              Use email instead
-            </button>
+          {pushFirst ? (
+            <>
+              <button type="button" className="as-turnon" onClick={() => void turnOnPush()}>
+                <BellIcon />
+                {pushOff ? "Allow notifications" : "Turn on push alerts"}
+              </button>
+              <button type="button" className="as-email" onClick={() => void turnOnEmail()}>
+                Also email me
+              </button>
+            </>
+          ) : (
+            <>
+              {!fallback && (
+                <button type="button" className="as-turnon" onClick={() => void turnOnPush()}>
+                  <BellIcon />
+                  Turn on alerts
+                </button>
+              )}
+              {fallback && (
+                <button type="button" className="as-turnon" onClick={() => void turnOnEmail()}>
+                  Use email instead
+                </button>
+              )}
+            </>
           )}
           <button type="button" className="as-later" onClick={dismiss}>
             Maybe later
           </button>
         </div>
-        {fallback && <p className="as-hint">Text alerts need a verified phone. That check is coming soon.</p>}
+        {!pushFirst && fallback && <p className="as-hint">Text alerts need a verified phone. That check is coming soon.</p>}
       </div>
     </>
   );

@@ -57,6 +57,11 @@ export function pushPermissionDenied(): boolean {
 
 export function promptAllowed(now = Date.now()): boolean {
   if (pushPermissionDenied()) return false;
+  return promptGapOpen(now);
+}
+
+/** True when Maybe later has not hidden the sheet for the 3-day gap. A blocked browser can still see the push-first sheet. */
+export function promptGapOpen(now = Date.now()): boolean {
   try {
     const at = Number(localStorage.getItem(PROMPT_KEY) ?? 0);
     return !at || now - at >= PROMPT_GAP_MS;

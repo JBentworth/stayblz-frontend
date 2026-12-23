@@ -2,7 +2,11 @@
 
 ## Feed and share AI drafts keep the typed cue
 
-Added 2026-12-23 on top of main `347bb405aae3fb2c42e829bbe4821b049c75ea5f`. Feed **Draft update with Stayblz AI** and Share horse send the typed update or caption as `notes` on `POST /api/ai/listing`. Blank cues are omitted. Marketplace **1-Click Enhance with Stayblz AI** still sends the listing description as `notes`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `347bb405aae3fb2c42e829bbe4821b049c75ea5f`.
+Added 2026-12-23 on top of main `347bb405aae3fb2c42e829bbe4821b049c75ea5f`, then merged with main `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`. Feed **Draft update with Stayblz AI** and Share horse send the typed update or caption as `notes` on `POST /api/ai/listing`. Blank cues are omitted. Marketplace **1-Click Enhance with Stayblz AI** still sends the listing description as `notes`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`.
+
+## Alert sheet push-first framing
+
+Added 2026-12-23 on top of main `347bb405aae3fb2c42e829bbe4821b049c75ea5f`. The follow and entry alert sheet keeps push as the primary button and offers email as a smaller second choice. Horse names in that sheet stay exactly as stored. The change stays off unless `/api/features` sends `alertPromptPushFirst1223` or `VITE_FLAG_ALERT_PROMPT_PUSH_FIRST_1223` is on. Leave the flag off to keep the earlier sheet. There is no frontend schema. To take it down, leave the flag off or revert this pull request. Main before this update is `347bb405aae3fb2c42e829bbe4821b049c75ea5f`.
 
 ## Horse page sex, career history, spoken finishes, and in-app charts
 

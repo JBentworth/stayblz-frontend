@@ -12,23 +12,25 @@ const member = {
   preferences: { marketingOptIn: false, updatesSeenAt: "2099-01-01T00:00:00Z", updatesPopup: false },
 };
 
-async function mock(page: Page) {
+async function mock(page: Page, options: { pushFirst?: boolean; horseName?: string; permissionAnswer?: NotificationPermission } = {}) {
   const opened: unknown[] = [];
-  await page.addInitScript(() => {
+  const horseName = options.horseName ?? "Daybreak";
+  const permissionAnswer = options.permissionAnswer ?? "denied";
+  await page.addInitScript((answer: NotificationPermission) => {
     localStorage.setItem("stayblz.theme", "light");
     localStorage.setItem("stayblz.installNudge.shownAt", String(Date.now()));
     let permission: NotificationPermission = "default";
     Object.defineProperty(Notification, "permission", { configurable: true, get: () => permission });
     Notification.requestPermission = async () => {
-      permission = "denied";
+      permission = answer;
       return permission;
     };
-  });
+  }, permissionAnswer);
   await page.route("**/api/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
-    if (path === "/api/features") return route.fulfill({ json: { alertSettings: true } });
+    if (path === "/api/features") return route.fulfill({ json: { alertSettings: true, alertPromptPushFirst1223: !!options.pushFirst } });
     if (path === "/api/notifications/settings") {
       return route.fulfill({
         json: {
@@ -60,7 +62,7 @@ async function mock(page: Page) {
     if (path.startsWith("/api/public/racing/horses/")) {
       return route.fulfill({
         json: {
-          horse: { id: "horse-1", name: "Daybreak", country: "USA", breed: "thoroughbred", sex: "mare", color: "Bay", foaled: 2021, breeder: "" },
+          horse: { id: "horse-1", name: horseName, country: "USA", breed: "thoroughbred", sex: "mare", color: "Bay", foaled: 2021, breeder: "" },
           stats: {},
           starts: [],
           workouts: [],
@@ -116,6 +118,53 @@ test("Maybe later closes the prompt, and a denied permission does not ask again"
   await page.goto("/settings/notifications");
   await expect(page.getByText("How to turn on alerts")).toBeVisible();
   await expect(page.getByRole("button", { name: "Turn on alerts" })).toHaveCount(0);
+});
+
+test("push-first sheet keeps push primary and the registered horse name", async ({ page }) => {
+  await mock(page, { pushFirst: true, horseName: "Xs NME", permissionAnswer: "default" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/racing/horses/horse-1");
+  await page.getByRole("button", { name: "Follow", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Want an alert when Xs NME runs?" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Turn on push alerts" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Also email me" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Maybe later" })).toBeVisible();
+  await expect(sheet.getByText("Use email instead")).toHaveCount(0);
+  await expect(sheet.getByText("Xs Nme", { exact: true })).toHaveCount(0);
+  await expect(sheet.getByRole("heading", { name: "Want an alert when Xs NME runs?" })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("when push stays off, Allow notifications stays primary and email stays secondary", async ({ page }) => {
+  await mock(page, { pushFirst: true, horseName: "Xs NME", permissionAnswer: "default" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/racing/horses/horse-1");
+  await page.getByRole("button", { name: "Follow", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Want an alert when Xs NME runs?" });
+  await sheet.getByRole("button", { name: "Turn on push alerts" }).click();
+  await expect(sheet.getByRole("button", { name: "Allow notifications" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Also email me" })).toBeVisible();
+  await expect(sheet.getByText("Push is still off. Tap Allow notifications to try again.")).toBeVisible();
+  await expect(sheet.getByText("Use email instead")).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Maybe later" })).toBeVisible();
+});
+
+test("push-first sheet stays usable at 768 and 1440", async ({ page }) => {
+  await mock(page, { pushFirst: true, horseName: "Xs NME" });
+  for (const width of [768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/racing/horses/horse-1");
+    await page.evaluate(() => localStorage.removeItem("stayblz.alerts.promptDismissedAt"));
+    await page.getByRole("button", { name: "Follow", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Want an alert when Xs NME runs?" });
+    await expect(sheet.getByRole("button", { name: "Turn on push alerts" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Also email me" })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    await sheet.getByRole("button", { name: "Maybe later" }).click();
+  }
 });
 
 test("a live TV deep link opens Stayblz TV and records the alert open", async ({ page }) => {

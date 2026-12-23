@@ -141,6 +141,20 @@ body:has(.as-prompt) .ai-ask { visibility: hidden; }
 }
 .as-prompt h2 { margin: 0; font-size: 1.05rem; }
 .as-actions { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.as-email {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  color: var(--gx-text-2, var(--gx-text));
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.as-email:focus-visible { outline: 2px solid var(--gx-accent); outline-offset: 2px; }
 .as-later {
   min-height: 32px;
   padding: 6px 10px;
