@@ -89,11 +89,9 @@ export async function loadPublicMarketplaceListing(
       }
     }
   }
-  const attempts = [
-    `/api/share/marketplace/${encodeURIComponent(id)}`,
-    `/api/public/marketplace/${encodeURIComponent(id)}`,
-    `/api/public/marketplace/listings/${encodeURIComponent(id)}`,
-  ];
+  // Signed-out reads use the public JSON listing. `/api/share/marketplace/:id` is Open Graph HTML
+  // for Facebook crawlers and must never be requested by this page.
+  const attempts = [`/api/public/marketplace/listings/${encodeURIComponent(id)}`];
   for (const path of attempts) {
     const body = await readJson(path, options.signal);
     const parsed = body ? parsePublicMarketplaceListing(id, body) : null;

@@ -45,7 +45,10 @@ async function mockGuest(page: Page, theme: "light" | "dark" = "light") {
     if (path === "/api/auth/me" || path === "/api/auth/session") {
       return route.fulfill({ status: 401, json: { error: "Sign in" } });
     }
-    if (path === `/api/share/marketplace/${ID}` || path === `/api/public/marketplace/${ID}` || path === `/api/public/marketplace/listings/${ID}`) {
+    if (path === `/api/share/marketplace/${ID}`) {
+      return route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>Open Graph preview</body></html>" });
+    }
+    if (path === `/api/public/marketplace/listings/${ID}`) {
       return route.fulfill({ json: { listing } });
     }
     if (path === `/api/public/marketplace/photos/${PHOTO}` || path === `/api/public/marketplace/photos/${VIDEO}`) {

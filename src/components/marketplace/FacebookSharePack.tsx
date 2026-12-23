@@ -138,11 +138,6 @@ export default function FacebookSharePack({
           <button type="button" className="fsp-btn fsp-btn-primary" onClick={() => void copyPost()}>
             {copied ? "Copied" : "Copy post & link"}
           </button>
-          {copied && (
-            <p className="fsp-ok" role="status">
-              Copied
-            </p>
-          )}
           {copyError && (
             <p className="fsp-error" role="alert">
               {copyError}
