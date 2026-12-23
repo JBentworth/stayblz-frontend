@@ -582,12 +582,15 @@ export function resolveHeaderStats(
   },
   history: HorseHistory | null,
   claim: ClaimCareerRecord | null = null,
+  options?: { preferLoadedHistory?: boolean },
 ): { starts: string; wins: string; places: string; earnings: string; logCount: number | null } {
   const career = history?.careerStats ?? horse.careerStats;
   const fromRaces = finishedStarts(history);
   const window = history?.statsWindow ?? horse.statsWindow;
   const claimTop3 = claim ? claim.wins + claim.places + claim.shows : null;
+  const loadedStarts = options?.preferLoadedHistory && history ? pastRaces(history).length : 0;
   const starts =
+    (loadedStarts > 0 ? loadedStarts : null) ??
     claim?.starts ??
     career?.starts ??
     fromRaces?.starts ??
