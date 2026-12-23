@@ -7,8 +7,20 @@ import PublicFooter from "../components/PublicFooter";
 import BackButton from "../components/ui/BackButton";
 import FacebookSharePack from "../components/marketplace/FacebookSharePack";
 import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
+import CatalogGallery from "../components/marketplace/CatalogGallery";
 import { MessageSeller } from "../components/marketplace/ListingDetails";
 import { loadPublicMarketplaceListing } from "../components/marketplace/publicListing";
+import {
+  PAPERS_ON_FILE,
+  breedingLabel,
+  catalogFromListing,
+  documentKindLabel,
+  formatStat,
+  honestPapersCopy,
+  offerTermsLabel,
+  pedigreeSlots,
+  raceHasRecord,
+} from "../components/marketplace/catalogParse";
 import type { PublicMarketplaceListing as ListingView } from "../share/marketplacePublicParse";
 import {
   BREEDS,
@@ -32,7 +44,7 @@ import {
 import "../components/layout-glass.css";
 import "./landing.css";
 import "./faq.css";
-import "./public-marketplace.css";
+import "../components/marketplace/catalog.css";
 
 const SAVE_KEY = "stayblz.marketplace.saved";
 
@@ -79,6 +91,10 @@ function asMemberListing(listing: ListingView): Listing {
   };
 }
 
+function fact(label: string, value: string) {
+  return value ? { label, value } : null;
+}
+
 export default function PublicMarketplaceListing() {
   const { user } = useAuth();
   const { id = "" } = useParams();
@@ -86,7 +102,6 @@ export default function PublicMarketplaceListing() {
   const [listing, setListing] = useState<ListingView | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [message, setMessage] = useState("");
-  const [photo, setPhoto] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const [inquire, setInquire] = useState(false);
@@ -104,7 +119,6 @@ export default function PublicMarketplaceListing() {
       .then((next) => {
         if (controller.signal.aborted) return;
         setListing(next);
-        setPhoto(0);
         setSaved(readSaved().includes(next.id));
         setPhase("ready");
       })
@@ -118,25 +132,43 @@ export default function PublicMarketplaceListing() {
   }, [id, user]);
 
   const login = marketplaceLoginPath(id);
-  const year = listing ? foaledYearOf(listing) : null;
-  const pedigree = listing ? pedigreeLine(listing) : "";
-  const photos = listing?.photos ?? [];
-  const current = photos[Math.min(photo, Math.max(photos.length - 1, 0))];
+  const catalog = useMemo(
+    () =>
+      listing
+        ? catalogFromListing({
+            ...listing,
+            ...(listing.catalog ?? {}),
+            description: listing.description,
+            photos: listing.photos,
+            media: listing.media ?? listing.photos,
+            documents: listing.documents,
+          })
+        : null,
+    [listing],
+  );
+  const year = listing ? catalog?.foaledYear ?? foaledYearOf(listing) : null;
+  const pedigree = listing
+    ? pedigreeLine({ sire: catalog?.pedigree.sire || listing.sire, dam: catalog?.pedigree.dam || listing.dam })
+    : "";
 
   const facts = useMemo(() => {
-    if (!listing) return [];
+    if (!listing || !catalog) return [];
     return [
-      { label: "Breed", value: labelOf(BREEDS, listing.breed) },
-      { label: "Sex", value: labelOf(GENDERS, listing.gender) },
-      { label: "Color", value: labelOf(COLORS, listing.color) },
-      { label: "Age", value: formatAge(listing.age) },
-      { label: "Foaled", value: year ? String(year) : "—" },
-      { label: "Location", value: listing.location || "—" },
-      { label: "Discipline", value: listing.discipline ? labelOf(DISCIPLINES, listing.discipline) : "—" },
-      { label: "Type", value: listing.type ? labelOf(TYPES, listing.type) : "—" },
-      { label: "Height", value: listing.heightIn ? formatHands(listing.heightIn) : "—" },
-    ];
-  }, [listing, year]);
+      fact("Sex", labelOf(GENDERS, listing.gender)),
+      fact("Color", labelOf(COLORS, listing.color)),
+      fact("Height", listing.heightIn ? formatHands(listing.heightIn) : ""),
+      fact("Foaled", year ? String(year) : formatAge(listing.age)),
+      fact("Breed", labelOf(BREEDS, listing.breed)),
+      fact("Location", listing.location),
+      fact("Registration", catalog.registration),
+      fact("Tattoo", catalog.tattoo),
+      fact("Microchip", catalog.microchip),
+      fact("Consignor", catalog.consignor || listing.sellerName || ""),
+      fact("Barn", catalog.barn),
+      fact("Discipline", listing.discipline ? labelOf(DISCIPLINES, listing.discipline) : ""),
+      fact("Type", listing.type ? labelOf(TYPES, listing.type) : ""),
+    ].filter((item): item is { label: string; value: string } => !!item);
+  }, [listing, catalog, year]);
 
   function requireAccount() {
     navigate(login, { state: { destination: marketplaceListingPath(id), intent: "inquire about this listing" } });
@@ -152,95 +184,82 @@ export default function PublicMarketplaceListing() {
     setSaved(next.has(listing.id));
   }
 
-  const verified = listing
-    ? [
-        ...(listing.verified ?? []),
-        listing.documents.length ? `${listing.documents.length} document${listing.documents.length === 1 ? "" : "s"} on file` : "",
-        listing.photos.length ? `${listing.photos.length} photo${listing.photos.length === 1 ? "" : "s"}` : "",
-        pedigree ? "Pedigree listed" : "",
-      ].filter(Boolean)
-    : [];
+  const slots = catalog ? pedigreeSlots(catalog.pedigree) : [];
+  const raceReady = catalog ? raceHasRecord(catalog.race) : false;
+  const papersLine = catalog?.repository.papersOnFile
+    ? PAPERS_ON_FILE
+    : (listing?.verified ?? []).map(honestPapersCopy).find((item) => /papers/i.test(item)) || "";
 
   const body = (
-    <div className={`pm${user ? " pm-signed-in gx-layer" : ""}`}>
+    <div className={`pm mc mc-page${user ? " pm-signed-in gx-layer" : ""}`}>
       {phase === "loading" && (
-        <p className="pm-note" role="status">
+        <p className="mc-note" role="status">
           Loading this listing…
         </p>
       )}
       {(phase === "missing" || phase === "error") && (
-        <section className="pm-card gx-glass">
-          <p className="pm-kicker">Marketplace</p>
+        <section className="mc-card gx-glass">
+          <p className="mc-kicker">Marketplace catalog</p>
           <h1>{phase === "missing" ? "This listing isn't available" : "This listing couldn't be loaded"}</h1>
-          <p className="pm-note">{message || "The link may be old, or the horse is no longer listed."}</p>
+          <p className="mc-note">{message || "The link may be old, or the horse is no longer listed."}</p>
           {user ? (
-            <Link className="pm-btn" to="/marketplace">
+            <Link className="mc-btn" to="/marketplace">
               Back to Marketplace
             </Link>
           ) : (
-            <Link className="pm-btn" to="/login">
+            <Link className="mc-btn" to="/login">
               Sign in
             </Link>
           )}
         </section>
       )}
-      {phase === "ready" && listing && (
+      {phase === "ready" && listing && catalog && (
         <>
-          <article className="pm-card gx-glass">
-            <div className="pm-hero">
-              <div>
-                <div className={`pm-stage${current ? "" : " is-empty"}`}>
-                  {current ? <img src={current.url} alt={`${listing.name} photo ${photo + 1}`} /> : <span>Stayblz</span>}
-                </div>
-                {photos.length > 1 && (
-                  <div className="pm-thumbs" role="tablist" aria-label="Listing photos">
-                    {photos.map((item, index) => (
-                      <button
-                        type="button"
-                        key={`${item.url}-${index}`}
-                        className={`pm-thumb${index === photo ? " is-active" : ""}`}
-                        role="tab"
-                        aria-selected={index === photo}
-                        aria-label={`Photo ${index + 1}`}
-                        onClick={() => setPhoto(index)}
-                      >
-                        <img src={item.url} alt="" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="pm-title">
-                <p className="pm-kicker">Marketplace listing</p>
+          <article className="mc-card gx-glass">
+            <div className="mc-hero">
+              <CatalogGallery name={listing.name} media={catalog.media} />
+              <div className="mc-title">
+                <p className="mc-kicker">Marketplace catalog</p>
                 <h1>{listing.name}</h1>
-                {pedigree ? <p className="pm-pedigree">{pedigree}</p> : <p className="pm-pedigree">Pedigree not listed</p>}
-                <p className="pm-meta">
-                  {[labelOf(BREEDS, listing.breed), year ? `Foaled ${year}` : formatAge(listing.age), listing.location]
+                {catalog.stateBred ? <span className="mc-badge">{catalog.stateBred}-bred</span> : null}
+                {pedigree ? <p className="mc-pedigree">{pedigree}</p> : null}
+                {catalog.pedigree.damSire ? <p className="mc-meta">Broodmare sire {catalog.pedigree.damSire}</p> : null}
+                <p className="mc-meta">
+                  {[
+                    year ? `Foaled ${year}` : "",
+                    labelOf(GENDERS, listing.gender),
+                    labelOf(COLORS, listing.color),
+                    listing.heightIn ? formatHands(listing.heightIn) : "",
+                    listing.location,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
                 {user && typeof listing.price === "number" && listing.price > 0 && (
-                  <p className="pm-meta">{formatPrice(listing.price)}</p>
+                  <p className="mc-meta">
+                    {formatPrice(listing.price)}
+                    {catalog.offerTerms ? ` · ${offerTermsLabel(catalog.offerTerms)}` : ""}
+                  </p>
                 )}
-                <div className="pm-actions">
+                <div className="mc-actions">
                   {!listing.mine && (
                     <button
                       type="button"
-                      className="pm-btn pm-btn-primary"
+                      className="mc-btn mc-btn-primary"
                       onClick={() => (user ? setInquire(true) : requireAccount())}
                     >
                       Message seller
                     </button>
                   )}
-                  <button type="button" className="pm-btn" onClick={saveListing}>
+                  <button type="button" className="mc-btn" onClick={saveListing}>
                     {saved ? "Saved" : "Save"}
                   </button>
                   {!listing.mine && (
-                    <button type="button" className="pm-btn" onClick={() => (user ? setInquire(true) : requireAccount())}>
+                    <button type="button" className="mc-btn" onClick={() => (user ? setInquire(true) : requireAccount())}>
                       Make offer / Inquire
                     </button>
                   )}
-                  <button type="button" className="pm-btn" onClick={() => setShareOpen(true)}>
+                  <button type="button" className="mc-btn" onClick={() => setShareOpen(true)}>
                     Share to Facebook
                   </button>
                 </div>
@@ -248,66 +267,226 @@ export default function PublicMarketplaceListing() {
             </div>
           </article>
 
-          <section className="pm-card gx-glass" aria-labelledby="pm-facts">
-            <p className="pm-kicker">Details</p>
-            <h2 id="pm-facts">Horse facts</h2>
-            <dl className="pm-facts">
-              {facts.map((fact) => (
-                <div key={fact.label}>
-                  <dt>{fact.label}</dt>
-                  <dd>{fact.value}</dd>
+          {facts.length ? (
+            <section className="mc-card gx-glass" aria-labelledby="mc-facts">
+              <p className="mc-kicker">Catalog header</p>
+              <h2 id="mc-facts">Horse facts</h2>
+              <dl className="mc-facts">
+                {facts.map((item) => (
+                  <div key={item.label}>
+                    <dt>{item.label}</dt>
+                    <dd>{item.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
+
+          {slots.length || catalog.pedigree.family ? (
+            <section className="mc-card gx-glass" aria-labelledby="mc-pedigree">
+              <p className="mc-kicker">3-generation pedigree</p>
+              <h2 id="mc-pedigree">Pedigree</h2>
+              <div className="mc-bracket">
+                <div className="mc-bracket-row">
+                  {slots.slice(0, 2).map((slot) => (
+                    <div className="mc-slot" key={slot.label}>
+                      <span className="mc-kicker">{slot.label}</span>
+                      <strong>{slot.value}</strong>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </dl>
-          </section>
+                {slots.length > 2 ? (
+                  <div className="mc-bracket-row is-three">
+                    {slots.slice(2).map((slot) => (
+                      <div className="mc-slot" key={slot.label}>
+                        <span className="mc-kicker">{slot.label}</span>
+                        <strong>{slot.value}</strong>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              {catalog.pedigree.family ? <p className="mc-copy">{catalog.pedigree.family}</p> : null}
+            </section>
+          ) : null}
 
-          <section className="pm-card gx-glass" aria-labelledby="pm-about">
-            <p className="pm-kicker">Description</p>
-            <h2 id="pm-about">About this horse</h2>
-            <p className="pm-copy">{listing.description || "The seller hasn't added a description."}</p>
-          </section>
-
-          <section className="pm-card gx-glass" aria-labelledby="pm-verified">
-            <p className="pm-kicker">Verified details</p>
-            <h2 id="pm-verified">What this listing includes</h2>
-            {verified.length ? (
-              <ul className="pm-verified">
-                {verified.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
+          <section className="mc-card gx-glass" aria-labelledby="mc-race">
+            <p className="mc-kicker">Race record, PPs & works</p>
+            <h2 id="mc-race">Performance</h2>
+            {raceReady ? (
+              <>
+                <div className="mc-stats">
+                  {[
+                    ["Starts", formatStat(catalog.race.starts)],
+                    ["Wins", formatStat(catalog.race.wins)],
+                    ["Places", formatStat(catalog.race.places)],
+                    ["Shows", formatStat(catalog.race.shows)],
+                    ["Earnings", catalog.race.earnings || "—"],
+                    ["Top Speed Index", catalog.race.topSpeed || "—"],
+                  ].map(([label, value]) => (
+                    <div className="mc-stat" key={label}>
+                      <span>{label}</span>
+                      <strong>{value}</strong>
+                    </div>
+                  ))}
+                </div>
+                {catalog.race.stakes.length ? (
+                  <div className="mc-stakes" aria-label="Stakes and black type">
+                    {catalog.race.stakes.map((item) => (
+                      <span className="mc-badge" key={item}>
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                {catalog.race.lines.length ? (
+                  <ul className="mc-lines">
+                    {catalog.race.lines.map((line, index) => (
+                      <li key={`${line.date}-${line.track}-${index}`}>
+                        <strong>
+                          {[line.date, line.track, line.race].filter(Boolean).join(" · ") || "Race line"}
+                        </strong>
+                        <span className="mc-note">{[line.finish ? `Finished ${line.finish}` : "", line.note].filter(Boolean).join(" · ")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {catalog.race.workouts.length ? (
+                  <ul className="mc-works">
+                    {catalog.race.workouts.map((work, index) => (
+                      <li key={`${work.date}-${work.track}-${index}`}>
+                        <strong>{[work.date, work.track, work.distance, work.time].filter(Boolean).join(" · ") || "Workout"}</strong>
+                        {work.note ? <span className="mc-note">{work.note}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {catalog.race.training || catalog.race.soundness ? (
+                  <p className="mc-copy">
+                    {[catalog.race.training ? `Training: ${catalog.race.training}` : "", catalog.race.soundness ? `Soundness: ${catalog.race.soundness}` : ""]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                ) : null}
+              </>
             ) : (
-              <p className="pm-note">No extra verified details are listed yet.</p>
+              <p className="mc-note">
+                This horse is unraced or has no stored race record, past performances, or timed workouts on this listing yet.
+              </p>
             )}
-            {listing.documents.length > 0 && (
-              <ul className="pm-verified">
-                {listing.documents.map((doc) => (
-                  <li key={doc.id}>{doc.name}</li>
+          </section>
+
+          <section className="mc-card gx-glass" aria-labelledby="mc-about">
+            <p className="mc-kicker">Catalog description</p>
+            <h2 id="mc-about">About this horse</h2>
+            <p className="mc-copy">{catalog.description || "The seller hasn't added a catalog description."}</p>
+          </section>
+
+          <section className="mc-card gx-glass" aria-labelledby="mc-repo">
+            <p className="mc-kicker">Digital repository</p>
+            <h2 id="mc-repo">Papers and veterinary file</h2>
+            {papersLine ||
+            catalog.repository.coggins ||
+            catalog.repository.ppe ||
+            catalog.repository.xrays ||
+            catalog.repository.scope ||
+            catalog.repository.breeding ||
+            catalog.documents.length ? (
+              <dl className="mc-repo">
+                {papersLine ? (
+                  <div>
+                    <dt>Registry</dt>
+                    <dd>{PAPERS_ON_FILE}</dd>
+                  </div>
+                ) : null}
+                {catalog.repository.coggins ? (
+                  <div>
+                    <dt>Coggins</dt>
+                    <dd>On file</dd>
+                  </div>
+                ) : null}
+                {catalog.repository.ppe ? (
+                  <div>
+                    <dt>PPE / vet report</dt>
+                    <dd>On file</dd>
+                  </div>
+                ) : null}
+                {catalog.repository.xrays ? (
+                  <div>
+                    <dt>Radiographs / X-rays</dt>
+                    <dd>On file</dd>
+                  </div>
+                ) : null}
+                {catalog.repository.scope ? (
+                  <div>
+                    <dt>Scope report</dt>
+                    <dd>On file</dd>
+                  </div>
+                ) : null}
+                {catalog.repository.breeding ? (
+                  <div>
+                    <dt>Breeding status</dt>
+                    <dd>
+                      {[
+                        breedingLabel(catalog.repository.breeding),
+                        catalog.repository.coveringSire ? `Covering sire ${catalog.repository.coveringSire}` : "",
+                        catalog.repository.lastService ? `Last service ${catalog.repository.lastService}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            ) : (
+              <p className="mc-note">No registry papers, Coggins, or vet reports are listed for this horse yet.</p>
+            )}
+            {user && catalog.documents.length ? (
+              <ul className="mc-docs">
+                {catalog.documents.map((doc) => (
+                  <li key={doc.id}>
+                    <strong>{documentKindLabel(doc.kind)}</strong>
+                    <a href={`/api/marketplace/media/${doc.id}`} download={doc.name}>
+                      {doc.name}
+                    </a>
+                  </li>
                 ))}
               </ul>
-            )}
+            ) : catalog.documents.length || papersLine ? (
+              <p className="mc-note">Sign in to open the private document files. The listing stays open to read.</p>
+            ) : null}
           </section>
 
           {user && inquire && !listing.mine && (
-            <section className="pm-card gx-glass">
+            <section className="mc-card gx-glass">
               <MessageSeller listing={asMemberListing(listing)} autoFocus />
             </section>
           )}
 
           {!user && (
-            <aside className="pm-card gx-glass pm-join">
-              <p className="pm-kicker">Free account</p>
+            <aside className="mc-card gx-glass">
+              <p className="mc-kicker">Free account</p>
               <h2>Message the seller on Stayblz</h2>
-              <p className="pm-note">Sign in to message, save, or inquire. The listing stays open to read.</p>
-              <Link className="pm-btn pm-btn-primary" to={login} state={{ destination: marketplaceListingPath(id), intent: "inquire about this listing" }}>
+              <p className="mc-note">Sign in to message, save, or inquire. The listing stays open to read.</p>
+              <Link className="mc-btn" to={login} state={{ destination: marketplaceListingPath(id), intent: "inquire about this listing" }}>
                 Sign in to inquire
               </Link>
             </aside>
           )}
-          <MarketDisclaimer className="pm-note" />
+          <MarketDisclaimer className="mc-note" />
         </>
       )}
-      {shareOpen && listing && <FacebookSharePack listing={listing} onClose={() => setShareOpen(false)} />}
+      {shareOpen && listing && (
+        <FacebookSharePack
+          listing={{
+            ...listing,
+            sire: catalog?.pedigree.sire || listing.sire,
+            dam: catalog?.pedigree.dam || listing.dam,
+            description: catalog?.description || listing.description,
+          }}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
     </div>
   );
 
@@ -344,7 +523,7 @@ function NavigateReplace({ to }: { to: string }) {
     navigate(to, { replace: true });
   }, [navigate, to]);
   return (
-    <p className="pm-note" role="status">
+    <p className="mc-note" role="status">
       Opening this listing…
     </p>
   );

@@ -58,7 +58,8 @@ test("signed-out visitors can read a marketplace listing without being sent to l
   await expect(page.getByText("Chestnut", { exact: true })).toBeVisible();
   await expect(page.getByText("Lexington, Kentucky").first()).toBeVisible();
   await expect(page.getByText("A balanced colt with a quiet mind.")).toBeVisible();
-  await expect(page.getByText("Papers reviewed")).toBeVisible();
+  await expect(page.getByText("Registry papers on file")).toBeVisible();
+  await expect(page.getByText("Verified owner")).toHaveCount(0);
   await expect(page.getByRole("img", { name: /Gold Furlong photo/ })).toBeVisible();
 });
 

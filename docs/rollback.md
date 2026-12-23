@@ -1,5 +1,9 @@
 # Rollback
 
+## Marketplace catalog page and 1-click seller composer
+
+Added 2026-12-23 on top of main `13afe1e5879c45ad4e515701ae705ed883771115`, then rebased onto main `317612f4124fcb3289fc621fcc3e89f5b4e5492a`. `/marketplace/:id` is a catalog page for signed-out and signed-in visitors. List a horse can pick a barn horse, prefill stored facts, and enhance the catalog description. Signed-out reads use `GET /api/public/marketplace/listings/:id`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `317612f4124fcb3289fc621fcc3e89f5b4e5492a`.
+
 ## Horse profile sale catalog match card
 
 Updated 2026-12-23. A horse profile Sale catalog card reads saved matches from `suggestions` on `GET /api/horses/:id/catalog-pages`, and confirm, dismiss, and unlink send the horse id. Exact matches no longer ask "Is this {name}?", possible matches use Link / Not this horse for the owner, and a linked hip shows a slate Linked badge. There is no frontend schema. To take it down, revert this pull request. Main before this update is `171a32e35544b5a898895f2582884473417e5486`.
