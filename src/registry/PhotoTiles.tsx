@@ -5,6 +5,8 @@ import {
   registryFilings,
   type PhotoIssue,
 } from "./api";
+import PhotoAngleIcon from "./PhotoAngleIcon";
+import type { RegAngle } from "./registrationPhotoStore";
 
 const REQUIRED_IDS = new Set<string>(REQUIRED_PHOTO_SLOTS.map(([id]) => id));
 
@@ -166,7 +168,7 @@ function PhotoTile({
               e.target.value = "";
             }}
           />
-          <span className="reg-photo-mark" aria-hidden="true" />
+          <PhotoAngleIcon angle={(id === "three-quarter" ? "three-quarter" : id) as RegAngle | "three-quarter"} />
           <strong>{label}</strong>
           <small className="reg-photo-need">{need}</small>
           <small>Add a photo</small>

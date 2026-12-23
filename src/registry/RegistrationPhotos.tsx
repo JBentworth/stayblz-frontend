@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { ApiError, api } from "../api";
 import { useFeatures } from "../features/flags";
 import { registryFilings } from "./api";
+import PhotoAngleIcon from "./PhotoAngleIcon";
 import {
   FACE_LABEL,
   FACE_MARKS,
@@ -228,7 +229,7 @@ export default function RegistrationPhotos({ horseId }: { horseId: string }) {
           const label = LABELS[id];
           return (
             <div key={id} className={`reg-photo dc-reg-tile${slot.preview ? " has-photo" : ""}`}>
-              {slot.preview ? <img src={slot.preview} alt="" /> : <span className="reg-photo-mark" aria-hidden="true" />}
+              {slot.preview ? <img src={slot.preview} alt="" /> : <PhotoAngleIcon angle={id} />}
               <strong>{label}</strong>
               {slot.checking && <small>Checking…</small>}
               {slot.issues.length > 0 && <small>{slot.issues.join(", ")}</small>}
@@ -313,7 +314,7 @@ export function RegistrationPhotoReuse({ horseId }: { horseId: string }) {
       <div className="dc-reg-grid">
         {REG_ANGLES.map((id) => (
           <div key={id} className={`reg-photo dc-reg-tile${state.slots[id].preview ? " has-photo" : ""}`}>
-            {state.slots[id].preview ? <img src={state.slots[id].preview!} alt="" /> : <span className="reg-photo-mark" aria-hidden="true" />}
+            {state.slots[id].preview ? <img src={state.slots[id].preview!} alt="" /> : <PhotoAngleIcon angle={id} />}
             <strong>{LABELS[id]}</strong>
           </div>
         ))}

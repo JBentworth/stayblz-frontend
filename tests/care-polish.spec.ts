@@ -130,7 +130,7 @@ test("care polish: empty drafts, send, transfer, tabs, and the filing header", a
   await page.locator("#file-next-slot").getByRole("button").click();
   await page.getByRole("button", { name: "Discard draft" }).click();
   await expect(page.getByRole("alertdialog", { name: "Discard this draft?" })).toBeVisible();
-  await page.getByRole("button", { name: "Discard draft" }).last().click();
+  await page.getByRole("alertdialog", { name: "Discard this draft?" }).getByRole("button", { name: "Discard" }).click();
   const cleared = await page.evaluate((key) => localStorage.getItem(key), `stayblz.filing.${HORSE}.${FORM}`);
   expect(cleared).toBeNull();
   await page.getByRole("button", { name: "Close" }).click();
