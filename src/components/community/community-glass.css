@@ -1200,6 +1200,18 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-span-all { grid-column: 1 / -1; }
 .cm-editor .cm-field :is(input, select, textarea) { min-height: 46px; border-radius: 12px; font-size: 0.94rem; }
 .cm-editor .cm-field textarea { min-height: 120px; }
+.cm-editor .cm-field textarea.cm-about {
+  min-height: 160px;
+  max-height: 420px;
+  overflow-y: auto;
+  resize: vertical;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  color: var(--gx-text);
+  background: var(--gx-field);
+  border-color: var(--gx-border-strong);
+}
 .cm-input-addon { position: relative; display: flex; align-items: center; }
 .cm-input-addon input { padding-right: 70px; }
 .cm-input-addon b {

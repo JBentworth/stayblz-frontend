@@ -106,6 +106,26 @@ test("a nested or root profile still maps verified fields", () => {
   assert.equal(rooted.profile.dam, "Cashing In");
 });
 
+test("AI Fill keeps a multi-sentence About past 255 characters", () => {
+  const about = [
+    "Perfect Practice is a 2018 Quarter Horse mare by One Famous Eagle.",
+    "She won at Los Alamitos and later produced runners with the same early speed.",
+    "Owners describe her as calm in the stall and sharp when asked.",
+  ].join("\n\n");
+  const longAbout = `${about} ${"She stays sound and willing in training. ".repeat(30)}`.trim();
+  assert.ok(longAbout.length > 1200);
+  const answer = parseHorseAiFill({
+    matched: true,
+    profile: { ...matched.profile, description: longAbout },
+  });
+  assert.equal(answer.profile.description, longAbout);
+  assert.ok((answer.profile.description || "").length > 255);
+  assert.equal((answer.profile.description || "").includes("\n\n"), true);
+  const writes = planHorseAiFillWrites(blank, answer.profile, {}, "racing");
+  const aboutWrite = writes.find((write) => write.field === "description");
+  assert.equal(aboutWrite?.value, longAbout);
+});
+
 test("missing labels name the two fields AI Fill still needs", () => {
   assert.deepEqual(aiFillMissingLabels({ name: "", sire: "", dam: "" }, false), ["Horse name", "Sire"]);
   assert.deepEqual(aiFillMissingLabels({ name: "Perfect Practice", sire: "", dam: "" }, false), ["Sire"]);

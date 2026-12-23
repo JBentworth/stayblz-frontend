@@ -154,6 +154,12 @@ function text(value: unknown, max = 240): string {
   return value.replace(/\s+/g, " ").trim().slice(0, max);
 }
 
+function bioText(value: unknown, max = 4000): string {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value !== "string") return "";
+  return value.replace(/\r\n/g, "\n").replace(/[^\S\n]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
+}
+
 function keyOf(value: unknown): ProfileKey | null {
   const raw = text(value).toLowerCase().replace(/[^a-z0-9]/g, "");
   return KEY_ALIASES[raw] ?? null;
@@ -278,7 +284,7 @@ export function parsePublicProfile(body: unknown): PublicProfile {
   }
 
   const bio = root.suggestedBio ?? root.suggested_bio ?? root.bio;
-  profile.suggestedBio = text(typeof bio === "string" || typeof bio === "number" ? bio : record(bio)?.text ?? record(bio)?.value, 4000);
+  profile.suggestedBio = bioText(typeof bio === "string" || typeof bio === "number" ? bio : record(bio)?.text ?? record(bio)?.value, 4000);
 
   const races = collectList(root, ["raceHistory", "race_history", "records", "raceRecords", "race_records"]);
   const seenRace = new Set<string>();

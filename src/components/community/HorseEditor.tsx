@@ -39,6 +39,12 @@ import { usePublicHorseLookup, type LookupSlot } from "../../horses/usePublicHor
 type Tab = "details" | "photos" | "records" | "owners";
 
 const SENT_FOR_APPROVAL = "Sent to the other owners. It shows once one of them accepts it.";
+const ABOUT_MAX = 4000;
+const EMPTY_STATS: HorseStats = { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: 0, lastRace: null };
+
+function withHorseStats<T extends { stats?: HorseStats | null }>(horse: T): T & { stats: HorseStats } {
+  return { ...horse, stats: horse.stats ?? EMPTY_STATS };
+}
 
 const blankHorse: HorseInput = {
   name: "",
@@ -158,7 +164,7 @@ export default function HorseEditor({
     let live = true;
     community
       .horse(id)
-      .then((r) => live && setHorse(r.horse))
+      .then((r) => live && setHorse(withHorseStats(r.horse)))
       .catch((e) => live && setLoadError(errorText(e, "This horse couldn't be loaded.")));
     return () => {
       live = false;
@@ -238,9 +244,9 @@ export default function HorseEditor({
             {horse ? (
               <div className="cm-ed-meta">
                 <StatusBadge status={horse.status} />
-                <span>{horse.stats.starts} starts</span>
-                <span>{horse.stats.wins} wins</span>
-                <span className="is-money">{money(horse.stats.earningsCents)}</span>
+                <span>{horse.stats?.starts ?? 0} starts</span>
+                <span>{horse.stats?.wins ?? 0} wins</span>
+                <span className="is-money">{money(horse.stats?.earningsCents ?? 0)}</span>
               </div>
             ) : (
               !id && <p className="cm-ed-sub">Start with the basics. Photos and race records come next.</p>
@@ -288,10 +294,12 @@ export default function HorseEditor({
               onDirty={setDirty}
               onSaved={(saved, isNew) => {
                 setDirty(false);
+                const next = withHorseStats(saved);
+                changed(next);
                 if (isNew) {
-                  setId(saved.id);
+                  setId(next.id);
                   setTab("photos");
-                } else changed(saved);
+                }
               }}
               onRemove={id && horse?.role !== "coowner" ? remove : undefined}
             />
@@ -418,6 +426,7 @@ function DetailsForm({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [sent, setSent] = useState(false);
+  const aboutRef = useRef<HTMLTextAreaElement>(null);
   const coOwner = horse?.role === "coowner";
   const dirty = !same(f, base) || (isNew && !!f.name.trim());
   useEffect(() => onDirty(!same(f, base)), [f, base, onDirty]);
@@ -462,6 +471,12 @@ function DetailsForm({
     el?.scrollIntoView({ block: "center" });
     if (el instanceof HTMLElement) el.focus();
   }, [focusField]);
+  useEffect(() => {
+    const el = aboutRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 160), 420)}px`;
+  }, [f.description]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -484,7 +499,7 @@ function DetailsForm({
       }
       if (isNew) {
         const r = await community.createHorse({ ...pedigreeBody(forSave(f, had, mare), false), share, shareText });
-        onSaved({ ...r.horse, images: [], records: [], owner: { id: r.horse.ownerId, name: "", headline: "", isFollowing: false, me: true } }, true);
+        onSaved(withHorseStats({ ...r.horse, images: [], records: [], owner: { id: r.horse.ownerId, name: "", headline: "", isFollowing: false, me: true } }), true);
       } else if (horse) {
         const r = await community.updateHorse(horse.id, pedigreeBody(forSave(f, had, mare), "damSire" in horse));
         if (r.pending) {
@@ -657,11 +672,20 @@ function DetailsForm({
       <Section n="04" title="About" hint="Optional">
         <label className="cm-field">
           <span className="cm-sr">About this horse</span>
-          <textarea value={f.description} maxLength={4000} rows={4} onChange={(e) => set("description", e.target.value)} placeholder="Temperament, training notes, highlights…" />
+          <textarea
+            ref={aboutRef}
+            id="horse-field-description"
+            className="cm-about"
+            value={f.description}
+            maxLength={ABOUT_MAX}
+            rows={6}
+            onChange={(e) => set("description", e.target.value)}
+            placeholder="Temperament, training notes, highlights…"
+          />
         </label>
         <div className="cm-counter">
-          <span className="cm-meter is-thin"><span style={{ width: `${(f.description.length / 4000) * 100}%` }} /></span>
-          <span>{f.description.length.toLocaleString()} / 4,000</span>
+          <span className="cm-meter is-thin"><span style={{ width: `${(f.description.length / ABOUT_MAX) * 100}%` }} /></span>
+          <span>{f.description.length.toLocaleString()} / {ABOUT_MAX.toLocaleString()}</span>
         </div>
       </Section>
 

@@ -121,6 +121,14 @@ function text(value: unknown, max = 240): string | null {
   return next || null;
 }
 
+/** Keep paragraph breaks in About so a multi-sentence bio stays readable. */
+function bioText(value: unknown, max = 4000): string | null {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value !== "string") return null;
+  const next = value.replace(/\r\n/g, "\n").replace(/[^\S\n]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
+  return next || null;
+}
+
 function year(value: unknown): number | null {
   if (typeof value === "number" && Number.isInteger(value) && value >= 1980 && value <= 2100) return value;
   const raw = text(value, 12);
@@ -163,7 +171,7 @@ function readProfile(body: Record<string, unknown> | null): HorseAiFillProfile {
     stateBred: text(body.stateBred ?? body.foalingState ?? body.foaledIn ?? body.state_bred, 40),
     inFoalTo: text(body.inFoalTo ?? body.in_foal_to, 80),
     coverDate: text(body.coverDate ?? body.cover_date, 10),
-    description: text(body.description, 4000),
+    description: bioText(body.description ?? body.about ?? body.bio, 4000),
   };
 }
 

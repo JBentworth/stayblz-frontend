@@ -320,7 +320,7 @@ const q = (params: Record<string, string | number | null | undefined>) => {
 };
 
 export const community = {
-  me: () => api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`),
+  me: (opts?: { cache?: RequestCache }) => api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`, opts),
   search: (text: string, signal?: AbortSignal) => api.get<SearchResults>(`${BASE}/search${q({ q: text })}`, { signal }),
   saveSettings: (changes: Partial<Settings>) => api.patch<{ settings: Settings }>(`${BASE}/me/settings`, changes),
 
@@ -328,7 +328,8 @@ export const community = {
   people: (opts: { q?: string; sort?: string; page: number }, signal?: AbortSignal) =>
     api.get<{ people: Person[]; page: number; hasNext: boolean }>(`${BASE}/people${q(opts)}`, { signal }),
   person: (id: string) => api.get<{ person: Person }>(`${BASE}/people/${id}`),
-  personHorses: (id: string) => api.get<{ horses: Horse[]; restricted: boolean }>(`${BASE}/people/${id}/horses`),
+  personHorses: (id: string, opts?: { cache?: RequestCache }) =>
+    api.get<{ horses: Horse[]; restricted: boolean }>(`${BASE}/people/${id}/horses`, opts),
   personPosts: (id: string, before?: string | null) => api.get<FeedPage>(`${BASE}/people/${id}/posts${q({ before })}`),
   followers: (id: string, offset = 0) => api.get<{ people: PersonLite[]; nextOffset: number | null }>(`${BASE}/people/${id}/followers${q({ offset })}`),
   following: (id: string, offset = 0) => api.get<{ people: PersonLite[]; nextOffset: number | null }>(`${BASE}/people/${id}/following${q({ offset })}`),
